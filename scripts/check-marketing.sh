@@ -227,6 +227,15 @@ for ext in $(grep -ohE '\.(mp4|webm|mov|m4v|ogv)"' "${PAGES[@]}" | tr -d '"' | s
 done
 [ "$missing_mime" -eq 0 ] && pass "every video format on the pages has a MIME type"
 
+# The App Store description points parents at /family-safety, with no .html. The local preview
+# server does not apply Static Web Apps rewrites, so the e2e suite cannot load that address; check
+# the rewrite itself here instead.
+if grep -qE '"route": *"/family-safety", *"rewrite": *"/family-safety.html"' "$DIR/staticwebapp.config.json"; then
+  pass "/family-safety rewrites to /family-safety.html"
+else
+  fail "staticwebapp.config.json has no /family-safety rewrite (the App Store description links that address)"
+fi
+
 # --- 12. Unknown URLs get a real 404 ------------------------------------------------------------
 # The override used to rewrite to /index.html with "statusCode": 200, so every mistyped or retired
 # URL answered as a copy of the homepage, which search engines treat as duplicate content. It must
