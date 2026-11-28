@@ -25,7 +25,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ImportDataModal from './ImportDataModal';
 import PlusUpsell from '../shared/PlusUpsell';
-import LegalLinks from '../shared/LegalLinks';
+import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
 import { APP_BUILD } from '../../lib/appBuild';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Card from '../shared/Card';
@@ -736,6 +736,9 @@ export default function AppSettingsTab() {
       <SectionLabel>Legal</SectionLabel>
       <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 24 }}>
         <LegalLinks />
+        <div style={{ marginTop: 6 }}>
+          <FamilySafetyLink>How we keep kids safe</FamilySafetyLink>
+        </div>
       </div>
 
       {/* The build stamp existed already, but the only place anyone could read it was inside Contact

@@ -27,6 +27,13 @@
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
+  <!-- The plain-language family safety page: what parents search for before they let a kid use an
+       app, linked from the App Store description and the app's Settings. -->
+  <url>
+    <loc>__SITE_ORIGIN__/family-safety.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
+  </url>
   <!-- Legal pages were absent from this file until now, which meant the two documents a visitor is
        most likely to go looking for were the two least likely to be indexed. -->
   <url>

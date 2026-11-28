@@ -9,7 +9,7 @@ import { expectedOrigins } from './site-origins';
 // dev.huddle.fitness came to unfurl with production's share image -- a file production didn't have
 // yet, so the preview showed no picture (2026-10-29).
 
-const PAGES = ['/', '/for-trainers.html', '/pricing.html', '/privacy.html', '/terms.html', '/support.html'];
+const PAGES = ['/', '/for-trainers.html', '/pricing.html', '/privacy.html', '/terms.html', '/support.html', '/family-safety.html'];
 
 test.describe('per-environment origins', () => {
   for (const path of PAGES) {

@@ -2073,7 +2073,8 @@ img {
 }
 
 .legal .prose + .prose,
-.legal ul.prose {
+.legal ul.prose,
+.legal ol.prose {
   margin-top: var(--space-3);
 }
 
@@ -2082,7 +2083,14 @@ img {
   list-style: disc;
 }
 
-.legal ul.prose li + li {
+/* The family safety page's numbered sign-in rules. */
+.legal ol.prose {
+  padding-left: 1.5em;
+  list-style: decimal;
+}
+
+.legal ul.prose li + li,
+.legal ol.prose li + li {
   margin-top: var(--space-2);
 }
 

@@ -13,6 +13,10 @@ import { externalLinkProps } from '../../lib/native';
 
 export const TERMS_URL = 'https://huddle.fitness/terms.html';
 export const PRIVACY_URL = 'https://huddle.fitness/privacy.html';
+// The plain-language page for parents (marketing/family-safety.html). Not part of LegalLinks'
+// pair: that pair is also the "you agree to our Terms and Privacy Policy" sentence at sign-up,
+// and a third link there would read as a third thing to agree to.
+export const FAMILY_SAFETY_URL = 'https://huddle.fitness/family-safety.html';
 
 export default function LegalLinks({ separator = ' and ' }) {
   return (
@@ -25,5 +29,13 @@ export default function LegalLinks({ separator = ' and ' }) {
         Privacy Policy
       </a>
     </>
+  );
+}
+
+export function FamilySafetyLink({ children = 'Family safety' }) {
+  return (
+    <a {...externalLinkProps(FAMILY_SAFETY_URL)} className="legal-link">
+      {children}
+    </a>
   );
 }
