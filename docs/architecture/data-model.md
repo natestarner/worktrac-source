@@ -92,9 +92,11 @@ in-app how-to videos, which share the same entry point and the same library-cura
 
 - **`muscles`** is reference data: a fixed list of codes (`chest`, `rear_delts`, `cardio`, …) with
   a display name, a sort order and two flags — `drawn` (has a shape on the body diagram) and
-  `counted` (counts toward muscle statistics). Sixteen are drawn, matching the regions the body art
-  can shade; adductors, abductors, hip flexors and neck are listed but not drawn; `full_body` and
-  `cardio` are labels for conditioning work, neither drawn nor counted.
+  `counted` (counts toward muscle statistics). Every muscle is drawn: sixteen with the body art
+  library's own outlines, and neck, hip flexors, abductors and adductors with outlines of ours
+  (`bodyOutlines.js`, since V109; `.claude/rules/body-art.md` says how to add one). Only
+  `full_body` and `cardio` are not: they are labels for conditioning work, neither drawn nor
+  counted.
 - **`exercise_muscles`** holds `(exercise_id, muscle_code, role)` with role `primary` or
   `secondary`, one row per pair. Library and household exercises use the same table.
 - **One list, three copies, one test each.** `shared/muscles/muscles.json` is the agreed list; the

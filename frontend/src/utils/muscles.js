@@ -10,7 +10,7 @@
 //   counted -- counts toward muscle-volume statistics. 'full_body' and 'cardio' are labels for
 //              conditioning work, not muscles, so they count toward nothing.
 export const MUSCLES = [
-  { code: 'neck', name: 'Neck', drawn: false, counted: true },
+  { code: 'neck', name: 'Neck', drawn: true, counted: true },
   { code: 'traps', name: 'Traps', drawn: true, counted: true },
   { code: 'shoulders', name: 'Shoulders', drawn: true, counted: true },
   { code: 'rear_delts', name: 'Rear delts', drawn: true, counted: true },
@@ -23,10 +23,10 @@ export const MUSCLES = [
   { code: 'lower_back', name: 'Lower back', drawn: true, counted: true },
   { code: 'abs', name: 'Abs', drawn: true, counted: true },
   { code: 'obliques', name: 'Obliques', drawn: true, counted: true },
-  { code: 'hip_flexors', name: 'Hip flexors', drawn: false, counted: true },
+  { code: 'hip_flexors', name: 'Hip flexors', drawn: true, counted: true },
   { code: 'glutes', name: 'Glutes', drawn: true, counted: true },
-  { code: 'abductors', name: 'Abductors', drawn: false, counted: true },
-  { code: 'adductors', name: 'Adductors', drawn: false, counted: true },
+  { code: 'abductors', name: 'Abductors', drawn: true, counted: true },
+  { code: 'adductors', name: 'Adductors', drawn: true, counted: true },
   { code: 'quads', name: 'Quads', drawn: true, counted: true },
   { code: 'hamstrings', name: 'Hamstrings', drawn: true, counted: true },
   { code: 'calves', name: 'Calves', drawn: true, counted: true },
