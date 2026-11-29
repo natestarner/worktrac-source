@@ -113,6 +113,57 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     await page.context().setOffline(false);
   });
 
+  // Exercise search's drawings are cached as they are seen, not precached (vite.config.js,
+  // runtimeCaching; resilience.md's register says why). So after a cold boot with no network at all,
+  // a picture this device has shown still draws, and one it has never shown is the dumbbell
+  // placeholder -- never a broken image. Only this config has the worker that does the keeping.
+  test('exercise search keeps the pictures it has shown for a cold boot with no network', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Okonkwo');
+    await expect(page).toHaveURL(/\/app\/log/);
+
+    await page.reload();
+    await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 20000 });
+
+    // Show one picture while online and under the worker's control, so the worker keeps it.
+    const screen = page.getByRole('region', { name: 'Exercise search' });
+    await page.getByRole('button', { name: 'Search all exercises', exact: true }).click();
+    await screen.getByPlaceholder('Search all exercises').fill('Barbell Bench Press');
+    const benchThumb = screen.getByRole('button', { name: 'Barbell Bench Press', exact: true }).locator('.exercise-thumb');
+    await expect
+      .poll(() => benchThumb.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const cache = await caches.open('exercise-images');
+          return (await cache.keys()).some((r) => r.url.endsWith('/exercise-images/barbell-bench-press.webp'));
+        }),
+      )
+      .toBe(true);
+    // The persisted catalog must carry the keys the offline search will need.
+    await waitForQueryCachePersist(page, 'zottman-curl');
+
+    await page.context().setOffline(true);
+    await keepHardOfflineAcrossReload(page);
+    await page.reload();
+    await expect(offlineSavedLocallyBanner(page)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Search all exercises', exact: true }).click();
+    await screen.getByPlaceholder('Search all exercises').fill('Barbell Bench Press');
+    await expect(benchThumb).toHaveAttribute('data-thumb', 'image');
+    await expect
+      .poll(() => benchThumb.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
+      .toBeGreaterThan(0);
+
+    // Never shown on this device: the placeholder, and the row still works as a row.
+    await screen.getByPlaceholder('Search all exercises').fill('Zottman Curl');
+    const zottman = screen.getByRole('button', { name: 'Zottman Curl', exact: true });
+    await expect(zottman.locator('.exercise-thumb')).toHaveAttribute('data-thumb', 'placeholder');
+    await expect(zottman.locator('.exercise-thumb img')).toHaveCount(0);
+
+    await page.context().setOffline(false);
+  });
+
   test('a queued set survives a reload while still offline, then syncs on reconnect', async ({ page, request }) => {
     await registerHousehold(page, request, 'Morgan');
     await pickExercise(page, 'Barbell Bench Press');

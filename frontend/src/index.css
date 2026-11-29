@@ -80,6 +80,15 @@
   --brand-card-highlight: #f2a65a;
   --brand-card-rule: rgba(242, 237, 225, 0.18);
 
+  /* The ground the exercise thumbnails were drawn for (public/exercise-images/, ExerciseThumb.jsx):
+     the mark's cream, as its own token because it plays a different part here -- a picture's
+     backdrop, not the logo -- and must not move if the logo's palette ever does. Like the brand
+     card it is deliberately NOT redefined for dark mode: the drawings' charcoal shirt and dark
+     outlines need a light ground, so the tile is the same object in both themes. The placeholder
+     dumbbell on it is --exercise-art-placeholder (3.0:1 on the cream, an icon not text). */
+  --exercise-art-ground: #f2ede1;
+  --exercise-art-placeholder: #8f877c;
+
   /* --- Status --------------------------------------------------------- */
   /* Raised from #15803d, which was 4.46:1 on its own --color-success-bg. */
   --color-success: #147038; /* 5.86 bg / 5.48 on success-bg */
@@ -796,6 +805,84 @@ button:not(.pressable):active:not(:disabled) {
   margin: 0 0 var(--space-5);
   color: var(--color-muted);
   font-size: var(--text-sm);
+}
+
+/* Exercise search results (ExerciseSearchResults.jsx): one row per exercise, its thumbnail, its
+   name and one muted line under it, with the preview button at the end. Classes rather than style
+   objects because the search screen draws the whole library (~200 rows) at once. */
+.exercise-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.exercise-result + .exercise-result {
+  border-top: 1px solid var(--color-subtle-bg);
+}
+
+.exercise-result-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2) 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* 56px: big enough to tell a cable fly from a dumbbell fly at a glance, small enough that the row
+   (~72px) still shows six or seven exercises on an iPhone. The files are 168px, i.e. 3x this. */
+.exercise-thumb {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: var(--exercise-art-ground);
+  color: var(--exercise-art-placeholder);
+  overflow: hidden;
+}
+
+.exercise-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.exercise-result-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.exercise-result-name {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.exercise-result-match {
+  font-weight: var(--weight-bold);
+  color: var(--color-accent-text);
+}
+
+.exercise-result-detail {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The Log page's search "field": a button drawn as the field (ExercisePicker's SearchTrigger), so
