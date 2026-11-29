@@ -24,6 +24,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { useExerciseScreen } from '../log/useExerciseScreen';
 
 // Routines are listed in the person's OWN order (routines.sort_order, V61/V62), which they set
 // here by dragging. It replaced created_at ASC -- oldest first -- which put the routine someone
@@ -42,6 +43,7 @@ import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 export default function RoutinesTab() {
   const navigate = useNavigate();
   const { activePersonId, startRoutine } = useAppState();
+  const { openExercise } = useExerciseScreen();
   const { people, account } = useAuth();
   const { openConfirm } = useUI();
   const { exercises: catalog, refetch: refetchCatalog } = useExercises();
@@ -74,8 +76,11 @@ export default function RoutinesTab() {
   }, [activePersonId]);
 
   function handleStart(routine) {
-    startRoutine(routine.id, routine.exercises.map((e) => e.exerciseId));
-    navigate('/app/log');
+    startRoutine(routine.id);
+    // Straight to the first exercise; Back from it returns here.
+    const first = routine.exercises[0]?.exerciseId;
+    if (first != null) openExercise(first);
+    else navigate('/app/log');
   }
 
   // Had no try/catch at all: a failed delete rejected into nothing, the row stayed on screen, and

@@ -18,6 +18,10 @@ paths:
   - "frontend/src/hooks/useMuscleMap.js"
   - "frontend/src/lib/historyReload.js"
   - "frontend/src/components/history/PullToRefresh.jsx"
+  # The Log search: what Cancel and Back do there (the handbook's search paragraph).
+  - "frontend/src/components/log/LogTab.jsx"
+  - "frontend/src/components/log/ExerciseSearchScreen.jsx"
+  - "frontend/src/components/log/searchRoute.js"
   # Member logins. The handbook now states, as fact, who can see and do what in a household --
   # so the code that decides those answers has to load this rule. Without these five, somebody
   # could change who a member may write to, or what an owner may do to a login, and never be
@@ -62,6 +66,7 @@ that isn't one.
 | adding an exercise you already have opens it instead of duplicating | `utils/exerciseDuplicates.js` |
 | **the first time you do an exercise**: Weight & reps starts empty with "Enter a weight" and "Enter 0 for bodyweight" under it; Bodyweight and Time start at 0 under "Added"; Add exercise offers Weight & reps / Bodyweight / Time; Customize switches the first two for your own exercises | `utils/exerciseLoad.js`, `ExerciseDetail.jsx`'s `needsWeight`, `AddEditExerciseModal.jsx`, `ConfigureExerciseModal.jsx`, `V108__seed_library_load_types.sql` |
 | **search finds other names ("OHP", "RDL") and muscles**, after name matches, and says why under the result | `utils/exerciseSearch.js` (`rankExercise`, `matchReason`), `V96__seed_library_exercise_aliases.sql` (the examples must stay seeded) |
+| **search: Cancel starts the next search fresh; in a browser, Back from an exercise opened from the results brings them back as they were** | `components/log/LogTab.jsx` (`cancelSearch`, `leaveSearchForExercise`, `reopenSearch`), `ExerciseSearchScreen.jsx` (`initialTerm`, `initialScrollY`), `components/log/searchRoute.js#keptSearchState` |
 | **which records are celebrated** (est. 1RM, top weight, session volume), that volume fires once per workout, that a first-ever set is a starting mark with a quieter "First <exercise>" card — **only the very first set; anything beating it, same workout included, is a full "New PR!"** — **and that offline (server unconfirmed) a first set gets the full "New PR!" instead**, and that the celebration stays until dismissed | `exerciseMetrics.js`'s `pr` blocks, `utils/prDetection.js` (`isCertainFirstEver`, `summaryConfirmsNeverLogged`), `UIContext#showCelebration`, `PRCelebration.jsx` |
 | **what volume counts** — weight × reps, total reps on a bodyweight exercise, total time on a hold — and that an exercise's first workout sets the volume baseline rather than a record | `utils/sessionVolume.js`, `stats/SessionVolume.java`, `shared/record-rules/session-volume-cases.json` |
 | **that PR detection happens on the device, so it works with no signal** | moving detection back to the server's `isPR`, or gating it on `useOnlineStatus` |

@@ -32,7 +32,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     await tagExercise(page, 'Push');
     await logSetAndDismissCelebration(page);
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Back Squat');
     await tagExercise(page, 'Legs');
     await logSetAndDismissCelebration(page);

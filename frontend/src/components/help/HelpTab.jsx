@@ -251,8 +251,9 @@ export default function HelpTab() {
           The search box reaches the full library. Tapping it opens search full screen, listing every
           exercise A to Z before you type anything, so you can browse. Typing narrows the list, and
           search is forgiving about word order, so &ldquo;barbell squat&rdquo; finds{' '}
-          <strong>Barbell Back Squat</strong>. You don&rsquo;t have to guess the exact name. <strong>Cancel</strong> takes you back to your list and keeps what you typed,
-          so one more tap brings the results back.
+          <strong>Barbell Back Squat</strong>. You don&rsquo;t have to guess the exact name. <strong>Cancel</strong> takes you back to your list,
+          and the next search starts fresh. Worth knowing: in a browser, Back from an exercise you
+          opened from the results brings that search back just as you left it, so you can try the next one.
         </p>
         <p>
           It knows other names too: &ldquo;OHP&rdquo; or &ldquo;military press&rdquo; finds{' '}

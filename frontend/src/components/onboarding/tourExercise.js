@@ -19,7 +19,7 @@ function isEligible(exercise) {
 // unit tested with plain objects, and mounted straight inside ProductTour rather than AppShell (see
 // that component's own header comment on why History/PRs/Trends must not gain a permanent catalog
 // observer just for this). The tour writes nothing: whatever this returns is handed straight to
-// AppStateContext's selectExercise, a pure dispatch.
+// ProductTour's navigation to that exercise's route (/app/log/exercise/<id>).
 //
 // Fallback order: the person's first favorite -> the person's first listed exercise -> a named
 // catalog preference, matched case-insensitively -> the first eligible catalog row sorted by name

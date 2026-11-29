@@ -137,7 +137,7 @@ forEachConnectivityMode<{ personName: string }>('the session-exercises list badg
     await expect(page.getByText('100lb×10', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Log' }).click();
     // Ending a workout may already have returned to the picker.
-    const back = page.getByRole('button', { name: /All exercises/ });
+    const back = page.getByRole('button', { name: '← Log' });
     if (await back.isVisible()) await back.click();
     await pickExercise(page, 'Barbell Bench Press');
     await expect(page.getByText(/\(100lb×10\)/)).toBeVisible();

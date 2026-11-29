@@ -33,7 +33,7 @@ const rowFor = (page: Page, exercise: string) => page.getByRole('button', { name
 // Log opens on the picker or on the exercise last selected; wait for either before deciding.
 async function toExercise(page: Page, exercise: string) {
   const picker = searchTrigger(page);
-  await expect(picker.or(page.getByRole('button', { name: /All exercises/ }))).toBeVisible();
+  await expect(picker.or(page.getByRole('button', { name: '← Log' }))).toBeVisible();
   if (!(await picker.isVisible())) await backToPicker(page);
   await pickExercise(page, exercise);
 }

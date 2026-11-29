@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LogTab from './LogTab';
+import { exercisePath } from './searchRoute';
 import { renderWithQuery } from '../../test/queryWrapper';
 import { setExerciseIdMapping, clearExerciseIdMap } from '../../lib/exerciseIdMap';
 import { useAppState } from '../../context/AppStateContext';
@@ -42,20 +43,22 @@ vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('./ExercisePicker', () => ({
-  default: ({ onAddExercise, onOpenSearch }) => (
+  default: ({ onAddExercise, onOpenSearch, onSelectExercise }) => (
     <div>
       exercise-picker
       <button onClick={() => onAddExercise('Zercher Squat')}>mock-add-own</button>
       <button onClick={onOpenSearch}>mock-open-search</button>
+      <button onClick={() => onSelectExercise(1)}>mock-pick-bench</button>
     </div>
   ),
 }));
 // Exposes onSetLogged as a button, so the routine-step wiring can be driven without the real screen.
 vi.mock('./ExerciseDetail', () => ({
-  default: ({ onSetLogged }) => (
+  default: ({ onSetLogged, onBack }) => (
     <div>
       exercise-detail
       <button onClick={onSetLogged}>mock-log-set</button>
+      <button onClick={onBack}>mock-deleted</button>
     </div>
   ),
 }));
@@ -72,6 +75,43 @@ vi.mock('./SessionSummary', () => ({
     </div>
   ),
 }));
+
+// Which exercise is open is the route (/app/log/exercise/<id>), so a test with one open starts on
+// its path. `selectedExerciseId` on the mocked app state below is only these tests' shorthand for
+// that starting path; LogTab itself never reads it. `routed` reports where the router is.
+const routed = { pathname: null, navigate: null, state: null };
+function RouteProbe() {
+  const location = useLocation();
+  routed.pathname = location.pathname;
+  routed.state = location.state;
+  routed.navigate = useNavigate();
+  return null;
+}
+function LogRoutes({ entries }) {
+  // One element for every Log route, as App.jsx renders: moving between them keeps LogTab mounted.
+  const element = (
+    <>
+      <LogTab />
+      <RouteProbe />
+    </>
+  );
+  return (
+    <MemoryRouter initialEntries={entries}>
+      <Routes>
+        <Route path="/app/log" element={element} />
+        <Route path="/app/log/search" element={element} />
+        <Route path="/app/log/exercise/:exerciseId" element={element} />
+        <Route path="/app/history" element={<RouteProbe />} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+// Where the mocked app state says to start: on its exercise's route, or the Log page.
+function logRoutesFor() {
+  // The mock's current value, read as a plain function: outside a component this is not a hook call.
+  const id = vi.mocked(useAppState)()?.selectedExerciseId;
+  return <LogRoutes entries={[id != null ? exercisePath(id) : '/app/log']} />;
+}
 
 const routine = {
   id: 9,
@@ -90,8 +130,6 @@ function baseAppState(overrides = {}) {
     routineIndex: 0,
     routineLoggedSteps: [],
     editingSession: null,
-    selectExercise: vi.fn(),
-    backToPicker: vi.fn(),
     startRoutine: vi.fn(),
     jumpToRoutineIndex: vi.fn(),
     nextExerciseInRoutine: vi.fn(),
@@ -131,29 +169,35 @@ describe('LogTab routine nav button placement', () => {
   it('shows the routine nav button on the exercise picker too, before an exercise is selected', () => {
     const appState = baseAppState({ selectedExerciseId: null, routineIndex: 0 });
     useAppState.mockReturnValue(appState);
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(screen.getByText('exercise-picker')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next exercise' }));
-    expect(appState.nextExerciseInRoutine).toHaveBeenCalledWith([1, 2], 1);
+    expect(appState.nextExerciseInRoutine).toHaveBeenCalledWith(1);
+    // From the picker it opens the step's exercise.
+    expect(routed.pathname).toBe('/app/log/exercise/2');
   });
 
   it('shows "Next exercise" in the routine card while mid-routine, and advances on click', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     const button = screen.getByText('Next exercise');
     expect(button).toBeInTheDocument();
     expect(screen.getByText('Push Day')).toBeInTheDocument();
 
     fireEvent.click(button);
-    expect(useAppState.mock.results[0].value.nextExerciseInRoutine).toHaveBeenCalledWith([1, 2], 1);
+    expect(useAppState.mock.results[0].value.nextExerciseInRoutine).toHaveBeenCalledWith(1);
+    // Stepping swaps the exercise in place: Back leaves the routine, not each step.
+    expect(routed.pathname).toBe('/app/log/exercise/2');
+    act(() => routed.navigate(-1));
+    expect(routed.pathname).not.toBe('/app/log/exercise/1');
   });
 
   it('shows "Finish routine" in the routine card on the last exercise', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1 }));
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(screen.getByText('Finish routine')).toBeInTheDocument();
     expect(screen.queryByText('Next exercise')).not.toBeInTheDocument();
@@ -167,7 +211,7 @@ describe('LogTab routine nav button placement', () => {
 
     it('shows a step skipped ahead of, with nothing logged, as skipped rather than done', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1 }));
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       expect(screen.getByRole('button', { name: 'Bench Press, skipped' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Bench Press, done' })).not.toBeInTheDocument();
@@ -176,7 +220,7 @@ describe('LogTab routine nav button placement', () => {
     it('shows a step done once a set has been logged at it', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1, routineLoggedSteps: [0] }));
       useSessionEntries.mockReturnValue([benchSet]);
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       expect(screen.getByRole('button', { name: 'Bench Press, done' })).toBeInTheDocument();
     });
@@ -184,7 +228,7 @@ describe('LogTab routine nav button placement', () => {
     it('keeps a later step done after going back to an earlier one', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0, routineLoggedSteps: [1] }));
       useSessionEntries.mockReturnValue([pressSet]);
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       expect(screen.getByRole('button', { name: 'Overhead Press, done' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Bench Press' })).toHaveAttribute('aria-current', 'step');
@@ -196,12 +240,14 @@ describe('LogTab routine nav button placement', () => {
       useSessionEntries.mockReturnValue([pressSet]);
       const showToast = vi.fn();
       useUI.mockReturnValue({ ...SEARCH_UI, showToast });
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
-      expect(appState.nextExerciseInRoutine).toHaveBeenCalledWith([1, 2], null);
+      expect(appState.nextExerciseInRoutine).toHaveBeenCalledWith(null);
       expect(showToast).toHaveBeenCalledWith('Routine finished — 1 skipped', 2400);
+      // Finishing ends on the Log page.
+      expect(routed.pathname).toBe('/app/log');
     });
 
     it('says "Routine complete!" only when every step was done', () => {
@@ -209,7 +255,7 @@ describe('LogTab routine nav button placement', () => {
       useSessionEntries.mockReturnValue([benchSet, pressSet]);
       const showToast = vi.fn();
       useUI.mockReturnValue({ ...SEARCH_UI, showToast });
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
@@ -219,7 +265,7 @@ describe('LogTab routine nav button placement', () => {
     it("records the current step when a set is logged for the current step's exercise", () => {
       const appState = baseAppState({ selectedExerciseId: 2, routineIndex: 1 });
       useAppState.mockReturnValue(appState);
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-log-set' }));
 
@@ -233,7 +279,7 @@ describe('LogTab routine nav button placement', () => {
       useAppState.mockReturnValue(appState);
       useLiveSession.mockReturnValue({ session: { id: 55, startedAt: '2026-07-15T12:00:00Z' }, refetch: vi.fn() });
       useSessionEntries.mockReturnValue([benchSet]);
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-remove-bench' }));
 
@@ -244,7 +290,7 @@ describe('LogTab routine nav button placement', () => {
       // On step 1 (Bench Press), but Overhead Press was opened from the picker.
       const appState = baseAppState({ selectedExerciseId: 2, routineIndex: 0 });
       useAppState.mockReturnValue(appState);
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-log-set' }));
 
@@ -261,7 +307,7 @@ describe('LogTab routine nav button placement', () => {
       useAppState.mockReturnValue(appState);
       const showToast = vi.fn();
       useUI.mockReturnValue({ ...SEARCH_UI, showToast });
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
@@ -274,7 +320,7 @@ describe('LogTab routine nav button placement', () => {
     it('offers "End routine" on the picker too, with no exercise selected', () => {
       const appState = baseAppState({ selectedExerciseId: null, routineIndex: 0 });
       useAppState.mockReturnValue(appState);
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       expect(screen.getByText('exercise-picker')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
@@ -286,7 +332,7 @@ describe('LogTab routine nav button placement', () => {
     // close, so assert it at a position where "Finish routine" is nowhere on screen.
     it('is available mid-routine, where "Finish routine" is not', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       expect(screen.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
       expect(screen.queryByText('Finish routine')).not.toBeInTheDocument();
@@ -298,7 +344,7 @@ describe('LogTab routine nav button placement', () => {
     it('leaves the live workout session running', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
       useLiveSession.mockReturnValue({ session: { id: 55, startedAt: '2026-07-15T12:00:00Z' }, refetch: vi.fn() });
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
@@ -313,7 +359,7 @@ describe('LogTab routine nav button placement', () => {
     // over -- and there is no second exit to leave behind.
     it('is absent once no routine is active', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
-      render(<MemoryRouter><LogTab /></MemoryRouter>);
+      render(logRoutesFor());
 
       expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
     });
@@ -324,10 +370,10 @@ describe('LogTab routine nav button placement', () => {
     // scrollIntoView on the newly-current pill -- not actual on-screen movement.
     Element.prototype.scrollIntoView = vi.fn();
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
-    const { rerender } = render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
-    useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1 }));
-    rerender(<MemoryRouter><LogTab /></MemoryRouter>);
+    useAppState.mockReturnValue(baseAppState({ routineIndex: 1 }));
+    act(() => routed.navigate(exercisePath(2), { replace: true }));
 
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   });
@@ -343,7 +389,7 @@ describe('LogTab routine nav button placement', () => {
     useAppState.mockReturnValue(appState);
     useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: false });
 
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(appState.endRoutine).not.toHaveBeenCalled();
   });
@@ -362,7 +408,7 @@ describe('LogTab routine nav button placement', () => {
     // fetched by this observer.
     useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: false });
 
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(appState.endRoutine).not.toHaveBeenCalled();
   });
@@ -374,7 +420,7 @@ describe('LogTab routine nav button placement', () => {
     useAppState.mockReturnValue(appState);
     useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: true, fetchedAfterMount: true });
 
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(appState.endRoutine).not.toHaveBeenCalled();
   });
@@ -387,7 +433,7 @@ describe('LogTab routine nav button placement', () => {
     useAppState.mockReturnValue(appState);
     useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: true });
 
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(appState.endRoutine).toHaveBeenCalled();
   });
@@ -402,14 +448,14 @@ describe('LogTab routine nav button placement', () => {
     useSessionEntries.mockReturnValue([
       { exerciseId: 1, exerciseName: 'Bench Press', sets: [{ id: 'optimistic-a', weight: 135, reps: 5, unit: 'lb', optimistic: true }] },
     ]);
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(screen.getByText('session-summary')).toBeInTheDocument();
     expect(screen.getByText('Bench Press: 1 set(s)')).toBeInTheDocument();
   });
 });
 
-// "← All exercises" and "Exercise history →" are how you leave the exercise screen, so they lead it
+// "← Log" and "Exercise history →" are how you leave the exercise screen, so they lead it
 // -- above the routine card when a routine is running, not inside ExerciseDetail below it.
 describe('LogTab exercise-screen links', () => {
   const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -421,10 +467,12 @@ describe('LogTab exercise-screen links', () => {
   }
   function renderAt(appState) {
     useAppState.mockReturnValue(appState);
+    const element = <LogTab />;
     render(
-      <MemoryRouter initialEntries={['/app/log']}>
+      <MemoryRouter initialEntries={[appState.selectedExerciseId != null ? exercisePath(appState.selectedExerciseId) : '/app/log']}>
         <Routes>
-          <Route path="/app/log" element={<LogTab />} />
+          <Route path="/app/log" element={element} />
+          <Route path="/app/log/exercise/:exerciseId" element={element} />
           <Route path="/app/history" element={<HistoryProbe />} />
         </Routes>
       </MemoryRouter>,
@@ -446,7 +494,7 @@ describe('LogTab exercise-screen links', () => {
   it('puts both links above the routine card while a routine is running', () => {
     renderAt(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
 
-    const back = screen.getByRole('button', { name: '← All exercises' });
+    const back = screen.getByRole('button', { name: '← Log' });
     expect(precedes(back, screen.getByText('Push Day'))).toBe(true);
     expect(precedes(back, screen.getByText('exercise-detail'))).toBe(true);
   });
@@ -455,13 +503,13 @@ describe('LogTab exercise-screen links', () => {
     renderAt(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
 
     expect(screen.queryByText('Push Day')).not.toBeInTheDocument();
-    expect(precedes(screen.getByRole('button', { name: '← All exercises' }), screen.getByText('exercise-detail'))).toBe(true);
+    expect(precedes(screen.getByRole('button', { name: '← Log' }), screen.getByText('exercise-detail'))).toBe(true);
   });
 
   it('shares one row, one recipe and one size between the two links', () => {
     renderAt(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
 
-    const back = screen.getByRole('button', { name: '← All exercises' });
+    const back = screen.getByRole('button', { name: '← Log' });
     const history = screen.getByRole('button', { name: 'View exercise history for Bench Press' });
     expect(history.parentElement).toBe(back.parentElement);
     expect(back).toHaveClass('nav-link');
@@ -471,12 +519,9 @@ describe('LogTab exercise-screen links', () => {
     expect(history).toHaveTextContent(/^Exercise history →$/);
   });
 
-  it('goes back to the picker, and hands the exercise to History with a way back', () => {
+  it('hands the exercise to History with a way back', () => {
     const appState = baseAppState({ selectedExerciseId: 1, activeRoutineId: null });
     renderAt(appState);
-
-    fireEvent.click(screen.getByRole('button', { name: '← All exercises' }));
-    expect(appState.backToPicker).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'View exercise history for Bench Press' }));
     expect(screen.getByText(/history-probe/)).toHaveTextContent(
@@ -488,7 +533,7 @@ describe('LogTab exercise-screen links', () => {
     renderAt(baseAppState({ selectedExerciseId: null }));
 
     expect(screen.getByText('exercise-picker')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '← All exercises' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '← Log' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /View exercise history/ })).not.toBeInTheDocument();
   });
 });
@@ -511,35 +556,35 @@ describe('LogTab "create a routine" banner', () => {
 
   it('shows the banner when the person has no routines', () => {
     useRoutines.mockReturnValue({ routines: [], loading: false });
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(screen.getByText(bannerText, { exact: false })).toBeInTheDocument();
   });
 
   it('hides the banner while routines are still loading', () => {
     useRoutines.mockReturnValue({ routines: [], loading: true });
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
   });
 
   it('hides the banner once the person has at least one routine', () => {
     useRoutines.mockReturnValue({ routines: [routine], loading: false });
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
 
     expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
   });
 
   it('dismissing the banner hides it and keeps it hidden across remounts for that person', () => {
     useRoutines.mockReturnValue({ routines: [], loading: false });
-    const { unmount } = render(<MemoryRouter><LogTab /></MemoryRouter>);
+    const { unmount } = render(logRoutesFor());
 
     expect(screen.getByText(bannerText, { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
 
     unmount();
-    render(<MemoryRouter><LogTab /></MemoryRouter>);
+    render(logRoutesFor());
     expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
   });
 });
@@ -548,13 +593,13 @@ describe('LogTab "create a routine" banner', () => {
 // Creating an exercise stopped opening its detail screen while ONLINE: handleExerciseCreated
 // awaited an invalidation of queryKeys.exercises()/personExercises() -- the exact two keys
 // insertOptimisticExercise had just written the new exercise into -- so the optimistic row was
-// evicted milliseconds before selectExercise named it, and selectedExercise resolved to null.
+// evicted milliseconds before it was opened, and selectedExercise resolved to null.
 // Offline the same await is a no-op (a paused query's invalidation resolves immediately), which is
 // why every existing spec ran in a mode where the bug is invisible. See
 // docs/incidents/2026-08-19-exercise-create-navigation-lost-online.md.
 describe('opening a newly created exercise', () => {
   // Never-settling refetches. This is the whole point of the test: if handleExerciseCreated ever
-  // awaits one of these again, selectExercise is never reached and the assertions below fail --
+  // awaits one of these again, the exercise is never opened and the assertions below fail --
   // which is exactly the shape the online bug had.
   const neverSettles = () => vi.fn(() => new Promise(() => {}));
 
@@ -576,16 +621,15 @@ describe('opening a newly created exercise', () => {
   it('selects the new exercise immediately, without waiting on a catalog refetch', async () => {
     const appState = baseAppState({ selectedExerciseId: null, activeRoutineId: null });
     useAppState.mockReturnValue(appState);
-    renderWithQuery(<MemoryRouter><LogTab /></MemoryRouter>);
+    renderWithQuery(logRoutesFor());
 
     fireEvent.click(screen.getByRole('button', { name: 'mock-add-own' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add', exact: true }));
 
-    // The optimistic temp id, selected straight off the row the modal just wrote into the cache.
+    // The optimistic temp id, opened straight off the row the modal just wrote into the cache.
     // The temp -> real swap happens later, via LogTab's mutation-cache subscription.
-    await waitFor(() => expect(appState.selectExercise).toHaveBeenCalledTimes(1));
-    expect(appState.selectExercise).toHaveBeenCalledWith(expect.stringMatching(/^temp-exercise-/));
+    await waitFor(() => expect(routed.pathname).toMatch(/^\/app\/log\/exercise\/temp-exercise-/));
   });
 
   it('migrates a restored temp selection to the real id already waiting in the map', () => {
@@ -596,9 +640,10 @@ describe('opening a newly created exercise', () => {
     const appState = baseAppState({ selectedExerciseId: 'temp-exercise-restored', activeRoutineId: null });
     useAppState.mockReturnValue(appState);
 
-    renderWithQuery(<MemoryRouter><LogTab /></MemoryRouter>);
+    renderWithQuery(logRoutesFor());
 
-    expect(appState.selectExercise).toHaveBeenCalledWith(4242);
+    // In place: the same screen, now under the real id.
+    expect(routed.pathname).toBe('/app/log/exercise/4242');
   });
 
   it('leaves an unmapped temp selection alone', () => {
@@ -607,9 +652,9 @@ describe('opening a newly created exercise', () => {
     const appState = baseAppState({ selectedExerciseId: 'temp-exercise-queued', activeRoutineId: null });
     useAppState.mockReturnValue(appState);
 
-    renderWithQuery(<MemoryRouter><LogTab /></MemoryRouter>);
+    renderWithQuery(logRoutesFor());
 
-    expect(appState.selectExercise).not.toHaveBeenCalled();
+    expect(routed.pathname).toBe('/app/log/exercise/temp-exercise-queued');
   });
 });
 
@@ -649,7 +694,7 @@ describe('LogTab exercise search screen', () => {
   });
 
   // Both routes render LogTab, as App.jsx does; the probe reports where the router is.
-  function renderLog(path = '/app/log') {
+  function renderLog(entries = '/app/log') {
     const where = { pathname: null, navigate: null };
     function Probe() {
       where.pathname = useLocation().pathname;
@@ -663,10 +708,12 @@ describe('LogTab exercise search screen', () => {
       </>
     );
     render(
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={Array.isArray(entries) ? entries : [entries]}>
         <Routes>
           <Route path="/app/log" element={element} />
           <Route path="/app/log/search" element={element} />
+          <Route path="/app/log/exercise/:exerciseId" element={element} />
+          <Route path="/app/history" element={<Probe />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -730,6 +777,149 @@ describe('LogTab exercise search screen', () => {
     await waitFor(() => expect(searchScreen()).toBeNull());
     expect(where.pathname).toBe('/app/log');
     expect(screen.getByText('exercise-picker')).toBeVisible();
+  });
+
+  // Back goes to the screen you came from (Nate, 2026-11-29). The selection is app state, so every
+  // screen of the Log tab is one URL; each opened exercise gets its own history entry, and the search's
+  // entry keeps its results for the way back. Before, Back popped to an entry with the same address
+  // and nothing changed on screen.
+  describe('Back from an exercise', () => {
+    function exerciseShown() {
+      return screen.queryByText('exercise-detail') !== null;
+    }
+
+    async function chooseBenchFromSearch(where, { term = 'bench', scrolledTo = 300 } = {}) {
+      fireEvent.click(screen.getByRole('button', { name: 'mock-open-search' }));
+      await waitFor(() => expect(where.pathname).toBe('/app/log/search'));
+      fireEvent.change(within(searchScreen()).getByPlaceholderText('Search all exercises'), { target: { value: term } });
+      const result = await within(searchScreen()).findByRole('button', { name: 'Bench Press' });
+      scrollY = scrolledTo; // the person scrolled the results before choosing
+      fireEvent.click(result);
+      await waitFor(() => expect(searchScreen()).toBeNull());
+      await waitFor(() => expect(where.pathname).toBe('/app/log/exercise/1'));
+      expect(exerciseShown()).toBe(true);
+    }
+
+    it('from a search result, Back reopens those results as they were, then the Log page', async () => {
+      const where = renderLog();
+      await chooseBenchFromSearch(where);
+
+      act(() => where.navigate(-1));
+
+      await waitFor(() => expect(searchScreen()).not.toBeNull());
+      expect(where.pathname).toBe('/app/log/search');
+      expect(exerciseShown()).toBe(false);
+      const field = within(searchScreen()).getByPlaceholderText('Search all exercises');
+      expect(field, 'the term is kept').toHaveValue('bench');
+      expect(document.activeElement, 'no tap, so no keyboard').not.toBe(field);
+      await within(searchScreen()).findByRole('button', { name: 'Bench Press' });
+      await waitFor(() => expect(scrollY, 'where the results were scrolled').toBe(300));
+
+      act(() => where.navigate(-1));
+
+      await waitFor(() => expect(searchScreen()).toBeNull());
+      expect(where.pathname).toBe('/app/log');
+      expect(screen.getByText('exercise-picker')).toBeVisible();
+    });
+
+    it('the reopened results work like a tapped search: a choice opens it, Cancel goes to the Log page', async () => {
+      const where = renderLog();
+      await chooseBenchFromSearch(where);
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(searchScreen()).not.toBeNull());
+
+      fireEvent.click(await within(searchScreen()).findByRole('button', { name: 'Bench Press' }));
+      await waitFor(() => expect(exerciseShown()).toBe(true));
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(searchScreen()).not.toBeNull());
+      expect(within(searchScreen()).getByPlaceholderText('Search all exercises')).toHaveValue('bench');
+
+      fireEvent.click(within(searchScreen()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(searchScreen()).toBeNull());
+      expect(where.pathname).toBe('/app/log');
+      expect(screen.getByText('exercise-picker')).toBeVisible();
+      // A search opened by a tap still starts empty.
+      fireEvent.click(screen.getByRole('button', { name: 'mock-open-search' }));
+      expect(within(searchScreen()).getByPlaceholderText('Search all exercises')).toHaveValue('');
+    });
+
+    it('from the Log page (a favorite, a previously logged exercise), Back goes to the Log page; Forward reopens it', async () => {
+      const where = renderLog();
+      fireEvent.click(screen.getByRole('button', { name: 'mock-pick-bench' }));
+      await waitFor(() => expect(exerciseShown()).toBe(true));
+
+      act(() => where.navigate(-1));
+
+      await waitFor(() => expect(exerciseShown()).toBe(false));
+      expect(screen.getByText('exercise-picker')).toBeVisible();
+      expect(searchScreen()).toBeNull();
+
+      act(() => where.navigate(1));
+      await waitFor(() => expect(exerciseShown()).toBe(true));
+    });
+
+    // "← Log" opens the Log page, as it says, from wherever the exercise was opened -- a plain new
+    // screen, so Back from it returns to the exercise (where you came from), and the Back after that
+    // to where the exercise came from. No press is dead: each one changes the screen.
+    it('"← Log" from the Log page opens it; Back returns to the exercise, then the Log page before it', async () => {
+      const where = renderLog(['/app/history', '/app/log']);
+      fireEvent.click(screen.getByRole('button', { name: 'mock-pick-bench' }));
+      await waitFor(() => expect(exerciseShown()).toBe(true));
+
+      fireEvent.click(screen.getByRole('button', { name: '← Log' }));
+      await waitFor(() => expect(exerciseShown()).toBe(false));
+      expect(where.pathname).toBe('/app/log');
+      expect(screen.getByText('exercise-picker')).toBeVisible();
+
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(exerciseShown()).toBe(true));
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(exerciseShown()).toBe(false));
+      expect(where.pathname).toBe('/app/log');
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(where.pathname).toBe('/app/history'));
+    });
+
+    it('"← Log" from a search result opens the Log page, not the results; Back returns to the exercise', async () => {
+      const where = renderLog();
+      await chooseBenchFromSearch(where);
+
+      fireEvent.click(screen.getByRole('button', { name: '← Log' }));
+      await waitFor(() => expect(exerciseShown()).toBe(false));
+      expect(where.pathname).toBe('/app/log');
+      expect(searchScreen()).toBeNull();
+      expect(screen.getByText('exercise-picker')).toBeVisible();
+
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(exerciseShown()).toBe(true));
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(searchScreen()).not.toBeNull());
+    });
+
+    // A deleted exercise's screen is gone from under you: it goes BACK (useGoBack), never opens the
+    // Log page on top of an address that now shows nothing. MemoryRouter keeps no history.state, so
+    // this is useGoBack's no-history fallback: the Log page, replacing the deleted exercise's entry.
+    it('deleting the exercise leaves its screen without leaving its address behind', async () => {
+      const where = renderLog(['/app/history', '/app/log/exercise/1']);
+      expect(exerciseShown()).toBe(true);
+
+      fireEvent.click(screen.getByRole('button', { name: 'mock-deleted' }));
+
+      await waitFor(() => expect(where.pathname).toBe('/app/log'));
+      act(() => where.navigate(-1));
+      await waitFor(() => expect(where.pathname).toBe('/app/history'));
+    });
+
+    it('a reload on the exercise keeps it open, and Back still reopens the results', async () => {
+      // MemoryRouter cannot reload; starting on the same entries is what a reload restores.
+      const where = renderLog(['/app/log', { pathname: '/app/log/search', state: { searchTerm: 'bench', scrollY: 0 } }, '/app/log/exercise/1']);
+      expect(exerciseShown()).toBe(true);
+
+      act(() => where.navigate(-1));
+
+      await waitFor(() => expect(searchScreen()).not.toBeNull());
+      expect(within(searchScreen()).getByPlaceholderText('Search all exercises')).toHaveValue('bench');
+    });
   });
 
   // Only a tap can raise the keyboard, so the screen never opens by itself: a reload or a restored

@@ -28,8 +28,8 @@ export const TOUR_ANCHORS = {
 };
 
 // `screen` declares where each step needs the app arranged, applied by ProductTour's one effect
-// keyed on stepIndex: navigate if `route` differs from the current pathname; call `backToPicker()`
-// for `exercise: 'none'`; call `selectExercise(tourExerciseId)` for `exercise: 'open'`. Declarative
+// keyed on stepIndex: navigate to `route`, or for `exercise: 'open'` to the tour exercise's own
+// route (/app/log/exercise/<id>), when it differs from the current pathname. Declarative
 // rather than an imperative switch is what makes stepping BACKWARDS re-arrange for free -- there is
 // no separate "undo" path to keep in sync with the forward one.
 // What steps 5-6 show in the steppers (`screen.sampleDraft`), so the spotlit Log set is a working

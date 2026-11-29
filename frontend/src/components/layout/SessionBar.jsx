@@ -13,6 +13,7 @@ import EndWorkoutSheet from '../shared/EndWorkoutSheet';
 import Button from '../shared/Button';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import { IconTimer } from '../shared/icons';
+import { useExerciseScreen } from '../log/useExerciseScreen';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
 // and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
@@ -30,7 +31,8 @@ import { IconTimer } from '../shared/icons';
 // the bar appears instantly with an honest start time in every connectivity mode; the rest timer is
 // a client-side wall clock with no network dependency at all.
 export default function SessionBar() {
-  const { activePersonId, editingSession, endRoutine, backToPicker } = useAppState();
+  const { activePersonId, editingSession, endRoutine } = useAppState();
+  const { closeExercise } = useExerciseScreen();
   const { session, refetch: refetchLiveSession } = useLiveSession(activePersonId);
   const { restTimers, showToast } = useUI();
   const [restEnabled] = useRestTimerPreference(activePersonId);
@@ -88,8 +90,9 @@ export default function SessionBar() {
   function handleEnded({ hadSets }) {
     setEndSheet((sheet) => sheet && { ...sheet, ended: true });
     endRoutine();
-    // Ending a workout from the exercise screen returns this person to their Log picker.
-    backToPicker();
+    // Ending a workout returns this person to their Log page: from the exercise screen at once,
+    // from any other tab the next time they open Log.
+    closeExercise();
     refetchLiveSession();
     // A workout with nothing in it (a mis-tap, every set deleted) has no card to show, so it gets
     // the plain sentence -- congratulating it would be worse.

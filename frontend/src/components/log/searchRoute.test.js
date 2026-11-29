@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { exerciseIdFromPath, exercisePath, isLogScreenPath } from './searchRoute';
+
+// The open exercise is a route; these are the two directions of its path.
+describe('the exercise route', () => {
+  it('round-trips a server id as a number, so it equals the ids in the exercise lists', () => {
+    expect(exercisePath(42)).toBe('/app/log/exercise/42');
+    expect(exerciseIdFromPath(exercisePath(42))).toBe(42);
+  });
+
+  it('round-trips a not-yet-synced temp id as itself', () => {
+    const temp = 'temp-exercise-1764400000000-ab12';
+    expect(exerciseIdFromPath(exercisePath(temp))).toBe(temp);
+  });
+
+  it('names no exercise on any other path', () => {
+    expect(exerciseIdFromPath('/app/log')).toBeNull();
+    expect(exerciseIdFromPath('/app/log/search')).toBeNull();
+    expect(exerciseIdFromPath('/app/log/exercise/')).toBeNull();
+    expect(exerciseIdFromPath('/app/log/exercise/4/extra')).toBeNull();
+    expect(exerciseIdFromPath('/app/history')).toBeNull();
+  });
+
+  it('counts the Log page and an exercise as Log screens to come back to, never the search', () => {
+    expect(isLogScreenPath('/app/log')).toBe(true);
+    expect(isLogScreenPath('/app/log/exercise/42')).toBe(true);
+    expect(isLogScreenPath('/app/log/search')).toBe(false);
+    expect(isLogScreenPath('/app/history')).toBe(false);
+  });
+});

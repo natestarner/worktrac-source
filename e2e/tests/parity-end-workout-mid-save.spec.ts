@@ -26,7 +26,7 @@ forEachConnectivityMode<State>('ending a workout mid-save ends it, and the next 
   navigate: async (page) => {
     // Ending from the exercise screen returns to the picker, but not necessarily in every mode's
     // timing -- go through the picker either way.
-    const back = page.getByRole('button', { name: /All exercises/ });
+    const back = page.getByRole('button', { name: '← Log' });
     if (await back.isVisible()) await back.click();
     await pickExercise(page, 'Barbell Bench Press');
   },
@@ -128,7 +128,7 @@ forEachConnectivityMode<State>('a workout ended mid-save still counts toward the
   setup: (page, request) => endWorkoutMidSave(page, request, 'Chin-up', 10),
 
   navigate: async (page) => {
-    const back = page.getByRole('button', { name: /All exercises/ });
+    const back = page.getByRole('button', { name: '← Log' });
     if (await back.isVisible()) await back.click();
     await pickExercise(page, 'Chin-up');
   },

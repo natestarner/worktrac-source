@@ -18,7 +18,7 @@ test.describe('Log workout', () => {
 
     // Selecting an exercise clears the search box, so returning to the picker starts
     // fresh instead of still showing the old search term.
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(searchTrigger(page)).toHaveText('Search all exercises');
     await pickExercise(page, 'Barbell Bench Press');
     await expect(logSetButton(page)).toBeVisible();
@@ -76,7 +76,7 @@ test.describe('Log workout', () => {
     await dismissPrCelebration(page);
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1);
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     const sessionList = page.locator('.session-exercises');
     await expect(sessionList.getByText('Barbell Bench Press')).toBeVisible();
 
@@ -181,7 +181,7 @@ test.describe('Log workout', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await logSetAt(page, 185, 5);
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     const summary = await holdSummaryRequests(page);
     await pickExercise(page, 'Pull-up');
 

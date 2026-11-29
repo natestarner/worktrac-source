@@ -85,7 +85,7 @@ test.describe('App Settings', () => {
 
     // A preloaded (system) exercise is immutable: its Customize modal is badged as preloaded
     // and offers no delete.
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
     await expect(page.getByRole('dialog').getByText('Preloaded exercise')).toBeVisible();

@@ -24,7 +24,7 @@ const LOWER_LIKE_LATENCY_MS = 800;
 // One ordinary workout of one set, entirely on the server before returning -- so the ONLY stale
 // thing in these specs is the cached summary, not a write still in the outbox.
 async function workout(page: Page, reps: number) {
-  const back = page.getByRole('button', { name: /All exercises/ });
+  const back = page.getByRole('button', { name: '← Log' });
   if (await back.isVisible()) await back.click();
   await pickExercise(page, 'Chin-up');
   await setStepperPair(page, 0, reps);
@@ -38,7 +38,7 @@ async function workout(page: Page, reps: number) {
 }
 
 async function reopenChinUp(page: Page) {
-  const back = page.getByRole('button', { name: /All exercises/ });
+  const back = page.getByRole('button', { name: '← Log' });
   if (await back.isVisible()) await back.click();
   await pickExercise(page, 'Chin-up');
 }

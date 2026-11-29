@@ -267,7 +267,7 @@ forEachConnectivityMode<void>('switching exercises never shows the previous one\
       }, { timeout: 15000 })
       .toBe(25);
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
 
     // Record the weight field's value on every animation frame from here on. Installed on the
     // PICKER, where ExerciseDetail is unmounted and no weight input exists, so every sample

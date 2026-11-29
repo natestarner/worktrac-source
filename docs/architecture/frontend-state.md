@@ -26,7 +26,9 @@
     account to IndexedDB and rehydrated on load (first paint gated on it via `ProtectedRoute`),
     so an active routine survives a reload. Slices for removed people are pruned
     (`RECONCILE_PEOPLE`); the exposed context value still flattens the active slice to the top
-    level, so consumers read `selectedExerciseId`/`weightDraft`/etc. unchanged.
+    level, so consumers read `weightDraft`/`lastLogPath`/etc. unchanged. Which exercise is open
+    is NOT here: it is the route (`/app/log/exercise/<id>`, `components/log/useExerciseScreen.js`),
+    so Back is the browser's own; `lastLogPath` is what brings a person back to it.
     - **`lastTab` (current tab) is the one exception to "always restore where a person left
       off."** A mid-session reload must resume the persisted tab (`status` alone can't tell a
       reload apart from a fresh login — both land on `status === 'authenticated'`), but an

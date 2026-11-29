@@ -169,6 +169,9 @@ export default function App() {
                     between the two keeps LogTab mounted; the route exists so Back closes the
                     search (components/log/searchRoute.js). */}
                 <Route path="log/search" element={<LogTab />} />
+                {/* An open exercise is a route of its own, so Back is the browser's
+                    (components/log/useExerciseScreen.js). Same element: LogTab stays mounted. */}
+                <Route path="log/exercise/:exerciseId" element={<LogTab />} />
                 <Route path="history" element={<HistoryTab />} />
                 <Route path="prs" element={<PRsTab />} />
                 <Route path="routines" element={<RoutinesTab />} />

@@ -241,7 +241,7 @@ test.describe('Routines', () => {
     // renders it only when NO routine is active (`showRoutineQuickStart`), and it's suppressed for
     // the entire life of one. Its rows are labelled "<name> Start →", not "Start routine" -- that
     // button belongs to the Routines tab.
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(page.getByText('Start a routine', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Long Day/ })).toBeVisible();
   });

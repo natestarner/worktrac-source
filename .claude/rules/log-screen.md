@@ -572,7 +572,7 @@ something:
   self-destruct-at-zero destroyed the difference between going at 0:90 and sitting for five
   minutes, a number `workout_sets.rest_seconds` already records on every set.
 - **`targetSeconds` is snapshotted at `startRestTimer` and never re-derived.** The obvious
-  implementation looks it up from `selectedExerciseId`, but that is what the person is *looking
+  implementation looks it up from the open exercise, but that is what the person is *looking
   at*, not what they last logged — browse from bench to curls without logging and the ring jumps.
 - **There is a 10-minute ceiling, and a capped timer must stay in the map while leaving
   `hasActiveTimers` false.** Counting up has no natural end, so without it a forgotten timer keeps
@@ -633,7 +633,7 @@ opened**. Here nothing moves.
   its state, and a wrapper would become the sticky tab bar's containing block. Not per person (the
   person bar is hidden while it is open); not persisted (only a tap can raise the keyboard).
 - **The route `/app/log/search` (`searchRoute.js`) FOLLOWS the state, only for Back.** React Router
-  v7 renders navigation as a transition, so the tap cannot wait for it. Both routes render the same
+  renders a navigation after the handler that asked for it, so the tap cannot wait for it. (Not a transition: `main.jsx` sets `useTransitions={false}`, or a navigation paints frames later than the writes beside it -- 19 e2e specs.) Both routes render the same
   `LogTab`, so switching between them does not remount it (`LogTab.test.jsx` would lose its open
   state if it did). Closing paths:
   - **Cancel / Escape** = `navigate(-1)` when the entry was pushed (`searchEntryPushedRef`), else
@@ -643,14 +643,65 @@ opened**. Here nothing moves.
     empty (Nate, 2026-11-27). It was a per-person persisted draft, kept across Cancel, a person
     switch and a reload, from when the field sat on the Log page itself; on its own screen that text
     read as stale. Don't move it back into `AppStateContext`. A choice or "+ Add your own exercise"
-    still carries the term onward.
+    still carries the term onward, and Back from a chosen exercise brings it back (below): that is
+    the way back to results, not a draft, and it lives in the history entry, never in app state.
   - **Browser Back** closes it two ways, both needed: the route leaving the search path (works in
     `MemoryRouter`), and a **`popstate` listener** while open. A Back pressed before the search route
     has rendered never "leaves" anything, so only popstate sees it -- red in WebKit e2e without it.
   - **Choosing an exercise** (a result, or one created or opened from "+ Add your own exercise")
-    leaves for it, **replacing** the search entry, so Back from the exercise does not reopen search.
-  - **Arriving on the search route closed** (a reload, a restored `lastTab`, a deep link) goes to
-    `/app/log`. `AppShell` also records the search route as `/app/log` in `lastTab`.
+    leaves for it: the search's entry is REPLACED with what it showed (`keptSearchState`: the term
+    and the scroll) and the exercise's route is pushed on top (below). **Back from the exercise
+    reopens those results** as they were, unfocused (no tap, no keyboard; none is needed to read a
+    list), scrolled back once the deferred list is drawn; a second Back is the Log page. Nate,
+    2026-11-29: "clicking back should take you back to the screen which you came from". A reopened
+    screen is an ordinary one: Cancel pops to the Log page, a choice leaves again.
+  - **Arriving on the search route closed WITH kept results** (that Back, or a reload on it) reopens
+    them, on a POP only: the replace a choice makes is not a move back to it.
+  - **Arriving on the search route closed with nothing kept** (a restored `lastTab`, a deep link)
+    goes to `/app/log`. `AppShell` also records the search route as `/app/log` in `lastTab`.
+- **Back goes to the screen you came from because an open exercise is a ROUTE**
+  (`/app/log/exercise/<id>`, `searchRoute.js`; Nate, 2026-11-29). Back and Forward are the
+  browser's own; nothing keeps a selection and the history in step. It used to be app state
+  (`selectedExerciseId`), so every Log screen was one URL and Back popped to an entry with the same
+  address: nothing changed on screen and a second press was needed. **A first fix kept the state and
+  synced it to history entries with three effects; it failed 22 e2e specs** (History's Done raced
+  the sync and landed on the search screen). Don't bring a selection back into `AppStateContext`.
+  - **`useExerciseScreen()` is the one way to open, switch or close an exercise.** `openExercise`
+    pushes the route; `switchExercise` REPLACES it (a routine step, a temp id getting its real one),
+    so Back leaves a routine instead of walking back through its steps -- the pills are how you move
+    between steps; `closeExercise` ("← Log", finishing a routine, ending the workout) opens the Log
+    page as a plain new screen, so Back from it returns to the exercise. Off the exercise screen it
+    only resets `lastLogPath`. Plain navigation, deliberately: an earlier cut tagged each exercise
+    with where it came from and stepped back when that was the Log page; Nate chose the simpler
+    rule (2026-11-29). Every Back still changes the screen.
+  - **Deleting the exercise on screen is `leaveDeletedExercise` = `useGoBack()`**, back to where it
+    was opened from (or the Log page with no history). Opening the Log page instead would leave the
+    deleted exercise's address one Back away, showing nothing. `keyboard-scroll.spec.ts` ("deleting
+    the exercise on screen") and `LogTab.test.jsx` were both red with `closeExercise` there.
+  - **The link is "← Log", not "← All exercises" (Nate, 2026-11-29).** It goes to the Log page, and
+    "All exercises" is the search screen's A-Z list -- a different place under the same name. It
+    names a destination, so it is `closeExercise`, not `useGoBack()`.
+  - **`lastLogPath` (per person, `PERSON_DEFAULTS`) is the last Log screen**, kept by
+    `SET_LAST_TAB` (the Log page or an exercise, never the search). The Log tab links to it
+    (`TabsNav`'s `logPath`), so checking History mid-set and tapping Log comes back to the exercise;
+    and `AppShell` replaces a COLD START on `/app/log` with it, because the App Store app always
+    starts there and the open exercise used to come back with the persisted selection. Once, on
+    mount: arriving on the Log page later is a choice. A fresh sign-in, a past session starting or
+    ending, and ending a workout off the Log tab reset it to the Log page.
+    - **⚠️ It is per person, and a person switch must not write it.** `AppShell`'s lastTab effect
+      re-runs on the switch with the PREVIOUS person's path still in the URL; it skips that run
+      (`recordedTabRef`). Recording it filed one person's exercise under the other, whose Log tab
+      then opened it. `AppShell.test.jsx` and `keyboard-scroll.spec.ts` ("each person's Log tab")
+      were both red without the guard.
+    - **The Log tab is a plain `Link`, lit on every `/app/log` path.** A `NavLink` lights only when
+      the URL is under its link, and that link is the LAST Log screen, which for a moment after
+      leaving an exercise still names it (`TabsNav.test.jsx`).
+  - **The tour opens its exercise by navigating to its route** and restores the snapshot's path;
+    the draft is written in the same handler, and the navigation renders after it.
+  - History's "← Back to {exercise}" is `useGoBack()`, so it returns to the exercise's entry.
+  - Pinned by `LogTab.test.jsx`'s "Back from an exercise" block and routine tests,
+    `AppShell.test.jsx` (relaunch), `AppStateContext.test.js` (`lastLogPath`), `searchRoute.test.js`
+    and `keyboard-scroll.spec.ts`; each rule was verified red on its own.
 - **The Log page stays MOUNTED, hidden (`hidden` attribute), while the screen is up.** Expanded
   lists stay expanded, and the past-session frame keeps its tree position (below). The Add exercise
   dialog renders outside it, so "+ Add your own exercise" on the screen opens it over the screen.
@@ -755,7 +806,7 @@ A routine may list the same exercise more than once (bench, row, bench). `AppSta
 current step by exercise id would collapse the duplicates back together.
 
 Two consequences that are correct, not bugs: with *adjacent* duplicates "Next exercise" leaves
-`selectedExerciseId` unchanged, so only the pill and the "n of m" counter move; and both positions
+the open exercise unchanged, so only the pill and the "n of m" counter move; and both positions
 write into the same exercise's single set list for the session, which is the whole point of
 cycling back.
 
@@ -804,10 +855,10 @@ readout there with nothing but the pills to act on.
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
 - **The two exits are not redundant, and neither should be folded into the other.** `Finish
-  routine` is `NEXT_EXERCISE_IN_ROUTINE` with a null `nextIndex`: it clears `selectedExerciseId`, so
+  routine` is `NEXT_EXERCISE_IN_ROUTINE` with a null `nextIndex` plus `closeExercise()`, so
   it ends back on the picker with a toast — "Routine complete!" only when every step is done,
   otherwise "Routine finished — N skipped". `END_ROUTINE` deliberately leaves
-  `selectedExerciseId` **alone**, so bailing out drops the routine chrome and leaves the person on
+  the open exercise **alone**, so bailing out drops the routine chrome and leaves the person on
   the exercise they were on, free to keep logging off-script.
 - **No confirm dialog on `End routine`.** It clears client-side navigation state only — nothing
   logged is touched, and the routine restarts from the picker's quick-start list, which
@@ -819,7 +870,7 @@ None of this is a connectivity branch — routine position is pure client state 
 belong on `resilience.md`'s register.
 
 **The exercise screen's two links sit ABOVE the routine card, and are `LogTab`'s, not
-`ExerciseDetail`'s.** "← All exercises" and "Exercise history →" are how you leave the screen, so
+`ExerciseDetail`'s.** "← Log" and "Exercise history →" are how you leave the screen, so
 they lead it, and the routine card is part of what they leave. Rendered inside `ExerciseDetail` they
 could only ever sit below the card. `ExerciseDetail` still takes `onBack`, for the one place it
 navigates by itself: after deleting the exercise.
@@ -832,7 +883,7 @@ already written that row into `queryKeys.exercises()` **and** `queryKeys.personE
 is selectable and searchable the moment the modal closes.
 
 - **Do not refetch either key here.** Awaiting an invalidation of the two keys holding the row
-  evicts it milliseconds before `selectExercise` names it -- `selectedExercise` resolves to `null`
+  evicts it milliseconds before `openExercise` names it -- `selectedExercise` resolves to `null`
   and `LogTab` falls back to the picker. `CREATE_EXERCISE`'s own `onSettled` already invalidates
   both, at the only moment a refetch can return the real row.
 - **It reproduced ONLY while online**, because `invalidateQueries` on a paused query resolves
@@ -842,7 +893,8 @@ is selectable and searchable the moment the modal closes.
   create with never-settling refetch mocks -- restoring the await fails both.
 - **The temp->real remapper needs a catch-up, not just its MutationCache subscription.** The
   subscription only sees mappings recorded from the moment it subscribes, so the effect also
-  resolves `selectedExerciseId` through `resolveExerciseId` *before* subscribing -- a create that
+  resolves the open exercise's id through `resolveExerciseId` *before* subscribing (and moves the
+  route with `switchExercise`) -- a create that
   synced while `LogTab` was unmounted (another tab, during boot) otherwise strands a temp id
   forever. Don't move that resolution into the `selectedExercise` lookup: the id map is a mutable
   module singleton that triggers no re-render.

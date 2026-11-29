@@ -63,7 +63,7 @@ forEachConnectivityMode<{ day: Date }>('History can be searched by date', {
     // for either to render before deciding, so the check is not a race against the tab switch.
     await page.getByRole('link', { name: 'Log' }).click();
     const picker = searchTrigger(page);
-    await expect(picker.or(page.getByRole('button', { name: /All exercises/ }))).toBeVisible();
+    await expect(picker.or(page.getByRole('button', { name: '← Log' }))).toBeVisible();
     if (!(await picker.isVisible())) await backToPicker(page);
     await pickExercise(page, TODAY_EXERCISE);
     await logSetAt(page, 225, 5);

@@ -94,7 +94,8 @@ export default function ExerciseDetail({
   editingSessionId,
   liveSession,
   refetchLiveSession,
-  // Where to go once this exercise is deleted. The "← All exercises" link itself is LogTab's, so it
+  // Where to go once this exercise is deleted (back to where it was opened from). The "← Log" link
+  // itself is LogTab's, so it
   // can sit above the routine card (see LogTab.jsx).
   onBack,
   // The routine exercise being followed at this position, when a routine is running -- carrying

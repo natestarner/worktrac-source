@@ -22,7 +22,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await expect(logSetButton(page)).toBeVisible();
 
     // Back out to the picker -- routine position must survive being on the picker screen.
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(page.getByText('1 of 2')).toBeVisible();
 
     // Log a set for an exercise that isn't part of the routine at all (search for it).
@@ -59,7 +59,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await expect(page.getByText('1 of 2')).toBeVisible();
 
     // Back out to the picker, then advance the routine from there -- no exercise open.
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(searchTrigger(page)).toBeVisible(); // on the picker
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 2')).toBeVisible();
@@ -69,7 +69,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await expect(logSetButton(page)).toBeVisible();
 
     // ...and the early exit is reachable from the picker too.
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await page.getByRole('button', { name: 'End routine' }).click();
     await expect(page.getByText('Routine ended.', { exact: true })).toBeVisible();
     await expect(page.getByText('2 of 2')).toHaveCount(0);
