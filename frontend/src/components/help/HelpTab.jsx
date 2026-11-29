@@ -890,8 +890,14 @@ export default function HelpTab() {
         </p>
         <p>
           You can look before you choose. When you search for an exercise, on Log or while building a
-          routine, the <T>i</T> button at the end of each result shows its muscles and video without
-          picking it. On History and PRs, tap an exercise and choose <T>About this exercise</T>.
+          routine, each result shows a drawing of the exercise and the muscles it mainly works, and
+          the <T>i</T> button at the end shows its muscles and video without picking it. On History
+          and PRs, tap an exercise and choose <T>About this exercise</T>.
+        </p>
+        <p>
+          Exercises you or your household added show a dumbbell instead of a drawing, with who created
+          them under the name. Worth knowing: in a web browser with no connection, a library drawing
+          you haven&rsquo;t seen yet shows the dumbbell too, until you&rsquo;re back online.
         </p>
         <p>
           When you add your own exercise you can pick its muscles too. Huddle suggests a starting
@@ -1597,6 +1603,16 @@ export default function HelpTab() {
           DEALINGS IN THE SOFTWARE.
         </p>
       </details>
+      {/* The exercise drawings' credit, OUTSIDE the collapsed notices on purpose: RepDB's free-tier
+          licence (most of the drawings in search are theirs) asks for a VISIBLE link reading
+          "Exercise data by RepDB (repdb.co)" on an about or credits screen. Inside the closed
+          <details> it was neither visible nor reachable (session-bar.spec.ts clicks the page's last
+          control). Keep the exact text and the link; HelpTab.test.jsx pins both. */}
+      <p className="help-credits">
+        Most exercise drawings in search:{' '}
+        <a {...externalLinkProps('https://repdb.co')}>Exercise data by RepDB (repdb.co)</a>, recoloured
+        for Huddle. The rest were drawn for Huddle to match.
+      </p>
     </div>
   );
 }

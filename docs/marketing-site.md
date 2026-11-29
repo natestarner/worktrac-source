@@ -485,3 +485,6 @@ them. They are here only because the marketing SWA is a public host that serves 
 - They are cropped from real phone screenshots, not `tools/marketing-demo-shots.mjs` output, so the
   "one script, one household" rule for `assets/shots/` doesn't apply. They were cropped so that
   no family names appear.
+- `appstore-listing-2.jpg` (2026-11-29) replaced `appstore-listing.jpg` in the email once the
+  listing had its first ratings and new photo panels. The old file stays: test copies of the
+  email already point at it.

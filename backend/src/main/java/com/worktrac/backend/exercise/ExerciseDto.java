@@ -27,6 +27,11 @@ import java.util.List;
 //
 // aliases are other names a library exercise goes by ("OHP", "Military Press"), for search only
 // (V95/V96). Empty for a household's own exercise; absent in a catalog cached before them.
+//
+// imageKey names a library exercise's drawn thumbnail (V110/V111), which the client loads from its
+// own bundle as /exercise-images/<key>.webp; null for a household's own exercise. A key, never a URL,
+// like video. A catalog cached before it lacks the field, and an installed build may not ship a
+// newer key's file: the client shows its placeholder for both (resilience.md, axis D).
 public record ExerciseDto(
         Long id,
         String name,
@@ -39,10 +44,11 @@ public record ExerciseDto(
         List<String> secondaryMuscles,
         ExerciseVideoDto video,
         List<String> aliases,
-        String loadType
+        String loadType,
+        String imageKey
 ) {
     public static ExerciseDto from(Exercise exercise, ExerciseAttribution attribution, ExerciseMuscles muscles,
-                                   ExerciseVideoDto video, List<String> aliases) {
+                                   ExerciseVideoDto video, List<String> aliases, String imageKey) {
         return new ExerciseDto(
                 exercise.getId(),
                 exercise.getName(),
@@ -55,6 +61,7 @@ public record ExerciseDto(
                 muscles.secondary(),
                 video,
                 aliases,
-                exercise.getLoadType());
+                exercise.getLoadType(),
+                imageKey);
     }
 }

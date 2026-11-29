@@ -1,6 +1,7 @@
 // Everything the body diagram needs that is not React: which body image to show, how the library's
-// muscle outlines are regrouped into our sixteen drawn muscles, and how each outline is kept inside
-// the body's own silhouette. Ported from the approved mockup (../design-mockups/muscle-map-shaded-v2,
+// muscle outlines are regrouped into our drawn muscles, which outlines of our own are added for the
+// muscles the library does not draw (bodyOutlines.js), and how each outline is kept inside the
+// body's own silhouette. Ported from the approved mockup (../design-mockups/muscle-map-shaded-v2,
 // 2026-11-05) -- the library's own code is untouched; everything here is configuration.
 //
 // Art: js-rich-body-highlighter 0.1.1 (MIT, (c) 2026 js-rich-body-highlighter contributors) for the
@@ -12,6 +13,7 @@
 // moves her outlines below, so rebuild the images whenever bodyShape.js changes.
 import { MUSCLES as LIB_MUSCLES } from 'js-rich-body-highlighter';
 import { reshapePath, reshapePoint } from './bodyShape';
+import { OUTLINES, OUTLINE_DEFINITIONS } from './bodyOutlines';
 import maleFrontLight from '../../assets/body/body-male-front-light.webp';
 import maleFrontDark from '../../assets/body/body-male-front-dark.webp';
 import maleBackLight from '../../assets/body/body-male-back-light.webp';
@@ -50,32 +52,49 @@ const TRAP_CUT = {
 // The female images are reshaped (bodyShape.js), so her outlines are moved the same way.
 const fitted = (m) => (m.gender === 'female' ? { ...m, d: reshapePath(m.d, m.offset, m.view) } : m);
 
-export const REGISTRY = LIB_MUSCLES.map(fitted).flatMap((m) => {
-  if (m.id.startsWith('deltoids_back')) return [{ ...m, group: 'rear_delts', name: 'Rear deltoids' }];
-  if (m.id.startsWith('trapezius')) return [{ ...m, group: 'traps' }];
-  if (m.view === 'back' && m.group === 'upper_back') {
-    return [
-      { ...m, id: `${m.id}__traps`, group: 'traps', name: 'Trapezius (upper)', clip: 'above' },
-      { ...m, group: 'upper_back', name: 'Trapezius (middle and lower)', clip: 'below' },
-    ];
-  }
-  return [m];
-});
+// Our own outlines (bodyOutlines.js) go after the library's, already in final coordinates: they
+// were traced on the shipped images, so they are never reshaped.
+export const REGISTRY = [
+  ...LIB_MUSCLES.map(fitted).flatMap((m) => {
+    if (m.id.startsWith('deltoids_back')) return [{ ...m, group: 'rear_delts', name: 'Rear deltoids' }];
+    if (m.id.startsWith('trapezius')) return [{ ...m, group: 'traps' }];
+    if (m.view === 'back' && m.group === 'upper_back') {
+      return [
+        { ...m, id: `${m.id}__traps`, group: 'traps', name: 'Trapezius (upper)', clip: 'above' },
+        { ...m, group: 'upper_back', name: 'Trapezius (middle and lower)', clip: 'below' },
+      ];
+    }
+    return [m];
+  }),
+  ...OUTLINE_DEFINITIONS,
+];
 
 const CLIP_OF = new Map(REGISTRY.filter((m) => m.clip).map((m) => [m.id, m.clip]));
+const GROUP_OF = new Map(REGISTRY.map((m) => [m.id, m.group]));
+
+// For each of our outlines that takes area from library outlines: the groups it takes from, and its
+// path. Read off the DOM in clipToBody, so the cut always matches the body on screen.
+const TAKES = new Map(
+  OUTLINES.filter((o) => o.takesFrom?.length).map((o) => [
+    o.id,
+    { groups: o.takesFrom, d: OUTLINE_DEFINITIONS.find((def) => def.id === o.id).d },
+  ]),
+);
 
 // The groups the art can shade. Must equal the `drawn` muscles in utils/muscles.js
-// (bodyMapArt.test.js checks it against the library's registry too).
+// (bodyMapArt.test.js checks it against the registry too).
 export const DRAWN = new Set([
-  'chest', 'shoulders', 'rear_delts', 'traps', 'upper_back', 'lats', 'lower_back', 'biceps', 'triceps',
-  'forearms', 'abs', 'obliques', 'glutes', 'quads', 'hamstrings', 'calves',
+  'neck', 'chest', 'shoulders', 'rear_delts', 'traps', 'upper_back', 'lats', 'lower_back', 'biceps',
+  'triceps', 'forearms', 'abs', 'obliques', 'hip_flexors', 'glutes', 'abductors', 'adductors', 'quads',
+  'hamstrings', 'calves',
 ]);
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 let maskSeq = 0;
 
 // Keep each muscle's tint inside the body image's own outline (the fitted heads have slimmer necks
-// than the library's trapezius outline expects), and cut the doubled back trapezius along TRAP_CUT.
+// than the library's trapezius outline expects), cut the doubled back trapezius along TRAP_CUT, and
+// cut our own outlines out of the library outlines they take area from (`takesFrom`).
 // Each path gets an alpha mask of the body image, shifted against the path's own translate() so it
 // lines up. A mask on the whole layer would break the multiply blend, so it is per path.
 // Must run after every MuscleMap.update(), which re-renders the paths.
@@ -92,7 +111,10 @@ export function clipToBody(svg, gender, src) {
   // Ids are document-wide, and the thumbnail and the sheet can both be on screen.
   const prefix = `mm${++maskSeq}`;
   const made = new Map();
-  svg.querySelectorAll('.mm-muscle-layer path').forEach((p) => {
+  const paths = [...svg.querySelectorAll('.mm-muscle-layer path')];
+  // Our outlines on the body being drawn that take area from library outlines (bodyOutlines.js).
+  const takers = paths.map((p) => TAKES.get(p.getAttribute('data-muscle-id'))).filter(Boolean);
+  paths.forEach((p) => {
     const m = /translate\(\s*([-\d.e]+)[ ,]+([-\d.e]+)\s*\)/.exec(p.getAttribute('transform') || '');
     const dx = m ? parseFloat(m[1]) : 0;
     const dy = m ? parseFloat(m[2]) : 0;
@@ -120,22 +142,44 @@ export function clipToBody(svg, gender, src) {
       made.set(key, id);
     }
     p.setAttribute('mask', `url(#${made.get(key)})`);
-    const side = CLIP_OF.get(p.getAttribute('data-muscle-id'));
+    const muscleId = p.getAttribute('data-muscle-id');
+    let clip = null;
+    const side = CLIP_OF.get(muscleId);
     if (side) {
-      const cid = `${prefix}-${side}-${made.get(key)}`;
-      if (!defs.querySelector(`#${cid}`)) {
+      clip = `${prefix}-${side}-${made.get(key)}`;
+      if (!defs.querySelector(`#${clip}`)) {
         const cut = TRAP_CUT[gender];
         const edge = side === 'above' ? -400 : 900;
         const pts = [[cut[0][0], edge], ...cut, [cut[cut.length - 1][0], edge]];
         const cp = document.createElementNS(SVGNS, 'clipPath');
-        cp.setAttribute('id', cid);
+        cp.setAttribute('id', clip);
         cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
         const poly = document.createElementNS(SVGNS, 'polygon');
         poly.setAttribute('points', pts.map(([x, y]) => `${x - dx},${y - dy}`).join(' '));
         cp.appendChild(poly);
         defs.appendChild(cp);
       }
-      p.setAttribute('clip-path', `url(#${cid})`);
     }
+    // Cut out every one of our outlines on this body that takes this group's area. The result is
+    // an even-odd clip of "everything, minus those shapes", in the path's own (pre-translate)
+    // coordinates; a TRAP_CUT clip, if any, is applied to the clip itself, so the two intersect.
+    const group = GROUP_OF.get(muscleId);
+    const cuts = takers.filter((t) => t.groups.includes(group));
+    if (cuts.length) {
+      const cid = `${prefix}-take-${muscleId}`;
+      const cp = document.createElementNS(SVGNS, 'clipPath');
+      cp.setAttribute('id', cid);
+      cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
+      if (clip) cp.setAttribute('clip-path', `url(#${clip})`);
+      const rest = document.createElementNS(SVGNS, 'path');
+      rest.setAttribute('clip-rule', 'evenodd');
+      rest.setAttribute('transform', `translate(${-dx} ${-dy})`);
+      rest.setAttribute('d', `M-2000 -2000 H6000 V6000 H-2000 Z ${cuts.map((t) => t.d).join(' ')}`);
+      cp.appendChild(rest);
+      defs.appendChild(cp);
+      clip = cid;
+    }
+    if (clip) p.setAttribute('clip-path', `url(#${clip})`);
+    else p.removeAttribute('clip-path');
   });
 }

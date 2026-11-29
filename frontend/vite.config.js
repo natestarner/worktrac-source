@@ -44,7 +44,9 @@ const pwaPlugin = (mode) => VitePWA({
     // assets/male-*.webp / female-*.webp are js-rich-body-highlighter's OWN default bodies. Its
     // code names them with new URL(..., import.meta.url), so Vite emits them, but the app always
     // passes its own (assets/body-*.webp, with the fitted heads) -- they are never requested.
-    globIgnores: ['**/native-*.js', 'embed/**', 'assets/male-*.webp', 'assets/female-*.webp'],
+    // exercise-images/ (the search thumbnails) are cached as they are seen instead -- see the
+    // runtimeCaching entry below for why they must not be in the install.
+    globIgnores: ['**/native-*.js', 'embed/**', 'assets/male-*.webp', 'assets/female-*.webp', 'exercise-images/**'],
     navigateFallback: '/index.html',
     // Never hand app-shell HTML to API/health calls; let those hit the network (and fail cleanly
     // offline, which the app handles) instead of being answered with index.html. /embed/ is a
@@ -68,6 +70,31 @@ const pwaPlugin = (mode) => VitePWA({
         urlPattern: ({ url }) => url.pathname === '/config.json',
         handler: 'NetworkFirst',
         options: { cacheName: 'runtime-config', expiration: { maxEntries: 1 }, networkTimeoutSeconds: 5 },
+      },
+      {
+        // Exercise search's thumbnails (public/exercise-images/, ExerciseThumb.jsx): kept as they are
+        // seen, the way a web app usually treats content images, NOT precached with the shell.
+        // Precaching all 213 (~1.2 MB) made the install 249 files instead of 36 and took the worker
+        // from ~0.3s to ~1.5s to become active on a local preview (measured 2026-11-29) -- longer
+        // still on a phone -- and an install is all-or-nothing, so one picture failing on a weak
+        // signal would have delayed the whole app's offline cold boot, not just the picture.
+        //
+        // Cost, accepted and on resilience.md's register: offline on the WEB, a picture this device
+        // has never shown draws ExerciseThumb's dumbbell placeholder (its onError). The search list
+        // loads pictures as they scroll into view, so ordinary use fills this. The App Store app has
+        // every file on the device and is unaffected.
+        //
+        // CacheFirst: a cached picture never waits on the network. maxAgeSeconds is how a REDRAWN
+        // picture (same key, same file name) reaches a device that already has the old one: within
+        // 30 days. One that must show at once gets a new key in a migration instead.
+        // maxEntries sits above the library's size so the library itself is never evicted.
+        urlPattern: ({ url }) => url.pathname.startsWith('/exercise-images/'),
+        handler: 'CacheFirst',
+        options: {
+          cacheName: 'exercise-images',
+          expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+          cacheableResponse: { statuses: [200] },
+        },
       },
     ],
     // Do NOT cache /api responses -- the TanStack Query cache owns data; a second SW cache would

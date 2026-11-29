@@ -92,9 +92,11 @@ in-app how-to videos, which share the same entry point and the same library-cura
 
 - **`muscles`** is reference data: a fixed list of codes (`chest`, `rear_delts`, `cardio`, …) with
   a display name, a sort order and two flags — `drawn` (has a shape on the body diagram) and
-  `counted` (counts toward muscle statistics). Sixteen are drawn, matching the regions the body art
-  can shade; adductors, abductors, hip flexors and neck are listed but not drawn; `full_body` and
-  `cardio` are labels for conditioning work, neither drawn nor counted.
+  `counted` (counts toward muscle statistics). Every muscle is drawn: sixteen with the body art
+  library's own outlines, and neck, hip flexors, abductors and adductors with outlines of ours
+  (`bodyOutlines.js`, since V109; `.claude/rules/body-art.md` says how to add one). Only
+  `full_body` and `cardio` are not: they are labels for conditioning work, neither drawn nor
+  counted.
 - **`exercise_muscles`** holds `(exercise_id, muscle_code, role)` with role `primary` or
   `secondary`, one row per pair. Library and household exercises use the same table.
 - **One list, three copies, one test each.** `shared/muscles/muscles.json` is the agreed list; the
@@ -216,6 +218,49 @@ Fifty exercises joined the library (163 to 213), approved by Nate from a hand-cu
   The picker's search shows their row instead of both (`utils/exerciseSearch.js`), the same "own
   account first" preference that creating an exercise applies. Nothing on the server changes, and
   the library row stays reachable wherever it is already in someone's list.
+
+## Exercise thumbnails (V110/V111)
+
+Every library exercise has a drawn thumbnail, shown beside it in exercise search (the Log tab's
+search screen and the routine editor's). Added 2026-11-29.
+
+**Where the pictures come from.** They are made outside this repo, in the sibling folder
+`huddle-exercise-thumbnails` (its README has the whole pipeline). 181 are RepDB's free flat
+drawings (github.com/RepDB/exercise-dataset), restyled by code only: transparent background,
+charcoal shirt, terracotta shorts. 32 were drawn with Grok on a green screen for exercises RepDB
+lacks or matches poorly, then keyed and framed by the same code. RepDB's free-tier licence asks for
+a visible "Exercise data by RepDB (repdb.co)" link (the last line of Help, outside the collapsed notices), allows in-app use
+only, and forbids using its images as input or reference for a generative model.
+
+**How one reaches the app.**
+
+1. `finalize.py` writes `final/168/<key>.webp`: 168px, 3x the 56px tile, WebP quality 80 with
+   lossy alpha 80. About 5.5 KB each and 1.2 MB for the library, against 3 MB for the 192px set at
+   quality 90 / lossless alpha, with no visible difference at the size drawn (they always sit on a
+   solid cream tile, so the alpha edge is never seen against anything else).
+2. Those files are copied into `frontend/public/exercise-images/`, so they ship in the bundle: the
+   App Store app has every one on the device. The web app's service worker keeps each picture the
+   first time it is shown (`CacheFirst`, 30 days), the usual way for content images, and offline a
+   picture never shown on that device draws the placeholder. They were precached at first; that
+   took the install from 36 files to 249 and from ~0.3s to ~1.5s to become active locally, and since
+   an install is all-or-nothing, one picture failing on a weak signal held up the whole app's
+   offline cold boot. `offline-durability.spec.ts` caught it (2026-11-29).
+3. `exercise_images` maps a library exercise to its key, seeded by name (V111 throws on a name
+   that matches nothing). `ExerciseDto.imageKey` carries it, resolved once per list call.
+
+**Why a key in the database rather than deriving the file from the name.** Library rows have been
+renamed by migration before (V16, V34). A key survives a rename, and an installed App Store build
+keeps finding the file it shipped with. Why a table rather than a column: see the rule
+(`workout-data-model.md`), it is History's fingerprint.
+
+**The row.** A 56px tile on the drawings' cream ground (`--exercise-art-ground`, the same in dark
+mode, since the drawings need a light ground), the name, and one muted line: why it matched when the
+name is not the reason, otherwise its main muscles (at most three), plus "Timed" for an exercise
+held for time. A household's own exercise gets the app's dumbbell on the same tile (an initial
+would read as a person, since the person switcher draws people that way), and its line starts with
+who made it, "Created by you" / "Created by Sam", the Configure sheet's wording. The tile itself
+carries no word like "custom": the same dumbbell is what a library exercise shows when its picture
+can't load, so only the line can say which it is.
 
 ## Search aliases (V95/V96)
 

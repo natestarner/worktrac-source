@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# scripts/preview-body-outlines.mjs's default output
+body-outline-previews
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

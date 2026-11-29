@@ -166,6 +166,35 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 - **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, main muscle 6-8, so a
   name match always outranks the rest. History's filter (`matchesSearch`) stays name-only.
 
+## Exercise thumbnails (`exercise_images`, V110/V111)
+
+Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
+
+- **Library exercises only, a KEY per row, by migration.** The client builds the only path it uses,
+  `/exercise-images/<key>.webp`, from files in `frontend/public/exercise-images/` (the app bundle),
+  and validates the key again (`utils/exerciseImage.js`). Never a URL in the table or on the DTO.
+- **A table, not a column on `exercises`, deliberately.** Seeding a column UPDATEs every library row,
+  which moves its `row_version`, and History's fingerprint includes the `row_version` of every
+  exercise a month names: every device would re-download its whole History once (`backend-core.md`).
+- **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
+  on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
+  every App Store build). Pins the count (213).
+- **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
+  `final/168/`, `tools/finalize.py`). 181 are restyled RepDB drawings, so **the Help screen's
+  "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
+  and **no RepDB image may be given to an AI image model** as input or reference.
+- **Missing is a placeholder, never a hole.** No key (a household exercise, a catalog cached before
+  the field) and a file that fails to load (an installed app older than the key; offline on the web,
+  a picture never shown on this device) all draw `ExerciseThumb`'s dumbbell, via its `onError`, never
+  a check of connectivity.
+- **⚠️ Cached as seen on the web, NEVER precached** (`vite.config.js`: `globIgnores` +
+  a `CacheFirst` `runtimeCaching` entry). Precaching the 213 took the service worker's install from 36
+  files to 249 and from ~0.3s to ~1.5s locally, and an install is all-or-nothing, so one picture
+  failing on a weak signal delayed the WHOLE app's offline cold boot; `offline-durability.spec.ts`'s
+  queued-set reload failed every time. The offline placeholder this costs is on `resilience.md`'s
+  register. A redrawn picture under the same key reaches cached devices within 30 days
+  (`maxAgeSeconds`); give it a new key if it must show at once.
+
 ## Library growth: a household's own twin wins in search
 
 When the library gains an exercise a household had already made for itself (V98 onwards), the
@@ -177,7 +206,9 @@ library row stays wherever it already is in someone's list. Never merge or renam
 "fix" it: both may hold sets.
 
 **Adding library exercises:** a migration for the rows, another for their muscles (raise
-`LibraryExerciseMusclesTest`'s count in the same change), one for their aliases, and a video CSV.
+`LibraryExerciseMusclesTest`'s count in the same change), one for their aliases, a video CSV, and
+one for their images with each file in `frontend/public/exercise-images/` (raise
+`LibraryExerciseImagesTest`'s count).
 Every name-matched seed must throw on a name that matches nothing.
 
 ## Creating an exercise that already exists returns it -- never a 409
