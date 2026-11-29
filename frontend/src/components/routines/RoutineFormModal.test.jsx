@@ -11,6 +11,11 @@ vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi
 // the deliberate exception because it drives a real openConfirm cycle.
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
+// The preview's muscles and video have their own tests (ExercisePreview.test.jsx); here only the
+// way in and out of it matters, so its content is a stand-in with no context dependencies.
+vi.mock('../exercise/ExercisePreview', () => ({
+  ExercisePreviewContent: ({ exerciseName }) => <p>Muscles worked by {exerciseName}</p>,
+}));
 
 // The "Add exercise" pool defaults to the person's favorites/logged list; typing a search
 // reveals the whole catalog. There are no category pills anymore -- categories are per-person.
@@ -143,6 +148,57 @@ describe('RoutineFormModal exercise selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cable Fly' }));
 
     expect(filterInput).toHaveValue('');
+  });
+});
+
+// The preview replaces the form INSIDE the same dialog, so the dialog's own exits (the header's X
+// and Escape) are what people reach for to leave it. They must go back to the routine, never close
+// it: the half-built routine lives only in this component's state.
+describe('RoutineFormModal exercise preview', () => {
+  function openPreview(onClose) {
+    renderModal({ onClose });
+    fireEvent.change(screen.getByPlaceholderText('Routine name (e.g. Push Day)'), { target: { value: 'Push Day' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Bench Press' }));
+    fireEvent.change(screen.getByPlaceholderText('Search all exercises'), { target: { value: 'cable' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview exercise' }));
+    expect(screen.getByRole('dialog', { name: 'Cable Fly' })).toBeInTheDocument();
+  }
+
+  function expectRoutineIntact() {
+    expect(screen.getByRole('dialog', { name: 'New routine' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
+    expect(screen.getByRole('button', { name: 'Remove: Bench Press (1 of 1)' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search all exercises')).toHaveValue('cable');
+  }
+
+  it('the header X returns to the routine with everything still in it', () => {
+    const onClose = vi.fn();
+    openPreview(onClose);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expectRoutineIntact();
+  });
+
+  it('Escape returns to the routine with everything still in it', () => {
+    const onClose = vi.fn();
+    openPreview(onClose);
+
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Cable Fly' }), { key: 'Escape' });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expectRoutineIntact();
+  });
+
+  it('the back link returns to the routine too', () => {
+    const onClose = vi.fn();
+    openPreview(onClose);
+
+    fireEvent.click(screen.getByRole('button', { name: '← Back to the routine' }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expectRoutineIntact();
   });
 });
 
