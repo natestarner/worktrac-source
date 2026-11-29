@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
@@ -104,6 +104,26 @@ describe('AppSettingsTab tag management', () => {
       'href',
       'https://huddle.fitness/privacy.html',
     );
+  });
+
+  // The family safety page is for households. A snapshot with no vocab falls back to the family
+  // nouns, so it shows there too; a trainer's practice is not told how its clients' "kids" are kept
+  // safe.
+  it('links the family safety page on a household, and not on a practice', () => {
+    renderTab();
+    expect(screen.getByRole('link', { name: 'How we keep kids safe' })).toHaveAttribute(
+      'href',
+      'https://huddle.fitness/family-safety.html',
+    );
+
+    cleanup();
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', vocab: { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' } },
+      people: [],
+      refreshPeople: vi.fn(),
+    });
+    renderTab();
+    expect(screen.queryByRole('link', { name: 'How we keep kids safe' })).not.toBeInTheDocument();
   });
 
   // The build stamp existed, but only inside Contact Us's "What gets sent" disclosure -- so finding

@@ -736,9 +736,14 @@ export default function AppSettingsTab() {
       <SectionLabel>Legal</SectionLabel>
       <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 24 }}>
         <LegalLinks />
-        <div style={{ marginTop: 6 }}>
-          <FamilySafetyLink>How we keep kids safe</FamilySafetyLink>
-        </div>
+        {/* A household's page, so only on a family account: a trainer's clients are not their
+            kids. Keyed on the server-derived noun (accountVocab), whose fallback is the family
+            one, so a snapshot from before vocab existed still shows it. */}
+        {vocab.account === 'household' && (
+          <div style={{ marginTop: 6 }}>
+            <FamilySafetyLink>How we keep kids safe</FamilySafetyLink>
+          </div>
+        )}
       </div>
 
       {/* The build stamp existed already, but the only place anyone could read it was inside Contact
