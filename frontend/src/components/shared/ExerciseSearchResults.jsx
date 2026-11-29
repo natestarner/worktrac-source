@@ -1,6 +1,7 @@
 import { useId } from 'react';
-import { highlightMatches, matchReason } from '../../utils/exerciseSearch';
+import { detailLine, highlightMatches } from '../../utils/exerciseSearch';
 import IconButton from './IconButton';
+import ExerciseThumb from './ExerciseThumb';
 import { IconInfo } from './icons';
 
 // Ranked exercise search results, rendered as a traditional single-column list (one result per
@@ -9,9 +10,12 @@ import { IconInfo } from './icons';
 // exercises" visually separate from "here's what matched your search". Styled after the row list
 // in HistoryTab.jsx (card container, rows divided by a bottom border) for consistency with the
 // rest of the app.
-// A result found by another name or by the muscle it works (utils/exerciseSearch.js) says so on a
-// second line, since nothing in its name is highlighted. That line is not part of the accessible
-// name, which stays the exercise's name exactly.
+//
+// Each row: the exercise's drawn thumbnail (ExerciseThumb; a dumbbell for one without), its name,
+// and ONE muted line under it (utils/exerciseSearch.js#detailLine). The thumbnail is inside the button, so tapping
+// the picture chooses the exercise like tapping the name.
+//
+// That second line is not part of the accessible name, which stays the exercise's name exactly.
 //
 // `onPreview` (optional) adds a "Preview exercise" button at the end of each row, which opens the
 // exercise's muscles and how-to video (components/exercise/ExercisePreview.jsx) without choosing
@@ -19,6 +23,10 @@ import { IconInfo } from './icons';
 // `getByRole('button', { name: 'Barbell Bench Press' })`, and Playwright matches names by
 // substring, so "Preview Barbell Bench Press" would make every one of those ambiguous. The
 // exercise is named to a screen reader through `aria-describedby` instead.
+//
+// Per-row styles are CSS classes (index.css, "Exercise search results"), not style objects: the
+// search screen draws the whole library (~200 rows) at once, and React applies an inline style one
+// property at a time (the same lesson as History's blocks, frontend-core.md).
 export default function ExerciseSearchResults({ results, term, onSelect, onPreview = null, emptyMessage }) {
   const idPrefix = useId();
   if (results.length === 0) {
@@ -27,11 +35,8 @@ export default function ExerciseSearchResults({ results, term, onSelect, onPrevi
 
   return (
     <div style={cardStyle}>
-      {results.map((ex, i) => (
-        <div
-          key={ex.id}
-          style={{ ...rowWrapStyle, borderBottom: i < results.length - 1 ? '1px solid var(--color-subtle-bg)' : 'none' }}
-        >
+      {results.map((ex) => (
+        <div key={ex.id} className="exercise-result">
           <button
             id={`${idPrefix}-${ex.id}`}
             onClick={() => onSelect(ex.id)}
@@ -39,14 +44,19 @@ export default function ExerciseSearchResults({ results, term, onSelect, onPrevi
             // space at each element boundary when computing the accessible name (e.g. "Cable Fly"
             // -> "Ca ble Fly" for a "ca" query) -- pin it back to the real name explicitly.
             aria-label={ex.name}
-            style={rowStyle}
+            className="exercise-result-button"
           >
-            {highlightMatches(ex.name, term).map((seg, j) => (
-              <span key={j} style={seg.matched ? matchedStyle : undefined}>
-                {seg.text}
+            <ExerciseThumb exercise={ex} />
+            <span className="exercise-result-text">
+              <span className="exercise-result-name">
+                {highlightMatches(ex.name, term).map((seg, j) => (
+                  <span key={j} className={seg.matched ? 'exercise-result-match' : undefined}>
+                    {seg.text}
+                  </span>
+                ))}
               </span>
-            ))}
-            <MatchReason ex={ex} term={term} />
+              <DetailLine ex={ex} term={term} />
+            </span>
           </button>
           {onPreview && (
             <IconButton
@@ -62,45 +72,17 @@ export default function ExerciseSearchResults({ results, term, onSelect, onPrevi
   );
 }
 
-function MatchReason({ ex, term }) {
-  const reason = matchReason(ex, term);
-  return reason ? <span style={reasonStyle}>{reason}</span> : null;
+function DetailLine({ ex, term }) {
+  const text = detailLine(ex, term);
+  return text ? <span className="exercise-result-detail">{text}</span> : null;
 }
-
-const reasonStyle = {
-  display: 'block',
-  marginTop: 'var(--space-1)',
-  fontSize: 'var(--text-sm)',
-  fontWeight: 'var(--weight-normal)',
-  color: 'var(--color-muted)',
-};
 
 const cardStyle = {
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border)',
   borderRadius: 16,
-  padding: '4px 20px',
+  padding: '4px 16px',
   marginBottom: 20,
 };
-
-const rowWrapStyle = { display: 'flex', alignItems: 'center', gap: 'var(--space-2)' };
-
-const rowStyle = {
-  display: 'block',
-  flex: 1,
-  minWidth: 0,
-  width: '100%',
-  textAlign: 'left',
-  padding: '14px 0',
-  background: 'transparent',
-  border: 'none',
-  borderRadius: 0,
-  fontSize: 15,
-  fontWeight: 600,
-  color: 'var(--color-text)',
-  cursor: 'pointer',
-};
-
-const matchedStyle = { fontWeight: 'var(--weight-bold)', color: 'var(--color-accent-text)' };
 
 const emptyStyle = { textAlign: 'center', padding: 'var(--space-8) var(--space-5)', color: 'var(--color-muted)', fontSize: 'var(--text-base)' };

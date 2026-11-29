@@ -1,4 +1,4 @@
-import { muscleName } from './muscles';
+import { exerciseMuscles, muscleName } from './muscles';
 
 // Forgiving, ranked matching for the exercise catalog. Splitting the query into tokens (rather
 // than requiring one contiguous substring) is what lets "barbell squat" match "Barbell Back
@@ -110,6 +110,39 @@ export function matchReason(ex, term) {
     .filter(Boolean)
     .find((m) => rank(m, rawTerm, tokens) !== null);
   return muscle ? `Works ${muscle}` : null;
+}
+
+// The one line under a search result's name (components/shared/ExerciseSearchResults.jsx), in
+// order:
+//   1. For a household's own exercise, who made it: "Created by you" / "Created by Sam" -- the
+//      Configure sheet's own wording (ConfigureExerciseModal's badge). Its picture is the dumbbell,
+//      which is also what a LIBRARY exercise shows when its picture can't load, so the picture
+//      can't say this; the line can. Nothing when no creator is known (a null name: a revoked
+//      login, an old row, a catalog cached before the field) -- never "null", never a guess.
+//   2. Why it matched, when its NAME is not the reason ("Also called OHP", "Works Chest") --
+//      a result with nothing highlighted otherwise looks arbitrary (matchReason, above).
+//      Otherwise the muscles it mainly works ("Chest, Triceps"): what someone scanning the list is
+//      choosing between. At most three, so it stays one line on an iPhone.
+//   3. "Timed" when it is held for time rather than counted in reps -- the one fact about an
+//      exercise its name and picture often don't say.
+// Joined by " · ". Nothing at all when there is nothing to say, rather than a filler line.
+//
+// ⚠️ Never put the exercise's NAME (or any other exercise's) in this line: Playwright's getByText
+// matches substrings, and specs find these rows by name. "Created by ..." is safe beside the specs
+// that look for it because they scope to the Configure dialog.
+export function detailLine(ex, term) {
+  const creator = ex.isGlobal === false ? createdByLabel(ex) : '';
+  const reason = matchReason(ex, term);
+  const muscles = exerciseMuscles(ex).primary.slice(0, 3).map(muscleName).filter(Boolean).join(', ');
+  const main = reason ?? muscles;
+  const timed = ex.trackingType === 'duration' ? 'Timed' : '';
+  return [creator, main, timed].filter(Boolean).join(' · ');
+}
+
+function createdByLabel(ex) {
+  if (ex.createdByYou === true) return 'Created by you';
+  const name = typeof ex.createdByName === 'string' ? ex.createdByName.trim() : '';
+  return name ? `Created by ${name}` : '';
 }
 
 // Splits `name` into segments for highlighting, marking the parts that match any token of

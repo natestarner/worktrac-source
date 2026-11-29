@@ -162,4 +162,13 @@ describe('HelpTab', () => {
     expect(screen.getByText(/js-rich-body-highlighter 0\.1\.1\. MIT License\./)).toBeInTheDocument();
     expect(screen.getByText(/Permission is hereby granted, free of charge/)).toBeInTheDocument();
   });
+
+  // RepDB's free-tier licence, for the exercise drawings in search: a VISIBLE link reading exactly
+  // this, to repdb.co, on an about or credits screen -- so never inside the collapsed notices.
+  it('credits RepDB for the exercise drawings, as a visible link', () => {
+    renderHelp();
+    const link = screen.getByRole('link', { name: 'Exercise data by RepDB (repdb.co)' });
+    expect(link.getAttribute('href')).toBe('https://repdb.co');
+    expect(link.closest('details')).toBeNull();
+  });
 });
