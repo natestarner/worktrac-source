@@ -229,9 +229,14 @@ export default function RoutineFormModal({ personId, routine, personExercises, c
   // two focus traps (the reason EditSetModal draws its duration wheel inline). Everything the form
   // holds is this component's state, so it is all still there on the way back. Not a route, so the
   // back link closes the preview rather than going back in history (useGoBack).
+  //
+  // ⚠️ The header's X and Escape close the PREVIEW, not the routine. The preview has its own title,
+  // so it reads as its own sheet, and the X is what people reach for to leave it; wired to the
+  // routine's onClose it threw the half-built routine away. Every other preview (Log search,
+  // History, PRs) is a sheet whose X returns to where it was opened, and this matches them.
   if (preview) {
     return (
-      <Modal width={420} onClose={onClose} title={preview.name}>
+      <Modal width={420} onClose={() => setPreview(null)} title={preview.name}>
         <BackLink onClick={() => setPreview(null)}>&larr; Back to the routine</BackLink>
         <ExercisePreviewContent exerciseId={preview.id} exerciseName={preview.name} />
       </Modal>

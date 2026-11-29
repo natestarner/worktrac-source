@@ -113,6 +113,15 @@ test.describe('previewing an exercise from elsewhere', () => {
     await expect(page.getByText('In this routine')).toBeVisible();
     await expect(routineSearch).toHaveValue(EXERCISE);
 
+    // The preview's own X is what most people reach for. It closes the PREVIEW, never the routine:
+    // wired to the routine's close it threw the half-built routine away.
+    await previewButtonFor(page, EXERCISE).click();
+    await page.getByRole('dialog', { name: EXERCISE }).getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog', { name: 'New routine' })).toBeVisible();
+    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
+    await expect(page.getByText('In this routine')).toBeVisible();
+    await expect(routineSearch).toHaveValue(EXERCISE);
+
     // And previewing did not add it.
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Push Day', { exact: true })).toBeVisible();
