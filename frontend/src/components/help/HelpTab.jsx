@@ -1097,7 +1097,8 @@ export default function HelpTab() {
             A login needs an email address, which means a child&rsquo;s login involves collecting
             their email and a password from them. If they&rsquo;re under 13, set it up together with
             a parent or guardian and use an address one of you can reach. You stay in control
-            either way: only you can create a login, and only you can remove one.
+            either way: only you, or a trusted member you&rsquo;ve chosen, can create a login or
+            remove one, and only you decide who is trusted.
           </p>
         </Note>
       </Section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SectionLabel from '../shared/SectionLabel';
+import { FamilySafetyLink } from '../shared/LegalLinks';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
@@ -691,7 +692,14 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
         <li>You can see their workouts and can remove their login at any time. You will never be
           able to see or set their password.</li>
         <li>If {person.personName} is under 13, set this up with a parent or guardian and use an
-          address one of them can reach.</li>
+          address one of them can reach.
+          {/* The family page, so not on a trainer's practice (see AppSettingsTab's Legal links). */}
+          {account === 'household' && (
+            <>
+              {' '}
+              <FamilySafetyLink>How we keep kids safe</FamilySafetyLink>
+            </>
+          )}</li>
       </ul>
 
       <label htmlFor="invite-email" style={labelStyle}>Email</label>

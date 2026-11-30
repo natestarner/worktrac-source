@@ -2073,7 +2073,8 @@ img {
 }
 
 .legal .prose + .prose,
-.legal ul.prose {
+.legal ul.prose,
+.legal ol.prose {
   margin-top: var(--space-3);
 }
 
@@ -2082,7 +2083,14 @@ img {
   list-style: disc;
 }
 
-.legal ul.prose li + li {
+/* The family safety page's numbered sign-in rules. */
+.legal ol.prose {
+  padding-left: 1.5em;
+  list-style: decimal;
+}
+
+.legal ul.prose li + li,
+.legal ol.prose li + li {
   margin-top: var(--space-2);
 }
 
@@ -2090,4 +2098,187 @@ img {
   color: var(--color-muted);
   font-size: var(--text-sm, 0.9rem);
   margin-bottom: var(--space-6);
+}
+
+/* ============================================================================
+   Family safety page (family-safety.html): the legal layout above, with pictures. Its photo is
+   index.html's .photo-wide and its phone the shared .device--iphone frame; only what is new to
+   this page is here.
+   ========================================================================= */
+
+.family__photo {
+  margin: var(--space-8) 0 0;
+}
+
+/* "What we never do": a card per promise, so a parent scanning the page reads six headlines. */
+.promise-grid {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .promise-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .promise-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.promise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.promise__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-pr-bg);
+  color: var(--color-accent-text);
+}
+
+.promise__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.promise h3 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.promise p {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+/* "Who sees what": the household as a closed circle, its people in the brand mark's four colours,
+   and who is kept out beneath it. Drawn at 520 wide; the text sizes are large in the viewBox so
+   they still read at a phone's ~0.65 scale. */
+.circle-diagram {
+  max-width: 520px;
+  margin: var(--space-6) auto;
+}
+
+.circle-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The circle: a soft gradient from the page's surface to the record tint, a solid line, and a
+   fainter second line outside it -- the wall -- with a lock badge sitting on top. The gradient's
+   stops take their colour from classes, so both schemes follow the tokens. */
+.circle-diagram__fill-centre {
+  stop-color: var(--color-surface);
+}
+
+.circle-diagram__fill-edge {
+  stop-color: var(--color-pr-bg);
+}
+
+.circle-diagram__ring {
+  stroke: var(--color-pr-border);
+  stroke-width: 2;
+}
+
+.circle-diagram__wall {
+  fill: none;
+  stroke: var(--color-pr-border);
+  stroke-width: 1.25;
+  opacity: 0.6;
+}
+
+.circle-diagram__badge {
+  fill: var(--color-surface);
+  stroke: var(--color-pr-border);
+  stroke-width: 2;
+}
+
+.circle-diagram__badge-icon,
+.circle-diagram__glyph,
+.circle-diagram__out g {
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.circle-diagram__badge-icon {
+  stroke: var(--color-accent-text);
+}
+
+/* Each person: a brand-colour disc ringed in the page's surface colour, which separates the two
+   overlapping kids and lifts every avatar (the cream one included) off the tint. */
+.circle-diagram__avatar {
+  stroke: var(--color-surface);
+  stroke-width: 4;
+}
+
+.circle-diagram__eyebrow {
+  fill: var(--color-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.circle-diagram__eyebrow--out {
+  fill: var(--color-muted);
+}
+
+.circle-diagram__label {
+  fill: var(--color-text);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.circle-diagram__sub {
+  fill: var(--color-muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.circle-diagram__out rect {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.circle-diagram__out g {
+  stroke: var(--color-muted);
+}
+
+.circle-diagram__out text {
+  fill: var(--color-muted);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+/* "One phone for everyone": the household screen in the shared phone frame beside its words. */
+.family__phone {
+  margin: var(--space-10) 0;
+}
+
+.family__subhead {
+  font-size: var(--text-h3);
+  line-height: 1.2;
 }

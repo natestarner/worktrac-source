@@ -157,10 +157,21 @@ test.describe('marketing landing page', () => {
     ).toHaveAttribute('href', 'mailto:support@huddle.fitness');
   });
 
+  // The plain-language page for parents. Its extensionless address (/family-safety, which the App
+  // Store description uses) is a Static Web Apps rewrite that the local preview server does not
+  // apply, so scripts/check-marketing.sh checks that rewrite in staticwebapp.config.json instead.
+  test('the family safety page is reachable from the footer', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.site-footer').getByRole('link', { name: 'Family safety' }).click();
+    await expect(page).toHaveURL(/\/family-safety\.html$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'How we keep your kids safe' })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Privacy Policy' }).first()).toHaveAttribute('href', '/privacy.html');
+  });
+
   // Apple and Google verify the developer against a website that names the seller, and the seller
   // name must match the legal entity exactly -- "Starner Consulting" without the "Co." is not it.
   // Every page, because a reviewer can land on any of them.
-  for (const path of ['/', '/for-trainers.html', '/pricing.html', '/terms.html', '/privacy.html', '/support.html', '/404.html']) {
+  for (const path of ['/', '/for-trainers.html', '/pricing.html', '/terms.html', '/privacy.html', '/support.html', '/family-safety.html', '/404.html']) {
     test(`${path} names the legal entity in its footer`, async ({ page }) => {
       await page.goto(path);
       await expect(page.locator('.site-footer__legal')).toHaveText(

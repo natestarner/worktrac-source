@@ -89,6 +89,23 @@ sign in, which is why it is not the app's `/app/help`. Don't move or rename it w
 Stripe (Settings → Business → Public details) and `docs/app-store-submission.md`. Its answers
 restate Terms §5–6 (cancellation, the 30-day refund); change them together.
 
+## `family-safety.html` is the plain-language privacy policy for parents
+
+The App Store description points at `/family-safety` (the extensionless rewrite; check-marketing
+asserts it), and the app links it from Settings → Legal and the Enable login dialog — **on family
+accounts only** (`vocab.account === 'household'`), since a trainer's clients are not their kids.
+Every claim on it restates `privacy.html`'s Children section or the role ladder
+(`coaching.md`, `AccountRole.managerPermissions`); **change them together**.
+
+- ⚠️ **Never write "only you" about sign-ins.** A trusted member (`MANAGER`) holds `MANAGE_LOGINS`,
+  so they create and remove family members' sign-ins too. Only removing a PERSON, making someone
+  trusted, and billing are the owner's alone. The page, `privacy.html` and the handbook's "Setting
+  one up for a child" all said "only you" until 2026-11-29, nine days after trusted logins shipped.
+- Backups: the page says what `privacy.html` says ("within 35 days"). Change both or neither.
+- The "Who sees what" drawing is inline SVG styled by `.circle-diagram__*` classes (colours from the
+  tokens, so dark mode follows; the avatars use the brand mark's four fixed colours). Its text is
+  sized for ~0.7 scale at 390px: verify a wording change there at phone width.
+
 ## The inline brand mark carries a ground-aware hairline
 
 The four-circle mark is inlined in `index.html` (header **and** footer), `privacy.html` and
