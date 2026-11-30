@@ -71,7 +71,7 @@ forEachConnectivityMode<{ personName: string }>('ending a workout reports what w
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2')).toBeVisible();
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Back Squat');
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -218,7 +218,7 @@ test.describe('Session recap after deleting everything logged', () => {
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2')).toBeVisible();
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     // Scoped to the session list (SessionSummary's .session-exercises, which exists for exactly
     // this): once the picker's own list refreshes with the exercise just logged, a picker chip of
     // the same name appears below it, so an unscoped getByText matched one element or two
@@ -261,7 +261,7 @@ test.describe('Session recap after deleting everything logged', () => {
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1')).toBeVisible();
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     const sessionList = page.locator('.session-exercises');
     await expect(sessionList.getByText('Barbell Back Squat', { exact: true })).toBeVisible();
 
@@ -283,7 +283,7 @@ test.describe('Session recap after deleting everything logged', () => {
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2')).toBeVisible();
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(sessionList.getByText('Barbell Bench Press', { exact: true })).toBeVisible();
     // Second row: server entries come first and a pending-only exercise is appended after them
     // (useSessionEntries), and the icon buttons are all named just "Remove".
@@ -355,7 +355,7 @@ test.describe('Session recap around a late live-session answer', () => {
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2')).toBeVisible();
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Back Squat');
     await tapLogSet(page);
     await dismissPrCelebration(page);

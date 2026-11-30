@@ -38,6 +38,7 @@ import PrBadge, { prBadgeLabel } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import { IconCalendar, IconChevronRight, IconDownload, IconInfo, IconNote, IconPlus, IconScroll, IconTrendingUp } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import { useGoBack } from '../../hooks/useGoBack';
 
 // Whether a searched date ends before the Free window's first visible day, while the server says
 // something IS hidden. Only then is "no workouts that day" possibly untrue. The window start is an
@@ -100,6 +101,9 @@ export default function HistoryTab() {
 
 function HistoryTabContent({ initialExerciseFilter }) {
   const navigate = useNavigate();
+  // Back to the exercise screen this came from: its own history entry (LogTab, "Back and the
+  // exercise screen"), so Back is Back and the browser's Back afterwards leaves it as usual.
+  const goBack = useGoBack('/app/log');
   const { activePersonId, startEditingSession } = useAppState();
   const { people, account } = useAuth();
   const { history, loading, isFetching, updatedAt, held, isPaused, isError } = useHistory(activePersonId);
@@ -336,7 +340,7 @@ function HistoryTabContent({ initialExerciseFilter }) {
           only once History has loaded and holds something, and the way back should not wait on
           either. A BackLink, like every other back link in the app. */}
       {filter.exerciseFilter?.fromLog && (
-        <BackLink onClick={() => navigate('/app/log')}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
+        <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
       <div style={{ display: 'flex', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
         {/* ReadOnlyWrap nests INSIDE OfflineDisabledWrap so the read-only message wins when both

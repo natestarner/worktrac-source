@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 
 const TABS = [
@@ -16,20 +16,44 @@ const TABS = [
 // mismatched radii), and this is the app's primary navigation -- at its old '9px 18px'
 // padding it computed to roughly 35px tall, under the 44px touch target on the iPad this
 // app is built around. The shared class carries a min-height that fixes that.
-export default function TabsNav() {
+//
+// `logPath`: where the Log tab goes -- the last Log screen this person was on (AppShell passes
+// `lastLogPath`: the Log page, or the exercise they had open), as a tab bar does. An open exercise is
+// a route of its own, so a plain link to /app/log would close it every time someone checked History
+// mid-set. The boot skeleton passes nothing: its tabs are pixels, not behaviour.
+//
+// The Log tab is lit on every Log screen (the Log page, the search, an exercise), as when it linked
+// to /app/log. Not by its own link: that is the LAST Log screen, which for a moment after leaving an
+// exercise still names it, and NavLink lights a tab only when the URL is under its link. So the Log
+// tab is a plain Link carrying the same classes and aria-current a NavLink would.
+export default function TabsNav({ logPath = '/app/log' }) {
+  const { pathname } = useLocation();
+  const onLog = pathname === '/app/log' || pathname.startsWith('/app/log/');
   return (
     <div className="tabs-nav-bar" style={{ display: 'flex', overflowX: 'auto' }}>
       <nav className="seg" aria-label="Sections">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab.path}
-            to={tab.path}
-            data-tour-anchor={tab.tourAnchor}
-            className={({ isActive }) => ['seg-item', isActive && 'is-active', 'pressable'].filter(Boolean).join(' ')}
-          >
-            {tab.label}
-          </NavLink>
-        ))}
+        {TABS.map((tab) =>
+          tab.path === '/app/log' ? (
+            <Link
+              key={tab.path}
+              to={logPath}
+              data-tour-anchor={tab.tourAnchor}
+              aria-current={onLog ? 'page' : undefined}
+              className={['seg-item', onLog && 'is-active', 'pressable'].filter(Boolean).join(' ')}
+            >
+              {tab.label}
+            </Link>
+          ) : (
+            <NavLink
+              key={tab.path}
+              to={tab.path}
+              data-tour-anchor={tab.tourAnchor}
+              className={({ isActive }) => ['seg-item', isActive && 'is-active', 'pressable'].filter(Boolean).join(' ')}
+            >
+              {tab.label}
+            </NavLink>
+          ),
+        )}
       </nav>
     </div>
   );

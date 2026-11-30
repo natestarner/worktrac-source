@@ -25,11 +25,11 @@ describe('BackLink', () => {
     const onForward = vi.fn();
     render(
       <BackLink onClick={() => {}} aside={<ForwardLink onClick={onForward} aria-label="View exercise history for Squat">Exercise history &rarr;</ForwardLink>}>
-        &larr; All exercises
+        &larr; Log
       </BackLink>,
     );
 
-    const back = screen.getByRole('button', { name: '← All exercises' });
+    const back = screen.getByRole('button', { name: '← Log' });
     const forward = screen.getByRole('button', { name: 'View exercise history for Squat' });
     expect(forward.parentElement).toBe(back.parentElement);
     expect(forward).toHaveClass('nav-link', 'nav-link--end');

@@ -394,7 +394,8 @@ A mid-session reload must resume the persisted tab, but an actual login/registra
 every person on Log. `AuthContext.login`/`confirmEmail` set a `freshLogin` flag (never set by the
 silent boot/reconnect paths); `HYDRATE` resets every restored person's `lastTab` to `/app/log`
 when set. **Any future field that should behave like `lastTab` must key off the same
-`resetTab`/`freshLogin` plumbing**, not a second signal.
+`resetTab`/`freshLogin` plumbing**, not a second signal. `lastLogPath` (the last Log screen, which an
+open exercise is part of since it became a route) does; see `log-screen.md`.
 
 Both `AuthContext` effects that call `apiMe()` in the background discard their response if the
 current auth token no longer matches the one active when the call was made — a general "is this

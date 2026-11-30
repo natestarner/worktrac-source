@@ -124,7 +124,7 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await dismissPrCelebration(page);
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
 
-    await page.getByRole('button', { name: '← All exercises' }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(page.getByText(/Session in progress/)).toBeVisible();
 
     await goHardOffline(page);

@@ -133,7 +133,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await expect(page.getByText('Session exercises')).toBeVisible();
 
     // ⚠️ Wait for the write to land BEFORE reloading, or this spec races the query persister's
@@ -213,7 +213,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     // The set exists ONLY as a queued mutation -- nothing about it is on the server. The session
     // list must still show its exercise. Scoped to .session-exercises: the same name also appears
     // in the picker and in search results on this screen.
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     const sessionList = page.locator('.session-exercises');
     await expect(sessionList.getByText('Barbell Bench Press', { exact: true })).toBeVisible();
 

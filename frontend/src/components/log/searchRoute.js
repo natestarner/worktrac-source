@@ -1,7 +1,39 @@
-// The Log tab's exercise search screen has its own route so the browser's Back closes it, the way
-// Back leaves any other screen. The screen itself is driven by UIContext's `exerciseSearchOpen`,
-// which can change synchronously inside the tap; the route follows it (React Router v7 wraps
-// navigation in a transition, which no tap handler can wait for). See LogTab.jsx and
+// The Log tab's routes. Which Log screen is up -- the Log page, the search, or an exercise -- is
+// the URL, so Back and Forward are the browser's own (Nate, 2026-11-29: "clicking back should take
+// you back to the screen which you came from").
+//
+// The exercise search screen has its own route so the browser's Back closes it, the way Back
+// leaves any other screen. The screen itself is driven by UIContext's `exerciseSearchOpen`, which
+// can change synchronously inside the tap; the route follows it (React Router renders a navigation
+// after the handler that asked for it, which no tap handler can wait for). See LogTab.jsx and
 // docs/architecture/exercise-search-history.md.
 export const EXERCISE_SEARCH_PATH = '/app/log/search';
 export const LOG_PATH = '/app/log';
+
+// An open exercise: /app/log/exercise/<id>. Ids are numbers from the server, or a
+// `temp-exercise-…` string for one created but not synced yet (lib/exerciseIdMap.js).
+const EXERCISE_PATH_PREFIX = `${LOG_PATH}/exercise/`;
+
+export function exercisePath(exerciseId) {
+  return `${EXERCISE_PATH_PREFIX}${encodeURIComponent(exerciseId)}`;
+}
+
+// The exercise a path names, or null for any other path. A number when it is one, so it compares
+// equal to the ids in the exercise lists.
+export function exerciseIdFromPath(pathname) {
+  if (typeof pathname !== 'string' || !pathname.startsWith(EXERCISE_PATH_PREFIX)) return null;
+  const raw = decodeURIComponent(pathname.slice(EXERCISE_PATH_PREFIX.length));
+  if (!raw || raw.includes('/')) return null;
+  return /^\d+$/.test(raw) ? Number(raw) : raw;
+}
+
+// A Log screen worth coming back to by the Log tab or a relaunch: the Log page or an exercise. Not
+// the search: only a tap can raise its keyboard.
+export function isLogScreenPath(pathname) {
+  return pathname === LOG_PATH || exerciseIdFromPath(pathname) != null;
+}
+
+// A search entry left for an exercise: what it was showing, so Back can show it again.
+export function keptSearchState(searchTerm, scrollY) {
+  return { searchTerm: searchTerm ?? '', scrollY };
+}

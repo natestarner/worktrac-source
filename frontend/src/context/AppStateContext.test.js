@@ -24,17 +24,18 @@ describe('AppStateContext reducer', () => {
 
   it('each person has an independent slice -- switching away and back resumes exactly where they left off', () => {
     let state = withPerson(1);
-    state = reducer(state, { type: 'SELECT_EXERCISE', exerciseId: 99 });
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/99' });
     state = reducer(state, { type: 'SET_DRAFT', exerciseId: 99, weight: 185, reps: 5, setCount: 0, source: 'user' });
 
     // Switch to person 2 -- their own (fresh) slice, unaffected by person 1.
     state = reducer(state, { type: 'SELECT_PERSON', personId: 2 });
-    expect(active(state).selectedExerciseId).toBeNull();
+    expect(active(state).lastLogPath).toBe('/app/log');
     expect(active(state).weightDraft).toBeNull();
 
     // Switch back to person 1 -- exactly where they left off.
     state = reducer(state, { type: 'SELECT_PERSON', personId: 1 });
-    expect(active(state).selectedExerciseId).toBe(99);
+    expect(active(state).lastTab).toBe('/app/log/exercise/99');
+    expect(active(state).lastLogPath).toBe('/app/log/exercise/99');
     expect(active(state).weightDraft).toBe(185);
   });
 
@@ -95,7 +96,6 @@ describe('AppStateContext reducer', () => {
     const state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, exerciseIds: [10, 20, 30] });
     expect(active(state).activeRoutineId).toBe(7);
     expect(active(state).routineIndex).toBe(0);
-    expect(active(state).selectedExerciseId).toBe(10);
   });
 
   it('advancing goes to the given step, and a null next step finishes the routine', () => {
@@ -103,12 +103,10 @@ describe('AppStateContext reducer', () => {
     state = reducer(state, { type: 'RECORD_ROUTINE_STEP_LOGGED', index: 0 });
     state = reducer(state, { type: 'NEXT_EXERCISE_IN_ROUTINE', exerciseIds: [10, 20], nextIndex: 1 });
     expect(active(state).routineIndex).toBe(1);
-    expect(active(state).selectedExerciseId).toBe(20);
     expect(active(state).routineLoggedSteps).toEqual([0]);
 
     state = reducer(state, { type: 'NEXT_EXERCISE_IN_ROUTINE', exerciseIds: [10, 20], nextIndex: null });
     expect(active(state).activeRoutineId).toBeNull();
-    expect(active(state).selectedExerciseId).toBeNull();
     expect(active(state).routineLoggedSteps).toEqual([]);
   });
 
@@ -116,7 +114,6 @@ describe('AppStateContext reducer', () => {
     let state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, exerciseIds: [10, 20, 30] });
     state = reducer(state, { type: 'NEXT_EXERCISE_IN_ROUTINE', exerciseIds: [10, 20, 30], nextIndex: 2 });
     expect(active(state).routineIndex).toBe(2);
-    expect(active(state).selectedExerciseId).toBe(30);
   });
 
   it('records each routine step a set was logged at, once', () => {
@@ -163,12 +160,12 @@ describe('AppStateContext reducer', () => {
     expect(active(state).routineLoggedSteps).toEqual([1]);
   });
 
-  it('done editing session clears both editingSession and selectedExerciseId', () => {
+  it('done editing session clears editingSession, and the Log tab opens on the Log page next', () => {
     let state = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session: { id: 5, startedAt: '2026-01-01T00:00:00Z' } });
-    state = reducer(state, { type: 'SELECT_EXERCISE', exerciseId: 1 });
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/1' });
     state = reducer(state, { type: 'DONE_EDITING_SESSION' });
     expect(active(state).editingSession).toBeNull();
-    expect(active(state).selectedExerciseId).toBeNull();
+    expect(active(state).lastLogPath).toBe('/app/log');
   });
 
   it('backing out to the picker while a routine is active preserves routine position for resuming', () => {
@@ -176,13 +173,11 @@ describe('AppStateContext reducer', () => {
     state = reducer(state, { type: 'NEXT_EXERCISE_IN_ROUTINE', exerciseIds: [10, 20, 30], nextIndex: 1 });
     expect(active(state).routineIndex).toBe(1);
 
-    state = reducer(state, { type: 'BACK_TO_PICKER' });
-    expect(active(state).selectedExerciseId).toBeNull();
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log' });
     expect(active(state).activeRoutineId).toBe(7);
     expect(active(state).routineIndex).toBe(1);
 
-    state = reducer(state, { type: 'SELECT_EXERCISE', exerciseId: 999 });
-    expect(active(state).selectedExerciseId).toBe(999);
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/999' });
     expect(active(state).activeRoutineId).toBe(7);
     expect(active(state).routineIndex).toBe(1);
   });
@@ -215,7 +210,7 @@ describe('AppStateContext reducer', () => {
     expect(active(state).trendsExerciseMetric).toBe('totalReps');
   });
 
-  it('ending the routine clears routine progress but leaves the selected exercise alone', () => {
+  it('ending the routine clears routine progress (and touches no screen)', () => {
     let state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, exerciseIds: [10, 20, 30] });
     state = reducer(state, { type: 'NEXT_EXERCISE_IN_ROUTINE', exerciseIds: [10, 20, 30], nextIndex: 1 });
     expect(active(state).routineIndex).toBe(1);
@@ -225,19 +220,16 @@ describe('AppStateContext reducer', () => {
     expect(active(state).activeRoutineId).toBeNull();
     expect(active(state).routineIndex).toBe(0);
     expect(active(state).routineLoggedSteps).toEqual([]);
-    expect(active(state).selectedExerciseId).toBe(20);
   });
 
-  it('jumping to a routine index selects that position and its exercise', () => {
+  it('jumping to a routine index selects that position (the caller opens its exercise)', () => {
     let state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, exerciseIds: [10, 20, 30] });
 
     state = reducer(state, { type: 'JUMP_TO_ROUTINE_INDEX', index: 2, exerciseIds: [10, 20, 30] });
     expect(active(state).routineIndex).toBe(2);
-    expect(active(state).selectedExerciseId).toBe(30);
 
     state = reducer(state, { type: 'JUMP_TO_ROUTINE_INDEX', index: 0, exerciseIds: [10, 20, 30] });
     expect(active(state).routineIndex).toBe(0);
-    expect(active(state).selectedExerciseId).toBe(10);
   });
 
   it('draft/routine actions are a no-op when there is no active person', () => {
@@ -516,8 +508,10 @@ describe('selectRestTimersByPerson', () => {
     // uncontrolled on every existing install's first boot after the deploy -- React then warns and
     // the subsequent controlled render throws away whatever was typed in between.
     expect(restored.byPerson[1].contactDraft).toBeNull();
+    // lastLogPath is the newest such field (the open exercise became a route): a slice from before
+    // it hydrates on the Log page, never undefined, which the Log tab's link would follow.
+    expect(restored.byPerson[1].lastLogPath).toBe('/app/log');
     // Backfilling must not clobber what WAS persisted.
-    expect(restored.byPerson[1].selectedExerciseId).toBe(7);
     expect(restored.byPerson[1].weightDraft).toBe(225);
   });
 
@@ -614,5 +608,43 @@ describe('selectRestTimersByPerson', () => {
 
     state = reducer(state, { type: 'SET_TRENDS_EXERCISE_METRIC', metric: 'totalReps' });
     expect(active(state).prsMeasure).toBe('heaviest');
+  });
+});
+
+// The Log tab and a relaunch go back to the last Log screen (components/log/useExerciseScreen.js).
+describe('lastLogPath', () => {
+  it('follows the Log page and an open exercise, and nothing else', () => {
+    let state = reducer(withPerson(1), { type: 'SET_LAST_TAB', path: '/app/log/exercise/42' });
+    expect(active(state).lastLogPath).toBe('/app/log/exercise/42');
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/history' });
+    expect(active(state).lastLogPath).toBe('/app/log/exercise/42');
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/search' });
+    expect(active(state).lastLogPath).toBe('/app/log/exercise/42');
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log' });
+    expect(active(state).lastLogPath).toBe('/app/log');
+  });
+
+  it('SET_LAST_LOG_PATH and starting a past session move it, never onto a non-Log screen', () => {
+    let state = reducer(withPerson(1), { type: 'SET_LAST_TAB', path: '/app/log/exercise/42' });
+    state = reducer(state, { type: 'SET_LAST_LOG_PATH', path: '/app/log' });
+    expect(active(state).lastLogPath).toBe('/app/log');
+    state = reducer(state, { type: 'SET_LAST_LOG_PATH', path: '/app/log/exercise/7' });
+    expect(active(state).lastLogPath).toBe('/app/log/exercise/7');
+    state = reducer(state, { type: 'SET_LAST_LOG_PATH', path: '/app/history' });
+    expect(active(state).lastLogPath).toBe('/app/log');
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/42' });
+    state = reducer(state, { type: 'START_EDITING_SESSION', session: { id: 5, startedAt: '2026-01-01T00:00:00Z' } });
+    expect(active(state).lastLogPath).toBe('/app/log');
+  });
+
+  it('a fresh sign-in starts every person on the Log page', () => {
+    const restored = reducer(initialState, {
+      type: 'HYDRATE',
+      activePersonId: 1,
+      resetTab: true,
+      byPerson: { 1: { lastTab: '/app/history', lastLogPath: '/app/log/exercise/42' } },
+    });
+    expect(restored.byPerson[1].lastTab).toBe('/app/log');
+    expect(restored.byPerson[1].lastLogPath).toBe('/app/log');
   });
 });

@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import SectionLabel from '../shared/SectionLabel';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import Skeleton from '../shared/Skeleton';
@@ -28,8 +28,24 @@ import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 // draft, kept across Cancel, a person switch and a reload, which made sense while the field sat on
 // the Log page itself. On its own screen that kept text just read as stale. Choosing a result or
 // "+ Add your own exercise" still carries the term to where it is needed.
-export default function ExerciseSearchScreen({ fieldRef, catalog, loading, unavailable = false, onSelectExercise, onAddExercise, onCancel }) {
-  const [exerciseSearch, setExerciseSearch] = useState('');
+//
+// Back from a chosen exercise returns here with the results as they were (Nate, 2026-11-29): LogTab
+// keeps the term and the scroll in the search's history entry and remounts the screen with them
+// (`initialTerm`, `initialScrollY`), without focusing the field. `onTermChange` is how LogTab knows
+// the term at the moment of the choice. A search opened by a tap still starts empty.
+export default function ExerciseSearchScreen({
+  fieldRef,
+  catalog,
+  loading,
+  unavailable = false,
+  onSelectExercise,
+  onAddExercise,
+  onCancel,
+  onTermChange = null,
+  initialTerm = '',
+  initialScrollY = null,
+}) {
+  const [exerciseSearch, setExerciseSearch] = useState(initialTerm);
   // "Preview exercise" on a result (its muscles and video before choosing it). Local: the screen
   // unmounts on close, and a preview never outlives the search it came from.
   const [preview, setPreview] = useState(null);
@@ -49,6 +65,22 @@ export default function ExerciseSearchScreen({ fieldRef, catalog, loading, unava
     () => (searching ? searchExercises(catalog, term) : allSearchableExercises(catalog)),
     [searching, catalog, term],
   );
+
+  // Reopened by Back: put the page where it was, once the list it was scrolled through is drawn
+  // (it is drawn after mount, above). Once only, so it never fights a scroll of the person's own.
+  // Only on this path, which no tap and no keyboard is part of: a tapped open still lands at the
+  // top, before the focus, as exercise-search-history.md requires.
+  const scrollRestoredRef = useRef(initialScrollY == null);
+  useLayoutEffect(() => {
+    if (scrollRestoredRef.current || !listShown || loading) return;
+    scrollRestoredRef.current = true;
+    window.scrollTo(0, initialScrollY);
+  }, [listShown, loading, initialScrollY]);
+
+  function handleChange(event) {
+    setExerciseSearch(event.target.value);
+    onTermChange?.(event.target.value);
+  }
 
   function handleKeyDown(event) {
     // The keyboard's Search key puts the keyboard away, so every result can be seen. Scrolling the
@@ -74,7 +106,7 @@ export default function ExerciseSearchScreen({ fieldRef, catalog, loading, unava
         <Input
           ref={fieldRef}
           value={exerciseSearch}
-          onChange={(e) => setExerciseSearch(e.target.value)}
+          onChange={handleChange}
           onKeyDown={handleKeyDown}
           placeholder="Search all exercises"
           enterKeyHint="search"

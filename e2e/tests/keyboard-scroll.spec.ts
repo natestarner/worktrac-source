@@ -1,7 +1,7 @@
 import { test, expect, Page, Locator } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addPerson } from './support/people';
-import { addExerciseToRoutine, logSetButton, searchField, searchFor, searchScreen, searchTrigger } from './support/exercises';
+import { addExerciseToRoutine, addOwnExercise, backToPicker, logSetButton, searchField, searchFor, searchScreen, searchTrigger } from './support/exercises';
 
 // What the iPhone keyboard does to scrolling, and the one mechanism that answers it
 // (frontend/src/lib/visibleViewport.js). Reported 2026-11-08, on iPhone Safari and in the App
@@ -52,6 +52,42 @@ async function expectWithin(inner: Locator, top: number, bottom: number, label: 
   const b = await box(inner);
   expect(b.y, `${label}: top edge is above the visible area`).toBeGreaterThanOrEqual(top - 1);
   expect(b.y + b.height, `${label}: bottom edge is below the visible area`).toBeLessThanOrEqual(bottom + 1);
+}
+
+// Whether the app's SAVED query cache (one JSON string under 'worktrac-query-cache' in idb-keyval's
+// store, as historyConvergence.ts reads it) holds a person's exercise by this name under its real,
+// synced id -- what a reload will restore.
+async function savedPersonExercisesHold(page: Page, name: string): Promise<boolean> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<boolean>((resolve) => {
+        const open = indexedDB.open('keyval-store');
+        open.onerror = () => resolve(false);
+        open.onsuccess = () => {
+          try {
+            const get = open.result.transaction('keyval', 'readonly').objectStore('keyval').get('worktrac-query-cache');
+            get.onerror = () => resolve(false);
+            get.onsuccess = () => {
+              if (!get.result) return resolve(false);
+              const queries = JSON.parse(get.result).clientState?.queries ?? [];
+              resolve(
+                queries.some(
+                  (q: { queryKey?: unknown[]; state?: { data?: unknown } }) =>
+                    q.queryKey?.[0] === 'person-exercises' &&
+                    Array.isArray(q.state?.data) &&
+                    (q.state!.data as { id: unknown; name: string }[]).some(
+                      (e) => e.name === wanted && typeof e.id === 'number',
+                    ),
+                ),
+              );
+            };
+          } catch {
+            resolve(false);
+          }
+        };
+      }),
+    name,
+  );
 }
 
 async function twoPersonHousehold(page: Page, request: Parameters<typeof registerHousehold>[1]) {
@@ -278,13 +314,170 @@ test.describe('the exercise search screen', () => {
     await expect(searchTrigger(page)).toHaveText('Search all exercises');
   });
 
-  test('choosing a result opens it, and Back from it does not reopen the search', async ({ page, request }) => {
+  // Back goes to the screen you came from (Nate, 2026-11-29). From a search result that is the
+  // results, as they were: the term, and where they were scrolled, with no keyboard (no tap raised
+  // one). A second Back is the Log page. Before, the open exercise was app state, so Back popped to
+  // an entry with the same URL, nothing changed on screen, and a second press was needed; now it is
+  // a route of its own (/app/log/exercise/<id>).
+  test('choosing a result opens it, and Back from it returns to those results, then the Log page', async ({ page, request }) => {
+    await twoPersonHousehold(page, request);
+    await page.setViewportSize(PHONE);
+    // Browse the whole library (nothing typed), scroll down it, and choose from there.
+    await searchTrigger(page).click();
+    const result = page.getByRole('button', { name: 'Leg Press', exact: true });
+    await result.scrollIntoViewIfNeeded();
+    const scrolledTo = await page.evaluate(() => window.scrollY);
+    expect(scrolledTo, 'the list was scrolled').toBeGreaterThan(200);
+    await result.click();
+    await expect(logSetButton(page)).toBeVisible();
+    await expect(searchScreen(page)).toHaveCount(0);
+    await expect(page.locator('.app-chrome')).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log\/exercise\/\d+$/);
+
+    await page.goBack();
+
+    await expect(searchScreen(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log\/search$/);
+    await expect(logSetButton(page)).toHaveCount(0);
+    await expect(searchField(page)).not.toBeFocused();
+    await expect(result).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolledTo);
+
+    // A typed search comes back with its term.
+    await searchField(page).fill('bench');
+    await page.getByRole('button', { name: 'Barbell Bench Press', exact: true }).click();
+    await expect(logSetButton(page)).toBeVisible();
+    await page.goBack();
+    await expect(searchField(page)).toHaveValue('bench');
+
+    await page.goBack();
+
+    await expect(searchScreen(page)).toHaveCount(0);
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log$/);
+  });
+
+  // An exercise opened from the Log page itself (here, "+ Add your own exercise"; a favorite or a
+  // previously logged one is the same path) goes back to the Log page. "← Log" opens it too, as a
+  // plain new screen, so Back from there returns to the exercise. A reload keeps the exercise open
+  // (it is the URL), and the Log tab returns to it from another tab.
+  test('an exercise opened from the Log page goes back to it, by Back and by "← Log"', async ({ page, request }) => {
+    await twoPersonHousehold(page, request);
+    await page.getByRole('link', { name: 'History' }).click();
+    await page.getByRole('link', { name: 'Log' }).click();
+    await addOwnExercise(page, 'Zercher Squat');
+    await expect(logSetButton(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log\/exercise\/[^/]+$/);
+
+    await page.goBack();
+
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(logSetButton(page)).toHaveCount(0);
+    await expect(searchScreen(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/app\/log$/);
+
+    // Forward reopens it; a reload keeps it; checking History and tapping Log comes back to it.
+    await page.goForward();
+    await expect(logSetButton(page)).toBeVisible();
+    // A reload restores the query cache as last SAVED, and the save is throttled to once a second, so
+    // wait for the new exercise to be in it. Reloading inside that second restores a list from before
+    // the exercise existed, which looks fresh and is not refetched for up to a minute -- a gap in
+    // the cache, not in the route (the Log page showed with the URL still naming the exercise; the
+    // same lookup failed the same way when the open exercise was app state). Failed 2 of ~7 full runs.
+    await expect.poll(() => savedPersonExercisesHold(page, 'Zercher Squat'), { timeout: 10000 }).toBe(true);
+    await page.reload();
+    await expect(logSetButton(page)).toBeVisible();
+    await page.getByRole('link', { name: 'History' }).click();
+    await page.getByRole('link', { name: 'Log' }).click();
+    await expect(logSetButton(page)).toBeVisible();
+
+    // "← Log" goes to the Log page, and Back from there returns to the exercise.
+    await backToPicker(page);
+    await expect(page).toHaveURL(/\/app\/log$/);
+    await page.goBack();
+    await expect(logSetButton(page)).toBeVisible();
+  });
+
+  // Deleting the exercise on screen goes BACK to where it was opened from (useGoBack). Opening the Log
+  // page on top instead would leave the deleted exercise's address one Back away, showing nothing.
+  test('deleting the exercise on screen goes back to where it was opened from', async ({ page, request }) => {
+    await twoPersonHousehold(page, request);
+    await page.getByRole('link', { name: 'History' }).click();
+    await page.getByRole('link', { name: 'Log' }).click();
+    await addOwnExercise(page, 'Yoke Carry Press');
+    await expect(logSetButton(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Customize this exercise' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete this exercise' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log$/);
+    await expect(page.getByRole('button', { name: 'Yoke Carry Press' })).toHaveCount(0);
+
+    // It stepped back rather than opening another Log page: the next Back leaves the Log tab.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/app\/history$/);
+  });
+
+  // The App Store app always starts on /app/log (a Home Screen web app on its start URL). The open
+  // exercise is a route now, so a cold start there goes on to the person's last Log screen, as the
+  // persisted selection used to.
+  test('a fresh start on the Log page reopens the exercise that was open', async ({ page, request }) => {
     await twoPersonHousehold(page, request);
     await searchFor(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Barbell Bench Press', exact: true }).click();
     await expect(logSetButton(page)).toBeVisible();
+
+    await page.goto('/app/log');
+
+    await expect(logSetButton(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log\/exercise\/\d+$/);
+
+    // The App Store app starts on `/` (capacitor://localhost/), which redirects to /app/log first.
+    await page.goto('/');
+
+    await expect(logSetButton(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/log\/exercise\/\d+$/);
+  });
+
+  // Each person's Log tab goes back to THEIR last Log screen. A person switch used to file the
+  // previous person's screen under the new one, so Sam's Log tab opened Jordan's exercise whenever
+  // Sam's own last tab was not on Log.
+  test("each person's Log tab returns to their own last Log screen", async ({ page, request }) => {
+    await twoPersonHousehold(page, request);
+    const sam = page.getByRole('button', { name: 'Sam', exact: true });
+    const jordan = page.getByRole('button', { name: 'Jordan', exact: true });
+    await sam.click();
+    await page.getByRole('link', { name: 'History' }).click();
+    await jordan.click();
+    await page.getByRole('link', { name: 'Log' }).click();
+    await searchFor(page, 'Barbell Bench Press');
+    await page.getByRole('button', { name: 'Barbell Bench Press', exact: true }).click();
+    await expect(logSetButton(page)).toBeVisible();
+
+    await sam.click();
+    await expect(page).toHaveURL(/\/app\/history$/);
+    await page.getByRole('link', { name: 'Log' }).click();
+
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(logSetButton(page)).toHaveCount(0);
+
+    // And Jordan's still goes back to the exercise.
+    await jordan.click();
+    await expect(logSetButton(page)).toBeVisible();
+  });
+
+  // From a search result, "← Log" is the Log page, as it says, not the results. It was "← All
+  // exercises" until 2026-11-29, which read as the search screen's A-Z "All exercises" list.
+  test('"← Log" from a search result goes to the Log page', async ({ page, request }) => {
+    await twoPersonHousehold(page, request);
+    await searchFor(page, 'Barbell Bench Press');
+    await page.getByRole('button', { name: 'Barbell Bench Press', exact: true }).click();
+    await expect(logSetButton(page)).toBeVisible();
+
+    await backToPicker(page);
+
     await expect(searchScreen(page)).toHaveCount(0);
-    await expect(page.locator('.app-chrome')).toBeVisible();
     await expect(page).toHaveURL(/\/app\/log$/);
   });
 

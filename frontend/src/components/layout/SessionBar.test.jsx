@@ -17,6 +17,10 @@ import { queryKeys } from '../../api/queryKeys';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+// The exercise screen is a route; leaving it is useExerciseScreen's job (and its own test's). Here
+// it is only "was the person sent back to their Log page".
+const mockCloseExercise = vi.fn();
+vi.mock('../log/useExerciseScreen', () => ({ useExerciseScreen: () => ({ closeExercise: mockCloseExercise }) }));
 // "End workout" is now ReadOnlyWrapped, which reads the caller's membership. These tests render
 // SessionBar without AuthProvider, so the hook is stubbed rather than the whole tree wrapped --
 // an owner, which is what every assertion below is about.
@@ -45,7 +49,6 @@ function baseAppState(overrides = {}) {
     activePersonId: 7,
     editingSession: null,
     endRoutine: vi.fn(),
-    backToPicker: vi.fn(),
     setRestTimer: vi.fn(),
     ...overrides,
   };
@@ -246,7 +249,7 @@ describe('SessionBar end workout', () => {
 
     await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
     expect(appState.endRoutine).toHaveBeenCalled();
-    expect(appState.backToPicker).toHaveBeenCalled();
+    expect(mockCloseExercise).toHaveBeenCalled();
   });
 
   it("stops that person's rest timer, in memory AND on disk", async () => {

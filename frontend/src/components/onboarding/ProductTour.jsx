@@ -11,6 +11,7 @@ import { TOUR_SAMPLE_DRAFT, TOUR_STEPS } from './tourSteps';
 import { pickTourExercise } from './tourExercise';
 import { useTourAnchor } from './useTourAnchor';
 import { computeTourFrame, VIEWPORT_MARGIN } from './tourPosition';
+import { exercisePath } from '../log/searchRoute';
 import Button from '../shared/Button';
 
 // The driven-spotlight tour: it navigates the real app to each step's real screen, so every
@@ -38,16 +39,15 @@ export default function ProductTour() {
   const { tour, nextTourStep, prevTourStep, endTour } = useUI();
   const {
     activePersonId,
-    selectedExerciseId,
     weightDraft,
     repsDraft,
     durationDraft,
     draftExerciseId,
     draftSetCount,
     draftSource,
-    selectExercise,
-    backToPicker,
+    lastLogPath,
     setDraft,
+    setLastLogPath,
   } = useAppState();
 
   // Mounted HERE, not in AppShell -- see the header comment. A brand-new household with an empty
@@ -73,8 +73,12 @@ export default function ProductTour() {
   const snapshotRef = useRef(null);
   if (snapshotRef.current === null) {
     snapshotRef.current = {
+      // The open exercise is part of the path (/app/log/exercise/<id>), so restoring the path
+      // restores it.
       pathname: location.pathname,
-      selectedExerciseId,
+      // The tour walks through the Log screens, which moves where the Log tab goes; put that back
+      // too, so an exercise open before the tour is what the Log tab opens after it.
+      lastLogPath,
       scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
       weightDraft,
       repsDraft,
@@ -96,13 +100,13 @@ export default function ProductTour() {
   // than an imperative switch is what makes stepping BACKWARDS re-arrange for free -- there is no
   // separate "undo" path to keep in sync with the forward one.
   useEffect(() => {
-    if (pathnameRef.current !== step.screen.route) navigate(step.screen.route);
-    if (step.screen.exercise === 'none') {
-      backToPicker();
-    } else if (step.screen.exercise === 'open' && tourExerciseId != null) {
-      selectExercise(tourExerciseId);
-      // In the same batch as the select, for the reason finishOrSkip gives: a 'user' draft is in
-      // context on ExerciseDetail's first render, so its prefill effect leaves it alone.
+    // The open exercise is a route, so 'open' and 'none' are paths too: the exercise's, or the
+    // step's own route (on Log, the Log page).
+    const opening = step.screen.exercise === 'open' && tourExerciseId != null;
+    const target = opening ? exercisePath(tourExerciseId) : step.screen.route;
+    if (opening) {
+      // BEFORE the navigation, for the reason finishOrSkip gives: a 'user' draft is in context on
+      // ExerciseDetail's first render, so its prefill effect leaves it alone.
       if (step.screen.sampleDraft) {
         setDraft({
           exerciseId: tourExerciseId,
@@ -114,6 +118,7 @@ export default function ProductTour() {
         });
       }
     }
+    if (pathnameRef.current !== target) navigate(target);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, tourExerciseId]);
 
@@ -250,12 +255,11 @@ export default function ProductTour() {
   // and "skipping" both mean the same thing: put back whatever the tour disturbed to get here.
   const finishOrSkip = useCallback(() => {
     const snap = snapshotRef.current;
-    // The exercise restore and setDraft below are dispatched TOGETHER (same synchronous call, same
-    // React batch) so that if ExerciseDetail remounts as a result, draftSource: 'user' is already
-    // in context on its first render and its prefill effect early-returns instead of stomping the
-    // restored value -- see docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md.
-    if (snap.selectedExerciseId != null) selectExercise(snap.selectedExerciseId);
-    else backToPicker();
+    // The draft is restored in the same handler as the path that reopens the exercise. The
+    // navigation renders after it (React Router renders it after the handler), so if ExerciseDetail
+    // remounts as a result, draftSource: 'user' is already in context on its first render and its
+    // prefill effect early-returns instead of stomping the restored value -- see
+    // docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md.
     setDraft({
       exerciseId: snap.draftExerciseId,
       weight: snap.weightDraft,
@@ -265,6 +269,7 @@ export default function ProductTour() {
       source: snap.draftSource,
     });
     if (pathnameRef.current !== snap.pathname) navigate(snap.pathname);
+    setLastLogPath(snap.lastLogPath);
     // lastTab needs no handling of its own -- AppShell rewrites it on this very navigation.
     if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, snap.scrollY);
     endTour();

@@ -49,15 +49,15 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     // Without it the mode is entered with caches that may predate the baseline set (the write's
     // invalidation races the mode switch), the prior best reads as absent, and the set logged
     // in-mode is treated as a first-ever one. That is the app degrading honestly; it just is not
-    // what this spec means to measure. The control is "<- All exercises", not "Back" -- the App
+    // what this spec means to measure. The control is "<- Log", not "Back" -- the App
     // Settings screen is the one with a "Back".
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Bench Press');
     // The Best card, which is what proves exerciseSummary actually landed with the baseline in it.
     // Not the "Last time" card: this workout is still live, so getLastSession excludes it and
     // there is no previous session to show. 135 x (1 + 5/30) = 157.5.
     await expect(page.getByText(/\(135lb×5\)/)).toBeVisible();
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     return { personName };
   },
 
@@ -136,11 +136,11 @@ forEachConnectivityMode<{ personName: string }>('a session-volume record fires o
     await waitForOutboxDrain(page);
     // Back to the picker and in again, so exerciseSummary and history are refetched ONLINE with
     // the baseline workout in them -- see the note in the spec above for why that matters.
-    const back = page.getByRole('button', { name: /All exercises/ });
+    const back = page.getByRole('button', { name: '← Log' });
     if (await back.isVisible()) await back.click();
     await pickExercise(page, 'Barbell Bench Press');
     await expect(page.getByText('100lb×10', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     return { personName };
   },
 
@@ -213,7 +213,7 @@ forEachConnectivityMode<{ personName: string }>('a bodyweight volume record coun
     await waitForOutboxDrain(page);
     // Out and back in, so exerciseSummary/history are refetched ONLINE holding the baseline.
     // Ending a workout may already have returned to the picker.
-    const back = page.getByRole('button', { name: /All exercises/ });
+    const back = page.getByRole('button', { name: '← Log' });
     if (await back.isVisible()) await back.click();
     await pickExercise(page, 'Chin-up');
     // ⚠️ The "Last time" card, NOT the Best card's "10 reps". The Best card folds in sets that are
@@ -223,7 +223,7 @@ forEachConnectivityMode<{ personName: string }>('a bodyweight volume record coun
     // so if the drain above ever stops doing its job this fails HERE, in setup, instead of letting
     // the mode run over the wrong data.
     await expect(page.getByText('BW×10', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /All exercises/ }).click();
+    await page.getByRole('button', { name: '← Log' }).click();
     return { personName };
   },
 

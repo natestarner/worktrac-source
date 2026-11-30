@@ -92,7 +92,7 @@ export async function tapLogSet(page: Page) {
 // /app/log is a no-op when you are already there, and the picker only renders while
 // `selectedExerciseId` is null -- so the tab link leaves you on the exercise you were already on.
 export async function backToPicker(page: Page) {
-  await page.getByRole('button', { name: /All exercises/ }).click();
+  await page.getByRole('button', { name: '← Log' }).click();
   await expect(searchTrigger(page)).toBeVisible();
 }
 

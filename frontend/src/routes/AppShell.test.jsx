@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell from './AppShell';
 import { useAuth } from '../context/AuthContext';
@@ -50,8 +50,8 @@ function baseAppState(overrides = {}) {
     activePersonId: 7,
     selectPerson: vi.fn(),
     lastTab: '/app/log',
+    lastLogPath: '/app/log',
     setLastTab: vi.fn(),
-    selectedExerciseId: null,
     restTimersByPerson: {},
     setRestTimer: vi.fn(),
     ...overrides,
@@ -65,8 +65,9 @@ function baseUI(overrides = {}) {
 // Exposes react-router's navigate() to the test so a "section switch" can be driven the same way
 // a real NavLink click would -- MemoryRouter's initialEntries only applies on first mount, so
 // changing route mid-test needs an actual navigate() call, not a rerender with different props.
-function NavCapture({ onReady }) {
+function NavCapture({ onReady, where }) {
   const navigate = useNavigate();
+  where.pathname = useLocation().pathname;
   useEffect(() => onReady(navigate), [navigate, onReady]);
   return null;
 }
@@ -74,6 +75,7 @@ function NavCapture({ onReady }) {
 function renderShell({ initialPath = '/app/log' } = {}) {
   const queryClient = new QueryClient();
   let navigateFn;
+  const where = { pathname: null };
   // A FRESH tree must be built for every render call (initial AND rerender) -- two requirements
   // that fight each other if you get either wrong:
   //  - Same SHAPE every time (same component types at each position). A differently-shaped tree
@@ -91,9 +93,10 @@ function renderShell({ initialPath = '/app/log' } = {}) {
     return (
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[initialPath]}>
-          <NavCapture onReady={(nav) => { navigateFn = nav; }} />
+          <NavCapture onReady={(nav) => { navigateFn = nav; }} where={where} />
           <Routes>
             <Route path="/app/log" element={<AppShell />} />
+            <Route path="/app/log/exercise/:exerciseId" element={<AppShell />} />
             <Route path="/app/history" element={<AppShell />} />
             {/* The billing route matters here: the onboarding deferral is keyed on being ON it. */}
             <Route path="/app/billing" element={<AppShell />} />
@@ -106,6 +109,7 @@ function renderShell({ initialPath = '/app/log' } = {}) {
   return {
     ...utils,
     queryClient,
+    where,
     navigate: (path) => act(() => navigateFn(path)),
     rerenderApp: () => act(() => utils.rerender(buildTree())),
   };
@@ -126,6 +130,23 @@ describe('AppShell forced-reload triggers', () => {
     renderShell();
 
     expect(tryForceUpdate).not.toHaveBeenCalled();
+  });
+
+  // A switch re-runs the lastTab effect with the PREVIOUS person's path still in the URL. Filed under
+  // the new person, it set their lastLogPath to the other person's exercise whenever their own last
+  // tab was not a Log screen, so their Log tab opened it.
+  it("switching person never records the previous person's screen as the new person's", () => {
+    useAppState.mockReturnValue(baseAppState({ activePersonId: 7, lastTab: '/app/log/exercise/42' }));
+    const { rerenderApp, where } = renderShell({ initialPath: '/app/log/exercise/42' });
+    const setLastTab = vi.mocked(useAppState)().setLastTab;
+    setLastTab.mockClear();
+
+    useAppState.mockReturnValue({ ...vi.mocked(useAppState)(), activePersonId: 8, lastTab: '/app/history' });
+    rerenderApp();
+
+    expect(where.pathname).toBe('/app/history');
+    expect(setLastTab).not.toHaveBeenCalledWith('/app/log/exercise/42');
+    expect(setLastTab).toHaveBeenCalledWith('/app/history');
   });
 
   it('switching person calls tryForceUpdate with the OUTGOING person, before navigating', () => {
@@ -156,12 +177,13 @@ describe('AppShell forced-reload triggers', () => {
     expect(tryForceUpdate).not.toHaveBeenCalled();
   });
 
+  // An open exercise is a route (/app/log/exercise/<id>), so opening or switching one is a path
+  // change like a section switch.
   it('switching exercise calls tryForceUpdate for the current person', () => {
-    useAppState.mockReturnValue(baseAppState({ activePersonId: 7, selectedExerciseId: null }));
-    const { rerenderApp, queryClient } = renderShell();
+    useAppState.mockReturnValue(baseAppState({ activePersonId: 7 }));
+    const { navigate, queryClient } = renderShell({ initialPath: '/app/log/exercise/41' });
 
-    useAppState.mockReturnValue(baseAppState({ activePersonId: 7, selectedExerciseId: 42 }));
-    rerenderApp();
+    navigate('/app/log/exercise/42');
 
     expect(tryForceUpdate).toHaveBeenCalledWith(queryClient, 7);
   });
@@ -717,5 +739,40 @@ describe('AppShell default active person', () => {
     renderShell();
 
     expect(appState.selectPerson).toHaveBeenCalledWith(7);
+  });
+});
+
+// The App Store app always starts on /app/log, and a Home Screen web app on its start URL. The open
+// exercise used to come back with the persisted selection; now it is a route, so a cold start on
+// the Log page goes on to the person's last Log screen.
+describe('AppShell relaunch onto the last Log screen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate', isPrimary: true }], refreshPeople: vi.fn() });
+    useUI.mockReturnValue(baseUI());
+    migrateLegacyRestTimerPrefs.mockResolvedValue(false);
+  });
+
+  it('reopens the exercise that was open', async () => {
+    useAppState.mockReturnValue(baseAppState({ lastLogPath: '/app/log/exercise/42' }));
+    const { where } = renderShell({ initialPath: '/app/log' });
+    await waitFor(() => expect(where.pathname).toBe('/app/log/exercise/42'));
+  });
+
+  it('never steals any other URL it was opened on', async () => {
+    useAppState.mockReturnValue(baseAppState({ lastLogPath: '/app/log/exercise/42' }));
+    const { where } = renderShell({ initialPath: '/app/history' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(where.pathname).toBe('/app/history');
+  });
+
+  it('only at the start: arriving on the Log page later is a choice', async () => {
+    useAppState.mockReturnValue(baseAppState({ lastLogPath: '/app/log' }));
+    const { where, navigate } = renderShell({ initialPath: '/app/log' });
+    useAppState.mockReturnValue(baseAppState({ lastLogPath: '/app/log/exercise/42' }));
+    navigate('/app/history');
+    navigate('/app/log');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(where.pathname).toBe('/app/log');
   });
 });

@@ -320,7 +320,8 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     });
     const backLink = await screen.findByText(/Back to Bench Press/);
     fireEvent.click(backLink);
-    expect(mockNavigate).toHaveBeenCalledWith('/app/log');
+    // useGoBack: the previous entry, or the Log page when there is none (as here).
+    expect(mockNavigate).toHaveBeenCalledWith('/app/log', { replace: true });
   });
 
   it('puts the "Back to" link above "Log a past workout", first on the page', async () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProductTour from './ProductTour';
@@ -47,16 +47,15 @@ function Harness({ initialStepIndex = 0 }) {
 function baseAppState(overrides = {}) {
   return {
     activePersonId: 7,
-    selectedExerciseId: null,
     weightDraft: null,
     repsDraft: 8,
     durationDraft: 30,
     draftExerciseId: null,
     draftSetCount: 0,
     draftSource: 'prefill',
-    selectExercise: vi.fn(),
-    backToPicker: vi.fn(),
+    lastLogPath: '/app/log',
     setDraft: vi.fn(),
+    setLastLogPath: vi.fn(),
     ...overrides,
   };
 }
@@ -169,11 +168,12 @@ describe('ProductTour sample weight on steps 5-6', () => {
     );
   }
 
-  it.each([4, 5])('step %i opens the exercise with a sample weight, as a user draft', (stepIndex) => {
-    const appState = { selectExercise: vi.fn(), setDraft: vi.fn() };
+  // The open exercise is a route, so opening it is navigating to /app/log/exercise/<id>.
+  it.each([4, 5])('step %i opens the exercise with a sample weight, as a user draft', async (stepIndex) => {
+    const appState = { setDraft: vi.fn() };
     renderAtStep(stepIndex, appState);
 
-    expect(appState.selectExercise).toHaveBeenCalledWith(11);
+    await waitFor(() => expect(pathname()).toBe('/app/log/exercise/11'));
     expect(appState.setDraft).toHaveBeenCalledWith({
       exerciseId: 11,
       weight: TOUR_SAMPLE_DRAFT.weight,
@@ -184,15 +184,15 @@ describe('ProductTour sample weight on steps 5-6', () => {
     });
   });
 
-  it('the customize step (7) opens the exercise without writing a sample', () => {
-    const appState = { selectExercise: vi.fn(), setDraft: vi.fn() };
+  it('the customize step (7) opens the exercise without writing a sample', async () => {
+    const appState = { setDraft: vi.fn() };
     renderAtStep(6, appState);
-    expect(appState.selectExercise).toHaveBeenCalledWith(11);
+    await waitFor(() => expect(pathname()).toBe('/app/log/exercise/11'));
     expect(appState.setDraft).not.toHaveBeenCalled();
   });
 
   it("Skip tour puts the person's own draft back after the sample", () => {
-    const appState = { selectExercise: vi.fn(), setDraft: vi.fn(), weightDraft: null, repsDraft: null, draftSource: 'prefill' };
+    const appState = { setDraft: vi.fn(), weightDraft: null, repsDraft: null, draftSource: 'prefill' };
     renderAtStep(5, appState);
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
 
@@ -212,20 +212,19 @@ describe('ProductTour restore on exit', () => {
   // Help, step forward twice, then bail -- everything must land back exactly where it was.
   function snapshotAppState() {
     return {
-      selectedExerciseId: 42,
       weightDraft: 225,
       repsDraft: 3,
       durationDraft: 45,
       draftExerciseId: 42,
       draftSetCount: 2,
       draftSource: 'user',
-      selectExercise: vi.fn(),
-      backToPicker: vi.fn(),
+      lastLogPath: '/app/log/exercise/42',
       setDraft: vi.fn(),
+      setLastLogPath: vi.fn(),
     };
   }
 
-  it('Skip tour restores the exercise, all six draft fields, and the pathname', () => {
+  it('Skip tour restores all six draft fields and the pathname', () => {
     const appState = snapshotAppState();
     renderTour({ initialPath: '/app/help', appState });
 
@@ -237,7 +236,6 @@ describe('ProductTour restore on exit', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
 
-    expect(appState.selectExercise).toHaveBeenCalledWith(42);
     expect(appState.setDraft).toHaveBeenCalledWith({
       exerciseId: 42,
       weight: 225,
@@ -247,6 +245,8 @@ describe('ProductTour restore on exit', () => {
       source: 'user',
     });
     expect(pathname()).toBe('/app/help');
+    // The exercise open before the tour is what the Log tab opens after it.
+    expect(appState.setLastLogPath).toHaveBeenCalledWith('/app/log/exercise/42');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -263,7 +263,6 @@ describe('ProductTour restore on exit', () => {
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
-    expect(appState.selectExercise).toHaveBeenCalledWith(42);
     expect(appState.setDraft).toHaveBeenCalledWith(
       expect.objectContaining({ exerciseId: 42, weight: 225, reps: 3, durationSeconds: 45, setCount: 2, source: 'user' }),
     );
@@ -271,15 +270,30 @@ describe('ProductTour restore on exit', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('backs to the picker instead of selecting an exercise when none was open to begin with', () => {
+  // The open exercise is part of the path, so restoring the path reopens it -- with the person's own
+  // draft, written in the same handler (the navigation renders after it, as a transition).
+  it('reopens the exercise that was open, by its path, with the draft restored', async () => {
     const appState = snapshotAppState();
-    appState.selectedExerciseId = null;
+    renderTour({ initialPath: '/app/log/exercise/42', appState });
+    clickContinue();
+    await waitFor(() => expect(pathname()).toBe('/app/log'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
+
+    await waitFor(() => expect(pathname()).toBe('/app/log/exercise/42'));
+    expect(appState.setDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ exerciseId: 42, weight: 225, reps: 3, durationSeconds: 45, setCount: 2, source: 'user' }),
+    );
+  });
+
+  it('stays on the Log page when no exercise was open to begin with', async () => {
+    const appState = snapshotAppState();
     renderTour({ initialPath: '/app/log', appState });
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
 
-    expect(appState.selectExercise).not.toHaveBeenCalled();
-    expect(appState.backToPicker).toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(pathname()).toBe('/app/log');
   });
 });
 

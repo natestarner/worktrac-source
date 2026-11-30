@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
+import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
 
 // Client-only navigation/draft state -- which exercise is selected, active routine progress,
 // in-flight weight/reps draft, current tab, etc. The server owns everything else (logged sets,
@@ -13,7 +14,9 @@ import { loadAppState, saveAppState } from '../lib/appStatePersistence';
 // UI) survives a page reload.
 
 const PERSON_DEFAULTS = {
-  selectedExerciseId: null,
+  // No selectedExerciseId: which exercise is open is the URL (/app/log/exercise/<id>,
+  // components/log/useExerciseScreen.js), so Back is the browser's own. A slice persisted before
+  // that still carries one; it is ignored. lastLogPath (below) is what brings a person back to it.
   activeRoutineId: null,
   routineIndex: 0,
   // The routine step indexes a set has been logged AT. By position, not exercise id, for the same
@@ -59,6 +62,11 @@ const PERSON_DEFAULTS = {
   draftSetCount: 0, // displaySets.length when seeded; an INCREASE means a set was logged
   draftSource: 'prefill', // 'prefill' = computed, free to replace | 'user' = typed, protected
   lastTab: '/app/log', // kept in sync by AppShell as the route changes.
+  // The last Log screen this person was on -- the Log page or an open exercise -- kept by
+  // SET_LAST_TAB. The Log tab goes back to it, and a relaunch (the App Store app always starts on
+  // /app/log) reopens it, as the persisted selection used to. Never the search: only a tap can
+  // raise its keyboard.
+  lastLogPath: '/app/log',
   trendsRangeWeeks: 12,
   trendsExerciseId: null,
   // Which series the two Trends metric switchers are plotting. Per person like everything else
@@ -218,7 +226,7 @@ export function reducer(state, action) {
       const finalByPerson = Object.fromEntries(
         Object.entries(byPerson).map(([id, slice]) => [
           id,
-          { ...PERSON_DEFAULTS, ...slice, ...(action.resetTab ? { lastTab: '/app/log' } : {}) },
+          { ...PERSON_DEFAULTS, ...slice, ...(action.resetTab ? { lastTab: '/app/log', lastLogPath: '/app/log' } : {}) },
         ]),
       );
       return { activePersonId: action.activePersonId ?? null, byPerson: finalByPerson };
@@ -245,12 +253,15 @@ export function reducer(state, action) {
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
       return { ...state, activePersonId: action.personId, byPerson };
     }
-    case 'SELECT_EXERCISE':
-      return updateActive(state, { selectedExerciseId: action.exerciseId });
-    case 'BACK_TO_PICKER':
-      return updateActive(state, { selectedExerciseId: null });
     case 'SET_LAST_TAB':
-      return updateActive(state, { lastTab: action.path });
+      return updateActive(state, {
+        lastTab: action.path,
+        ...(isLogScreenPath(action.path) ? { lastLogPath: action.path } : {}),
+      });
+    // Where the Log tab goes next, without going there: the Log page after ending a workout off the
+    // Log tab (what clearing the selection used to do), or the tour putting back what it walked over.
+    case 'SET_LAST_LOG_PATH':
+      return updateActive(state, { lastLogPath: isLogScreenPath(action.path) ? action.path : LOG_PATH });
     case 'SET_TRENDS_RANGE':
       return updateActive(state, { trendsRangeWeeks: action.weeks });
     case 'SELECT_TRENDS_EXERCISE':
@@ -323,27 +334,21 @@ export function reducer(state, action) {
         activeRoutineId: action.routineId,
         routineIndex: 0,
         routineLoggedSteps: [],
-        selectedExerciseId: action.exerciseIds[0] ?? null,
       });
+    // Routine position only. The exercise for the step is opened by the caller's navigation
+    // (useExerciseScreen), since which exercise is open is the URL.
     case 'JUMP_TO_ROUTINE_INDEX':
-      return updateActive(state, {
-        routineIndex: action.index,
-        selectedExerciseId: action.exerciseIds[action.index] ?? null,
-      });
+      return updateActive(state, { routineIndex: action.index });
     // The caller decides where "next" is (utils/routineProgress.js skips steps already done); a
     // null nextIndex finishes the routine.
     case 'NEXT_EXERCISE_IN_ROUTINE':
       if (action.nextIndex != null) {
-        return updateActive(state, {
-          routineIndex: action.nextIndex,
-          selectedExerciseId: action.exerciseIds[action.nextIndex] ?? null,
-        });
+        return updateActive(state, { routineIndex: action.nextIndex });
       }
       return updateActive(state, {
         activeRoutineId: null,
         routineIndex: 0,
         routineLoggedSteps: [],
-        selectedExerciseId: null,
       });
     case 'END_ROUTINE':
       return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [] });
@@ -359,11 +364,11 @@ export function reducer(state, action) {
       return updateActive(state, { routineLoggedSteps: kept });
     }
     case 'START_EDITING_SESSION':
-      return updateActive(state, { editingSession: action.session, selectedExerciseId: null });
+      return updateActive(state, { editingSession: action.session, lastLogPath: LOG_PATH });
     case 'UPDATE_EDITING_SESSION':
       return updateActive(state, { editingSession: action.session });
     case 'DONE_EDITING_SESSION':
-      return updateActive(state, { editingSession: null, selectedExerciseId: null });
+      return updateActive(state, { editingSession: null, lastLogPath: LOG_PATH });
     case 'SET_CONTACT_DRAFT':
       return updateActive(state, { contactDraft: action.draft });
     case 'CLEAR_CONTACT_DRAFT':
@@ -477,9 +482,8 @@ export function AppStateProvider({ children }) {
   const actions = useMemo(
     () => ({
       selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId }),
-      selectExercise: (exerciseId) => dispatch({ type: 'SELECT_EXERCISE', exerciseId }),
-      backToPicker: () => dispatch({ type: 'BACK_TO_PICKER' }),
       setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
+      setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
       selectTrendsExercise: (exerciseId) => dispatch({ type: 'SELECT_TRENDS_EXERCISE', exerciseId }),
       setTrendsWeeklyMetric: (metric) => dispatch({ type: 'SET_TRENDS_WEEKLY_METRIC', metric }),
@@ -501,10 +505,9 @@ export function AppStateProvider({ children }) {
           startedAt: options?.startedAt ?? null,
           targetSeconds: options?.targetSeconds ?? null,
         }),
-      startRoutine: (routineId, exerciseIds) => dispatch({ type: 'START_ROUTINE', routineId, exerciseIds }),
-      jumpToRoutineIndex: (index, exerciseIds) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index, exerciseIds }),
-      nextExerciseInRoutine: (exerciseIds, nextIndex) =>
-        dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', exerciseIds, nextIndex }),
+      startRoutine: (routineId) => dispatch({ type: 'START_ROUTINE', routineId }),
+      jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
+      nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),
       recordRoutineStepLogged: (index) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index }),
       forgetRoutineStepsLogged: (indexes) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes }),
@@ -522,7 +525,7 @@ export function AppStateProvider({ children }) {
   );
 
   // Expose the ACTIVE person's slice flattened to the top level, so consumers read
-  // `selectedExerciseId`, `weightDraft`, etc. exactly as before -- the byPerson model is an
+  // `weightDraft`, `lastLogPath`, etc. exactly as before -- the byPerson model is an
   // internal implementation detail.
   const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
 

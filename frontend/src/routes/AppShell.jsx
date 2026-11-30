@@ -15,7 +15,7 @@ import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
-import { EXERCISE_SEARCH_PATH, LOG_PATH } from '../components/log/searchRoute';
+import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
 import Toast from '../components/shared/Toast';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import PRCelebration from '../components/shared/PRCelebration';
@@ -35,7 +35,7 @@ import ProductTour from '../components/onboarding/ProductTour';
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
-  const { activePersonId, selectPerson, lastTab, setLastTab, selectedExerciseId, restTimersByPerson, setRestTimer } =
+  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, restTimersByPerson, setRestTimer } =
     useAppState();
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
@@ -85,7 +85,6 @@ export default function AppShell() {
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);
   const prevPathRef = useRef(location.pathname);
-  const prevExerciseIdRef = useRef(selectedExerciseId);
   const migratedRestTimerRef = useRef(false);
 
   // Proactively warms every person's logging-essentials data into the offline cache (not just
@@ -164,12 +163,38 @@ export default function AppShell() {
     if (onboardingDeferred && location.pathname !== '/app/billing') releaseOnboarding();
   }, [location.pathname, onboardingDeferred, releaseOnboarding]);
 
-  // Keep the active person's slice (`byPerson[id].lastTab`) in sync with whichever tab they're
-  // on, so switching to someone else and back resumes on the same tab too.
+  // A relaunch reopens the exercise that was open. The App Store app always starts on /app/log
+  // (and a Home Screen web app on its start URL), so a cold start there goes on to this person's
+  // last Log screen, as the persisted selection used to. Once, on mount: any later arrival on the
+  // Log page is a choice. Replace, so Back does not return to a Log page nobody saw.
+  const relaunchRestoredRef = useRef(false);
+  useEffect(() => {
+    if (relaunchRestoredRef.current) return;
+    relaunchRestoredRef.current = true;
+    if (location.pathname === LOG_PATH && lastLogPath && lastLogPath !== LOG_PATH && isLogScreenPath(lastLogPath)) {
+      navigate(lastLogPath, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a cold start, once
+  }, []);
+
+  // Keep the active person's slice (`byPerson[id].lastTab`, and `lastLogPath` for a Log screen) in
+  // sync with whichever tab they're on, so switching to someone else and back resumes on the same
+  // tab too.
   // The Log tab's search screen is not a place to come back to (only a tap can raise its keyboard),
   // so it is remembered as the Log page.
+  //
+  // ⚠️ Only for a path this person is ON, never on the switch itself. A person switch re-runs this
+  // with the PREVIOUS person's path still in the URL (the effect below then navigates to the new
+  // person's lastTab), and recording it would file that path under the new person. lastTab was
+  // corrected by the navigation that follows, but lastLogPath is not when the new person's last tab
+  // is not a Log screen: their Log tab would open the other person's exercise.
+  const recordedTabRef = useRef({ personId: activePersonId, pathname: location.pathname });
   useEffect(() => {
-    if (activePersonId) setLastTab(location.pathname === EXERCISE_SEARCH_PATH ? LOG_PATH : location.pathname);
+    const previous = recordedTabRef.current;
+    recordedTabRef.current = { personId: activePersonId, pathname: location.pathname };
+    const isSwitch = previous.personId != null && previous.personId !== activePersonId && previous.pathname === location.pathname;
+    if (!activePersonId || isSwitch) return;
+    setLastTab(location.pathname === EXERCISE_SEARCH_PATH ? LOG_PATH : location.pathname);
   }, [location.pathname, activePersonId, setLastTab]);
 
   // Only navigate when the active person actually changes (not on the initial
@@ -185,26 +210,19 @@ export default function AppShell() {
     prevPersonIdRef.current = activePersonId;
   }, [activePersonId, lastTab, navigate, queryClient]);
 
-  // "Switch section" forced-reload trigger -- location.pathname only changes on a top-level tab
-  // change (Log/History/PRs/Routines/Trends/...), never on selecting an exercise within a tab
-  // (that's client-state, not a route change), so this fires exactly on section switches.
+  // "Switch section" and "switch exercise" forced-reload trigger: location.pathname changes on a
+  // tab change (Log/History/PRs/Routines/Trends/...) and, since an open exercise is a route
+  // (/app/log/exercise/<id>), on opening, leaving or switching an exercise too. Switching exercise
+  // is the riskiest of the automatic triggers -- logging a set and immediately moving to the next
+  // exercise (mid-superset, mid-routine) is core, frequent usage -- which is exactly why
+  // tryForceUpdate's in-flight-write guard exists: it skips applying if the just-logged set's write
+  // hasn't reached a durable (paused-or-settled) state yet.
   useEffect(() => {
     if (prevPathRef.current !== location.pathname) {
       tryForceUpdate(queryClient, activePersonId);
       prevPathRef.current = location.pathname;
     }
   }, [location.pathname, activePersonId, queryClient]);
-
-  // "Switch exercise" forced-reload trigger. This is the riskiest of the automatic triggers --
-  // logging a set and immediately moving to the next exercise (mid-superset, mid-routine) is core,
-  // frequent usage -- which is exactly why tryForceUpdate's in-flight-write guard exists: it skips
-  // applying if the just-logged set's write hasn't reached a durable (paused-or-settled) state yet.
-  useEffect(() => {
-    if (prevExerciseIdRef.current !== selectedExerciseId) {
-      tryForceUpdate(queryClient, activePersonId);
-      prevExerciseIdRef.current = selectedExerciseId;
-    }
-  }, [selectedExerciseId, activePersonId, queryClient]);
 
   // "Tab regains visibility" forced-reload trigger -- the moment someone returns to a backgrounded
   // tab (laptop wake, app-switch back) is a low-risk pause point, and often coincides with the
@@ -293,7 +311,7 @@ export default function AppShell() {
       {!personBarSticks && <PersonPillBar />}
       <div className="app-chrome" ref={publishChromeHeight}>
         {personBarSticks && <PersonPillBar />}
-        <TabsNav />
+        <TabsNav logPath={lastLogPath} />
         {/* The background-refresh bar's home. Empty until a tab's RefreshIndicator portals into
             it, and absolutely positioned on the chrome's bottom edge either way -- so a refetch
             starting and finishing cannot move a single pixel of the tab below. Rendering the slot

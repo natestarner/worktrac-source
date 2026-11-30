@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
 import SectionLabel from '../shared/SectionLabel';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useExerciseScreen } from './useExerciseScreen';
 import ExerciseSearchScreen from './ExerciseSearchScreen';
-import { EXERCISE_SEARCH_PATH, LOG_PATH } from './searchRoute';
+import { EXERCISE_SEARCH_PATH, LOG_PATH, keptSearchState } from './searchRoute';
 import { queryClient, refreshHistoryForEveryone, CREATE_EXERCISE_MUTATION_KEY } from '../../lib/queryClient';
 import { buildHistoryPrFlags } from '../../utils/historyPrFlags';
 import { useAppState } from '../../context/AppStateContext';
@@ -41,13 +42,10 @@ export default function LogTab() {
   const { showToast } = useUI();
   const {
     activePersonId,
-    selectedExerciseId,
     activeRoutineId,
     routineIndex,
     routineLoggedSteps,
     editingSession,
-    selectExercise,
-    backToPicker,
     startRoutine,
     jumpToRoutineIndex,
     nextExerciseInRoutine,
@@ -74,6 +72,10 @@ export default function LogTab() {
     isFetching: routinesFetching,
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
+  // Which exercise is open is the URL (/app/log/exercise/<id>); every open, switch and close goes
+  // through this hook, so Back is the browser's own (useExerciseScreen.js).
+  const { exerciseId: selectedExerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise } =
+    useExerciseScreen();
   const { session: liveSession, refetch: refetchLiveSession } = useLiveSession(activePersonId);
   const activeSessionId = editingSession?.id || liveSession?.id || null;
   // A provisional offline liveSession ({ id: null }, seeded in ExerciseDetail.jsx while genuinely
@@ -114,8 +116,14 @@ export default function LogTab() {
   // (Back) is what closes the screen.
   const searchRouteReachedRef = useRef(false);
   // Set when openSearch pushed the search entry onto the history: Cancel then pops it. Not the same
-  // as "reached": the push happens at once, the route renders later (a transition).
+  // as "reached": the push happens at once, the route renders after the tap handler returns.
   const searchEntryPushedRef = useRef(false);
+  // What is typed on the screen, as the screen reports it (ExerciseSearchScreen's `onTermChange`), so a
+  // choice can keep it in the search's history entry for the way back.
+  const searchTermRef = useRef('');
+  // Results being reopened by Back ({ term, scrollY }), handed to the screen as it mounts; null for a
+  // search opened by a tap, which always starts empty.
+  const [keptSearch, setKeptSearch] = useState(null);
 
   // The tap. Everything that matters happens synchronously, inside the click, in this order:
   //   1. the screen renders (flushSync) -- with the chrome hidden, so the field is at the top;
@@ -123,11 +131,15 @@ export default function LogTab() {
   //   3. the screen's field is focused. Inside a click handler that is a user gesture, so iOS
   //      raises the keyboard; and the field is already where it will stay, so neither Safari nor
   //      the App Store app's window resize has anything to chase.
-  // Only then is the route pushed, as a transition (React Router v7 cannot do it synchronously).
+  // Only then is the route pushed; it renders after the handler returns.
   function openSearch() {
     if (searchOpen) return;
     pageScrollRef.current = window.scrollY;
-    flushSync(() => setExerciseSearchOpen(true));
+    searchTermRef.current = '';
+    flushSync(() => {
+      setKeptSearch(null);
+      setExerciseSearchOpen(true);
+    });
     window.scrollTo(0, 0);
     searchFieldRef.current?.focus({ preventScroll: true });
     // One line of evidence for Maestro flow 09 and Safari's Web Inspector: the field must have the
@@ -156,33 +168,60 @@ export default function LogTab() {
     else closeSearch({ restoreScroll: true });
   }
 
-  // Choosing an exercise (or creating one) leaves the search for that exercise's screen. The search
-  // entry is REPLACED by the Log route, so Back from the exercise does not reopen the search.
-  function leaveSearchForExercise() {
+  // Choosing an exercise (or creating one) leaves the search for that exercise's screen, and Back
+  // from the exercise comes back to these results (Nate, 2026-11-29: "clicking back should take you
+  // back to the screen which you came from"). So the search's own entry is first REPLACED with what
+  // the screen was showing (keptSearchState: the term and the scroll), and the exercise's route is
+  // pushed on top of it. Back pops to the search entry, and the route effect below reopens it.
+  function leaveSearchForExercise(exerciseId) {
     // Read before closeSearch clears it: the entry exists from the push, whether or not the route
-    // has rendered yet.
+    // has rendered yet. The scroll too: the screen is still the page until closeSearch renders.
     const onSearchEntry = searchEntryPushedRef.current || onSearchRoute;
+    const kept = keptSearchState(searchTermRef.current, window.scrollY);
     closeSearch({ restoreScroll: false });
-    if (onSearchEntry) navigate(LOG_PATH, { replace: true });
+    if (!onSearchEntry) {
+      openExercise(exerciseId);
+      return;
+    }
+    navigate(EXERCISE_SEARCH_PATH, { replace: true, state: kept });
+    openExercise(exerciseId);
   }
+
+  const navigationType = useNavigationType();
 
   // The route following the state, both ways:
   //   - arriving on the search path marks it reached;
   //   - leaving it while the screen is open (Back, or Cancel's navigate(-1)) closes the screen;
-  //   - being ON it with the screen closed (a reload, a restored lastTab, a deep link) goes back to
-  //     the Log page: only a tap can raise the keyboard, so the screen never opens by itself.
+  //   - arriving on a search entry that kept its results (Back from an exercise chosen there, or a
+  //     reload on it) reopens them as they were, without the keyboard: there was no tap to raise it,
+  //     and none is needed to read a list. Not on the replace leaveSearchForExercise makes, which
+  //     is not a move back to it;
+  //   - being ON it with the screen closed and nothing kept (a restored lastTab, a deep link) goes
+  //     back to the Log page: only a tap can raise the keyboard, so an empty search never opens by
+  //     itself.
   useEffect(() => {
     if (onSearchRoute) {
       if (searchOpen) searchRouteReachedRef.current = true;
-      else navigate(LOG_PATH, { replace: true });
+      else if (typeof location.state?.searchTerm !== 'string') navigate(LOG_PATH, { replace: true });
+      else if (navigationType === 'POP') reopenSearch(location.state);
       return;
     }
     if (searchOpen && searchRouteReachedRef.current) closeSearch({ restoreScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the route's moves matter here
   }, [onSearchRoute]);
 
+  // Back onto the kept results. The entry is the current one and the Log page's is below it, so
+  // Cancel and Back pop to the Log page exactly as after a tap.
+  function reopenSearch({ searchTerm, scrollY }) {
+    searchTermRef.current = searchTerm;
+    setKeptSearch({ term: searchTerm, scrollY: typeof scrollY === 'number' ? scrollY : 0 });
+    searchRouteReachedRef.current = true;
+    searchEntryPushedRef.current = true;
+    setExerciseSearchOpen(true);
+  }
+
   // Back in a browser, straight from the history. The route above can miss it: React Router renders
-  // a navigation as a transition, so a Back pressed before the search route has rendered leaves the
+  // a navigation after the event that caused it, so a Back pressed before the search route has rendered leaves the
   // route at /app/log throughout -- it never "left" anything, and the screen stayed up with the URL
   // already back on the Log page (WebKit e2e, 2026-11-26). popstate fires for every Back, whatever
   // has rendered. (MemoryRouter has no popstate; the route effect covers it there.)
@@ -195,13 +234,6 @@ export default function LogTab() {
     return () => window.removeEventListener('popstate', onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- closeSearch only touches refs and a setter
   }, [searchOpen]);
-
-  // An exercise selected while the screen is up -- a result, or one created or opened from
-  // "+ Add your own exercise" -- leaves it.
-  useEffect(() => {
-    if (searchOpen && selectedExerciseId) leaveSearchForExercise();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a selection is the trigger
-  }, [selectedExerciseId]);
 
   // Back on the Log page after Cancel/Back: where it was. Layout effect, so the first frame the page
   // is visible is already at its old position.
@@ -334,7 +366,7 @@ export default function LogTab() {
     // triggers no re-render, so reading it during render would paint a stale answer.
     if (isTempExerciseId(selectedExerciseId)) {
       const resolved = resolveExerciseId(selectedExerciseId);
-      if (resolved !== selectedExerciseId) selectExercise(resolved);
+      if (resolved !== selectedExerciseId) switchExercise(resolved);
     }
     return queryClient.getMutationCache().subscribe((event) => {
       const mutation = event?.mutation;
@@ -343,10 +375,10 @@ export default function LogTab() {
       const tempId = mutation.state.variables?.tempId;
       const realId = mutation.state.data?.id;
       if (tempId && realId && selectedExerciseId === tempId) {
-        selectExercise(realId);
+        switchExercise(realId);
       }
     });
-  }, [queryClient, selectedExerciseId, selectExercise]);
+  }, [queryClient, selectedExerciseId, switchExercise]);
 
   // Select the new exercise SYNCHRONOUSLY, off the optimistic row the modal just wrote. There is
   // deliberately no refetch here, and re-adding one is the bug:
@@ -368,7 +400,9 @@ export default function LogTab() {
   // and why it hung for the full retry backoff under lie-fi.
   function handleExerciseCreated(created) {
     setAddExerciseName(null);
-    if (created?.id) selectExercise(created.id);
+    if (!created?.id) return;
+    if (searchOpen) leaveSearchForExercise(created.id);
+    else openExercise(created.id);
   }
 
   async function handleEditingDateChange(e) {
@@ -385,7 +419,18 @@ export default function LogTab() {
   }
 
   function handleStartRoutine(routine) {
-    startRoutine(routine.id, routine.exercises.map((e) => e.exerciseId));
+    startRoutine(routine.id);
+    const first = routine.exercises[0]?.exerciseId;
+    if (first != null) openExercise(first);
+  }
+
+  // A routine step's exercise. Stepping replaces the exercise screen rather than adding to it, so
+  // Back leaves the routine instead of walking back through its steps (the pills are how you move
+  // between steps); from the Log page (a pill, or Next, with no exercise open) it opens one.
+  function showRoutineStep(exerciseId) {
+    if (exerciseId == null) return;
+    if (selectedExerciseId != null) switchExercise(exerciseId);
+    else openExercise(exerciseId);
   }
 
   // Keep the current exercise's pill visible in the horizontally-scrolling strip as the
@@ -400,10 +445,9 @@ export default function LogTab() {
 
   function handleNextExercise() {
     if (!activeRoutine) return;
-    nextExerciseInRoutine(
-      activeRoutine.exercises.map((e) => e.exerciseId),
-      progress.nextIndex,
-    );
+    nextExerciseInRoutine(progress.nextIndex);
+    if (progress.nextIndex != null) showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
+    else closeExercise();
     if (progress.nextIndex == null) {
       const skippedCount = progress.done.filter((isDone) => !isDone).length;
       showToast(skippedCount === 0 ? 'Routine complete!' : `Routine finished — ${skippedCount} skipped`, 2400);
@@ -420,7 +464,7 @@ export default function LogTab() {
   }
 
   // Bailing out of a routine partway through, as distinct from completing it via "Finish
-  // routine". END_ROUTINE deliberately leaves `selectedExerciseId` alone (unlike stepping past
+  // routine". END_ROUTINE deliberately leaves the open exercise alone (unlike stepping past
   // the last exercise, which returns to the picker), so this drops the routine chrome and leaves
   // the person exactly where they are -- free to keep logging the exercise they're on, off-script.
   //
@@ -532,16 +576,19 @@ export default function LogTab() {
           {/* Above the routine card, not inside ExerciseDetail below it: these two links are how you
               leave this screen, so they lead it, and a routine's card is part of the screen they
               leave. With no routine running, this lands in the same place it always did.
-              The arrow stays a text entity, like the stepper's +/-, and is part of "All exercises"'s
+              "← Log", not "← All exercises" (Nate, 2026-11-29): it goes to the Log page, and "All
+              exercises" is the search screen's A-Z list, a different place. It always opens the Log
+              page (useExerciseScreen's closeExercise), so Back from there returns to this exercise.
+              The arrow stays a text entity, like the stepper's +/-, and is part of "← Log"'s
               accessible name, which e2e specs select by. The history link's visible label is short
               so the pair fits one line down to a 320px phone at --text-base; its aria-label keeps
               "View exercise history for <name>", which still contains the visible words (voice
               control needs that) and is what e2e selects by. It deep-links into History filtered to
               this exercise; fromLog:true is what makes History show its "Back to {exercise}" link,
-              and selectedExerciseId is untouched, so coming back lands on this exact screen. */}
+              and its "Back to" steps back to this exercise's own route, so it lands on this exact screen. */}
           {selectedExercise && (
             <BackLink
-              onClick={backToPicker}
+              onClick={closeExercise}
               aside={
                 <ForwardLink
                   aria-label={`View exercise history for ${selectedExercise.name}`}
@@ -561,7 +608,7 @@ export default function LogTab() {
                 </ForwardLink>
               }
             >
-              &larr; All exercises
+              &larr; Log
             </BackLink>
           )}
 
@@ -618,7 +665,10 @@ export default function LogTab() {
                       ref={(el) => {
                         routinePillRefs.current[idx] = el;
                       }}
-                      onClick={() => jumpToRoutineIndex(idx, activeRoutine.exercises.map((e) => e.exerciseId))}
+                      onClick={() => {
+                        jumpToRoutineIndex(idx);
+                        showRoutineStep(activeRoutine.exercises[idx]?.exerciseId);
+                      }}
                       aria-current={isCurrent ? 'step' : undefined}
                       aria-label={isDone ? `${rc.exerciseName}, done` : isSkipped ? `${rc.exerciseName}, skipped` : undefined}
                       style={{
@@ -679,7 +729,7 @@ export default function LogTab() {
               // `undefined`, nothing refetches, and a removed exercise stays on screen forever even
               // though its sets were really deleted server-side.
               personId={activePersonId}
-              onSelectExercise={selectExercise}
+              onSelectExercise={(id) => openExercise(id)}
               onChanged={(removedExerciseId) => {
                 // See PERSON_DEFAULTS.volumePrCelebrated: removing an entry's sets lowers that
                 // exercise's session-volume record, so the latch holding the last celebrated value
@@ -710,7 +760,7 @@ export default function LogTab() {
               personExercises={personExercises}
               routines={routines}
               loading={personExercisesLoading}
-              onSelectExercise={selectExercise}
+              onSelectExercise={(id) => openExercise(id)}
               onAddExercise={(term) => setAddExerciseName((term || '').trim())}
               onOpenSearch={openSearch}
               onStartRoutine={handleStartRoutine}
@@ -738,7 +788,7 @@ export default function LogTab() {
               editingSessionId={editingSession?.id || null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}
-              onBack={backToPicker}
+              onBack={leaveDeletedExercise}
               // What the trainer prescribed for THIS position in the routine being followed.
               //
               // ⚠️ Read by routineIndex, not by exercise id. The same exercise can legitimately appear
@@ -763,9 +813,14 @@ export default function LogTab() {
           // the library often lands a beat later, and until then the screen said "No exercises yet".
           loading={catalogLoading}
           unavailable={catalogUnavailable}
-          onSelectExercise={selectExercise}
+          onSelectExercise={leaveSearchForExercise}
           onAddExercise={(term) => setAddExerciseName((term || '').trim())}
           onCancel={cancelSearch}
+          onTermChange={(term) => {
+            searchTermRef.current = term;
+          }}
+          initialTerm={keptSearch?.term ?? ''}
+          initialScrollY={keptSearch?.scrollY ?? null}
         />
       )}
 
