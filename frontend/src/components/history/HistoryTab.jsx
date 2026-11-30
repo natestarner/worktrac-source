@@ -88,18 +88,24 @@ export default function HistoryTab() {
   // browser Back -- and AppShell's tryForceUpdate can force a reload on an ordinary tab switch.
   // That would visibly violate requirement 5.
   const [seed, setSeed] = useState(() => location.state?.historyExerciseFilter ?? null);
+  // The workout to come back to: the Log screen's past-session Done hands over the one just edited,
+  // so History opens where it was left instead of at the top with only the newest page drawn (1.5
+  // test pass: Edit the oldest workout, Done, and it was gone). The same one-shot seed, scrubbed the
+  // same way, so a reload or Back does not jump again.
+  const [revealSeed, setRevealSeed] = useState(() => location.state?.historyRevealSessionId ?? null);
   useEffect(() => {
-    if (!location.state?.historyExerciseFilter) return;
+    if (!location.state?.historyExerciseFilter && !location.state?.historyRevealSessionId) return;
     navigate(location.pathname, { replace: true, state: null }); // scrub the history entry
-    setSeed(null); // scrub our own copy
+    setSeed(null); // scrub our own copies
+    setRevealSeed(null);
     // One-shot consume-on-mount, not a reactive sync against location.state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <HistoryTabContent key={activePersonId} initialExerciseFilter={seed} />;
+  return <HistoryTabContent key={activePersonId} initialExerciseFilter={seed} initialRevealSessionId={revealSeed} />;
 }
 
-function HistoryTabContent({ initialExerciseFilter }) {
+function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null }) {
   const navigate = useNavigate();
   // Back to the exercise screen this came from: its own history entry (LogTab, "Back and the
   // exercise screen"), so Back is Back and the browser's Back afterwards leaves it as usual.
@@ -124,7 +130,9 @@ function HistoryTabContent({ initialExerciseFilter }) {
   const [navTarget, setNavTarget] = useState(null);
   // The exercise whose muscles and video are open (the menu's "About this exercise").
   const [preview, setPreview] = useState(null);
-  const [scrollToSessionId, setScrollToSessionId] = useState(null);
+  // Starts at the workout handed over by the past-session Done, if any (HistoryTab above); the jump
+  // effect below draws it first when it is past the first page.
+  const [scrollToSessionId, setScrollToSessionId] = useState(initialRevealSessionId);
   const sessionRefs = useRef({});
 
   // The whole History again, for the person on screen, when they ask for it: a reload of this tab,
@@ -250,8 +258,10 @@ function HistoryTabContent({ initialExerciseFilter }) {
   // (useGrowingList.js has the measurements). Everything above reads the whole History.
   const { shown, more, sentinelRef, showThrough } = useGrowingList(filteredSessions.length);
 
-  const totalEntryCount = history.reduce((sum, s) => sum + s.entries.length, 0);
-  const matchedEntryCount = filteredSessions.reduce((sum, s) => sum + s.entries.length, 0);
+  // WORKOUTS, the thing the list shows. It counted exercise entries, so one workout of two
+  // exercises filtered to by date read "2 of 213" over a single card (1.5 test pass, 2026-11-28).
+  const totalWorkoutCount = history.length;
+  const matchedWorkoutCount = filteredSessions.length;
 
   // Scroll the tapped session back into view once the filtered list has re-rendered, so "see what
   // I did before/after this date" (requirement 4) doesn't strand it off-screen. Guarded for jsdom
@@ -282,6 +292,13 @@ function HistoryTabContent({ initialExerciseFilter }) {
     if (!scrollToSessionId) return;
     // A workout not drawn yet is drawn first; this runs again once it is.
     const index = filteredSessions.findIndex(({ session }) => session.id === scrollToSessionId);
+    // Not in the list yet: a workout handed over by the past-session Done can arrive with the
+    // refresh that Done set off (a brand-new "Log a past workout"), so wait while History is
+    // fetching. With nothing coming, give up quietly and stay where the list is.
+    if (index === -1) {
+      if (!loading && !isFetching) setScrollToSessionId(null);
+      return;
+    }
     if (index >= shown) {
       showThrough(index);
       return;
@@ -292,7 +309,7 @@ function HistoryTabContent({ initialExerciseFilter }) {
       cancelJump.current = jumpAndSettle(el);
     }
     setScrollToSessionId(null);
-  }, [scrollToSessionId, filteredSessions, shown, showThrough]);
+  }, [scrollToSessionId, filteredSessions, shown, showThrough, loading, isFetching]);
 
   // Stable across renders (useCallback), like every prop SessionBlock takes -- see its header.
   const handleEdit = useCallback(
@@ -403,8 +420,8 @@ function HistoryTabContent({ initialExerciseFilter }) {
             onClearExercise={() => filter.setExerciseFilter(null)}
             onClearAll={filter.clearAll}
             isActive={filter.isActive}
-            matchCount={matchedEntryCount}
-            totalCount={totalEntryCount}
+            matchCount={matchedWorkoutCount}
+            totalCount={totalWorkoutCount}
             dateRange={filter.dateRange}
             onDateRangeChange={filter.setDateRange}
             workoutCounts={workoutCounts}

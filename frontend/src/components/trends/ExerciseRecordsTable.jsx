@@ -1,5 +1,5 @@
 import { formatDateLabel, formatRestTime } from '../../utils/datetime';
-import { convertWeight } from '../../utils/formulas';
+import { displayWeight } from '../../utils/formulas';
 import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
 import Skeleton from '../shared/Skeleton';
 import SectionLabel from '../shared/SectionLabel';
@@ -54,7 +54,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
     return null;
   }
 
-  const w = (lb) => convertWeight(lb, 'lb', defaultUnit);
+  const w = (lb) => displayWeight(lb, defaultUnit);
 
   // The session-volume record, in the exercise's own unit (utils/sessionVolume.js): pounds, total
   // reps for an unloaded exercise, total time for a hold -- the same formatVolume the celebration

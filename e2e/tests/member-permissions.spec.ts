@@ -132,15 +132,15 @@ test.describe('Member logins', () => {
 
     // Somebody else's tag: visible (it's shared), but no delete control offered at all.
     await expect(page.getByText('nate-push')).toBeVisible();
-    await expect(page.getByRole('button', { name: '×', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Delete tag nate-push', exact: true })).toHaveCount(0);
 
     // Their own, and nobody has applied it yet: deletable.
     await page.getByPlaceholder('New tag name').fill('sam-pull');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('sam-pull')).toBeVisible();
-    await expect(page.getByRole('button', { name: '×', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Delete tag sam-pull', exact: true })).toHaveCount(1);
 
-    await page.getByRole('button', { name: '×', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete tag sam-pull', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Delete tag "sam-pull"?' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 

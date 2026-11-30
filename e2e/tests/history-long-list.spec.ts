@@ -150,3 +150,48 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   });
   expect(covered, 'the target workout is hidden behind the sticky chrome').toBe(false);
 });
+
+// The past-session Done brings History back AT the workout just edited (1.5 test pass: it opened at
+// the top with only the newest page drawn, so editing an old workout lost your place). The target is
+// far past the first page, so this also proves the hand-over draws the list through it first.
+test('Done after editing an old workout returns to that workout', async ({ page, request }) => {
+  test.slow(); // a year of History imported through lower's shared database
+  const email = await registerHousehold(page, request, 'Revisit');
+  await setBillingPlan(request, email, 'PLUS'); // a year back is outside Free's 90-day window
+  await seedYear(page, request);
+  await page.reload();
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByText(/lb\s?×/).first()).toBeVisible();
+
+  const target = 300;
+  const targetHeader = page.getByText(new RegExp(`^${headerDay(target)} ·`)).first();
+  const targetBlock = targetHeader.locator('xpath=../..');
+  await expect(async () => {
+    await page.getByTestId('history-more').scrollIntoViewIfNeeded({ timeout: 2000 });
+    await expect(targetHeader).toBeAttached({ timeout: 1000 });
+  }).toPass({ timeout: 30000 });
+  // Tap only once it holds still -- see the test above for why (#440).
+  const edit = targetBlock.getByRole('button', { name: 'Edit', exact: true });
+  await expect(async () => {
+    await edit.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const at = await holdsStill(edit);
+    expect(at.top >= 0 && at.bottom <= at.viewport, `settled partly off screen: ${JSON.stringify(at)}`).toBe(true);
+  }).toPass({ timeout: 15000 });
+  await edit.click();
+
+  await expect(page).toHaveURL(/\/app\/log$/);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/history$/);
+
+  // Back on History, at that workout: on screen once it settles, and not behind the sticky chrome.
+  await expect(async () => {
+    const at = await holdsStill(targetHeader);
+    expect(at.top >= 0 && at.bottom <= at.viewport, `not back on screen: ${JSON.stringify(at)}`).toBe(true);
+  }).toPass({ timeout: 15000 });
+  const covered = await targetHeader.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2);
+    return !(hit && (hit === el || el.contains(hit)));
+  });
+  expect(covered, 'the edited workout is hidden behind the sticky chrome').toBe(false);
+});

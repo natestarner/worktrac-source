@@ -19,6 +19,13 @@ Full reasoning: `docs/architecture/design-system.md`.
 - **Reach for a primitive before writing a style object.** `Button` (with `variant`/`size`), `Card`,
   `Input`, `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` in `components/shared/`. At most
   **one** `variant="primary"` visible per screen.
+- **A `Button` mid-action is `aria-disabled` + `aria-busy`, never natively `disabled`, and its
+  label goes transparent, never `visibility: hidden`.** A focused button that becomes `disabled`
+  drops the focus to `<body>`, outside the open Modal, and Modal hears Escape only on its dialog:
+  Copy to... stopped closing on Escape (1.5 test pass). A hidden label took the button's
+  accessible name away while it saved. The click guard is a ref in `Button.jsx`; Playwright counts
+  `aria-disabled` as disabled, so e2e clicks still wait a save out. Every App Settings choice is
+  `SegmentedToggle` (six hand-rolled copies, one of which told a screen reader what was selected).
 - **Every "← Back" link is a `BackLink`, and its `onClick` is `useGoBack()`**, never a bare
   `navigate(-1)`. That does nothing when the screen is the first entry in history (the App Store
   app relaunching on the screen iOS killed it on, a deep link in a fresh tab); `useGoBack` goes to

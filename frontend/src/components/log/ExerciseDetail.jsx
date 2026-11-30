@@ -1835,7 +1835,7 @@ export default function ExerciseDetail({
                           <ReadOnlyWrap personId={personId}>
                             <IconButton
                               onClick={() => openConfirm(
-                                  'It will no longer count toward your history, records or trends.',
+                                  'It will no longer count toward history, records or trends.',
                                   () => handleDeleteSet(set),
                                   { title: 'Delete this set?' },
                                 )}

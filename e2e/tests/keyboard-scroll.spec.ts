@@ -273,9 +273,16 @@ test.describe('the exercise search screen', () => {
   test('Cancel goes back to the Log page where it was, and the typed search goes with it', async ({ page, request }) => {
     await twoPersonHousehold(page, request);
     await page.setViewportSize(KEYBOARD_UP);
-    // The field mid-page: scroll so it sits a little way down the screen.
-    await searchTrigger(page).scrollIntoViewIfNeeded();
-    const scrolledTo = await page.evaluate(() => window.scrollY);
+    // The field mid-page: scroll so it sits a little way down the screen. A REAL scroll, and asserted:
+    // scrollIntoViewIfNeeded did nothing when the button was already in view, so this started at 0,
+    // "came back to 0" whatever Cancel did, and the bug it exists for shipped (1.5 test pass: Cancel
+    // left the page at the top, because the browser's own Back restore put back the 0 it saved when
+    // the search entry was pushed).
+    const scrolledTo = await searchTrigger(page).evaluate((el) => {
+      window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 120));
+      return window.scrollY;
+    });
+    expect(scrolledTo, 'the page must really be scrolled, or this proves nothing').toBeGreaterThan(0);
     const triggerTop = Math.round((await box(searchTrigger(page))).y);
 
     await searchFor(page, 'bench');

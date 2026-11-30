@@ -77,6 +77,10 @@ export default function ConfigureExerciseModal({
   const [newFieldName, setNewFieldName] = useState('');
   const [newTagName, setNewTagName] = useState('');
   const [busy, setBusy] = useState(false);
+  // Closing with an edited name or standing note waits for that save (`closing`), and stays open
+  // if it fails (`unsavedText`) -- see handleClose.
+  const [closing, setClosing] = useState(false);
+  const [unsavedText, setUnsavedText] = useState(false);
   // Unsaved muscle edits, or null while the picker shows what is saved.
   const [musclesDraft, setMusclesDraft] = useState(null);
   // Who may change an exercise's muscles: whoever added it, or the account owner -- rename's rule
@@ -96,13 +100,15 @@ export default function ConfigureExerciseModal({
   const { online, run } = useGatedMutation({ errorMessage: "That didn't save. Try again." });
   const locked = busy || !online;
 
+  // True once saved, so closing knows it may go (a failed or refused save resolves undefined).
   async function saveName() {
     const trimmed = name.trim();
-    if (!trimmed || trimmed === exercise.name || busy) return;
+    if (!trimmed || trimmed === exercise.name) return true;
     setBusy(true);
     try {
       await updateExercise(exercise.id, { name: trimmed });
       if (onExerciseChanged) await onExerciseChanged();
+      return true;
     } finally {
       setBusy(false);
     }
@@ -112,7 +118,7 @@ export default function ConfigureExerciseModal({
   // A gated write: it replaces the set on the server, then hands the server's row to
   // onMusclesSaved, which writes it into the cached catalog so the strip and the About sheet update
   // without a round trip. No `busy` check: the Update button is already disabled while locked, and
-  // closing must not skip the save just because Done blurred a just-typed note into its own save.
+  // closing must not skip the save just because another save is in flight.
   async function saveMuscles() {
     if (!musclesDraft) return;
     setBusy(true);
@@ -120,6 +126,7 @@ export default function ConfigureExerciseModal({
       const updated = await updateExerciseMuscles(exercise.id, musclesDraft);
       if (onMusclesSaved) onMusclesSaved(updated);
       setMusclesDraft(null);
+      return true;
     } finally {
       setBusy(false);
     }
@@ -142,26 +149,56 @@ export default function ConfigureExerciseModal({
     }
   }
 
-  // Closing (the X, Done, or Escape -- Modal routes all three through onClose) also saves a muscle
-  // edit nobody pressed "Update muscles" for: picking muscles and then leaving reads as done, and
-  // the other fields here already save themselves on blur. The modal closes at once; if the save
-  // fails, the gated write's toast still says so after it has gone. Offline there is no draft to
-  // save -- the picker is disabled -- so this only matters when signal drops after the edit.
-  function handleClose() {
-    if (musclesDraft) guardedSaveMuscles();
-    onClose();
+  // Closing (the X, Done, or Escape -- Modal routes all three through onClose) SAVES what was
+  // edited: picking muscles or typing a note and then leaving reads as done. Tags, the measure and
+  // setup fields save the moment they're tapped, so there is never anything to "discard" on a
+  // plain close, and no confirm.
+  //
+  // The name and standing note used to save on blur, which locked every control while the save
+  // ran, so a tap on a tag straight after typing a note did nothing (1.5 test pass). They save
+  // here instead, and closing WAITS for them: they are free text, and a closed dialog would throw
+  // the words away if the save failed (frontend-core.md: a gate over free text without a
+  // preserved draft is the silently-lost outcome). On a failure or an offline refusal the dialog
+  // stays open with the text, says so, and offers "Discard changes". The gated write's own toast
+  // says why.
+  //
+  // A muscle edit alone is not free text and keeps its old shape: the dialog closes at once and
+  // the toast reports a failure after it has gone. Offline there is no draft to save -- every
+  // field is disabled -- so this only matters when signal drops after the edit.
+  const nameEdited = canRename && name.trim() !== '' && name.trim() !== exercise.name;
+  const noteEdited = note.trim() !== (exercise?.note || '');
+  async function handleClose() {
+    if (closing) return;
+    if (!nameEdited && !noteEdited) {
+      if (musclesDraft) guardedSaveMuscles();
+      onClose();
+      return;
+    }
+    setClosing(true);
+    const saves = [];
+    if (nameEdited) saves.push(guardedSaveName());
+    if (noteEdited) saves.push(guardedSaveNote());
+    if (musclesDraft) saves.push(guardedSaveMuscles());
+    const results = await Promise.all(saves);
+    if (results.every((saved) => saved === true)) {
+      onClose();
+      return;
+    }
+    setClosing(false);
+    setUnsavedText(true);
   }
 
   // A standing reminder for this exercise (e.g. "keep elbows tucked", "go light -- bad
   // knee"), shown every session -- distinct from the per-session note reachable from the
-  // exercise screen's note glyph. Auto-saves on blur, matching the Name field above.
+  // exercise screen's note glyph. Saved when the dialog closes (handleClose), like the name.
   async function saveNote() {
     const trimmed = note.trim();
-    if (trimmed === (exercise.note || '') || busy) return;
+    if (trimmed === (exercise.note || '')) return true;
     setBusy(true);
     try {
       await setPersistentNote(personId, exerciseId, trimmed);
       if (onExerciseChanged) await onExerciseChanged();
+      return true;
     } finally {
       setBusy(false);
     }
@@ -264,6 +301,7 @@ export default function ConfigureExerciseModal({
           <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
             <input
               value={name}
+              aria-label="Exercise name"
               onChange={(e) => setName(e.target.value)}
               maxLength={FIELD_LIMITS.exerciseName}
               onKeyDown={(e) => {
@@ -272,7 +310,6 @@ export default function ConfigureExerciseModal({
                   guardedSaveName();
                 }
               }}
-              onBlur={guardedSaveName}
               disabled={locked}
               style={{ ...inputStyle, opacity: locked ? 0.6 : 1 }}
             />
@@ -305,7 +342,6 @@ export default function ConfigureExerciseModal({
       <textarea
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        onBlur={guardedSaveNote}
         disabled={locked}
         maxLength={FIELD_LIMITS.note}
         rows={2}
@@ -463,7 +499,25 @@ export default function ConfigureExerciseModal({
         </button>
       )}
 
-      <button onClick={handleClose} style={{ ...cancelButtonStyle, width: '100%' }}>
+      {unsavedText && (
+        <>
+          <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)', marginBottom: 10 }}>
+            Your changes haven&rsquo;t saved. Press Done to try again, or discard them.
+          </div>
+          <button onClick={onClose} style={{ ...cancelButtonStyle, width: '100%', marginBottom: 10 }}>
+            Discard changes
+          </button>
+        </>
+      )}
+      {/* aria-disabled, not disabled, while saving: a natively disabled button drops the focus out
+          of the dialog, where Escape no longer reaches it (see Button.jsx). handleClose ignores a
+          second press itself. */}
+      <button
+        onClick={handleClose}
+        aria-disabled={closing || undefined}
+        aria-busy={closing || undefined}
+        style={{ ...cancelButtonStyle, width: '100%', opacity: closing ? 0.5 : 1, cursor: closing ? 'progress' : 'pointer' }}
+      >
         Done
       </button>
     </Modal>
@@ -471,8 +525,12 @@ export default function ConfigureExerciseModal({
 }
 
 // 16px avoids iOS Safari's input-zoom -- see ExercisePicker.jsx's fontSize comment.
+// minWidth 0: a text input's flex minimum is its `size` (20 characters of the current font), so in
+// a wider font than Apple's the field refused to shrink and pushed its Save/Add button out past the
+// dialog's edge (1.5 test pass, Linux Chromium). The dialog's own width is unchanged.
 const inputStyle = {
   flex: 1,
+  minWidth: 0,
   boxSizing: 'border-box',
   padding: '10px 12px',
   border: '1px solid var(--color-border)',

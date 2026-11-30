@@ -71,6 +71,15 @@ export function convertWeight(weight, fromUnit, toUnit) {
   return weight;
 }
 
+// A pound figure as TEXT, in the household's unit, to one decimal. The measures above are exact on
+// purpose (ranking compares them with no tolerance), so a kg set read in pounds is 50.5 kg =
+// 111.33331 lb, and convertWeight leaves a same-unit value alone. Printing that raw put
+// "137.347826 lb" on the PRs board (1.5 test pass, 2026-11-28). Display only -- never rank,
+// compare or store what this returns.
+export function displayWeight(lb, unit) {
+  return Math.round(convertWeight(Number(lb), 'lb', unit) * 10) / 10;
+}
+
 // Prefill weight/reps, in this order of preference:
 //
 // 1. The same set-index in the most recent prior session -- e.g. if you're about to log your

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfigureExerciseModal from './ConfigureExerciseModal';
 import { setPersistentNote } from '../../api/notes';
-import { updateExerciseLoadType, updateExerciseMuscles } from '../../api/exercises';
+import { setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles } from '../../api/exercises';
 
 // "Measured in" in Customize: Weight & reps <-> Bodyweight for the household's own REP exercises,
 // saved on tap (an online-only edit), never offered for a library exercise or a timed one (an
@@ -251,19 +251,19 @@ vi.mock('../../hooks/useAccountAccess', () => ({
 const asOwner = { isMember: false, ownerName: null };
 const asMember = { isMember: true, ownerName: 'Nate' };
 
-function renderModal(exercise, accountAccess = asOwner) {
+function renderModal(exercise, accountAccess = asOwner, { onClose = vi.fn(), allTags = [], onTagsChanged = vi.fn() } = {}) {
   access.current = accountAccess;
   return render(
     <ConfigureExerciseModal
       exercise={exercise}
       personId={1}
       exerciseId={exercise.id}
-      allTags={[]}
+      allTags={allTags}
       appliedTagNames={[]}
       customFields={[]}
-      onClose={vi.fn()}
+      onClose={onClose}
       onFieldsChanged={vi.fn()}
-      onTagsChanged={vi.fn()}
+      onTagsChanged={onTagsChanged}
       onExerciseChanged={vi.fn()}
       onRequestDelete={vi.fn()}
     />,
@@ -402,23 +402,99 @@ describe('ConfigureExerciseModal standing note', () => {
     expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light')).toHaveValue('Bar is loaded to 45lb');
   });
 
-  it('saves the standing note on blur', async () => {
-    setPersistentNote.mockResolvedValue({ note: 'Keep elbows tucked' });
-    renderModal({ id: 1, name: 'My Curl', isGlobal: false, note: '' });
+  const NOTE = 'e.g. Keep elbows tucked, bad knee — go light';
+  const MY_CURL = { id: 1, name: 'My Curl', isGlobal: false, createdByYou: true, renamable: true, note: '' };
 
-    const textarea = screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light');
+  // Saved when the dialog closes, by any of its three exits, and only then does it close. It used
+  // to save on blur, which locked every control while the save ran (1.5 test pass: the first tap
+  // on a tag after typing a note did nothing).
+  it.each([
+    ['Done', () => fireEvent.click(screen.getByRole('button', { name: 'Done' }))],
+    ['the X', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+    ['Escape', () => fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' })],
+  ])('saves the standing note when closed with %s, then closes', async (_label, close) => {
+    setPersistentNote.mockResolvedValue({ note: 'Keep elbows tucked' });
+    const onClose = vi.fn();
+    renderModal(MY_CURL, asOwner, { onClose });
+
+    const textarea = screen.getByPlaceholderText(NOTE);
     fireEvent.change(textarea, { target: { value: 'Keep elbows tucked' } });
     fireEvent.blur(textarea);
+    expect(setPersistentNote).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(setPersistentNote).toHaveBeenCalledWith(1, 1, 'Keep elbows tucked'));
+    close();
+
+    expect(setPersistentNote).toHaveBeenCalledWith(1, 1, 'Keep elbows tucked');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
-  it('does not call the API when blurring without a change', () => {
-    renderModal({ id: 1, name: 'My Curl', isGlobal: false, note: 'Already saved' });
+  it('saves a new name when closed, too', async () => {
+    updateExercise.mockResolvedValue({});
+    const onClose = vi.fn();
+    renderModal(MY_CURL, asOwner, { onClose });
 
-    fireEvent.blur(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Exercise name' }), { target: { value: 'Cable Curl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
+    expect(updateExercise).toHaveBeenCalledWith(1, { name: 'Cable Curl' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('closes at once, with no write, when nothing was typed', () => {
+    const onClose = vi.fn();
+    renderModal({ ...MY_CURL, note: 'Already saved' }, asOwner, { onClose });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(setPersistentNote).not.toHaveBeenCalled();
+    expect(updateExercise).not.toHaveBeenCalled();
+  });
+
+  it('takes a tap on a tag straight after typing a note', async () => {
+    setExerciseTags.mockResolvedValue([]);
+    renderModal(MY_CURL, asOwner, { allTags: [{ id: 7, name: 'Test Cat 2' }] });
+
+    const textarea = screen.getByPlaceholderText(NOTE);
+    fireEvent.change(textarea, { target: { value: 'QA note' } });
+    fireEvent.blur(textarea);
+    fireEvent.click(screen.getByRole('button', { name: 'Test Cat 2' }));
+
+    await waitFor(() => expect(setExerciseTags).toHaveBeenCalledWith(1, 1, ['Test Cat 2']));
+  });
+
+  // Typed text must never be lost to a failed save: the dialog stays open with it, says so, and
+  // offers the choice. The gated write's own toast says why.
+  it('stays open with the text when the save fails, and offers to discard', async () => {
+    setPersistentNote.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }));
+    const onClose = vi.fn();
+    renderModal(MY_CURL, asOwner, { onClose });
+
+    fireEvent.change(screen.getByPlaceholderText(NOTE), { target: { value: 'Keep elbows tucked' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your changes haven’t saved.');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText(NOTE)).toHaveValue('Keep elbows tucked');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open the same way when signal dropped after typing', async () => {
+    const showToast = vi.fn();
+    useUI.mockReturnValue({ showToast });
+    const onClose = vi.fn();
+    renderModal(MY_CURL, asOwner, { onClose });
+
+    fireEvent.change(screen.getByPlaceholderText(NOTE), { target: { value: 'Keep elbows tucked' } });
+    act(() => onlineManager.setOnline(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(setPersistentNote).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Editing needs a connection.', { tone: 'info' });
   });
 });
 

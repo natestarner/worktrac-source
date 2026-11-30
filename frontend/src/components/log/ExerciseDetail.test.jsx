@@ -577,7 +577,13 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
 
   async function logSet() {
     // "Log set for Sam" once the household has two people.
-    await waitFor(() => expect(screen.getByText(/^Log set/).closest('button')).not.toBeDisabled());
+    // Not disabled AND not busy: a Button mid-action ignores clicks (aria-busy) for at least
+    // MIN_PENDING_MS without being natively disabled, so a second set needs both.
+    await waitFor(() => {
+      const button = screen.getByText(/^Log set/).closest('button');
+      expect(button).not.toBeDisabled();
+      expect(button).not.toHaveAttribute('aria-busy');
+    });
     fireEvent.click(screen.getByText(/^Log set/));
   }
 
@@ -2387,9 +2393,9 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
 
       draftWeight = 135;
       fireEvent.click(screen.getByText('force render'));
-      // Button keeps itself disabled for MIN_PENDING_MS (400ms) after a click, so a second click
-      // fired immediately would be silently swallowed.
-      await waitFor(() => expect(logSetButton()).not.toBeDisabled());
+      // Button ignores clicks (aria-busy) for MIN_PENDING_MS (400ms) after a click, so a second
+      // click fired immediately would be silently swallowed.
+      await waitFor(() => expect(logSetButton()).not.toHaveAttribute('aria-busy'));
       fireEvent.click(screen.getByText('Log set'));
       expect(await screen.findByText('135 lb × 8')).toBeInTheDocument();
 

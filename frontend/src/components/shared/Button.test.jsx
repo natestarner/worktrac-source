@@ -27,17 +27,17 @@ describe('Button minimum pending duration', () => {
       await Promise.resolve();
     });
 
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => {
       vi.advanceTimersByTime(399);
     });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => {
       vi.advanceTimersByTime(1);
     });
-    expect(button).not.toBeDisabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
   });
 
   it('does not hold the button pending any longer than the action itself takes once past the floor', async () => {
@@ -47,19 +47,19 @@ describe('Button minimum pending duration', () => {
 
     const button = screen.getByRole('button', { name: 'Save' });
     fireEvent.click(button);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     // Well past the floor -- the button should still be waiting on the real action.
     await act(async () => {
       vi.advanceTimersByTime(1000);
     });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => {
       resolveClick();
       await Promise.resolve();
     });
-    expect(button).not.toBeDisabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
   });
 
   // The floor timer deliberately outlives the click that scheduled it, so it can also outlive the
@@ -87,6 +87,46 @@ describe('Button minimum pending duration', () => {
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// While saving, the button must stay FOCUSED and keep its NAME. Natively disabling it dropped the
+// focus to <body>, outside the open dialog, so Escape stopped closing Copy to... (1.5 test pass);
+// hiding its label with `visibility: hidden` left screen readers a button with no name.
+describe('Button while pending', () => {
+  it('keeps the keyboard focus and its accessible name, and ignores further clicks', async () => {
+    let resolveClick;
+    const onClick = vi.fn(() => new Promise((resolve) => { resolveClick = resolve; }));
+    render(<Button onClick={onClick}>Copy</Button>);
+
+    const button = screen.getByRole('button', { name: 'Copy' });
+    button.focus();
+    fireEvent.click(button);
+
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(document.activeElement).toBe(button);
+    expect(screen.getByRole('button', { name: 'Copy' })).toBe(button);
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveClick();
+      await Promise.resolve();
+    });
+  });
+
+  it('ignores a second click that lands before the pending re-render', () => {
+    const onClick = vi.fn(() => new Promise(() => {}));
+    render(<Button onClick={onClick}>Save</Button>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 

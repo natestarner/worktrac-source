@@ -38,13 +38,20 @@ describe('CopyRoutineModal', () => {
     expect(screen.queryByRole('checkbox', { name: 'Nate' })).not.toBeInTheDocument();
   });
 
-  it('shows a validation message and does not call copyRoutine when nothing is selected', async () => {
+  // Disabled rather than an error after the tap: pressing it with nobody ticked used to drop focus
+  // out of the dialog (the pending button disabled itself), after which Escape no longer closed it.
+  it('keeps Copy disabled until someone is ticked, and never calls copyRoutine with nobody', () => {
     renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-
-    expect(await screen.findByText('Select at least one person.')).toBeInTheDocument();
+    const copy = screen.getByRole('button', { name: 'Copy' });
+    expect(copy).toBeDisabled();
+    fireEvent.click(copy);
     expect(copyRoutine).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sam' }));
+    expect(copy).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sam' }));
+    expect(copy).toBeDisabled();
   });
 
   it('calls copyRoutine with the selected target ids and closes on success', async () => {

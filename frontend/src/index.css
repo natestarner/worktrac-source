@@ -598,7 +598,7 @@ body::before {
 /* Replaces the native tap highlight that the button reset below removes. Without
    something here a tap on iPad gives no feedback at all and reads as a dropped
    input, which invites a second tap. */
-.pressable:active:not(:disabled) {
+.pressable:active:not(:disabled):not([aria-busy='true']) {
   transform: scale(0.97);
 }
 
@@ -606,7 +606,7 @@ body::before {
    without it iOS applies :hover on tap and leaves the control stuck in its hover
    state until you touch something else. */
 @media (hover: hover) {
-  .pressable:hover:not(:disabled) {
+  .pressable:hover:not(:disabled):not([aria-busy='true']) {
     filter: brightness(0.97);
   }
 
@@ -1125,6 +1125,14 @@ button.search-trigger:active {
   opacity: 0.5;
 }
 
+/* A Button mid-action (Button.jsx's pending state) looks disabled but is NOT natively disabled: a
+   focused button that becomes disabled drops the keyboard focus to the page, which took Escape
+   away from an open dialog (Copy to..., 1.5 test pass). Button ignores the clicks itself. */
+.btn[aria-busy='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 /* Square-ish tap target for a control whose whole label is an icon. 40px so
    the ~16px-tall text links it replaces (Edit sitting 14px from a destructive
    Delete) stop being a mis-tap risk mid-workout. */
@@ -1479,6 +1487,23 @@ input[type='search']::-webkit-search-results-decoration {
   background: var(--color-surface);
   color: var(--color-accent-text);
   box-shadow: var(--shadow-1);
+}
+
+/* A gated setting (App Settings): greyed while it can't be changed (offline). While one option is
+   saving the others are disabled too, but stay undimmed -- the spinner is the signal there. */
+.seg-item:disabled {
+  cursor: not-allowed;
+}
+
+.seg:not([aria-busy='true']) .seg-item:disabled {
+  opacity: 0.5;
+}
+
+/* Tighter pills for a row that shares its line with its own label (App Settings' stepper sizes:
+   five Time pills beside "Time" must fit a 390px phone). */
+.seg-compact .seg-item {
+  min-width: 40px;
+  padding: 9px 10px;
 }
 
 /* --- Chips ------------------------------------------------------------ */
