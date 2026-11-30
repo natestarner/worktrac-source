@@ -234,7 +234,7 @@ export default function RoutinesTab() {
         <EmptyState
           icon={IconClipboardList}
           title="No routines yet."
-          body="Build one from your exercise library and starting a workout is one tap."
+          body="Build one from your exercise library, then starting a workout is one tap."
         />
       )}
 

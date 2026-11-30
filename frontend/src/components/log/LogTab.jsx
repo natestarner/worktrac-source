@@ -126,16 +126,22 @@ export default function LogTab() {
   const [keptSearch, setKeptSearch] = useState(null);
 
   // The tap. Everything that matters happens synchronously, inside the click, in this order:
+  //   0. the route is pushed, while the page is still where the person left it: the browser saves an
+  //      entry's scroll at the push, so its own Back restore puts the Log page back there on
+  //      Cancel/Back. Pushed last (until 2026-11-30) it saved 0, the scrollTo below, and restored
+  //      that over the app's own restore (1.5 test pass: Cancel always left the page at the top);
   //   1. the screen renders (flushSync) -- with the chrome hidden, so the field is at the top;
   //   2. the page is scrolled to the top, where the screen now is;
   //   3. the screen's field is focused. Inside a click handler that is a user gesture, so iOS
   //      raises the keyboard; and the field is already where it will stay, so neither Safari nor
   //      the App Store app's window resize has anything to chase.
-  // Only then is the route pushed; it renders after the handler returns.
   function openSearch() {
     if (searchOpen) return;
     pageScrollRef.current = window.scrollY;
     searchTermRef.current = '';
+    searchRouteReachedRef.current = false;
+    navigate(EXERCISE_SEARCH_PATH);
+    searchEntryPushedRef.current = true;
     flushSync(() => {
       setKeptSearch(null);
       setExerciseSearchOpen(true);
@@ -145,9 +151,6 @@ export default function LogTab() {
     // One line of evidence for Maestro flow 09 and Safari's Web Inspector: the field must have the
     // focus at the end of the tap, or iOS raises no keyboard.
     console.info(`[search] screen open, field focused ${document.activeElement === searchFieldRef.current}`);
-    searchRouteReachedRef.current = false;
-    navigate(EXERCISE_SEARCH_PATH);
-    searchEntryPushedRef.current = true;
   }
 
   // Close without navigating (the route is handled by the caller). `restoreScroll`: put the Log
@@ -541,8 +544,11 @@ export default function LogTab() {
               <button
                 className="past-session-frame__done pressable"
                 onClick={() => {
+                  // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at
+                  // its top with only the newest page drawn.
+                  const sessionId = editingSession.id;
                   doneEditingSession();
-                  navigate('/app/history');
+                  navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
                 }}
               >
                 Done

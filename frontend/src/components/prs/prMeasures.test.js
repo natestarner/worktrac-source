@@ -184,6 +184,16 @@ describe('formatPrMeasure', () => {
     const shown = formatPrMeasure(measureEntry(loaded, 'heaviest'), 'heaviest', loaded, 'kg');
     expect(shown.value).toBe('102 kg');
   });
+
+  // 1.5 test pass on lower: a 50.5 kg x 7 set on an lb household read "137.347826 lb" over
+  // "111.33331lb×7". The measures stay exact for ranking; only the text is rounded.
+  it('rounds a kg set read in pounds to one decimal', () => {
+    const kgSet = { ...loaded, best: { weight: 50.5, reps: 7, unit: 'kg', sessionStartedAt: '2026-11-25T00:00:00Z' } };
+    expect(formatPrMeasure(measureEntry(kgSet, 'est1rm'), 'est1rm', kgSet, 'lb')).toEqual({
+      value: '137.3 lb',
+      caption: '111.3lb×7',
+    });
+  });
 });
 
 describe('measureUnavailableCaption', () => {

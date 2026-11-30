@@ -8,9 +8,16 @@ import Spinner from './Spinner';
 const MIN_PENDING_MS = 400;
 
 // Drop-in replacement for a raw <button> whose onClick performs an async action (an API
-// call). While that promise is in flight the button disables itself and shows a spinner
+// call). While that promise is in flight the button ignores further clicks and shows a spinner
 // in place of its label, so a slow request reads as "working" instead of "did that click
 // even register" -- which otherwise invites a second click and a duplicate request.
+//
+// ⚠️ "Ignores clicks" is aria-disabled + a guard in handleClick, NOT the native `disabled`
+// attribute. A focused button that becomes natively disabled drops the keyboard focus to <body>,
+// outside any open Modal, and Modal hears Escape only on its own dialog: Copy to... stopped closing
+// on Escape after its first press (1.5 test pass, 2026-11-28). And the label goes transparent, not
+// `visibility: hidden`, which would also take the button's accessible name away while it saves.
+// Playwright treats aria-disabled as disabled, so its clicks still wait the save out.
 //
 // `variant` and `size` map onto the .btn-* classes in index.css. They carry the
 // hover/press/focus states an inline style object cannot express, so prefer them over
@@ -36,6 +43,13 @@ export default function Button({
   ...rest
 }) {
   const [pending, setPending] = useState(false);
+  // What the click guard reads. State alone would let a second click in before the re-render that
+  // marks the button pending (the native `disabled` this replaced had the same window).
+  const pendingRef = useRef(false);
+  const setPendingBoth = useCallback((value) => {
+    pendingRef.current = value;
+    setPending(value);
+  }, []);
   // The MIN_PENDING_MS timer below outlives the click that started it by design, so it can also
   // outlive the COMPONENT -- tap a button whose action resolves quickly, navigate away inside the
   // remaining ~400ms, and it fires into a tree that is gone. React itself makes that a harmless
@@ -50,14 +64,18 @@ export default function Button({
   const handleClick = useCallback(
     (event) => {
       if (!onClick) return;
+      if (pendingRef.current) {
+        event.preventDefault();
+        return;
+      }
       const result = onClick(event);
       if (result && typeof result.then === 'function') {
-        setPending(true);
+        setPendingBoth(true);
         const startedAt = Date.now();
         const stopPending = () => {
           const remaining = MIN_PENDING_MS - (Date.now() - startedAt);
-          if (remaining > 0) pendingTimerRef.current = setTimeout(() => setPending(false), remaining);
-          else setPending(false);
+          if (remaining > 0) pendingTimerRef.current = setTimeout(() => setPendingBoth(false), remaining);
+          else setPendingBoth(false);
         };
         // Swallow a rejection here -- callers (e.g. a mutation's onError) are responsible for
         // any user-facing error handling; this is only tracking pending state, not consuming
@@ -66,7 +84,7 @@ export default function Button({
         result.finally(stopPending).catch(() => {});
       }
     },
-    [onClick],
+    [onClick, setPendingBoth],
   );
 
   const classes = ['btn', `btn-${variant}`, `btn-${size}`, fullWidth && 'btn-full', 'pressable', className]
@@ -74,11 +92,20 @@ export default function Button({
     .join(' ');
 
   return (
-    <button {...rest} className={classes} onClick={handleClick} disabled={disabled || pending} style={style}>
-      {/* `undefined`, never 'visible', when not pending: an explicit `visibility: visible` on a child
-          overrides a hidden ancestor, so every button label showed through a `visibility: hidden`
-          parent -- "End workout" floated over the page with the SessionBar hidden (2026-11-27). */}
-      <span style={{ visibility: pending ? 'hidden' : undefined, display: 'inherit', alignItems: 'inherit', gap: 'inherit' }}>
+    <button
+      {...rest}
+      className={classes}
+      onClick={handleClick}
+      disabled={disabled}
+      aria-disabled={pending || undefined}
+      aria-busy={pending || undefined}
+      style={style}
+    >
+      {/* Transparent while pending, so the label keeps the button's accessible name. Never an
+          explicit `visibility: visible` on this child: it overrides a hidden ancestor, so every
+          button label showed through a `visibility: hidden` parent -- "End workout" floated over
+          the page with the SessionBar hidden (2026-11-27). */}
+      <span style={{ opacity: pending ? 0 : undefined, display: 'inherit', alignItems: 'inherit', gap: 'inherit' }}>
         {children}
       </span>
       {pending && (

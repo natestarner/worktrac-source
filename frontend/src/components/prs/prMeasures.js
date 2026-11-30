@@ -1,5 +1,5 @@
 import { EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
-import { comparableValue, convertWeight, weightLb } from '../../utils/formulas';
+import { comparableValue, displayWeight, weightLb } from '../../utils/formulas';
 import { formatRestTime } from '../../utils/datetime';
 import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
 
@@ -104,7 +104,7 @@ export function measureEntry(row, measure) {
 export function formatPrBreakdown(entry, defaultUnit, { limit = Infinity } = {}) {
   const runs = entry?.sets;
   if (!runs?.length) return null;
-  const w = (lb) => convertWeight(Number(lb), 'lb', defaultUnit);
+  const w = (lb) => displayWeight(lb, defaultUnit);
   const label = (run) => {
     const loaded = Number(run.weightLb) !== 0;
     const isHold = run.durationSeconds != null;
@@ -176,7 +176,7 @@ export function measureUnavailableTitle(row, measure) {
 // screen. ExerciseRecordsTable has always converted; the board now agrees with it.
 export function formatPrMeasure(entry, measure, row, defaultUnit) {
   const key = EXERCISE_METRICS[measure] ? measure : DEFAULT_PR_MEASURE;
-  const w = (lb) => convertWeight(lb, 'lb', defaultUnit);
+  const w = (lb) => displayWeight(lb, defaultUnit);
 
   if (key === 'est1rm') {
     // A hold has no est. 1RM (the backend sends null), so the record IS the time.

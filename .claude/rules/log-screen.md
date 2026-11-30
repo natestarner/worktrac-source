@@ -616,12 +616,18 @@ broke on the iPhone keyboard, all because the field the person tapped **moved wh
 opened**. Here nothing moves.
 
 - **The ORDER inside the tap is the whole design** (`LogTab#openSearch`, a click handler):
+  0. push the route FIRST, while the page is still where the person left it. The browser saves an
+     entry's scroll at the push, and its own Back restore puts that back on Cancel/Back. Pushed
+     last (until 2026-11-30) it saved the 0 of step 2 and restored it over the app's own restore,
+     so Cancel always left the Log page at the top. Don't move it back after step 2, and don't
+     "fix" the symptom with `history.scrollRestoration` (tried: WebKit restores after popstate, so
+     handing the mode back needed its own machinery);
   1. `flushSync` the screen open (UIContext `exerciseSearchOpen`), with the chrome hidden in the
      same render, so the field is at the top;
   2. `window.scrollTo(0, 0)`;
   3. `focus({ preventScroll: true })` the screen's field. Inside a click handler that is a user
      gesture, so iOS raises the keyboard, and the field is already where it stays.
-  Only then is the route pushed. **A click, never a touch handler:** `click` is the tap's last
+  **A click, never a touch handler:** `click` is the tap's last
   event, so no synthetic "ghost" click follows it onto the new screen. The layer's touchend handler
   had exactly that: WKWebView's ghost mousedown took the focus back (TestFlight 1.5.0 build 40).
 - **The trigger is not an `<input>`.** A real field mid-page takes the focus (and starts the keyboard
@@ -638,7 +644,10 @@ opened**. Here nothing moves.
   state if it did). Closing paths:
   - **Cancel / Escape** = `navigate(-1)` when the entry was pushed (`searchEntryPushedRef`), else
     close directly. Back's handling below then closes it, and the Log page comes back **where it
-    was** (`pageScrollRef`, restored in a layout effect). **The typed text goes with the screen**
+    was** (`pageScrollRef`, restored in a layout effect, and by the browser's own Back restore --
+    the two agree only because the route is pushed first, step 0 above). `keyboard-scroll.spec.ts`'s
+    Cancel test never scrolled before 2026-11-30, so it passed at 0 while Cancel lost the place; it
+    now asserts a real scroll first. **The typed text goes with the screen**
     (`ExerciseSearchScreen`'s own `useState`): Cancel means "never mind", so the next search starts
     empty (Nate, 2026-11-27). It was a per-person persisted draft, kept across Cancel, a person
     switch and a reload, from when the field sat on the Log page itself; on its own screen that text

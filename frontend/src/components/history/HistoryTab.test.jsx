@@ -410,9 +410,10 @@ describe('HistoryTab search by date', () => {
     expect(screen.getByText('Squat')).toBeInTheDocument();
     expect(screen.getByText('135lb×8')).toBeInTheDocument();
     expect(screen.queryByText('Deadlift')).not.toBeInTheDocument();
-    // The chip names the day, and the count covers what is shown.
+    // The chip names the day, and the count covers what is shown: WORKOUTS. That one workout holds
+    // two exercises, and the count used to say "2 of 3" (exercise entries) over a single card.
     expect(screen.getByRole('button', { name: 'Change date, Wed, Jul 1' })).toBeInTheDocument();
-    expect(screen.getByText('2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Search by date' })).toHaveAttribute('data-active');
   });
 

@@ -377,7 +377,7 @@ describe('AppSettingsTab as a member', () => {
     useTags.mockReturnValue({ tags: [{ id: 1, name: 'Push', deletable: false }], isLoading: false });
     renderTab();
     expect(await screen.findByText('Push')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '\u00d7' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete tag Push' })).not.toBeInTheDocument();
   });
 
   // The one they made, and nobody else has applied yet.
@@ -385,7 +385,7 @@ describe('AppSettingsTab as a member', () => {
     useTags.mockReturnValue({ tags: [{ id: 1, name: 'Push', deletable: true }], isLoading: false });
     renderTab();
     expect(await screen.findByText('Push')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '\u00d7' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete tag Push' })).toBeInTheDocument();
   });
 });
 

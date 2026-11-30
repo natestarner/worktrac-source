@@ -17,18 +17,6 @@ async function openProfile(page) {
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 
-// Styles are all inline in this app (no stable CSS classes), so the most reliable way
-// to scope an action to one row among several near-identical rows is: the deepest
-// element whose text includes the target string AND that also contains the button
-// we're about to click -- ancestors of that row match both conditions too, so take the
-// last (innermost) match in document order.
-function rowWithButton(page, text: string, buttonName: string) {
-  return page
-    .locator('div')
-    .filter({ hasText: text })
-    .filter({ has: page.getByRole('button', { name: buttonName, exact: true }) })
-    .last();
-}
 
 // Exercises are managed on the exercise screen now (create via the Log picker's "+ Add your
 // own exercise"; rename/delete/setup-fields via the sliders "Customize this exercise" modal).
@@ -97,7 +85,7 @@ test.describe('App Settings', () => {
     await page.getByPlaceholder('New tag name').fill('Mobility');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Mobility')).toBeVisible();
-    await rowWithButton(page, 'Mobility', '×').getByRole('button', { name: '×', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete tag Mobility', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Delete tag "Mobility"?' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('Mobility')).toHaveCount(0);

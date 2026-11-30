@@ -19,7 +19,7 @@ import { DEFAULT_DURATION_INCREMENT_SECONDS, DEFAULT_WEIGHT_INCREMENT } from '..
 import { pinOffline, unpinOffline } from '../../lib/offlineMode';
 import { flattenHistory } from '../../lib/historySync';
 import Button from '../shared/Button';
-import Spinner from '../shared/Spinner';
+import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -262,43 +262,20 @@ export default function AppSettingsTab() {
             </span>
           </div>
         ) : (
-        <div style={{ display: 'flex', gap: 'var(--space-1)', background: 'var(--color-subtle-bg)', borderRadius: 'var(--radius-md)', padding: 'var(--space-1)', maxWidth: 220 }}>
-          {['lb', 'kg'].map((unit) => {
-            const active = account?.defaultUnit === unit;
-            const loading = pendingUnit === unit;
-            const textColor = active ? 'var(--color-accent)' : 'var(--color-muted)';
-            return (
-              <button
-                key={unit}
-                onClick={() => guardedUnitSelect(unit)}
-                disabled={!!pendingUnit || !online}
-                title={online ? undefined : 'Changing units needs a connection.'}
-                style={{
-                  flex: 1,
-                  minHeight: 40,
-                  padding: 'var(--space-2) 0',
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 'var(--weight-semibold)',
-                  cursor: online ? 'pointer' : 'not-allowed',
-                  background: active ? 'var(--color-surface)' : 'transparent',
-                  color: textColor,
-                  boxShadow: active ? 'var(--shadow-1)' : 'none',
-                  opacity: online ? 1 : 0.5,
-                  position: 'relative',
-                }}
-              >
-                <span style={{ visibility: loading ? 'hidden' : undefined }}>{unit}</span>
-                {loading && (
-                  <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Spinner size={14} color={textColor} />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedToggle
+          ariaLabel="Default unit"
+          fill
+          style={{ maxWidth: 220 }}
+          options={[
+            { value: 'lb', label: 'lb' },
+            { value: 'kg', label: 'kg' },
+          ]}
+          value={account?.defaultUnit}
+          onChange={(unit) => guardedUnitSelect(unit)}
+          disabled={!!pendingUnit || !online}
+          title={online ? undefined : 'Changing units needs a connection.'}
+          pendingValue={pendingUnit}
+        />
         )}
       </Card>
 
@@ -320,47 +297,21 @@ export default function AppSettingsTab() {
               {vocab.manager}s still see everyone. Shared lets everyone on the {vocab.account} see
               each other&rsquo;s progress.
             </div>
-            <div style={{ display: 'flex', gap: 'var(--space-1)', background: 'var(--color-subtle-bg)', borderRadius: 'var(--radius-md)', padding: 'var(--space-1)', maxWidth: 220 }}>
-              {[
-                { value: false, label: 'Private' },
-                { value: true, label: 'Shared' },
-              ].map(({ value, label }) => {
-                const active = account?.membersSeeEveryone === value;
-                const loading = pendingVisibility === label;
-                const textColor = active ? 'var(--color-accent)' : 'var(--color-muted)';
-                return (
-                  <button
-                    key={label}
-                    onClick={() => guardedVisibilitySelect(value, label)}
-                    disabled={!!pendingVisibility || !online}
-                    title={online ? undefined : 'Changing this needs a connection.'}
-                    aria-label={`${capitalize(vocab.member)} privacy ${label}`}
-                    style={{
-                      flex: 1,
-                      minHeight: 40,
-                      padding: 'var(--space-2) 0',
-                      border: 'none',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: 'var(--text-sm)',
-                      fontWeight: 'var(--weight-semibold)',
-                      cursor: online ? 'pointer' : 'not-allowed',
-                      background: active ? 'var(--color-surface)' : 'transparent',
-                      color: textColor,
-                      boxShadow: active ? 'var(--shadow-1)' : 'none',
-                      opacity: online ? 1 : 0.5,
-                      position: 'relative',
-                    }}
-                  >
-                    <span style={{ visibility: loading ? 'hidden' : undefined }}>{label}</span>
-                    {loading && (
-                      <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Spinner size={14} color={textColor} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedToggle
+              ariaLabel={`${capitalize(vocab.member)} privacy`}
+              fill
+              style={{ maxWidth: 220 }}
+              options={PRIVACY_OPTIONS.map(({ value, label }) => ({
+                value,
+                label,
+                ariaLabel: `${capitalize(vocab.member)} privacy ${label}`,
+              }))}
+              value={account?.membersSeeEveryone}
+              onChange={(value) => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label)}
+              disabled={!!pendingVisibility || !online}
+              title={online ? undefined : 'Changing this needs a connection.'}
+              pendingValue={PRIVACY_OPTIONS.find((o) => o.label === pendingVisibility)?.value}
+            />
           </Card>
         </>
       )}
@@ -386,48 +337,17 @@ export default function AppSettingsTab() {
             </span>
           </div>
         ) : (
-          <div style={{ display: 'flex', gap: 'var(--space-1)', background: 'var(--color-subtle-bg)', borderRadius: 'var(--radius-md)', padding: 'var(--space-1)', maxWidth: 220 }}>
-            {[
-              { value: false, label: 'Off' },
-              { value: true, label: 'On' },
-            ].map(({ value, label }) => {
-              const active = (account?.muscleMapEnabled === true) === value;
-              const loading = pendingMuscleMap === label;
-              const textColor = active ? 'var(--color-accent-text)' : 'var(--color-muted)';
-              return (
-                <button
-                  key={label}
-                  onClick={() => guardedMuscleMapSelect(value, label)}
-                  disabled={!!pendingMuscleMap || !online}
-                  title={online ? undefined : 'Changing this needs a connection.'}
-                  aria-label={`Muscle highlighter ${label}`}
-                  aria-pressed={active}
-                  style={{
-                    flex: 1,
-                    minHeight: 40,
-                    padding: 'var(--space-2) 0',
-                    border: 'none',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: 'var(--text-sm)',
-                    fontWeight: 'var(--weight-semibold)',
-                    cursor: online ? 'pointer' : 'not-allowed',
-                    background: active ? 'var(--color-surface)' : 'transparent',
-                    color: textColor,
-                    boxShadow: active ? 'var(--shadow-1)' : 'none',
-                    opacity: online ? 1 : 0.5,
-                    position: 'relative',
-                  }}
-                >
-                  <span style={{ visibility: loading ? 'hidden' : undefined }}>{label}</span>
-                  {loading && (
-                    <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Spinner size={14} color={textColor} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedToggle
+            ariaLabel="Muscle highlighter"
+            fill
+            style={{ maxWidth: 220 }}
+            options={OFF_ON_OPTIONS.map(({ value, label }) => ({ value, label, ariaLabel: `Muscle highlighter ${label}` }))}
+            value={account?.muscleMapEnabled === true}
+            onChange={(value) => guardedMuscleMapSelect(value, OFF_ON_OPTIONS.find((o) => o.value === value).label)}
+            disabled={!!pendingMuscleMap || !online}
+            title={online ? undefined : 'Changing this needs a connection.'}
+            pendingValue={OFF_ON_OPTIONS.find((o) => o.label === pendingMuscleMap)?.value}
+          />
         )}
       </Card>
 
@@ -438,36 +358,14 @@ export default function AppSettingsTab() {
           the server. Everything you log is saved on this device and syncs automatically once
           you turn it back off.
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-1)', background: 'var(--color-subtle-bg)', borderRadius: 'var(--radius-md)', padding: 'var(--space-1)', maxWidth: 220 }}>
-          {[
-            { value: false, label: 'Off' },
-            { value: true, label: 'On' },
-          ].map(({ value, label }) => {
-            const active = offlinePinned === value;
-            return (
-              <button
-                key={label}
-                onClick={() => (value ? pinOffline() : unpinOffline())}
-                aria-label={`Offline mode ${label}`}
-                style={{
-                  flex: 1,
-                  minHeight: 40,
-                  padding: 'var(--space-2) 0',
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 'var(--weight-semibold)',
-                  cursor: 'pointer',
-                  background: active ? 'var(--color-surface)' : 'transparent',
-                  color: active ? 'var(--color-accent-text)' : 'var(--color-muted)',
-                  boxShadow: active ? 'var(--shadow-1)' : 'none',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedToggle
+          ariaLabel="Offline mode"
+          fill
+          style={{ maxWidth: 220 }}
+          options={OFF_ON_OPTIONS.map(({ value, label }) => ({ value, label, ariaLabel: `Offline mode ${label}` }))}
+          value={offlinePinned}
+          onChange={(value) => (value ? pinOffline() : unpinOffline())}
+        />
       </Card>
 
       <SectionLabel>Rest Timer</SectionLabel>
@@ -493,38 +391,19 @@ export default function AppSettingsTab() {
             return (
               <div key={person.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <div style={{ fontSize: 15, fontWeight: 600 }}>{person.name}</div>
-                <div style={{ display: 'flex', gap: 'var(--space-1)', background: 'var(--color-subtle-bg)', borderRadius: 'var(--radius-md)', padding: 'var(--space-1)', width: 160 }}>
-                  {[
-                    { value: true, label: 'On' },
-                    { value: false, label: 'Off' },
-                  ].map(({ value, label }) => {
-                    const active = personEnabled === value;
-                    return (
-                      <button
-                        key={label}
-                        onClick={() => guardedRestTimerToggle(person.id, value)}
-                        disabled={busy || !online}
-                        title={online ? undefined : 'Changing this needs a connection.'}
-                        aria-label={`Rest timer ${label} for ${person.name}`}
-                        style={{
-                          flex: 1,
-                          padding: '9px 0',
-                          border: 'none',
-                          borderRadius: 'var(--radius-sm)',
-                          fontSize: 'var(--text-sm)',
-                          fontWeight: 'var(--weight-semibold)',
-                          cursor: busy || !online ? 'default' : 'pointer',
-                          background: active ? 'var(--color-surface)' : 'transparent',
-                          color: active ? 'var(--color-accent-text)' : 'var(--color-muted)',
-                          boxShadow: active ? 'var(--shadow-1)' : 'none',
-                          opacity: online ? 1 : 0.5,
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <SegmentedToggle
+                  ariaLabel={`Rest timer for ${person.name}`}
+                  fill
+                  style={{ width: 160 }}
+                  options={[
+                    { value: true, label: 'On', ariaLabel: `Rest timer On for ${person.name}` },
+                    { value: false, label: 'Off', ariaLabel: `Rest timer Off for ${person.name}` },
+                  ]}
+                  value={personEnabled}
+                  onChange={(value) => guardedRestTimerToggle(person.id, value)}
+                  disabled={busy || !online}
+                  title={online ? undefined : 'Changing this needs a connection.'}
+                />
               </div>
             );
           })}
@@ -607,6 +486,7 @@ export default function AppSettingsTab() {
                 <OfflineDisabledWrap message="Deleting a tag needs a connection.">
                   <button
                     onClick={() => openConfirm("It will be removed from every exercise it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
+                    aria-label={`Delete tag ${t.name}`}
                     style={{ background: 'none', border: 'none', color: 'var(--color-muted)', fontSize: 15, cursor: 'pointer' }}
                   >
                     &times;
@@ -765,54 +645,34 @@ export default function AppSettingsTab() {
   );
 }
 
-// Two of these render per person, so the pill row is a component rather than a fourth copy of the
-// segmented-pill markup in this file. Same visual recipe as the unit / visibility / rest-timer
-// groups above it -- deliberately not SegmentedToggle, which none of them use, because these carry
-// a per-person aria-label and a disabled/offline state that primitive has no term for.
+// Two of these render per person: a row label beside a compact SegmentedToggle.
 function IncrementPills({ rowLabel, options, selected, onSelect, disabled, online }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <div style={{ fontSize: 14, color: 'var(--color-muted)', flexShrink: 0 }}>{rowLabel}</div>
-      <div
-        style={{
-          display: 'flex',
-          gap: 'var(--space-1)',
-          background: 'var(--color-subtle-bg)',
-          borderRadius: 'var(--radius-md)',
-          padding: 'var(--space-1)',
-        }}
-      >
-        {options.map(({ value, label, ariaLabel }) => {
-          const active = selected === value;
-          return (
-            <button
-              key={label}
-              onClick={() => onSelect(value)}
-              disabled={disabled}
-              title={online ? undefined : 'Changing this needs a connection.'}
-              aria-label={ariaLabel}
-              style={{
-                minWidth: 40,
-                padding: '9px 10px',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 'var(--text-sm)',
-                fontWeight: 'var(--weight-semibold)',
-                cursor: disabled ? 'default' : 'pointer',
-                background: active ? 'var(--color-surface)' : 'transparent',
-                color: active ? 'var(--color-accent-text)' : 'var(--color-muted)',
-                boxShadow: active ? 'var(--shadow-1)' : 'none',
-                opacity: online ? 1 : 0.5,
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedToggle
+        ariaLabel={rowLabel}
+        className="seg-compact"
+        options={options}
+        value={selected}
+        onChange={onSelect}
+        disabled={disabled}
+        title={online ? undefined : 'Changing this needs a connection.'}
+      />
     </div>
   );
 }
+
+// The two Off/On choices (muscle highlighter, offline mode) and the privacy pair, in the order each
+// has always been shown.
+const OFF_ON_OPTIONS = [
+  { value: false, label: 'Off' },
+  { value: true, label: 'On' },
+];
+const PRIVACY_OPTIONS = [
+  { value: false, label: 'Private' },
+  { value: true, label: 'Shared' },
+];
 
 // 1 is the smallest useful nudge (a fixed-weight dumbbell rack, or a machine's pin), 2.5 is a
 // standard plate pair and the default, 10 is a plate a side. In whichever unit the account works

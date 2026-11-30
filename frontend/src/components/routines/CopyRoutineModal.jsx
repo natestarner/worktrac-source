@@ -14,24 +14,18 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
   const { showToast } = useUI();
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState([]);
-  const [error, setError] = useState(false);
   const { run } = useGatedMutation();
 
   const otherPeople = people.filter((p) => p.id !== personId);
 
   function toggle(id) {
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-    setError(false);
   }
 
   // Tier-3 and NOT idempotent -- a replayed copy would duplicate the routine on every recipient,
   // which is why this is gated rather than durable. Had no error path: a failed copy showed the
   // success toast's absence and nothing else.
   const handleCopy = run(async () => {
-    if (selectedIds.length === 0) {
-      setError(true);
-      return;
-    }
     await copyRoutine(personId, routine.id, selectedIds);
     // Invalidate each RECIPIENT's routines so the copy is there the moment you switch to them,
     // not after the 60s staleTime -- the write targets other people's personId-keyed entries.
@@ -46,7 +40,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
 
   return (
     <Modal width={320} onClose={onClose} title={`Copy "${routine.name}" to…`}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: error ? 6 : 16 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
         {otherPeople.map((p) => (
           <label
             key={p.id}
@@ -67,17 +61,16 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
           </label>
         ))}
       </div>
-      {error && (
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginBottom: 16 }}>
-          Select at least one person.
-        </div>
-      )}
       <div style={{ display: 'flex', gap: 10 }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>
+        {/* Disabled until someone is ticked, rather than enabled with an error after the tap. The error
+            path pressed the button, which went pending and disabled itself, so focus fell out of the
+            dialog and Escape stopped closing it (1.5 test pass, 2026-11-28). */}
         <Button
           onClick={handleCopy}
+          disabled={selectedIds.length === 0}
           style={{
             flex: 1,
             padding: 14,

@@ -1,6 +1,6 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDateLabel } from '../../utils/datetime';
-import { convertWeight } from '../../utils/formulas';
+import { convertWeight, displayWeight } from '../../utils/formulas';
 import { metricSpec } from './exerciseMetrics';
 import { dtoVolumeKind, formatVolume, volumeIsWeight } from '../../utils/sessionVolume';
 
@@ -91,7 +91,7 @@ export default function ExerciseTrendChart({ points, metric, defaultUnit }) {
   const isWeight = metric === 'sessionVolume' ? volumeIsWeight(volumeKindFor(metric, points[0])) : spec.isWeight;
   const data = points.map((p) => ({
     ...p,
-    weightDisplay: convertWeight(p.weightLb, 'lb', defaultUnit),
+    weightDisplay: displayWeight(p.weightLb, defaultUnit),
     metricValue: isWeight ? convertWeight(p[spec.dataKey], 'lb', defaultUnit) : p[spec.dataKey],
   }));
 

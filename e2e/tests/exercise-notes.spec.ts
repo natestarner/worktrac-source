@@ -19,12 +19,13 @@ test.describe('Exercise notes', () => {
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
     const standingNoteInput = page.getByPlaceholder('e.g. Keep elbows tucked, bad knee — go light');
     await standingNoteInput.fill('Keep elbows tucked, pause at chest');
+    // Saved when the dialog closes (it used to be on blur), and the dialog waits for it.
     const standingNoteSaved = page.waitForResponse(
       (r) => r.url().includes('/exercises/') && r.url().endsWith('/note') && r.request().method() === 'PUT',
     );
-    await standingNoteInput.blur();
-    await standingNoteSaved;
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await standingNoteSaved;
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await expect(page.getByText('Keep elbows tucked, pause at chest')).toBeVisible();
 
@@ -97,17 +98,15 @@ test.describe('Exercise notes', () => {
     const standingNoteInput = page.getByPlaceholder('e.g. Keep elbows tucked, bad knee — go light');
     await standingNoteInput.fill('Go light -- bad knee');
     let saved = page.waitForResponse((r) => r.url().endsWith('/note') && r.request().method() === 'PUT');
-    await standingNoteInput.blur();
-    await saved;
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await saved;
     await expect(page.getByText('Go light -- bad knee')).toBeVisible();
 
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
     await standingNoteInput.fill('');
     saved = page.waitForResponse((r) => r.url().endsWith('/note') && r.request().method() === 'PUT');
-    await standingNoteInput.blur();
-    await saved;
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await saved;
 
     await expect(page.getByText('Go light -- bad knee')).toHaveCount(0);
   });
