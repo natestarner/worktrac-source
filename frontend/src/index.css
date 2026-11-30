@@ -494,10 +494,15 @@ body {
 }
 
 /* The page keeps its scroll bar's space whether or not it scrolls, so content no longer jumps
-   ~7px sideways when a short list, a search or a dialog makes the bar come and go (desktop, where
-   scroll bars take space; iOS's overlay bars take none). lib/bodyScrollLock.js relies on it. */
-html {
-  scrollbar-gutter: stable;
+   ~7px sideways when a short list, a search or a dialog makes the bar come and go. Desktop widths
+   only: that is where scroll bars take space (a phone's overlay bars take none, so the gutter buys
+   nothing there). And a gutter is reserved even where the bars are HIDDEN -- headless Chrome, so
+   every e2e run -- which made a 375px layout test measure a 360px page: the Trends weekly pills
+   wrapped on lower (2026-11-30). lib/bodyScrollLock.js reads whether it applies. */
+@media (min-width: 600px) {
+  html {
+    scrollbar-gutter: stable;
+  }
 }
 
 /* A link with no style of its own is the app's text accent, not the browser's default blue (the
