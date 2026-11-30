@@ -66,6 +66,6 @@ forEachConnectivityMode<void>('the PRs record picker re-measures the board from 
     // Switching back restores the est. 1RM view, which is a different number from a different set.
     await page.getByLabel('Record', { exact: true }).selectOption('est1rm');
     await expect(row).toContainText('234.3 lb');
-    await expect(row).toContainText('185lb×8');
+    await expect(row).toContainText('185 lb × 8');
   },
 });

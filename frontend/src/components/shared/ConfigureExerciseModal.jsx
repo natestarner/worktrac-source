@@ -10,6 +10,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import Modal from './Modal';
 import OfflineNotice from './OfflineNotice';
 import { cancelButtonStyle } from './ConfirmDialog';
+import Button from './Button';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 
 // One place to personalize an exercise: rename/delete (your own exercises only), which of the
@@ -313,13 +314,9 @@ export default function ConfigureExerciseModal({
               disabled={locked}
               style={{ ...inputStyle, opacity: locked ? 0.6 : 1 }}
             />
-            <button
-              onClick={guardedSaveName}
-              disabled={locked || !name.trim() || name.trim() === exercise.name}
-              style={{ ...smallButtonStyle, opacity: locked ? 0.5 : 1, cursor: locked ? 'not-allowed' : 'pointer' }}
-            >
+            <Button variant="dark" size="sm" onClick={guardedSaveName} disabled={locked || !name.trim() || name.trim() === exercise.name}>
               Save
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -369,13 +366,9 @@ export default function ConfigureExerciseModal({
           <SectionLabel>Muscles worked</SectionLabel>
           <MusclePicker value={shownMuscles} onChange={setMusclesDraft} disabled={locked} />
           {musclesDraft && (
-            <button
-              onClick={guardedSaveMuscles}
-              disabled={locked}
-              style={{ ...smallButtonStyle, marginTop: 'var(--space-3)', opacity: locked ? 0.5 : 1, cursor: locked ? 'not-allowed' : 'pointer' }}
-            >
+            <Button variant="dark" size="sm" onClick={guardedSaveMuscles} disabled={locked} style={{ marginTop: 'var(--space-3)' }}>
               Update muscles
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -425,13 +418,9 @@ export default function ConfigureExerciseModal({
           placeholder="New tag"
           style={{ ...inputStyle, opacity: locked ? 0.6 : 1 }}
         />
-        <button
-          onClick={guardedAddTag}
-          disabled={locked || !newTagName.trim()}
-          style={{ ...smallButtonStyle, opacity: locked ? 0.5 : 1, cursor: locked ? 'not-allowed' : 'pointer' }}
-        >
+        <Button variant="dark" size="sm" onClick={guardedAddTag} disabled={locked || !newTagName.trim()}>
           Add
-        </button>
+        </Button>
       </div>
 
       <SectionLabel>Setup fields</SectionLabel>
@@ -474,13 +463,9 @@ export default function ConfigureExerciseModal({
           placeholder="Add a field (e.g. seat height)"
           style={{ ...inputStyle, opacity: locked ? 0.6 : 1 }}
         />
-        <button
-          onClick={guardedAddField}
-          disabled={locked || !newFieldName.trim()}
-          style={{ ...smallButtonStyle, opacity: locked ? 0.5 : 1, cursor: locked ? 'not-allowed' : 'pointer' }}
-        >
+        <Button variant="dark" size="sm" onClick={guardedAddField} disabled={locked || !newFieldName.trim()}>
           Add
-        </button>
+        </Button>
       </div>
 
       {/* Owner-only, and unconditionally so: DELETE_SHARED_RESOURCE has no DELETE_OWN counterpart

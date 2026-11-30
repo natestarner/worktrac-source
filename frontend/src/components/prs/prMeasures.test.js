@@ -128,7 +128,7 @@ describe('formatPrMeasure', () => {
     const entry = measureEntry(loaded, 'bestSetVolume');
     expect(formatPrMeasure(entry, 'bestSetVolume', loaded, 'lb')).toEqual({
       value: '925 lb',
-      caption: '185lb×5',
+      caption: '185 lb × 5',
     });
   });
 
@@ -168,7 +168,7 @@ describe('formatPrMeasure', () => {
   it('renders est. 1RM three ways, matching how the record is actually ranked', () => {
     expect(formatPrMeasure(measureEntry(loaded, 'est1rm'), 'est1rm', loaded, 'lb')).toEqual({
       value: '215.8 lb',
-      caption: '185lb×5',
+      caption: '185 lb × 5',
     });
     expect(formatPrMeasure(measureEntry(pullUp, 'est1rm'), 'est1rm', pullUp, 'lb')).toEqual({
       value: '12 reps',
@@ -191,7 +191,7 @@ describe('formatPrMeasure', () => {
     const kgSet = { ...loaded, best: { weight: 50.5, reps: 7, unit: 'kg', sessionStartedAt: '2026-11-25T00:00:00Z' } };
     expect(formatPrMeasure(measureEntry(kgSet, 'est1rm'), 'est1rm', kgSet, 'lb')).toEqual({
       value: '137.3 lb',
-      caption: '111.3lb×7',
+      caption: '111.3 lb × 7',
     });
   });
 });
@@ -332,11 +332,11 @@ describe('session volume in each exercise’s own unit', () => {
 
   it('reads pounds for a loaded lift, converted for a kg household', () => {
     const row = withVolume(loaded, 'load', 4625);
-    expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').value).toBe('4625 lb');
+    expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').value).toBe('4,625 lb');
   });
 
   // Resilience axis D: a row cached before volumeKind existed was always pounds.
   it('reads a row cached before volumeKind existed as pounds', () => {
-    expect(formatPrMeasure(measureEntry(loaded, 'sessionVolume'), 'sessionVolume', loaded, 'lb').value).toBe('4625 lb');
+    expect(formatPrMeasure(measureEntry(loaded, 'sessionVolume'), 'sessionVolume', loaded, 'lb').value).toBe('4,625 lb');
   });
 });

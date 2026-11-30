@@ -81,7 +81,7 @@ forEachConnectivityMode<Record<string, never>>('Last time card pages to the best
   },
   assert: async (page) => {
     await expectShown(page, '.set-pill', '4×110lb×10');
-    await expectShown(page, '.summary-card-caption', '.* · 4400 lb');
+    await expectShown(page, '.summary-card-caption', '.* · 4,400 lb');
     await expectShown(page, '.set-pill', '100lb×8', false);
     await expect(page.getByRole('button', { name: 'Show last time' })).toBeVisible();
     // Display only: logging still starts from the last workout's first set.

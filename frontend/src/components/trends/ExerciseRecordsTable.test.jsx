@@ -72,10 +72,10 @@ describe('ExerciseRecordsTable', () => {
     render(<ExerciseRecordsTable records={loadedRecords} loading={false} defaultUnit="lb" />);
 
     expect(screen.getByText('Heaviest weight')).toBeInTheDocument();
-    expect(screen.getByText(/1480 lb/)).toBeInTheDocument();
-    expect(screen.getByText(/4200 lb/)).toBeInTheDocument();
+    expect(screen.getByText(/1,480 lb/)).toBeInTheDocument();
+    expect(screen.getByText(/4,200 lb/)).toBeInTheDocument();
     expect(screen.getByText('96')).toBeInTheDocument();
-    expect(screen.getByText(/74210 lb/)).toBeInTheDocument();
+    expect(screen.getByText(/74,210 lb/)).toBeInTheDocument();
   });
 
   it('drops every weight-based record for a bodyweight-only lift', () => {

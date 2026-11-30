@@ -1,5 +1,6 @@
 import { convertWeight, lbE7 } from './formulas';
 import { formatRestTime } from './datetime';
+import { formatWhole } from './formatSet';
 
 // THE definition of "volume" for the session-volume record, on the client. Every consumer -- the
 // celebration (ExerciseDetail#handleLogSet), History's and the Log screen's record badges
@@ -185,7 +186,7 @@ export function formatVolume(value, kind, defaultUnit) {
   const n = Number(value) || 0;
   if (kind === 'seconds') return formatRestTime(Math.round(n));
   if (kind === 'reps') return `${Math.round(n)} ${Math.round(n) === 1 ? 'rep' : 'reps'}`;
-  return `${Math.round(convertWeight(n, 'lb', defaultUnit))} ${defaultUnit}`;
+  return `${formatWhole(convertWeight(n, 'lb', defaultUnit))} ${defaultUnit}`;
 }
 
 // Whether a volume in this kind is a weight (so a kg household converts it) -- the Trends chart's

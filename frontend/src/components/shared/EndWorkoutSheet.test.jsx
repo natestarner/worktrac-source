@@ -106,7 +106,7 @@ describe('EndWorkoutSheet', () => {
 
     expect(noteWorkoutEnded).toHaveBeenCalledTimes(1);
     expect(noteWorkoutEnded).toHaveBeenCalledWith({ setCount: 2 });
-    expect(onEnded).toHaveBeenCalledWith({ hadSets: true });
+    expect(onEnded).toHaveBeenCalledWith({ hadSets: true, staysOpen: false });
     // Nothing to ask in a two-person household, so the End is also the close.
     expect(onClose).toHaveBeenCalledWith({ reviewDue: true });
   });
@@ -119,7 +119,7 @@ describe('EndWorkoutSheet', () => {
 
     endWorkout(onEnded, onClose);
 
-    expect(onEnded).toHaveBeenCalledWith({ hadSets: false });
+    expect(onEnded).toHaveBeenCalledWith({ hadSets: false, staysOpen: false });
     expect(onClose).toHaveBeenCalledWith({ reviewDue: false });
   });
 });

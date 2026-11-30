@@ -56,7 +56,7 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     // The Best card, which is what proves exerciseSummary actually landed with the baseline in it.
     // Not the "Last time" card: this workout is still live, so getLastSession excludes it and
     // there is no previous session to show. 135 x (1 + 5/30) = 157.5.
-    await expect(page.getByText(/\(135lb×5\)/)).toBeVisible();
+    await expect(page.getByText(/\(135 lb × 5\)/)).toBeVisible();
     await page.getByRole('button', { name: '← Log' }).click();
     return { personName };
   },

@@ -396,8 +396,9 @@ export default function AppSettingsTab() {
                   fill
                   style={{ width: 160 }}
                   options={[
-                    { value: true, label: 'On', ariaLabel: `Rest timer On for ${person.name}` },
+                    // Off | On, like every other on/off choice on this page (read like a switch).
                     { value: false, label: 'Off', ariaLabel: `Rest timer Off for ${person.name}` },
+                    { value: true, label: 'On', ariaLabel: `Rest timer On for ${person.name}` },
                   ]}
                   value={personEnabled}
                   onChange={(value) => guardedRestTimerToggle(person.id, value)}
@@ -500,7 +501,15 @@ export default function AppSettingsTab() {
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+        {/* A form, so Enter adds the tag the way it does in any form (1.5 test pass: only the Add
+            button did). The guarded handler is the one path either way, offline refusal included. */}
+        <form
+          style={{ display: 'flex', gap: 'var(--space-2)' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            guardedAddTag();
+          }}
+        >
           <input
             value={newTagName}
             onChange={(e) => {
@@ -518,11 +527,11 @@ export default function AppSettingsTab() {
             }}
           />
           <OfflineDisabledWrap message="Adding a tag needs a connection.">
-            <Button variant="dark" onClick={() => guardedAddTag()}>
+            <Button variant="dark" type="submit">
               Add
             </Button>
           </OfflineDisabledWrap>
-        </div>
+        </form>
         {tagNameError && (
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginTop: 6 }}>Enter a tag name.</div>
         )}

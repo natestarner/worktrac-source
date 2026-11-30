@@ -29,7 +29,7 @@ describe('SummaryCards wording', () => {
 
   it('shows a first month of volume as the number, with what it lacks on its own line', () => {
     render(<SummaryCards overview={overview()} defaultUnit="lb" />);
-    expect(screen.getByText('2835 lb')).toBeInTheDocument();
+    expect(screen.getByText('2,835 lb')).toBeInTheDocument();
     expect(screen.getByText('Nothing the 30 days before to compare')).toBeInTheDocument();
     expect(screen.queryByText(/\(new\)/)).toBeNull();
   });

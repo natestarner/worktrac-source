@@ -3,6 +3,7 @@ import { displayWeight } from '../../utils/formulas';
 import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
 import Skeleton from '../shared/Skeleton';
 import SectionLabel from '../shared/SectionLabel';
+import { formatWhole } from '../../utils/formatSet';
 
 // All-time bests for the selected exercise. This is the one part of Trends meant to be consulted
 // mid-workout ("what have I done for 5+ before?"), so it stays a plain readable table rather than
@@ -145,7 +146,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
       />
       <Row
         label="Best set volume"
-        value={`${Math.round(w(records.bestSetVolume.valueLb))} ${defaultUnit}`}
+        value={`${formatWhole(w(records.bestSetVolume.valueLb))} ${defaultUnit}`}
         date={records.bestSetVolume.date}
       />
       {sessionVolumeRow}
@@ -161,7 +162,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
       <RecordsSectionLabel>Lifetime</RecordsSectionLabel>
       <Row label="Total sets" value={records.totalSets} />
       <Row label="Total reps" value={records.totalReps} />
-      <Row label="Total volume" value={`${Math.round(w(records.totalVolumeLb))} ${defaultUnit}`} />
+      <Row label="Total volume" value={`${formatWhole(w(records.totalVolumeLb))} ${defaultUnit}`} />
     </div>
   );
 }

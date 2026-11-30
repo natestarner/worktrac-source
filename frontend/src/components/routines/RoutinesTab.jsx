@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -45,7 +45,10 @@ export default function RoutinesTab() {
   const { activePersonId, startRoutine } = useAppState();
   const { openExercise } = useExerciseScreen();
   const { people, account } = useAuth();
-  const { openConfirm } = useUI();
+  const { openConfirm, showToast } = useUI();
+  // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
+  // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
+  const newRoutineRef = useRef(null);
   const { exercises: catalog, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
   const { routines, loading, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
@@ -89,6 +92,9 @@ export default function RoutinesTab() {
     async (routine) => {
       await removeRoutine(activePersonId, routine.id);
       refetch();
+      // Said out loud, as Copy to... already is (1.5 test pass: delete and save were silent).
+      showToast('Routine deleted');
+      newRoutineRef.current?.focus();
     },
     {
       offlineMessage: 'Deleting a routine needs a connection.',
@@ -174,6 +180,7 @@ export default function RoutinesTab() {
           <OfflineDisabledWrap message="Creating a routine needs a connection.">
             <ReadOnlyWrap personId={activePersonId}>
               <Button
+                ref={newRoutineRef}
                 onClick={() => setModalRoutine(null)}
                 data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
                 style={actionButtonStyle}
@@ -359,6 +366,7 @@ export default function RoutinesTab() {
           onSaved={() => {
             setModalRoutine(undefined);
             refetch();
+            showToast('Routine saved');
           }}
         />
       )}

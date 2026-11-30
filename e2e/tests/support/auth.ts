@@ -70,8 +70,8 @@ export async function registerHousehold(
   const { apiUrl } = await configResponse.json();
   const code = await fetchPendingCode(request, apiUrl, email);
 
-  await page.getByPlaceholder('123456').fill(code);
-  await page.getByRole('button', { name: 'Confirm' }).click();
+  // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+  await page.getByLabel('Verification code', { exact: true }).fill(code);
   await expect(page).toHaveURL(/\/app\/log/);
 
   // Every fresh registration arms the first-run welcome modal, so it lands in front of every one

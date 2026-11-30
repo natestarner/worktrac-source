@@ -1200,7 +1200,7 @@ export default function ExerciseDetail({
       ? formatSetSpaced(effectiveBest)
       : Number(effectiveBest.weight) === 0
         ? `${effectiveBest.reps} ${effectiveBest.reps === 1 ? 'rep' : 'reps'}`
-        : `${effectiveBest.est1rm} ${effectiveBest.unit}  (${effectiveBest.weight}${effectiveBest.unit}×${effectiveBest.reps})`;
+        : `${effectiveBest.est1rm} ${effectiveBest.unit} (${formatSetSpaced(effectiveBest)})`;
   // No "Best" prefix -- the record-tinted card already reads as a best against the plain "Last
   // time" card beside it, and the word was pushing the date onto its own wrapped line on iPhone
   // portrait once a name like "Est. 1RM" and a date both had to fit ("Best · Est. 1RM · Sep 12").
@@ -1554,16 +1554,23 @@ export default function ExerciseDetail({
                   </>
                 )}
               </div>
-              <div className="summary-card" style={{ background: 'var(--color-record-bg)', border: '1px solid var(--color-record-border)', borderRadius: 'var(--radius-lg)' }}>
+              {/* Record-tinted only once there IS a record: "No PR yet" on the record colour read as
+                  a record (1.5 test pass). Until then it is the plain card "Last time" is. */}
+              <div
+                className="summary-card"
+                style={effectiveBest
+                  ? { background: 'var(--color-record-bg)', border: '1px solid var(--color-record-border)', borderRadius: 'var(--radius-lg)' }
+                  : { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
+              >
                 {/* The separator belongs to the date, for the same reason it does on the "Last
                     time" tile: a best merged from a set that predates this field (a query cache
                     written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
                     middot dangling off the end of the card. */}
-                <div style={{ ...cardLabelStyle, color: 'var(--color-record-text)' }}>
+                <div style={{ ...cardLabelStyle, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>
                   {bestCardLabel}
                   {bestDateLabel && ` · ${bestDateLabel}`}
                 </div>
-                <div className="summary-card-value" style={{ fontWeight: 700, color: 'var(--color-record-text)' }}>{bestText}</div>
+                <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
               </div>
             </div>
           )}
@@ -1837,7 +1844,9 @@ export default function ExerciseDetail({
                               onClick={() => openConfirm(
                                   'It will no longer count toward history, records or trends.',
                                   () => handleDeleteSet(set),
-                                  { title: 'Delete this set?' },
+                                  // Names WHICH set, as the row does (1.5 test pass: "Delete this
+                                  // set?" over a list of several said nothing about which).
+                                  { title: `Delete set ${setNumber} (${formatSetSpaced(set)})?` },
                                 )}
                               label="Delete"
                               icon={IconTrash}
@@ -1933,6 +1942,7 @@ export default function ExerciseDetail({
           exerciseId={exercise.id}
           exerciseName={exercise.name}
           sessionId={contextSessionId}
+          loadType={loadType}
           onClose={() => setEditingSet(null)}
           onSaved={() => {
             setEditingSet(null);

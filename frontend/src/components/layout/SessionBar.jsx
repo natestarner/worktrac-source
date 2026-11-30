@@ -87,7 +87,7 @@ export default function SessionBar() {
   if (endSheet && !endSheet.ended && !visible) setEndSheet(null);
 
   // The End tap itself. The sheet has already captured the card and queued the END_WORKOUT write.
-  function handleEnded({ hadSets }) {
+  function handleEnded({ hadSets, staysOpen }) {
     setEndSheet((sheet) => sheet && { ...sheet, ended: true });
     endRoutine();
     // Ending a workout returns this person to their Log page: from the exercise screen at once,
@@ -95,8 +95,12 @@ export default function SessionBar() {
     closeExercise();
     refetchLiveSession();
     // A workout with nothing in it (a mis-tap, every set deleted) has no card to show, so it gets
-    // the plain sentence -- congratulating it would be worse.
+    // the plain sentence -- congratulating it would be worse. One WITH sets showed its card before
+    // the tap, and when the sheet then closes the page simply reset (1.5 test pass), so it says where
+    // the workout went. When the sheet stays open as "Workout done", that is the confirmation and
+    // the sheet replaces the toast.
     if (!hadSets) showToast('Workout ended. Logging a set anytime starts a new one.');
+    else if (!staysOpen) showToast('Workout saved to History.');
   }
 
   // Everything that used to happen at the End tap and would land ON the sheet happens as it closes

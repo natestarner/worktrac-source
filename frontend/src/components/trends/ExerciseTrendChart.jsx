@@ -111,9 +111,13 @@ export default function ExerciseTrendChart({ points, metric, defaultUnit }) {
             // Est. 1RM and top weight are read as "am I moving up", where a zero baseline flattens
             // every real change into noise. Volume and rep counts are magnitudes, so they keep the
             // honest zero baseline the weekly bar charts use.
+            //
+            // 'auto', not 'dataMin'/'dataMax': those put a tick at the data's exact ends, so the top
+            // label read "29.9" a few pixels above "27" (1.5 test pass). 'auto' is Recharts' own
+            // rounded ("nice") domain around the data, still without a forced zero.
             domain={isWeight && metric !== 'sessionVolume' && metric !== 'bestSetVolume'
-              ? ['dataMin', 'dataMax']
-              : [0, 'dataMax']}
+              ? ['auto', 'auto']
+              : [0, 'auto']}
             allowDecimals={isWeight}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={false}

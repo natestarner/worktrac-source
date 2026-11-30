@@ -17,7 +17,7 @@ test.describe('Password reset', () => {
     const { apiUrl } = await configResponse.json();
     const code = await fetchPendingCode(request, apiUrl, email);
 
-    await page.getByPlaceholder('123456').fill(code);
+    await page.getByLabel('Reset code', { exact: true }).fill(code);
     await page.getByPlaceholder('At least 8 characters').fill('newpassword456');
     await page.getByRole('button', { name: 'Reset password' }).click();
 

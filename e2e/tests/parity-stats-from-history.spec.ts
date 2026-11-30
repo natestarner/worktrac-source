@@ -50,7 +50,7 @@ forEachConnectivityMode<void>('a record logged in any mode is on the PRs board a
     await expect(page).toHaveURL(/\/app\/prs/);
     const row = page.getByTestId('pr-row').first();
     await expect(row).toContainText('215.8 lb');
-    await expect(row).toContainText('185lb×5');
+    await expect(row).toContainText('185 lb × 5');
 
     await page.getByRole('link', { name: 'Trends' }).click();
     await expect(page).toHaveURL(/\/app\/trends/);

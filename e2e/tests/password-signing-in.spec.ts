@@ -138,8 +138,8 @@ test.describe('the "Creating your household" overlay on Confirm', () => {
     await confirm.install();
     const overlay = page.getByTestId('signing-in-overlay');
 
-    await page.getByPlaceholder('123456').fill(code);
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+    await page.getByLabel('Verification code', { exact: true }).fill(code);
     await expect(overlay).toContainText('Creating your household…');
     await expect.poll(() => confirm.held.length).toBe(1);
     await expect(page).toHaveURL(/\/confirm-email/);
@@ -156,13 +156,14 @@ test.describe('the "Creating your household" overlay on Confirm', () => {
     const wrong = code === '000000' ? '111111' : '000000';
     const overlay = page.getByTestId('signing-in-overlay');
 
-    await page.getByPlaceholder('123456').fill(wrong);
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+    await page.getByLabel('Verification code', { exact: true }).fill(wrong);
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(overlay).toBeHidden();
     await expect(page).toHaveURL(/\/confirm-email/);
 
-    await page.getByPlaceholder('123456').fill(code);
+    // Six digits over six is not REACHING six, so nothing submits by itself: Confirm, as ever.
+    await page.getByLabel('Verification code', { exact: true }).fill(code);
     await page.getByRole('button', { name: 'Confirm' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });

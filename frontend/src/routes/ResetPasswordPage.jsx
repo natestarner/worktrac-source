@@ -131,7 +131,7 @@ export default function ResetPasswordPage() {
           autoComplete="one-time-code"
           inputMode="numeric"
           // No maxLength: it would cut a paste before the digits are pulled out (utils/verificationCode.js).
-          placeholder="123456"
+          // No placeholder: "123456" read as a real code (1.5 test pass), and the label names the field.
           value={code}
           onChange={(e) => {
             setCode(codeFromInput(e.target.value));

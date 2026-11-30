@@ -94,7 +94,7 @@ test.describe('Trends analytics', () => {
     await expect(recordRow(page, 'Best est. 1RM')).toContainText('185 lb × 8');
     await expect(recordRow(page, 'Heaviest weight')).toContainText('225 lb × 1');
     // 185 x 8 = 1480 beats 135 x 10 = 1350 and 225 x 1 = 225.
-    await expect(recordRow(page, 'Best set volume')).toContainText('1480 lb');
+    await expect(recordRow(page, 'Best set volume')).toContainText('1,480 lb');
     await expect(recordRow(page, 'Total sets')).toContainText('3');
     await expect(recordRow(page, 'Total reps')).toContainText('19');
 

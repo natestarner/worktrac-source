@@ -490,6 +490,23 @@ describe('SessionBar end workout', () => {
   // A workout with nothing in it is real -- a mis-tap on "Log set" that was then deleted, or a
   // session someone else's set started on a shared device. Reporting "0 exercises · 0 sets" would
   // be worse than the plain sentence, so the recap suppresses itself and the caller falls back.
+  // A workout WITH sets whose sheet closes at the End (nothing to ask) said nothing: its card had
+  // shown before the tap, then the page simply reset (1.5 test pass). The toast says where it went.
+  // (Where the sheet stays open as "Workout done", that IS the confirmation -- see above.)
+  it('says the workout was saved when the sheet closes at the End', async () => {
+    const showToast = vi.fn();
+    useUI.mockReturnValue(baseUI({ showToast }));
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Sam' }, { id: 8, name: 'Alex' }], account: { id: 1 } });
+    useSessionRecap.mockReturnValue({ exerciseCount: 3, setCount: 12, startedAt: liveSession.startedAt });
+    render(<SessionBar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Workout saved to History.'));
+  });
+
   it('falls back to the plain sentence when there is nothing to report', async () => {
     const showToast = vi.fn();
     useUI.mockReturnValue(baseUI({ showToast }));

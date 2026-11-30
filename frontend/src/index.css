@@ -493,6 +493,20 @@ body {
   padding-top: var(--safe-top);
 }
 
+/* The page keeps its scroll bar's space whether or not it scrolls, so content no longer jumps
+   ~7px sideways when a short list, a search or a dialog makes the bar come and go (desktop, where
+   scroll bars take space; iOS's overlay bars take none). lib/bodyScrollLock.js relies on it. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* A link with no style of its own is the app's text accent, not the browser's default blue (the
+   handbook's body links, "Open on YouTube"). :where() keeps this at zero specificity, so every
+   styled link -- a class, an inline colour -- still wins. */
+:where(a) {
+  color: var(--color-accent-text);
+}
+
 /* An opaque strip behind the status bar, so content scrolling up under it stays unreadable
    instead of colliding with the clock. Zero height on the web (see --safe-top). */
 body::before {
