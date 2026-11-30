@@ -1,6 +1,7 @@
 import { convertWeight } from '../../utils/formulas';
 import SectionLabel from '../shared/SectionLabel';
 import Card from '../shared/Card';
+import { formatWhole } from '../../utils/formatSet';
 
 function streakText(weeks) {
   if (weeks === 0) return 'No streak yet';
@@ -37,7 +38,7 @@ export default function SummaryCards({ overview, defaultUnit }) {
   if (thisMonth === 0 && !hasComparison) {
     volumeText = 'No sets logged in the last 30 days';
   } else if (!hasComparison) {
-    volumeText = `${Math.round(thisMonth)} ${defaultUnit}`;
+    volumeText = `${formatWhole(thisMonth)} ${defaultUnit}`;
     volumeNote = 'Nothing the 30 days before to compare';
     volumePlaceholder = false;
   } else {

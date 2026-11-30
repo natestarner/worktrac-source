@@ -10,6 +10,7 @@ import DurationWheel from './DurationWheel';
 import Modal from './Modal';
 import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
+import { weightLabel } from '../../utils/exerciseLoad';
 
 // exerciseId/sessionId are always taken from the caller's own context (ExerciseDetail already
 // knows both) rather than read off `set` -- a synced set carries them too, but an offline-logged,
@@ -17,7 +18,9 @@ import Button from './Button';
 // `onSaved` fires after the durable EDIT_SET is queued. The caller does the bookkeeping an edit
 // implies -- notably re-arming the volume-celebration latch, since an edit can lower a record --
 // because this modal is a leaf with no context of its own and should stay that way.
-export default function EditSetModal({ set, personId, exerciseId, exerciseName, sessionId, onClose, onSaved }) {
+// `loadType` is the exercise's (its catalog row), so the weight field is named as on the Log screen:
+// "Added (lb)" for a bodyweight exercise, "Weight (lb)" otherwise (1.5 test pass: it always said Weight).
+export default function EditSetModal({ set, personId, exerciseId, exerciseName, sessionId, loadType, onClose, onSaved }) {
   // Via context (not the app singleton) so this finds/patches whichever client actually dispatched
   // the pending logSet mutation being edited -- the same client ExerciseDetail's useMutation used.
   const queryClient = useQueryClient();
@@ -70,9 +73,12 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
   }
 
   return (
-    <Modal width={320} onClose={onClose} title="Edit set">
+    // initialFocus="dialog": landing on the first control put the focus on Weight's "-" (1.5 test
+    // pass), and a text field there would raise the phone keyboard over the numbers being checked.
+    // Same landing spot as Customize; Tab reaches every control from it.
+    <Modal width={320} onClose={onClose} title="Edit set" initialFocus="dialog">
       <WeightRepsStepper
-        label={`Weight (${set.unit || 'lb'})`}
+        label={weightLabel(loadType, set.unit || 'lb')}
         value={weight}
         size="sm"
         onDec={() => setWeight(Math.max(0, Math.round((weight - step) * 2) / 2))}

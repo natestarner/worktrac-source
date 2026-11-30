@@ -10,12 +10,19 @@
 // scrollbar, and on a platform with classic (space-taking) scrollbars that widens the viewport by
 // ~15px -- everything behind the scrim would jump sideways as the overlay opens and jumps back as
 // it closes. Replacing the scrollbar's width with padding keeps the layout still.
+//
+// index.css now gives the root `scrollbar-gutter: stable`, which keeps that space reserved while
+// the overflow is hidden, so the browser already holds the layout still and padding on top of it
+// would push the page LEFT by a scrollbar's width. The padding is only for a browser without
+// scrollbar-gutter (older Safari, whose bars are usually overlays anyway).
+const GUTTER_IS_STABLE = typeof CSS !== 'undefined' && CSS.supports?.('scrollbar-gutter', 'stable');
+
 export function lockBodyScroll() {
   const previousOverflow = document.body.style.overflow;
   const previousPaddingRight = document.body.style.paddingRight;
   const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
   document.body.style.overflow = 'hidden';
-  if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
+  if (scrollbarWidth > 0 && !GUTTER_IS_STABLE) document.body.style.paddingRight = `${scrollbarWidth}px`;
 
   return function unlockBodyScroll() {
     document.body.style.overflow = previousOverflow;

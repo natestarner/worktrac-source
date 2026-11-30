@@ -460,7 +460,7 @@ describe('ExerciseDetail PR celebration payload', () => {
 
     // Wait for the prior best to actually land: `ready` lets "Log set" render while the summary
     // query is still in flight, so clicking immediately races it and the set reads as first-ever.
-    await screen.findByText(/100lb×5/);
+    await screen.findByText(/\(100 lb × 5\)/);
     fireEvent.click(await screen.findByText('Log set'));
 
     await waitFor(() => expect(showCelebration).toHaveBeenCalled());
@@ -483,7 +483,7 @@ describe('ExerciseDetail PR celebration payload', () => {
 
     // Same race as above: without this the summary has not landed, the set looks first-ever, and
     // the assertion below passes or fails on timing rather than on the rule it is testing.
-    await screen.findByText(/500lb×5/);
+    await screen.findByText(/\(500 lb × 5\)/);
     fireEvent.click(await screen.findByText('Log set'));
 
     // The set still logs -- that is the part that matters.
@@ -1146,7 +1146,7 @@ describe('ExerciseDetail Last time card: switching to the best-volume session', 
 
     fireEvent.click(screen.getByRole('button', { name: 'Show best volume' }));
 
-    expect(shownCaption(/· 2775 lb$/)).toHaveLength(1); // 185 × 8 + 185 × 7
+    expect(shownCaption(/· 2,775 lb$/)).toHaveLength(1); // 185 × 8 + 185 × 7
     expect(shownCaption(/· 675 lb$/)).toHaveLength(0);
   });
 
@@ -2258,7 +2258,7 @@ describe('ExerciseDetail summary fallback to warmed history (offline + lie-fi)',
       );
 
       expect(await screen.findByText('135lb×8')).toBeInTheDocument();
-      expect(screen.getByText(/171 lb\s*\(135lb×8\)/)).toBeInTheDocument();
+      expect(screen.getByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
       expect(getExerciseSummary).not.toHaveBeenCalled();
     } finally {
       onlineManager.setOnline(true);
@@ -2274,7 +2274,7 @@ describe('ExerciseDetail summary fallback to warmed history (offline + lie-fi)',
     renderExerciseDetail();
 
     expect(await screen.findByText('135lb×8')).toBeInTheDocument();
-    expect(screen.getByText(/171 lb\s*\(135lb×8\)/)).toBeInTheDocument();
+    expect(screen.getByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
     await waitFor(() => expect(getExerciseSummary).toHaveBeenCalled());
   });
 
@@ -2375,7 +2375,7 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
       );
 
       // Baseline: the warmed-history best, before anything is logged this session.
-      expect(await screen.findByText(/171 lb\s*\(135lb×8\)/)).toBeInTheDocument();
+      expect(await screen.findByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Log set'));
       expect(await screen.findByText('185 lb × 8')).toBeInTheDocument();
@@ -2383,7 +2383,7 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
       // The offline set beats the warmed best, so it is the PR -- and the Best card must move
       // with it, even though `history` cannot know about it until the outbox drains.
       expect(within(rowFor('185 lb × 8')).getByTitle(/^Personal record/)).toBeInTheDocument();
-      expect(screen.getByText(/234.3 lb\s*\(185lb×8\)/)).toBeInTheDocument();
+      expect(screen.getByText(/234.3 lb\s*\(185 lb × 8\)/)).toBeInTheDocument();
 
       // ⚠️ It NAMES which records fell, exactly as History does -- this row took both, because
       // 185 beats the 135 top weight as well as the 171 est. 1RM. The old green "PR" token said
@@ -2419,12 +2419,12 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
 
     renderWithQuery(<Harness />);
 
-    expect(await screen.findByText(/171 lb\s*\(135lb×8\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Log set'));
     expect(await screen.findByText('185 lb × 8')).toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByText(/234.3 lb\s*\(185lb×8\)/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/234.3 lb\s*\(185 lb × 8\)/)).toBeInTheDocument());
     expect(within(rowFor('185 lb × 8')).getByTitle(/^Personal record/)).toBeInTheDocument();
   });
 
@@ -2453,12 +2453,12 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
         </QueryClientProvider>,
       );
 
-      expect(await screen.findByText(/285 lb\s*\(225lb×8\)/)).toBeInTheDocument();
+      expect(await screen.findByText(/285 lb\s*\(225 lb × 8\)/)).toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Log set')); // 185x8 -> 234.3, below the 285 best
       expect(await screen.findByText('185 lb × 8')).toBeInTheDocument();
 
-      expect(screen.getByText(/285 lb\s*\(225lb×8\)/)).toBeInTheDocument();
+      expect(screen.getByText(/285 lb\s*\(225 lb × 8\)/)).toBeInTheDocument();
       expect(screen.queryByTitle(/^Personal record/)).not.toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);

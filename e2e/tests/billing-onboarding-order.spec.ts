@@ -32,8 +32,8 @@ test.describe('registration arriving from a marketing plan CTA', () => {
       const configResponse = await request.get('/config.json');
       const { apiUrl } = await configResponse.json();
       const code = await fetchPendingCode(request, apiUrl, email);
-      await page.getByPlaceholder('123456').fill(code);
-      await page.getByRole('button', { name: 'Confirm' }).click();
+      // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+      await page.getByLabel('Verification code', { exact: true }).fill(code);
 
       // Landed on billing rather than Log, because they came here intending to pay.
       await expect(page).toHaveURL(/\/app\/billing/);
@@ -73,8 +73,8 @@ test.describe('registration arriving from a marketing plan CTA', () => {
     const configResponse = await request.get('/config.json');
     const { apiUrl } = await configResponse.json();
     const code = await fetchPendingCode(request, apiUrl, email);
-    await page.getByPlaceholder('123456').fill(code);
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+    await page.getByLabel('Verification code', { exact: true }).fill(code);
 
     // Billing rather than Log -- this is precisely what ?plan=pro used to fail to do.
     await expect(page).toHaveURL(/\/app\/billing/);
@@ -107,8 +107,8 @@ test.describe('registration arriving from a marketing plan CTA', () => {
     const configResponse = await request.get('/config.json');
     const { apiUrl } = await configResponse.json();
     const code = await fetchPendingCode(request, apiUrl, email);
-    await page.getByPlaceholder('123456').fill(code);
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+    await page.getByLabel('Verification code', { exact: true }).fill(code);
 
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeVisible();

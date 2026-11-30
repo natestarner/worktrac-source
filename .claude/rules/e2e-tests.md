@@ -419,7 +419,7 @@ Phases, in order — `setup` runs **online**, everything after runs **in the mod
   outbox. Locally that never shows (~5ms round trips). The trap is that the obvious guard passes
   anyway: the Log screen's **Best card** folds in still-saving sets (`effectiveBest` over
   `pendingBeforeSession`, which includes a create from an already-ended workout), so
-  `getByText(/\(135lb×5\)/)` is satisfied by the in-flight write itself and proves nothing. The
+  `getByText(/\(135 lb × 5\)/)` is satisfied by the in-flight write itself and proves nothing. The
   **Last time** card is only ever filled by a server summary. `waitForOutboxDrain` after the
   writes, then a Last-time guard — this cost `parity-pr-celebration`'s bodyweight spec 14 of 68
   lower runs. To reproduce lower's timing locally, `delayNetwork(page, API_ONLY, 750)` in setup

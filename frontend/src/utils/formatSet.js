@@ -18,6 +18,13 @@ import { formatRestTime } from './datetime';
 //   0:45         a bodyweight hold
 //   25lb×0:45    a loaded hold
 
+// A whole number as text, grouped the reader's way ("1,080" in en-US) -- volumes and other totals.
+// Built once: an Intl formatter per call was ~2.2s of History's 7s reload (frontend-core.md).
+const WHOLE = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+export function formatWhole(n) {
+  return WHOLE.format(Math.round(Number(n) || 0));
+}
+
 function isHold(set) {
   return set != null && set.durationSeconds != null;
 }

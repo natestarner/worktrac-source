@@ -42,8 +42,8 @@ test.describe('a mistyped email at sign-up', () => {
     await expect(page.getByText(right)).toBeVisible();
 
     const code = await fetchPendingCode(request, await apiUrl(page), right);
-    await page.getByPlaceholder('123456').fill(code);
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
+    await page.getByLabel('Verification code', { exact: true }).fill(code);
     await expect(page).toHaveURL(/\/app\/log/);
   });
 });

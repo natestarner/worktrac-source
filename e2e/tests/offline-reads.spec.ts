@@ -292,7 +292,7 @@ test.describe('Offline mode — Exercise Detail summary derived from warmed hist
     // cache entry) -- opening it again now (no live session) queries a genuinely new cache key.
     await pickExercise(page, 'Barbell Bench Press');
 
-    // exact: true -- "45lb×8" is also a substring of the Best card's "57 lb  (45lb×8)".
+    // exact: true -- a pill's "45lb×8" sits beside the Best card's "57 lb (45 lb × 8)".
     await expect(page.getByText('45lb×8', { exact: true })).toBeVisible(); // "Last time"
     await expect(page.getByText(/57 lb/)).toBeVisible(); // "Est. 1RM"
     await goOnline(page);
@@ -309,7 +309,7 @@ test.describe('Offline mode — Exercise Detail summary derived from warmed hist
 
     // The real query client retries twice with backoff (~3s) before settling into isError --
     // give this room past the default 5s timeout rather than racing that backoff window.
-    // exact: true -- "45lb×8" is also a substring of the Best card's "57 lb  (45lb×8)".
+    // exact: true -- a pill's "45lb×8" sits beside the Best card's "57 lb (45 lb × 8)".
     await expect(page.getByText('45lb×8', { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/57 lb/)).toBeVisible();
   });

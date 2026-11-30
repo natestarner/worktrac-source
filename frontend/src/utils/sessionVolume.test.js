@@ -121,8 +121,8 @@ describe('priorSessionVolume', () => {
 
 describe('formatVolume', () => {
   it('reads in the kind’s own unit', () => {
-    expect(formatVolume(2400.4, 'load', 'lb')).toBe('2400 lb');
-    expect(formatVolume(2204.62, 'load', 'kg')).toBe('1000 kg');
+    expect(formatVolume(2400.4, 'load', 'lb')).toBe('2,400 lb');
+    expect(formatVolume(2204.62, 'load', 'kg')).toBe('1,000 kg');
     expect(formatVolume(24, 'reps', 'lb')).toBe('24 reps');
     expect(formatVolume(1, 'reps', 'lb')).toBe('1 rep');
     expect(formatVolume(125, 'seconds', 'kg')).toBe('2:05');

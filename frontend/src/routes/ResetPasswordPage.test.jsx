@@ -43,7 +43,7 @@ describe('ResetPasswordPage', () => {
   it('shows inline errors and does not call the API for a short code or short password', async () => {
     renderWithEmail();
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123' } });
+    fireEvent.change(screen.getByLabelText('Reset code'), { target: { value: '123' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
 
@@ -55,7 +55,7 @@ describe('ResetPasswordPage', () => {
   it('resets with a valid code and password, then navigates to /login with a success message', async () => {
     renderWithEmail('alex@example.com');
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Reset code'), { target: { value: '123456' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'newpassword456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
 
@@ -71,7 +71,7 @@ describe('ResetPasswordPage', () => {
     resetPassword.mockRejectedValue(new Error('This code has expired -- request a new one'));
     renderWithEmail();
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Reset code'), { target: { value: '123456' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'newpassword456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
 

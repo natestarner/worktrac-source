@@ -704,23 +704,12 @@ export default function LogTab() {
                   exercise open), so it was incidental rather than a decision -- and it meant backing
                   out to the picker mid-routine hid the only way to advance. The label stays honest on
                   both screens: from the picker, "Next exercise" advances a step and opens it. */}
-              <button
-                onClick={handleNextExercise}
-                style={{
-                  width: '100%',
-                  marginTop: 12,
-                  padding: 14,
-                  background: 'var(--color-dark)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 12,
-                  fontSize: 15,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
+              {/* The design system's `dark` variant, which it keeps for routine progress: the same
+                  look this hand-built copy had, plus the primitive's focus, press and disabled
+                  states. */}
+              <Button onClick={handleNextExercise} variant="dark" fullWidth style={{ marginTop: 'var(--space-3)' }}>
                 {progress.nextIndex == null ? 'Finish routine' : 'Next exercise'}
-              </button>
+              </Button>
             </Card>
           )}
 

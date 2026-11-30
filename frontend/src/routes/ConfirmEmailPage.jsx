@@ -7,7 +7,7 @@ import Spinner from '../components/shared/Spinner';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
-import { codeFromInput } from '../utils/verificationCode';
+import { CODE_LENGTH, codeFromInput } from '../utils/verificationCode';
 import PasteCodeButton from '../components/auth/PasteCodeButton';
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -55,6 +55,18 @@ export default function ConfirmEmailPage() {
   const [cooldown, setCooldown] = useState(0);
   const [justSent, setJustSent] = useState(false);
   const codeInputRef = useRef(null);
+  const formRef = useRef(null);
+  // The sixth digit submits, however it arrived: typed, iOS's one-time-code suggestion, or Paste
+  // code (1.5 test pass: nothing happened until Confirm was tapped). Only on REACHING six -- an edit
+  // inside a full code does not re-submit -- and never while a confirm is already running.
+  // requestSubmit() is the form's own submit, so handleSubmit and its validation run as for a tap.
+  const previousCodeLength = useRef(code.length);
+  useEffect(() => {
+    const was = previousCodeLength.current;
+    previousCodeLength.current = code.length;
+    if (code.length === CODE_LENGTH && was < CODE_LENGTH && !submitting) formRef.current?.requestSubmit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reaching six digits is the trigger
+  }, [code]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -162,6 +174,7 @@ export default function ConfirmEmailPage() {
         />
       )}
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
         style={{
           background: 'var(--color-surface)',
@@ -193,7 +206,7 @@ export default function ConfirmEmailPage() {
           autoComplete="one-time-code"
           inputMode="numeric"
           // No maxLength: it would cut a paste before the digits are pulled out (utils/verificationCode.js).
-          placeholder="123456"
+          // No placeholder: "123456" read as a real code (1.5 test pass), and the label names the field.
           value={code}
           onChange={(e) => {
             setCode(codeFromInput(e.target.value));

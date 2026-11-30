@@ -199,7 +199,8 @@ export default function EndWorkoutSheet({ personId, sessionId, onCancel, onEnded
     // rating ask itself waits until the sheet closes (SessionBar). On the schedule in
     // lib/reviewPrompt.js (3rd workout, then every 5th); a no-op on the web.
     const reviewDue = noteWorkoutEnded({ setCount });
-    onEnded({ hadSets: !!captured.tiles });
+    // staysOpen: the "Workout done" state is the confirmation then, so SessionBar adds no toast.
+    onEnded({ hadSets: !!captured.tiles, staysOpen: !!(captured.tiles && askForPerson) });
     if (captured.tiles && askForPerson) {
       setDone({ ...captured, reviewDue });
     } else {

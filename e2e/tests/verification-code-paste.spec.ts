@@ -19,12 +19,12 @@ test.describe('pasting the emailed code', () => {
     const { apiUrl } = await (await request.get('/config.json')).json();
     const code = await fetchPendingCode(request, apiUrl, email);
 
-    const field = page.getByPlaceholder('123456');
+    const field = page.getByLabel('Verification code', { exact: true });
     await field.focus();
     await page.keyboard.insertText(`${code.slice(0, 3)} ${code.slice(3)}`);
     await expect(field).toHaveValue(code);
 
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    // The pasted code is six digits, so it submits by itself (ConfirmEmailPage).
     await expect(page).toHaveURL(/\/app\/log/);
   });
 
@@ -32,7 +32,7 @@ test.describe('pasting the emailed code', () => {
     await page.goto('/forgot-password');
     await page.getByPlaceholder('you@example.com').fill(`huddle+e2e-nobody-${Date.now()}@starner.co`);
     await page.getByRole('button', { name: 'Send reset code' }).click();
-    const field = page.getByPlaceholder('123456');
+    const field = page.getByLabel('Reset code', { exact: true });
     await field.focus();
     await page.keyboard.insertText('Your code is 482 913');
     await expect(field).toHaveValue('482913');
@@ -50,7 +50,7 @@ test.describe('pasting the emailed code', () => {
     await page.evaluate(() => navigator.clipboard.writeText('Your code is 482 913'));
 
     await page.getByRole('button', { name: 'Paste code' }).click();
-    await expect(page.getByPlaceholder('123456')).toHaveValue('482913');
+    await expect(page.getByLabel('Reset code', { exact: true })).toHaveValue('482913');
   });
 
   // TestFlight 1.4 build 34: "something happens in the background whenever I click into the box".
@@ -63,7 +63,7 @@ test.describe('pasting the emailed code', () => {
     await page.goto('/forgot-password');
     await page.getByPlaceholder('you@example.com').fill(`huddle+e2e-nobody-${Date.now()}@starner.co`);
     await page.getByRole('button', { name: 'Send reset code' }).click();
-    const field = page.getByPlaceholder('123456');
+    const field = page.getByLabel('Reset code', { exact: true });
     await expect(field).toBeVisible();
 
     const before = await field.boundingBox();

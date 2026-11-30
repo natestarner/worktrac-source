@@ -65,7 +65,7 @@ describe('PRsTab', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('215.8 lb')).toBeInTheDocument());
-    expect(screen.getByText('185lb×5')).toBeInTheDocument();
+    expect(screen.getByText('185 lb × 5')).toBeInTheDocument();
   });
 
   it('shows reps instead of the weight/1RM calc for a bodyweight PR', async () => {
@@ -363,7 +363,7 @@ describe('PRsTab record picker', () => {
     mockState('sessionVolume');
     renderPRsTab();
 
-    await waitFor(() => expect(screen.getByText('4625 lb')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('4,625 lb')).toBeInTheDocument());
     expect(screen.getByText('One session')).toBeInTheDocument();
   });
 
@@ -373,7 +373,7 @@ describe('PRsTab record picker', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('925 lb')).toBeInTheDocument());
-    expect(screen.getByText('185lb×5')).toBeInTheDocument();
+    expect(screen.getByText('185 lb × 5')).toBeInTheDocument();
     expect(screen.queryByText('One session')).not.toBeInTheDocument();
   });
 

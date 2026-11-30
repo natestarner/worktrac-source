@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SectionLabel from '../shared/SectionLabel';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -62,6 +62,12 @@ export default function RoutineFormModal({ personId, routine, personExercises, c
   // context dependency would make every one of those tests need a provider to exercise reordering.
   const targetUnit = defaultUnit || 'lb';
   const nextRowKey = useRef(0);
+  // After a row is removed, its Remove button is gone and the focus would fall to <body> (1.5 test
+  // pass). The list convention: focus the row that took its place (or the one before, if it was the
+  // last), and the dialog itself once the list is empty -- never a text field, which would raise the
+  // phone keyboard.
+  const listRef = useRef(null);
+  const focusAfterRemove = useRef(null);
   const [rows, setRows] = useState(() =>
     // ⚠️ The prescribed target rides along on the row, unread by this modal and sent straight back
     // on save. The routine request is the WHOLE truth about the routine, so a builder that dropped
@@ -139,8 +145,20 @@ export default function RoutineFormModal({ personId, routine, personExercises, c
   }
   // By row key, not exercise id -- filtering on the id would drop every copy at once.
   function removeExercise(key) {
+    focusAfterRemove.current = {
+      index: rows.findIndex((row) => row.key === key),
+      dialog: document.activeElement?.closest('[role="dialog"]') ?? null,
+    };
     setRows((list) => list.filter((row) => row.key !== key));
   }
+  useEffect(() => {
+    const pending = focusAfterRemove.current;
+    if (!pending) return;
+    focusAfterRemove.current = null;
+    const removes = listRef.current?.querySelectorAll('[data-row-remove]') ?? [];
+    const next = removes[Math.min(pending.index, removes.length - 1)];
+    (next ?? pending.dialog)?.focus({ preventScroll: true });
+  }, [rows]);
   // The keyboard path: one step at a time, same semantics as the old dedicated up/down buttons.
   function moveExercise(index, dir) {
     setRows((list) => {
@@ -286,7 +304,7 @@ export default function RoutineFormModal({ personId, routine, personExercises, c
             onDragCancel={() => setActiveId(null)}
           >
             <SortableContext items={rows.map((row) => row.key)} strategy={verticalListSortingStrategy}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
+              <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
                 {rows.map((row, idx) => (
                   <SortableRoutineRow
                     key={row.key}
@@ -484,7 +502,7 @@ function SortableRoutineRow({ row, index, total, exerciseName, targetUnit, showT
           </div>
         )}
       </div>
-      <IconButton icon={IconClose} label={`Remove: ${position}`} tone="danger" onClick={() => onRemove(row.key)} />
+      <IconButton icon={IconClose} label={`Remove: ${position}`} tone="danger" onClick={() => onRemove(row.key)} data-row-remove="" />
     </div>
   );
 }

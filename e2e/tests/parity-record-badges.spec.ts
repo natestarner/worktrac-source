@@ -66,7 +66,7 @@ forEachConnectivityMode<{ personName: string }>('records are badged on the sets 
     // baseline -- see parity-pr-celebration.spec.ts's note on why this is load-bearing.
     await backToPicker(page);
     await pickExercise(page, 'Barbell Bench Press');
-    await expect(page.getByText(/\(135lb×5\)/)).toBeVisible();
+    await expect(page.getByText(/\(135 lb × 5\)/)).toBeVisible();
     await backToPicker(page);
     return { personName };
   },
@@ -140,7 +140,7 @@ forEachConnectivityMode<{ personName: string }>('the session-exercises list badg
     const back = page.getByRole('button', { name: '← Log' });
     if (await back.isVisible()) await back.click();
     await pickExercise(page, 'Barbell Bench Press');
-    await expect(page.getByText(/\(100lb×10\)/)).toBeVisible();
+    await expect(page.getByText(/\(100 lb × 10\)/)).toBeVisible();
     await backToPicker(page);
     return { personName };
   },

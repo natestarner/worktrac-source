@@ -51,17 +51,36 @@ describe('ConfirmEmailPage', () => {
   it('shows an inline error and does not call the API for a short code', async () => {
     renderWithEmail();
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123' } });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText('Enter the 6-digit code.')).toBeInTheDocument();
     expect(confirmEmail).not.toHaveBeenCalled();
   });
 
+  // The sixth digit submits by itself, once, however the code arrived (typed, iOS's suggestion,
+  // Paste code); five do not. 1.5 test pass: nothing happened until Confirm was tapped.
+  it('submits on the sixth digit, once, with no tap on Confirm', async () => {
+    renderWithEmail('alex@example.com');
+    const field = screen.getByLabelText('Verification code');
+
+    fireEvent.change(field, { target: { value: '12345' } });
+    expect(confirmEmail).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: '123456' } });
+    await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({ email: 'alex@example.com', code: '123456' }));
+    expect(confirmEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no placeholder that reads like a real code', () => {
+    renderWithEmail();
+    expect(screen.getByLabelText('Verification code')).not.toHaveAttribute('placeholder');
+  });
+
   it('confirms a valid code and navigates to /app/log', async () => {
     renderWithEmail('alex@example.com');
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({ email: 'alex@example.com', code: '123456' }));
@@ -77,7 +96,7 @@ describe('ConfirmEmailPage', () => {
   it('lands a Go Plus registration on billing, with the welcome modal deferred', async () => {
     renderWithEmail('alex@example.com', { wantsPlan: 'PLUS' });
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/billing?intent=plus'));
@@ -92,7 +111,7 @@ describe('ConfirmEmailPage', () => {
   it('lands a Pro registration on billing too, with the welcome modal deferred', async () => {
     renderWithEmail('sam@example.com', { wantsPlan: 'PRO' });
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/billing?intent=pro'));
@@ -107,7 +126,7 @@ describe('ConfirmEmailPage', () => {
     mockNavigate.mockImplementation(() => order.push('navigate'));
     renderWithEmail('alex@example.com', { wantsPlan: 'PLUS' });
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(order).toEqual(['defer', 'navigate']));
@@ -117,7 +136,7 @@ describe('ConfirmEmailPage', () => {
     confirmEmail.mockRejectedValue(new Error('This code has expired -- request a new one'));
     renderWithEmail();
 
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText('This code has expired -- request a new one')).toBeInTheDocument();
@@ -137,7 +156,7 @@ describe('ConfirmEmailPage', () => {
   it('clears a partially-typed code on resend, since the old code stops working', async () => {
     renderWithEmail('alex@example.com');
 
-    const codeInput = screen.getByPlaceholderText('123456');
+    const codeInput = screen.getByLabelText('Verification code');
     fireEvent.change(codeInput, { target: { value: '123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
 
@@ -171,7 +190,7 @@ describe('ConfirmEmailPage', () => {
     }
 
     function submitCode() {
-      fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
+      fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     }
 

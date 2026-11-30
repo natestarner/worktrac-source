@@ -2,6 +2,7 @@ import { EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
 import { comparableValue, displayWeight, weightLb } from '../../utils/formulas';
 import { formatRestTime } from '../../utils/datetime';
 import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
+import { formatWhole } from '../../utils/formatSet';
 
 // The PRs board's record picker: the five ways one exercise's all-time best can be measured.
 //
@@ -191,7 +192,7 @@ export function formatPrMeasure(entry, measure, row, defaultUnit) {
     }
     return {
       value: `${w(entry.value)} ${defaultUnit}`,
-      caption: `${w(entry.weightLb)}${defaultUnit}×${entry.reps}`,
+      caption: `${w(entry.weightLb)} ${defaultUnit} × ${entry.reps}`,
     };
   }
 
@@ -219,8 +220,8 @@ export function formatPrMeasure(entry, measure, row, defaultUnit) {
 
   if (key === 'bestSetVolume') {
     return {
-      value: `${Math.round(w(entry.value))} ${defaultUnit}`,
-      caption: `${w(entry.weightLb)}${defaultUnit}×${entry.reps}`,
+      value: `${formatWhole(w(entry.value))} ${defaultUnit}`,
+      caption: `${w(entry.weightLb)} ${defaultUnit} × ${entry.reps}`,
     };
   }
 
