@@ -203,6 +203,10 @@ no undo.
   set?") and the **message states only the consequence**, so the two never repeat each other.
   Every caller passes one; the untitled fallback in `ConfirmDialog` is a safety net, not a style.
 - **Escape stays.** `Modal` installs a focus trap, so it is the only keyboard exit.
+- **The page behind is locked by CSS, not by the dialog** (`body:has([data-scroll-lock])` in
+  `index.css`; the scrim carries the marker). A JavaScript lock that saved and restored the body's
+  overflow froze the page whenever two stacked dialogs closed in the other order (deleting a
+  person: TestFlight, 2026-11-30). Never write `overflow` onto the body from a dialog again.
 - **Every modal must be closable** — an `onClose` or a footer button. Nothing enforces this
   mechanically.
 - The header is `position: sticky` (with a `z-index`) because the panel is

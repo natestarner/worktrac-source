@@ -3,7 +3,6 @@ paths:
   - "frontend/src/components/onboarding/**"
   - "frontend/src/lib/onboardingPending.js"
   - "frontend/src/lib/focusTrap.js"
-  - "frontend/src/lib/bodyScrollLock.js"
   - "frontend/src/components/shared/Modal.jsx"
 ---
 
@@ -24,9 +23,13 @@ reasoning — read those before changing the mechanism, not just this list.
   components (`TabsNav`, `PersonPillBar`, `ExercisePicker` x2, `ExerciseDetail` x3, `RoutinesTab`,
   `UserMenu`) silently degrades that step to the missing-anchor centred fallback — not a crash, so
   it won't page anyone.
-- **`Modal.jsx` and `ProductTour.jsx` share `lib/focusTrap.js` / `lib/bodyScrollLock.js`.** Do not
-  fork a second copy of either for a future overlay. If a third overlay needs the identical
-  Tab-trap or scroll-lock, it reuses these two modules too.
+- **`Modal.jsx` and `ProductTour.jsx` share `lib/focusTrap.js` and one scroll lock.** The lock
+  is a CSS rule, `body:has([data-scroll-lock])` in `index.css`: each overlay marks its outermost
+  element `data-scroll-lock`, and the page stays still exactly as long as one is in the page.
+  A third overlay that needs either reuses them. Don't bring back a JavaScript lock that saves the
+  body's overflow and restores it on close: two stacked dialogs closing in the other order (a
+  person's sheet, then "Remove Sam?" on top) restored "locked" and froze the page until the app was
+  killed (TestFlight, 2026-11-30). `dialog-scroll-lock.spec.ts` pins it.
 - **Runtime state (`tour: { stepIndex } | null`) lives in `UIContext`, never `AppStateContext`.**
   Onboarding belongs to the account, not to whichever person is active — `AppStateContext.byPerson`
   would fork it on a person switch and (via `PERSON_DEFAULTS`) turn it into a persisted-schema

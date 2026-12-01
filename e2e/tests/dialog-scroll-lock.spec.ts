@@ -1,0 +1,79 @@
+import { test, expect, type Page } from '@playwright/test';
+import { registerHousehold } from './support/auth';
+import { addPerson } from './support/people';
+import { openPersonSheet } from './support/peopleList';
+
+// While a dialog is open the page behind it must not scroll, and once every dialog has closed it
+// must scroll again -- whatever order they closed in. Deleting a person closes two at once: the
+// person's sheet, and "Remove Sam?" on top of it. The sheet went first, the confirm restored the
+// "locked" it had seen when it opened, and the page stayed frozen until the app was killed
+// (TestFlight, 2026-11-30). The lock is now one CSS rule keyed on a dialog being in the page
+// (index.css, `body:has([data-scroll-lock])`), so nothing remembers anything to restore.
+
+// Phone-sized and short, so Profile and the person's sheet both have more than a screen to scroll.
+test.use({ viewport: { width: 390, height: 560 } });
+
+async function openProfile(page: Page) {
+  await page.locator('.header-bar').getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Profile' }).click();
+}
+
+// A real wheel over the page, not window.scrollTo: the lock stops a PERSON scrolling, and a script
+// can scroll a locked page just fine, so only an input event tells the two apart.
+async function wheelScrollsPage(page: Page): Promise<boolean> {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.mouse.move(195, 300);
+  await page.mouse.wheel(0, 400);
+  return expect
+    .poll(() => page.evaluate(() => window.scrollY), { timeout: 2000 })
+    .toBeGreaterThan(0)
+    .then(() => true, () => false);
+}
+
+test.describe('the page behind dialogs', () => {
+  test('still scrolls after deleting a person from their sheet', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await addPerson(page, 'Sam');
+    await openProfile(page);
+    await expect(page.getByTestId('people-list')).toBeVisible();
+    // The guard that makes the last assertion mean something: Profile scrolls to begin with.
+    expect(await wheelScrollsPage(page), 'Profile should scroll before any dialog opens').toBe(true);
+
+    const sheet = await openPersonSheet(page, 'Sam');
+    await sheet.getByRole('button', { name: 'Remove Sam' }).click();
+    await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('people-list').getByRole('button', { name: 'Edit Sam', exact: true })).toHaveCount(0);
+
+    expect(await wheelScrollsPage(page), 'the page stayed locked after both dialogs closed').toBe(true);
+  });
+
+  test('stays put under an open dialog, while the dialog itself scrolls', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await addPerson(page, 'Sam');
+    await openProfile(page);
+    await expect(page.getByTestId('people-list')).toBeVisible();
+
+    const sheet = await openPersonSheet(page, 'Sam');
+    const panelOverflows = await sheet.evaluate((el) => el.scrollHeight > el.clientHeight + 20);
+    expect(panelOverflows, 'the sheet must be taller than the screen for this test to mean anything').toBe(true);
+
+    const pageBefore = await page.evaluate(() => window.scrollY);
+    const box = (await sheet.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 300);
+
+    await expect.poll(() => sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore);
+  });
+});
+
+test('Return in the Add a person name field adds them', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Alex');
+  await page.getByRole('button', { name: '+ Add person' }).click();
+  const name = page.getByPlaceholder('Name', { exact: true });
+  await name.fill('Sam');
+  await name.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toBeVisible();
+});

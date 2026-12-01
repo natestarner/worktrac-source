@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import IconButton from './IconButton';
 import { IconClose } from './icons';
 import { FOCUSABLE, installFocusTrap } from '../../lib/focusTrap';
-import { lockBodyScroll } from '../../lib/bodyScrollLock';
 import { trackVisibleViewport } from '../../lib/visibleViewport';
 
 // Generic overlay shell reused by every modal (Add Person, Add/Edit Exercise, Routine
@@ -99,14 +98,10 @@ export default function Modal({
     // Without this, tabbing past the last control walks into the page behind the scrim, where
     // everything is visually obscured but still reachable. See lib/focusTrap.js.
     const uninstallFocusTrap = installFocusTrap(dialog);
-    // The page behind a modal must not scroll under it. See lib/bodyScrollLock.js -- most
-    // noticeable, before this existed, on right-aligned chrome like the header's account menu.
-    const unlockBodyScroll = lockBodyScroll();
 
     return () => {
       dialog.removeEventListener('keydown', onKeyDown);
       uninstallFocusTrap();
-      unlockBodyScroll();
       // Return focus to whatever opened the modal, so keyboard position isn't lost.
       if (restoreFocusRef.current instanceof HTMLElement) restoreFocusRef.current.focus({ preventScroll: true });
     };
@@ -203,6 +198,10 @@ export default function Modal({
   return createPortal(
     <div
       ref={scrimRef}
+      // The page behind doesn't scroll while this is in it: index.css's `body:has([data-scroll-lock])`.
+      // A rule, not an effect that saves and restores, so stacked dialogs closing in any order
+      // cannot leave the page locked.
+      data-scroll-lock=""
       // No onClick: the backdrop is inert on purpose. See the header comment.
       style={{
         position: 'fixed',
