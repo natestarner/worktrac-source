@@ -91,8 +91,8 @@ test.describe('login lockup animation', () => {
     await expect(lockup(page)).toBeVisible();
     // Circles in flight overflow the logo's box; they must never take a tap meant for the form.
     expect(await lockup(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
-    await page.getByPlaceholder('Email').fill('someone@example.com');
-    await page.getByPlaceholder('Password').fill('not-a-real-password');
-    await expect(page.getByPlaceholder('Email')).toHaveValue('someone@example.com');
+    await page.getByLabel('Email', { exact: true }).fill('someone@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('not-a-real-password');
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue('someone@example.com');
   });
 });

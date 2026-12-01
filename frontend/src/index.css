@@ -606,6 +606,12 @@ body::before {
   transform: translateY(0);
 }
 
+/* The main content is a focus TARGET (the skip link, a dialog whose opener has gone), not a
+   control, so no ring round the whole page when it takes focus. */
+#main-content:focus-visible {
+  outline: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

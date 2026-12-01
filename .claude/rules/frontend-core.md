@@ -207,6 +207,9 @@ no undo.
   `index.css`; the scrim carries the marker). A JavaScript lock that saved and restored the body's
   overflow froze the page whenever two stacked dialogs closed in the other order (deleting a
   person: TestFlight, 2026-11-30). Never write `overflow` onto the body from a dialog again.
+- **Closing returns focus to the opener, or to `#main-content` when the opener has gone** (End
+  workout removes the bar its button was in). `<main>` is `tabIndex={-1}` for that and for the
+  skip link; never let focus fall to `<body>`.
 - **Every modal must be closable** — an `onClose` or a footer button. Nothing enforces this
   mechanically.
 - The header is `position: sticky` (with a `z-index`) because the panel is

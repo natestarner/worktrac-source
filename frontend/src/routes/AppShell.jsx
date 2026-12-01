@@ -336,8 +336,14 @@ export default function AppShell() {
           Handbook), and then this renders NOTHING. Rendering it unconditionally put a hidden
           "Huddle Handbook" heading immediately above the visible one -- announced twice, and a
           strict-mode violation for the two Handbook e2e specs. */}
-      <main className="tab-panel" id="main-content" style={{ margin: '0 auto' }}>
+      {/* tabIndex -1: focusable from script but never a Tab stop, so the skip link and a dialog
+          whose opener has gone (Modal.jsx) can move focus here. */}
+      <main className="tab-panel" id="main-content" tabIndex={-1} style={{ margin: '0 auto' }}>
         {screenTitle ? <h1 className="sr-only">{screenTitle}</h1> : null}
+        {/* The browser tab and the screen reader's page name, from the same derivation as the h1
+            (React 19 hoists <title> into <head>; index.html's "Huddle" is the fallback). A screen
+            with its own heading names its own title too (HelpTab). */}
+        {screenTitle ? <title>{`${screenTitle} · Huddle`}</title> : null}
         {/* Mounted once here rather than on each tab, so a member looking at someone else's data
             gets the same explanation on every screen and no tab can forget it. Renders null for
             an owner, and for a member looking at their own data. */}

@@ -166,6 +166,7 @@ export default function JoinPage() {
         <h1 style={headingStyle}>
           {accountName ? `Join ${accountName}` : 'Join a household'}
         </h1>
+        <title>{`${accountName ? `Join ${accountName}` : 'Join a household'} · Huddle`}</title>
 
         {error && (
           <div role="alert" style={errorBannerStyle}>

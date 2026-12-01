@@ -47,7 +47,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
 
     // New: the password form steps aside and the name step asks one thing.
-    await expect(page.getByPlaceholder('Password', { exact: true })).toBeHidden();
+    await expect(page.getByLabel('Password', { exact: true })).toBeHidden();
     await page.getByLabel('Your name').fill('Riley');
     await page.getByRole('button', { name: 'Create my household' }).click();
     await expect(page).toHaveURL(/\/app\/log/);

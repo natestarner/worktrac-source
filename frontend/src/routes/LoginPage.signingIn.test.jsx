@@ -49,8 +49,8 @@ describe('LoginPage: the "Signing you in" overlay', () => {
         <LoginPage />
       </MemoryRouter>,
     );
-    fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: email } });
-    fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } });
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     await act(async () => {});
   }

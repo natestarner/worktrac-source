@@ -76,6 +76,7 @@ export default function ForgotPasswordPage() {
         }}
       >
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Reset your password</h1>
+        <title>Reset your password · Huddle</title>
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
           Enter your email and we'll send you a code to reset your password.
         </div>

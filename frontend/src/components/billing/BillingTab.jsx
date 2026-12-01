@@ -857,7 +857,11 @@ function FreeSummary({
     <div style={cardStyle}>
       <div style={planHeadingStyle}>Free</div>
       <p style={mutedLineStyle}>
-        Everyone in your household, unlimited workouts, and your full data export. Always.
+        {/* Says what Free shows, the way pricing.html's "History you can see: Last 90 days" does.
+            Without it "unlimited workouts" read as everything, and nothing said what Plus adds
+            (1.5 test pass). The older workouts are kept, which is the handbook's promise too. */}
+        Everyone in your household, unlimited workouts, and your full data export, free for good.
+        History, PRs and Trends show your last 90 days; older workouts are kept.
       </p>
     </div>
   );

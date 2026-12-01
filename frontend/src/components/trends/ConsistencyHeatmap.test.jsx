@@ -17,6 +17,41 @@ describe('ConsistencyHeatmap', () => {
     vi.useRealTimers();
   });
 
+  // One Tab stop, not 182 (1.5 test pass): the roving-tabindex pattern. Wed 2026-07-15 is today.
+  describe('keyboard', () => {
+    const tabStops = () => [...screen.getByTestId('consistency-grid').querySelectorAll('button')]
+      .filter((b) => b.tabIndex === 0);
+
+    it('puts the one Tab stop on today', () => {
+      render(<ConsistencyHeatmap workoutDays={[]} />);
+      expect(tabStops()).toEqual([screen.getByTestId('heat-2026-07-15')]);
+    });
+
+    it('moves a day with Up/Down and a week with Left/Right, carrying the Tab stop', () => {
+      render(<ConsistencyHeatmap workoutDays={[]} />);
+      const grid = screen.getByTestId('consistency-grid');
+      screen.getByTestId('heat-2026-07-15').focus();
+
+      fireEvent.keyDown(grid, { key: 'ArrowUp' });
+      expect(document.activeElement).toBe(screen.getByTestId('heat-2026-07-14'));
+      fireEvent.keyDown(grid, { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(screen.getByTestId('heat-2026-07-07'));
+      expect(tabStops()).toEqual([screen.getByTestId('heat-2026-07-07')]);
+
+      fireEvent.keyDown(grid, { key: 'End' });
+      expect(document.activeElement).toBe(screen.getByTestId('heat-2026-07-15'));
+    });
+
+    it('never moves past today', () => {
+      render(<ConsistencyHeatmap workoutDays={[]} />);
+      const grid = screen.getByTestId('consistency-grid');
+      screen.getByTestId('heat-2026-07-15').focus();
+      fireEvent.keyDown(grid, { key: 'ArrowDown' });
+      fireEvent.keyDown(grid, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(screen.getByTestId('heat-2026-07-15'));
+    });
+  });
+
   it('renders a full 26x7 grid even with no activity', () => {
     render(<ConsistencyHeatmap workoutDays={[]} />);
     expect(screen.getByTestId('consistency-grid').childElementCount).toBe(HEATMAP_WEEKS * DAYS_PER_WEEK);

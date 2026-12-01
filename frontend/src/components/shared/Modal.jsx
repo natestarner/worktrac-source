@@ -102,8 +102,13 @@ export default function Modal({
     return () => {
       dialog.removeEventListener('keydown', onKeyDown);
       uninstallFocusTrap();
-      // Return focus to whatever opened the modal, so keyboard position isn't lost.
-      if (restoreFocusRef.current instanceof HTMLElement) restoreFocusRef.current.focus({ preventScroll: true });
+      // Return focus to whatever opened the modal, so keyboard position isn't lost. If that control
+      // has gone (End workout removes the bar its button was in; deleting a person closes the sheet
+      // under "Remove Sam?"), focus would fall to <body>, so it goes to the page's main content
+      // instead -- the skip link's target, the standard fallback (1.5 test pass).
+      const opener = restoreFocusRef.current;
+      const target = opener instanceof HTMLElement && opener.isConnected ? opener : document.getElementById('main-content');
+      target?.focus({ preventScroll: true });
     };
     // Mount/unmount only. Adding onClose here is the bug described above.
     // eslint-disable-next-line react-hooks/exhaustive-deps

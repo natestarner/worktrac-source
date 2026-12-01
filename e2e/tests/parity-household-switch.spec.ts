@@ -70,8 +70,8 @@ forEachConnectivityMode<void>('a set logged after switching household behaves th
 
     // Sign in, take household A from the picker, then SWITCH to B -- online, deliberately.
     await page.goto('/login');
-    await page.getByPlaceholder('Email', { exact: true }).fill(sharedEmail);
-    await page.getByPlaceholder('Password', { exact: true }).fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
     await page.getByRole('button', { name: /you own this/ }).click();
     await expect(page).toHaveURL(/\/app\/log/);
