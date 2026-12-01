@@ -47,16 +47,27 @@ test.describe('the page behind dialogs', () => {
 
     expect(await wheelScrollsPage(page), 'the page stayed locked after both dialogs closed').toBe(true);
   });
+});
 
-  test('stays put under an open dialog, while the dialog itself scrolls', async ({ page, request }) => {
+test.describe('the page behind an open dialog', () => {
+  // Shorter again, so the person's sheet is taller than the space it gets whatever its content.
+  test.use({ viewport: { width: 390, height: 420 } });
+
+  test('stays put while the dialog itself scrolls', async ({ page, request }) => {
     await registerHousehold(page, request, 'Alex');
     await addPerson(page, 'Sam');
     await openProfile(page);
     await expect(page.getByTestId('people-list')).toBeVisible();
 
     const sheet = await openPersonSheet(page, 'Sam');
-    const panelOverflows = await sheet.evaluate((el) => el.scrollHeight > el.clientHeight + 20);
-    expect(panelOverflows, 'the sheet must be taller than the screen for this test to mean anything').toBe(true);
+    // Measured once the sheet has SETTLED: its entrance animation done and its login details in,
+    // which arrive from the server after it opens. A one-shot read at 560px tall failed this guard
+    // on lower (2 of 3 attempts, 2026-12-01) and 3 of 3 locally with that read delayed 1.5s.
+    await expect
+      .poll(() => sheet.evaluate((el) => el.getAnimations().length === 0 && el.scrollHeight > el.clientHeight + 20), {
+        message: 'the sheet must be taller than the screen for this test to mean anything',
+      })
+      .toBe(true);
 
     const pageBefore = await page.evaluate(() => window.scrollY);
     const box = (await sheet.boundingBox())!;
