@@ -88,6 +88,11 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
 
   return (
     <Modal width={offerLogin ? 380 : 320} onClose={onClose} title="Add a person">
+      {/* A form so Return in either field adds, the way it does everywhere else. The browser's own
+          implicit submission clicks the form's submit button (Add), so Return and a tap take the
+          SAME path -- Add's onClick, with Button's double-tap guard. The form only stops the page
+          reloading. */}
+      <form onSubmit={(e) => e.preventDefault()}>
       {offerLogin && (
         <label htmlFor="add-person-name" style={labelStyle}>Name</label>
       )}
@@ -130,10 +135,11 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
         </>
       )}
       <div style={{ display: 'flex', gap: 10 }}>
-        <button onClick={onClose} style={cancelButtonStyle}>
+        <button type="button" onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>
         <Button
+          type="submit"
           onClick={handleAdd}
           style={{
             flex: 1,
@@ -150,6 +156,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
           {inviting ? 'Add and send invite' : 'Add'}
         </Button>
       </div>
+      </form>
     </Modal>
   );
 }

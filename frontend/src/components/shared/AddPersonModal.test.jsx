@@ -56,6 +56,27 @@ describe('AddPersonModal validation', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // Return adds through the browser's implicit submission, which clicks the form's submit button,
+  // so Return and a tap share Add's onClick. jsdom doesn't perform implicit submission
+  // (dialog-scroll-lock.spec.ts presses Return in a real browser); this pins the shape it needs.
+  it('makes Add the form\'s submit button, and keeps Cancel from submitting', () => {
+    render(<AddPersonModal onClose={vi.fn()} />);
+    const form = screen.getByPlaceholderText('Name').closest('form');
+    expect(form).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveAttribute('type', 'submit');
+    expect(form).toContainElement(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute('type', 'button');
+  });
+
+  it('does not reload the page when the form submits', () => {
+    render(<AddPersonModal onClose={vi.fn()} />);
+    const form = screen.getByPlaceholderText('Name').closest('form');
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(addPerson).not.toHaveBeenCalled();
+  });
+
   // ⚠️ THE ROSTER DERIVES FROM PEOPLE TOO, same reasoning queryClient.js already documents for a
   // logged set. Without this, a trainer who adds a client and immediately opens their roster sees
   // it as though the client were not there -- offlineCacheWarm already cached the answer from

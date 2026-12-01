@@ -118,11 +118,16 @@ describe('Modal focus management', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('locks background scroll while open and releases it on close', () => {
+  // The lock itself is a CSS rule (index.css, `body:has([data-scroll-lock])`), which jsdom does not
+  // lay out, so the page's real behaviour is pinned by dialog-scroll-lock.spec.ts. What this can
+  // check is the contract the rule reads: the scrim carries the marker while open, and the marker
+  // leaves with it -- and nothing is written onto the body that could be left behind.
+  it('marks its scrim for the page scroll lock, and leaves nothing on the body', () => {
     const { unmount } = render(<TypingHarness />);
-    expect(document.body.style.overflow).toBe('hidden');
-    unmount();
+    expect(document.querySelector('[data-scroll-lock]')).toContainElement(screen.getByRole('dialog'));
     expect(document.body.style.overflow).toBe('');
+    unmount();
+    expect(document.querySelector('[data-scroll-lock]')).toBeNull();
   });
 });
 

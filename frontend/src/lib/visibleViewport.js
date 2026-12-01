@@ -7,7 +7,7 @@
 // the focused field above the keyboard. A `position: fixed; inset: 0` overlay is sized to the
 // layout viewport, so a dialog centred in it is partly under the keyboard, and when Safari pans to
 // the field the dialog's header and top fields go off the top of the screen. The page behind is
-// scroll-locked (lib/bodyScrollLock.js), so there was no way to scroll back to them: the Add
+// scroll-locked (index.css, `body:has([data-scroll-lock])`), so there was no way to scroll back to them: the Add
 // exercise and New routine dialogs both did this (2026-11-08).
 //
 // The fix is to size every dialog to the visual viewport, not the layout one. Each open Modal calls

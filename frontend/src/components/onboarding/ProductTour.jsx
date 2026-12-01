@@ -6,7 +6,6 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { installFocusTrap } from '../../lib/focusTrap';
-import { lockBodyScroll } from '../../lib/bodyScrollLock';
 import { TOUR_SAMPLE_DRAFT, TOUR_STEPS } from './tourSteps';
 import { pickTourExercise } from './tourExercise';
 import { useTourAnchor } from './useTourAnchor';
@@ -289,8 +288,9 @@ export default function ProductTour() {
   const finishOrSkipRef = useRef(finishOrSkip);
   finishOrSkipRef.current = finishOrSkip;
 
-  // Installed once for the tour's whole lifetime, exactly like Modal -- both extracted from the
-  // same lib/focusTrap.js and lib/bodyScrollLock.js so this can never drift from what Modal does.
+  // Installed once for the tour's whole lifetime, exactly like Modal -- both use the same
+  // lib/focusTrap.js so this can never drift from what Modal does. The page's scroll lock is the
+  // layer's `data-scroll-lock`, the same CSS rule Modal's scrim uses.
   useEffect(() => {
     const layerEl = layerRef.current;
     if (!layerEl) return undefined;
@@ -305,11 +305,9 @@ export default function ProductTour() {
     // tour the moment it ends.
     layerEl.addEventListener('keydown', onKeyDown);
     const uninstallFocusTrap = installFocusTrap(layerEl);
-    const unlockBodyScroll = lockBodyScroll();
     return () => {
       layerEl.removeEventListener('keydown', onKeyDown);
       uninstallFocusTrap();
-      unlockBodyScroll();
     };
     // Mount/unmount only, same reasoning as Modal.jsx's identical effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -322,6 +320,7 @@ export default function ProductTour() {
     <div
       ref={layerRef}
       className="tour-layer"
+      data-scroll-lock=""
       // No onClick: a stray thumb on the scrim does nothing, same as Modal's inert backdrop, for
       // the same one-handed-iPad reason.
     >

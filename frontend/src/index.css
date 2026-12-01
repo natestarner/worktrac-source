@@ -498,11 +498,25 @@ body {
    only: that is where scroll bars take space (a phone's overlay bars take none, so the gutter buys
    nothing there). And a gutter is reserved even where the bars are HIDDEN -- headless Chrome, so
    every e2e run -- which made a 375px layout test measure a 360px page: the Trends weekly pills
-   wrapped on lower (2026-11-30). lib/bodyScrollLock.js reads whether it applies. */
+   wrapped on lower (2026-11-30). It also keeps the page still when a dialog's lock (below) hides
+   the scroll bar. */
 @media (min-width: 600px) {
   html {
     scrollbar-gutter: stable;
   }
+}
+
+/* The page behind a dialog doesn't scroll while one is open. Every overlay that needs this marks
+   its outermost element `data-scroll-lock` (Modal's scrim, the onboarding tour's layer), and the
+   lock lasts exactly as long as one is in the page. It was JavaScript that switched the body's
+   overflow off and restored what it had seen on close; two stacked dialogs closing in the other
+   order (a person's sheet, then "Remove Sam?" on top of it) restored "off" and froze the page until
+   the app was killed (TestFlight, 2026-11-30). A rule worked out from what is on screen has nothing
+   to restore. The dialog scrolls its own panel (.modal-panel), so this never touches that.
+   iOS 15.0-15.3 have no :has(): there the page simply isn't locked, which is harmless.
+   dialog-scroll-lock.spec.ts. */
+body:has([data-scroll-lock]) {
+  overflow: hidden;
 }
 
 /* A link with no style of its own is the app's text accent, not the browser's default blue (the
