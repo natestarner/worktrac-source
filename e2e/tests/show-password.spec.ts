@@ -17,8 +17,8 @@ test.describe('show password', () => {
     const context = await browser.newContext();
     const login = await context.newPage();
     await login.goto('/login');
-    await login.getByPlaceholder('Email', { exact: true }).fill(email);
-    const password = login.getByPlaceholder('Password', { exact: true });
+    await login.getByLabel('Email', { exact: true }).fill(email);
+    const password = login.getByLabel('Password', { exact: true });
     await password.fill('password123');
     await expect(password).toHaveAttribute('type', 'password');
 

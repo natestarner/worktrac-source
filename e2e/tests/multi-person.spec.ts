@@ -104,8 +104,8 @@ test.describe('Multi-person switching', () => {
     await page.getByRole('menuitem', { name: 'Logout' }).click();
     await expect(page).toHaveURL(/\/login/);
 
-    await page.getByPlaceholder('Email').fill(email);
-    await page.getByPlaceholder('Password').fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
 
     // Alex (still the active person from before logout) lands on Log, not Trends.
@@ -170,8 +170,8 @@ test.describe('Multi-person switching', () => {
     releaseStaleMe();
     await page.waitForTimeout(300);
 
-    await page.getByPlaceholder('Email').fill(email);
-    await page.getByPlaceholder('Password').fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
 
     await expect(page).toHaveURL(/\/app\/log/);

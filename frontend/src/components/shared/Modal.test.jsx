@@ -118,6 +118,34 @@ describe('Modal focus management', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  // End workout removes the bar its button lives in, so the opener is gone by the time the sheet
+  // closes. Focus used to fall to <body>; it goes to the page's main content (1.5 test pass).
+  it('sends focus to the main content when whatever opened it has gone', () => {
+    function Page() {
+      const [open, setOpen] = useState(false);
+      const [barShown, setBarShown] = useState(true);
+      return (
+        <main id="main-content" tabIndex={-1}>
+          {barShown && <button onClick={() => setOpen(true)}>open</button>}
+          {open && (
+            <Modal onClose={() => setOpen(false)}>
+              <button onClick={() => setBarShown(false)}>end</button>
+            </Modal>
+          )}
+        </main>
+      );
+    }
+    render(<Page />);
+    const trigger = screen.getByRole('button', { name: 'open' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'end' }));
+    expect(trigger.isConnected).toBe(false);
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+
   // The lock itself is a CSS rule (index.css, `body:has([data-scroll-lock])`), which jsdom does not
   // lay out, so the page's real behaviour is pinned by dialog-scroll-lock.spec.ts. What this can
   // check is the contract the rule reads: the scrim carries the marker while open, and the marker

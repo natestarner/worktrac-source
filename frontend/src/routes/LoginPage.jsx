@@ -124,6 +124,7 @@ export default function LoginPage() {
             still needs to know which screen it landed on, and axe's page-has-heading-one flagged
             its absence. */}
         <h1 className="sr-only">Log in</h1>
+        <title>Log in · Huddle</title>
 
         {!signingUp && (
         <form onSubmit={handleSubmit}>
@@ -141,9 +142,9 @@ export default function LoginPage() {
         )}
 
         {/* This page had no labels at all, only placeholders -- which vanish the moment you
-            start typing, and leave a screen reader announcing an unlabelled field. The
-            placeholders stay alongside the new labels: RegisterPage already pairs the two,
-            and several e2e specs reach these fields by getByPlaceholder. */}
+            start typing, and leave a screen reader announcing an unlabelled field. Now the label
+            names each field and a placeholder only gives an example, as on Sign up: "Email" under
+            an EMAIL label said the same thing twice (1.5 test pass). Tests find them by label. */}
         <div style={{ textAlign: 'left', marginBottom: 'var(--space-3)' }}>
           <label htmlFor="email" style={fieldLabelStyle}>
             Email
@@ -154,7 +155,7 @@ export default function LoginPage() {
             name="email"
             autoComplete="username"
             required
-            placeholder="Email"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="input"
@@ -169,7 +170,6 @@ export default function LoginPage() {
             name="password"
             autoComplete="current-password"
             required
-            placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="input"

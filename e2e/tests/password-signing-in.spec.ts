@@ -19,8 +19,8 @@ async function logout(page: Page) {
 }
 
 async function fillLogin(page: Page, email: string, password: string) {
-  await page.getByPlaceholder('Email', { exact: true }).fill(email);
-  await page.getByPlaceholder('Password', { exact: true }).fill(password);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
 }
 
 function holdRequests(page: Page, pattern: string) {
@@ -67,7 +67,7 @@ test.describe('the "Signing you in" overlay on a password sign-in', () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('button', { name: 'Log in' })).toBeEnabled();
 
-    await page.getByPlaceholder('Password', { exact: true }).fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });

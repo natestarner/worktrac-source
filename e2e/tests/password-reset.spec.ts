@@ -26,13 +26,13 @@ test.describe('Password reset', () => {
     await expect(page.getByText('Password reset — sign in with your new password.')).toBeVisible();
 
     // The old password no longer works.
-    await page.getByPlaceholder('Email').fill(email);
-    await page.getByPlaceholder('Password').fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/login/);
 
     // The new password does.
-    await page.getByPlaceholder('Password').fill('newpassword456');
+    await page.getByLabel('Password', { exact: true }).fill('newpassword456');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });

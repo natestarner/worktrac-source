@@ -42,8 +42,8 @@ test.describe('Session resilience around a backend/DB outage', () => {
     await expect(page).toHaveURL(/\/login/);
     expect(liveSetRequests).toHaveLength(0);
 
-    await page.getByPlaceholder('Email').fill(email);
-    await page.getByPlaceholder('Password').fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
 
     // Logging back in must stick (no bounce back to /login from a replay 401), and the

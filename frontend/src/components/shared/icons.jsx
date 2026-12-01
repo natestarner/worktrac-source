@@ -109,11 +109,15 @@ export const IconPin = (props) => (
   </Icon>
 );
 
-// A note scoped to today's session.
+// A note scoped to today's session: a sticky note with two lines of writing (Lucide's sticky-note,
+// folded top right as page icons are, plus the lines). It was a pen, which everyone reads as
+// "Edit" (1.5 test pass). The same glyph marks a note everywhere one is shown.
 export const IconNote = (props) => (
   <Icon {...props}>
-    <path d="M12 20h9" />
-    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    <path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" />
+    <path d="M15 3v4a2 2 0 0 0 2 2h4" />
+    <path d="M7 12h6" />
+    <path d="M7 16h9" />
   </Icon>
 );
 

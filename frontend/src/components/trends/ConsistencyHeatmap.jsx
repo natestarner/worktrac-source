@@ -61,6 +61,31 @@ export default function ConsistencyHeatmap({ workoutDays }) {
   const activeCell = cells.find((c) => c.key === activeKey) || null;
   const activeDays = cells.filter((c) => c.setCount > 0).length;
 
+  // ONE Tab stop for the whole grid, with the arrow keys moving between days: the WAI-ARIA
+  // "roving tabindex" pattern for a composite widget. Every day was its own Tab stop, so a keyboard
+  // or switch user had to press Tab 182 times to get past the card (1.5 test pass). Tab lands on
+  // the day last moved to, today until then; Up/Down move a day, Left/Right a week (the columns
+  // are weeks), Home/End go to the first day and today. Days after today are never focused.
+  // Today: the days after it are only ever the end of the current week, so it is the count of the
+  // rest. (Not findLastIndex, which iOS has only since 15.4; the app supports 15.0.)
+  const lastIndex = cells.filter((c) => !c.future).length - 1;
+  const [focusKey, setFocusKey] = useState(null);
+  const tabStopKey = focusKey ?? cells[lastIndex]?.key;
+  const gridRef = useRef(null);
+  function moveFocus(event) {
+    const steps = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -DAYS_PER_WEEK, ArrowRight: DAYS_PER_WEEK };
+    const from = cells.findIndex((c) => c.key === tabStopKey);
+    let to;
+    if (event.key in steps) to = Math.min(lastIndex, Math.max(0, from + steps[event.key]));
+    else if (event.key === 'Home') to = 0;
+    else if (event.key === 'End') to = lastIndex;
+    else return;
+    event.preventDefault();
+    const key = cells[to].key;
+    setFocusKey(key);
+    gridRef.current?.querySelector(`[data-testid="heat-${key}"]`)?.focus();
+  }
+
   // The grid always ends at today, so on a phone narrow enough to scroll it, the interesting
   // edge is the right one -- open there rather than making someone swipe past 6 months of the
   // past to reach the present. jsdom lays out nothing, so scrollWidth is always 0 there; this is
@@ -161,7 +186,11 @@ export default function ConsistencyHeatmap({ workoutDays }) {
             </div>
 
             <div
+              ref={gridRef}
               data-testid="consistency-grid"
+              role="group"
+              aria-label="Workout days, last 6 months. Use the arrow keys to move between days."
+              onKeyDown={moveFocus}
               style={{
                 display: 'grid',
                 gridTemplateRows: `repeat(${DAYS_PER_WEEK}, ${cellSize}px)`,
@@ -177,11 +206,15 @@ export default function ConsistencyHeatmap({ workoutDays }) {
                   data-testid={`heat-${cell.key}`}
                   data-level={cell.future ? 'future' : cell.level}
                   aria-label={describe(cell)}
+                  tabIndex={cell.key === tabStopKey ? 0 : -1}
                   onMouseEnter={() => setActiveKey(cell.key)}
                   onMouseLeave={() => setActiveKey(null)}
                   onFocus={() => setActiveKey(cell.key)}
                   onBlur={() => setActiveKey(null)}
-                  onClick={() => setActiveKey(cell.key)}
+                  onClick={() => {
+                    setActiveKey(cell.key);
+                    if (!cell.future) setFocusKey(cell.key);
+                  }}
                   style={{
                     width: cellSize,
                     height: cellSize,
