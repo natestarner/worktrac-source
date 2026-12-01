@@ -373,7 +373,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
     // exercise -- a write to a table no set or session row points back from.
     @Test
     void renamingAnExerciseChangesEveryMonthThatLoggedItAndNoOther() throws Exception {
-        long custom = createExercise("Zercher Squat");
+        long custom = createExercise("Zorp Squat");
         long march = createPastSession("2026-03-10T10:00:00Z");
         logSet(march, custom, 100, 5);
         long may = createPastSession("2026-05-10T10:00:00Z");
@@ -385,7 +385,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/api/exercises/" + custom)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("name", "Zercher Squat (paused)"))))
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Zorp Squat (paused)"))))
                 .andExpect(status().isOk());
 
         assertChangedExactly(before, snap(), MARCH, JUNE);

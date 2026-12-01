@@ -16,6 +16,7 @@ import { forEachConnectivityMode } from './support/parity';
 const EXERCISE = 'Barbell Bench Press';
 const VIDEO = { provider: 'youtube', videoId: 'j7ULT6dznNc', startSeconds: 12, sourceLabel: 'Muscle & Strength' };
 const WATCH = 'Show how-to video';
+const NO_VIDEO = 'Hammer Curl';
 
 async function giveBenchAVideo(page: Page) {
   await page.route('**/api/exercises', async (route) => {
@@ -27,7 +28,13 @@ async function giveBenchAVideo(page: Page) {
       return route.abort();
     }
     const rows = await response.json();
-    for (const row of rows) if (row.name === EXERCISE) row.video = VIDEO;
+    for (const row of rows) {
+      if (row.name === EXERCISE) row.video = VIDEO;
+      // Every library exercise has a video since V120 (2026-11-30), so "a library exercise with no
+      // video to show" -- one the daily check hid, or a library row added before its video -- is
+      // made here, the same way the catalog sends it: no video at all.
+      if (row.name === NO_VIDEO) row.video = null;
+    }
     await route.fulfill({ response, json: rows });
   });
   await page.route('**/embed/youtube.html**', (route) =>
@@ -139,9 +146,8 @@ test.describe('the how-to video', () => {
 
   // No video: play struck through, never an empty slot, and it says so rather than doing nothing.
   test('an exercise with no video shows play struck through, which says there is none', async ({ page }) => {
-    // Hammer Curl has no video: Muscle & Strength's clip for it is a site-locked Vimeo
-    // (docs/exercise-videos/README.md).
-    await pickExercise(page, 'Hammer Curl');
+    // Hammer Curl's video is taken out of the catalog by giveBenchAVideo.
+    await pickExercise(page, NO_VIDEO);
     await expect(page.getByRole('button', { name: /^About this exercise/ })).toBeVisible();
     await expect(page.getByRole('button', { name: WATCH })).toHaveCount(0);
     await page.getByRole('button', { name: 'No how-to video' }).click();

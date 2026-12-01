@@ -100,14 +100,14 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
 
     @Test
     void aCreateCanBeBodyweight() throws Exception {
-        assertEquals("bodyweight", create("Ring Dip", "bodyweight").get("loadType").asText());
-        assertEquals("bodyweight", catalogRow("Ring Dip").get("loadType").asText());
+        assertEquals("bodyweight", create("Zorp Dip", "bodyweight").get("loadType").asText());
+        assertEquals("bodyweight", catalogRow("Zorp Dip").get("loadType").asText());
     }
 
     // A newer client's value ('none', 'assisted') or a typo must never discard a durable create.
     @Test
     void anUnknownLoadTypeIsReadAsExternalNeverRefused() throws Exception {
-        assertEquals("external", create("Assisted Ring Dip", "assisted").get("loadType").asText());
+        assertEquals("external", create("Assisted Zorp Dip", "assisted").get("loadType").asText());
     }
 
     // A replay or a duplicate name returns the existing row untouched, like its muscles and stamp.
@@ -119,7 +119,7 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
 
     @Test
     void theTypeCanBeChangedLaterAndALibraryOneCannot() throws Exception {
-        long id = create("Ring Dip", null).get("id").asLong();
+        long id = create("Zorp Dip", null).get("id").asLong();
         JsonNode updated = objectMapper.readTree(mockMvc.perform(put("/api/exercises/" + id + "/load-type")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +127,7 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertEquals("bodyweight", updated.get("loadType").asText());
-        assertEquals("bodyweight", catalogRow("Ring Dip").get("loadType").asText());
+        assertEquals("bodyweight", catalogRow("Zorp Dip").get("loadType").asText());
 
         long pullUp = catalogRow("Pull-up").get("id").asLong();
         mockMvc.perform(put("/api/exercises/" + pullUp + "/load-type")
@@ -137,14 +137,14 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
-    // V108's list, as reviewed. The count is pinned so a later edit to the list is deliberate; the
-    // spot checks are the cases the review turned on (a weighted variant, a carry, an assisted
-    // machine are all 'external').
+    // V108's list, as reviewed, plus the 34 bodyweight exercises V115 added (2026-11-30). The count
+    // is pinned so a later edit to the list is deliberate; the spot checks are the cases the review
+    // turned on (a weighted variant, a carry, an assisted machine are all 'external').
     @Test
     void theLibraryIsClassifiedAsReviewed() throws Exception {
         Integer bodyweight = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM exercises WHERE account_id IS NULL AND load_type = 'bodyweight'", Integer.class);
-        assertEquals(62, bodyweight);
+        assertEquals(96, bodyweight);
         assertEquals("bodyweight", catalogRow("Pull-up").get("loadType").asText());
         assertEquals("bodyweight", catalogRow("Plank").get("loadType").asText());
         assertEquals("external", catalogRow("Barbell Bench Press").get("loadType").asText());

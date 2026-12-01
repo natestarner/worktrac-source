@@ -18,7 +18,7 @@ test.describe('your own exercise\'s load type', () => {
   test('chosen as Bodyweight, the first set starts at 0 under "Added"', async ({ page, request }) => {
     await registerHousehold(page, request, 'Odile');
     await page.getByRole('button', { name: '+ Add your own exercise' }).click();
-    await page.getByPlaceholder('Exercise name').fill('Ring Dip');
+    await page.getByPlaceholder('Exercise name').fill('Zorp Dip');
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: 'Bodyweight', exact: true }).check();
     await dialog.getByRole('button', { name: 'Add', exact: true }).last().click();

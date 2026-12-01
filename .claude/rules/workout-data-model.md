@@ -178,9 +178,9 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   exercise a month names: every device would re-download its whole History once (`backend-core.md`).
 - **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
   on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (213).
+  every App Store build). Pins the count (316: 213 from V111, 103 from V118).
 - **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
-  `final/168/`, `tools/finalize.py`). 181 are restyled RepDB drawings, so **the Help screen's
+  `final/168/`, `tools/finalize.py`). 284 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
   and **no RepDB image may be given to an AI image model** as input or reference.
 - **Missing is a placeholder, never a hole.** No key (a household exercise, a catalog cached before
@@ -188,7 +188,7 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   a picture never shown on this device) all draw `ExerciseThumb`'s dumbbell, via its `onError`, never
   a check of connectivity.
 - **⚠️ Cached as seen on the web, NEVER precached** (`vite.config.js`: `globIgnores` +
-  a `CacheFirst` `runtimeCaching` entry). Precaching the 213 took the service worker's install from 36
+  a `CacheFirst` `runtimeCaching` entry). Precaching the (then) 213 took the service worker's install from 36
   files to 249 and from ~0.3s to ~1.5s locally, and an install is all-or-nothing, so one picture
   failing on a weak signal delayed the WHOLE app's offline cold boot; `offline-durability.spec.ts`'s
   queued-set reload failed every time. The offline placeholder this costs is on `resilience.md`'s

@@ -347,7 +347,7 @@ class EnduranceExerciseTest extends AbstractIntegrationTest {
         String response = mockMvc.perform(post("/api/exercises")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("name", "Zercher Squat"))))
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Zorp Squat"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 

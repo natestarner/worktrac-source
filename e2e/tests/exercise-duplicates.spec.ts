@@ -16,30 +16,30 @@ test.describe('duplicate exercises', () => {
   test('adding an exercise you already have opens it instead of creating a second', async ({ page, request }) => {
     await registerHousehold(page, request, 'Halloway');
 
-    await addOwnExercise(page, 'Zercher Squat');
+    await addOwnExercise(page, 'Zorp Squat');
     await expect(logSetButton(page)).toBeVisible();
 
     // Back to the picker, then try to add the very same exercise again.
     await backToPicker(page);
-    await openExistingViaAddOwn(page, 'Zercher Squat');
+    await openExistingViaAddOwn(page, 'Zorp Squat');
 
     // Lands on the SAME exercise's detail screen -- not a second one, and not the picker.
     await expect(logSetButton(page)).toBeVisible();
-    await expect(page.getByText('Zercher Squat', { exact: true })).toBeVisible();
+    await expect(page.getByText('Zorp Squat', { exact: true })).toBeVisible();
 
     // And there is still exactly one of it in the picker. `exact` because the chip's whole text is
     // the name; a substring match would also hit a suffixed sibling.
     await backToPicker(page);
-    await expect(page.getByRole('button', { name: 'Zercher Squat', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Zorp Squat', exact: true })).toHaveCount(1);
   });
 
   test('says so before you commit, rather than after', async ({ page, request }) => {
     await registerHousehold(page, request, 'Halloway');
-    await addOwnExercise(page, 'Zercher Squat');
+    await addOwnExercise(page, 'Zorp Squat');
     await backToPicker(page);
 
     await page.getByRole('button', { name: '+ Add your own exercise' }).click();
-    await page.getByPlaceholder('Exercise name').fill('Zercher Squat');
+    await page.getByPlaceholder('Exercise name').fill('Zorp Squat');
 
     // The whole point of resolving during render: the button and the note change under their
     // finger, so nothing is a surprise once they tap.

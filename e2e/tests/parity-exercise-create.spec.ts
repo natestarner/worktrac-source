@@ -27,7 +27,7 @@ import { forEachConnectivityMode } from './support/parity';
 //
 // Verified non-vacuous: restoring the awaited refetch fails [online] while the other three pass.
 
-const EXERCISE = 'Zercher Squat';
+const EXERCISE = 'Zorp Squat';
 
 // How long after the dialog closes the picker must stay unpainted. Covers lower's ~800ms round trip
 // (the online bug evicted the new exercise when the refetch landed) with room to spare.

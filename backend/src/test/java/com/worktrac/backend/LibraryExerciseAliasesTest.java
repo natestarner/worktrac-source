@@ -125,7 +125,9 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
     void theSeedDescribedEveryExerciseItNamed() {
         Integer described = jdbcTemplate.queryForObject(
                 "SELECT COUNT(DISTINCT exercise_id) FROM exercise_aliases", Integer.class);
-        // 47 from V96, 22 from V100 (the 2026-11-06 expansion).
-        assertEquals(69, described);
+        // 47 from V96, 22 from V100 (the 2026-11-06 expansion); V117 (2026-11-30) gave 60 of the new
+        // exercises other names, put the left-out duplicates' names on 4 exercises that had none,
+        // and moved Weighted Sissy Squat's only alias ("Sissy Squat") to the exercise of that name.
+        assertEquals(132, described);
     }
 }

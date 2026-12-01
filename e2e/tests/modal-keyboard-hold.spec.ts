@@ -176,7 +176,10 @@ test.describe('a dialog holds still when the keyboard opens', () => {
 
   test('a dialog whose content grows grows downward, its top held', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jordan');
-    await page.setViewportSize({ width: 1280, height: 1000 });
+    // Tall enough that the grown dialog still fits: past the bottom it glides up by design (the
+    // spec above). The search for Barbell Bench Press lists more rows since the library grew
+    // (2026-11-30: Wide-Grip and Paused Barbell Bench Press), which took it 3px past 1000.
+    await page.setViewportSize({ width: 1280, height: 1200 });
     await page.getByRole('link', { name: 'Routines' }).click();
     await page.getByRole('button', { name: 'New routine' }).click();
     const dialog = page.getByRole('dialog');

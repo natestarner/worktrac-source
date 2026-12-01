@@ -425,6 +425,9 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                 JOIN exercises e ON e.id = v.exercise_id
                 WHERE e.account_id IS NULL AND e.name = 'Barbell Bench Press'
                 """);
+        // Since V120 (2026-11-30) every library exercise has a video, so the "never found one" case
+        // needs a library row of its own, removed again below.
+        jdbcTemplate.update("INSERT INTO exercises (account_id, name) VALUES (NULL, 'Zorp Library Curl')");
         try {
             var body = objectMapper.readTree(mockMvc.perform(get("/api/admin/library-videos")
                             .header("Authorization", "Bearer " + adminToken))
@@ -438,7 +441,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
 
             Map<String, com.fasterxml.jackson.databind.JsonNode> byName = new java.util.HashMap<>();
             body.get("missing").forEach(row -> byName.put(row.get("name").asText(), row));
-            assertEquals("none", byName.get("Hammer Curl").get("reason").asText(),
+            assertEquals("none", byName.get("Zorp Library Curl").get("reason").asText(),
                     "an exercise no video was ever found for");
             var hidden = byName.get("Barbell Bench Press");
             assertEquals("unavailable", hidden.get("reason").asText(), "a video the check hid");
@@ -450,6 +453,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                     JOIN exercises e ON e.id = v.exercise_id
                     WHERE e.account_id IS NULL AND e.name = 'Barbell Bench Press'
                     """);
+            jdbcTemplate.update("DELETE FROM exercises WHERE account_id IS NULL AND name = 'Zorp Library Curl'");
         }
     }
 

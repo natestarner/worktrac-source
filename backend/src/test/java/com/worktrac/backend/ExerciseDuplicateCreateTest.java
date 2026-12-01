@@ -106,23 +106,23 @@ class ExerciseDuplicateCreateTest extends AbstractIntegrationTest {
 
     @Test
     void secondCreateOfTheSameNameAndMeasureReturnsTheExistingExercise() throws Exception {
-        JsonNode first = add("Zercher Squat", "strength");
-        JsonNode second = add("Zercher Squat", "strength");
+        JsonNode first = add("Zorp Squat", "strength");
+        JsonNode second = add("Zorp Squat", "strength");
 
         // Same row, and crucially a 200 with a usable id -- NOT a 409, which would be terminal for
         // the durable create and take any sets queued behind it with it.
         assertEquals(first.get("id").asLong(), second.get("id").asLong());
-        assertEquals(1, countNamed("Zercher Squat"));
+        assertEquals(1, countNamed("Zorp Squat"));
     }
 
     @Test
     void theMatchIsCaseInsensitiveAndIgnoresSurroundingWhitespace() throws Exception {
-        JsonNode first = add("Zercher Squat", "strength");
-        JsonNode second = add("  zercher SQUAT  ", "strength");
+        JsonNode first = add("Zorp Squat", "strength");
+        JsonNode second = add("  zorp SQUAT  ", "strength");
 
         // Must agree with the client's own check, which lowercases for exactly this reason.
         assertEquals(first.get("id").asLong(), second.get("id").asLong());
-        assertEquals(1, countNamed("Zercher Squat"));
+        assertEquals(1, countNamed("Zorp Squat"));
     }
 
     @Test

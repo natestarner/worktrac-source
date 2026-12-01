@@ -39,7 +39,7 @@ import { forEachConnectivityMode } from './support/parity';
 // with a library exercise (10 of 12). It is its own follow-up (see the incident doc); asserting it
 // here would make this spec flaky on a bug it is not about, and hide the two it is.
 
-const EXERCISE = 'Zercher Squat';
+const EXERCISE = 'Zorp Squat';
 // Keep sampling this long after the outbox drains, so a late refetch that would change the list is
 // inside the watch.
 const SETTLE_MS = 2500;

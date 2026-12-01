@@ -219,13 +219,40 @@ Fifty exercises joined the library (163 to 213), approved by Nate from a hand-cu
   account first" preference that creating an exercise applies. Nothing on the server changes, and
   the library row stays reachable wherever it is already in someone's list.
 
+## The 2026-11-30 library expansion and video backfill (V115-V120)
+
+103 exercises joined the library (213 to 316), reviewed with Nate. After this every library
+exercise has a drawing and a how-to video.
+
+- **Where they came from.** Claude Duet listed every exercise that both RepDB's free dataset (a
+  drawing) and YouTube (an embeddable how-to video) had and the library lacked: 119 candidates. 13
+  were dropped. Most duplicated an exercise we already had: Wide-Grip Pull-up is Pull-up (the same
+  video), Weighted Pull-up and Weighted Dips are Pull-up and Chest Dip with added weight (both are
+  bodyweight load type, so a second name would split their records), Seated Dumbbell Shoulder Press
+  is Dumbbell Overhead Press, and so on. The rest had no usable video. Their names became aliases of
+  the exercise they duplicate. The three mobility stretches were left out by Nate's choice.
+- **Huddle's naming** as V98 set out. The RepDB and Muscle & Strength names are aliases only where
+  search would not already find the exercise from them. Search matches every typed word inside the
+  name, so "Close Grip Push Up" already finds "Close-Grip Push-up".
+- **"Sissy Squat"** moved from being an alias of Weighted Sissy Squat to the bodyweight exercise's
+  own name (V117 deletes the alias before adding the others).
+- **Tracking and load type are on the row** (V115): all reps except Plate Pinch (a timed hold),
+  load type by V108's rule, and the band exercises are bodyweight (a band has no number to enter).
+- **Muscles** (V116) started from Muscle & Strength's exercise profiles, trimmed to V93's rule
+  (real helpers only).
+- **Videos.** V119 holds the new exercises' videos and V120 the 134 older ones that had none.
+  `docs/exercise-videos/README.md` has the sources and how start times were set.
+- **Test names.** Tests that create a household exercise use names the library will never have
+  ("Zorp Squat", "Zorp Dip"). "Zercher Squat", "Sissy Squat" and "Ring Dip" are library exercises
+  now, so creating one resolves to the library row.
+
 ## Exercise thumbnails (V110/V111)
 
 Every library exercise has a drawn thumbnail, shown beside it in exercise search (the Log tab's
 search screen and the routine editor's). Added 2026-11-29.
 
 **Where the pictures come from.** They are made outside this repo, in the sibling folder
-`huddle-exercise-thumbnails` (its README has the whole pipeline). 181 are RepDB's free flat
+`huddle-exercise-thumbnails` (its README has the whole pipeline). 284 are RepDB's free flat
 drawings (github.com/RepDB/exercise-dataset), restyled by code only: transparent background,
 charcoal shirt, terracotta shorts. 32 were drawn with Grok on a green screen for exercises RepDB
 lacks or matches poorly, then keyed and framed by the same code. RepDB's free-tier licence asks for
