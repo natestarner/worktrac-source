@@ -325,7 +325,7 @@ agree, which is the same shape `ADMIN_EMAILS` and `ACS_EMAIL_CONNECTION_STRING` 
 |---|---|
 | `STRIPE_SECRET_KEY` | `sk_test_` in lower, `sk_live_` in prod. A real credential in both |
 | `STRIPE_PUBLISHABLE_KEY` | Not secret — it is handed to the browser — but kept alongside the rest |
-| `STRIPE_WEBHOOK_SECRET` | `whsec_` from the **Dashboard endpoint** for that environment. Local development uses the different one `stripe listen` mints |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_` from the **Dashboard endpoint** for that environment. Local development uses the different one `stripe listen` mints. The endpoints are `https://api.dev.huddle.fitness/api/webhooks/stripe` (sandbox, "Worktrac Lower") and `https://api.huddle.fitness/api/webhooks/stripe` (live, "Prod Huddle Stripe Events"). To move one, **edit its URL** rather than creating a new destination: a new destination has a new `whsec_`, which means updating this secret and redeploying |
 | `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY` | Price ids differ between sandbox and live |
 | `STRIPE_RETURN_URL` | `https://app.dev.huddle.fitness/app/billing` / `https://app.huddle.fitness/app/billing` |
 | `COMPED_EMAILS` | Comma-separated. **Set it as a SECRET, not a plaintext workflow value** — these are other people's personal addresses, unlike `ADMIN_EMAILS`' single team address |

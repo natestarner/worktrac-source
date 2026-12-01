@@ -7,6 +7,11 @@
 > record of how it was done. Why this move: `latency.md`. Who does what: steps marked
 > **[you]** need Azure write access, the DNS registrar or App Store Connect, which Claude doesn't
 > have. Claude does the deploy-repo PRs and all the checking.
+>
+> **⚠️ Missed: both Stripe webhooks** (sandbox and live) still pointed at the East US apps and failed
+> from their deletion until 2026-12-01. This doc said they used the custom domains; they didn't
+> (`docs/incidents/2026-12-01-stripe-webhooks-left-on-east-us.md`). Every inbound webhook and where
+> to check it is in "Inbound webhooks" at the end.
 
 ## What moves and what doesn't
 
@@ -31,7 +36,7 @@ the old app stays up as the rollback until the move is proven.
 | Do the custom domains need new `asuid` TXT records? | **No.** The verification ID is per subscription (both environments here share `165AE077…`), and the TXT records already hold it |
 | Can two backends safely share the database during the switch? | **Yes.** Several replicas are already supported (`scaling.md`): ShedLock for scheduled jobs, the access-invalidation log, the outbox with leases. Session tokens are stateless and share the signing secret |
 | Does it cost more? | **No.** Consumption prices are identical in both regions (Azure Retail Prices API: $0.000024/vCPU-s active, $0.000003/GiB-s). There's a few days of double prod running cost while the old app is kept as the rollback |
-| What else calls the raw East US address? | **Two things**: iOS 1.0.0 (build 9) and the email delivery webhook. See "Downsides" 2 and 3 |
+| What else calls the raw East US address? | **Two things**: iOS 1.0.0 (build 9) and the email delivery webhook. See "Downsides" 2 and 3. **Wrong: four.** Both Stripe webhooks did too; this was answered from the repo, not the Stripe Dashboard (see the status note) |
 | DNS | Namecheap (`registrar-servers.com`). The API CNAMEs have a **30-minute TTL** |
 
 ## Downsides, and what each step does about them
@@ -84,9 +89,11 @@ the old app stays up as the rollback until the move is proven.
 8. **Region risk: no worse, slightly better.** Today an outage in *either* region takes the app down,
    because the database is in Central US. Afterwards only a Central US outage does, and that was
    already true.
-9. **Not downsides:** Stripe and Apple webhooks, Sign in with Apple/Google, the iOS builds from
+9. **Not downsides:** Apple webhooks, Sign in with Apple/Google, the iOS builds from
    1.1.0 on, CORS and the CSP all use the custom domains or the frontend's origin, so they don't
    change. During DNS propagation they may land on either app, and both answer correctly.
+   **Corrected 2026-12-01:** this item also listed the Stripe webhooks, and that was wrong. Both
+   still used the raw East US hostnames and broke when the old apps were deleted (status note).
 10. **The legacy `*.starnerconsulting.co` API hostnames are dropped, not moved.**
     `worktrac-api.` and `worktrac-api-dev.` are still bound with certificates, but nothing ever
     shipped with them. Checked 2026-11-20:
@@ -231,3 +238,16 @@ az containerapp env delete -g worktrac-rg -n worktrac-env --yes
 (`worktrac-env-cus`) with two certificates; the legacy API names return NXDOMAIN from GoDaddy and
 from public DNS; `api.huddle.fitness` and `api.dev.huddle.fitness` answer 200 with a 30-minute TTL;
 prod logged no errors in the hour after.
+
+## Inbound webhooks: check each one in its own console
+
+Every third-party service that calls the backend, as checked on 2026-12-01. **Before moving or
+renaming a backend host, open each console and read the URL there.** This table records what was
+true on that date; it doesn't replace looking.
+
+| Caller | Where it's set | Lower | Prod |
+|---|---|---|---|
+| Stripe | Dashboard → Developers → Webhooks (Workbench "event destinations"); sandbox and live mode separately | `https://api.dev.huddle.fitness/api/webhooks/stripe` | `https://api.huddle.fitness/api/webhooks/stripe` |
+| Email delivery status | Event Grid system topics `worktrac-comms-{lower,prod}-topic` (readable with `az`). The URL carries `?key=`: change only the host | `https://api.dev.huddle.fitness/api/webhooks/email-delivery?key=…` | `https://api.huddle.fitness/api/webhooks/email-delivery?key=…` |
+| App Store Server Notifications | App Store Connect → the app → App Information. Production **and** Sandbox URL, on each app | `https://api.dev.huddle.fitness/api/webhooks/store/app-store` (Huddle Lower, both fields) | `https://api.huddle.fitness/api/webhooks/store/app-store` (Huddle, both fields: App Review and TestFlight buy in sandbox against prod) |
+| Sign in with Apple | developer.apple.com → Identifiers → App ID → Sign In with Apple → Edit. Cancel out if it's right: saving a capability change invalidates the provisioning profiles | `https://api.dev.huddle.fitness/api/webhooks/apple-sign-in` (`fitness.huddle.app.lower`) | `https://api.huddle.fitness/api/webhooks/apple-sign-in` (`fitness.huddle.app`) |
