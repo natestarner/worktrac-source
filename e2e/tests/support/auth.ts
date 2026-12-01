@@ -236,8 +236,8 @@ export async function loginAs(page: Page, email: string, password: string): Prom
   await page.goto('/login');
   // LoginPage's placeholders are "Email"/"Password"; RegisterPage's are the you@example.com /
   // "At least 8 characters" pair registerHousehold uses. They are different screens.
-  await page.getByPlaceholder('Email', { exact: true }).fill(email);
-  await page.getByPlaceholder('Password', { exact: true }).fill(password);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/app\/log/);
 }

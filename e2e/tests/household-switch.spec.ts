@@ -52,8 +52,8 @@ test.describe('One login, two households', () => {
     const { sharedEmail, password } = await twoHouseholds(page, request);
 
     await page.goto('/login');
-    await page.getByPlaceholder('Email', { exact: true }).fill(sharedEmail);
-    await page.getByPlaceholder('Password', { exact: true }).fill(password);
+    await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
+    await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();
 
     // Not signed in yet -- the picker stands between the password and a session.
@@ -79,8 +79,8 @@ test.describe('One login, two households', () => {
     const { sharedEmail, password } = await twoHouseholds(page, request);
 
     await page.goto('/login');
-    await page.getByPlaceholder('Email', { exact: true }).fill(sharedEmail);
-    await page.getByPlaceholder('Password', { exact: true }).fill(password);
+    await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
+    await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();
     await page.getByRole('button', { name: /you own this/ }).click();
     await expect(page).toHaveURL(/\/app\/log/);
@@ -112,8 +112,8 @@ test.describe('One login, two households', () => {
     const { sharedEmail, password } = await twoHouseholds(page, request);
 
     await page.goto('/login');
-    await page.getByPlaceholder('Email', { exact: true }).fill(sharedEmail);
-    await page.getByPlaceholder('Password', { exact: true }).fill(password);
+    await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
+    await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();
     await page.getByRole('button', { name: /you own this/ }).click();
     await expect(page).toHaveURL(/\/app\/log/);
@@ -180,8 +180,8 @@ test.describe('Household picker on a narrow phone', () => {
     await logout(page);
 
     await page.goto('/login');
-    await page.getByPlaceholder('Email', { exact: true }).fill(sharedEmail);
-    await page.getByPlaceholder('Password', { exact: true }).fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('heading', { name: 'Choose a household' })).toBeVisible();
 

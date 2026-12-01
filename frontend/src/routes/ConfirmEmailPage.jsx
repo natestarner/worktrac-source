@@ -187,6 +187,7 @@ export default function ConfirmEmailPage() {
         }}
       >
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Check your email</h1>
+        <title>Check your email · Huddle</title>
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
           Enter the 6-digit code we sent to {email}. Not there? Check your spam or junk folder.
         </div>

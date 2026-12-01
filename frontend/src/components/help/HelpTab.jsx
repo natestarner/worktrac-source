@@ -98,6 +98,7 @@ export default function HelpTab() {
       <BackLink onClick={goBack}>&larr; Back</BackLink>
 
       <h1 className="help-title">Huddle Handbook</h1>
+      <title>Huddle Handbook · Huddle</title>
       <p className="help-standfirst">
         Everything worth knowing about tracking your household&rsquo;s workouts. That includes the
         handful of things that look obvious and aren&rsquo;t.

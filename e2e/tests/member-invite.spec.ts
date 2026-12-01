@@ -364,8 +364,8 @@ test.describe('Enabling a member login', () => {
     await page.goto('/login');
     // Not loginAs(): that helper asserts the sign-in SUCCEEDS. The LoginPage placeholders are
     // Email/Password -- you@example.com belongs to RegisterPage, a different screen.
-    await page.getByPlaceholder('Email', { exact: true }).fill(memberEmail);
-    await page.getByPlaceholder('Password', { exact: true }).fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(memberEmail);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page).not.toHaveURL(/\/app\//);

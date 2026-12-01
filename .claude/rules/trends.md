@@ -337,6 +337,9 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
   dataviz skill's `validateOrdinal` against each mode's surface — not the categorical
   `--chart-cat-*` slots. Re-validate if you restep it; the categorical validator fails a correct
   sequential ramp by design.
+- **The heatmap is ONE Tab stop** (roving tabindex: Tab lands on today, arrows move by day and
+  week, Home/End to the ends, never past today). Every day was a Tab stop: 182 presses to get past
+  the card. Pinned in `ConsistencyHeatmap.test.jsx`.
 - **The heatmap draws a month label whole or not at all.** On a phone the grid scrolls (opening at
   today) under a weekday column pinned with an opaque background, so the oldest visible month's
   label started under it and read as a fragment ("ul" for Jul). `consistencyGrid.js#firstClearLabelColumn`

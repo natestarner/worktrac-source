@@ -98,6 +98,10 @@ test.describe('Accessibility baseline', () => {
     ).toBeLessThanOrEqual(0);
 
     // Tab from the document start: the skip link is deliberately the first thing focus reaches.
+    // A fresh load, because closing the welcome dialog sends focus to the main content when the
+    // control that was focused before it has gone (Modal.jsx), and Tab then starts from there.
+    await page.reload();
+    await expect(page.locator('#main-content')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(skip).toBeFocused();
 

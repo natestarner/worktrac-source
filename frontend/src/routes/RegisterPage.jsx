@@ -194,6 +194,7 @@ export default function RegisterPage() {
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>
           {isProIntent ? 'Create your account' : 'Create your household'}
         </h1>
+        <title>{`${isProIntent ? 'Create your account' : 'Create your household'} · Huddle`}</title>
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
           You'll be the primary login — kids and training partners get added inside the app, no login needed.
         </div>

@@ -77,8 +77,8 @@ test.describe('Cold backend recovery', () => {
       await route.abort('connectionfailed').catch(() => {});
     });
 
-    await page.getByPlaceholder('Email').fill(email);
-    await page.getByPlaceholder('Password').fill('password123');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
 
     // A human message, not the AbortController's "signal is aborted without reason".

@@ -40,7 +40,8 @@ export const INTERVAL_ORDER = ['YEAR', 'MONTH'];
 // paid benefit would be false at the point of sale.
 export const PLUS_BENEFITS = [
   { id: 'history', label: 'Your whole history: every workout, for as long as you keep it' },
-  { id: 'records', label: 'All-time records and trends over any range' },
+  // "Over any range" read as if Free had no range buttons; it has them, over 90 days (1.5 test pass).
+  { id: 'records', label: 'All-time records, and Trends beyond the last 90 days' },
   { id: 'import', label: 'Import past workouts from a spreadsheet or another app' },
   { id: 'logins', label: 'A personal login for anyone in the household who wants one' },
   // PlanFeature.MANAGER_ROLE -- the "Trusted" toggle. Kept apart from "logins" so this list stays
