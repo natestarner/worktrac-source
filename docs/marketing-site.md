@@ -116,10 +116,18 @@ That's harmless, because nothing reads Open Graph tags inside an installed app.
 
 ### No CORS change is needed
 
-Every CTA is a plain link to the environment's own app (`APP_ORIGIN`). The marketing site makes no
-API calls, so `CORS_ALLOWED_ORIGINS` does not need `huddle.fitness` added. If a
-form is ever added here (a waitlist, a newsletter), that stops being true and
-the origin has to be added to both `backend-env.json` files in the deploy repo.
+Every CTA is a plain link to the environment's own app (`APP_ORIGIN`). The one call the site makes
+is `page-view.js`'s anonymous page count (since 2026-11-30): a `text/plain` `sendBeacon` to
+`<api>/public/page-views`, which needs no CORS preflight and reads no response, and that path sits
+outside `/api/**`, the only path CORS is registered for. So `CORS_ALLOWED_ORIGINS` still does not
+need `huddle.fitness` added. The API host is derived from the page's own `__APP_ORIGIN__` (read off
+the script tag's `data-app-origin`): `app.<domain>` becomes `api.<domain>`; anything else (a local
+preview) posts to the app's own origin, whose dev server forwards `/public`. Every page carries the
+tag; a new page needs it too (the 404 page names itself with `data-page`). Details:
+`.claude/rules/admin-portal.md`.
+
+If a form is ever added here (a waitlist, a newsletter), that stops being true and the origin has
+to be added to both `backend-env.json` files in the deploy repo.
 
 ## One-time setup
 

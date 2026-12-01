@@ -136,6 +136,17 @@ export function formatDate(iso) {
   });
 }
 
+// A calendar day sent as "yyyy-mm-dd" with no time or zone (the admin portal's "last seen", a UTC
+// day). Built from its parts rather than `new Date(str)`, which parses a bare date as UTC midnight
+// and shows the day before anywhere west of Greenwich.
+export function formatCalendarDay(dayStr) {
+  if (!dayStr) return '—';
+  const [y, m, d] = String(dayStr).split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  if (Number.isNaN(date.getTime())) return '—';
+  return localeFormat(date, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 export function formatDateTime(iso) {
   if (!iso) return '—';
   return localeFormat(new Date(iso), {

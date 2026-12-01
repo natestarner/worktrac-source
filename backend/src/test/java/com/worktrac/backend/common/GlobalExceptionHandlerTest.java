@@ -34,7 +34,26 @@ import static org.mockito.Mockito.when;
 class GlobalExceptionHandlerTest {
 
     private final RegistrationAuditService auditService = mock(RegistrationAuditService.class);
-    private final GlobalExceptionHandler handler = new GlobalExceptionHandler(auditService);
+    private final ServerErrorRecorder serverErrorRecorder = mock(ServerErrorRecorder.class);
+    private final GlobalExceptionHandler handler = new GlobalExceptionHandler(auditService, serverErrorRecorder);
+
+    // The Errors tab keeps every 5xx and nothing else: a 4xx is the caller's mistake, not ours.
+    @Test
+    void every5xxIsKeptForTheErrorsTabAndA4xxIsNot() {
+        HttpServletRequest request = requestTo("/api/exercises");
+        DataAccessResourceFailureException dbError = new DataAccessResourceFailureException("db unreachable");
+        IllegalStateException bug = new IllegalStateException("boom");
+
+        handler.handleDataAccess(dbError, request);
+        handler.handleUnexpected(bug, request);
+        handler.handleMalformedRequest(new HttpMessageNotReadableException("bad body", (HttpInputMessage) null), request);
+
+        org.mockito.Mockito.verify(serverErrorRecorder)
+                .record(ServerErrorRecorder.Kind.DATABASE, 503, request, dbError);
+        org.mockito.Mockito.verify(serverErrorRecorder)
+                .record(ServerErrorRecorder.Kind.SERVER, 500, request, bug);
+        org.mockito.Mockito.verifyNoMoreInteractions(serverErrorRecorder);
+    }
 
     private HttpServletRequest requestTo(String uri) {
         HttpServletRequest request = mock(HttpServletRequest.class);

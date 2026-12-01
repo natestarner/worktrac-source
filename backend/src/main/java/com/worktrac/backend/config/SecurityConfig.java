@@ -1,6 +1,7 @@
 package com.worktrac.backend.config;
 
 import com.worktrac.backend.security.AuthRequestLoggingFilter;
+import com.worktrac.backend.activity.LoginActivityRecorder;
 import com.worktrac.backend.security.JwtAuthenticationFilter;
 import com.worktrac.backend.security.TokenAuthenticator;
 import com.worktrac.backend.security.RequestDiagnosticsFilter;
@@ -33,6 +34,7 @@ public class SecurityConfig {
                                                      CorsConfigurationSource corsConfigurationSource,
                                                      RequestLimitProperties requestLimitProperties,
                                                      AdminProperties adminProperties,
+                                                     LoginActivityRecorder loginActivityRecorder,
                                                      // On in lower only -- see RequestDiagnosticsFilter.
                                                      @Value("${app.request-log.enabled:false}") boolean logEveryRequest)
             throws Exception {
@@ -104,6 +106,10 @@ public class SecurityConfig {
                         // notification itself, an Apple-signed JWT addressed to our client id,
                         // verified in AppleNotificationController before anything is read.
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/apple-sign-in").permitAll()
+                        // Anonymous page counts from the marketing site and the web app. Adds one to
+                        // an allowlisted page's daily count and answers 204 with nothing to read; see
+                        // PageViewController for the rate limits and why it sits outside /api.
+                        .requestMatchers(HttpMethod.POST, "/public/page-views").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 // setStatus, not sendError: sendError triggers the servlet container's internal
@@ -128,7 +134,7 @@ public class SecurityConfig {
                 // reaches a controller is still tagged with its correlation id in the logs. Same
                 // "must be positioned relative to an already-registered filter" constraint as
                 // above, hence relative to AuthRequestLoggingFilter rather than to the chain head.
-                .addFilterBefore(new JwtAuthenticationFilter(tokenAuthenticator, adminProperties),
+                .addFilterBefore(new JwtAuthenticationFilter(tokenAuthenticator, adminProperties, loginActivityRecorder),
                         UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new AuthRequestLoggingFilter(), JwtAuthenticationFilter.class)
                 .addFilterBefore(new RequestDiagnosticsFilter(logEveryRequest), AuthRequestLoggingFilter.class)

@@ -3,6 +3,15 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/admin/**"
   - "frontend/src/routes/admin/**"
   - "frontend/src/components/admin/**"
+  - "backend/src/main/java/com/worktrac/backend/activity/**"
+  - "backend/src/main/java/com/worktrac/backend/pageview/**"
+  - "backend/src/main/java/com/worktrac/backend/common/BestEffortWriter.java"
+  - "backend/src/main/java/com/worktrac/backend/common/ServerErrorRecorder.java"
+  - "backend/src/main/java/com/worktrac/backend/ratelimit/PageViewRateLimiter.java"
+  - "frontend/src/lib/pageNames.js"
+  - "frontend/src/lib/native/pageViews.js"
+  - "frontend/src/components/shared/PageViewBeacon.jsx"
+  - "marketing/page-view.js"
 ---
 
 # Admin portal invariants
@@ -35,6 +44,51 @@ The three exceptions (any new admin action touching app data needs the same expl
 `HandlerPermissionCoverageTest`'s exempt list by class name, so a route on a *new* class fails the
 build until it is listed there — and the reason it can be exempt at all is the route-level gate
 above. `TestDataAdminController` is separate only because it needs `@Profile` gating.
+
+## Usage, Pages and Errors: what the portal records about the app's use
+
+The Accounts/People/Logins/Overview usage columns and the Pages and Errors tabs. Reasoning:
+`docs/architecture/admin-portal.md`. Three small records, each decided by Nate on 2026-11-30:
+
+| Record | Grain | Written by | Kept |
+|---|---|---|---|
+| `login_activity_days` (V112) | a login used Huddle on a UTC day, on a platform | `LoginActivityRecorder`, from `JwtAuthenticationFilter` | 400 days |
+| `page_view_days` (V114) | an anonymous count per page per day (+ referrer host, website only) | `PageViewCounter`, from `POST /public/page-views` | 400 days |
+| `server_errors` (V113) | one row per 5xx a request was answered with | `ServerErrorRecorder`, from `GlobalExceptionHandler` | 30 days |
+
+- **⚠️ Never per-account page tracking.** Declined explicitly: the privacy policy doesn't list it,
+  it would include children's sign-ins, and it would change the App Store privacy label. Activity is
+  a DAY per login (covered as "Operational records: timestamps"); page counts carry no account,
+  login, IP, cookie or device id (`AdminAuthorizationTest` asserts `page_view_days` has exactly its
+  five columns). The privacy policy's "Anonymous page counts" line describes exactly this; change
+  them together.
+- **⚠️ The App Store app sends no page counts** (`lib/native/pageViews.js`'s native branch), so its
+  privacy label ("no usage data") stays true. Sending them from the app means a new label answer and
+  a `PrivacyInfo.xcprivacy` entry first.
+- **⚠️ Recording must never slow or fail the request it observes.** All three write through
+  `common/BestEffortWriter`: one background thread per recorder, a bounded queue, and a 5-minute
+  pause after a DB failure. It is the one mechanism for that job; don't make a write synchronous
+  "for simplicity" and don't add a second off-thread writer. What it drops is named: a full queue,
+  a failed write, a shutdown. A recorder that remembers "already written" passes `onDropped`
+  (`LoginActivityRecorder` releases the day's claim so the next request retries).
+- **Errors are capped at `ServerErrorRecorder.PER_MINUTE` (60) per replica**, so an outage keeps a
+  sample, not thousands of rows. Only 5xx: a 4xx is the caller's mistake. A database that is fully
+  down cannot be recorded (recording is a write); the Azure alerts cover that. No stack trace and
+  no query string: the route has ids replaced by `{id}`, and the correlation id finds the rest in
+  the container log.
+- **`/public/page-views` sits outside `/api` on purpose**: CORS is registered for `/api/**` from
+  `CORS_ALLOWED_ORIGINS`, and a `text/plain` beacon needs no grant if no CORS config claims its
+  path. Don't move it under `/api` (the marketing origin would need adding to both deploy
+  environments) and don't give it a CORS registration. It answers 204 to everything, counts only
+  `PagePaths` (keep it in step with `frontend/src/lib/pageNames.js`), is rate-limited per IP and
+  globally (`PageViewRateLimiter`; the IP is never stored), and ignores self-declared crawlers.
+  It is the third permitAll POST that isn't a webhook, and on `HandlerPermissionCoverageTest`'s
+  exempt list for that reason.
+- `login_activity_days` cascades with `users`, like `user_identities` (V103). `server_errors.user_id`
+  deliberately has no FK. `UsageDataRetention` (ShedLocked) prunes all three daily.
+- **`AdminUsageRepository` / `AdminObservabilityRepository` answer each question with one grouped
+  statement**, never a lookup per row. `users.password_hash` is read only as `IS NOT NULL`;
+  Apple/Google subjects never leave the server (`AdminAuthorizationTest#usageNumbers…`).
 
 ## Granting a paid plan (`CompGrantService`) — exception #3
 

@@ -1,5 +1,6 @@
 package com.worktrac.backend.security;
 
+import com.worktrac.backend.activity.LoginActivityRecorder;
 import com.worktrac.backend.config.AdminProperties;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountAccessService;
@@ -25,10 +26,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final TokenAuthenticator tokenAuthenticator;
     private final AdminProperties adminProperties;
+    private final LoginActivityRecorder loginActivityRecorder;
 
-    public JwtAuthenticationFilter(TokenAuthenticator tokenAuthenticator, AdminProperties adminProperties) {
+    public JwtAuthenticationFilter(TokenAuthenticator tokenAuthenticator, AdminProperties adminProperties,
+                                   LoginActivityRecorder loginActivityRecorder) {
         this.tokenAuthenticator = tokenAuthenticator;
         this.adminProperties = adminProperties;
+        this.loginActivityRecorder = loginActivityRecorder;
     }
 
     @Override
@@ -69,6 +73,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // the correlation id is available from a header on every request, the user id only
                 // once a token has been parsed.
                 MDC.put(RequestDiagnosticsFilter.USER_ID_MDC_KEY, String.valueOf(principal.userId()));
+                // "This login used Huddle today, on this platform" for the admin portal. A map
+                // lookup on every request but the day's first, whose write is queued off this
+                // thread -- it can neither slow nor fail the request (see LoginActivityRecorder).
+                // The client comes from the MDC, already sanitized by RequestDiagnosticsFilter.
+                loginActivityRecorder.record(principal.userId(),
+                        MDC.get(RequestDiagnosticsFilter.CLIENT_MDC_KEY));
             });
         }
         filterChain.doFilter(request, response);

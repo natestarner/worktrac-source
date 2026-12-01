@@ -59,7 +59,9 @@ class HandlerPermissionCoverageTest {
             "EmailDeliveryWebhookController",
             "AdminController",
             "TestDataAdminController",
-            "TestSupportController");
+            "TestSupportController",
+            // permitAll POST /public/page-views: anonymous daily page counts, nothing household-owned.
+            "PageViewController");
 
     @Test
     void everyApiHandlerDeclaresItsPermissions() throws Exception {

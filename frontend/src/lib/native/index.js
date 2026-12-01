@@ -28,6 +28,7 @@ export {
   unfinishedTransactions,
 } from './purchases';
 export { appPathForUrl, appReturnUrl, listenForAppLinks } from './appLinks';
+export { sendPageView } from './pageViews';
 export { keepFocusedFieldVisible } from './keyboard';
 export { requestAppReview, appReviewUrl } from './review';
 export {
