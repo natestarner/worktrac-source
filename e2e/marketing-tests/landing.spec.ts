@@ -210,6 +210,9 @@ test.describe('marketing landing page', () => {
       if (r.status() >= 400 && !r.url().includes('fonts.g')) failed.push(`${r.status()} ${r.url()}`);
     });
 
+    // The page's anonymous count beacon (page-view.js) goes to the API, not this site: answer it
+    // here so this checks the PAGE, and a local preview with no app on :3000 isn't a console error.
+    await page.route('**/public/page-views', (route) => route.fulfill({ status: 204 }));
     await page.goto('/', { waitUntil: 'networkidle' });
 
     expect(errors).toEqual([]);

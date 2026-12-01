@@ -28,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -58,6 +60,7 @@ public class AdminService {
     // household?") so the Accounts tab does not have to re-derive it. The WRITES it owns are
     // reached from AdminController directly, not through this read-only service.
     private final CompGrantService compGrantService;
+    private final AdminUsageRepository usageRepository;
     private final Clock clock;
 
     // The subset of RegistrationEventType that represents a known email send/delivery outcome
@@ -83,7 +86,8 @@ public class AdminService {
                          ContactMessageService contactMessageService,
                          SubscriptionRepository subscriptionRepository,
                          SubscriptionService subscriptionService,
-                         CompGrantService compGrantService, Clock clock) {
+                         CompGrantService compGrantService, AdminUsageRepository usageRepository,
+                         Clock clock) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.personRepository = personRepository;
@@ -97,6 +101,7 @@ public class AdminService {
         this.subscriptionRepository = subscriptionRepository;
         this.subscriptionService = subscriptionService;
         this.compGrantService = compGrantService;
+        this.usageRepository = usageRepository;
         this.clock = clock;
     }
 
@@ -105,9 +110,13 @@ public class AdminService {
         Instant now = clock.instant();
         Instant sevenDaysAgo = now.minus(Duration.ofDays(7));
         Instant thirtyDaysAgo = now.minus(Duration.ofDays(30));
+        LocalDate today = todayUtc();
+        LocalDate last30 = today.minusDays(29);
+        long totalAccounts = accountRepository.count();
+        AdminUsageRepository.SignInTotals signIns = usageRepository.signInTotals();
 
         return new AdminOverviewDto(
-                accountRepository.count(),
+                totalAccounts,
                 userRepository.count(),
                 personRepository.count(),
                 workoutSessionRepository.count(),
@@ -116,7 +125,43 @@ public class AdminService {
                 userRepository.countByCreatedAtAfter(thirtyDaysAgo),
                 workoutSessionRepository.countDistinctActiveAccountsSince(sevenDaysAgo),
                 workoutSessionRepository.countDistinctActiveAccountsSince(thirtyDaysAgo),
-                pendingRegistrationRepository.count());
+                pendingRegistrationRepository.count(),
+                usageRepository.activeLoginsSince(today),
+                usageRepository.activeLoginsSince(today.minusDays(6)),
+                usageRepository.activeLoginsSince(last30),
+                usageRepository.activeLoginsByPlatformSince(last30),
+                signIns.logins(),
+                signIns.password(),
+                signIns.apple(),
+                signIns.google(),
+                signIns.withoutPassword(),
+                accountsByPlan(totalAccounts),
+                usageRepository.routinesByAccount().size(),
+                usageRepository.customExercisesByAccount().size(),
+                usageRepository.checkInsByAccount().size(),
+                toLongMap(membershipRepository.countGroupedByAccount()).values().stream()
+                        .filter(logins -> logins > 1).count(),
+                Math.max(0, totalAccounts - workoutSessionRepository.countGroupedByAccount().size()));
+    }
+
+    // Entitled plan per household, derived the same way listAccounts derives each row's, so the two
+    // tabs cannot disagree. A household with no subscription row is FREE, as everywhere else.
+    private Map<String, Long> accountsByPlan(long totalAccounts) {
+        Map<String, Long> result = new java.util.TreeMap<>();
+        long withSubscription = 0;
+        for (Subscription subscription : subscriptionRepository.findAll()) {
+            withSubscription++;
+            result.merge(subscriptionService.entitledPlan(subscription).name(), 1L, Long::sum);
+        }
+        if (totalAccounts > withSubscription) {
+            result.merge(BillingPlan.FREE.name(), totalAccounts - withSubscription, Long::sum);
+        }
+        return result;
+    }
+
+    // "Today" and "the last 30 days" are UTC calendar days, the grain login_activity_days is kept in.
+    private LocalDate todayUtc() {
+        return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
     @Transactional(readOnly = true)
@@ -135,6 +180,14 @@ public class AdminService {
         // it N+1 in the one place that deliberately reads across all tenants.
         Map<Long, Subscription> subscriptionByAccount = subscriptionRepository.findAll().stream()
                 .collect(Collectors.toMap(s -> s.getAccount().getId(), s -> s, (a, b) -> a));
+        Map<Long, Long> routinesByAccount = usageRepository.routinesByAccount();
+        Map<Long, Long> customExercisesByAccount = usageRepository.customExercisesByAccount();
+        Map<Long, Long> checkInsByAccount = usageRepository.checkInsByAccount();
+        Map<Long, AdminUsageRepository.SignInCounts> signInsByAccount = usageRepository.signInCountsByAccount();
+        Map<Long, AdminUsageRepository.Activity> activityByAccount =
+                usageRepository.activityByAccount(todayUtc().minusDays(29));
+        AdminUsageRepository.SignInCounts noSignIns = new AdminUsageRepository.SignInCounts(0, 0, 0);
+        AdminUsageRepository.Activity noActivity = new AdminUsageRepository.Activity(null, 0, List.of(), null);
 
         return accountRepository.findAll().stream()
                 .sorted(Comparator.comparing(Account::getCreatedAt).reversed())
@@ -174,7 +227,16 @@ public class AdminService {
                         subscriptionField(subscriptionByAccount, account, Subscription::getStripeCustomerId, null),
                         subscriptionService.billingSource(subscriptionByAccount.get(account.getId())),
                         subscriptionField(subscriptionByAccount, account, Subscription::getStoreEnvironment, null),
-                        subscriptionField(subscriptionByAccount, account, Subscription::getStoreSubscriptionId, null)))
+                        subscriptionField(subscriptionByAccount, account, Subscription::getStoreSubscriptionId, null),
+                        routinesByAccount.getOrDefault(account.getId(), 0L),
+                        customExercisesByAccount.getOrDefault(account.getId(), 0L),
+                        checkInsByAccount.getOrDefault(account.getId(), 0L),
+                        signInsByAccount.getOrDefault(account.getId(), noSignIns).password(),
+                        signInsByAccount.getOrDefault(account.getId(), noSignIns).apple(),
+                        signInsByAccount.getOrDefault(account.getId(), noSignIns).google(),
+                        activityByAccount.getOrDefault(account.getId(), noActivity).lastSeen(),
+                        activityByAccount.getOrDefault(account.getId(), noActivity).activeDays(),
+                        activityByAccount.getOrDefault(account.getId(), noActivity).platforms()))
                 .toList();
     }
 
@@ -189,9 +251,54 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<AdminPersonDto> listPeople() {
         Map<Long, String> emailByAccount = toStringMap(userRepository.ownerEmailGroupedByAccount());
+        PersonUsage usage = new PersonUsage(
+                usageRepository.routinesByPerson(),
+                usageRepository.sessionsByPerson(),
+                usageRepository.setsByPerson(),
+                usageRepository.checkInsByPerson(),
+                usageRepository.lastWorkoutByPerson(),
+                usageRepository.loginEmailByPerson());
 
         return personRepository.findAllWithAccount().stream()
-                .map(person -> toAdminPersonDto(person, emailByAccount))
+                .map(person -> toAdminPersonDto(person, emailByAccount, usage))
+                .toList();
+    }
+
+    private record PersonUsage(Map<Long, Long> routines, Map<Long, Long> sessions, Map<Long, Long> sets,
+                               Map<Long, Long> checkIns, Map<Long, Instant> lastWorkout,
+                               Map<Long, String> loginEmail) {
+    }
+
+    // Every login in every household, with how it signs in and when it was last used. Read-only.
+    @Transactional(readOnly = true)
+    public List<AdminLoginDto> listLogins() {
+        Instant now = clock.instant();
+        Map<Long, Map<String, Instant>> identities = usageRepository.identitiesByUser();
+        Map<Long, AdminUsageRepository.Activity> activity = usageRepository.activityByUser(todayUtc().minusDays(29));
+        Map<Long, Long> exercisesCreated = usageRepository.customExercisesByCreator();
+
+        return usageRepository.logins().stream()
+                .map(row -> {
+                    Map<String, Instant> linked = identities.getOrDefault(row.userId(), Map.of());
+                    List<String> methods = new java.util.ArrayList<>();
+                    if (row.hasPassword()) {
+                        methods.add("PASSWORD");
+                    }
+                    // TEST is lower's stand-in for Apple/Google (IdentityProvider); shown as itself.
+                    methods.addAll(linked.keySet());
+                    AdminUsageRepository.Activity seen = activity.get(row.userId());
+                    Instant lockedUntil = row.lockedUntil() != null && row.lockedUntil().isAfter(now)
+                            ? row.lockedUntil() : null;
+                    return new AdminLoginDto(
+                            row.userId(), row.email(), row.platformRole(), row.createdAt(), lockedUntil,
+                            row.accountId(), row.accountName(), row.accountRole(), row.personName(),
+                            row.joinedAt(), methods, linked.get("APPLE"), linked.get("GOOGLE"),
+                            seen == null ? null : seen.lastSeen(),
+                            seen == null ? 0 : seen.activeDays(),
+                            seen == null ? List.of() : seen.platforms(),
+                            seen == null ? null : seen.latestBuild(),
+                            exercisesCreated.getOrDefault(row.userId(), 0L));
+                })
                 .toList();
     }
 
@@ -283,16 +390,23 @@ public class AdminService {
         };
     }
 
-    private AdminPersonDto toAdminPersonDto(Person person, Map<Long, String> emailByAccount) {
+    private AdminPersonDto toAdminPersonDto(Person person, Map<Long, String> emailByAccount, PersonUsage usage) {
         Long accountId = person.getAccount().getId();
+        Long id = person.getId();
         return new AdminPersonDto(
-                person.getId(),
+                id,
                 person.getName(),
                 person.isPrimary(),
                 accountId,
                 person.getAccount().getName(),
                 emailByAccount.get(accountId),
-                person.getCreatedAt());
+                person.getCreatedAt(),
+                usage.routines().getOrDefault(id, 0L),
+                usage.sessions().getOrDefault(id, 0L),
+                usage.sets().getOrDefault(id, 0L),
+                usage.checkIns().getOrDefault(id, 0L),
+                usage.lastWorkout().get(id),
+                usage.loginEmail().get(id));
     }
 
     private Map<Long, Long> toLongMap(List<Object[]> rows) {

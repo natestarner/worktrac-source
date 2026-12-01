@@ -296,5 +296,6 @@
   <!-- Blocking, exactly as index.html loads it: it rewrites every CTA host on the dev
        deployment and injects noindex there. Deferring it would let a visitor tap a
        production link from the lower site before it ran. -->
+  <script src="/page-view.js" data-app-origin="__APP_ORIGIN__" defer></script>
 </body>
 </html>

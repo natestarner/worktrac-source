@@ -13,6 +13,9 @@ test.describe('pricing page', () => {
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
 
+    // The page's anonymous count beacon (page-view.js) goes to the API, not this site: answer it
+    // here so this checks the PAGE, and a local preview with no app on :3000 isn't a console error.
+    await page.route('**/public/page-views', (route) => route.fulfill({ status: 204 }));
     await page.reload();
     await expect(page.getByRole('table')).toBeVisible();
 

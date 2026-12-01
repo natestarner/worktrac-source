@@ -61,6 +61,13 @@ test.describe('Admin portal', () => {
     // counts how many people use each library exercise across every household.
     const videos = await request.get(`${apiUrl}/api/admin/library-videos`, { headers: auth });
     expect(videos.status()).toBe(403);
+    // The Logins tab lists every login in every household, with how each signs in and when it was
+    // last seen.
+    const logins = await request.get(`${apiUrl}/api/admin/logins`, { headers: auth });
+    expect(logins.status()).toBe(403);
+    // ...and the Errors and Pages tabs.
+    expect((await request.get(`${apiUrl}/api/admin/errors`, { headers: auth })).status()).toBe(403);
+    expect((await request.get(`${apiUrl}/api/admin/page-views`, { headers: auth })).status()).toBe(403);
 
     // And with no token at all it is a 401, never an accidental permitAll.
     const anonymous = await request.post(`${apiUrl}/api/admin/accounts/1/comp`, {
