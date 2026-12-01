@@ -17,6 +17,21 @@ export function listPeople() {
   return apiClient.get('/api/admin/people');
 }
 
+// Every login in every household: how it signs in, when it was last used, and on what (AdminLogins).
+export function listLogins() {
+  return apiClient.get('/api/admin/logins');
+}
+
+// Server failures requests were answered with: totals, groups and the newest one by one (AdminErrors).
+export function getErrors() {
+  return apiClient.get('/api/admin/errors');
+}
+
+// Anonymous daily page counts, referrers and the sign-up funnel (AdminPages).
+export function getPageViews() {
+  return apiClient.get('/api/admin/page-views');
+}
+
 export function listPendingRegistrations() {
   return apiClient.get('/api/admin/pending-registrations');
 }

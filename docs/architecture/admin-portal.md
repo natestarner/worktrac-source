@@ -39,6 +39,75 @@
   2. `DELETE /api/admin/test-data` (below) — genuinely deletes rows, but only ones matching the
      e2e suite's own exact, unmistakable email pattern; see its own entry for the full safety
      design.
+- **Usage numbers (added 2026-11-30): how each household, person and login actually uses Huddle.**
+  All read-only, all from data the app already keeps, except one small new record.
+  - **Accounts** gained routines, own exercises, check-ins, sign-in methods (how many of the
+    household's logins can use a password, Apple and Google: one login can count under several),
+    last seen with days active in the last 30, and platforms used in the last 30 days. "Last
+    workout" (when a set was last logged) and "Last seen" (when anyone last opened the app) are
+    deliberately separate columns: a household that reads its History daily without logging shows
+    only in the second.
+  - **People** gained sessions, sets, routines, check-ins, last workout, and the login that signs in
+    *as* that person (most children have none; they are a profile, not a login).
+  - **Logins** (new tab, `GET /api/admin/logins`) is one row per login per household: email,
+    household role (MANAGER shown as "Trusted"), the person it signs in as, every sign-in method,
+    last seen, platforms, the latest client build (the App Store build is the one that can be months
+    behind), custom exercises it added (by creator stamp), and a Locked flag while a lockout is in
+    force.
+  - **Overview** gained logins seen today / 7 / 30 days and per platform, the sign-in method split,
+    the plan mix, and feature adoption as a share of households (made a routine, added an exercise,
+    recorded a check-in, more than one login, never logged a workout).
+  - **The one new record is `login_activity_days` (V112):** one row per login, per UTC day, per
+    platform, written by `LoginActivityRecorder` from `JwtAuthenticationFilter`. It is a day, not a
+    request log, on purpose. The privacy policy covers "Operational records: timestamps", and Nate
+    chose (2026-11-30) not to track which pages each account opens: that would be product analytics
+    the policy does not list, would include children's sign-ins, and would change the App Store
+    privacy label. Page visits are anonymous per-page counts instead (the Pages tab, below). A
+    login in two households counts as active in both, since activity is per login. Rows cascade
+    with the user and are pruned after 400 days. "Last seen" is blank for anyone not seen since
+    V112 shipped, which is not the same as never.
+  - The recorder is built to be invisible to the request it observes: a map lookup on all but the
+    day's first request, the insert on `BestEffortWriter`'s thread, a 5-minute pause after a DB
+    failure. What it drops (a failed write, a full queue, a shutdown) is a convenience number for
+    the admin, never data anybody relies on.
+- **The Pages tab (`GET /api/admin/page-views`, added 2026-11-30): anonymous page counts and the
+  sign-up funnel.** The marketing site (`marketing/page-view.js`) and the web app
+  (`PageViewBeacon` -> `lib/native/pageViews.js`) send one `text/plain` `sendBeacon` per page opened
+  to `POST /public/page-views`, which adds one to `page_view_days` (V114) for that page, that day,
+  and (website only) the host of another site that linked there. Nothing about the visitor is sent
+  or kept: no token, cookie, account, IP or device id. The App Store app sends nothing, so its
+  privacy label stays "no usage data". The privacy policy gained an "Anonymous page counts" line.
+  - **Pages are route patterns from an allowlist** (`PagePaths.java`, mirrored by
+    `frontend/src/lib/pageNames.js`): every exercise's screen is `/app/log/exercise`, so no id
+    leaves the device, and a caller cannot invent rows. The admin portal is not counted.
+  - **Why `/public`, not `/api`**: CORS is registered for `/api/**` only, from
+    `CORS_ALLOWED_ORIGINS`, which doesn't include the marketing site. A `text/plain` beacon needs no
+    preflight and reads no response, so a path no CORS config claims needs no grant at all. No deploy
+    config changed. The marketing script derives the API host from its own filled `__APP_ORIGIN__`
+    (`app.` -> `api.`), so no new placeholder was needed either.
+  - **Approximate by nature**: an ad blocker, a dropped beacon or a full write queue loses a count;
+    the endpoint is open, so a caller can inflate one within the rate limits (300/hour per IP,
+    50,000/hour overall; the IP is only a key in memory). Self-declared crawlers are ignored.
+  - **The funnel** (last 30 days): website views, sign-up page views, sign-ups started
+    (`REGISTER_STARTED`), households created (`CONFIRM_SUCCESS` + `SOCIAL_SIGN_UP`), and new households
+    that logged a workout. The page steps carry no identity, so the funnel is proportions between
+    independent counts, not the same people moving through, and the tab says so.
+- **The Errors tab (`GET /api/admin/errors`, added 2026-11-30): server failures, kept 30 days.**
+  `GlobalExceptionHandler`'s three 5xx handlers (database 503, "service unavailable" 503, the
+  unhandled 500) hand each failure to `ServerErrorRecorder`, which writes a `server_errors` row
+  (V113) through `BestEffortWriter`: the kind, status, method, route with ids replaced by `{id}`
+  (never a query string), exception class, a message cut to 1,000 characters, the correlation id,
+  the signed-in login, and the client build. No stack trace: the correlation id finds it, and the
+  request's whole trail, in the container log (`docs/azure-read-only-access.md`).
+  - **Server-side only, on purpose.** The app's own crash stash (`lib/lastClientError.js`) stays
+    "not an error reporting pipeline", and network errors are not reported at all: in an
+    offline-first app most of them are expected, and the device is exactly where they can't be sent
+    from.
+  - **Capped at 60 rows a minute per replica**, so an outage of thousands of identical failures keeps
+    a minute's sample; what the cap drops is logged. A database that is completely down can't be
+    recorded (recording is a write); the Azure alerts cover that case.
+  - The tab groups by kind + endpoint + exception with 24-hour / 7-day / 30-day counts and the latest
+    message, then lists the newest 200 one by one.
 - **The Videos tab (`GET /api/admin/library-videos`, read-only)** lists every library exercise
   with no how-to video to show: none was ever found, or the daily check (`ExerciseVideoChecker`)
   hid one YouTube says is gone. It is sorted by how many people have ever logged each exercise,

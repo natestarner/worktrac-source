@@ -4,6 +4,7 @@ import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
 import { formatDate, formatDateTime } from '../../utils/datetime';
 import AdminTable from '../../components/admin/AdminTable';
+import { HouseholdSignIns, LastSeen, Platforms } from '../../components/admin/AdminUsage';
 import Modal from '../../components/shared/Modal';
 import Skeleton from '../../components/shared/Skeleton';
 import { isPaidPlan } from '../../utils/planFeatures';
@@ -154,11 +155,24 @@ function buildColumns(onEdit) {
     // household of 5 people with 1 login and one with 4 are different support conversations, and a
     // flag flattens them.
     { key: 'loginCount', label: 'Logins' },
+    // How many of those logins can use each method; one login can count under several.
+    { key: 'signIns', label: 'Sign-in', render: (row) => <HouseholdSignIns row={row} /> },
     { key: 'defaultUnit', label: 'Unit' },
     { key: 'sessionCount', label: 'Sessions' },
     { key: 'setCount', label: 'Sets' },
+    { key: 'routineCount', label: 'Routines' },
+    { key: 'customExerciseCount', label: 'Own exercises' },
+    { key: 'checkInCount', label: 'Check-ins' },
     { key: 'createdAt', label: 'Created', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'lastActivityAt', label: 'Last activity', render: (row) => formatDateTime(row.lastActivityAt) },
+    // Two different questions: when a workout was last logged, and when anyone last opened the app.
+    // A household that reads its History every day without logging shows only in the second.
+    { key: 'lastActivityAt', label: 'Last workout', render: (row) => formatDateTime(row.lastActivityAt) },
+    {
+      key: 'lastSeenOn',
+      label: 'Last seen',
+      render: (row) => <LastSeen lastSeenOn={row.lastSeenOn} activeDaysLast30={row.activeDaysLast30} />,
+    },
+    { key: 'platformsLast30', label: 'Used on', render: (row) => <Platforms platforms={row.platformsLast30} /> },
     {
       key: 'actions',
       label: 'Plan actions',

@@ -13,7 +13,15 @@ const COLUMNS = [
     render: (row) => (row.isPrimary ? 'Yes' : ''),
   },
   { key: 'accountName', label: 'Household' },
-  { key: 'userEmail', label: 'Login email' },
+  { key: 'userEmail', label: 'Household email' },
+  // The login that signs in AS this person. Most children have none: they are a profile inside the
+  // household, not a login.
+  { key: 'ownLoginEmail', label: 'Own login', render: (row) => row.ownLoginEmail || '—' },
+  { key: 'sessionCount', label: 'Sessions' },
+  { key: 'setCount', label: 'Sets' },
+  { key: 'routineCount', label: 'Routines' },
+  { key: 'checkInCount', label: 'Check-ins' },
+  { key: 'lastWorkoutAt', label: 'Last workout', render: (row) => formatDateTime(row.lastWorkoutAt) },
   { key: 'createdAt', label: 'Added', render: (row) => formatDateTime(row.createdAt) },
 ];
 

@@ -14,7 +14,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.worktrac.backend.common.ServerErrorRecorder;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 // Every route here is gated by SecurityConfig (/api/admin/** -> hasRole('ADMIN')), so
@@ -37,11 +42,14 @@ public class AdminController {
     private final CompGrantService compGrantService;
     private final CurrentUser currentUser;
     private final ExerciseVideoRepository exerciseVideoRepository;
+    private final AdminObservabilityRepository observabilityRepository;
     private final Clock clock;
 
     public AdminController(AdminService adminService, HealthEndpoint healthEndpoint,
                             CompGrantService compGrantService, CurrentUser currentUser,
-                            ExerciseVideoRepository exerciseVideoRepository, Clock clock) {
+                            ExerciseVideoRepository exerciseVideoRepository,
+                            AdminObservabilityRepository observabilityRepository, Clock clock) {
+        this.observabilityRepository = observabilityRepository;
         this.adminService = adminService;
         this.healthEndpoint = healthEndpoint;
         this.compGrantService = compGrantService;
@@ -63,6 +71,12 @@ public class AdminController {
     @GetMapping("/people")
     public List<AdminPersonDto> people() {
         return adminService.listPeople();
+    }
+
+    // Every login in every household: how it signs in, when it was last used, on what. Read-only.
+    @GetMapping("/logins")
+    public List<AdminLoginDto> logins() {
+        return adminService.listLogins();
     }
 
     @GetMapping("/pending-registrations")
@@ -104,6 +118,32 @@ public class AdminController {
                         row.peopleUsing()))
                 .toList();
         return new AdminLibraryVideosDto(counts[0], counts[1], missing);
+    }
+
+    // The Errors tab: server failures requests were answered with (ServerErrorRecorder). Read-only.
+    @GetMapping("/errors")
+    public AdminErrorsDto errors() {
+        Instant now = clock.instant();
+        Instant dayAgo = now.minus(Duration.ofDays(1));
+        Instant weekAgo = now.minus(Duration.ofDays(7));
+        return new AdminErrorsDto(
+                observabilityRepository.errorsSince(dayAgo),
+                observabilityRepository.errorsSince(weekAgo),
+                observabilityRepository.errorsSince(now.minus(Duration.ofDays(30))),
+                ServerErrorRecorder.PER_MINUTE,
+                observabilityRepository.errorGroups(dayAgo, weekAgo),
+                observabilityRepository.recentErrors(200));
+    }
+
+    // The Pages tab: anonymous daily page counts (PageViewController) and the sign-up funnel. Read-only.
+    @GetMapping("/page-views")
+    public AdminPageViewsDto pageViews() {
+        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
+        return new AdminPageViewsDto(
+                observabilityRepository.pages(today),
+                observabilityRepository.days(today, 30),
+                observabilityRepository.referrers(today),
+                observabilityRepository.funnel(today, clock.instant().minus(Duration.ofDays(30))));
     }
 
     @GetMapping("/health")

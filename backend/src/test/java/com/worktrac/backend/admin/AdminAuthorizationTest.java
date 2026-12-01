@@ -61,7 +61,8 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
             "/api/admin/overview", "/api/admin/accounts", "/api/admin/people",
             "/api/admin/pending-registrations", "/api/admin/health",
             "/api/admin/registration-events", "/api/admin/registration-alert-settings",
-            "/api/admin/contact-messages", "/api/admin/library-videos"
+            "/api/admin/contact-messages", "/api/admin/library-videos", "/api/admin/logins",
+            "/api/admin/errors", "/api/admin/page-views"
     };
 
     // Real EmailService constructor builds a live Azure EmailClient -- mocked out so
@@ -89,6 +90,18 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
 
     @Autowired
     private com.worktrac.backend.billing.SubscriptionRepository subscriptionRepository;
+
+    @Autowired
+    private com.worktrac.backend.activity.LoginActivityRecorder loginActivityRecorder;
+
+    @Autowired
+    private com.worktrac.backend.admin.UsageDataRetention usageDataRetention;
+
+    @Autowired
+    private com.worktrac.backend.common.ServerErrorRecorder serverErrorRecorder;
+
+    @Autowired
+    private com.worktrac.backend.pageview.PageViewCounter pageViewCounter;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -501,5 +514,239 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("plan", "PRO", "band", "STARTER"))))
                 .andExpect(status().isConflict());
+    }
+
+    // The usage numbers the Accounts, People, Logins and Overview tabs show, end to end: real API
+    // calls create the routine and the exercise, and the activity row comes from the request filter
+    // itself rather than being inserted by the test.
+    @Test
+    @Order(14)
+    void usageNumbersCoverSignInMethodsActivityRoutinesAndCustomExercises() throws Exception {
+        String email = uniqueEmail("usage");
+        com.fasterxml.jackson.databind.JsonNode registration = RegistrationTestSupport.registerAndConfirm(
+                mockMvc, objectMapper, testCodeCache, email, "Uma");
+        String token = registration.get("token").asText();
+        long accountId = registration.get("account").get("id").asLong();
+        long personId = registration.get("person").get("id").asLong();
+        long userId = userRepository.findByEmail(email).orElseThrow().getId();
+        String googleSubject = "google-subject-" + UUID.randomUUID();
+        loginActivityRecorder.forgetForTests();
+
+        long exerciseId = objectMapper.readTree(mockMvc.perform(post("/api/exercises")
+                        .header("Authorization", "Bearer " + token)
+                        .header("X-Huddle-Client", "ios/1.5.0+46")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Usage Exercise " + userId))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(post("/api/people/" + personId + "/routines")
+                        .header("Authorization", "Bearer " + token)
+                        .header("X-Huddle-Client", "ios/1.5.0+46")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "Usage Routine", "exercises", List.of(Map.of("exerciseId", exerciseId))))))
+                .andExpect(status().isOk());
+        jdbcTemplate.update("""
+                INSERT INTO user_identities (user_id, provider, subject, email_at_link, created_at, last_used_at)
+                VALUES (?, 'GOOGLE', ?, ?, GETDATE(), GETDATE())
+                """, userId, googleSubject, email);
+        loginActivityRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+
+        com.fasterxml.jackson.databind.JsonNode account = findById(get("/api/admin/accounts"), "id", accountId);
+        assertEquals(1, account.get("routineCount").asLong());
+        assertEquals(1, account.get("customExerciseCount").asLong());
+        assertEquals(1, account.get("passwordLoginCount").asLong());
+        assertEquals(1, account.get("googleLoginCount").asLong());
+        assertEquals(0, account.get("appleLoginCount").asLong());
+        assertEquals(1, account.get("activeDaysLast30").asLong());
+        assertFalse(account.get("lastSeenOn").isNull(), "the filter recorded today's activity");
+        assertTrue(account.get("platformsLast30").toString().contains("IOS"));
+
+        String loginsBody = mockMvc.perform(get("/api/admin/logins").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        // Curated: whether a password exists, never the hash; which providers, never their subjects.
+        assertFalse(loginsBody.contains("passwordHash"));
+        assertFalse(loginsBody.contains(googleSubject));
+        com.fasterxml.jackson.databind.JsonNode login = findById(get("/api/admin/logins"), "userId", userId);
+        assertEquals(email, login.get("email").asText());
+        assertEquals("OWNER", login.get("accountRole").asText());
+        assertEquals("[\"PASSWORD\",\"GOOGLE\"]", login.get("signInMethods").toString());
+        assertFalse(login.get("googleLastUsedAt").isNull());
+        assertEquals("ios/1.5.0+46", login.get("latestClientBuild").asText());
+        assertEquals(1, login.get("customExercisesCreated").asLong());
+        assertEquals(1, login.get("activeDaysLast30").asLong());
+
+        com.fasterxml.jackson.databind.JsonNode person = findById(get("/api/admin/people"), "id", personId);
+        assertEquals(1, person.get("routineCount").asLong());
+        assertEquals(0, person.get("sessionCount").asLong());
+        assertEquals(email, person.get("ownLoginEmail").asText());
+
+        com.fasterxml.jackson.databind.JsonNode overview = objectMapper.readTree(mockMvc.perform(get("/api/admin/overview")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(overview.get("googleLogins").asLong() >= 1);
+        assertTrue(overview.get("accountsWithRoutines").asLong() >= 1);
+        assertTrue(overview.get("accountsWithCustomExercises").asLong() >= 1);
+        assertTrue(overview.get("activeLoginsToday").asLong() >= 1);
+        assertTrue(overview.get("activeLoginsByPlatformLast30Days").get("IOS").asLong() >= 1);
+        assertTrue(overview.get("accountsWithoutWorkouts").asLong() >= 1, "this household has logged nothing");
+        long planTotal = 0;
+        for (com.fasterxml.jackson.databind.JsonNode count : overview.get("accountsByPlan")) {
+            planTotal += count.asLong();
+        }
+        assertEquals(overview.get("totalAccounts").asLong(), planTotal, "every household has exactly one plan");
+    }
+
+    @Test
+    @Order(15)
+    void activityOlderThanTheRetentionWindowIsPruned() {
+        long userId = userRepository.findByEmail(ADMIN_EMAIL).orElseThrow().getId();
+        java.time.LocalDate old = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(401);
+        java.time.LocalDate kept = old.plusDays(2);
+        jdbcTemplate.update("INSERT INTO login_activity_days (user_id, activity_date, platform) VALUES (?, ?, 'WEB')",
+                userId, old);
+        jdbcTemplate.update("INSERT INTO login_activity_days (user_id, activity_date, platform) VALUES (?, ?, 'WEB')",
+                userId, kept);
+
+        jdbcTemplate.update("INSERT INTO page_view_days (view_date, source, page, referrer_host, views) VALUES (?, 'MARKETING', '/', '', 3)", old);
+        jdbcTemplate.update("INSERT INTO page_view_days (view_date, source, page, referrer_host, views) VALUES (?, 'MARKETING', '/', '', 3)", kept);
+        java.time.LocalDateTime oldError = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusDays(31);
+        java.time.LocalDateTime keptError = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusDays(29);
+        jdbcTemplate.update("INSERT INTO server_errors (occurred_at, kind, status, route) VALUES (?, 'SERVER', 500, '/retention-old')", oldError);
+        jdbcTemplate.update("INSERT INTO server_errors (occurred_at, kind, status, route) VALUES (?, 'SERVER', 500, '/retention-kept')", keptError);
+
+        usageDataRetention.prune();
+
+        String count = "SELECT COUNT(*) FROM login_activity_days WHERE user_id = ? AND activity_date = ?";
+        assertEquals(0, jdbcTemplate.queryForObject(count, Integer.class, userId, old));
+        assertEquals(1, jdbcTemplate.queryForObject(count, Integer.class, userId, kept));
+        String pageCount = "SELECT COUNT(*) FROM page_view_days WHERE view_date = ?";
+        assertEquals(0, jdbcTemplate.queryForObject(pageCount, Integer.class, old));
+        assertEquals(1, jdbcTemplate.queryForObject(pageCount, Integer.class, kept));
+        String errorCount = "SELECT COUNT(*) FROM server_errors WHERE route = ?";
+        assertEquals(0, jdbcTemplate.queryForObject(errorCount, Integer.class, "/retention-old"));
+        assertEquals(1, jdbcTemplate.queryForObject(errorCount, Integer.class, "/retention-kept"));
+        jdbcTemplate.update("DELETE FROM server_errors WHERE route = '/retention-kept'");
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode findById(
+            org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+            String idField, long id) throws Exception {
+        com.fasterxml.jackson.databind.JsonNode rows = objectMapper.readTree(mockMvc.perform(
+                        request.header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        for (com.fasterxml.jackson.databind.JsonNode row : rows) {
+            if (row.get(idField).asLong() == id) {
+                return row;
+            }
+        }
+        throw new AssertionError("no row with " + idField + " = " + id);
+    }
+
+    // The Errors tab end to end: what the recorder keeps is what the portal shows, grouped by kind,
+    // endpoint and exception, with ids in the route replaced and the signed-in login named.
+    @Test
+    @Order(16)
+    void theErrorsTabGroupsRecordedServerErrors() throws Exception {
+        long userId = userRepository.findByEmail(ADMIN_EMAIL).orElseThrow().getId();
+        org.springframework.mock.web.MockHttpServletRequest failing =
+                new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/people/42/live-sets");
+        org.slf4j.MDC.put(com.worktrac.backend.security.RequestDiagnosticsFilter.CORRELATION_ID_MDC_KEY, "cid-errors-test");
+        org.slf4j.MDC.put(com.worktrac.backend.security.RequestDiagnosticsFilter.USER_ID_MDC_KEY, String.valueOf(userId));
+        try {
+            for (int i = 0; i < 3; i++) {
+                serverErrorRecorder.record(com.worktrac.backend.common.ServerErrorRecorder.Kind.DATABASE, 503, failing,
+                        new org.springframework.dao.QueryTimeoutException("Query timed out after 10s"));
+            }
+        } finally {
+            org.slf4j.MDC.clear();
+        }
+        serverErrorRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+
+        com.fasterxml.jackson.databind.JsonNode errors = objectMapper.readTree(mockMvc.perform(get("/api/admin/errors")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(errors.get("last24Hours").asLong() >= 3);
+        com.fasterxml.jackson.databind.JsonNode group = null;
+        for (com.fasterxml.jackson.databind.JsonNode candidate : errors.get("groups")) {
+            if ("/api/people/{id}/live-sets".equals(candidate.get("route").asText())) {
+                group = candidate;
+            }
+        }
+        assertTrue(group != null, "the failures are grouped under the route with its id replaced");
+        assertEquals("DATABASE", group.get("kind").asText());
+        assertEquals(3, group.get("total").asLong());
+        assertEquals(503, group.get("latestStatus").asInt());
+        assertTrue(group.get("latestMessage").asText().contains("Query timed out"));
+        com.fasterxml.jackson.databind.JsonNode latest = errors.get("recent").get(0);
+        assertEquals("cid-errors-test", latest.get("correlationId").asText());
+        assertEquals(ADMIN_EMAIL, latest.get("userEmail").asText());
+    }
+
+    // The Pages tab end to end, through the real security chain: an anonymous beacon from another
+    // origin is accepted (no CORS claims /public/**), an allowlisted page counts once per beacon with
+    // its referrer's host, and a page off the allowlist or a crawler counts nothing.
+    @Test
+    @Order(17)
+    void anonymousPageBeaconsAreCountedForAllowlistedPagesOnly() throws Exception {
+        String beacon = "{\"source\":\"MARKETING\",\"page\":\"/pricing.html\",\"referrer\":\"https://www.Google.com/search?q=huddle\"}";
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post("/public/page-views")
+                            .header("Origin", "https://marketing.example")
+                            .header("User-Agent", "Mozilla/5.0 (iPhone)")
+                            .contentType(MediaType.TEXT_PLAIN)
+                            .content(beacon))
+                    .andExpect(status().isNoContent());
+        }
+        mockMvc.perform(post("/public/page-views")
+                        .header("User-Agent", "Mozilla/5.0")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("{\"source\":\"MARKETING\",\"page\":\"/wp-admin\"}"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/public/page-views")
+                        .header("User-Agent", "Googlebot/2.1")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content(beacon))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/public/page-views")
+                        .header("User-Agent", "Mozilla/5.0")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("{\"source\":\"APP\",\"page\":\"/register\"}"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/public/page-views")
+                        .header("User-Agent", "Mozilla/5.0")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("not json at all"))
+                .andExpect(status().isNoContent());
+        pageViewCounter.awaitIdle(java.time.Duration.ofSeconds(10));
+
+        com.fasterxml.jackson.databind.JsonNode pages = objectMapper.readTree(mockMvc.perform(get("/api/admin/page-views")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        long pricingToday = -1;
+        long registerToday = -1;
+        for (com.fasterxml.jackson.databind.JsonNode page : pages.get("pages")) {
+            if ("/pricing".equals(page.get("page").asText())) {
+                pricingToday = page.get("today").asLong();
+            }
+            if ("/register".equals(page.get("page").asText())) {
+                registerToday = page.get("today").asLong();
+            }
+            assertFalse(page.get("page").asText().contains("wp-admin"));
+        }
+        assertEquals(2, pricingToday, "two beacons, two views; the crawler's is ignored");
+        assertEquals(1, registerToday);
+        assertEquals("google.com", pages.get("referrers").get(0).get("host").asText());
+        assertEquals(2, pages.get("referrers").get(0).get("views").asLong());
+        assertTrue(pages.get("funnel").get("signUpPageViews").asLong() >= 1);
+        // Nothing anyone could be identified by is stored with a count.
+        Integer columns = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('page_view_days')", Integer.class);
+        assertEquals(5, columns, "view_date, source, page, referrer_host, views -- and nothing else");
     }
 }

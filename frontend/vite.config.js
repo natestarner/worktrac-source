@@ -18,6 +18,8 @@ const BACKEND_ORIGIN = process.env.VITE_BACKEND_ORIGIN || 'http://localhost:8080
 const devProxy = {
   '/api': { target: BACKEND_ORIGIN, changeOrigin: true },
   '/actuator': { target: BACKEND_ORIGIN, changeOrigin: true },
+  // The anonymous page-count beacon (PageViewController), outside /api on purpose.
+  '/public': { target: BACKEND_ORIGIN, changeOrigin: true },
 }
 
 // `vite build --mode native` (npm run build:native) is the bundle inside the iOS/Android app, and it

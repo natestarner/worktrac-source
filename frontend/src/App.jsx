@@ -45,10 +45,14 @@ import ContactTab from './components/contact/ContactTab';
 // that doesn't. See the header comment in HelpTab.jsx.
 import BillingTab from './components/billing/BillingTab';
 import HelpTab from './components/help/HelpTab';
+import PageViewBeacon from './components/shared/PageViewBeacon';
 import AdminShell from './routes/admin/AdminShell';
 import AdminOverview from './routes/admin/AdminOverview';
 import AdminAccounts from './routes/admin/AdminAccounts';
 import AdminPeople from './routes/admin/AdminPeople';
+import AdminLogins from './routes/admin/AdminLogins';
+import AdminPages from './routes/admin/AdminPages';
+import AdminErrors from './routes/admin/AdminErrors';
 import AdminPending from './routes/admin/AdminPending';
 import AdminActivity from './routes/admin/AdminActivity';
 import AdminContact from './routes/admin/AdminContact';
@@ -138,6 +142,7 @@ export default function App() {
           <UIProvider>
             <ServiceWorkerUpdater />
             <AppLinkRouter />
+            <PageViewBeacon />
             <FocusedFieldKeeper />
             {/* Last-resort boundary. AppShell has a tighter one around the tab panel that keeps
                 navigation alive; this one only catches a throw outside any tab -- the shell
@@ -193,6 +198,9 @@ export default function App() {
                 <Route index element={<AdminOverview />} />
                 <Route path="accounts" element={<AdminAccounts />} />
                 <Route path="people" element={<AdminPeople />} />
+                <Route path="logins" element={<AdminLogins />} />
+                <Route path="pages" element={<AdminPages />} />
+                <Route path="errors" element={<AdminErrors />} />
                 <Route path="pending" element={<AdminPending />} />
                 <Route path="activity" element={<AdminActivity />} />
                 <Route path="contact" element={<AdminContact />} />

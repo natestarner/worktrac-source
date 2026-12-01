@@ -5,6 +5,8 @@ import com.worktrac.backend.billing.BillingPlan;
 import com.worktrac.backend.billing.SubscriptionStatus;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 
 // `stripeCustomerId` is included deliberately. Admin DTOs must never carry a hashed or secret value
 // (see .claude/rules/admin-portal.md), and a Stripe customer id is neither -- it is the support
@@ -93,5 +95,25 @@ public record AdminAccountDto(
          */
         com.worktrac.backend.billing.store.StoreEnvironment storeEnvironment,
         /** The store's id for the subscription (Apple: originalTransactionId), for finding it in App Store Connect. */
-        String storeSubscriptionId) {
+        String storeSubscriptionId,
+        long routineCount,
+        /** The household's own exercises (not the shared library), excluding deleted ones. */
+        long customExerciseCount,
+        long checkInCount,
+        /**
+         * How many of this household's logins can sign in with a password, with Apple, and with
+         * Google. A login counts under every method it has, so these can sum past {@code loginCount}.
+         */
+        long passwordLoginCount,
+        long appleLoginCount,
+        long googleLoginCount,
+        /**
+         * The last UTC day any of its logins used Huddle ({@code login_activity_days}). Null for a
+         * household nobody has signed into since that record began -- not "never used".
+         */
+        LocalDate lastSeenOn,
+        /** Distinct days in the last 30 on which any of its logins used Huddle. */
+        long activeDaysLast30,
+        /** Platforms its logins used in the last 30 days: IOS, ANDROID, WEB, OTHER. */
+        List<String> platformsLast30) {
 }

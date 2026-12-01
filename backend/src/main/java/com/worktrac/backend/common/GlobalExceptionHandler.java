@@ -44,9 +44,12 @@ public class GlobalExceptionHandler {
     // ObjectMapper bean exists to autowire (see AuthRequestLoggingFilter's identical comment).
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RegistrationAuditService auditService;
+    // Every 5xx below is also kept for the admin portal's Errors tab. Never throws, never blocks.
+    private final ServerErrorRecorder serverErrorRecorder;
 
-    public GlobalExceptionHandler(RegistrationAuditService auditService) {
+    public GlobalExceptionHandler(RegistrationAuditService auditService, ServerErrorRecorder serverErrorRecorder) {
         this.auditService = auditService;
+        this.serverErrorRecorder = serverErrorRecorder;
     }
 
     @ExceptionHandler(NotFoundException.class)
@@ -168,8 +171,10 @@ public class GlobalExceptionHandler {
     // the signal the frontend degrades on. It must never surface as a 4xx (the request was fine) or
     // escape to the container's /error dispatch (which would become a 401 and sign the user out).
     @ExceptionHandler(ServiceUnavailableException.class)
-    public ResponseEntity<ApiError> handleServiceUnavailable(ServiceUnavailableException ex) {
+    public ResponseEntity<ApiError> handleServiceUnavailable(ServiceUnavailableException ex,
+                                                             HttpServletRequest request) {
         log.warn("Service unavailable: {}", ex.getMessage());
+        serverErrorRecorder.record(ServerErrorRecorder.Kind.UNAVAILABLE, 503, request, ex);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiError.of(503, ex.getMessage()));
     }
 
@@ -180,6 +185,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleDataAccess(DataAccessException ex, HttpServletRequest request) {
         log.error("Database access error", ex);
         recordIfRegistrationRoute(request, "Database access error: " + ex.getMessage());
+        serverErrorRecorder.record(ServerErrorRecorder.Kind.DATABASE, 503, request, ex);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiError.of(503, "Huddle is having trouble reaching your data right now. Try again in a moment."));
     }
 
@@ -190,6 +196,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception", ex);
         recordIfRegistrationRoute(request, ex.getClass().getSimpleName() + ": " + ex.getMessage());
+        serverErrorRecorder.record(ServerErrorRecorder.Kind.SERVER, 500, request, ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiError.of(500, "Something went wrong on our end. Try again in a moment."));
     }
 

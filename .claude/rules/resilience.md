@@ -76,6 +76,7 @@ There is already exactly one way to do each of these. **Adding a second is the b
 | Deleting a set whose create hasn't been confirmed | `deleteQueuedSet` — cancels only a create that provably never left the device, otherwise queues a `DELETE_SET` against its tempId | Calling `cancelQueuedWritesForSet` from a delete path — a create already on the wire lands anyway, and the "deleted" set survives on the server (`2026-09-23`) |
 | Data available offline | Add the key to `offlineCacheWarm.js` | A per-screen fallback fetch |
 | HTTP | `api/client.js` | A raw `fetch` |
+| An anonymous page count | `sendPageView` (`lib/native/pageViews.js`, a `sendBeacon`) | `api/client.js`: a count is fire-and-forget, and a dropped one must never feed `reachabilityMonitor` or the 401 handler. The one sanctioned non-`client.js` request, and it carries no token |
 | Reachability check | `probeReachability` | A second health ping |
 
 `scripts/check-resilience-invariants.sh` enforces the mechanical half of this table; CI and the
