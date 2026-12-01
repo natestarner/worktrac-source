@@ -12,8 +12,8 @@ test.describe('Offline mode — create an exercise and log against it', () => {
 
     await goHardOffline(page);
     // Create the exercise offline -- opens its detail screen on a temp id.
-    await addOwnExercise(page, 'Zercher Squat');
-    await expect(page.getByText('Zercher Squat')).toBeVisible();
+    await addOwnExercise(page, 'Zorp Squat');
+    await expect(page.getByText('Zorp Squat')).toBeVisible();
 
     // Log a set against the not-yet-synced exercise; both the create and the set are now queued
     // (already editable/deletable -- see offline-outbox.spec.ts's note on paused rows).
@@ -30,6 +30,6 @@ test.describe('Offline mode — create an exercise and log against it', () => {
 
     // The exercise is now in History exactly once, proving it synced as a real server exercise.
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Zercher Squat')).toHaveCount(1);
+    await expect(page.getByText('Zorp Squat')).toHaveCount(1);
   });
 });

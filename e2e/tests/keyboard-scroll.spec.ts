@@ -372,7 +372,7 @@ test.describe('the exercise search screen', () => {
     await twoPersonHousehold(page, request);
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByRole('link', { name: 'Log' }).click();
-    await addOwnExercise(page, 'Zercher Squat');
+    await addOwnExercise(page, 'Zorp Squat');
     await expect(logSetButton(page)).toBeVisible();
     await expect(page).toHaveURL(/\/app\/log\/exercise\/[^/]+$/);
 
@@ -391,7 +391,7 @@ test.describe('the exercise search screen', () => {
     // the exercise existed, which looks fresh and is not refetched for up to a minute -- a gap in
     // the cache, not in the route (the Log page showed with the URL still naming the exercise; the
     // same lookup failed the same way when the open exercise was app state). Failed 2 of ~7 full runs.
-    await expect.poll(() => savedPersonExercisesHold(page, 'Zercher Squat'), { timeout: 10000 }).toBe(true);
+    await expect.poll(() => savedPersonExercisesHold(page, 'Zorp Squat'), { timeout: 10000 }).toBe(true);
     await page.reload();
     await expect(logSetButton(page)).toBeVisible();
     await page.getByRole('link', { name: 'History' }).click();

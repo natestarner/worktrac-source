@@ -100,14 +100,14 @@ class LibraryExerciseMusclesTest extends AbstractIntegrationTest {
 
     @Test
     void theLibraryIsDescribedInFull() {
-        // Every one of the 163 library exercises V93 lists, and the 50 V98 added (V99), matched a
-        // row: a lower count means a name in a seed no longer matches the library (a rename since),
+        // Every one of the 163 library exercises V93 lists, the 50 V98 added (V99) and the 103 V115
+        // added (V116) matched a row: a lower count means a name in a seed no longer matches the library (a rename since),
         // and that row did nothing. Adding library exercises raises this number in the same change.
         Integer described = jdbcTemplate.queryForObject(
                 "SELECT COUNT(DISTINCT em.exercise_id) FROM exercise_muscles em "
                         + "JOIN exercises e ON e.id = em.exercise_id WHERE e.account_id IS NULL",
                 Integer.class);
-        assertEquals(213, described);
+        assertEquals(316, described);
     }
 
     @Test

@@ -883,9 +883,10 @@ export default function HelpTab() {
           muscles are still listed by name; only the drawings are left out.
         </p>
         <p>
-          Some exercises from Huddle&rsquo;s library also have a how-to video: a play button at the
-          end of that row. Tap it and the video opens on its own. When an exercise has no video, the
-          play button there is crossed out. Nothing downloads until you
+          Every exercise in Huddle&rsquo;s library also has a how-to video: a play button at the
+          end of that row. Tap it and the video opens on its own. When an exercise has no video (one
+          you added yourself, or one whose video was taken off YouTube), the play button there is
+          crossed out. Nothing downloads until you
           press play, and it starts with the sound off. Use the player&rsquo;s own controls to turn it
           up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t.
         </p>

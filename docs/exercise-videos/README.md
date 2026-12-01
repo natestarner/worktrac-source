@@ -50,6 +50,36 @@ curls, Bench Dip, Tricep Kickback, and the lunges and squats other than Box and 
 One of the 22, Barbell Stiff-Leg Deadlift, reuses the "Stiff Leg Deadlift" clip that was judged
 wrong for Romanian Deadlift. Here it names the same lift.
 
+## 2026-11-30: every library exercise (`V119`, `V120`)
+
+**Decided by Nate on 2026-11-30:** videos may come from channels other than Muscle & Strength, and
+intros should be skipped where possible. After these two migrations all 316 library exercises have a
+video.
+
+- **`V119`, the 103 new exercises** (`library-videos-2026-11-30-expansion.csv`, the V115 expansion).
+  72 are Muscle & Strength YouTube clips found as above. The other 31 are other channels' clips for
+  exercises whose M&S clip is site-locked Vimeo: Live Lean TV (21), FITASTIC (4), My PT Hub (2),
+  Bodybuilding.com, Get Right Results, OPEX Fitness and PureGym.
+- **`V120`, the 134 older exercises that had none** (`library-videos-2026-11-30-backfill.csv`).
+  Claude Duet picked them: Live Lean TV for 115, and a handful of others (My PT Hub, Hinge Health,
+  Scott Herman Fitness, Catalyst Athletics, CrossFit, Rogue Fitness and more). Two picks were
+  changed on review. Cable Chest Fly uses Live Lean's "Middle Cable Fly" instead of a 3-minute
+  M&S crossover talk, and Cable Crossover already has M&S's crossover clip. Barbell Lunge uses
+  Live Lean's barbell forward lunge (Nate's pick) instead of a walking lunge, which Barbell Walking
+  Lunge already shows.
+
+**How each was checked.** Every id answered 200 from oEmbed under the expected channel, and its
+watch page says it can be played in an embed. Each title was read against the exercise.
+
+**Start times.** Start times came from each video's storyboard (YouTube's strip of one frame a
+second), read by eye. Live Lean opens on a 3-4 second logo card, and the other channels' longer
+intros run up to 15 s. Scott Herman's Seated Leg Curl starts at 81 s, where the curl itself begins
+after a walk-through of the machine settings. 0 (blank) means the demo starts on the first frame.
+The player is muted, so a coach talking over the demo doesn't matter.
+
+**Labels.** `source_label` is the channel's short name ("Live Lean TV", not "Live Lean TV Daily
+Exercises"; "Girls Gone Strong"), shown under the player.
+
 ## Adding more
 
 **What needs one:** the admin portal's **Videos** tab (`/admin/videos`, `GET /api/admin/library-videos`)

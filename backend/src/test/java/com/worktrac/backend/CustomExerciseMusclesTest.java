@@ -88,7 +88,7 @@ class CustomExerciseMusclesTest extends AbstractIntegrationTest {
 
     @Test
     void aCreateStoresTheMusclesPicked() throws Exception {
-        JsonNode created = create(exercise("Zercher Squat", List.of("quads", "glutes"), List.of("abs", "upper_back")));
+        JsonNode created = create(exercise("Zorp Squat", List.of("quads", "glutes"), List.of("abs", "upper_back")));
         // In vocabulary order, not the order sent.
         assertEquals(List.of("glutes", "quads"), texts(created.get("primaryMuscles")));
         assertEquals(List.of("upper_back", "abs"), texts(created.get("secondaryMuscles")));
@@ -104,7 +104,7 @@ class CustomExerciseMusclesTest extends AbstractIntegrationTest {
 
     @Test
     void aCreateWithoutMusclesStillWorks() throws Exception {
-        JsonNode created = create(Map.of("name", "Sissy Squat"));
+        JsonNode created = create(Map.of("name", "Zorp Lunge"));
         assertEquals(0, created.get("primaryMuscles").size());
     }
 
@@ -124,7 +124,7 @@ class CustomExerciseMusclesTest extends AbstractIntegrationTest {
 
     @Test
     void musclesCanBeReplacedLaterAndLibraryOnesCannot() throws Exception {
-        long id = create(exercise("Zercher Squat", List.of("quads"), List.of())).get("id").asLong();
+        long id = create(exercise("Zorp Squat", List.of("quads"), List.of())).get("id").asLong();
         JsonNode updated = objectMapper.readTree(mockMvc.perform(put("/api/exercises/" + id + "/muscles")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
