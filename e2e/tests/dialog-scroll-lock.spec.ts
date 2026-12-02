@@ -19,7 +19,10 @@ async function openProfile(page: Page) {
 }
 
 // A real wheel over the page, not window.scrollTo: the lock stops a PERSON scrolling, and a script
-// can scroll a locked page just fine, so only an input event tells the two apart.
+// can scroll a locked page just fine, so only an input event tells the two apart. Chromium only:
+// mobile WebKit (the `webkit` project is an iPhone) has no mouse wheel, and Playwright can't send it
+// a finger drag either (the repo's drag specs use CDP, Chromium only). There, `pageLocked` below
+// checks the lock itself -- the rule the bug left switched on -- which both engines run.
 async function wheelScrollsPage(page: Page): Promise<boolean> {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.mouse.move(195, 300);
@@ -30,22 +33,31 @@ async function wheelScrollsPage(page: Page): Promise<boolean> {
     .then(() => true, () => false);
 }
 
+// The lock as the browser applies it: index.css's `body:has([data-scroll-lock]) { overflow: hidden }`.
+const pageLocked = (page: Page) => page.evaluate(() => getComputedStyle(document.body).overflowY === 'hidden');
+
 test.describe('the page behind dialogs', () => {
-  test('still scrolls after deleting a person from their sheet', async ({ page, request }) => {
+  test('still scrolls after deleting a person from their sheet', async ({ page, request, browserName }) => {
+    const wheel = browserName === 'chromium';
     await registerHousehold(page, request, 'Alex');
     await addPerson(page, 'Sam');
     await openProfile(page);
     await expect(page.getByTestId('people-list')).toBeVisible();
-    // The guard that makes the last assertion mean something: Profile scrolls to begin with.
-    expect(await wheelScrollsPage(page), 'Profile should scroll before any dialog opens').toBe(true);
+    // The guards that make the last assertions mean something: Profile scrolls to begin with, and
+    // the lock really is on while a dialog is open (so "off" at the end is the lock lifting, not a
+    // check that can't see it).
+    expect(await pageLocked(page), 'Profile should not be locked before any dialog opens').toBe(false);
+    if (wheel) expect(await wheelScrollsPage(page), 'Profile should scroll before any dialog opens').toBe(true);
 
     const sheet = await openPersonSheet(page, 'Sam');
+    await expect.poll(() => pageLocked(page), { message: 'the open sheet should lock the page' }).toBe(true);
     await sheet.getByRole('button', { name: 'Remove Sam' }).click();
     await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('people-list').getByRole('button', { name: 'Edit Sam', exact: true })).toHaveCount(0);
 
-    expect(await wheelScrollsPage(page), 'the page stayed locked after both dialogs closed').toBe(true);
+    await expect.poll(() => pageLocked(page), { message: 'the page stayed locked after both dialogs closed' }).toBe(false);
+    if (wheel) expect(await wheelScrollsPage(page), 'the page stayed locked after both dialogs closed').toBe(true);
   });
 });
 
@@ -53,7 +65,7 @@ test.describe('the page behind an open dialog', () => {
   // Shorter again, so the person's sheet is taller than the space it gets whatever its content.
   test.use({ viewport: { width: 390, height: 420 } });
 
-  test('stays put while the dialog itself scrolls', async ({ page, request }) => {
+  test('stays put while the dialog itself scrolls', async ({ page, request, browserName }) => {
     await registerHousehold(page, request, 'Alex');
     await addPerson(page, 'Sam');
     await openProfile(page);
@@ -68,6 +80,11 @@ test.describe('the page behind an open dialog', () => {
         message: 'the sheet must be taller than the screen for this test to mean anything',
       })
       .toBe(true);
+
+    // Both engines: the page is locked and the sheet is the thing that scrolls.
+    expect(await pageLocked(page), 'the page behind the open sheet should be locked').toBe(true);
+    expect(await sheet.evaluate((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowY))).toBe(true);
+    if (browserName !== 'chromium') return; // no wheel or drag to send in mobile WebKit; see wheelScrollsPage
 
     const pageBefore = await page.evaluate(() => window.scrollY);
     const box = (await sheet.boundingBox())!;
