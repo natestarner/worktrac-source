@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AiConnectionsSection from './AiConnectionsSection';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { disconnectAiConnection, listAiConnections } from '../../api/aiConnect';
+import { queryKeys } from '../../api/queryKeys';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
@@ -28,7 +30,9 @@ function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AiConnectionsSection />
+      <MemoryRouter>
+        <AiConnectionsSection />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -40,7 +44,7 @@ describe('AiConnectionsSection', () => {
     vi.clearAllMocks();
     openConfirm = vi.fn();
     useUI.mockReturnValue({ showToast: vi.fn(), openConfirm });
-    useAuth.mockReturnValue({ client: { aiConnections: true } });
+    useAuth.mockReturnValue({ client: { aiConnections: true }, account: { plan: 'PLUS' } });
     listAiConnections.mockResolvedValue({
       enabled: true,
       dailyLimit: 300,
@@ -91,5 +95,88 @@ describe('AiConnectionsSection', () => {
     renderSection();
     expect(await screen.findByText('Connected AI apps need a connection to show.')).toBeInTheDocument();
     expect(screen.queryByText(/No AI apps connected/)).not.toBeInTheDocument();
+  });
+  // Before anything is connected the section still says what is AVAILABLE, with each app's mark.
+  it('lists Claude and ChatGPT as available before anything is connected', async () => {
+    listAiConnections.mockResolvedValue({
+      enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
+    });
+    const { container } = renderSection();
+    const rows = await screen.findAllByTestId('ai-available-app');
+    expect(rows.map((r) => r.textContent)).toEqual(['ClaudeNot connectedSet up', 'ChatGPTNot connectedSet up']);
+    expect(container.querySelector('.ai-app-tile[data-kind="claude"]')).not.toBeNull();
+    expect(container.querySelector('.ai-app-tile[data-kind="chatgpt"]')).not.toBeNull();
+  });
+
+  // After: the connected app's row is the connection (with its mark and a Connected status), and
+  // the app not yet connected keeps its "Set up" row.
+  it('shows a connected app as connected, beside the one still available', async () => {
+    const { container } = renderSection();
+    const connected = await screen.findByTestId('ai-connection');
+    expect(connected).toHaveTextContent('Connected');
+    expect(connected.querySelector('.ai-app-tile[data-kind="claude"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set up Claude' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set up ChatGPT' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-testid="ai-available-app"]')).toHaveLength(1);
+  });
+
+  it("opens an app's steps with the address to paste, and copies it", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const showToast = vi.fn();
+    useUI.mockReturnValue({ showToast, openConfirm });
+    renderSection();
+    const setUp = await screen.findByRole('button', { name: 'Set up ChatGPT' });
+    expect(screen.queryByText('https://api.huddle.fitness/mcp')).not.toBeInTheDocument();
+    fireEvent.click(setUp);
+    expect(setUp).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('https://api.huddle.fitness/mcp')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy address' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://api.huddle.fitness/mcp'));
+    expect(showToast).toHaveBeenCalledWith('Address copied');
+    delete navigator.clipboard;
+  });
+
+  // An app on the person's own computer names itself: it gets the laptop, never Claude's mark.
+  it("draws a local app's own glyph, not Claude's", async () => {
+    listAiConnections.mockResolvedValue({
+      enabled: true, dailyLimit: 300, householdCallsToday: 0, household: [], includingYou: [],
+      yours: [{ ...CLAUDE, id: 8, appName: 'Claude Code (on this computer)', appKind: 'local' }],
+    });
+    renderSection();
+    const row = await screen.findByTestId('ai-connection');
+    expect(row.querySelector('.ai-app-tile[data-kind="local"]')).not.toBeNull();
+    expect(row.querySelector('.ai-app-tile[data-kind="claude"]')).toBeNull();
+    // Claude itself is still offered: a local client is not the hosted app.
+    expect(screen.getByRole('button', { name: 'Set up Claude' })).toBeInTheDocument();
+  });
+
+  it('on Free, names Plus instead of offering steps that end at the Plus page', async () => {
+    useAuth.mockReturnValue({ client: { aiConnections: true }, account: { plan: 'FREE' } });
+    listAiConnections.mockResolvedValue({
+      enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
+    });
+    renderSection();
+    expect(await screen.findAllByText('Included with Plus')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Set up/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/part of Plus/)).toBeInTheDocument();
+  });
+  // A connection is made in ANOTHER app, and the person comes straight back here. A list held from
+  // before (fetched a moment ago, or restored from disk) must not stand as "Not connected" for the
+  // app's usual 60s.
+  it('re-asks on mount instead of trusting a list fetched before the connection was made', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(queryKeys.aiConnections(), {
+      enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <AiConnectionsSection />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Reads: Nate, Leo')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set up Claude' })).not.toBeInTheDocument();
   });
 });

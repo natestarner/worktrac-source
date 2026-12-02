@@ -82,6 +82,14 @@ test.describe('Connecting an AI app', () => {
     // A child with no login.
     await addPerson(page, 'Zorp Kid');
 
+    // Before anything is connected, Settings still says what is available: Claude and ChatGPT,
+    // each with a way to set it up. (That Settings re-asks after a connection is made elsewhere
+    // is AiConnectionsSection.test.jsx's job: this visit does not reproduce the stale list.)
+    await page.goto('/app/settings');
+    await expect(page.getByTestId('ai-available-app')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Set up Claude' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Set up ChatGPT' })).toBeVisible();
+
     const api = await backendOrigin(request);
     const { clientId, verifier, consentPath } = await startConnection(request, api);
     await page.goto(consentPath);
@@ -109,7 +117,7 @@ test.describe('Connecting an AI app', () => {
     expect((await callTool(request, api, token, 'get_household')).status()).toBe(401);
   });
 
-  test('a member login sees only themselves on the consent page', async ({ page, request, browser }) => {
+  test('a member login sees only themselves on the consent page, and their connection in Settings', async ({ page, request, browser }) => {
     const email = await registerHousehold(page, request, 'Nate');
     await setBillingPlan(request, email, 'PLUS');
     await addPerson(page, 'Zorp Sam');
@@ -130,6 +138,11 @@ test.describe('Connecting an AI app', () => {
 
     await expect(memberPage.getByRole('checkbox')).toHaveCount(1);
     await expect(memberPage.getByRole('checkbox', { name: /Zorp Sam/ })).toBeChecked();
+
+    // A member sees their own connection in App Settings, not only the account holder.
+    await allowAndCatchCode(memberPage);
+    await memberPage.goto('/app/settings');
+    await expect(memberPage.getByTestId('ai-connection')).toContainText('Reads: Zorp Sam');
     await memberContext.close();
   });
 });

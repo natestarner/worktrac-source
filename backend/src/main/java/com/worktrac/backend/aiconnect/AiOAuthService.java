@@ -8,6 +8,7 @@ import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountAccessService;
 import com.worktrac.backend.person.Person;
+import com.worktrac.backend.user.UserRepository;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -24,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,11 +68,14 @@ public class AiOAuthService {
     private final AiSharing sharing;
     private final AccountAccessService accountAccessService;
     private final AccountRepository accountRepository;
+    private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public AiOAuthService(AiConnectProperties properties, AiClientRegistry clients, AiConnectStore store,
                           AiTokenSigner signer, AiSharing sharing, AccountAccessService accountAccessService,
-                          AccountRepository accountRepository, Clock clock) {
+                          AccountRepository accountRepository, UserRepository userRepository,
+                          ApplicationEventPublisher eventPublisher, Clock clock) {
         this.properties = properties;
         this.clients = clients;
         this.store = store;
@@ -78,6 +83,8 @@ public class AiOAuthService {
         this.sharing = sharing;
         this.accountAccessService = accountAccessService;
         this.accountRepository = accountRepository;
+        this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -191,15 +198,34 @@ public class AiOAuthService {
         if (!store.decideRequest(request.id(), now)) {
             throw new NotFoundException(EXPIRED_MESSAGE);
         }
+        AiClientRegistry.Kind kind = AiClientRegistry.kindOf(List.of(request.redirectUri()));
         long connectionId = store.insertConnection(access.accountId(), access.userId(), client.clientId(),
-                client.clientName(), AiClientRegistry.kindOf(List.of(request.redirectUri())).wire(), request.scope(),
-                validZone(timeZone), tokenVersion, now);
+                client.clientName(), kind.wire(), request.scope(), validZone(timeZone), tokenVersion, now);
         store.insertConnectionPeople(connectionId, chosen);
+        announce(access, kind, client, chosen.stream().map(shareable::get).map(Person::getName).toList(), now);
         String code = AiSecrets.newSecret();
         store.attachCode(request.id(), connectionId, AiSecrets.sha256(code), now.plus(CODE_TTL));
         log.info("AI connection {} made: account={} user={} app={} people={}", connectionId, access.accountId(),
-                access.userId(), AiClientRegistry.kindOf(List.of(request.redirectUri())).wire(), chosen.size());
+                access.userId(), kind.wire(), chosen.size());
         return successRedirect(request.redirectUri(), code, request.state());
+    }
+
+    // "Claude was connected to your Huddle login", to the login that approved it (AiAppConnectedEvent).
+    // ⚠️ Published here, inside approve's transaction and after every check, so a refused, expired
+    // or denied request sends nothing, and a rolled-back approval takes its email with it (the
+    // outbox row is in this transaction). The consent page's own words name the app, so the email
+    // can't disagree with what the person approved.
+    private void announce(AccountAccess access, AiClientRegistry.Kind kind, AiClientRegistry.Registered client,
+                          List<String> people, Instant now) {
+        String email = userRepository.findById(access.userId()).map(u -> u.getEmail()).orElse(null);
+        if (email == null) {
+            // Unreachable for a signed-in login; never worth refusing the connection over.
+            log.warn("AI connection approved by user {} with no email on file; no notice sent", access.userId());
+            return;
+        }
+        String household = accountRepository.findById(access.accountId()).map(a -> a.getName()).orElse(null);
+        eventPublisher.publishEvent(new AiAppConnectedEvent(email, kind.displayName(client.clientName()),
+                kind.wire(), household, people, now.toEpochMilli()));
     }
 
     @Transactional

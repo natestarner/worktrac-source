@@ -14,6 +14,7 @@ import com.worktrac.backend.config.EmailProperties;
 import com.worktrac.backend.registrationaudit.RegistrationAuditService;
 import com.worktrac.backend.registrationaudit.RegistrationEventType;
 import com.worktrac.backend.account.AccountDeletedEvent;
+import com.worktrac.backend.aiconnect.AiAppConnectedEvent;
 import com.worktrac.backend.user.SecurityNoticeEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.net.URLEncoder;
@@ -430,6 +432,64 @@ public class EmailService {
                 .replaceAll("<a href=\"mailto:[^\"]*\">([^<]*)</a>", "$1"))
                 + (event.loginRemains() ? "\n\n" + appUrl : "");
         return send(event.email(), unescapeHtml(heading), plain, html);
+    }
+
+    /**
+     * To the login that just connected an AI app ({@link AiAppConnectedEvent}): which app, whose
+     * training it can read, when, how to stop it, and what to do if it wasn't them.
+     *
+     * <p>Plain like {@link #sendSecurityNotice}, with the same single remedy: a password reset. Here
+     * it is the complete one, not just the usual one -- a reset bumps the login's token version,
+     * which signs out every device AND ends every AI connection that login made
+     * ({@code AiCallerFilter} re-checks it on every call). Disconnecting in Settings would leave a
+     * stolen session free to connect again.
+     *
+     * <p>⚠️ An app on the person's own computer NAMES ITSELF, so its name never stands alone as the
+     * heading (or the subject line): a self-chosen "Huddle Security" would otherwise arrive looking
+     * like mail from us. It appears in the body, marked "(on this computer)", escaped like every
+     * name here.
+     */
+    public String sendAiAppConnected(AiAppConnectedEvent event) {
+        String when = NOTICE_TIME.format(Instant.ofEpochMilli(event.occurredAtMillis()));
+        String app = escapeHtml(event.appName() == null ? "An AI app" : event.appName());
+        boolean local = !"claude".equals(event.appKind()) && !"chatgpt".equals(event.appKind());
+        String heading = local
+                ? "An app on your computer was connected to your Huddle login"
+                : app + " was connected to your Huddle login";
+
+        String household = event.householdName() == null || event.householdName().isBlank()
+                ? "" : " in " + escapeHtml(event.householdName());
+        String body = app + " can now read the training of " + joinNames(event.people()) + household + "."
+                + " It was connected on " + when + ". It can read workouts, records and routines, and it"
+                + " can't change anything.<br><br>"
+                + "To stop it, sign in and go to <b>App Settings &rarr; Connected AI apps</b>.<br><br>"
+                + "If this wasn't you, reset your password right away with <b>Forgot password?</b> on the"
+                + " Huddle sign-in screen. That signs out every device and disconnects every AI app"
+                + " connected from your login.";
+
+        String html = simpleNoticeTemplate
+                .replace("{{LOGO_URL}}", logoUrl)
+                .replace("{{HEADING}}", heading)
+                .replace("{{BODY}}", body)
+                .replace("{{CTA_URL}}", appUrl)
+                .replace("{{CTA_LABEL}}", "Open Huddle");
+
+        String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", "")
+                .replace("&rarr;", "→")) + "\n\n" + appUrl;
+        return send(event.email(), unescapeHtml(heading), plain, html);
+    }
+
+    // "Nate", "Nate and Leo", "Nate, Leo and Sam": each name escaped, since every one was typed by
+    // somebody in the household.
+    private static String joinNames(List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return "the people you chose";
+        }
+        List<String> escaped = names.stream().map(EmailService::escapeHtml).toList();
+        if (escaped.size() == 1) {
+            return escaped.get(0);
+        }
+        return String.join(", ", escaped.subList(0, escaped.size() - 1)) + " and " + escaped.get(escaped.size() - 1);
     }
 
     // Back to plain text for the subject line and the text part. The inverse of escapeHtml, in the

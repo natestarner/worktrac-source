@@ -18,6 +18,9 @@ the "Huddle AI Connector Plan" doc (decisions table at its top). Invariants a ch
 4. App Settings → **Connected AI apps** lists their connections (whose training each reads, last
    used, requests today and this month) with **Disconnect**. The owner sees every connection in the
    household. Anyone included in somebody else's connection is told so there.
+5. The login that pressed **Allow** gets an email: "Claude was connected to your Huddle login",
+   naming whose training it can read, when (UTC), how to stop it, and, if it wasn't them, to reset
+   their password (below).
 
 ## The decisions, and why
 
@@ -77,6 +80,23 @@ AI app ──POST /mcp (Bearer)─► AiConnectSecurityConfig chain ─► AiCal
 - A desktop app (loopback callback) names itself, so its name always carries "(on this computer)"
   on the consent page and in Settings; it can never pass as Claude or ChatGPT.
 - A refresh must carry the app's `client_id` (OAuth 2.1 4.3).
+- **An approved connection emails the login that approved it** (`AiAppConnectedEvent` →
+  `EmailService.sendAiAppConnected`, through the email outbox as `email.ai-app-connected`). A stolen
+  session can approve a connection, and from then on an app outside the household reads the
+  children's training with no sign anywhere but the Settings list; this email is how the login's
+  holder finds out, the way Google and GitHub tell you a third-party app got in.
+  - Published inside `approve`'s transaction after every check, so a denied, refused, expired or
+    rolled-back request sends nothing (`aDeniedRefusedOrExpiredRequestEmailsNobody`, red when the
+    email escapes the transaction). One email per approval, to the approver only: a member's
+    connection is not mailed to the owner, who sees it in Settings.
+  - Its remedy is a **password reset**, because that is the complete one: it bumps the login's
+    token version, which signs out every device and ends every AI connection that login made
+    (`aPasswordResetEndsTheConnectionsThatLoginMade`). Disconnecting in Settings alone would leave
+    a stolen session free to connect again.
+  - An app on the person's own computer names itself, so the heading and subject never use its
+    name ("An app on your computer was connected…"); the body does, marked "(on this computer)".
+  - Plain like the security notices: no device, no location, and no link but "Open Huddle".
+    `AI_APP_CONNECTED_EMAIL_FAILED` is alertable. `EmailServiceAiAppConnectedTest` pins the words.
 - A connection whose login leaves the household is refused on its next call, drops out of
   Settings at once, and is marked ended by the hourly clean-up.
 - Free text (notes, names) goes back in labelled, length-capped fields; the server instructions tell

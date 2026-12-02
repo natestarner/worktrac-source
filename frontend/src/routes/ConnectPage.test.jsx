@@ -126,4 +126,25 @@ describe('ConnectPage', () => {
     expect(await screen.findByText(/expired or was already used/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
+  // The consent screen people trust: both marks linked, who is signed in, what the app can and
+  // can't do. The app's mark comes from the server's appKind, never its self-chosen name.
+  it("shows Huddle and the app's marks, who is signed in, and what the app can and can't do", async () => {
+    useAuth.mockReturnValue({ status: 'authenticated', user: { email: 'nate@example.com' } });
+    const { container } = renderAt();
+    expect(await screen.findByRole('heading', { name: 'Connect Claude to Huddle' })).toBeInTheDocument();
+    expect(container.querySelector('.ai-app-tile[data-kind="huddle"]')).not.toBeNull();
+    expect(container.querySelector('.ai-app-tile[data-kind="claude"]')).not.toBeNull();
+    expect(screen.getByText('Signed in as nate@example.com · The Starners')).toBeInTheDocument();
+    expect(screen.getByText('Claude will be able to')).toBeInTheDocument();
+    expect(screen.getByText('Log, change or delete anything')).toBeInTheDocument();
+    expect(screen.getByText(/Afterwards you’ll go back to claude.ai/)).toBeInTheDocument();
+  });
+
+  it("never draws Claude's mark for an app on this computer that calls itself Claude", async () => {
+    lookupAiConnectRequest.mockResolvedValue({ ...DETAILS, appName: 'Claude (on this computer)', appKind: 'local' });
+    const { container } = renderAt();
+    await screen.findByRole('heading', { name: 'Connect Claude (on this computer) to Huddle' });
+    expect(container.querySelector('.ai-app-tile[data-kind="local"]')).not.toBeNull();
+    expect(container.querySelector('.ai-app-tile[data-kind="claude"]')).toBeNull();
+  });
 });

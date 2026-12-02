@@ -1426,8 +1426,8 @@ export default function HelpTab() {
         <ul>
           <li>
             In Claude or ChatGPT, add Huddle as a connector. Until Huddle is listed in their
-            directories, add it by address: <T>App Settings</T> &rarr; <T>Connected AI apps</T> shows
-            the address to paste.
+            directories, add it by address: in <T>App Settings</T> &rarr; <T>Connected AI apps</T>,{' '}
+            <T>Set up</T> beside Claude or ChatGPT shows the steps and the address to copy.
           </li>
           <li>
             Sign in to Huddle when it asks, tick whose training the app can read, and tap{' '}
@@ -1449,6 +1449,12 @@ export default function HelpTab() {
           account holder sees every connection in the household and can disconnect any of them.
           Changing your password ends your connections too. If the household leaves Plus, its
           connections pause, and they work again when Plus comes back.
+        </p>
+        <p>
+          Huddle emails you whenever an AI app is connected to your login, saying which app and whose
+          training it can read. If that wasn&rsquo;t you, reset your password with{' '}
+          <T>Forgot password?</T> on the sign-in screen: that signs out every device and ends every AI
+          connection made from your login.
         </p>
 
         <Note title="What the AI app does with it">
