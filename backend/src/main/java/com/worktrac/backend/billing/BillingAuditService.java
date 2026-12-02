@@ -1,5 +1,6 @@
 package com.worktrac.backend.billing;
 
+import com.worktrac.backend.common.RecordingCap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.Duration;
 
 // Persists one row per billing lifecycle event, independent of whatever transaction the caller is
 // in. Mirrors RegistrationAuditService, including the reason REQUIRES_NEW is load-bearing rather
@@ -28,6 +30,12 @@ public class BillingAuditService {
     private static final Logger log = LoggerFactory.getLogger(BillingAuditService.class);
 
     private static final int MAX_DETAIL_LENGTH = 1000;
+
+    /** Rows a forged or garbled webhook may write, per replica per hour. See {@link #recordUnverified}. */
+    public static final int UNVERIFIED_PER_HOUR = 30;
+
+    private final RecordingCap unverifiedCap =
+            new RecordingCap("Unverified billing webhooks", Duration.ofHours(1), UNVERIFIED_PER_HOUR);
 
     private final BillingEventRepository repository;
     private final Clock clock;
@@ -50,6 +58,20 @@ public class BillingAuditService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Long accountId, BillingEventType eventType, String detail) {
         record(accountId, null, eventType, detail);
+    }
+
+    /**
+     * A webhook that did not verify: no account, and nobody it could have come from. Capped
+     * ({@link RecordingCap}), because the webhook routes are open to anyone and every rejection
+     * used to write a row -- a loop of forged posts grew this table without bound (pre-1.6 security
+     * review, 2026-12-02). Real deliveries verify and never come here. What the cap drops is logged.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordUnverified(BillingEventType eventType, String detail) {
+        if (!unverifiedCap.tryRecord(clock.instant())) {
+            return;
+        }
+        repository.save(new BillingEvent(null, null, eventType, truncate(detail), clock.instant()));
     }
 
     // Returns false when this Stripe event has already been recorded, which is how webhook

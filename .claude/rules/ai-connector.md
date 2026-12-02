@@ -61,6 +61,28 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   it names itself, and must never pass as the hosted Claude or ChatGPT. The label comes from the
   callback the REQUEST uses, never from everything the app registered (an app listing Claude's
   callback beside a loopback one read as "Claude"; security review 2026-12-01, red-checked).
+- **Every endpoint that writes a row with nobody signed in is capped** (`AiConnectRateLimiter`):
+  `/oauth/register` per IP, `/oauth/authorize` per IP AND per `client_id`, before anything is read.
+  Don't add a per-IP cap to `/oauth/token` or `/oauth/revoke`: their callers are the AI providers'
+  shared servers, so it would throttle every household on that app at once.
+  `signInRequestsForOneAppAreCappedPerHour`.
+- **A re-sent refresh token ends the connection only when it must.** Within 30 s it is a parallel
+  refresh; within `lost-refresh-grace` (1 h) with its replacement never used, the client lost its
+  new token and keeps the connection (`AiConnectStore.replacementWasUsed`); otherwise it ends
+  (`token_reuse`). Don't drop the "replacement used" check to "simplify" it into a longer window,
+  and don't remove the bound: each half is pinned
+  (`aClientThatLostItsNewRefreshTokenKeepsItsConnection`,
+  `aUsedRefreshTokenBackAfterItsReplacementWasUsedStillEndsTheConnection`,
+  `aUsedRefreshTokenBackPastTheGraceEndsTheConnection`, all red-checked). Why: Claude did this on
+  lower, 2026-12-02 (`docs/architecture/ai-connector.md`).
+- **Never `|=` a comparison that can throw.** `recent |= date != null && !date.isBefore(since)`
+  evaluated `isBefore(null)` whenever `since` was omitted (the usual "what are my PRs?") and failed
+  the whole call. Every tool has a test with its optional inputs left out
+  (`personalRecordsAnswerWithoutASinceDateAndFilterWithOne`, red-checked).
+- **A Free household is told connecting is Plus BEFORE it sets up a connector** (Settings shows the
+  `PlusUpsell`, not the address, gated on `planIncludes(plan, 'AI_CONNECTIONS')`), the way Import
+  is: each app's row reads "Included with Plus" with no Set up button. Its paused connections are
+  still listed so they can be disconnected.
 - **History paging breaks ties on (start, id).** Imported workouts share a start time; an exclusive
   time-only cursor skipped them (`historyPagingNeverSkipsAWorkoutThatSharesItsStartTime`, red-checked).
 - **Approving a connection emails the approving login, once, and nothing else does**

@@ -86,6 +86,40 @@ class GlobalExceptionHandlerTest {
         assertEquals(500, response.getBody().status());
     }
 
+    // Spring's own request failures carry their status. They used to reach the catch-all above and
+    // become a 500 and an Errors-tab row each; now they answer that status and record nothing.
+    @Test
+    void springsOwnRequestFailuresAnswerTheirRealStatusAndAreNotRecorded() {
+        HttpServletRequest request = requestTo("/public/page-views");
+        ResponseEntity<ApiError> mediaType = handler.handleUnexpected(
+                new org.springframework.web.HttpMediaTypeNotSupportedException("Invalid mime type"), request);
+        ResponseEntity<ApiError> method = handler.handleUnexpected(
+                new org.springframework.web.HttpRequestMethodNotSupportedException("GET", java.util.List.of("POST")), request);
+        ResponseEntity<ApiError> missing = handler.handleUnexpected(
+                new org.springframework.web.servlet.resource.NoResourceFoundException(
+                        org.springframework.http.HttpMethod.GET, "/public/nope", "public/nope"), request);
+
+        assertEquals(415, mediaType.getStatusCode().value());
+        assertEquals(415, mediaType.getBody().status());
+        assertEquals(405, method.getStatusCode().value());
+        assertEquals("POST", method.getHeaders().getFirst("Allow"));
+        assertEquals(404, missing.getStatusCode().value());
+        verifyNoInteractions(serverErrorRecorder);
+    }
+
+    // ...but one that is itself a server failure is still a server failure.
+    @Test
+    void aFrameworkExceptionThatMeansA5xxIsStillRecorded() {
+        HttpServletRequest request = requestTo("/api/exercises");
+        org.springframework.web.server.ResponseStatusException unavailable =
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+
+        ResponseEntity<ApiError> response = handler.handleUnexpected(unavailable, request);
+
+        assertEquals(500, response.getStatusCode().value());
+        verify(serverErrorRecorder).record(ServerErrorRecorder.Kind.SERVER, 500, request, unavailable);
+    }
+
     @Test
     void unauthorizedExceptionStillReturns401() {
         // The one intentional 401: a genuinely expired/invalid session. Everything else routes

@@ -392,6 +392,9 @@ next re-reads that month. Full narrative: `docs/architecture/history-sync.md`.
   failure into a **401** — which the frontend reads as "session invalid" and logs the user out.
   A DB/backend outage must always degrade to "queue and retry", never to "you are signed out".
   See `docs/incidents/2026-07-27-db-outage-forced-logout.md`.
+  **"Honest" includes Spring's own failures:** the catch-all answers any `ErrorResponse` with its
+  own 4xx (415, 405, 404, a missing parameter's 400) rather than a 500, and only a 5xx is recorded
+  for the admin Errors tab (`admin-portal.md`).
 
 - **⚠️ On an already-authenticated route, `UnauthorizedException` (401) means ONE thing: this
   token itself is no longer valid.** `api/client.js` reads it that bluntly on purpose — any 401

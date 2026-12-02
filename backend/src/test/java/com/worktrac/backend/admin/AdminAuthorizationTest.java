@@ -753,4 +753,52 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                 "SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('page_view_days')", Integer.class);
         assertEquals(5, columns, "view_date, source, page, referrer_host, views -- and nothing else");
     }
+
+    // A referrer is whatever the caller sends, so only listed sites are kept by name. Invented hosts
+    // become one "other" row between them, never a row (and a top-referrers line) each.
+    @Test
+    @Order(18)
+    void anUnlistedReferrerIsCountedAsOther() throws Exception {
+        for (String spam : List.of("https://spam-one.example/", "https://spam-two.example/", "https://spam-three.example/")) {
+            mockMvc.perform(post("/public/page-views")
+                            .header("User-Agent", "Mozilla/5.0")
+                            .contentType(MediaType.TEXT_PLAIN)
+                            .content("{\"source\":\"MARKETING\",\"page\":\"/\",\"referrer\":\"" + spam + "\"}"))
+                    .andExpect(status().isNoContent());
+        }
+        pageViewCounter.awaitIdle(java.time.Duration.ofSeconds(10));
+
+        Integer spamRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM page_view_days WHERE referrer_host LIKE '%spam%'", Integer.class);
+        assertEquals(0, spamRows);
+        Long other = jdbcTemplate.queryForObject(
+                "SELECT SUM(views) FROM page_view_days WHERE referrer_host = 'other' AND page = '/'", Long.class);
+        assertEquals(3L, other);
+    }
+
+    // Spring's own request failures are the caller's mistake: they answer their real 4xx and are not
+    // kept in the Errors tab. Before, each became a 500 and a server_errors row, so a script sending
+    // a malformed Content-Type to the anonymous beacon could fill the table and bury real errors.
+    @Test
+    @Order(19)
+    void aMalformedRequestAnswersItsOwn4xxAndIsNotRecordedAsAServerError() throws Exception {
+        serverErrorRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+        Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM server_errors", Integer.class);
+
+        mockMvc.perform(post("/public/page-views")
+                        .header("User-Agent", "Mozilla/5.0")
+                        .header("Content-Type", "not a media type")
+                        .content("{}"))
+                .andExpect(status().is4xxClientError());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/page-views")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Allow", org.hamcrest.Matchers.containsString("GET")));
+        mockMvc.perform(get("/api/admin/no-such-route").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+
+        serverErrorRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+        assertEquals(before, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM server_errors", Integer.class));
+    }
 }

@@ -230,6 +230,19 @@ public class AiConnectStore {
                 (rs, i) -> rs.getLong(1)).stream().findFirst();
     }
 
+    /**
+     * Whether any refresh token this connection was issued at or after {@code rotatedAt} has been
+     * used -- i.e. whether the token a used one was swapped for has been used since. A rotation
+     * stamps the old token's used_at and the new token's created_at with the same instant.
+     */
+    public boolean replacementWasUsed(long connectionId, byte[] presentedHash, Instant rotatedAt) {
+        Integer used = jdbc.queryForObject("SELECT COUNT(*) FROM ai_refresh_tokens WHERE connection_id = :c "
+                        + "AND token_hash <> :hash AND created_at >= :rotatedAt AND used_at IS NOT NULL",
+                new MapSqlParameterSource("c", connectionId).addValue("hash", presentedHash)
+                        .addValue("rotatedAt", utc(rotatedAt)), Integer.class);
+        return used != null && used > 0;
+    }
+
     public Optional<RefreshRow> findRefreshToken(byte[] tokenHash) {
         return jdbc.query("SELECT connection_id, used_at, expires_at FROM ai_refresh_tokens WHERE token_hash = :hash",
                 new MapSqlParameterSource("hash", tokenHash),

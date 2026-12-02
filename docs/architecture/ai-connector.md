@@ -68,8 +68,23 @@ AI app ──POST /mcp (Bearer)─► AiConnectSecurityConfig chain ─► AiCal
 - PKCE S256 only; a code works once within 60 seconds; a code presented twice ends the connection.
 - The callback must match a registered one exactly (loopback on any port) and is checked again at
   the token endpoint.
-- Refresh tokens rotate on every use. A used one presented again more than 30 seconds later ends the
-  connection; inside 30 seconds it is two parallel refreshes, and the loser gets its own new pair.
+- Refresh tokens rotate on every use. A used one presented again is handled three ways:
+  - **within 30 seconds** (`refresh-reuse-leeway`): two parallel refreshes, and the loser gets its own
+    new pair;
+  - **within an hour** (`lost-refresh-grace`) **and the token it was swapped for has never been
+    used**: the client lost its new token, so it gets a fresh pair and the connection stays. Logged
+    as `AI connection N kept: ...`;
+  - **otherwise** the connection ends (`token_reuse`), as RFC 9700 4.14.2 describes: once the
+    replacement has been used, two parties hold the chain and we cannot tell which is real.
+
+  The middle case is a deliberate departure from the strict reading. Claude on lower (2026-12-02)
+  refreshed at 11:36, never used the new token, and sent the previous one again at 11:42; the strict
+  rule ended the connection, and the person found Settings saying "Not connected" with no idea why.
+  Providers soften the same rule with a time window (Okta's rotation grace, up to 60 s; Auth0's reuse
+  interval); a window long enough for this would also hand a stolen token that long whatever the
+  real client was doing. Asking whether the replacement was used keeps theft detection whenever the
+  real client has moved on, and the hour bounds the one case it gives up: a thief who uses a stolen
+  token before the real client next refreshes. Count the `kept` lines before widening it.
 - Every secret (request key, code, refresh token) is stored as a SHA-256 hash only.
 - Access tokens are ES256 with a key of their own, `typ: at+jwt`, issuer and `/mcp` audience
   checked. App session tokens (HS256) cannot pass the /mcp chain and AI tokens cannot pass the app's
@@ -113,6 +128,15 @@ AI app ──POST /mcp (Bearer)─► AiConnectSecurityConfig chain ─► AiCal
 | Database time per call | 10 s (transaction timeout, passed to every statement) | — | Per call |
 | History range per call | one year | — | Per call |
 | Registrations per IP per hour | 30 | — | Per replica |
+| Sign-in requests (`/oauth/authorize`) per IP per hour, and per app (`client_id`) per hour | 30 and 30 (2026-12-02) | — | Per replica |
+
+`/oauth/register` and `/oauth/authorize` are the two endpoints that write a row with nobody signed
+in, so both are capped; a refused sign-in request gets Huddle's own "Too many tries" page (429),
+never a redirect to the unchecked callback. `/oauth/token` and `/oauth/revoke` are deliberately
+not limited per IP: their callers are Anthropic's and OpenAI's servers, so one address stands for
+every household using that app, and neither writes anything for a code or token it doesn't know.
+The local profile raises both sign-in caps (like the other rate limits); `AiConnectFlowTest` sets
+the per-app one back down to prove it.
 
 Counts are kept in memory and added to `ai_usage_daily` once a minute and on shutdown
 (`AiUsageMeter`), so a tool call costs no database write. Each call logs one

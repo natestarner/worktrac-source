@@ -332,6 +332,15 @@ public class AiOAuthService {
             if (row.usedAt().plus(properties.getRefreshReuseLeeway()).isAfter(now)) {
                 // Two parallel refreshes with the same token: the loser gets its own fresh pair.
                 connectionId = row.connectionId();
+            } else if (row.usedAt().plus(properties.getLostRefreshGrace()).isAfter(now)
+                    && !store.replacementWasUsed(row.connectionId(), hash, row.usedAt())) {
+                // The client lost the token we swapped this one for: nobody has used it since. A thief
+                // racing the real client would have used one side of the chain by now. Not RFC 9700's
+                // strict reading -- see AiConnectProperties#lostRefreshGrace and ai-connector.md.
+                log.info("AI connection {} kept: a used refresh token came back {}s after it was swapped, "
+                        + "and its replacement was never used", row.connectionId(),
+                        Duration.between(row.usedAt(), now).toSeconds());
+                connectionId = row.connectionId();
             } else {
                 if (store.revokeConnection(row.connectionId(), "token_reuse", now)) {
                     log.warn("AI connection {} ended: a used refresh token was presented again", row.connectionId());

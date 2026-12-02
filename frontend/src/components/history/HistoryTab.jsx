@@ -34,7 +34,7 @@ import EmptyState from '../shared/EmptyState';
 import HistoryWindowNotice from '../shared/HistoryWindowNotice';
 import { windowLabel } from '../shared/historyWindowCopy';
 import SetPillRow from '../shared/SetPillRow';
-import PrBadge, { prBadgeLabel } from '../shared/PrBadge';
+import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import { IconCalendar, IconChevronRight, IconDownload, IconInfo, IconNote, IconPlus, IconScroll, IconTrendingUp } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -648,7 +648,12 @@ const SessionBlock = memo(function SessionBlock({
                     trailing the name as before. flexShrink: 0 so a long name wraps around it
                     instead of squeezing it. */}
                 {(prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId)) || []).map((type) => (
-                  <span key={type} className="history-entry-badge" aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}>
+                  <span
+                    key={type}
+                    className="history-entry-badge"
+                    aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}
+                    title={prEntryBadgeTitle(type)}
+                  >
                     <PrBadge type={type} size={12} pill />
                   </span>
                 ))}

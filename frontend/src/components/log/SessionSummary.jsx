@@ -8,7 +8,7 @@ import { dispatchDurableWrite, DELETE_SET_MUTATION_KEY } from '../../lib/queryCl
 import Skeleton from '../shared/Skeleton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import SetPillRow from '../shared/SetPillRow';
-import PrBadge, { prBadgeLabel } from '../shared/PrBadge';
+import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
 import IconButton from '../shared/IconButton';
 import { liveSessionPrFlagKey } from '../../utils/historyPrFlags';
 import Card from '../shared/Card';
@@ -152,7 +152,12 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                     (`PrBadge`'s `pill` prop), not the wider icon+word badge this replaced.
                     flexShrink: 0 so a long name wraps around it instead of squeezing it. */}
                 {(prFlags?.sessionMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId)) || []).map((type) => (
-                  <span key={type} style={{ flexShrink: 0 }} aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}>
+                  <span
+                    key={type}
+                    style={{ flexShrink: 0 }}
+                    aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}
+                    title={prEntryBadgeTitle(type)}
+                  >
                     <PrBadge type={type} size={12} pill />
                   </span>
                 ))}

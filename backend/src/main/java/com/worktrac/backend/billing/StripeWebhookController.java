@@ -87,7 +87,7 @@ public class StripeWebhookController {
             // the replay defence. Do not widen it.
             event = stripeService.verifyWebhook(rawBody, signature);
         } catch (StripeException | IllegalArgumentException e) {
-            auditService.record(null, BillingEventType.WEBHOOK_REJECTED, "Signature verification failed");
+            auditService.recordUnverified(BillingEventType.WEBHOOK_REJECTED, "Signature verification failed");
             log.warn("Rejected Stripe webhook: signature verification failed");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

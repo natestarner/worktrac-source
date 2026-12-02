@@ -23,6 +23,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -58,6 +59,11 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registerDatasource(registry, AiConnectFlowTest.class);
+        // Small enough to reach per app; every other test signs in once per freshly registered app.
+        registry.add("app.ai-connect.authorizations-per-client-per-hour", () -> "3");
+        // Every test registers its own app from the one MockMvc address, so the per-IP caps are lifted.
+        registry.add("app.ai-connect.registrations-per-ip-per-hour", () -> "1000");
+        registry.add("app.ai-connect.authorizations-per-ip-per-hour", () -> "1000");
     }
 
     @Autowired
@@ -75,6 +81,9 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
     @Autowired
     @Qualifier("emailTaskExecutor")
     private Executor emailTaskExecutor;
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -250,6 +259,165 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
                 .isNotEqualTo(firstPage.at("/workouts/0/person").asText());
     }
 
+    // Every sign-in request writes a row with nobody signed in, so one app's requests are capped.
+    // Another app is unaffected: the cap is per client_id (and per IP, see AiConnectRateLimiterTest).
+    @Test
+    void signInRequestsForOneAppAreCappedPerHour() throws Exception {
+        String clientId = json(register(List.of(CLAUDE_CALLBACK))).get("client_id").asText();
+        Pkce pkce = new Pkce();
+        var request = get("/oauth/authorize")
+                .param("response_type", "code").param("client_id", clientId)
+                .param("redirect_uri", CLAUDE_CALLBACK).param("state", "xyz")
+                .param("code_challenge", pkce.challenge).param("code_challenge_method", "S256");
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(request).andExpect(status().isFound());
+        }
+        MvcResult refused = mockMvc.perform(request).andExpect(status().isTooManyRequests()).andReturn();
+        assertThat(refused.getResponse().getContentType()).startsWith("text/html");
+        assertThat(refused.getResponse().getContentAsString()).contains("Too many tries");
+        assertThat(requestRows(clientId)).isEqualTo(3);
+
+        assertThat(authorize().requestKey).isNotBlank();
+    }
+
+    private int requestRows(String clientId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_authorization_requests WHERE client_id = ?", Integer.class, clientId);
+        return count == null ? 0 : count;
+    }
+
+    // ── The four read tools the flow above does not reach ─────────────────────────────────────
+
+    // "What are my PRs?" sends no `since`, the usual case. It used to throw (isBefore(null)) and the
+    // app was told "Huddle couldn't read that just now" instead of getting the records.
+    @Test
+    void personalRecordsAnswerWithoutASinceDateAndFilterWithOne() throws Exception {
+        long exerciseId = createExercise("Zorp Curl");
+        logSet(natePersonId, exerciseId, 40, 10);
+        logSet(natePersonId, exerciseId, 45, 8);
+        logSet(samPersonId, exerciseId, 30, 12);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId, leoPersonId));
+
+        JsonNode all = callTool(tokens.access, "get_personal_records", Map.of());
+        assertThat(all.at("/result/isError").asBoolean()).isFalse();
+        JsonNode records = all.at("/result/structuredContent/records");
+        assertThat(records).hasSize(1);
+        JsonNode record = records.get(0);
+        assertThat(record.get("person").asText()).isEqualTo("Nate");
+        assertThat(record.get("exercise").asText()).isEqualTo("Zorp Curl");
+        assertThat(record.at("/heaviest_weight_lb/value").decimalValue()).isEqualByComparingTo("45");
+        String setOn = record.at("/best_set/date").asText();
+        assertThat(setOn).isNotBlank();
+
+        // `since` is inclusive, so the day the records were set keeps them and the next day drops them.
+        assertThat(callTool(tokens.access, "get_personal_records", Map.of("since", setOn))
+                .at("/result/structuredContent/records")).hasSize(1);
+        String dayAfter = java.time.LocalDate.parse(setOn).plusDays(1).toString();
+        assertThat(callTool(tokens.access, "get_personal_records", Map.of("since", dayAfter))
+                .at("/result/structuredContent/records")).isEmpty();
+        assertThat(callTool(tokens.access, "get_personal_records", Map.of("exercise_name", "nothing like it"))
+                .at("/result/structuredContent/records")).isEmpty();
+
+        JsonNode refused = callTool(tokens.access, "get_personal_records", Map.of("people", List.of(samPersonId)));
+        assertThat(refused.at("/result/isError").asBoolean()).isTrue();
+    }
+
+    @Test
+    void exerciseDetailReadsTheLastWorkoutTheNoteAndTheFavourite() throws Exception {
+        long exerciseId = createExercise("Zorp Squat");
+        logSet(natePersonId, exerciseId, 135, 5);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/people/" + natePersonId + "/exercises/" + exerciseId + "/favorite")
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/people/" + natePersonId + "/exercises/" + exerciseId + "/note")
+                        .header("Authorization", bearer(ownerToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("note", "Belt on"))))
+                .andExpect(status().isOk());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode byName = callTool(tokens.access, "get_exercise_detail",
+                Map.of("person", natePersonId, "exercise_name", "zorp squat")).at("/result/structuredContent");
+        assertThat(byName.at("/exercise/id").asLong()).isEqualTo(exerciseId);
+        assertThat(byName.at("/exercise/household_exercise").asBoolean()).isTrue();
+        assertThat(byName.at("/last_workout/sets")).hasSize(1);
+        assertThat(byName.at("/best_set/weight").decimalValue()).isEqualByComparingTo("135");
+        assertThat(byName.get("favourite").asBoolean()).isTrue();
+        assertThat(byName.get("standing_note").asText()).isEqualTo("Belt on");
+
+        JsonNode byId = callTool(tokens.access, "get_exercise_detail",
+                Map.of("person", natePersonId, "exercise_id", exerciseId)).at("/result/structuredContent");
+        assertThat(byId.at("/exercise/name").asText()).isEqualTo("Zorp Squat");
+
+        assertThat(callTool(tokens.access, "get_exercise_detail", Map.of("person", natePersonId))
+                .at("/result/isError").asBoolean()).isTrue();
+        assertThat(callTool(tokens.access, "get_exercise_detail",
+                Map.of("person", natePersonId, "exercise_name", "no such zorp")).at("/result/isError").asBoolean()).isTrue();
+        assertThat(callTool(tokens.access, "get_exercise_detail",
+                Map.of("person", samPersonId, "exercise_id", exerciseId)).at("/result/isError").asBoolean()).isTrue();
+    }
+
+    @Test
+    void searchFindsByNameAndNarrowsToAPersonsFavourites() throws Exception {
+        long liked = createExercise("Zorp Fly");
+        createExercise("Zorp Raise");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/people/" + natePersonId + "/exercises/" + liked + "/favorite")
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode byText = callTool(tokens.access, "search_exercises", Map.of("text", "zorp"))
+                .at("/result/structuredContent/exercises");
+        List<String> names = new java.util.ArrayList<>();
+        byText.forEach(e -> names.add(e.get("name").asText()));
+        assertThat(names).containsExactlyInAnyOrder("Zorp Fly", "Zorp Raise");
+
+        JsonNode favourites = callTool(tokens.access, "search_exercises",
+                Map.of("person", natePersonId, "favourites_only", true)).at("/result/structuredContent/exercises");
+        assertThat(favourites).hasSize(1);
+        assertThat(favourites.get(0).get("id").asLong()).isEqualTo(liked);
+
+        assertThat(callTool(tokens.access, "search_exercises", Map.of("text", "zorp", "limit", 1))
+                .at("/result/structuredContent/exercises")).hasSize(1);
+        // Favourites are a person's, so asking for them names one -- and only a shared one.
+        assertThat(callTool(tokens.access, "search_exercises", Map.of("favourites_only", true))
+                .at("/result/isError").asBoolean()).isTrue();
+        assertThat(callTool(tokens.access, "search_exercises", Map.of("person", samPersonId, "favourites_only", true))
+                .at("/result/isError").asBoolean()).isTrue();
+    }
+
+    @Test
+    void bodyWeightListsCheckInsOldestFirstWithinTheRange() throws Exception {
+        for (String day : List.of("2026-03-20", "2026-03-01", "2026-03-10")) {
+            postJson(ownerToken, "/api/people/" + natePersonId + "/check-ins",
+                    Map.of("enteredAt", day + "T18:00:00Z", "bodyWeight", 180, "bodyWeightUnit", "lb"))
+                    .andExpect(status().is2xxSuccessful());
+        }
+        postJson(ownerToken, "/api/people/" + natePersonId + "/check-ins",
+                Map.of("enteredAt", "2026-03-05T18:00:00Z", "note", "No scale today"))
+                .andExpect(status().is2xxSuccessful());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode all = callTool(tokens.access, "get_body_weight", Map.of("person", natePersonId))
+                .at("/result/structuredContent/entries");
+        List<String> days = new java.util.ArrayList<>();
+        all.forEach(e -> days.add(e.get("date").asText()));
+        assertThat(days).containsExactly("2026-03-01", "2026-03-10", "2026-03-20");
+        assertThat(all.get(0).get("unit").asText()).isEqualTo("lb");
+
+        JsonNode ranged = callTool(tokens.access, "get_body_weight",
+                Map.of("person", natePersonId, "from", "2026-03-10", "to", "2026-03-20"))
+                .at("/result/structuredContent/entries");
+        assertThat(ranged).hasSize(2);
+
+        assertThat(callTool(tokens.access, "get_body_weight", Map.of("person", samPersonId))
+                .at("/result/isError").asBoolean()).isTrue();
+        assertThat(callTool(tokens.access, "get_body_weight", Map.of("person", natePersonId, "from", "March"))
+                .at("/result/isError").asBoolean()).isTrue();
+    }
+
     @Test
     void refreshWithoutTheAppsClientIdIsRefused() throws Exception {
         Tokens tokens = connect(ownerToken, List.of(natePersonId));
@@ -296,6 +464,53 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         mockMvc.perform(mcp(second.access, "tools/list", Map.of())).andExpect(status().isOk());
         // Within the reuse leeway a second refresh with the old token is a parallel refresh, not theft.
         refresh(first.refresh, first.clientId).andExpect(status().isOk());
+    }
+
+    // Claude on lower, 2026-12-02: refreshed at 11:36, lost the new token, and sent the old one again
+    // at 11:42. The replacement was never used, so this is a client that lost a token, not a thief,
+    // and the connection must survive. Red-checked: without the grace this answers 400 and ends it.
+    @Test
+    void aClientThatLostItsNewRefreshTokenKeepsItsConnection() throws Exception {
+        Tokens first = connect(ownerToken, List.of(natePersonId));
+        Tokens lost = tokensOf(refresh(first.refresh, first.clientId).andExpect(status().isOk()));
+        long connectionId = connectionOf(first.refresh);
+        shiftRefreshHistory(connectionId, Duration.ofMinutes(6));
+
+        Tokens kept = tokensOf(refresh(first.refresh, first.clientId).andExpect(status().isOk()));
+
+        assertThat(store.findConnection(connectionId).orElseThrow().active()).isTrue();
+        mockMvc.perform(mcp(kept.access, "tools/list", Map.of())).andExpect(status().isOk());
+        refresh(kept.refresh, first.clientId).andExpect(status().isOk());
+        assertThat(lost.refresh).isNotEqualTo(kept.refresh);
+    }
+
+    // The strict rule still holds once the replacement HAS been used: two parties hold the chain, and
+    // the server cannot tell which is the real one (RFC 9700 4.14.2).
+    @Test
+    void aUsedRefreshTokenBackAfterItsReplacementWasUsedStillEndsTheConnection() throws Exception {
+        Tokens first = connect(ownerToken, List.of(natePersonId));
+        Tokens second = tokensOf(refresh(first.refresh, first.clientId).andExpect(status().isOk()));
+        Tokens third = tokensOf(refresh(second.refresh, first.clientId).andExpect(status().isOk()));
+        long connectionId = connectionOf(first.refresh);
+        shiftRefreshHistory(connectionId, Duration.ofMinutes(6));
+
+        refresh(first.refresh, first.clientId).andExpect(status().isBadRequest());
+
+        assertThat(store.findConnection(connectionId).orElseThrow().active()).isFalse();
+        refresh(third.refresh, first.clientId).andExpect(status().isBadRequest());
+    }
+
+    // And the grace is bounded: past it, even an unused replacement does not save the connection.
+    @Test
+    void aUsedRefreshTokenBackPastTheGraceEndsTheConnection() throws Exception {
+        Tokens first = connect(ownerToken, List.of(natePersonId));
+        refresh(first.refresh, first.clientId).andExpect(status().isOk());
+        long connectionId = connectionOf(first.refresh);
+        shiftRefreshHistory(connectionId, Duration.ofMinutes(61));
+
+        refresh(first.refresh, first.clientId).andExpect(status().isBadRequest());
+
+        assertThat(store.findConnection(connectionId).orElseThrow().active()).isFalse();
     }
 
     @Test
@@ -514,6 +729,18 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
                 .param("code_verifier", pending.pkce.verifier));
         lastExchange = actions.andReturn();
         return actions;
+    }
+
+    private long connectionOf(String refreshToken) {
+        return store.findRefreshToken(AiSecrets.sha256(refreshToken)).orElseThrow().connectionId();
+    }
+
+    // Moves this connection's whole refresh history into the past, so a re-sent token arrives that
+    // long after its rotation without the test waiting (this class runs on the real clock).
+    private void shiftRefreshHistory(long connectionId, Duration ago) {
+        jdbcTemplate.update("UPDATE ai_refresh_tokens SET created_at = DATEADD(second, ?, created_at), "
+                        + "used_at = DATEADD(second, ?, used_at) WHERE connection_id = ?",
+                -ago.toSeconds(), -ago.toSeconds(), connectionId);
     }
 
     private ResultActions refresh(String refreshToken, String clientId) throws Exception {

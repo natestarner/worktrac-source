@@ -77,6 +77,17 @@ public class AiConnectProperties {
      */
     private Duration refreshReuseLeeway = Duration.ofSeconds(30);
 
+    /**
+     * How long after a refresh token was used it may come back -- once the leeway above has passed --
+     * without ending the connection, PROVIDED the token it was swapped for has never been used.
+     * That is a client that lost its new token, not a thief: Claude did exactly this on lower on
+     * 2026-12-02, re-sending the previous token 5.5 minutes after a successful refresh, and the
+     * connection was ended. If the replacement HAS been used, two parties hold the chain and the
+     * connection still ends (RFC 9700 4.14.2). Bounded at about one access token's life so a stolen
+     * used token is not good for long.
+     */
+    private Duration lostRefreshGrace = Duration.ofHours(1);
+
     /** Tool calls one household may make per minute, per replica (protects CPU). */
     private int callsPerMinute = 60;
 
@@ -95,6 +106,15 @@ public class AiConnectProperties {
 
     /** Client registrations allowed per IP per hour. */
     private int registrationsPerIpPerHour = 30;
+
+    /**
+     * Sign-in requests (GET /oauth/authorize) allowed per IP, and per registered app, per hour. Each
+     * one writes an ai_connect_requests row with nobody signed in, so both are bounded: per IP for
+     * one caller, per app for many callers sharing one client_id. A person connecting makes one or
+     * two; AiConnectCleanup deletes the rows after a day.
+     */
+    private int authorizationsPerIpPerHour = 30;
+    private int authorizationsPerClientPerHour = 30;
 
     public boolean isEnabled() {
         return enabled;
@@ -176,6 +196,14 @@ public class AiConnectProperties {
         this.refreshReuseLeeway = refreshReuseLeeway;
     }
 
+    public Duration getLostRefreshGrace() {
+        return lostRefreshGrace;
+    }
+
+    public void setLostRefreshGrace(Duration lostRefreshGrace) {
+        this.lostRefreshGrace = lostRefreshGrace;
+    }
+
     public int getCallsPerMinute() {
         return callsPerMinute;
     }
@@ -214,6 +242,22 @@ public class AiConnectProperties {
 
     public void setRegistrationsPerIpPerHour(int registrationsPerIpPerHour) {
         this.registrationsPerIpPerHour = registrationsPerIpPerHour;
+    }
+
+    public int getAuthorizationsPerIpPerHour() {
+        return authorizationsPerIpPerHour;
+    }
+
+    public void setAuthorizationsPerIpPerHour(int authorizationsPerIpPerHour) {
+        this.authorizationsPerIpPerHour = authorizationsPerIpPerHour;
+    }
+
+    public int getAuthorizationsPerClientPerHour() {
+        return authorizationsPerClientPerHour;
+    }
+
+    public void setAuthorizationsPerClientPerHour(int authorizationsPerClientPerHour) {
+        this.authorizationsPerClientPerHour = authorizationsPerClientPerHour;
     }
 
     /** The URL AI apps connect to, and the audience every access token is minted for. */

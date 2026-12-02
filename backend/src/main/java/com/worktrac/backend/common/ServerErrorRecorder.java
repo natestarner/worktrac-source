@@ -11,11 +11,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 /**
@@ -64,9 +63,7 @@ public class ServerErrorRecorder {
     private final Clock clock;
     private final BestEffortWriter writer;
 
-    private final AtomicLong windowMinute = new AtomicLong(-1);
-    private final AtomicInteger inWindow = new AtomicInteger();
-    private final AtomicInteger droppedInWindow = new AtomicInteger();
+    private final RecordingCap cap = new RecordingCap("Server errors", Duration.ofMinutes(1), PER_MINUTE);
 
     @Autowired
     public ServerErrorRecorder(JdbcTemplate jdbc, Clock clock) {
@@ -82,7 +79,7 @@ public class ServerErrorRecorder {
     public void record(Kind kind, int status, HttpServletRequest request, Throwable error) {
         try {
             Instant now = clock.instant();
-            if (!withinCap(now)) {
+            if (!cap.tryRecord(now)) {
                 return;
             }
             String method = request == null ? null : truncate(request.getMethod(), 10);
@@ -98,25 +95,6 @@ public class ServerErrorRecorder {
         } catch (RuntimeException unexpected) {
             log.warn("Server error not recorded: {}", unexpected.toString());
         }
-    }
-
-    // A fixed one-minute window per replica. Crude on purpose: the point is a bound, not fairness.
-    private boolean withinCap(Instant now) {
-        long minute = now.getEpochSecond() / 60;
-        long previous = windowMinute.getAndSet(minute);
-        if (previous != minute) {
-            int dropped = droppedInWindow.getAndSet(0);
-            inWindow.set(0);
-            if (dropped > 0) {
-                log.warn("Server errors: {} more in the last minute were not recorded (cap {}/minute)",
-                        dropped, PER_MINUTE);
-            }
-        }
-        if (inWindow.incrementAndGet() > PER_MINUTE) {
-            droppedInWindow.incrementAndGet();
-            return false;
-        }
-        return true;
     }
 
     /** "/api/people/42/sets/9001" -> "/api/people/{id}/sets/{id}". Never a query string. */

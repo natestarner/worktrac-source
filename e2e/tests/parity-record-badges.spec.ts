@@ -179,5 +179,10 @@ forEachConnectivityMode<{ personName: string }>('the session-exercises list badg
     // The session total, beside the exercise NAME rather than on any one set. This is the badge
     // History puts on its entry header, and the only one of the three that is not a set property.
     await expect(list.getByLabel('personal record: volume for Barbell Bench Press')).toBeVisible();
+    // Hovering it says what it marks; the glyph alone meant nothing (1.6 test pass).
+    await expect(list.getByLabel('personal record: volume for Barbell Bench Press')).toHaveAttribute(
+      'title',
+      'Personal record: most volume in one workout',
+    );
   },
 });

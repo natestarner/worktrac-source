@@ -176,6 +176,12 @@ function AvailableRow({ app, canConnect, open, onToggle }) {
 
 // How to add Huddle in each app. Until Huddle is in their directories it is added by address
 // (the handbook's "Connecting" says the same and points here).
+//
+// ⚠️ The menu names and the plan/device lines are THEIR products, not ours, and they change: both
+// were renamed once already (ChatGPT's "Apps & Connectors" is now Plugins; Claude's Connectors moved
+// under Customize). Checked against Anthropic's and OpenAI's help pages on 2026-12-02; re-check them,
+// and the handbook's matching "Connecting" lines, whenever either app moves the menu. Drop the
+// plan/device lines once Huddle is in their directories.
 function SetupSteps({ id, app }) {
   const address = getApiUrl('/mcp');
   return (
@@ -183,13 +189,13 @@ function SetupSteps({ id, app }) {
       <ol>
         {app.kind === 'claude' ? (
           <li>
-            In Claude, open <strong>Settings</strong> &rarr; <strong>Connectors</strong> and choose{' '}
-            <strong>Add custom connector</strong>.
+            In Claude, open <strong>Customize</strong> &rarr; <strong>Connectors</strong>, choose <strong>+ Add</strong>,
+            then <strong>Add custom connector</strong>.
           </li>
         ) : (
           <li>
-            In ChatGPT, open <strong>Settings</strong> &rarr; <strong>Apps &amp; Connectors</strong> and add a custom
-            connector.
+            On <strong>chatgpt.com</strong> in a browser, open <strong>Plugins</strong>, choose <strong>+</strong>, then{' '}
+            <strong>Add custom MCP server</strong>.
           </li>
         )}
         <li>
@@ -200,6 +206,11 @@ function SetupSteps({ id, app }) {
           Choose <strong>Connect</strong>, sign in to Huddle, and pick whose training {app.name} can read.
         </li>
       </ol>
+      <p className="ai-setup__note">
+        {app.kind === 'claude'
+          ? "Works on every Claude plan, including Free, which allows one custom connector. On a Claude Team or Enterprise plan, an owner adds it first."
+          : "Add it in a browser: ChatGPT's phone app can't add one yet. Custom connectors need a paid ChatGPT plan."}
+      </p>
     </div>
   );
 }

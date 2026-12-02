@@ -55,7 +55,7 @@ public class StoreWebhookController {
         try {
             reference = provider.parseNotification(body);
         } catch (StoreVerificationException e) {
-            auditService.record(null, BillingEventType.STORE_REJECTED,
+            auditService.recordUnverified(BillingEventType.STORE_REJECTED,
                     "notification: " + provider.source() + " did not verify: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         } catch (StoreBillingException e) {

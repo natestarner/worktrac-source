@@ -84,6 +84,18 @@ The Accounts/People/Logins/Overview usage columns and the Pages and Errors tabs.
   globally (`PageViewRateLimiter`; the IP is never stored), and ignores self-declared crawlers.
   It is the third permitAll POST that isn't a webhook, and on `HandlerPermissionCoverageTest`'s
   exempt list for that reason.
+- **⚠️ A referrer is kept by NAME only for a listed site** (`PagePaths.REFERRERS`, plus Google's
+  country domains); every other host is stored as `other`. The referrer is whatever the caller
+  sends, so keyed by host it let spam invent a row per host (kept 400 days) and a line in the
+  top-referrers list. Add a site to the list when it starts sending real visitors; don't go back
+  to storing the raw host. `PagePathsTest`, `AdminAuthorizationTest#anUnlistedReferrerIsCountedAsOther`.
+- **⚠️ Only a true 5xx reaches `server_errors`.** Spring's own request failures (an unparseable
+  Content-Type, the wrong method, an unknown path, a missing parameter: anything implementing
+  `ErrorResponse` with a 4xx) answer their own status from `GlobalExceptionHandler`'s catch-all and
+  record nothing. They used to become a 500 and a row each, so a script POSTing a bad Content-Type
+  to `/public/page-views` could fill the Errors tab and bury real failures.
+  `AdminAuthorizationTest#aMalformedRequestAnswersItsOwn4xxAndIsNotRecordedAsAServerError` (red
+  against the old handler).
 - `login_activity_days` cascades with `users`, like `user_identities` (V103). `server_errors.user_id`
   deliberately has no FK. `UsageDataRetention` (ShedLocked) prunes all three daily.
 - **`AdminUsageRepository` / `AdminObservabilityRepository` answer each question with one grouped

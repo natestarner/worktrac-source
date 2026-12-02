@@ -194,6 +194,25 @@ public class GlobalExceptionHandler {
     // instead.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
+        // Spring's own request failures -- an unsupported Content-Type, the wrong method, an unknown
+        // path, a missing parameter -- each carry the status they mean (ErrorResponse). Answering
+        // them with that status, not a 500, keeps a caller's mistake out of the Errors tab: anyone
+        // could otherwise fill server_errors by POSTing a bad Content-Type to /public/page-views.
+        // A 4xx here is also what shouldRetryWrite treats as final, which is right: resending the
+        // same malformed request cannot succeed. An ErrorResponse that is itself a 5xx (an async
+        // timeout, a ResponseStatusException(503)) falls through and is recorded like any other.
+        if (ex instanceof org.springframework.web.ErrorResponse framework
+                && framework.getStatusCode().is4xxClientError()) {
+            int status = framework.getStatusCode().value();
+            // DEBUG, not WARN: these are the caller's to fix, and a script sending thousands of them
+            // must not be able to fill the container log either.
+            log.debug("{} {} answered {}: {}", request.getMethod(), request.getRequestURI(), status, ex.getMessage());
+            recordIfRegistrationRoute(request, ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            return ResponseEntity.status(status).headers(framework.getHeaders())
+                    .body(ApiError.of(status, status == 404
+                            ? "That page doesn't exist."
+                            : "That request didn't come through correctly. Please try again."));
+        }
         log.error("Unhandled exception", ex);
         recordIfRegistrationRoute(request, ex.getClass().getSimpleName() + ": " + ex.getMessage());
         serverErrorRecorder.record(ServerErrorRecorder.Kind.SERVER, 500, request, ex);
