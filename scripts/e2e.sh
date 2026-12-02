@@ -76,7 +76,10 @@ cd "$REPO_ROOT/e2e"
 # `|| rc=$?` so a normal test failure doesn't skip the stack check below -- that check is most
 # valuable precisely when the run failed.
 rc=0
-E2E_BASE_URL="http://localhost:${FRONTEND_PORT}" npx playwright test "$@" || rc=$?
+# E2E_BACKEND_URL: for the few specs that must call the backend on a path the dev proxy does not
+# forward (the AI connector's /oauth and /mcp). Deployed targets use config.json's apiUrl instead.
+E2E_BASE_URL="http://localhost:${FRONTEND_PORT}" E2E_BACKEND_URL="http://localhost:${BACKEND_PORT}" \
+  npx playwright test "$@" || rc=$?
 
 # Did the stack outlive the run? A dev server dying mid-suite shows up as scattered failures across
 # unrelated specs -- `smoke.spec.ts` among them -- which reads exactly like a code regression and

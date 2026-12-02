@@ -44,6 +44,7 @@ const SECTION_IDS = [
     'coaching',
   'plan',
   'data',
+  'ai',
   'offline',
   'trouble',
 ];

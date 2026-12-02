@@ -1,0 +1,528 @@
+package com.worktrac.backend.aiconnect;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worktrac.backend.email.EmailService;
+import com.worktrac.backend.support.AbstractIntegrationTest;
+import com.worktrac.backend.support.RegistrationTestSupport;
+import com.worktrac.backend.user.TestCodeCache;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * The AI connector end to end, through the real endpoints: register, authorize, consent, code,
+ * tokens, /mcp tool calls, refresh, revoke. Each test names the rule it pins.
+ *
+ * <p>The household: Nate (owner), Leo (a child with no login), Sam (a member login).
+ */
+@AutoConfigureMockMvc
+class AiConnectFlowTest extends AbstractIntegrationTest {
+
+    private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
+    private static final String CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+
+    @DynamicPropertySource
+    static void datasource(DynamicPropertyRegistry registry) {
+        registerDatasource(registry, AiConnectFlowTest.class);
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private TestCodeCache testCodeCache;
+
+    @MockitoBean
+    private EmailService emailService;
+
+    @Autowired
+    private AiConnectStore store;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private String ownerEmail;
+    private String ownerToken;
+    private String samToken;
+    private long natePersonId;
+    private long leoPersonId;
+    private long samPersonId;
+
+    @BeforeEach
+    void setUpHousehold() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        ownerEmail = "ai-owner-" + suffix + "@example.com";
+        ownerToken = RegistrationTestSupport
+                .registerAndConfirm(mockMvc, objectMapper, testCodeCache, ownerEmail, "Nate")
+                .get("token").asText();
+        JsonNode me = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk()));
+        natePersonId = me.get("people").get(0).get("id").asLong();
+        setPlan("PLUS");
+        leoPersonId = addPerson("Leo");
+        samPersonId = addPerson("Sam");
+        samToken = memberLogin("Sam", "ai-sam-" + suffix + "@example.com");
+    }
+
+    // ── Discovery ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    void mcpWithoutATokenAnswers401PointingAtTheMetadata() throws Exception {
+        mockMvc.perform(mcp(null, "tools/list", Map.of()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate",
+                        org.hamcrest.Matchers.containsString("/.well-known/oauth-protected-resource/mcp")));
+        JsonNode resource = json(mockMvc.perform(get("/.well-known/oauth-protected-resource/mcp"))
+                .andExpect(status().isOk()));
+        assertThat(resource.get("resource").asText()).endsWith("/mcp");
+        JsonNode server = json(mockMvc.perform(get("/.well-known/oauth-authorization-server"))
+                .andExpect(status().isOk()));
+        assertThat(server.get("code_challenge_methods_supported").toString()).isEqualTo("[\"S256\"]");
+        assertThat(server.get("token_endpoint_auth_methods_supported").toString()).isEqualTo("[\"none\"]");
+    }
+
+    // ── Registration: Claude and ChatGPT only ─────────────────────────────────────────────────
+
+    @Test
+    void registrationRefusesACallbackThatIsNotClaudesOrChatGpts() throws Exception {
+        JsonNode refused = json(register(List.of("https://evil.example/callback")).andExpect(status().isBadRequest()));
+        assertThat(refused.get("error").asText()).isEqualTo("invalid_redirect_uri");
+        // Claude Code's loopback callback, on the person's own computer, is allowed.
+        register(List.of("http://localhost:53682/callback")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void aLoopbackCallbackMatchesOnAnyPort() throws Exception {
+        String clientId = json(register(List.of("http://127.0.0.1:5000/callback"))).get("client_id").asText();
+        Pkce pkce = new Pkce();
+        MvcResult result = mockMvc.perform(get("/oauth/authorize")
+                        .param("response_type", "code").param("client_id", clientId)
+                        .param("redirect_uri", "http://127.0.0.1:61234/callback")
+                        .param("code_challenge", pkce.challenge).param("code_challenge_method", "S256"))
+                .andExpect(status().isFound()).andReturn();
+        assertThat(result.getResponse().getHeader("Location")).contains("/connect?request=");
+    }
+
+    // Security review, 2026-12-01: label by the callback in use, not by everything registered.
+    @Test
+    void anAppReturningToThisComputerIsLabelledSoEvenIfItAlsoRegisteredClaudesCallback() throws Exception {
+        String clientId = json(register(List.of(CLAUDE_CALLBACK, "http://127.0.0.1:5000/callback")))
+                .get("client_id").asText();
+        Pkce pkce = new Pkce();
+        MvcResult result = mockMvc.perform(get("/oauth/authorize")
+                        .param("response_type", "code").param("client_id", clientId)
+                        .param("redirect_uri", "http://127.0.0.1:5000/callback")
+                        .param("code_challenge", pkce.challenge).param("code_challenge_method", "S256"))
+                .andExpect(status().isFound()).andReturn();
+        String key = query(result.getResponse().getHeader("Location")).get("request");
+        JsonNode details = json(postJson(ownerToken, "/api/ai-connect/requests/lookup", Map.of("request", key))
+                .andExpect(status().isOk()));
+        assertThat(details.get("appName").asText()).isEqualTo("Claude (on this computer)");
+        assertThat(details.get("appKind").asText()).isEqualTo("local");
+    }
+
+    // ── The whole flow ────────────────────────────────────────────────────────────────────────
+
+    @Test
+    void theOwnerConnectsClaudeAndItReadsOnlyThePeopleChosen() throws Exception {
+        long exerciseId = createExercise("Zorp Press");
+        logSet(natePersonId, exerciseId, 100, 5);
+        logSet(natePersonId, exerciseId, 110, 3);
+        logSet(samPersonId, exerciseId, 60, 8);
+
+        Tokens tokens = connect(ownerToken, List.of(natePersonId, leoPersonId));
+
+        JsonNode tools = json(mockMvc.perform(mcp(tokens.access, "tools/list", Map.of())).andExpect(status().isOk()));
+        assertThat(tools.at("/result/tools")).hasSize(9);
+        for (JsonNode tool : tools.at("/result/tools")) {
+            assertThat(tool.at("/annotations/readOnlyHint").asBoolean()).as(tool.get("name").asText()).isTrue();
+            assertThat(tool.at("/annotations/destructiveHint").asBoolean()).isFalse();
+            assertThat(tool.at("/annotations/openWorldHint").asBoolean()).isFalse();
+            assertThat(tool.get("title").asText()).isNotBlank();
+        }
+
+        JsonNode household = callTool(tokens.access, "get_household", Map.of());
+        assertThat(household.at("/result/isError").asBoolean()).isFalse();
+        List<String> names = new java.util.ArrayList<>();
+        household.at("/result/structuredContent/people").forEach(p -> names.add(p.get("name").asText()));
+        assertThat(names).containsExactlyInAnyOrder("Nate", "Leo");
+
+        JsonNode stats = callTool(tokens.access, "query_training_stats", Map.of(
+                "exercise_names", List.of("Zorp Press"), "measures", List.of("heaviest_weight", "sets"),
+                "group_by", List.of("person")));
+        JsonNode rows = stats.at("/result/structuredContent/rows");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("person").asText()).isEqualTo("Nate");
+        assertThat(rows.get(0).get("heaviest_weight").decimalValue()).isEqualByComparingTo("110.0");
+        assertThat(rows.get(0).get("sets").asInt()).isEqualTo(2);
+
+        // Sam was not chosen: asking for him is refused as a tool result, not an HTTP error.
+        JsonNode refused = callTool(tokens.access, "list_routines", Map.of("person", samPersonId));
+        assertThat(refused.at("/result/isError").asBoolean()).isTrue();
+        assertThat(refused.at("/result/content/0/text").asText()).contains("isn't shared");
+    }
+
+    @Test
+    void getHelpAnswersFromTheHandbookAndSafetyPagesWithoutReadingTraining() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode list = callTool(tokens.access, "get_help", Map.of());
+        JsonNode sections = list.at("/result/structuredContent/sections");
+        assertThat(sections.size()).isGreaterThan(20);
+        List<String> ids = new java.util.ArrayList<>();
+        sections.forEach(s -> ids.add(s.get("id").asText()));
+        assertThat(ids).contains("prs", "ai", "family-safety-who-sees-what", "privacy-if-you-connect-an-ai-app");
+
+        JsonNode prs = callTool(tokens.access, "get_help", Map.of("section", "prs"));
+        assertThat(prs.at("/result/structuredContent/text").asText()).contains("12 reps");
+        assertThat(prs.at("/result/structuredContent/link").asText()).endsWith("/app/help#prs");
+
+        JsonNode search = callTool(tokens.access, "get_help", Map.of("search", "estimated 1RM"));
+        assertThat(search.at("/result/structuredContent/results")).isNotEmpty();
+
+        JsonNode unknown = callTool(tokens.access, "get_help", Map.of("section", "nope"));
+        assertThat(unknown.at("/result/isError").asBoolean()).isTrue();
+    }
+
+    // Imported workouts share a start time (midday). Paging must not skip one at that instant.
+    @Test
+    void historyPagingNeverSkipsAWorkoutThatSharesItsStartTime() throws Exception {
+        long exerciseId = createExercise("Zorp Row");
+        String noon = java.time.LocalDate.now().minusDays(3).atTime(12, 0).toInstant(java.time.ZoneOffset.UTC).toString();
+        for (long person : List.of(natePersonId, leoPersonId)) {
+            long session = json(postJson(ownerToken, "/api/people/" + person + "/sessions", Map.of("startedAt", noon))
+                    .andExpect(status().is2xxSuccessful())).get("id").asLong();
+            postJson(ownerToken, "/api/sessions/" + session + "/sets",
+                    Map.of("exerciseId", exerciseId, "weight", 50, "reps", 5)).andExpect(status().is2xxSuccessful());
+        }
+        Tokens tokens = connect(ownerToken, List.of(natePersonId, leoPersonId));
+        JsonNode first = callTool(tokens.access, "get_workout_history", Map.of("limit", 1, "time_zone", "UTC"));
+        JsonNode firstPage = first.at("/result/structuredContent");
+        assertThat(firstPage.get("workouts")).hasSize(1);
+        String cursor = firstPage.get("next_cursor").asText();
+        JsonNode second = callTool(tokens.access, "get_workout_history",
+                Map.of("limit", 1, "time_zone", "UTC", "cursor", cursor)).at("/result/structuredContent");
+        assertThat(second.get("workouts")).hasSize(1);
+        assertThat(second.at("/workouts/0/person").asText())
+                .isNotEqualTo(firstPage.at("/workouts/0/person").asText());
+    }
+
+    @Test
+    void refreshWithoutTheAppsClientIdIsRefused() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/oauth/token")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("grant_type", "refresh_token").param("refresh_token", tokens.refresh))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aConnectionWhoseLoginWasRemovedEndsAndLeavesTheOwnersList() throws Exception {
+        connect(samToken, List.of(samPersonId));
+        mockMvc.perform(delete("/api/account/logins/" + samPersonId).header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isNoContent());
+        JsonNode ownerView = json(mockMvc.perform(get("/api/ai-connect/connections")
+                .header("Authorization", bearer(ownerToken))).andExpect(status().isOk()));
+        assertThat(ownerView.get("household")).isEmpty();
+        assertThat(store.revokeConnectionsWithoutMembership(java.time.Instant.now())).isEqualTo(1);
+    }
+
+    // ── Codes and refresh tokens ──────────────────────────────────────────────────────────────
+
+    @Test
+    void aCodePresentedTwiceEndsTheConnectionItMade() throws Exception {
+        Pending pending = authorizeAndApprove(ownerToken, List.of(natePersonId));
+        Tokens tokens = tokensOf(exchange(pending).andExpect(status().isOk()));
+        exchange(pending).andExpect(status().isBadRequest());
+        mockMvc.perform(mcp(tokens.access, "tools/list", Map.of())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aWrongPkceVerifierIsRefused() throws Exception {
+        Pending pending = authorizeAndApprove(ownerToken, List.of(natePersonId));
+        pending.pkce.verifier = new Pkce().verifier;
+        JsonNode error = json(exchange(pending).andExpect(status().isBadRequest()));
+        assertThat(error.get("error").asText()).isEqualTo("invalid_grant");
+    }
+
+    @Test
+    void refreshRotatesAndTheNewTokensWork() throws Exception {
+        Tokens first = connect(ownerToken, List.of(natePersonId));
+        Tokens second = tokensOf(refresh(first.refresh, first.clientId).andExpect(status().isOk()));
+        assertThat(second.refresh).isNotEqualTo(first.refresh);
+        mockMvc.perform(mcp(second.access, "tools/list", Map.of())).andExpect(status().isOk());
+        // Within the reuse leeway a second refresh with the old token is a parallel refresh, not theft.
+        refresh(first.refresh, first.clientId).andExpect(status().isOk());
+    }
+
+    @Test
+    void revokingTheRefreshTokenEndsTheConnection() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        mockMvc.perform(post("/oauth/revoke").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("token", tokens.refresh)).andExpect(status().isOk());
+        mockMvc.perform(mcp(tokens.access, "tools/list", Map.of())).andExpect(status().isUnauthorized());
+        refresh(tokens.refresh, tokens.clientId).andExpect(status().isBadRequest());
+    }
+
+    // ── The two token kinds never cross ───────────────────────────────────────────────────────
+
+    @Test
+    void anAppSessionTokenNeverWorksOnMcpAndAnAiTokenNeverWorksOnTheApi() throws Exception {
+        mockMvc.perform(mcp(ownerToken, "tools/list", Map.of())).andExpect(status().isUnauthorized());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(tokens.access)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ── Who may share whom ────────────────────────────────────────────────────────────────────
+
+    @Test
+    void aMemberLoginCanShareOnlyThemselves() throws Exception {
+        Pending pending = authorize();
+        JsonNode details = json(postJson(samToken, "/api/ai-connect/requests/lookup", Map.of("request", pending.requestKey))
+                .andExpect(status().isOk()));
+        assertThat(details.get("people")).hasSize(1);
+        assertThat(details.at("/people/0/id").asLong()).isEqualTo(samPersonId);
+        postJson(samToken, "/api/ai-connect/requests/approve",
+                Map.of("request", pending.requestKey, "people", List.of(leoPersonId), "timeZone", "UTC"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aFreeHouseholdCannotConnect() throws Exception {
+        setPlan("FREE");
+        Pending pending = authorize();
+        postJson(ownerToken, "/api/ai-connect/requests/approve",
+                Map.of("request", pending.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void aLapsedPlanPausesTheConnectionInsteadOfEndingIt() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        setPlan("FREE");
+        JsonNode paused = callTool(tokens.access, "get_household", Map.of());
+        assertThat(paused.at("/result/isError").asBoolean()).isTrue();
+        assertThat(paused.at("/result/content/0/text").asText()).isEqualTo(AiToolGuard.NO_PLAN);
+        setPlan("PLUS");
+        assertThat(callTool(tokens.access, "get_household", Map.of()).at("/result/isError").asBoolean()).isFalse();
+    }
+
+    // ── Settings: list and Disconnect ─────────────────────────────────────────────────────────
+
+    @Test
+    void disconnectEndsAccessOnTheNextCallAndTheOwnerSeesEveryConnection() throws Exception {
+        Tokens sams = connect(samToken, List.of(samPersonId));
+        JsonNode ownerView = json(mockMvc.perform(get("/api/ai-connect/connections")
+                .header("Authorization", bearer(ownerToken))).andExpect(status().isOk()));
+        assertThat(ownerView.get("household")).hasSize(1);
+        long id = ownerView.at("/household/0/id").asLong();
+
+        // Sam cannot see or end anyone else's; a member's view of the owner's list is empty.
+        JsonNode samView = json(mockMvc.perform(get("/api/ai-connect/connections")
+                .header("Authorization", bearer(samToken))).andExpect(status().isOk()));
+        assertThat(samView.get("yours")).hasSize(1);
+        assertThat(samView.get("household")).isEmpty();
+
+        mockMvc.perform(delete("/api/ai-connect/connections/" + id).header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(mcp(sams.access, "tools/list", Map.of())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aPersonIncludedInSomebodyElsesConnectionIsToldSo() throws Exception {
+        // The owner shares Sam (Sam has a login; the owner can log for him, so may share him).
+        connect(ownerToken, List.of(natePersonId, samPersonId));
+        JsonNode samView = json(mockMvc.perform(get("/api/ai-connect/connections")
+                .header("Authorization", bearer(samToken))).andExpect(status().isOk()));
+        assertThat(samView.get("includingYou")).hasSize(1);
+        assertThat(samView.at("/includingYou/0/connectedBy").asText()).isEqualTo("Nate");
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────────────────────
+
+    private static final class Pkce {
+        String verifier;
+        final String challenge;
+
+        Pkce() throws Exception {
+            byte[] bytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(bytes);
+            verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+        }
+    }
+
+    private static final class Pending {
+        String clientId;
+        String requestKey;
+        Pkce pkce;
+        String code;
+    }
+
+    private record Tokens(String access, String refresh, String clientId) {
+    }
+
+    private MvcResult lastExchange;
+
+    private Tokens connect(String sessionToken, List<Long> people) throws Exception {
+        Pending pending = authorizeAndApprove(sessionToken, people);
+        Tokens tokens = tokensOf(exchange(pending).andExpect(status().isOk()));
+        return new Tokens(tokens.access, tokens.refresh, pending.clientId);
+    }
+
+    private Pending authorize() throws Exception {
+        Pending pending = new Pending();
+        pending.clientId = json(register(List.of(CLAUDE_CALLBACK))).get("client_id").asText();
+        pending.pkce = new Pkce();
+        MvcResult result = mockMvc.perform(get("/oauth/authorize")
+                        .param("response_type", "code").param("client_id", pending.clientId)
+                        .param("redirect_uri", CLAUDE_CALLBACK).param("state", "xyz")
+                        .param("code_challenge", pending.pkce.challenge).param("code_challenge_method", "S256")
+                        .param("scope", "huddle.read"))
+                .andExpect(status().isFound()).andReturn();
+        pending.requestKey = query(result.getResponse().getHeader("Location")).get("request");
+        return pending;
+    }
+
+    private Pending authorizeAndApprove(String sessionToken, List<Long> people) throws Exception {
+        Pending pending = authorize();
+        JsonNode approved = json(postJson(sessionToken, "/api/ai-connect/requests/approve",
+                Map.of("request", pending.requestKey, "people", people, "timeZone", "America/Chicago"))
+                .andExpect(status().isOk()));
+        Map<String, String> back = query(approved.get("redirectUrl").asText());
+        assertThat(back.get("state")).isEqualTo("xyz");
+        assertThat(back.get("iss")).isNotBlank();
+        pending.code = back.get("code");
+        return pending;
+    }
+
+    private ResultActions exchange(Pending pending) throws Exception {
+        ResultActions actions = mockMvc.perform(post("/oauth/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("grant_type", "authorization_code").param("code", pending.code)
+                .param("redirect_uri", CLAUDE_CALLBACK).param("client_id", pending.clientId)
+                .param("code_verifier", pending.pkce.verifier));
+        lastExchange = actions.andReturn();
+        return actions;
+    }
+
+    private ResultActions refresh(String refreshToken, String clientId) throws Exception {
+        return mockMvc.perform(post("/oauth/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("grant_type", "refresh_token").param("refresh_token", refreshToken)
+                .param("client_id", clientId));
+    }
+
+    private Tokens tokensOf(ResultActions actions) throws Exception {
+        return tokensOf(actions.andReturn());
+    }
+
+    private Tokens tokensOf(MvcResult result) throws Exception {
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        return new Tokens(body.get("access_token").asText(), body.get("refresh_token").asText(), null);
+    }
+
+    private ResultActions register(List<String> redirectUris) throws Exception {
+        return mockMvc.perform(post("/oauth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("redirect_uris", redirectUris, "client_name", "Claude"))));
+    }
+
+    private org.springframework.test.web.servlet.RequestBuilder mcp(String token, String method, Map<String, Object> params)
+            throws Exception {
+        var builder = post("/mcp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                .content(objectMapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", method,
+                        "params", params)));
+        if (token != null) builder.header("Authorization", bearer(token));
+        return builder;
+    }
+
+    private JsonNode callTool(String token, String name, Map<String, Object> arguments) throws Exception {
+        return json(mockMvc.perform(mcp(token, "tools/call", Map.of("name", name, "arguments", arguments)))
+                .andExpect(status().isOk()));
+    }
+
+    private ResultActions postJson(String token, String path, Object body) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private static Map<String, String> query(String url) {
+        Map<String, String> values = new HashMap<>();
+        String raw = URI.create(url).getRawQuery();
+        if (raw == null) return values;
+        for (String pair : raw.split("&")) {
+            String[] kv = pair.split("=", 2);
+            values.put(kv[0], kv.length > 1 ? URLDecoder.decode(kv[1], StandardCharsets.UTF_8) : "");
+        }
+        return values;
+    }
+
+    private String bearer(String token) {
+        return "Bearer " + token;
+    }
+
+    private JsonNode json(ResultActions actions) throws Exception {
+        return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString());
+    }
+
+    private void setPlan(String plan) throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/test/billing-plan")
+                        .header("X-E2E-Test-Key", TEST_KEY).param("email", ownerEmail).param("plan", plan))
+                .andExpect(status().isNoContent());
+    }
+
+    private long addPerson(String name) throws Exception {
+        return json(postJson(ownerToken, "/api/people", Map.of("name", name)).andExpect(status().isOk())).get("id").asLong();
+    }
+
+    private long createExercise(String name) throws Exception {
+        return json(postJson(ownerToken, "/api/exercises", Map.of("name", name)).andExpect(status().isOk())).get("id").asLong();
+    }
+
+    private void logSet(long personId, long exerciseId, int weight, int reps) throws Exception {
+        postJson(ownerToken, "/api/people/" + personId + "/live-sets",
+                Map.of("exerciseId", exerciseId, "weight", weight, "reps", reps))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    private String memberLogin(String personName, String email) throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/test/member")
+                        .header("X-E2E-Test-Key", TEST_KEY).param("ownerEmail", ownerEmail)
+                        .param("personName", personName).param("memberEmail", email).param("password", "password123"))
+                .andExpect(status().isNoContent());
+        return json(mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", email, "password", "password123")))))
+                .get("token").asText();
+    }
+}

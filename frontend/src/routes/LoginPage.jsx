@@ -14,6 +14,7 @@ import {
 import AnimatedLockup from '../components/auth/AnimatedLockup';
 import SocialSignIn from '../components/auth/SocialSignIn';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
+import { takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
 
 export default function LoginPage() {
@@ -58,7 +59,7 @@ export default function LoginPage() {
         // Abandoned from the overlay, then it landed anyway. With no choice to make the session is
         // live (AuthContext has switched), so the app is the only honest place to go. A picker
         // nobody is waiting for is dropped; signing in again shows it.
-        if (!needsChoice) navigate('/app/log');
+        if (!needsChoice) navigate(takeAfterSignIn());
         return;
       }
       if (needsChoice) {
@@ -67,7 +68,7 @@ export default function LoginPage() {
         setChoice(needsChoice);
         return;
       }
-      navigate('/app/log');
+      navigate(takeAfterSignIn());
     } catch (err) {
       if (isCurrent()) await attempt.settled();
       if (!isCurrent()) return;
@@ -89,7 +90,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await chooseAccount(accountId, choice.selectionToken);
-      navigate('/app/log');
+      navigate(takeAfterSignIn());
     } catch (err) {
       // The overwhelmingly likely failure is an expired selection token -- five minutes is short
       // on purpose. Say what to do rather than what went wrong.
@@ -191,7 +192,7 @@ export default function LoginPage() {
         )}
 
         <SocialSignIn
-          onSignedIn={() => navigate('/app/log')}
+          onSignedIn={() => navigate(takeAfterSignIn())}
           onNeedsChoice={setChoice}
           onSignUpStep={setSigningUp}
         />

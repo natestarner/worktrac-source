@@ -132,6 +132,9 @@ The Bucket4j limiters stay in memory, so each limit applies per replica:
 - **Login per IP and global:** these exist to protect CPU, and CPU is per replica.
 - **Billing and import:** authenticated and per account, so being two or three times looser costs
   nothing.
+- **AI connector tool calls per household per minute** (`AiConnectRateLimiter`): CPU, like login.
+  Its DAILY limit is the exception: it reads the shared `ai_usage_daily` counts, which each replica
+  adds to once a minute, so it holds however many replicas run (`docs/architecture/ai-connector.md`).
 
 The **global email caps** are the exception, because they protect the unauthenticated endpoints
 (registration, password reset) and the email quota, which is shared. Per-IP filtering at the edge

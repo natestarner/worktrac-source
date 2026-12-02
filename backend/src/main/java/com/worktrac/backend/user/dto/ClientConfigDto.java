@@ -8,9 +8,17 @@ import com.worktrac.backend.config.NativeAppProperties;
 //
 // Additive: a client that predates it ignores it, and a snapshot that predates it reads as "no
 // minimum known", which shows no banner.
-public record ClientConfigDto(int minSupportedNativeBuild, String appStoreUrl) {
+//
+// aiConnections is the AI connector's on/off switch (app.ai-connect.enabled, and a signing key
+// present), so the web app shows the "Connected AI apps" section only while the feature is on.
+// Absent in an older snapshot reads as off, which shows nothing -- the safe direction.
+public record ClientConfigDto(int minSupportedNativeBuild, String appStoreUrl, boolean aiConnections) {
 
     public static ClientConfigDto from(NativeAppProperties properties) {
-        return new ClientConfigDto(properties.getMinSupportedBuild(), properties.getAppStoreUrl());
+        return from(properties, false);
+    }
+
+    public static ClientConfigDto from(NativeAppProperties properties, boolean aiConnections) {
+        return new ClientConfigDto(properties.getMinSupportedBuild(), properties.getAppStoreUrl(), aiConnections);
     }
 }

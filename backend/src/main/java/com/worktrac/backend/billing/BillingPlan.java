@@ -41,7 +41,10 @@ public enum BillingPlan {
             // the account. Plus as well as Pro since 2026-11: the shared-iPad family (one parent
             // signed in, logging for themselves and the kids) is the case member logins created
             // and could not serve. Pro still has it through PLUS_FEATURES.
-            PlanFeature.MANAGER_ROLE));
+            PlanFeature.MANAGER_ROLE,
+            // Claude and ChatGPT reading the household's training (docs/architecture/ai-connector.md).
+            PlanFeature.AI_CONNECTIONS,
+            PlanFeature.AI_HOUSEHOLD_SHARING));
 
     // ⚠️ Everything PLUS has, plus whatever is Pro-specific. Built FROM Plus's set rather than
     // retyped, so a feature added to Plus cannot be silently missing from the tier above it --
@@ -59,6 +62,10 @@ public enum BillingPlan {
         features.add(PlanFeature.PRIVATE_MEMBERS);
         features.add(PlanFeature.ROSTER);
         features.add(PlanFeature.CHECK_INS);
+        // ⚠️ The ONE thing Plus has that Pro does not, on purpose (2026-12, the AI connector's v1).
+        // On Pro the other people are a trainer's clients; until a client can consent for themselves,
+        // a trainer's AI app reads only the trainer's own training. Pro still has AI_CONNECTIONS.
+        features.remove(PlanFeature.AI_HOUSEHOLD_SHARING);
         return Collections.unmodifiableSet(features);
     }
 

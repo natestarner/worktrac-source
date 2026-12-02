@@ -24,10 +24,14 @@ describe('planIncludes', () => {
     expect(planIncludes('SOMETHING_ENTIRELY_NEW', 'DATA_IMPORT')).toBe(true);
   });
 
-  it('gives Pro everything Plus has', () => {
-    for (const feature of PLAN_FEATURES.PLUS) {
+  // ...except household AI sharing, the one deliberate exception (BillingPlan.proFeatures): a
+  // trainer's AI app reads only the trainer's own training in v1.
+  it('gives Pro everything Plus has but household AI sharing', () => {
+    for (const feature of PLAN_FEATURES.PLUS.filter((f) => f !== 'AI_HOUSEHOLD_SHARING')) {
       expect(planIncludes('PRO', feature)).toBe(true);
     }
+    expect(planIncludes('PRO', 'AI_CONNECTIONS')).toBe(true);
+    expect(planIncludes('PRO', 'AI_HOUSEHOLD_SHARING')).toBe(false);
   });
 
   // A snapshot written before billing shipped carries no plan at all. Same direction, same reason.
@@ -85,17 +89,18 @@ describe('isPaidPlan', () => {
 describe('the map itself', () => {
   // Mirrors PlanFeatureMappingTest's assertion on the backend. If these two ever disagree the
   // client offers a control the server refuses, or hides one it would have allowed.
-  it('grants FREE nothing and PLUS exactly the four paid features', () => {
+  it('grants FREE nothing and PLUS exactly the paid features', () => {
     expect(PLAN_FEATURES.FREE).toEqual([]);
     expect([...PLAN_FEATURES.PLUS].sort()).toEqual(
-      ['DATA_IMPORT', 'FULL_HISTORY', 'MANAGER_ROLE', 'MEMBER_LOGINS'].sort(),
+      ['DATA_IMPORT', 'FULL_HISTORY', 'MANAGER_ROLE', 'MEMBER_LOGINS', 'AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'].sort(),
     );
   });
 
   // A paid tier that dropped something a cheaper one has would present as a household paying more
-  // and getting less -- the backend builds PRO's set FROM Plus's for exactly this reason.
-  it('never lets a higher tier hold fewer features than Plus', () => {
-    for (const feature of PLAN_FEATURES.PLUS) {
+  // and getting less -- the backend builds PRO's set FROM Plus's for exactly this reason. The one
+  // deliberate exception is household AI sharing (a trainer's AI app reads only the trainer, v1).
+  it('never lets a higher tier hold fewer features than Plus, but household AI sharing', () => {
+    for (const feature of PLAN_FEATURES.PLUS.filter((f) => f !== 'AI_HOUSEHOLD_SHARING')) {
       expect(PLAN_FEATURES.PRO).toContain(feature);
     }
   });

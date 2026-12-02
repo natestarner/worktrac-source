@@ -1,5 +1,6 @@
 package com.worktrac.backend.user;
 
+import com.worktrac.backend.aiconnect.AiTokenSigner;
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountDto;
 import com.worktrac.backend.account.AccountRepository;
@@ -84,6 +85,7 @@ public class AuthService {
     // lives here, beside the rate limiter and the lockout, rather than there.
     private final MembershipInviteService inviteService;
     private final NativeAppProperties nativeAppProperties;
+    private final AiTokenSigner aiTokenSigner;
     private final Clock clock;
 
     public AuthService(AccountRepository accountRepository, UserRepository userRepository,
@@ -92,7 +94,7 @@ public class AuthService {
                         SubscriptionService subscriptionService, LoginRateLimiter loginRateLimiter,
                         AccountMembershipRepository membershipRepository, PersonService personService,
                         MembershipInviteService inviteService,
-                        NativeAppProperties nativeAppProperties,
+                        NativeAppProperties nativeAppProperties, AiTokenSigner aiTokenSigner,
                         Clock clock) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
@@ -106,6 +108,7 @@ public class AuthService {
         this.personService = personService;
         this.inviteService = inviteService;
         this.nativeAppProperties = nativeAppProperties;
+        this.aiTokenSigner = aiTokenSigner;
         this.clock = clock;
     }
 
@@ -502,7 +505,7 @@ public class AuthService {
                 MembershipDto.from(access, ownerFor(accountId, access.accountRole())),
                 personService.list(access),
                 households,
-                ClientConfigDto.from(nativeAppProperties),
+                ClientConfigDto.from(nativeAppProperties, aiTokenSigner.ready()),
                 renewalFor(user, accountId, tokenIssuedAt));
     }
 

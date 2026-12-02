@@ -47,6 +47,7 @@ const SECTIONS = [
   { id: 'coaching', title: 'Training clients', group: 'Making it yours' },
   { id: 'plan', title: 'Plans', group: 'Making it yours' },
   { id: 'data', title: 'Import and export', group: 'Making it yours' },
+  { id: 'ai', title: 'Asking Claude or ChatGPT', group: 'Making it yours' },
   { id: 'offline', title: 'Losing the connection', group: 'When things go wrong' },
   { id: 'trouble', title: 'Getting help', group: 'When things go wrong' },
 ];
@@ -1251,8 +1252,9 @@ export default function HelpTab() {
       <Section id="plan" title="Plans">
         <p className="help-lede">
           Free is free for good. Not a trial that runs out. Plus adds your whole history, the
-          ability to bring old workouts in, a personal login for anyone who wants one, and trusted
-          logins that can log for everyone. Pro is
+          ability to bring old workouts in, a personal login for anyone who wants one, trusted
+          logins that can log for everyone, and asking Claude or ChatGPT about your training (see{' '}
+          <a href="#ai">Asking Claude or ChatGPT</a>). Pro is
           for personal trainers &mdash; it adds clients who can&rsquo;t see each other, assigned
           programs and a roster.
         </p>
@@ -1270,6 +1272,7 @@ export default function HelpTab() {
             ['A personal login for each person', 'No', 'Yes', 'Yes'],
             ['Keep everyone\u2019s training private from each other', 'No', 'No', 'Yes'],
             ['A second adult or assistant who logs for everyone', 'No', 'Yes', 'Yes'],
+            ['Ask Claude or ChatGPT about your training', 'No', 'Yes', 'Your own training'],
           ]}
         />
 
@@ -1409,6 +1412,51 @@ export default function HelpTab() {
               History back as it was.
             </li>
           </ul>
+        </Note>
+      </Section>
+
+      <Section id="ai" title="Asking Claude or ChatGPT">
+        <p className="help-lede">
+          With <T>Plus</T>, you can ask Claude or ChatGPT about your training: how a lift is going,
+          what you set records in, what to do next. Only share what you allow. You choose whose
+          training it can read, and it can never change anything.
+        </p>
+
+        <h3 className="help-h3">Connecting</h3>
+        <ul>
+          <li>
+            In Claude or ChatGPT, add Huddle as a connector. Until Huddle is listed in their
+            directories, add it by address: <T>App Settings</T> &rarr; <T>Connected AI apps</T> shows
+            the address to paste.
+          </li>
+          <li>
+            Sign in to Huddle when it asks, tick whose training the app can read, and tap{' '}
+            <T>Allow</T>. Only you are ticked to start.
+          </li>
+        </ul>
+
+        <h3 className="help-h3">Who you can share</h3>
+        <p>
+          The people you log workouts for. The account holder can share anyone, a trusted login
+          anyone but the account holder, and anyone else only themselves. On Pro, an AI app reads only
+          your own training. Anyone who is included sees it in their own <T>App Settings</T>.
+        </p>
+
+        <h3 className="help-h3">Seeing and stopping it</h3>
+        <p>
+          <T>App Settings</T> &rarr; <T>Connected AI apps</T> lists each connection, whose training
+          it reads and how much it has been used. <T>Disconnect</T> ends it straight away. The
+          account holder sees every connection in the household and can disconnect any of them.
+          Changing your password ends your connections too. If the household leaves Plus, its
+          connections pause, and they work again when Plus comes back.
+        </p>
+
+        <Note title="What the AI app does with it">
+          <p>
+            Claude and ChatGPT keep what they read under their own privacy policies. An AI can be
+            wrong, and Huddle is a training log, not medical advice: check anything that matters with
+            someone qualified, especially for children or an injury.
+          </p>
         </Note>
       </Section>
 
