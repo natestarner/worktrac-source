@@ -294,7 +294,9 @@ runs a bare `npx playwright test`, so an unconditional second project would sile
 - **Specs it cannot drive skip on `isMobile`/`browserName`, each with its reason:** a mouse-driven
   dnd-kit drag (touch emulation doesn't deliver it), Tab to a link (Safari skips links by default),
   and two desktop-layout specs. `parity-best-volume-card` pages the strip by scrolling it on phones,
-  since mobile WebKit has no wheel. **A real WebKit bug gets its issue, and the annotation names it:**
+  since mobile WebKit has no wheel. `dialog-scroll-lock` checks the lock itself in both engines
+  (body `overflow` from `body:has([data-scroll-lock])`) and keeps its real-wheel checks Chromium
+  only: a `mouse.wheel` there failed every WebKit nightly attempt (2026-12-02). **A real WebKit bug gets its issue, and the annotation names it:**
   `test.fail(browserName === 'webkit')` when it fails every time (the job then flags the day it
   starts passing), `test.fixme` when it is intermittent -- a `test.fail` on an intermittent bug is a
   flaky test by construction. `history-sync`'s double download (#429) is the second kind: most local
