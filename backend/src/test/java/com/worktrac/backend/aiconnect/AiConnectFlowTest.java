@@ -6,11 +6,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.AbstractIntegrationTest;
+import com.worktrac.backend.support.EmailTestSupport;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
 import java.net.URI;
@@ -22,9 +28,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -63,6 +72,10 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
     @Autowired
     private AiConnectStore store;
 
+    @Autowired
+    @Qualifier("emailTaskExecutor")
+    private Executor emailTaskExecutor;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private String ownerEmail;
@@ -86,6 +99,12 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         leoPersonId = addPerson("Leo");
         samPersonId = addPerson("Sam");
         samToken = memberLogin("Sam", "ai-sam-" + suffix + "@example.com");
+    }
+
+    // No email from one test may land in the next one's verifications (backend-tests.md).
+    @AfterEach
+    void drainEmails() {
+        EmailTestSupport.awaitEmailsIdle(emailTaskExecutor);
     }
 
     // ── Discovery ─────────────────────────────────────────────────────────────────────────────
@@ -330,6 +349,71 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(paused.at("/result/content/0/text").asText()).isEqualTo(AiToolGuard.NO_PLAN);
         setPlan("PLUS");
         assertThat(callTool(tokens.access, "get_household", Map.of()).at("/result/isError").asBoolean()).isFalse();
+    }
+
+    // ── The "an AI app was connected" email ──────────────────────────────────────────────────
+
+    @Test
+    void anApprovedConnectionEmailsTheLoginThatApprovedItOnce() throws Exception {
+        connect(ownerToken, List.of(natePersonId, leoPersonId));
+
+        verify(emailService, timeout(2000)).sendAiAppConnected(argThat(e -> ownerEmail.equals(e.email())
+                && "Claude".equals(e.appName()) && "claude".equals(e.appKind())
+                && List.of("Nate", "Leo").equals(e.people())));
+        EmailTestSupport.awaitEmailsIdle(emailTaskExecutor);
+        verify(emailService).sendAiAppConnected(any());
+    }
+
+    @Test
+    void aMembersConnectionEmailsTheMemberNotTheOwner() throws Exception {
+        connect(samToken, List.of(samPersonId));
+
+        verify(emailService, timeout(2000)).sendAiAppConnected(argThat(e -> e.email().startsWith("ai-sam-")
+                && List.of("Sam").equals(e.people())));
+        EmailTestSupport.awaitEmailsIdle(emailTaskExecutor);
+        verify(emailService).sendAiAppConnected(any());
+    }
+
+    @Test
+    void aDeniedRefusedOrExpiredRequestEmailsNobody() throws Exception {
+        // Cancel on the consent page.
+        Pending denied = authorize();
+        postJson(ownerToken, "/api/ai-connect/requests/deny", Map.of("request", denied.requestKey))
+                .andExpect(status().isOk());
+        // A person this login can't share.
+        Pending refused = authorize();
+        postJson(samToken, "/api/ai-connect/requests/approve",
+                Map.of("request", refused.requestKey, "people", List.of(leoPersonId), "timeZone", "UTC"))
+                .andExpect(status().isForbidden());
+        // A request already decided (the deny above) can't be approved after all.
+        postJson(ownerToken, "/api/ai-connect/requests/approve",
+                Map.of("request", denied.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"))
+                .andExpect(status().isNotFound());
+        // Free.
+        setPlan("FREE");
+        Pending free = authorize();
+        postJson(ownerToken, "/api/ai-connect/requests/approve",
+                Map.of("request", free.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"))
+                .andExpect(status().isConflict());
+
+        EmailTestSupport.awaitEmailsIdle(emailTaskExecutor);
+        verify(emailService, never()).sendAiAppConnected(any());
+    }
+
+    @Test
+    void aPasswordResetEndsTheConnectionsThatLoginMade() throws Exception {
+        // The email's "if this wasn't you" remedy. It must be the complete one: a reset ends every AI
+        // connection the login made, not only its app sessions.
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        mockMvc.perform(mcp(tokens.access, "tools/list", Map.of())).andExpect(status().isOk());
+
+        postJson(ownerToken, "/api/auth/forgot-password", Map.of("email", ownerEmail)).andExpect(status().isOk());
+        postJson(ownerToken, "/api/auth/reset-password",
+                Map.of("email", ownerEmail, "code", testCodeCache.get(ownerEmail), "password", "a-brand-new-password"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(mcp(tokens.access, "tools/list", Map.of())).andExpect(status().isUnauthorized());
+        refresh(tokens.refresh, tokens.clientId).andExpect(status().isBadRequest());
     }
 
     // ── Settings: list and Disconnect ─────────────────────────────────────────────────────────

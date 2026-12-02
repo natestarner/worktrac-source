@@ -68,6 +68,12 @@ public enum RegistrationEventType {
     ACCOUNT_DELETED_EMAIL_SENT,
     ACCOUNT_DELETED_EMAIL_FAILED,
 
+    // "Claude was connected to your Huddle login" (aiconnect.AiAppConnectedEvent), to the login that
+    // approved an AI connection. Alertable like the security notices: a connection nobody meant is a
+    // stolen session, and this email is how its holder finds out.
+    AI_APP_CONNECTED_EMAIL_SENT,
+    AI_APP_CONNECTED_EMAIL_FAILED,
+
     // Level 1: did ACS accept the send?
     VERIFICATION_EMAIL_SENT,
     VERIFICATION_EMAIL_FAILED,

@@ -12,6 +12,7 @@ import com.worktrac.backend.user.PasswordResetCodeIssuedEvent;
 import com.worktrac.backend.user.PasswordResetConfirmedEvent;
 import com.worktrac.backend.user.RegistrationConfirmedEvent;
 import com.worktrac.backend.account.AccountDeletedEvent;
+import com.worktrac.backend.aiconnect.AiAppConnectedEvent;
 import com.worktrac.backend.user.SecurityNoticeEvent;
 import com.worktrac.backend.user.VerificationCodeIssuedEvent;
 import org.slf4j.Logger;
@@ -54,6 +55,7 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
     static final String MEMBER_REVOKED = "email.member-revoked";
     static final String SECURITY_NOTICE = "email.security-notice";
     static final String ACCOUNT_DELETED = "email.account-deleted";
+    static final String AI_APP_CONNECTED = "email.ai-app-connected";
 
     private final EmailService emailService;
     private final RegistrationAuditService auditService;
@@ -145,6 +147,15 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
         outbox.enqueue(ACCOUNT_DELETED, event);
     }
 
+    /**
+     * An AI app was connected: one row, to the login that approved it. Enqueued inside
+     * {@code AiOAuthService.approve}'s transaction, so a refused or rolled-back approval sends nothing.
+     */
+    @EventListener
+    public void onAiAppConnected(AiAppConnectedEvent event) {
+        outbox.enqueue(AI_APP_CONNECTED, event);
+    }
+
     @Override
     public List<OutboxHandler<?>> outboxHandlers() {
         return List.of(
@@ -192,7 +203,11 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
                 email(ACCOUNT_DELETED, AccountDeletedEvent.class, AccountDeletedEvent::email,
                         emailService::sendAccountDeleted,
                         RegistrationEventType.ACCOUNT_DELETED_EMAIL_SENT,
-                        RegistrationEventType.ACCOUNT_DELETED_EMAIL_FAILED, "account deleted"));
+                        RegistrationEventType.ACCOUNT_DELETED_EMAIL_FAILED, "account deleted"),
+                email(AI_APP_CONNECTED, AiAppConnectedEvent.class, AiAppConnectedEvent::email,
+                        emailService::sendAiAppConnected,
+                        RegistrationEventType.AI_APP_CONNECTED_EMAIL_SENT,
+                        RegistrationEventType.AI_APP_CONNECTED_EMAIL_FAILED, "AI app connected"));
     }
 
     // The common shape of every handler above: the send's own failure propagates (so the outbox

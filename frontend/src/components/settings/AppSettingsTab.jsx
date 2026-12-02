@@ -538,6 +538,11 @@ export default function AppSettingsTab() {
         )}
       </Card>
 
+      {/* Every login, not only the owner: a member can connect an AI app to their own training, and
+          anyone an AI app reads must be able to see it here (the handbook says so). The endpoints
+          behind it are anyMember. */}
+      <AiConnectionsSection />
+
       {/* The whole Data section is household-wide: the export is EVERY person's history in one
           file (EXPORT_ACCOUNT_DATA) and the import writes in bulk (IMPORT_DATA). Both are
           owner-only, and both 403 for a member, so the section is hidden rather than shown with
@@ -549,8 +554,6 @@ export default function AppSettingsTab() {
           with the household's complete history in one click". */}
       {isOwner && (
       <>
-      <AiConnectionsSection />
-
       <SectionLabel>Data</SectionLabel>
       <Card size="dense" style={{ marginBottom: 24 }}>
         <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>

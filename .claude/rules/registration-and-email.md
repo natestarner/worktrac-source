@@ -125,6 +125,15 @@ banks use, so a change somebody did not make gets noticed.
 - The event carries its time as epoch millis, not an `Instant`: the outbox's ObjectMapper has no
   java.time module.
 
+### Connecting an AI app emails the login that approved it
+
+`aiconnect.AiAppConnectedEvent` → `EmailService.sendAiAppConnected` (`email.ai-app-connected`),
+published in `AiOAuthService.approve`'s transaction after every check, so the same rules as the
+security notices hold: a refused, denied or rolled-back request sends nothing, the time is UTC, the
+only link is "Open Huddle", and the remedy is Forgot password (a reset also ends that login's AI
+connections). A local app names itself, so its name is never the subject. `AI_APP_CONNECTED_EMAIL_FAILED`
+is in `ALERTABLE`. Details: `.claude/rules/ai-connector.md`.
+
 ### Deleting a household emails every login that had a way in
 
 `account.AccountDeletedEvent` → `EmailService.sendAccountDeleted` (`email.account-deleted`), one

@@ -9,6 +9,8 @@ import { useGatedMutation } from '../hooks/useGatedMutation';
 import { rememberAfterSignIn } from '../lib/afterSignIn';
 import Spinner from '../components/shared/Spinner';
 import Button from '../components/shared/Button';
+import AiAppTile from '../components/shared/AiAppLogo';
+import { IconCheck, IconClose, IconLink, IconLock } from '../components/shared/icons';
 import { authCardStyle, authPageStyle, errorBannerStyle } from '../components/auth/authStyles';
 
 // Where Claude or ChatGPT sends someone to connect Huddle (docs/architecture/ai-connector.md).
@@ -25,6 +27,11 @@ import { authCardStyle, authPageStyle, errorBannerStyle } from '../components/au
 //
 // Who can be shared is the server's answer (`people`): exactly the people this login can log for.
 // "You" is ticked; everyone else starts unticked, so nobody is shared without a choice.
+//
+// The layout is the one people already trust from "Sign in with Google" and GitHub's app consent:
+// the two marks linked at the top, who is signed in, what the app CAN and CAN'T do, then the
+// choice. The marks come from the server's `appKind`, never the app's self-chosen name, so an app
+// on this computer gets a laptop, not Claude's spark (AiAppLogo.jsx).
 export default function ConnectPage() {
   const [searchParams] = useSearchParams();
   const requestKey = searchParams.get('request') || '';
@@ -94,6 +101,7 @@ function Consent({ requestKey }) {
 }
 
 function ConsentForm({ requestKey, details }) {
+  const { user } = useAuth();
   const [chosen, setChosen] = useState(() => new Set(details.people.filter((p) => p.you).map((p) => p.id)));
   const { run } = useGatedMutation({
     offlineMessage: 'Connecting an AI app needs a connection.',
@@ -102,6 +110,7 @@ function ConsentForm({ requestKey, details }) {
   });
 
   const app = details.appName;
+  const kind = details.appKind;
   const toggle = (id) =>
     setChosen((current) => {
       const next = new Set(current);
@@ -120,9 +129,13 @@ function ConsentForm({ requestKey, details }) {
     window.location.assign(redirectUrl);
   });
 
+  // "Signed in as nate@… · The Starners": which identity and household this grant comes from, the
+  // first thing a careful person checks on a consent screen.
+  const who = [user?.email ? `Signed in as ${user.email}` : null, details.householdName].filter(Boolean).join(' · ');
+
   if (!details.included) {
     return (
-      <Frame title={`Connect ${app} to Huddle`}>
+      <Frame title={`Connect ${app} to Huddle`} kind={kind} subtitle={who}>
         <p style={bodyStyle}>AI connections are part of Huddle Plus.</p>
         <p style={mutedStyle}>
           Plus lets {app} read the training you choose, so you can ask about progress, records and what to do next.
@@ -140,76 +153,115 @@ function ConsentForm({ requestKey, details }) {
   }
 
   return (
-    <Frame title={`Connect ${app} to Huddle`}>
-      <p style={bodyStyle}>
-        {app} will be able to <strong>read</strong> the training you choose below
-        {details.householdName ? ` from ${details.householdName}` : ''}. It can&rsquo;t change anything.
-      </p>
+    <Frame title={`Connect ${app} to Huddle`} kind={kind} subtitle={who}>
+      <div className="ai-consent">
+        <div className="ai-scope">
+          <div>
+            <p className="ai-scope__head">{app} will be able to</p>
+            <ul className="ai-scope__list">
+              <Scope yes>Read the workouts, sets and notes of the people you choose below</Scope>
+              <Scope yes>Read their records, routines and body-weight check-ins</Scope>
+              <Scope yes>Look up how Huddle works, to answer questions about the app</Scope>
+            </ul>
+          </div>
+          <div>
+            <p className="ai-scope__head">{app} can&rsquo;t</p>
+            <ul className="ai-scope__list">
+              <Scope>Log, change or delete anything</Scope>
+              <Scope>See email addresses, passwords or payment details</Scope>
+            </ul>
+          </div>
+        </div>
 
-      <fieldset style={fieldsetStyle}>
-        <legend style={legendStyle}>Whose training can {app} read?</legend>
-        {details.people.map((person) => (
-          <label key={person.id} className="pressable" style={personRowStyle}>
-            <input
-              type="checkbox"
-              checked={chosen.has(person.id)}
-              onChange={() => toggle(person.id)}
-              style={{ width: 22, height: 22 }}
-            />
-            <span>
-              {person.name}
-              {person.you && <span style={mutedInlineStyle}> (you)</span>}
-            </span>
-          </label>
-        ))}
-        {!details.sharesOthers && (
-          <p style={mutedStyle}>On this plan an AI app reads only your own training.</p>
-        )}
-      </fieldset>
+        <fieldset className="ai-people">
+          <legend className="ai-people__legend">Whose training can {app} read?</legend>
+          <div className="ai-people__list">
+            {details.people.map((person) => (
+              <label key={person.id} className="ai-person pressable">
+                <input type="checkbox" checked={chosen.has(person.id)} onChange={() => toggle(person.id)} />
+                <span className="ai-person__avatar" aria-hidden="true">
+                  {person.name.trim().slice(0, 1).toUpperCase()}
+                </span>
+                <span>
+                  {person.name}
+                  {person.you && <span className="ai-person__you"> (you)</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+          {!details.sharesOthers && (
+            <p style={{ ...mutedStyle, marginTop: 'var(--space-2)' }}>
+              On this plan an AI app reads only your own training.
+            </p>
+          )}
+        </fieldset>
 
-      <p style={mutedStyle}>
-        Only share what you allow. {app} keeps what it reads under its own privacy policy. You can disconnect any time
-        in Settings, under Connected AI apps.
-      </p>
-      {details.callbackHost && (
-        <p style={mutedStyle}>Afterwards you&rsquo;ll go back to {details.callbackHost}.</p>
-      )}
+        <div style={buttonRowStyle}>
+          <Button variant="primary" fullWidth onClick={allow} disabled={chosen.size === 0}>
+            Allow
+          </Button>
+          <Button fullWidth onClick={deny}>
+            Cancel
+          </Button>
+        </div>
 
-      <div style={buttonRowStyle}>
-        <Button variant="primary" fullWidth onClick={allow} disabled={chosen.size === 0}>
-          Allow
-        </Button>
-        <Button fullWidth onClick={deny}>
-          Cancel
-        </Button>
+        <div className="ai-consent__footer">
+          <IconLock size={14} style={{ display: 'block', flexShrink: 0, marginTop: 1 }} />
+          <div>
+            <p>
+              Only share what you allow. You can disconnect any time in App Settings, under Connected AI apps.{' '}
+              {app} keeps what it reads under its own privacy policy.
+            </p>
+            {details.callbackHost && <p>Afterwards you&rsquo;ll go back to {details.callbackHost}.</p>}
+          </div>
+        </div>
       </div>
     </Frame>
   );
 }
 
-function Frame({ title, children }) {
+function Scope({ yes = false, children }) {
+  return (
+    <li className="ai-scope__item">
+      <span className={`ai-scope__icon ai-scope__icon--${yes ? 'yes' : 'no'}`} aria-hidden="true">
+        {yes ? <IconCheck size={12} strokeWidth={3} /> : <IconClose size={12} strokeWidth={3} />}
+      </span>
+      <span>{children}</span>
+    </li>
+  );
+}
+
+// Huddle ── 🔗 ── the AI app. Decorative: the heading below names both.
+function LinkedPair({ kind }) {
+  return (
+    <div className="ai-link-pair" aria-hidden="true">
+      <AiAppTile kind="huddle" size={64} className="ai-link-pair__left" />
+      <span className="ai-link-pair__bridge">
+        <span className="ai-link-pair__line" />
+        <span className="ai-link-pair__badge">
+          <IconLink size={15} strokeWidth={2.5} />
+        </span>
+      </span>
+      <AiAppTile kind={kind} size={64} className="ai-link-pair__right" />
+    </div>
+  );
+}
+
+function Frame({ title, kind, subtitle, children }) {
   return (
     <div style={authPageStyle}>
       <div style={authCardStyle}>
-        <h1 style={titleStyle}>{title}</h1>
+        {kind && <LinkedPair kind={kind} />}
+        <h1 className="ai-consent__title" style={subtitle ? undefined : { marginBottom: 'var(--space-3)' }}>
+          {title}
+        </h1>
+        {subtitle && <p className="ai-consent__who">{subtitle}</p>}
         {children}
       </div>
     </div>
   );
 }
 
-const titleStyle = { fontSize: 'var(--text-xl)', fontWeight: 700, margin: '0 0 var(--space-3)' };
 const bodyStyle = { fontSize: 'var(--text-md)', margin: '0 0 var(--space-3)' };
 const mutedStyle = { fontSize: 'var(--text-sm)', color: 'var(--color-muted)', margin: '0 0 var(--space-3)' };
-const mutedInlineStyle = { color: 'var(--color-muted)' };
-const fieldsetStyle = { border: 'none', padding: 0, margin: '0 0 var(--space-5)' };
-const legendStyle = { fontWeight: 600, marginBottom: 'var(--space-2)', padding: 0 };
-const personRowStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 'var(--space-3)',
-  minHeight: 44,
-  fontSize: 'var(--text-md)',
-  cursor: 'pointer',
-};
 const buttonRowStyle = { display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' };

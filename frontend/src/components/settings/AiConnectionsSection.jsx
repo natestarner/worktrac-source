@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -7,31 +8,49 @@ import { getApiUrl } from '../../config';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 import { formatWhole } from '../../utils/formatSet';
+import { planIncludes } from '../../utils/planFeatures';
 import SectionLabel from '../shared/SectionLabel';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
+import PlusUpsell from '../shared/PlusUpsell';
 import Skeleton from '../shared/Skeleton';
+import AiAppTile from '../shared/AiAppLogo';
+import { IconCopy } from '../shared/icons';
 
 // "Connected AI apps": Claude and ChatGPT connections to this household (docs/architecture/ai-connector.md).
 //
-// Three lists, so nobody is shared behind their back:
+// One row per app, each with its mark, so the section says what is AVAILABLE before anything is
+// connected and what IS connected after: Claude and ChatGPT always have a row (a "Set up" button
+// that opens that app's steps and the address to paste, or the connection itself), and any other
+// connection of this login's (an app on this computer) gets its own row beneath them.
+//
+// Three lists from the server, so nobody is shared behind their back:
 //   - yours: the connections this login made, with whose training each reads;
 //   - in this household: everyone else's, shown to the OWNER only (a child's own included);
 //   - "Your workouts are included in …": other logins' connections that include this person.
+// Every login sees the section, not only the owner: a member can connect their own training, and
+// anyone included must be able to see it (the handbook says so).
 //
 // Rendered only while the connector is on (/me's client.aiConnections), so switching the feature off
 // hides it without a release.
 //
 // ⚠️ A LIVE read, not warmed for offline: who is connected exists only on the server. When the read
 // fails the section says it needs a connection (keyed on the READ's state, not useOnlineStatus --
-// resilience.md's register), never an empty "No AI apps connected", which would be a lie about a
-// household that has some. Disconnect is an online-only write (it ends a credential).
+// resilience.md's register), never an "available" row for an app that may well be connected. The
+// app rows wait for the read for the same reason. Disconnect is an online-only write (it ends a
+// credential).
+const APPS = [
+  { kind: 'claude', name: 'Claude' },
+  { kind: 'chatgpt', name: 'ChatGPT' },
+];
+
 export default function AiConnectionsSection() {
-  const { client } = useAuth();
+  const { client, account } = useAuth();
   const enabled = Boolean(client?.aiConnections);
   const queryClient = useQueryClient();
   const { openConfirm } = useUI();
+  const [openSetup, setOpenSetup] = useState(null);
   const { run } = useGatedMutation({
     offlineMessage: 'Disconnecting an AI app needs a connection.',
     errorMessage: "Couldn't disconnect that AI app. Try again.",
@@ -40,6 +59,11 @@ export default function AiConnectionsSection() {
     queryKey: queryKeys.aiConnections(),
     queryFn: listAiConnections,
     enabled,
+    // Always revalidated on mount and on return to the tab: a connection is made in ANOTHER app
+    // (Claude, ChatGPT), and the person comes straight back here to see it. Under the global 60s
+    // staleTime the list (persisted, so even across a reload) kept saying "Not connected" for a
+    // connection that had just been made.
+    staleTime: 0,
   });
 
   if (!enabled) return null;
@@ -54,7 +78,10 @@ export default function AiConnectionsSection() {
       { title: `Disconnect ${connection.appName}?`, confirmLabel: 'Disconnect' },
     );
 
+  const included = planIncludes(account?.plan, 'AI_CONNECTIONS');
   const data = query.data;
+  const otherOfYours = data ? data.yours.filter((c) => !APPS.some((a) => a.kind === c.appKind)) : [];
+
   return (
     <>
       <SectionLabel>Connected AI apps</SectionLabel>
@@ -63,16 +90,13 @@ export default function AiConnectionsSection() {
           Ask Claude or ChatGPT about your training. Only share what you allow: you choose whose workouts each app
           can read, and it can never change anything.
         </p>
-        {/* Always shown, not only while nothing is connected: the handbook points here for it, and
-            a second app (ChatGPT beside Claude) needs it as much as the first. */}
-        <p style={{ ...mutedStyle, marginTop: 0, marginBottom: 12 }}>
-          To connect, add a custom connector in Claude or ChatGPT with this address:{' '}
-          <code style={codeStyle}>{getApiUrl('/mcp')}</code>
-        </p>
-        {query.isPending && <Skeleton height={44} />}
-        {!data && query.isError && (
-          <p style={mutedStyle}>Connected AI apps need a connection to show.</p>
+        {!included && (
+          <div style={{ marginBottom: 12 }}>
+            <PlusUpsell plan={account?.plan}>Asking Claude or ChatGPT about your training is part of Plus.</PlusUpsell>
+          </div>
         )}
+        {query.isPending && <Skeleton height={44} />}
+        {!data && query.isError && <p style={mutedStyle}>Connected AI apps need a connection to show.</p>}
         {data && (
           <>
             {data.includingYou.map((c) => (
@@ -80,10 +104,22 @@ export default function AiConnectionsSection() {
                 Your workouts are included in {c.connectedBy ? `${c.connectedBy}'s` : 'a household'} {c.appName}.
               </p>
             ))}
-            {data.yours.length === 0 && data.household.length === 0 && (
-              <p style={mutedStyle}>No AI apps connected yet.</p>
-            )}
-            {data.yours.map((c) => (
+            {APPS.map((app) => {
+              const mine = data.yours.filter((c) => c.appKind === app.kind);
+              if (mine.length > 0) {
+                return mine.map((c) => <ConnectionRow key={c.id} connection={c} onDisconnect={disconnect} />);
+              }
+              return (
+                <AvailableRow
+                  key={app.kind}
+                  app={app}
+                  canConnect={included}
+                  open={openSetup === app.kind}
+                  onToggle={() => setOpenSetup((current) => (current === app.kind ? null : app.kind))}
+                />
+              );
+            })}
+            {otherOfYours.map((c) => (
               <ConnectionRow key={c.id} connection={c} onDisconnect={disconnect} />
             ))}
             {data.household.length > 0 && (
@@ -107,20 +143,114 @@ export default function AiConnectionsSection() {
   );
 }
 
+// An app this login has not connected: its mark, "Not connected", and a "Set up" button that opens
+// the steps for that app with the address to paste.
+function AvailableRow({ app, canConnect, open, onToggle }) {
+  const stepsId = `ai-setup-${app.kind}`;
+  return (
+    <>
+      <div className="ai-app-row" data-testid="ai-available-app">
+        <AiAppTile kind={app.kind} size={40} />
+        <div className="ai-app-row__body">
+          <div className="ai-app-row__name">{app.name}</div>
+          <div className="ai-app-row__detail">{canConnect ? 'Not connected' : 'Included with Plus'}</div>
+        </div>
+        {canConnect && (
+          <Button
+            size="sm"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls={stepsId}
+            aria-label={`Set up ${app.name}`}
+          >
+            {/* "Set up", not "Connect": Playwright matches names as substrings, and "Connect Claude"
+                is inside "Disconnect Claude Code (on this computer)". */}
+            Set up
+          </Button>
+        )}
+      </div>
+      {open && <SetupSteps id={stepsId} app={app} />}
+    </>
+  );
+}
+
+// How to add Huddle in each app. Until Huddle is in their directories it is added by address
+// (the handbook's "Connecting" says the same and points here).
+function SetupSteps({ id, app }) {
+  const address = getApiUrl('/mcp');
+  return (
+    <div id={id} className="ai-setup">
+      <ol>
+        {app.kind === 'claude' ? (
+          <li>
+            In Claude, open <strong>Settings</strong> &rarr; <strong>Connectors</strong> and choose{' '}
+            <strong>Add custom connector</strong>.
+          </li>
+        ) : (
+          <li>
+            In ChatGPT, open <strong>Settings</strong> &rarr; <strong>Apps &amp; Connectors</strong> and add a custom
+            connector.
+          </li>
+        )}
+        <li>
+          Name it <strong>Huddle</strong> and paste this address:
+          <AddressField address={address} />
+        </li>
+        <li>
+          Choose <strong>Connect</strong>, sign in to Huddle, and pick whose training {app.name} can read.
+        </li>
+      </ol>
+    </div>
+  );
+}
+
+// The address with a Copy button. Typing a URL on a phone is the step people get wrong; copying is
+// local, not a write, so it is the same in every condition. Without a clipboard (an old browser)
+// the address is still selectable text.
+function AddressField({ address }) {
+  const { showToast } = useUI();
+  const canCopy = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function';
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      showToast('Address copied');
+    } catch {
+      showToast("Couldn't copy. Select the address instead.");
+    }
+  };
+  return (
+    <div className="ai-address">
+      <code>{address}</code>
+      {canCopy && (
+        <Button size="sm" onClick={copy} aria-label="Copy address">
+          <IconCopy size={14} />
+          <span style={{ marginLeft: 6 }}>Copy</span>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ConnectionRow({ connection, onDisconnect, showOwner = false }) {
   const people = connection.people.map((p) => p.name).join(', ') || 'nobody';
   const lastUsed = connection.lastUsedAt
     ? `Last used ${formatDateLabel(toLocalDateStr(connection.lastUsedAt))}`
     : 'Not used yet';
   return (
-    <div style={rowStyle} data-testid="ai-connection">
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>
-          {connection.appName}
-          {showOwner && connection.connectedBy ? <span style={mutedInline}> · connected by {connection.connectedBy}</span> : null}
+    <div className="ai-app-row" data-testid="ai-connection">
+      <AiAppTile kind={connection.appKind} size={40} />
+      <div className="ai-app-row__body">
+        <div className="ai-app-row__name">
+          <span>
+            {connection.appName}
+            {showOwner && connection.connectedBy ? (
+              <span style={mutedInline}> · connected by {connection.connectedBy}</span>
+            ) : null}
+          </span>
+          <span className="ai-status ai-status--on">Connected</span>
         </div>
-        <div style={detailStyle}>Reads: {people}</div>
-        <div style={detailStyle}>
+        <div className="ai-app-row__detail">Reads: {people}</div>
+        <div className="ai-app-row__detail">
           {lastUsed} · {formatWhole(connection.callsToday)} today · {formatWhole(connection.callsThisMonth)} this month
         </div>
       </div>
@@ -137,14 +267,4 @@ const introStyle = { fontSize: 14, color: 'var(--color-muted)', margin: '0 0 12p
 const mutedStyle = { fontSize: 14, color: 'var(--color-muted)', margin: '12px 0 0' };
 const noticeStyle = { fontSize: 14, margin: '0 0 12px' };
 const subheadStyle = { fontSize: 13, fontWeight: 600, color: 'var(--color-muted)', margin: '16px 0 4px' };
-const codeStyle = { fontSize: 13, wordBreak: 'break-all' };
 const mutedInline = { fontWeight: 400, color: 'var(--color-muted)' };
-const detailStyle = { fontSize: 13, color: 'var(--color-muted)', marginTop: 2 };
-const rowStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 12,
-  padding: '12px 0',
-  borderTop: '1px solid var(--color-border)',
-};

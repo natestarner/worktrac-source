@@ -5,6 +5,7 @@ paths:
   - "backend/src/main/resources/db/migration/V12[1-6]__*ai*"
   - "frontend/src/routes/ConnectPage.jsx"
   - "frontend/src/components/settings/AiConnectionsSection.jsx"
+  - "frontend/src/components/shared/AiAppLogo.jsx"
   - "frontend/src/api/aiConnect.js"
   - "frontend/src/lib/afterSignIn.js"
   - "e2e/tests/ai-connector.spec.ts"
@@ -62,3 +63,19 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   callback beside a loopback one read as "Claude"; security review 2026-12-01, red-checked).
 - **History paging breaks ties on (start, id).** Imported workouts share a start time; an exclusive
   time-only cursor skipped them (`historyPagingNeverSkipsAWorkoutThatSharesItsStartTime`, red-checked).
+- **Approving a connection emails the approving login, once, and nothing else does**
+  (`AiAppConnectedEvent`, published in `AiOAuthService.approve`'s transaction after every check).
+  Never publish it earlier or send it outside the outbox: a refused or rolled-back request must
+  send nothing (`AiConnectFlowTest#aDeniedRefusedOrExpiredRequestEmailsNobody`, verified red). Its
+  "not you" remedy is a password reset because a reset ends the login's AI connections too (token
+  version); if that ever stops being true, the email's advice is wrong
+  (`#aPasswordResetEndsTheConnectionsThatLoginMade`). A local app's self-chosen name never stands
+  alone as the subject.
+- **An app's mark comes from `appKind`, never its name** (`components/shared/AiAppLogo.jsx`). A
+  local app names itself, so `local` draws a laptop and never Claude's spark or OpenAI's blossom;
+  both brand marks are drawn as published (Claude's terracotta, OpenAI in one colour), never
+  recoloured. `ConnectPage.test.jsx` and `AiConnectionsSection.test.jsx` pin the local case.
+- **Settings' "Connected AI apps" is for every login, not only the owner**, and its list is read
+  with `staleTime: 0`: a connection is made in another app and the person comes straight back. At
+  the global 60s (persisted, so across a reload too) it kept saying "Not connected" (red-checked).
+  The member half is pinned by `ai-connector.spec.ts`.
