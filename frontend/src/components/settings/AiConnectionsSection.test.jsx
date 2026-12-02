@@ -137,6 +137,28 @@ describe('AiConnectionsSection', () => {
     delete navigator.clipboard;
   });
 
+  // Until Huddle is in their directories, who CAN add it by address differs by app: Claude on any
+  // plan (Free gets one custom connector), ChatGPT only in a browser and only on a paid plan.
+  it('says ChatGPT needs a browser and a paid plan', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up ChatGPT' }));
+    const chatgpt = document.getElementById('ai-setup-chatgpt');
+    expect(chatgpt).toHaveTextContent('On chatgpt.com in a browser, open Plugins');
+    expect(chatgpt).toHaveTextContent("ChatGPT's phone app can't add one yet");
+    expect(chatgpt).toHaveTextContent('need a paid ChatGPT plan');
+  });
+
+  it('says Claude takes Huddle on every plan, Free included', async () => {
+    listAiConnections.mockResolvedValue({
+      enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
+    });
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Claude' }));
+    const claude = document.getElementById('ai-setup-claude');
+    expect(claude).toHaveTextContent('open Customize → Connectors');
+    expect(claude).toHaveTextContent('including Free, which allows one custom connector');
+  });
+
   // An app on the person's own computer names itself: it gets the laptop, never Claude's mark.
   it("draws a local app's own glyph, not Claude's", async () => {
     listAiConnections.mockResolvedValue({

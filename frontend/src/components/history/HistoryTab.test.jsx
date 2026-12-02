@@ -198,7 +198,13 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     // Matched as a PREFIX, not an exact string: the title now names which record fell
     // ("Personal record: top weight, est. 1RM"). The phrase itself is deliberately preserved --
     // see SetPillRow.jsx.
-    await waitFor(() => expect(screen.getAllByTitle(/^Personal record/)).toHaveLength(3));
+    // Set pills only: the entry header's session-volume badge carries a title of its own.
+    await waitFor(() =>
+      expect(screen.getAllByTitle(/^Personal record/).filter((el) => el.classList.contains('set-pill'))).toHaveLength(3),
+    );
+    // benchSession2 also out-did benchSession1's volume, so its entry leads with the volume badge,
+    // whose hover title says what the glyph marks.
+    expect(screen.getByTitle('Personal record: most volume in one workout')).toBeInTheDocument();
   });
 
   it('renders each exercise row\'s applied tags', async () => {

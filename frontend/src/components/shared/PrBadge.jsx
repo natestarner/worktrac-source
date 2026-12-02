@@ -73,6 +73,18 @@ export function prBadgeTitle(types, set) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+// The hover title for a badge that leads an exercise's NAME rather than sitting in a set pill
+// (History's and Session exercises' entry headers). There is no number beside it to say what it
+// marks, so a session-wide record says so: "Personal record: most volume in one workout". Without a
+// title the glyph meant nothing on hover (1.6 test pass); the accessible label was already there.
+export function prEntryBadgeTitle(type) {
+  const spec = prSpec(type);
+  if (spec?.scope === 'session' && spec.badgeLabel) {
+    return `Personal record: most ${spec.badgeLabel.toLowerCase()} in one workout`;
+  }
+  return prBadgeTitle([type]);
+}
+
 // A single type's badge. `size` matches the surrounding text's optical weight; History's set pills
 // pass 12 and the overlay passes 14 with a label.
 //

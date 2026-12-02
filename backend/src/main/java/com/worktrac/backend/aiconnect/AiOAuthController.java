@@ -136,20 +136,31 @@ public class AiOAuthController {
                                             @RequestParam(name = "code_challenge_method", required = false) String method,
                                             @RequestParam(name = "state", required = false) String state,
                                             @RequestParam(name = "scope", required = false) String scope,
-                                            @RequestParam(name = "resource", required = false) String resource) {
+                                            @RequestParam(name = "resource", required = false) String resource,
+                                            HttpServletRequest http) {
+        // First: a sign-in request that passes validation writes a row, and nobody is signed in
+        // here. Our own page rather than an error sent to the callback, which is unchecked so far.
+        if (!rateLimiter.tryConsumeAuthorization(ClientIpResolver.resolveClientIp(http), clientId,
+                properties.getAuthorizationsPerIpPerHour(), properties.getAuthorizationsPerClientPerHour())) {
+            return errorPage(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many tries to connect an AI app just now. Wait an hour, then start again from Claude or ChatGPT.");
+        }
         AiOAuthService.AuthorizeOutcome outcome = oauth.authorize(new AiOAuthService.AuthorizeParams(
                 responseType, clientId, redirectUri, codeChallenge, method, state, scope, resource));
         if (outcome instanceof AiOAuthService.RedirectTo redirect) {
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect.url()))
                     .cacheControl(CacheControl.noStore()).build();
         }
-        String message = ((AiOAuthService.ShowError) outcome).message();
         // A plain page of our own: the callback could not be trusted, so the error is not sent to it.
+        return errorPage(HttpStatus.BAD_REQUEST, ((AiOAuthService.ShowError) outcome).message());
+    }
+
+    private static ResponseEntity<String> errorPage(HttpStatus status, String message) {
         String html = "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
                 + "<title>Huddle</title><body style=\"font-family:system-ui;max-width:32rem;margin:3rem auto;"
                 + "padding:0 1rem;line-height:1.5\"><h1>Couldn't connect to Huddle</h1><p>"
                 + HtmlUtils.htmlEscape(message) + "</p></body>";
-        return ResponseEntity.badRequest().contentType(MediaType.TEXT_HTML).cacheControl(CacheControl.noStore())
+        return ResponseEntity.status(status).contentType(MediaType.TEXT_HTML).cacheControl(CacheControl.noStore())
                 .header("X-Frame-Options", "DENY").header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
                 .body(html);
     }

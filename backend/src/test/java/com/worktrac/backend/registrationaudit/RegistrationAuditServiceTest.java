@@ -302,6 +302,47 @@ class RegistrationAuditServiceTest extends AbstractIntegrationTest {
         assertTrue(eventsFor(email).stream().anyMatch(e -> e.getEventType() == RegistrationEventType.RESEND_THROTTLED));
     }
 
+    // Refusals are written by requests with nobody signed in, so they share an hourly cap: a confirm
+    // for an address with no sign-up used to write a row every time, with no limit of any kind
+    // (pre-1.6 security review). The cap must never touch a row a real sign-up depends on.
+    // Red-checked: without the cap all REFUSALS_PER_HOUR + 10 rows are written.
+    @Test
+    @Order(99)
+    void aFloodOfRefusalsIsCappedButARealSignUpIsStillRecorded() throws Exception {
+        clock.advance(Duration.ofHours(1));
+        String prefix = "audit-flood-" + UUID.randomUUID().toString().substring(0, 8);
+        int attempts = RegistrationAuditService.REFUSALS_PER_HOUR + 10;
+        for (int i = 0; i < attempts; i++) {
+            mockMvc.perform(post("/api/auth/confirm-email")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "email", prefix + "-" + i + "@example.com", "code", "123456"))))
+                    .andExpect(status().isNotFound());
+        }
+        long recorded = registrationEventRepository.findAll().stream()
+                .filter(e -> e.getEmail().startsWith(prefix))
+                .filter(e -> e.getEventType() == RegistrationEventType.CONFIRM_NOT_FOUND)
+                .count();
+        assertEquals(RegistrationAuditService.REFUSALS_PER_HOUR, recorded);
+
+        // A real sign-up in the same hour is still on record.
+        String email = uniqueEmail("audit-after-flood");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody(email, "AfterFlood")))
+                .andExpect(status().isOk());
+        assertTrue(eventsFor(email).stream().anyMatch(e -> e.getEventType() == RegistrationEventType.REGISTER_STARTED));
+
+        // And the next hour records refusals again.
+        clock.advance(Duration.ofHours(1));
+        String later = uniqueEmail("audit-next-hour");
+        mockMvc.perform(post("/api/auth/confirm-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", later, "code", "123456"))))
+                .andExpect(status().isNotFound());
+        assertTrue(eventsFor(later).stream().anyMatch(e -> e.getEventType() == RegistrationEventType.CONFIRM_NOT_FOUND));
+    }
+
     // Runs last (highest @Order in this class): mutates the single global
     // RegistrationAlertSettings row, which every earlier test in this class implicitly depends
     // on being left at its V45-seeded defaults (alertOnSendFailure = true).

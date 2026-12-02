@@ -196,6 +196,15 @@ diagnostic, the specific rate limiter), not just an event-type label.
   `instanceof` check — Spring Security wraps the request in further layers in between.
 - No admin "resend" action exists, on purpose: a stuck pending registration isn't a real account
   yet, so re-registering the same email already works.
+- **⚠️ A refusal's audit row is capped; a real outcome's never is.** The `REFUSALS` set in
+  `RegistrationAuditService` (over-limit sign-ups, duplicate addresses, confirms and resends for no
+  sign-up, wrong/expired/locked codes, `UNEXPECTED_ERROR`) shares one hourly cap per replica
+  (`common/RecordingCap`, `REFUSALS_PER_HOUR`); past it the drop is logged, not stored. Before it, the
+  limiter refused the EMAIL but still wrote the ROW, and a confirm for an address with no sign-up
+  had no limit at all, so a loop of anonymous requests grew `registration_events` without bound
+  (pre-1.6 security review, 2026-12-02). **Never add a type a real person's outcome depends on**
+  (a sign-up starting, a code or email sent or failed, a confirm succeeding, anything `ALERTABLE`).
+  `aFloodOfRefusalsIsCappedButARealSignUpIsStillRecorded` (red-checked).
 
 ## JWT role claim
 

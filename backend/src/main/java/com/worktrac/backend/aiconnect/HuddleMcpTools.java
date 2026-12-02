@@ -513,7 +513,9 @@ public class HuddleMcpTools {
                 if (pr.best() != null) {
                     LocalDate date = pr.best().sessionStartedAt() == null ? null
                             : LocalDate.ofInstant(pr.best().sessionStartedAt(), zone);
-                    recent |= date != null && !date.isBefore(since);
+                    // Not `recent |= ...`: |= evaluates its right side even when recent is already
+                    // true, and isBefore(null) throws -- which broke every call made without `since`.
+                    if (since != null && date != null && !date.isBefore(since)) recent = true;
                     Map<String, Object> best = new LinkedHashMap<>();
                     best.put("weight", pr.best().weight());
                     best.put("reps", pr.best().reps());

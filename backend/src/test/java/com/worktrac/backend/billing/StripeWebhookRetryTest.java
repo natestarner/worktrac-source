@@ -1,6 +1,7 @@
 package com.worktrac.backend.billing;
 
 import com.stripe.exception.ApiConnectionException;
+import com.stripe.exception.SignatureVerificationException;
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.email.EmailService;
@@ -56,6 +57,9 @@ class StripeWebhookRetryTest extends AbstractIntegrationTest {
     @Autowired
     private SubscriptionRepository subscriptionRepository;
 
+    @Autowired
+    private BillingEventRepository billingEventRepository;
+
     @Test
     void anEventWeFailedToApplyIsAppliedWhenStripeRetriesIt() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -89,5 +93,28 @@ class StripeWebhookRetryTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/webhooks/stripe").header("Stripe-Signature", "t=1,v1=x").content("{}"))
                 .andExpect(status().isOk());
         verify(stripeService, times(2)).fetchSubscriptionState("sub_" + suffix);
+    }
+
+    // The route is open to anyone, and every post that failed its signature check used to write a
+    // billing_events row: a loop of forged posts grew the table without bound (pre-1.6 security
+    // review). Real deliveries verify and never take this path. Red-checked: uncapped, every post
+    // writes a row.
+    @Test
+    void forgedPostsWriteAtMostTheHourlyCapOfRows() throws Exception {
+        when(stripeService.verifyWebhook(anyString(), anyString()))
+                .thenThrow(new SignatureVerificationException("bad signature", "t=1,v1=forged"));
+        long before = rejectedWithNoAccount();
+        int posts = BillingAuditService.UNVERIFIED_PER_HOUR + 5;
+        for (int i = 0; i < posts; i++) {
+            mockMvc.perform(post("/api/webhooks/stripe").header("Stripe-Signature", "t=1,v1=forged").content("{}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        assertThat(rejectedWithNoAccount() - before).isLessThanOrEqualTo(BillingAuditService.UNVERIFIED_PER_HOUR);
+    }
+
+    private long rejectedWithNoAccount() {
+        return billingEventRepository.findAll().stream()
+                .filter(e -> e.getEventType() == BillingEventType.WEBHOOK_REJECTED && e.getAccountId() == null)
+                .count();
     }
 }

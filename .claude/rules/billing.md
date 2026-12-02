@@ -624,3 +624,12 @@ What the two DO share, and what must stay true of both:
   carve-out a paused member is told the sets they logged before the lapse can never sync.
 - **An OWNER is never paused.** They are the only one who can return the household to Plus, so
   pausing them would lock everybody out of the screen that undoes it.
+
+## A webhook that does not verify writes at most a capped row
+
+The webhook routes are open to anyone, and a post that fails its signature check (Stripe, or a
+store notification) goes through `BillingAuditService.recordUnverified`, capped per replica per hour
+(`UNVERIFIED_PER_HOUR`, `common/RecordingCap`). Before it every forged post wrote a `billing_events`
+row (pre-1.6 security review, 2026-12-02). Never route a VERIFIED event through it: a real delivery's
+row is the idempotency marker and the audit trail. `forgedPostsWriteAtMostTheHourlyCapOfRows`
+(red-checked).

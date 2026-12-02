@@ -53,6 +53,10 @@ app:
   ai-connect:
     enabled: ${AI_CONNECT_ENABLED:true}
     dev-generate-key: true
+    # Sign-in requests: same reasoning as rate-limit below. AiConnectFlowTest sets its own limits
+    # back down to prove them.
+    authorizations-per-ip-per-hour: 100000
+    authorizations-per-client-per-hour: 100000
   # On locally so the e2e suite can sign in through the test identity provider (TestIdentityTokens,
   # which also needs test-support-key below). Apple and Google stay unavailable here until real
   # client ids are exported, and Apple refuses localhost anyway.

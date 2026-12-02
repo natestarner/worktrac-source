@@ -1433,6 +1433,14 @@ export default function HelpTab() {
             Sign in to Huddle when it asks, tick whose training the app can read, and tap{' '}
             <T>Allow</T>. Only you are ticked to start.
           </li>
+          <li>
+            <strong>Claude:</strong> works on every Claude plan, including Free, which allows one custom
+            connector. On a Claude Team or Enterprise plan, an owner adds it first.
+          </li>
+          <li>
+            <strong>ChatGPT:</strong> add it on chatgpt.com in a browser, because ChatGPT&rsquo;s phone app
+            can&rsquo;t add one yet. Custom connectors need a paid ChatGPT plan.
+          </li>
         </ul>
 
         <h3 className="help-h3">Who you can share</h3>

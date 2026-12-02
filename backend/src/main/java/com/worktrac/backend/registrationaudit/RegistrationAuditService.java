@@ -1,11 +1,13 @@
 package com.worktrac.backend.registrationaudit;
 
+import com.worktrac.backend.common.RecordingCap;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Set;
 
 // Persists one row per registration lifecycle event, independent of whatever transaction the
@@ -50,6 +52,32 @@ public class RegistrationAuditService {
             RegistrationEventType.EMAIL_QUARANTINED,
             RegistrationEventType.EMAIL_DELIVERY_REPORT_MISSING);
 
+    /**
+     * The REFUSALS: rows a request with nobody signed in can write as often as it likes, because the
+     * refusal itself records one (a sign-up over its limit, a confirm or resend for an address with
+     * no sign-up, a wrong or dead code, a malformed request). They share one hourly cap per replica
+     * ({@link RecordingCap}); before it, a loop of refused requests grew this table without bound.
+     *
+     * <p>Never add a type a real person's outcome depends on (a sign-up starting, a code sent, an
+     * email delivered or failed, a confirm succeeding): those are bounded by the limits that let
+     * them happen, and the Activity tab must never drop one. None of these is ALERTABLE either.
+     */
+    static final Set<RegistrationEventType> REFUSALS = Set.of(
+            RegistrationEventType.REGISTER_DUPLICATE_EMAIL,
+            RegistrationEventType.REGISTER_RATE_LIMITED,
+            RegistrationEventType.RESEND_THROTTLED,
+            RegistrationEventType.RESEND_NOT_FOUND,
+            RegistrationEventType.CONFIRM_WRONG_CODE,
+            RegistrationEventType.CONFIRM_EXPIRED,
+            RegistrationEventType.CONFIRM_LOCKED,
+            RegistrationEventType.CONFIRM_NOT_FOUND,
+            RegistrationEventType.UNEXPECTED_ERROR);
+
+    public static final int REFUSALS_PER_HOUR = 300;
+
+    private final RecordingCap refusalCap =
+            new RecordingCap("Registration refusals", Duration.ofHours(1), REFUSALS_PER_HOUR);
+
     private final RegistrationEventRepository repository;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
@@ -64,6 +92,9 @@ public class RegistrationAuditService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(String email, RegistrationEventType eventType, String detail, String ipAddress,
                         String messageId) {
+        if (REFUSALS.contains(eventType) && !refusalCap.tryRecord(clock.instant())) {
+            return;
+        }
         String truncatedDetail = truncate(detail);
         repository.save(new RegistrationEvent(email, eventType, truncatedDetail, ipAddress, messageId,
                 clock.instant()));

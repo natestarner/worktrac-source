@@ -340,7 +340,10 @@ describe('SessionSummary', () => {
         />,
       );
 
-      expect(screen.getByLabelText('personal record: volume for Bench Press')).toBeInTheDocument();
+      const badge = screen.getByLabelText('personal record: volume for Bench Press');
+      expect(badge).toBeInTheDocument();
+      // The glyph alone meant nothing on hover (1.6 test pass); the title says what it marks.
+      expect(badge).toHaveAttribute('title', 'Personal record: most volume in one workout');
     });
 
     it('does not badge volume on the first workout of an exercise', () => {
