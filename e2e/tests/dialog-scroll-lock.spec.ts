@@ -68,7 +68,19 @@ test.describe('the page behind an open dialog', () => {
   test('stays put while the dialog itself scrolls', async ({ page, request, browserName }) => {
     await registerHousehold(page, request, 'Alex');
     await addPerson(page, 'Sam');
+    // Profile draws two things from reads that land after it opens: the "Sign in with" section
+    // above the People list (nothing until its read arrives) and each person's login line. When
+    // content appears above what is on screen, Chrome's scroll anchoring holds the screen still by
+    // moving scrollY. So a read landing between `pageBefore` and the check below moved scrollY with
+    // no wheel at all: 896 -> 1125 in the lower nightly (2026-12-02), and 902 -> 1075 locally with
+    // the sign-in read held back 2.5s. Wait for both before measuring anything.
+    const profileReads = Promise.all(
+      ['/api/user/sign-in-methods', '/api/account/logins'].map((path) =>
+        page.waitForResponse((r) => new URL(r.url()).pathname === path),
+      ),
+    );
     await openProfile(page);
+    await profileReads;
     await expect(page.getByTestId('people-list')).toBeVisible();
 
     const sheet = await openPersonSheet(page, 'Sam');
