@@ -292,7 +292,10 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 # 83 with lib/lastSignInMethod.js's list of every method used (+2): its write refused, or a corrupt
 #   stored list. Nothing is lost: the hints on Forgot password and the name step are simply not
 #   shown (or fall back to "a different way"), and signing in must never fail over a hint.
-EXPECTED_LIB_SWALLOWS=83
+# 84 with lib/afterSignIn.js's write (+1): storage refused for "come back to the AI app's consent
+#   page after signing in". Nothing is lost: the person lands on Log and opens the AI app's link
+#   again; signing in must never fail over a return path. (Its read falls back to Log explicitly.)
+EXPECTED_LIB_SWALLOWS=84
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

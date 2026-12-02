@@ -1,0 +1,168 @@
+# The AI connector: Claude and ChatGPT reading a household's training
+
+Plus households can connect Claude or ChatGPT to Huddle and ask about their training. The AI app
+talks to Huddle's MCP server at `https://api.huddle.fitness/mcp`, signed in through OAuth 2.1, and
+reads through nine read-only tools: eight over the household's training and `get_help`, Huddle's
+own help. Decided with Nate on 2026-12-01; the plan and its review are
+the "Huddle AI Connector Plan" doc (decisions table at its top). Invariants a change must not break:
+`.claude/rules/ai-connector.md`.
+
+## What a person sees
+
+1. In Claude (Settings → Connectors → Add custom connector) or ChatGPT, they add Huddle by its
+   address. Once the directory listings are approved they find it there instead.
+2. The AI app sends them to `app.huddle.fitness/connect`. Signed out, they sign in with the app's
+   ordinary sign-in (password, Apple, Google) and come straight back (`lib/afterSignIn.js`).
+3. The consent page names the app and the domain it will return to, and lists the people they can
+   share, with only "you" ticked. **Allow** sends them back to the AI app with a one-time code.
+4. App Settings → **Connected AI apps** lists their connections (whose training each reads, last
+   used, requests today and this month) with **Disconnect**. The owner sees every connection in the
+   household. Anyone included in somebody else's connection is told so there.
+
+## The decisions, and why
+
+| Decision | Why |
+|---|---|
+| Inside the existing Spring Boot API, not a separate service | The tools are thin wrappers over services the app already uses with its own `AccountAccess`, so every guard (visibility, coach-only check-ins, the Free window) applies unchanged. One thing to deploy and monitor. |
+| Claude and ChatGPT only in v1 | Open registration needs a hand-written metadata fetcher (an SSRF surface) and a look-alike-app defence. Registration is open in form (Claude and ChatGPT register dynamically) but refuses any callback that is not theirs or a loopback address (`AiClientRegistry`). Widening to Grok, Gemini and others later is that one rule plus an "unverified" label. |
+| Our own small OAuth server, not Spring Authorization Server | Checked in its 7.2.0 source: its authorize endpoint needs an authenticated server session (Huddle has none and runs several replicas without sticky sessions), it rejects the `http://localhost` callbacks Claude Code uses, and its token store is unhashed. Bending it would have meant replacing its sign-in step, callback validation, storage and responses, plus adding Spring Session. What we wrote is four endpoints of plain, tested code; the cryptography is Nimbus (signing) and Spring Security's resource server (checking). |
+| Sign-in and consent in the web app | Reuses the existing password / Apple / Google sign-in instead of building a second one on the API domain. The authorize request waits in the database, so no server session exists anywhere. |
+| Stateless MCP (Spring AI 2.1, `protocol: STATELESS`) | No session id and nothing kept between calls, so any replica answers any call. |
+| You share exactly the people you can log for | One rule, the app's own (`PersonService.mayWrite`): owner anyone, trusted login anyone but the owner, member only themselves. Asked on every call, so demoting a trusted login drops people at once. Pro shares only the trainer in v1 (`PlanFeature.AI_HOUSEHOLD_SHARING`, the one Plus feature Pro lacks). |
+| Stats in Java over the existing whole-person load, not a new SQL builder | `query_training_stats` folds the same load `StatsService` uses (`StatsCostTest` guards its cost) with the same pounds and Epley maths, so numbers match the app and the AI never shapes a query. |
+| Refusals are tool results, not HTTP errors | A 401 makes the AI app ask the person to sign in again over something signing in cannot fix (a lapsed plan, a busy minute). Wording carries no upgrade pitch: ChatGPT forbids selling inside ChatGPT. |
+| A lapsed plan pauses, never ends | The connection stays; tools answer "This Huddle household's plan doesn't include AI connections." Resubscribing resumes it with no reconnect. |
+
+## How it fits together
+
+```
+AI app ──POST /oauth/register──────────► AiOAuthController ─► AiClientRegistry (callbacks: Claude, ChatGPT, loopback)
+AI app ──GET /oauth/authorize──────────► AiOAuthService.authorize ─► ai_authorization_requests (10 min)
+       ◄─302 app.huddle.fitness/connect?request=KEY
+Browser ─/connect─► ConnectPage ─POST /api/ai-connect/requests/{lookup,approve}─► AiConnectController
+                                                         └► ai_connections + ai_connection_people, code (60 s)
+       ◄─302 callback?code=…&state=…&iss=…
+AI app ──POST /oauth/token (code + PKCE)─► access JWT (ES256, 1 h) + refresh token (rotating, 90 days idle)
+AI app ──POST /mcp (Bearer)─► AiConnectSecurityConfig chain ─► AiCallerFilter (connection + AccountAccess, every call)
+                            ─► Spring AI stateless server ─► HuddleMcpTools ─► AiToolGuard (switch, plan, limits) ─► services
+```
+
+| Piece | File |
+|---|---|
+| Settings, the switch | `aiconnect/AiConnectProperties` (`app.ai-connect.*`) |
+| Tokens | `AiTokenSigner` (mint, JWKS, the /mcp decoder), `AiSecrets` (random values, SHA-256, PKCE) |
+| OAuth | `AiOAuthController` (public endpoints), `AiOAuthService` (the rules), `AiClientRegistry` |
+| Storage | `AiConnectStore` (plain SQL; V121-V126) |
+| /mcp security | `AiConnectSecurityConfig` (its own filter chain + Origin check), `AiCallerFilter`, `AiConnectEntryPoint` |
+| Tools | `HuddleMcpTools`, `AiStatsQuery`, `AiToolArgs`, `AiToolGuard`, `AiSharing` |
+| Limits and counts | `ratelimit/AiConnectRateLimiter`, `AiUsageMeter` |
+| Settings list, Disconnect | `AiConnectionsService`, `AiConnectController` |
+| Clean-up | `AiConnectCleanup` (hourly, ShedLock) |
+| Web app | `routes/ConnectPage.jsx`, `components/settings/AiConnectionsSection.jsx`, `api/aiConnect.js`, `lib/afterSignIn.js` |
+
+## Security rules (each pinned by `AiConnectFlowTest`)
+
+- PKCE S256 only; a code works once within 60 seconds; a code presented twice ends the connection.
+- The callback must match a registered one exactly (loopback on any port) and is checked again at
+  the token endpoint.
+- Refresh tokens rotate on every use. A used one presented again more than 30 seconds later ends the
+  connection; inside 30 seconds it is two parallel refreshes, and the loser gets its own new pair.
+- Every secret (request key, code, refresh token) is stored as a SHA-256 hash only.
+- Access tokens are ES256 with a key of their own, `typ: at+jwt`, issuer and `/mcp` audience
+  checked. App session tokens (HS256) cannot pass the /mcp chain and AI tokens cannot pass the app's
+  filter.
+- Every /mcp call re-reads the connection row and re-resolves `AccountAccess`, so Disconnect, a
+  removed login and a password change (the token version no longer matches) take effect on the
+  next call, on every replica.
+- A desktop app (loopback callback) names itself, so its name always carries "(on this computer)"
+  on the consent page and in Settings; it can never pass as Claude or ChatGPT.
+- A refresh must carry the app's `client_id` (OAuth 2.1 4.3).
+- A connection whose login leaves the household is refused on its next call, drops out of
+  Settings at once, and is marked ended by the hourly clean-up.
+- Free text (notes, names) goes back in labelled, length-capped fields; the server instructions tell
+  the AI to treat it as data. All tools are read-only and closed-world.
+
+## Usage limits
+
+| Limit | Default | Env var | Where it holds |
+|---|---|---|---|
+| Calls per household per minute | 60 | `AI_CONNECT_CALLS_PER_MINUTE` | Per replica (protects CPU) |
+| Calls per household per day | 300 (about twice a heavy household; set 2026-12-01) | `AI_CONNECT_CALLS_PER_DAY` | All replicas (database totals) |
+| Calls running at once, per replica | 3 | `AI_CONNECT_CONCURRENT_CALLS` | Per replica; replicas x this stays well under Basic's ~30 |
+| Rows per stats call / workouts per history page / people / exercises | 500 / 25 / 10 / 20 | — | Per call |
+| Database time per call | 10 s (transaction timeout, passed to every statement) | — | Per call |
+| History range per call | one year | — | Per call |
+| Registrations per IP per hour | 30 | — | Per replica |
+
+Counts are kept in memory and added to `ai_usage_daily` once a minute and on shutdown
+(`AiUsageMeter`), so a tool call costs no database write. Each call logs one
+`ai-tool tool=… connection=… outcome=… ms=…` line; never the question or the data.
+
+## Running it
+
+- **The switch:** `AI_CONNECT_ENABLED=true` **and** `AI_CONNECT_SIGNING_KEY` set. Either missing and
+  everything is off: discovery answers 404, the consent page is never reached, Settings hides the
+  section. Switching off keeps connections (refresh still works); tools answer that AI connections
+  are paused.
+- **The signing key** is a private P-256 JWK, the same on every replica, from a Container App
+  secret, and each environment has its own. Generate it straight into the deploy repo's GitHub
+  secret, so it never touches disk or a screen (PowerShell or bash):
+
+  ```
+  node scripts/generate-ai-signing-key.mjs lower | gh secret set AI_CONNECT_SIGNING_KEY_LOWER -R natestarner/worktrac-deploy
+  ```
+
+  `infra/<env>.bicepparam` reads it as `AI_CONNECT_SIGNING_KEY` (`readEnvironmentVariable`), so the
+  secret must exist BEFORE the settings that read it are merged, or that environment's deploy fails.
+  Never generate one at startup outside local dev and tests (`dev-generate-key`): a key per replica
+  makes tokens fail on every replica that did not mint them. Rotating it is safe: every access token
+  signed with the old key gets one 401, the AI app refreshes (refresh tokens are not signed), and
+  the new token carries the new key. Only one key is published at a time.
+- **Per environment:** `AI_CONNECT_PUBLIC_BASE_URL` (the API origin) and `AI_CONNECT_APP_BASE_URL`
+  (the web app's). Every published URL is built from these, never from the request's Host.
+- **ChatGPT's callback:** `app.ai-connect.allowed-redirect-uris` carries Claude's published callback
+  and two for ChatGPT. Confirm ChatGPT's exact callback in its developer dashboard when registering
+  and adjust the list (an env var override) if it differs.
+- **Lower scales to zero** and takes ~35 seconds to start, while Claude allows 10 seconds for
+  discovery and token calls. Wake lower before connecting to it.
+
+## Trying it locally
+
+`bash scripts/up.sh` turns the connector on with a made-up key and points it at this worktree's
+ports. Then either:
+
+- `claude mcp add --transport http huddle http://localhost:<BACKEND_PORT>/mcp` in Claude Code, and
+  run `/mcp` to sign in; or
+- the MCP Inspector (`npx @modelcontextprotocol/inspector`), Streamable HTTP, same URL.
+
+Both use loopback callbacks, which v1 allows.
+
+## get_help: the AI reads Huddle's own help
+
+`get_help` answers from the handbook (`HelpTab.jsx`), the family safety page and the privacy policy,
+so an AI explaining est. 1RM, PRs, volume, offline logging or what Huddle shares says exactly what
+the app says. Called with nothing it lists the sections; with `search` it returns the lines that
+mention the words (best three sections); with `section` one section's full text, capped at 12,000
+characters. It reads memory only, so it takes no database slot (`AiToolGuard`'s `readsDatabase`).
+
+- **The text is generated, never written.** `frontend/src/components/help/helpExport.test.jsx`
+  renders the real handbook (the web build, Apple and Google on), splits the two marketing pages at
+  their headings, and compares the result with `backend/src/main/resources/help/huddle-help.json`.
+  A handbook or policy edit fails `frontend-ci` until the file is regenerated:
+  `cd frontend && UPDATE_HELP_EXPORT=1 npx vitest run src/components/help/helpExport.test.jsx`.
+- About 75 KB in 42 sections; loaded once per replica at startup (`AiHelpLibrary`).
+
+## Changing tools
+
+Tool names and their inputs are a public contract once the directories list them: renaming one
+breaks people's saved chats and may need a new review. Add tools or optional inputs; never rename or
+remove one. Keep every tool read-only until write-back (`create_routine`) ships behind its own
+scope.
+
+## Later
+
+- `create_routine` behind a `huddle.routines.write` scope, with a "Made with AI" label.
+- Open registration (metadata documents, then dynamic registration) for other AI apps, with an
+  "unverified" label on the consent page.
+- A person with their own login granting a named household member's AI app access to them.
+- Pro clients, once a client can consent for themselves.

@@ -1,5 +1,6 @@
 package com.worktrac.backend.account;
 
+import com.worktrac.backend.aiconnect.AiConnectStore;
 import com.worktrac.backend.membership.AccountAccessService;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MembershipInviteRepository;
@@ -61,6 +62,7 @@ public class AccountDeletionService {
     private final UserIdentityRepository identityRepository;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final AiConnectStore aiConnectStore;
 
     public AccountDeletionService(AccountMembershipRepository membershipRepository,
                                    MembershipInviteRepository inviteRepository,
@@ -75,7 +77,7 @@ public class AccountDeletionService {
                                   AccountAccessService accountAccessService,
                                   ReconfirmationService reconfirmationService,
                                   UserIdentityRepository identityRepository,
-                                  ApplicationEventPublisher events, Clock clock) {
+                                  ApplicationEventPublisher events, AiConnectStore aiConnectStore, Clock clock) {
         this.stripeSubscriptionCanceller = stripeSubscriptionCanceller;
         this.subscriptionRepository = subscriptionRepository;
         this.billingEventRepository = billingEventRepository;
@@ -93,6 +95,7 @@ public class AccountDeletionService {
         this.reconfirmationService = reconfirmationService;
         this.identityRepository = identityRepository;
         this.events = events;
+        this.aiConnectStore = aiConnectStore;
         this.clock = clock;
     }
 
@@ -177,6 +180,9 @@ public class AccountDeletionService {
         // it stamped are cleared rather than deleted here. ImportBatchCleanup explains why that
         // is the only order the constraints allow.
         importBatchCleanup.deleteForAccounts(List.of(accountId));
+        // AI connections before people and users: ai_connections has NO ACTION FKs to accounts and
+        // users (V122), and everything under it -- grants, tokens, usage counts -- cascades from it.
+        aiConnectStore.deleteForAccount(accountId);
         // ⚠️ MEMBERSHIPS BEFORE PEOPLE. account_memberships.person_id is a NO ACTION FK to people
         // (V63), so deleting a person out from under a membership fails the whole transaction --
         // and it fails exactly the way the contact_messages ordering above failed: a 503 from an

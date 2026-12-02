@@ -19,6 +19,7 @@ import ConfirmEmailPage from './routes/ConfirmEmailPage';
 import ForgotPasswordPage from './routes/ForgotPasswordPage';
 import ResetPasswordPage from './routes/ResetPasswordPage';
 import JoinPage from './routes/JoinPage';
+import ConnectPage from './routes/ConnectPage';
 import CheckoutCompletePage from './routes/CheckoutCompletePage';
 import BillingDonePage from './routes/BillingDonePage';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -163,6 +164,9 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             {/* Where an invite email lands. Unauthenticated: acquiring a session is the point. */}
             <Route path="/join" element={<JoinPage />} />
+            {/* Where Claude or ChatGPT sends someone to connect Huddle. Unauthenticated: it sends a
+                signed-out person to sign in first, then back here (lib/afterSignIn.js). */}
+            <Route path="/connect" element={<ConnectPage />} />
             {/* Where Stripe's hosted checkout (the App Store app's US purchase) lands the BROWSER. */}
             <Route path="/checkout-complete" element={<CheckoutCompletePage />} />
             <Route path="/billing-done" element={<BillingDonePage />} />

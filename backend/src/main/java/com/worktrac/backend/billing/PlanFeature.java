@@ -78,5 +78,26 @@ public enum PlanFeature {
      * that; a coaching relationship is what makes "Check-ins" a feature worth a menu item of its
      * own rather than noise beside Profile.
      */
-    CHECK_INS
+    CHECK_INS,
+
+    /**
+     * Connecting an AI app (Claude, ChatGPT) to read the household's training over MCP.
+     *
+     * <p>Checked in two places, the same pattern as FULL_HISTORY: on the consent page before a
+     * connection is made, and on every tool call. A lapsed plan PAUSES a connection rather than
+     * ending it -- the tools answer that the plan doesn't include AI connections, and resubscribing
+     * resumes it with no reconnect. See docs/architecture/ai-connector.md.
+     */
+    AI_CONNECTIONS,
+
+    /**
+     * Sharing somebody OTHER than yourself with an AI app (the people you can log for: the owner for
+     * anyone, a trusted login for anyone but the owner). Without it, a connection can include only the
+     * login's own person.
+     *
+     * <p>⚠️ Plus has it and Pro deliberately does NOT, even though Pro is otherwise built FROM Plus:
+     * on Pro the other people are a trainer's CLIENTS, and v1 keeps client data out of the
+     * trainer's AI app until clients can consent for themselves. See BillingPlan.proFeatures().
+     */
+    AI_HOUSEHOLD_SHARING
 }

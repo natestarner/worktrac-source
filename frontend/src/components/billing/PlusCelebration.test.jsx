@@ -34,14 +34,14 @@ describe('PlusCelebration', () => {
 
   // TestFlight 1.4 (2026-11-25): the welcome named three unlocks in a sentence. It now lists every
   // one, the same lines the billing screen sold Plus with (history, records, import, personal
-  // logins, Trusted logins).
+  // logins, Trusted logins, AI apps).
   it('welcomes a Plus checkout to Plus, listing everything Plus unlocked', () => {
     render(<PlusCelebration plan="PLUS" onDismiss={vi.fn()} />);
 
     expect(screen.getByText('Welcome to Huddle Plus')).toBeInTheDocument();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual(PLUS_BENEFITS.map((b) => b.label));
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
   });
 
   // ⚠️ The OPPOSITE call from PlanBadge's, deliberately. The badge renders nothing for a tier it

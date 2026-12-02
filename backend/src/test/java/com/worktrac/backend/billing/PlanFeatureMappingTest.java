@@ -51,13 +51,17 @@ class PlanFeatureMappingTest {
         // billing screen's PLUS_BENEFITS and the handbook's plan table all describe in prose.
         // If this set changes, all three of those change in the same commit.
         @Test
-        void holdsExactlyTheFourPaidFeatures() {
+        void holdsExactlyThePaidFeatures() {
             assertThat(BillingPlan.PLUS.features()).containsExactlyInAnyOrder(
                     PlanFeature.FULL_HISTORY,
                     PlanFeature.DATA_IMPORT,
                     PlanFeature.MEMBER_LOGINS,
                     // A "trusted member": a second adult who logs for everyone (2026-11).
-                    PlanFeature.MANAGER_ROLE);
+                    PlanFeature.MANAGER_ROLE,
+                    // Claude and ChatGPT reading the household's training, and sharing the people
+                    // you log for with them (2026-12, docs/architecture/ai-connector.md).
+                    PlanFeature.AI_CONNECTIONS,
+                    PlanFeature.AI_HOUSEHOLD_SHARING);
         }
 
         @Test
@@ -83,9 +87,19 @@ class PlanFeatureMappingTest {
         // silently missing from the tier above it -- which would present as a household paying
         // more and getting less. This is the assertion that keeps that true.
         @Test
-        void holdsEverythingPlusHolds() {
-            assertThat(BillingPlan.PRO.features())
-                    .containsAll(BillingPlan.PLUS.features());
+        void holdsEverythingPlusHoldsButHouseholdAiSharing() {
+            EnumSet<PlanFeature> plus = EnumSet.copyOf(BillingPlan.PLUS.features());
+            plus.remove(PlanFeature.AI_HOUSEHOLD_SHARING);
+            assertThat(BillingPlan.PRO.features()).containsAll(plus);
+        }
+
+        // ⚠️ The one deliberate exception to the line above (2026-12): on Pro the other people are
+        // a trainer's CLIENTS, and v1 keeps client data out of the trainer's AI app until a client
+        // can consent for themselves. Pro still connects -- for the trainer's own training.
+        @Test
+        void connectsAnAiAppButSharesOnlyTheTrainersOwnTraining() {
+            assertThat(BillingPlan.PRO.has(PlanFeature.AI_CONNECTIONS)).isTrue();
+            assertThat(BillingPlan.PRO.has(PlanFeature.AI_HOUSEHOLD_SHARING)).isFalse();
         }
 
         // Clients who cannot see each other is what makes it a trainer product rather than a bigger

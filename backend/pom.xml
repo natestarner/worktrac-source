@@ -108,6 +108,22 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-oauth2-jose</artifactId>
         </dependency>
+        <!-- Checks the AI connector's access tokens on /mcp, on a filter chain of its own
+             (aiconnect/AiConnectSecurityConfig). The plain module, NOT
+             spring-boot-starter-oauth2-resource-server: the starter would switch on a bearer filter
+             for every route and compete with JwtAuthenticationFilter (the same reason as the jose
+             module above). Version managed by Boot. docs/architecture/ai-connector.md. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-resource-server</artifactId>
+        </dependency>
+        <!-- The MCP server behind /mcp: the protocol, the stateless Streamable HTTP transport and
+             tool listing/calling. Built on the official MCP Java SDK, maintained by the Spring team.
+             Version from spring-ai-bom below. docs/architecture/ai-connector.md. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
 
         <!-- JWT (Spring Security has no bundled JWT issuance/parsing support) -->
         <dependency>
@@ -224,6 +240,15 @@
                 <groupId>org.testcontainers</groupId>
                 <artifactId>testcontainers-bom</artifactId>
                 <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Spring AI 2.1 is built on Boot 4.2 (this project's version). Only the MCP server
+                 starter is used from it. -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>2.1.0</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

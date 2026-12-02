@@ -110,6 +110,16 @@ public class SecurityConfig {
                         // an allowlisted page's daily count and answers 204 with nothing to read; see
                         // PageViewController for the rate limits and why it sits outside /api.
                         .requestMatchers(HttpMethod.POST, "/public/page-views").permitAll()
+                        // The AI connector's OAuth and discovery endpoints (aiconnect/AiOAuthController).
+                        // Called by Claude's and ChatGPT's own servers, which hold no Huddle session: each
+                        // checks what it needs itself (PKCE, the code, the refresh token). /mcp is NOT
+                        // here -- it has its own filter chain (AiConnectSecurityConfig) that accepts
+                        // only AI tokens.
+                        .requestMatchers(HttpMethod.GET, "/.well-known/oauth-protected-resource",
+                                "/.well-known/oauth-protected-resource/mcp",
+                                "/.well-known/oauth-authorization-server",
+                                "/oauth/authorize", "/oauth/jwks").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/oauth/register", "/oauth/token", "/oauth/revoke").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 // setStatus, not sendError: sendError triggers the servlet container's internal

@@ -61,7 +61,13 @@ class HandlerPermissionCoverageTest {
             "TestDataAdminController",
             "TestSupportController",
             // permitAll POST /public/page-views: anonymous daily page counts, nothing household-owned.
-            "PageViewController");
+            "PageViewController",
+            // The AI connector's OAuth and discovery endpoints (/oauth/**, /.well-known/oauth-*),
+            // permitAll: Claude's and ChatGPT's own servers call them with no Huddle session. Each
+            // is authenticated by what OAuth gives it -- PKCE and the one-time code, the refresh
+            // token, a registration limited to Claude's and ChatGPT's callbacks -- and none reads
+            // household data. The household-facing half (/api/ai-connect/**) carries annotations.
+            "AiOAuthController");
 
     @Test
     void everyApiHandlerDeclaresItsPermissions() throws Exception {

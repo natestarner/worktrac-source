@@ -16,7 +16,9 @@ export const PLAN_FEATURES = {
   FREE: [],
   // MANAGER_ROLE is the owner's "Trusted" toggle on a login (PeopleSection) -- a second adult who
   // logs for everyone. Plus and Pro both, mirroring BillingPlan.PLUS_FEATURES.
-  PLUS: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE'],
+  // AI_CONNECTIONS / AI_HOUSEHOLD_SHARING: Claude and ChatGPT reading the household's training
+  // (docs/architecture/ai-connector.md).
+  PLUS: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE', 'AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'],
   // Everything Plus has, plus what makes Pro a trainer product. A capability lands in this list in
   // the commit that puts a CONTROL behind it -- a feature nothing checks is a gate nobody can fail,
   // and it would drift from the server's map unnoticed.
@@ -25,7 +27,10 @@ export const PLAN_FEATURES = {
   //
   // CHECK_INS gates the account menu's "Check-ins" entry point only -- the route and its endpoints
   // carry no plan check at all, the same ENTRY-POINT-ONLY shape as ROSTER.
-  PRO: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE', 'PRIVATE_MEMBERS', 'ROSTER', 'CHECK_INS'],
+  //
+  // ⚠️ Pro has AI_CONNECTIONS but NOT AI_HOUSEHOLD_SHARING -- the one thing Plus has that Pro does
+  // not (BillingPlan.proFeatures): a trainer's AI app reads only the trainer's own training in v1.
+  PRO: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE', 'AI_CONNECTIONS', 'PRIVATE_MEMBERS', 'ROSTER', 'CHECK_INS'],
 };
 
 /**

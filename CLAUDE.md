@@ -178,6 +178,7 @@ touch matching files — you don't need to open them manually. Full narratives a
 | Log screen (`ExerciseDetail.jsx`) | `log-screen.md` | — |
 | Trends & stats (bodyweight lifts, ranges, chart rules) | `trends.md` | `docs/architecture/trends.md` |
 | Billing, plans & entitlement (Stripe, the four-tier split) | `billing.md` | `docs/architecture/billing.md` |
+| AI connector (Claude/ChatGPT over MCP, its OAuth, the sharing rule) | `ai-connector.md` | `docs/architecture/ai-connector.md` |
 | Coaching tiers (Pro now, Team next): roles, client privacy, vocabulary | `coaching.md` | — |
 | End-user handbook (what the in-app help page asserts) | `user-facing-help.md` | — |
 | First-run guided tour & welcome modal | `onboarding.md` | — |

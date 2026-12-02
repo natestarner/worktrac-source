@@ -47,6 +47,12 @@ spring:
     clean-disabled: false    # OK to allow clean locally (never in prod)
 
 app:
+  # The AI connector, ON locally with a key made up at startup (never outside local and tests --
+  # AiTokenSigner). scripts/up.sh points the two URLs at THIS worktree's own ports, so a local
+  # Claude Code or MCP Inspector can connect to the stack you are running.
+  ai-connect:
+    enabled: ${AI_CONNECT_ENABLED:true}
+    dev-generate-key: true
   # On locally so the e2e suite can sign in through the test identity provider (TestIdentityTokens,
   # which also needs test-support-key below). Apple and Google stay unavailable here until real
   # client ids are exported, and Apple refuses localhost anyway.

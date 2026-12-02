@@ -1,5 +1,6 @@
 package com.worktrac.backend.admin;
 
+import com.worktrac.backend.aiconnect.AiConnectStore;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MembershipInviteRepository;
 import com.worktrac.backend.account.AccountRepository;
@@ -67,6 +68,8 @@ import java.util.function.ToLongFunction;
 @Service
 public class TestDataCleanupService {
 
+    private final AiConnectStore aiConnectStore;
+
     private static final Logger log = LoggerFactory.getLogger(TestDataCleanupService.class);
 
     static final String CURRENT_EMAIL_PATTERN = "huddle+%@starner.co";
@@ -97,7 +100,8 @@ public class TestDataCleanupService {
                                    PendingRegistrationRepository pendingRegistrationRepository,
                                    ContactMessageRepository contactMessageRepository,
                                    SubscriptionRepository subscriptionRepository,
-                                   BillingEventRepository billingEventRepository) {
+                                   BillingEventRepository billingEventRepository,
+                                   AiConnectStore aiConnectStore) {
         this.importBatchCleanup = importBatchCleanup;
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
@@ -111,6 +115,7 @@ public class TestDataCleanupService {
         this.contactMessageRepository = contactMessageRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.billingEventRepository = billingEventRepository;
+        this.aiConnectStore = aiConnectStore;
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +151,9 @@ public class TestDataCleanupService {
             // workout rows rather than deleting them -- see ImportBatchCleanup for why nothing else
             // satisfies the constraints.
             importBatchCleanup.deleteForAccounts(accountIds);
+            // AI connections: NO ACTION FKs to accounts and users (V122). Same order as
+            // AccountDeletionService.
+            aiConnectStore.deleteForAccounts(accountIds);
             // ⚠️ Memberships before people, for the same class of reason again:
             // account_memberships.person_id is a NO ACTION FK to people (V63). This ordering must
             // stay in step with AccountDeletionService's, which is the whole point of the note

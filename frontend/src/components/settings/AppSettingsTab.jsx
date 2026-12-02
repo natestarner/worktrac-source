@@ -24,6 +24,7 @@ import Skeleton from '../shared/Skeleton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ImportDataModal from './ImportDataModal';
+import AiConnectionsSection from './AiConnectionsSection';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -548,6 +549,8 @@ export default function AppSettingsTab() {
           with the household's complete history in one click". */}
       {isOwner && (
       <>
+      <AiConnectionsSection />
+
       <SectionLabel>Data</SectionLabel>
       <Card size="dense" style={{ marginBottom: 24 }}>
         <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
