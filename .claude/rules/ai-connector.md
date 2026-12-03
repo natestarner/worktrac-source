@@ -104,7 +104,11 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
 - **An id list is read once per id** (`AiToolArgs.ids`): `people: [5, 5]` summed that person
   twice (`aPersonNamedTwiceIsCountedOnce`).
 - **`get_help`'s search is capped** (`AiHelpLibrary.MAX_SEARCH_CHARS` / `MAX_SEARCH_WORDS`): every
-  word is matched against all the help, so an unbounded string held a thread.
+  word is matched against all the help, so an unbounded string held a thread. The caps (1,000
+  chars / 100 words) sit far above a whole question passed along, and a cut search says so in its
+  `note`. Don't lower them to a "query-sized" 20 words: an AI often passes the person's question
+  whole, and its subject comes last (`aLongNaturalQuestionIsSearchedToItsLastWord`, red at 20).
+  Words are weighted by how few sections mention them, so filler doesn't outvote the subject.
 - **History paging breaks ties on (start, id).** Imported workouts share a start time; an exclusive
   time-only cursor skipped them (`historyPagingNeverSkipsAWorkoutThatSharesItsStartTime`, red-checked).
 - **Approving a connection emails the approving login, once, and nothing else does**

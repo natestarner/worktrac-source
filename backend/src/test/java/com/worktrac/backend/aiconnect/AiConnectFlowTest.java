@@ -307,8 +307,32 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         JsonNode content = answer.at("/result/structuredContent");
         // The words inside the cap still find their sections...
         assertThat(content.get("results").size()).isGreaterThan(0);
-        // ...and the search is not echoed back whole.
+        // ...the search is not echoed back whole, and the answer says it was cut.
         assertThat(content.get("search").asText().length()).isLessThanOrEqualTo(AiHelpLibrary.MAX_SEARCH_CHARS + 1);
+        assertThat(content.get("note").asText()).startsWith("Only the first");
+    }
+
+    // The cap must not cut a person's question passed along whole, filler words and all: the
+    // subject is often at the END. A 20-word cap dropped exactly this one's last words.
+    @Test
+    void aLongNaturalQuestionIsSearchedToItsLastWord() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        String question = "My son logged his sets in the basement yesterday with no signal at all and now when "
+                + "he opens the app on his phone his numbers look different from what his coach told him, so how "
+                + "exactly does Huddle work out the Epley estimate";
+
+        JsonNode content = callTool(tokens.access, "get_help", Map.of("search", question))
+                .at("/result/structuredContent");
+        List<String> ids = new java.util.ArrayList<>();
+        content.get("results").forEach(r -> ids.add(r.get("id").asText()));
+        assertThat(ids).contains("prs");
+        // ...and its lines are the ones about the subject, not the first that mention a filler word.
+        List<String> lines = new java.util.ArrayList<>();
+        content.get("results").forEach(r -> {
+            if ("prs".equals(r.get("id").asText())) r.get("matching_lines").forEach(l -> lines.add(l.asText()));
+        });
+        assertThat(lines).anyMatch(line -> line.toLowerCase(java.util.Locale.ROOT).contains("epley"));
+        assertThat(content.get("note").asText()).doesNotStartWith("Only the first");
     }
 
     @Test

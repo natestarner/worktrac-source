@@ -255,9 +255,14 @@ public class HuddleMcpTools {
         String search = args.string("search");
         if (search != null) {
             List<Map<String, Object>> results = help.search(search);
-            return Map.of("search", cap(search, AiHelpLibrary.MAX_SEARCH_CHARS), "results", results,
-                    "note", results.isEmpty() ? "Nothing in Huddle's help mentions that." :
-                            "Ask for a section by id for its full text.");
+            String note = results.isEmpty() ? "Nothing in Huddle's help mentions that." :
+                    "Ask for a section by id for its full text.";
+            if (AiHelpLibrary.searchWasCut(search)) {
+                // Said, never silent: the words left out may be the ones that mattered.
+                note = "Only the first " + AiHelpLibrary.MAX_SEARCH_WORDS + " words (" + AiHelpLibrary.MAX_SEARCH_CHARS
+                        + " characters) were searched; search again with fewer words. " + note;
+            }
+            return Map.of("search", cap(search, AiHelpLibrary.MAX_SEARCH_CHARS), "results", results, "note", note);
         }
         return Map.of("sections", help.sections().stream().map(s -> Map.of(
                 "id", s.id(), "title", s.title(), "source", s.source(), "summary", s.summary())).toList());
