@@ -196,8 +196,9 @@ steps, and never "accept any https callback":
 5. **Tests:** `AiConnectFlowTest` registers the exact callback and refuses near misses (no trailing
    slash, another path, a subdomain, http), and the email and Settings tests name it.
 
-Mobile apps are a separate question: Grok's iOS and Android callbacks aren't published, so v1 of
-Grok is grok.com in a browser.
+Mobile apps are a separate question: Grok's iOS and Android callbacks aren't published, so Grok is
+ADDED on grok.com in a browser. Once added, the connector works in Grok's iPhone app too (Nate,
+2026-12-03, on lower).
 
 ## Trying it locally
 
