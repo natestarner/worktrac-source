@@ -581,6 +581,39 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aFavouredLibraryExerciseStaysInFavouritesBesideTheHouseholdsOwnTwin() throws Exception {
+        // The household's own timed "Romanian Deadlift" beside the library's. A search shows theirs
+        // (the app's search hides the twin), but a person's favourites list what THEY chose.
+        long library = 0;
+        for (JsonNode e : json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk()))) {
+            if (e.get("isGlobal").asBoolean() && "Romanian Deadlift".equals(e.get("name").asText())) {
+                library = e.get("id").asLong();
+            }
+        }
+        assertThat(library).isNotZero();
+        long own = json(postJson(ownerToken, "/api/exercises",
+                Map.of("name", "Romanian Deadlift", "trackingType", "duration")).andExpect(status().isOk()))
+                .get("id").asLong();
+        assertThat(own).isNotEqualTo(library);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/people/" + natePersonId + "/exercises/" + library + "/favorite")
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        List<Long> favourites = new java.util.ArrayList<>();
+        callTool(tokens.access, "search_exercises", Map.of("person", natePersonId, "favourites_only", true))
+                .at("/result/structuredContent/exercises").forEach(e -> favourites.add(e.get("id").asLong()));
+        assertThat(favourites).containsExactly(library);
+
+        List<Long> searched = new java.util.ArrayList<>();
+        callTool(tokens.access, "search_exercises", Map.of("text", "romanian deadlift"))
+                .at("/result/structuredContent/exercises").forEach(e -> searched.add(e.get("id").asLong()));
+        assertThat(searched).contains(own).doesNotContain(library);
+    }
+
+    @Test
     void bodyWeightListsCheckInsOldestFirstWithinTheRange() throws Exception {
         for (String day : List.of("2026-03-20", "2026-03-01", "2026-03-10")) {
             postJson(ownerToken, "/api/people/" + natePersonId + "/check-ins",

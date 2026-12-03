@@ -611,16 +611,19 @@ public class HuddleMcpTools {
                     .map(PersonExerciseDto::id).collect(Collectors.toSet());
         }
         final Set<Long> allowed = onlyIds;
-        // The app's search: the household's own exercise hides a library one of the same name, and
-        // text is ranked by the same rule (ExerciseSearch), best first, so the limit keeps the best.
-        List<ExerciseDto> candidates = ExerciseSearch.searchable(exerciseService.list(caller.access()),
-                        ExerciseDto::name, ExerciseDto::isGlobal).stream()
+        List<ExerciseDto> candidates = exerciseService.list(caller.access()).stream()
                 .filter(e -> allowed == null || allowed.contains(e.id()))
                 .filter(e -> muscle == null || musclesOf(e).stream().anyMatch(m -> m.contains(muscle.toLowerCase(Locale.ROOT))))
                 .filter(e -> tracking == null || tracking.equals(trackingOf(e)))
                 .toList();
         if (text != null) {
+            // The app's search (ExerciseSearch): ranked best first, so the limit keeps the best.
             candidates = ExerciseSearch.search(candidates, text, ExerciseDto::name, ExerciseDto::aliases, ExerciseDto::isGlobal);
+        } else if (allowed == null) {
+            // Browsing everything, like the app's search screen before anything is typed: the
+            // household's own exercise hides a library one of the same name. Never in a person's
+            // favourites or tags, which list what THEY chose, as the app's picker does.
+            candidates = ExerciseSearch.searchable(candidates, ExerciseDto::name, ExerciseDto::isGlobal);
         }
         List<Map<String, Object>> results = candidates.stream()
                 .limit(limit)
