@@ -163,6 +163,7 @@ describe('AiConnectionsSection', () => {
     const grok = document.getElementById('ai-setup-grok');
     expect(grok).toHaveTextContent('On grok.com in a browser, open Connectors, choose New Connector, then Custom');
     expect(grok).toHaveTextContent('pick whose training Grok can read');
+    expect(grok).toHaveTextContent("it then works in Grok's phone app too");
     expect(grok).toHaveTextContent('a team admin adds it first');
   });
 
