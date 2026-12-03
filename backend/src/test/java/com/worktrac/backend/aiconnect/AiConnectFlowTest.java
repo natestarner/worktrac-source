@@ -558,6 +558,29 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void exerciseNamesAreFoundTheWayTheAppsSearchFindsThem() throws Exception {
+        // The words a person says, not the name's exact order: the app's search finds this, and the
+        // AI's used to look for the whole phrase and find nothing (ExerciseSearch).
+        long backSquat = createExercise("Zorp Barbell Back Squat");
+        long squat = createExercise("Zorp Squat");
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode found = callTool(tokens.access, "search_exercises", Map.of("text", "zorp barbell squat"))
+                .at("/result/structuredContent/exercises");
+        assertThat(found).hasSize(1);
+        assertThat(found.get(0).get("id").asLong()).isEqualTo(backSquat);
+
+        // Ranked like the app (starts with it first), so a limit keeps the best match.
+        JsonNode best = callTool(tokens.access, "search_exercises", Map.of("text", "zorp squat", "limit", 1))
+                .at("/result/structuredContent/exercises");
+        assertThat(best.get(0).get("id").asLong()).isEqualTo(squat);
+
+        assertThat(callTool(tokens.access, "get_exercise_detail",
+                Map.of("person", natePersonId, "exercise_name", "squat barbell zorp"))
+                .at("/result/structuredContent/exercise/id").asLong()).isEqualTo(backSquat);
+    }
+
+    @Test
     void bodyWeightListsCheckInsOldestFirstWithinTheRange() throws Exception {
         for (String day : List.of("2026-03-20", "2026-03-01", "2026-03-10")) {
             postJson(ownerToken, "/api/people/" + natePersonId + "/check-ins",

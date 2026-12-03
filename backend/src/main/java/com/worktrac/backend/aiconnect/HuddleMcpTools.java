@@ -5,6 +5,7 @@ import com.worktrac.backend.billing.SubscriptionService;
 import com.worktrac.backend.checkin.CheckInDto;
 import com.worktrac.backend.checkin.CheckInService;
 import com.worktrac.backend.exercise.ExerciseDto;
+import com.worktrac.backend.exercise.ExerciseSearch;
 import com.worktrac.backend.exercise.ExerciseService;
 import com.worktrac.backend.exercise.ExerciseVideoDto;
 import com.worktrac.backend.exercise.PersonExerciseDto;
@@ -439,9 +440,9 @@ public class HuddleMcpTools {
 
     private static boolean matchesHistory(HistorySessionDto session, String exerciseName, String notesContain) {
         if (exerciseName != null) {
-            String wanted = exerciseName.toLowerCase(Locale.ROOT);
+            // The app's History filter: every word, in any order ("barbell squat").
             boolean any = session.entries().stream()
-                    .anyMatch(e -> e.exerciseName() != null && e.exerciseName().toLowerCase(Locale.ROOT).contains(wanted));
+                    .anyMatch(e -> e.exerciseName() != null && ExerciseSearch.matches(e.exerciseName(), exerciseName));
             if (!any) return false;
         }
         if (notesContain != null) {
@@ -537,7 +538,7 @@ public class HuddleMcpTools {
         for (Person person : people) {
             for (PrRowDto pr : statsService.getPrList(caller.access(), person.getId())) {
                 if (exerciseName != null && (pr.exerciseName() == null
-                        || !pr.exerciseName().toLowerCase(Locale.ROOT).contains(exerciseName.toLowerCase(Locale.ROOT)))) {
+                        || !ExerciseSearch.matches(pr.exerciseName(), exerciseName))) {
                     continue;
                 }
                 Map<String, Object> row = new LinkedHashMap<>();
@@ -610,11 +611,18 @@ public class HuddleMcpTools {
                     .map(PersonExerciseDto::id).collect(Collectors.toSet());
         }
         final Set<Long> allowed = onlyIds;
-        List<Map<String, Object>> results = exerciseService.list(caller.access()).stream()
+        // The app's search: the household's own exercise hides a library one of the same name, and
+        // text is ranked by the same rule (ExerciseSearch), best first, so the limit keeps the best.
+        List<ExerciseDto> candidates = ExerciseSearch.searchable(exerciseService.list(caller.access()),
+                        ExerciseDto::name, ExerciseDto::isGlobal).stream()
                 .filter(e -> allowed == null || allowed.contains(e.id()))
-                .filter(e -> text == null || nameMatches(e, text))
                 .filter(e -> muscle == null || musclesOf(e).stream().anyMatch(m -> m.contains(muscle.toLowerCase(Locale.ROOT))))
                 .filter(e -> tracking == null || tracking.equals(trackingOf(e)))
+                .toList();
+        if (text != null) {
+            candidates = ExerciseSearch.search(candidates, text, ExerciseDto::name, ExerciseDto::aliases, ExerciseDto::isGlobal);
+        }
+        List<Map<String, Object>> results = candidates.stream()
                 .limit(limit)
                 .map(this::exerciseInfo)
                 .toList();
@@ -709,18 +717,13 @@ public class HuddleMcpTools {
                         || (e.aliases() != null && e.aliases().stream().anyMatch(a -> a.equalsIgnoreCase(wanted))))
                 .map(ExerciseDto::id).toList();
         if (!exact.isEmpty()) return exact;
-        List<Long> partial = exercises.values().stream().filter(e -> nameMatches(e, wanted)).map(ExerciseDto::id).toList();
+        // Otherwise the app's search, best first: exercise detail reads the first.
+        List<Long> partial = ExerciseSearch.search(List.copyOf(exercises.values()), name, ExerciseDto::name,
+                ExerciseDto::aliases, ExerciseDto::isGlobal).stream().map(ExerciseDto::id).toList();
         if (partial.isEmpty()) {
             throw new AiToolGuard.ToolInputException("No exercise called '" + name + "'. Use search_exercises to find it.");
         }
         return partial;
-    }
-
-    private static boolean nameMatches(ExerciseDto exercise, String text) {
-        String wanted = text.toLowerCase(Locale.ROOT);
-        if (exercise.name().toLowerCase(Locale.ROOT).contains(wanted)) return true;
-        return exercise.aliases() != null
-                && exercise.aliases().stream().anyMatch(a -> a.toLowerCase(Locale.ROOT).contains(wanted));
     }
 
     private static List<String> musclesOf(ExerciseDto exercise) {

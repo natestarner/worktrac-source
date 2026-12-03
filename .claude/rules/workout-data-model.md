@@ -165,6 +165,10 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 - **Resolved once per list call** (`ExerciseAliasRepository.byExercise`), like muscles and videos.
 - **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, main muscle 6-8, so a
   name match always outranks the rest. History's filter (`matchesSearch`) stays name-only.
+- **The server has a copy of the name and alias tiers** (`exercise/ExerciseSearch.java`, for the AI
+  connector, which answers where the app's search can't run). Change the two together:
+  `shared/exercise-search/cases.json` is checked by `exerciseSearch.test.js` and
+  `ExerciseSearchCasesTest`, so a change to one copy alone fails that side (both red-checked).
 
 ## Exercise thumbnails (`exercise_images`, V110/V111)
 

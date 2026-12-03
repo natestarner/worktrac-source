@@ -1,0 +1,41 @@
+{
+  "description": "How an exercise is found by name. The app's search (frontend/src/utils/exerciseSearch.js) and the AI connector's (backend ExerciseSearch.java) are two copies of one rule; exerciseSearch.test.js and ExerciseSearchCasesTest both check these cases, so a change to one copy alone fails that side's tests. 'search' cases give the expected names in order. 'filter' cases are the History/PRs filter (name only).",
+  "catalog": [
+    { "name": "Barbell Back Squat", "aliases": ["Back Squat"], "isGlobal": true },
+    { "name": "Front Squat", "aliases": [], "isGlobal": true },
+    { "name": "front squat", "aliases": [], "isGlobal": false },
+    { "name": "Goblet Squat", "aliases": ["Dumbbell Goblet Squat"], "isGlobal": true },
+    { "name": "Barbell Bench Press", "aliases": ["Bench", "Bench Press", "Flat Bench"], "isGlobal": true },
+    { "name": "Dumbbell Bench Press", "aliases": ["DB Bench", "DB Bench Press"], "isGlobal": true },
+    { "name": "Bench Dip", "aliases": [], "isGlobal": true },
+    { "name": "Overhead Press", "aliases": ["OHP", "Military Press"], "isGlobal": true },
+    { "name": "Romanian Deadlift", "aliases": ["RDL"], "isGlobal": true },
+    { "name": "Deadlift", "aliases": [], "isGlobal": true },
+    { "name": "Zorp Curl", "aliases": [], "isGlobal": false }
+  ],
+  "search": [
+    { "term": "barbell squat", "expect": ["Barbell Back Squat"], "why": "every word, in any order, not one phrase" },
+    { "term": "squat", "expect": ["Barbell Back Squat", "front squat", "Goblet Squat"], "why": "the household's own 'front squat' hides the library's 'Front Squat'; ties alphabetical, case ignored" },
+    { "term": "bench", "expect": ["Bench Dip", "Barbell Bench Press", "Dumbbell Bench Press"], "why": "starts-with outranks contains" },
+    { "term": "deadlift", "expect": ["Deadlift", "Romanian Deadlift"] },
+    { "term": "bench press", "expect": ["Barbell Bench Press", "Dumbbell Bench Press"] },
+    { "term": "press bench", "expect": ["Barbell Bench Press", "Dumbbell Bench Press"], "why": "words out of order still match" },
+    { "term": "ohp", "expect": ["Overhead Press"], "why": "another name" },
+    { "term": "military", "expect": ["Overhead Press"] },
+    { "term": "rdl", "expect": ["Romanian Deadlift"] },
+    { "term": "db bench", "expect": ["Dumbbell Bench Press"], "why": "another name, below every name match" },
+    { "term": "press", "expect": ["Barbell Bench Press", "Dumbbell Bench Press", "Overhead Press"] },
+    { "term": "  BARBELL   back  ", "expect": ["Barbell Back Squat"], "why": "case and outer spaces ignored" },
+    { "term": " curl ", "expect": ["Zorp Curl"], "why": "a no-break space is a space" },
+    { "term": "", "expect": [] },
+    { "term": "   ", "expect": [] },
+    { "term": "zzz", "expect": [] }
+  ],
+  "filter": [
+    { "name": "Barbell Back Squat", "term": "barbell squat", "matches": true },
+    { "name": "Barbell Back Squat", "term": "back squat", "matches": true },
+    { "name": "Barbell Back Squat", "term": "front squat", "matches": false },
+    { "name": "Overhead Press", "term": "ohp", "matches": false, "why": "the filter is name only" },
+    { "name": "Deadlift", "term": "", "matches": true, "why": "nothing typed filters nothing" }
+  ]
+}
