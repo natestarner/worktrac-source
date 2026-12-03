@@ -231,18 +231,19 @@ function Scope({ yes = false, children }) {
   );
 }
 
-// Huddle ── 🔗 ── the AI app. Decorative: the heading below names both.
+// The AI app ── 🔗 ── Huddle: the marks in the order the heading reads them ("Connect Claude to
+// Huddle"). Decorative: the heading below names both.
 function LinkedPair({ kind }) {
   return (
     <div className="ai-link-pair" aria-hidden="true">
-      <AiAppTile kind="huddle" size={64} className="ai-link-pair__left" />
+      <AiAppTile kind={kind} size={64} className="ai-link-pair__left" />
       <span className="ai-link-pair__bridge">
         <span className="ai-link-pair__line" />
         <span className="ai-link-pair__badge">
           <IconLink size={15} strokeWidth={2.5} />
         </span>
       </span>
-      <AiAppTile kind={kind} size={64} className="ai-link-pair__right" />
+      <AiAppTile kind="huddle" size={64} className="ai-link-pair__right" />
     </div>
   );
 }

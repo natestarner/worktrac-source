@@ -88,6 +88,12 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   `PlusUpsell`, not the address, gated on `planIncludes(plan, 'AI_CONNECTIONS')`), the way Import
   is: each app's row reads "Included with Plus" with no Set up button. Its paused connections are
   still listed so they can be disconnected.
+- **`query_training_stats` never answers with a bare empty list.** It names what an exercise name
+  or id matched (`matched_exercises`), adds a `note` when no sets match, refuses an unknown
+  exercise id, and names the exercises a muscle grouping or filter met with no muscles set
+  (`exercises_without_muscles`, the "unspecified" bucket). Without these the AI couldn't tell "no
+  such exercise" from "never done it" ("RDL", 2026-12-02), or say which custom exercise to fix.
+  `anEmptyStatsAnswerSaysWhichExerciseTheNameMatched`, `statsByMuscleNameTheExercisesThatHaveNoMusclesSet`.
 - **History paging breaks ties on (start, id).** Imported workouts share a start time; an exclusive
   time-only cursor skipped them (`historyPagingNeverSkipsAWorkoutThatSharesItsStartTime`, red-checked).
 - **Approving a connection emails the approving login, once, and nothing else does**

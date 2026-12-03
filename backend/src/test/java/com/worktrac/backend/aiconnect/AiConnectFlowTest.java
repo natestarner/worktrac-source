@@ -214,6 +214,60 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(refused.at("/result/content/0/text").asText()).contains("isn't shared");
     }
 
+    // Asking for "RDL" over days it wasn't done answered rows: [] with no hint whether the name
+    // matched anything (2026-12-02), so the AI guessed. The answer now names the match.
+    @Test
+    void anEmptyStatsAnswerSaysWhichExerciseTheNameMatched() throws Exception {
+        long exerciseId = createExercise("Zorp Press");
+        logSet(natePersonId, exerciseId, 100, 5);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode empty = callTool(tokens.access, "query_training_stats", Map.of(
+                "exercise_names", List.of("zorp press"), "from", "2000-01-01", "to", "2000-01-31"))
+                .at("/result/structuredContent");
+        assertThat(empty.get("rows")).isEmpty();
+        assertThat(empty.get("matched_exercises")).hasSize(1);
+        assertThat(empty.at("/matched_exercises/0").asText()).isEqualTo("Zorp Press");
+        assertThat(empty.get("note").asText()).startsWith("Matched Zorp Press; no sets of it match");
+
+        // An answer with rows still names the match, and carries no note.
+        JsonNode found = callTool(tokens.access, "query_training_stats", Map.of(
+                "exercise_ids", List.of(exerciseId))).at("/result/structuredContent");
+        assertThat(found.get("rows")).hasSize(1);
+        assertThat(found.at("/matched_exercises/0").asText()).isEqualTo("Zorp Press");
+        assertThat(found.has("note")).isFalse();
+
+        // An id that names no exercise is refused rather than answered with nothing.
+        JsonNode unknown = callTool(tokens.access, "query_training_stats", Map.of("exercise_ids", List.of(987654321L)));
+        assertThat(unknown.at("/result/isError").asBoolean()).isTrue();
+        assertThat(unknown.at("/result/content/0/text").asText()).contains("No exercise with id 987654321");
+    }
+
+    // "12 of your sets count as unspecified" left the AI unable to say WHICH exercises had no muscles
+    // set (2026-12-02). Grouping or filtering by muscle now names them.
+    @Test
+    void statsByMuscleNameTheExercisesThatHaveNoMusclesSet() throws Exception {
+        long exerciseId = createExercise("Zorp Fly");
+        logSet(natePersonId, exerciseId, 20, 12);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode grouped = callTool(tokens.access, "query_training_stats", Map.of(
+                "group_by", List.of("muscle_group"))).at("/result/structuredContent");
+        assertThat(grouped.at("/rows/0/muscle_group").asText()).isEqualTo("unspecified");
+        assertThat(grouped.get("exercises_without_muscles")).hasSize(1);
+        assertThat(grouped.at("/exercises_without_muscles/0").asText()).isEqualTo("Zorp Fly");
+
+        JsonNode filtered = callTool(tokens.access, "query_training_stats", Map.of(
+                "muscle_groups", List.of("chest"))).at("/result/structuredContent");
+        assertThat(filtered.get("rows")).isEmpty();
+        assertThat(filtered.at("/exercises_without_muscles/0").asText()).isEqualTo("Zorp Fly");
+        assertThat(filtered.get("note").asText()).isEqualTo("No sets match these filters.");
+
+        // Not asked about muscles: nothing to say about them.
+        JsonNode plain = callTool(tokens.access, "query_training_stats", Map.of()).at("/result/structuredContent");
+        assertThat(plain.has("exercises_without_muscles")).isFalse();
+    }
+
     @Test
     void getHelpAnswersFromTheHandbookAndSafetyPagesWithoutReadingTraining() throws Exception {
         Tokens tokens = connect(ownerToken, List.of(natePersonId));

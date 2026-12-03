@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * The general stats tool's engine: filter a person's sets, group them, and compute measures --
@@ -47,6 +48,9 @@ final class AiStatsQuery {
     private final Map<Long, ExerciseDto> exercises;
     private final ZoneId zone;
     private final String unit;
+    // Exercises that reached a muscle question (grouped or filtered by muscle) with no muscles set.
+    // Named back to the AI so "12 sets are unspecified" can become "set the muscles of Zorp Press".
+    private final Set<String> withoutMuscles = new TreeSet<>();
 
     AiStatsQuery(SetMeasures setMeasures, Map<Long, ExerciseDto> exercises, ZoneId zone, String unit) {
         this.setMeasures = setMeasures;
@@ -81,6 +85,11 @@ final class AiStatsQuery {
         return rows;
     }
 
+    /** Names of the exercises that were grouped or filtered by muscle with no muscles set, A-Z. */
+    List<String> exercisesWithoutMuscles() {
+        return List.copyOf(withoutMuscles);
+    }
+
     private boolean matches(WorkoutSet set, ExerciseDto exercise, Filters filters) {
         LocalDate date = localDate(set);
         if (filters.from() != null && date.isBefore(filters.from())) return false;
@@ -88,17 +97,29 @@ final class AiStatsQuery {
         if (!filters.exerciseIds().isEmpty() && !filters.exerciseIds().contains(set.getExercise().getId())) {
             return false;
         }
-        if (!filters.muscleGroups().isEmpty()) {
-            if (exercise == null || exercise.primaryMuscles() == null) return false;
-            boolean any = exercise.primaryMuscles().stream()
-                    .anyMatch(m -> filters.muscleGroups().contains(m.toLowerCase()));
-            if (!any) return false;
-        }
         if (filters.trackingType() != null) {
             String kind = trackingKind(set);
             if (!filters.trackingType().equals(kind)) return false;
         }
+        // Last, so an exercise is reported as having no muscles only when every other filter took it.
+        if (!filters.muscleGroups().isEmpty()) {
+            if (hasNoMuscles(exercise)) {
+                noteWithoutMuscles(exercise);
+                return false;
+            }
+            boolean any = exercise.primaryMuscles().stream()
+                    .anyMatch(m -> filters.muscleGroups().contains(m.toLowerCase()));
+            if (!any) return false;
+        }
         return true;
+    }
+
+    private static boolean hasNoMuscles(ExerciseDto exercise) {
+        return exercise == null || exercise.primaryMuscles() == null || exercise.primaryMuscles().isEmpty();
+    }
+
+    private void noteWithoutMuscles(ExerciseDto exercise) {
+        if (exercise != null) withoutMuscles.add(exercise.name());
     }
 
     /** "weight", "bodyweight" or "time" -- the three kinds the app logs. */
@@ -136,8 +157,11 @@ final class AiStatsQuery {
             case "exercise" -> List.of(exercise == null ? "Unknown exercise" : exercise.name());
             // A set counts once for each PRIMARY muscle of its exercise. Undescribed exercises are
             // grouped as "unspecified" rather than dropped, so totals still add up.
-            case "muscle_group" -> exercise == null || exercise.primaryMuscles() == null
-                    || exercise.primaryMuscles().isEmpty() ? List.of("unspecified") : exercise.primaryMuscles();
+            case "muscle_group" -> {
+                if (!hasNoMuscles(exercise)) yield exercise.primaryMuscles();
+                noteWithoutMuscles(exercise);
+                yield List.of("unspecified");
+            }
             case "person" -> List.of(person.personName());
             default -> List.of("");
         };
