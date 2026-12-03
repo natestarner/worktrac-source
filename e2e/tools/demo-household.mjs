@@ -14,6 +14,9 @@
  *   API=https://api.huddle.fitness \
  *     node tools/demo-household.mjs --creds ../../screenshot_demo.txt --replace --write
  *                                                       refresh the screenshot account
+ *   API=https://api.huddle.fitness  *     node tools/demo-household.mjs --creds ../../claude_reviewer.txt --body-weight --write
+ *                                                       add weekly weigh-ins (Alex, Sam) to an
+ *                                                       account already holding the household
  *
  * Credentials come from `--creds <file>` (REVIEWER_EMAIL= / REVIEWER_PASSWORD= lines, kept OUTSIDE
  * the repo) or DEMO_EMAIL / DEMO_PASSWORD. Never put a real account's credentials in this file or in
@@ -41,6 +44,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const WRITE = process.argv.includes('--write');
 const REGISTER = process.argv.includes('--register');
 const REPLACE = process.argv.includes('--replace');
+const BODY_WEIGHT = process.argv.includes('--body-weight');
 const argValue = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] : undefined; };
 const CREDS = argValue('--creds');
 // The record of the workouts this tool wrote for the PRIMARY person, beside the credentials file.
@@ -544,6 +548,52 @@ const me = await call('GET', '/api/auth/me');
 const accountId = me.account?.id;
 const host = new URL(API).hostname;
 const primaryOf = (list) => list.find((p) => p.isPrimary ?? p.primary);
+
+// ------------------------------------------------------------------ --body-weight: weigh-ins only
+// Weekly Saturday-morning weigh-ins for Alex and Sam across the weeks they trained, written to an
+// account that already holds the household, and nothing else. Separate from the workout seeding on
+// purpose: the screenshot household was tuned without body weight and stays that way, while the AI
+// directory reviewer accounts need get_body_weight to return something. Jordan is a kid in the story
+// and gets none. Its own random stream, so the workouts above are untouched, and the same calendar
+// move, so a weigh-in sits in the same week as the workouts around it. Refuses a person who already
+// has check-ins, so it cannot double up.
+if (BODY_WEIGHT) {
+  const MODEL = {
+    Alex: { start: 198.4, perWeek: -0.32, sd: 0.7 }, // trimming down while he gets stronger
+    Sam: { start: 142.6, perWeek: 0.1, sd: 0.5 },    // building slowly
+  };
+  const wr = mulberry32(73);
+  const wgauss = (sd) => { const u = 1 - wr(), v = wr(); return sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const between = (d, span) => span && d >= span.from && d <= span.to;
+  const list = await call('GET', '/api/people');
+  for (const { person, sessions } of plans) {
+    const m = MODEL[person.name];
+    if (!m) continue;
+    const p = list.find((x) => x.name === person.name);
+    if (!p) throw new Error(`no ${person.name} in this account -- seed the household first`);
+    if ((await call('GET', `/api/people/${p.id}/check-ins`)).length) throw new Error(`${person.name} already has check-ins -- refusing to add a second set`);
+    const firstWeek = Math.floor((sessions[0].startedAt - firstMonday) / (7 * DAY));
+    let written = 0;
+    for (let w = firstWeek; w < WEEKS; w++) {
+      const date = dayDate(w, 5); // Saturday
+      const at = atLocal(date, 7, Math.floor(wr() * 40)); // 7:00-7:39, before breakfast
+      const skip = wr() < 0.15 || between(date, VACATION); // missed weeks, and no scale on vacation
+      let lb = m.start + m.perWeek * (w - firstWeek) + wgauss(m.sd);
+      if (between(date, { from: VACATION.to, to: new Date(VACATION.to.getTime() + 14 * DAY) })) lb += 1.6; // vacation food
+      const ill = ILLNESS[person.name];
+      if (between(date, ill)) lb -= 2.2;
+      if (skip) continue;
+      const enteredAt = new Date(shift(at.getTime()));
+      if (enteredAt.getTime() > Date.now()) break;
+      await call('POST', `/api/people/${p.id}/check-ins`, {
+        enteredAt: enteredAt.toISOString(), bodyWeight: Math.round(lb * 5) / 5, bodyWeightUnit: 'lb',
+      });
+      written++;
+    }
+    console.log(`wrote ${person.name}: ${written} weigh-ins`);
+  }
+  process.exit(0);
+}
 
 // ------------------------------------------------------------------ --replace: empty the account
 // Sam and Jordan are removed (that deletes their whole history). Alex is the account's primary

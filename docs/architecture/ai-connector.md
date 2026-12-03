@@ -203,6 +203,14 @@ breaks people's saved chats and may need a new review. Add tools or optional inp
 remove one. Keep every tool read-only until write-back (`create_routine`) ships behind its own
 scope.
 
+A description describes the tool: what it returns and what its inputs filter. It never tells the
+model to start with it, use it before something, or use another tool instead. Anthropic's directory
+review treats those as prompt injection, and three of the first descriptions did it ("Start here.",
+"For trends over time use query_training_stats.", "Use it before explaining…"). The order the model
+should call things in is the server's `instructions` (`spring.ai.mcp.server.instructions`), the part
+of MCP meant for it. Description wording isn't part of the frozen contract (names and inputs are);
+`HuddleMcpToolDescriptionsTest` holds the line.
+
 ## Later
 
 - `create_routine` behind a `huddle.routines.write` scope, with a "Made with AI" label.

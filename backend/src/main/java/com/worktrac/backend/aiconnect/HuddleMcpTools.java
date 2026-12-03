@@ -119,7 +119,7 @@ public class HuddleMcpTools {
     public List<SyncToolSpecification> huddleToolSpecifications() {
         return List.of(
                 tool("get_household", "Household and people",
-                        "Start here. Returns the household's name, its weight unit (lb or kg), today's date in the "
+                        "The household's name, its weight unit (lb or kg), today's date in the "
                                 + "person's time zone, the people this connection may read (with ids for the other "
                                 + "tools; 'you' marks the person who connected), and a glossary of how Huddle "
                                 + "computes est. 1RM, volume and muscle groups.",
@@ -160,8 +160,8 @@ public class HuddleMcpTools {
                         this::getWorkoutHistory),
                 tool("get_exercise_detail", "Exercise detail",
                         "One person's detail for one exercise: the last workout's sets, the best set, the standing "
-                                + "note and setup fields (like seat height), favourite and tags. For trends over time "
-                                + "use query_training_stats.",
+                                + "note and setup fields (like seat height), favourite and tags. Covers one exercise as it "
+                                + "stands now, not its history over time.",
                         schema(Map.of(
                                 "person", Map.of("type", "integer", "description", "Person id from get_household."),
                                 "exercise_id", Map.of("type", "integer", "description", "Exercise id from search_exercises."),
@@ -222,7 +222,7 @@ public class HuddleMcpTools {
                         + "things in the app (log a set, routines, logins, offline), plans, and what Huddle shares "
                         + "and keeps (family safety, privacy). Call with nothing for the list of sections, with "
                         + "'search' for the lines that mention some words, or with 'section' for one section's full "
-                        + "text. Use it before explaining how Huddle calculates or does something.")
+                        + "text. It is how Huddle itself defines and calculates these numbers.")
                 .inputSchema(schema(Map.of(
                         "section", Map.of("type", "string", "description", "A section id from the list, e.g. 'prs'."),
                         "search", Map.of("type", "string", "description", "Words to look for, e.g. 'superset'."))))

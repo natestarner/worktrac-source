@@ -34,6 +34,13 @@
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
+  <!-- How Claude and ChatGPT connect to Huddle: the public setup page both AI directories
+       require, and what their listings link to. -->
+  <url>
+    <loc>__SITE_ORIGIN__/ai.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
   <!-- Legal pages were absent from this file until now, which meant the two documents a visitor is
        most likely to go looking for were the two least likely to be indexed. -->
   <url>
