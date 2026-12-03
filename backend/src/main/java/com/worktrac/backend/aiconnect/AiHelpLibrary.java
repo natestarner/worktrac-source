@@ -32,6 +32,10 @@ public class AiHelpLibrary {
     private static final int MAX_SECTION_CHARS = 12_000;
     private static final int MAX_SEARCH_RESULTS = 3;
     private static final int MAX_LINES_PER_RESULT = 8;
+    // A search is a few words. Unbounded, each word is matched against all ~75 KB of help, so one
+    // call carrying a megabyte of distinct words held a request thread for a long time.
+    static final int MAX_SEARCH_CHARS = 200;
+    static final int MAX_SEARCH_WORDS = 20;
 
     public record Section(String id, String title, String source, String text) {
 
@@ -83,8 +87,9 @@ public class AiHelpLibrary {
      * many of the words appear (titles count double), so "est 1rm reps" finds the PR rules first.
      */
     public List<Map<String, Object>> search(String query) {
-        List<String> words = Arrays.stream(query.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
-                .filter(w -> w.length() >= 2).distinct().toList();
+        String bounded = query.length() > MAX_SEARCH_CHARS ? query.substring(0, MAX_SEARCH_CHARS) : query;
+        List<String> words = Arrays.stream(bounded.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
+                .filter(w -> w.length() >= 2).distinct().limit(MAX_SEARCH_WORDS).toList();
         if (words.isEmpty()) return List.of();
         record Hit(Section section, int score) {
         }

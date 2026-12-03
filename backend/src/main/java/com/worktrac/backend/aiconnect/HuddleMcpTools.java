@@ -255,7 +255,7 @@ public class HuddleMcpTools {
         String search = args.string("search");
         if (search != null) {
             List<Map<String, Object>> results = help.search(search);
-            return Map.of("search", search, "results", results,
+            return Map.of("search", cap(search, AiHelpLibrary.MAX_SEARCH_CHARS), "results", results,
                     "note", results.isEmpty() ? "Nothing in Huddle's help mentions that." :
                             "Ask for a section by id for its full text.");
         }
@@ -523,6 +523,11 @@ public class HuddleMcpTools {
         String exerciseName = args.string("exercise_name");
         LocalDate since = args.date("since");
         ZoneId zone = caller.zone();
+        // The PRs board's measures are held in POUNDS (PrMeasureDto). Every weight goes back in the
+        // household's unit and every measure says its unit: unlabelled pound values reached kg
+        // households, and the AI read them as kilograms.
+        String unit = AiStatsQuery.weightUnit(
+                accountRepository.findById(caller.accountId()).map(a -> a.getDefaultUnit()).orElse("lb"));
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Person person : people) {
             for (PrRowDto pr : statsService.getPrList(caller.access(), person.getId())) {
@@ -551,21 +556,37 @@ public class HuddleMcpTools {
                     row.put("best_set", best);
                 }
                 if (pr.measures() != null) {
-                    recent |= putMeasure(row, "heaviest_weight_lb", pr.measures().heaviest(), zone, since);
-                    recent |= putMeasure(row, "best_session_volume", pr.measures().sessionVolume(), zone, since);
-                    recent |= putMeasure(row, "most_reps", pr.measures().totalReps(), zone, since);
+                    recent |= putMeasure(row, "heaviest_weight", pr.measures().heaviest(), unit, unit, zone, since);
+                    // Session volume is pounds for a loaded exercise, else a rep or second count.
+                    String volumeUnit = switch (pr.volumeKind() == null ? "load" : pr.volumeKind()) {
+                        case "reps" -> "reps";
+                        case "seconds" -> "seconds";
+                        default -> unit;
+                    };
+                    recent |= putMeasure(row, "best_session_volume", pr.measures().sessionVolume(), volumeUnit,
+                            unit, zone, since);
+                    recent |= putMeasure(row, "most_reps", pr.measures().totalReps(), "reps", unit, zone, since);
                 }
                 if (recent) rows.add(row);
             }
         }
-        return Map.of("records", rows);
+        return Map.of("unit", unit, "records", rows);
     }
 
+    /**
+     * One record measure, with its unit. {@code measureUnit} is "lb"/"kg" for a weight -- the
+     * value is held in pounds and converted to the household's unit -- or "reps"/"seconds" for a
+     * count, which is passed through.
+     */
     private static boolean putMeasure(Map<String, Object> row, String name, com.worktrac.backend.stats.PrMeasureDto measure,
-                                      ZoneId zone, LocalDate since) {
+                                      String measureUnit, String householdUnit, ZoneId zone, LocalDate since) {
         if (measure == null || measure.value() == null) return false;
         LocalDate date = measure.sessionStartedAt() == null ? null : LocalDate.ofInstant(measure.sessionStartedAt(), zone);
-        row.put(name, Map.of("value", measure.value(), "date", date == null ? "" : date.toString()));
+        boolean weight = "lb".equals(measureUnit) || "kg".equals(measureUnit);
+        row.put(name, Map.of(
+                "value", weight ? AiStatsQuery.inUnit(measure.value(), householdUnit) : measure.value(),
+                "unit", measureUnit,
+                "date", date == null ? "" : date.toString()));
         return since != null && date != null && !date.isBefore(since);
     }
 

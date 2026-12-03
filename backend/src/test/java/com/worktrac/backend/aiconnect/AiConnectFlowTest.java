@@ -294,6 +294,23 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(plain.has("exercises_without_muscles")).isFalse();
     }
 
+    // A search is a few words. An unbounded one matched every word against all the help text, so a
+    // call carrying a huge string of distinct words held a request thread; it is read up to a cap.
+    @Test
+    void anOversizedHelpSearchIsReadOnlyUpToItsCap() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        StringBuilder huge = new StringBuilder("estimated 1RM");
+        for (int i = 0; i < 20_000; i++) huge.append(" w").append(i);
+
+        JsonNode answer = callTool(tokens.access, "get_help", Map.of("search", huge.toString()));
+        assertThat(answer.at("/result/isError").asBoolean()).isFalse();
+        JsonNode content = answer.at("/result/structuredContent");
+        // The words inside the cap still find their sections...
+        assertThat(content.get("results").size()).isGreaterThan(0);
+        // ...and the search is not echoed back whole.
+        assertThat(content.get("search").asText().length()).isLessThanOrEqualTo(AiHelpLibrary.MAX_SEARCH_CHARS + 1);
+    }
+
     @Test
     void getHelpAnswersFromTheHandbookAndSafetyPagesWithoutReadingTraining() throws Exception {
         Tokens tokens = connect(ownerToken, List.of(natePersonId));
@@ -385,7 +402,11 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         JsonNode record = records.get(0);
         assertThat(record.get("person").asText()).isEqualTo("Nate");
         assertThat(record.get("exercise").asText()).isEqualTo("Zorp Curl");
-        assertThat(record.at("/heaviest_weight_lb/value").decimalValue()).isEqualByComparingTo("45");
+        assertThat(record.at("/heaviest_weight/value").decimalValue()).isEqualByComparingTo("45");
+        assertThat(record.at("/heaviest_weight/unit").asText()).isEqualTo("lb");
+        assertThat(record.at("/best_session_volume/unit").asText()).isEqualTo("lb");
+        assertThat(record.at("/most_reps/unit").asText()).isEqualTo("reps");
+        assertThat(all.at("/result/structuredContent/unit").asText()).isEqualTo("lb");
         String setOn = record.at("/best_set/date").asText();
         assertThat(setOn).isNotBlank();
 
@@ -400,6 +421,50 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
 
         JsonNode refused = callTool(tokens.access, "get_personal_records", Map.of("people", List.of(samPersonId)));
         assertThat(refused.at("/result/isError").asBoolean()).isTrue();
+    }
+
+    // The PRs board holds its measures in pounds. A kg household was sent those pound values with no
+    // unit, and the AI read them as kilograms. Every weight now comes back in the household's unit.
+    @Test
+    void personalRecordsAnswerInAKgHouseholdsUnit() throws Exception {
+        long exerciseId = createExercise("Zorp Row");
+        logSet(natePersonId, exerciseId, 45, 8);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/account/default-unit")
+                        .header("Authorization", bearer(ownerToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("defaultUnit", "kg"))))
+                .andExpect(status().isOk());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode answer = callTool(tokens.access, "get_personal_records", Map.of()).at("/result/structuredContent");
+        assertThat(answer.get("unit").asText()).isEqualTo("kg");
+        JsonNode record = answer.at("/records/0");
+        // 45 lb = 20.4 kg; a session of 45 lb x 8 = 360 lb = 163.3 kg.
+        assertThat(record.at("/heaviest_weight/value").decimalValue()).isEqualByComparingTo("20.4");
+        assertThat(record.at("/heaviest_weight/unit").asText()).isEqualTo("kg");
+        assertThat(record.at("/best_session_volume/value").decimalValue()).isEqualByComparingTo("163.3");
+        assertThat(record.at("/best_session_volume/unit").asText()).isEqualTo("kg");
+        // A count is not a weight: passed through, labelled.
+        assertThat(record.at("/most_reps/value").asInt()).isEqualTo(8);
+        assertThat(record.at("/most_reps/unit").asText()).isEqualTo("reps");
+    }
+
+    // An id the AI repeats is read once. Kept twice, every total summed that person's sets twice.
+    @Test
+    void aPersonNamedTwiceIsCountedOnce() throws Exception {
+        long exerciseId = createExercise("Zorp Dip");
+        logSet(natePersonId, exerciseId, 0, 10);
+        logSet(natePersonId, exerciseId, 0, 9);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId, leoPersonId));
+
+        JsonNode stats = callTool(tokens.access, "query_training_stats", Map.of(
+                "people", List.of(natePersonId, natePersonId), "exercise_names", List.of("Zorp Dip"),
+                "measures", List.of("sets")));
+        assertThat(stats.at("/result/isError").asBoolean()).isFalse();
+        assertThat(stats.at("/result/structuredContent/rows/0/sets").asInt()).isEqualTo(2);
+
+        JsonNode records = callTool(tokens.access, "get_personal_records",
+                Map.of("people", List.of(natePersonId, natePersonId))).at("/result/structuredContent/records");
+        assertThat(records).hasSize(1);
     }
 
     @Test

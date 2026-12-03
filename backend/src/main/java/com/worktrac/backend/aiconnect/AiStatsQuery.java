@@ -56,7 +56,7 @@ final class AiStatsQuery {
         this.setMeasures = setMeasures;
         this.exercises = exercises;
         this.zone = zone;
-        this.unit = "kg".equals(unit) ? "kg" : "lb";
+        this.unit = weightUnit(unit);
     }
 
     /** One output row: its group values, then each requested measure. */
@@ -180,9 +180,22 @@ final class AiStatsQuery {
     }
 
     private BigDecimal inUnit(BigDecimal pounds) {
+        return inUnit(pounds, unit);
+    }
+
+    /**
+     * A weight held in pounds, in the household's unit ("kg", else pounds), to one decimal. The one
+     * conversion every AI tool answers with, so a kg household never reads a pound value as kg.
+     */
+    static BigDecimal inUnit(BigDecimal pounds, String unit) {
         if (pounds == null) return null;
         BigDecimal value = "kg".equals(unit) ? pounds.divide(LB_PER_KG, 4, RoundingMode.HALF_UP) : pounds;
         return value.setScale(1, RoundingMode.HALF_UP);
+    }
+
+    /** The household's unit as the tools label it: "kg", or "lb" for anything else. */
+    static String weightUnit(String householdUnit) {
+        return "kg".equals(householdUnit) ? "kg" : "lb";
     }
 
     private final class Accumulator {

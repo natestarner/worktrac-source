@@ -3,6 +3,7 @@ package com.worktrac.backend.common;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.time.Clock;
@@ -25,11 +26,16 @@ import java.util.concurrent.TimeUnit;
  *   <li>a write submitted while the queue is full;</li>
  *   <li>a write that fails, and then every write for {@link #BACKOFF}, so a database that is down
  *       is not hammered with inserts on top of the requests already failing against it;</li>
+ *   <li>a write the database refuses for its DATA (a foreign key, a check constraint): that one
+ *       write only. It is no sign the database is in trouble, so nothing pauses -- one login
+ *       deleted mid-request used to stop every login's activity being recorded for five
+ *       minutes -- and {@code onDropped} is NOT called, because the same row would be refused
+ *       again, so there is nothing to retry;</li>
  *   <li>anything still queued at shutdown.</li>
  * </ul>
- * A dropped write calls its {@code onDropped} callback, so a recorder that remembers "already
- * written" can forget it and try again later. A duplicate key counts as written: another replica got
- * there first.
+ * Otherwise a dropped write calls its {@code onDropped} callback, so a recorder that remembers
+ * "already written" can forget it and try again later. A duplicate key counts as written: another
+ * replica got there first.
  */
 public class BestEffortWriter {
 
@@ -85,7 +91,10 @@ public class BestEffortWriter {
         try {
             write.run();
         } catch (DuplicateKeyException anotherReplicaWroteIt) {
-            // Written either way.
+            // Written either way. (A DataIntegrityViolationException too, so it must come first.)
+        } catch (DataIntegrityViolationException refusedForItsData) {
+            // This row, not the database: drop it alone, without pausing or offering a retry.
+            log.warn("{}: write refused by a constraint, dropped: {}", name, refusedForItsData.getMessage());
         } catch (DataAccessException e) {
             pausedUntil = clock.instant().plus(BACKOFF);
             runQuietly(onDropped);

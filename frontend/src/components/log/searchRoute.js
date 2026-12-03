@@ -20,9 +20,19 @@ export function exercisePath(exerciseId) {
 
 // The exercise a path names, or null for any other path. A number when it is one, so it compares
 // equal to the ids in the exercise lists.
+//
+// ⚠️ A malformed escape (/app/log/exercise/%E0, from a hand-typed or truncated link) names no
+// exercise; it must never throw. This runs during render and inside AppStateContext's reducer,
+// which sits above every error boundary but the boot one, so a throw here took the whole app to
+// the "Something went wrong" screen instead of showing the Log page.
 export function exerciseIdFromPath(pathname) {
   if (typeof pathname !== 'string' || !pathname.startsWith(EXERCISE_PATH_PREFIX)) return null;
-  const raw = decodeURIComponent(pathname.slice(EXERCISE_PATH_PREFIX.length));
+  let raw;
+  try {
+    raw = decodeURIComponent(pathname.slice(EXERCISE_PATH_PREFIX.length));
+  } catch {
+    return null;
+  }
   if (!raw || raw.includes('/')) return null;
   return /^\d+$/.test(raw) ? Number(raw) : raw;
 }
