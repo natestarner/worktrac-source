@@ -89,6 +89,25 @@ describe('HelpTab', () => {
     expect(startTour).toHaveBeenCalledTimes(1);
   });
 
+  // A hand-typed or truncated link (/app/help#%E0) made decodeURIComponent throw in the deep-link
+  // effect, so the handbook went to the tab's error screen instead of opening at the top.
+  it('opens, at the top, for a deep link with a malformed escape', () => {
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(
+        <MemoryRouter initialEntries={['/app/help#%E0']}>
+          <HelpTab />
+        </MemoryRouter>,
+      );
+      expect(screen.getByRole('heading', { level: 1, name: 'Huddle Handbook' })).toBeInTheDocument();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('renders every section at its published anchor', () => {
     const { container } = renderHelp();
     for (const id of SECTION_IDS) {

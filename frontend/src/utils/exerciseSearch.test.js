@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { allSearchableExercises, highlightMatches, matchReason, searchExercises } from './exerciseSearch';
+import shared from '../../../shared/exercise-search/cases.json';
+import { allSearchableExercises, highlightMatches, matchesSearch, matchReason, searchExercises } from './exerciseSearch';
 
 const catalog = [
   { id: 1, name: 'Barbell Back Squat' },
@@ -150,4 +151,19 @@ describe('searching by other names and by muscle', () => {
     expect(searchExercises(library, 'arnold').map((e) => e.id)).toEqual([6]);
     expect(searchExercises(library, 'shoulders').map((e) => e.id)).toEqual([1, 5]);
   });
+});
+
+// The same cases the server's copy of this rule is checked against (ExerciseSearchCasesTest), so the
+// AI connector finds what typing here finds. Change a case only together with both copies.
+describe('the cases shared with the server', () => {
+  for (const c of shared.search) {
+    it(`finds ${JSON.stringify(c.expect)} for ${JSON.stringify(c.term)}`, () => {
+      expect(searchExercises(shared.catalog, c.term).map((ex) => ex.name)).toEqual(c.expect);
+    });
+  }
+  for (const c of shared.filter) {
+    it(`filters ${JSON.stringify(c.name)} by ${JSON.stringify(c.term)}`, () => {
+      expect(matchesSearch(c.name, c.term)).toBe(c.matches);
+    });
+  }
 });

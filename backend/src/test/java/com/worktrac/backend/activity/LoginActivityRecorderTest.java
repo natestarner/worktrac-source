@@ -6,6 +6,7 @@ import com.worktrac.backend.support.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -89,6 +90,23 @@ class LoginActivityRecorderTest {
         clock.advance(BestEffortWriter.BACKOFF.plusSeconds(1));
         recorder.record(7L, "web/x");
         verify(jdbc, times(2)).update(anyString(), any(Object[].class));
+    }
+
+    // A row the database refuses for its data (here the FK to users: a login deleted while one of
+    // its requests was in flight) is that row's problem, not the database's. It used to pause the
+    // writer for five minutes, so nobody's activity was recorded meanwhile.
+    @Test
+    void aConstraintRefusalDropsThatRowOnlyAndPausesNothing() {
+        when(jdbc.update(anyString(), eq(7L), any(), any(), any(), any(), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("FK_login_activity_days_user"));
+
+        assertDoesNotThrow(() -> recorder.record(7L, "web/x"));
+        recorder.record(8L, "ios/1");
+        verify(jdbc).update(anyString(), eq(8L), eq(today), eq("IOS"), any(), any(), any(), any());
+
+        // ...and the refused row is not retried on the login's next request: it would be refused again.
+        recorder.record(7L, "web/x");
+        verify(jdbc, times(1)).update(anyString(), eq(7L), any(), any(), any(), any(), any(), any());
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.worktrac.backend.billing.SubscriptionService;
 import com.worktrac.backend.checkin.CheckInDto;
 import com.worktrac.backend.checkin.CheckInService;
 import com.worktrac.backend.exercise.ExerciseDto;
+import com.worktrac.backend.exercise.ExerciseSearch;
 import com.worktrac.backend.exercise.ExerciseService;
 import com.worktrac.backend.exercise.ExerciseVideoDto;
 import com.worktrac.backend.exercise.PersonExerciseDto;
@@ -255,9 +256,14 @@ public class HuddleMcpTools {
         String search = args.string("search");
         if (search != null) {
             List<Map<String, Object>> results = help.search(search);
-            return Map.of("search", search, "results", results,
-                    "note", results.isEmpty() ? "Nothing in Huddle's help mentions that." :
-                            "Ask for a section by id for its full text.");
+            String note = results.isEmpty() ? "Nothing in Huddle's help mentions that." :
+                    "Ask for a section by id for its full text.";
+            if (AiHelpLibrary.searchWasCut(search)) {
+                // Said, never silent: the words left out may be the ones that mattered.
+                note = "Only the first " + AiHelpLibrary.MAX_SEARCH_WORDS + " words (" + AiHelpLibrary.MAX_SEARCH_CHARS
+                        + " characters) were searched; search again with fewer words. " + note;
+            }
+            return Map.of("search", cap(search, AiHelpLibrary.MAX_SEARCH_CHARS), "results", results, "note", note);
         }
         return Map.of("sections", help.sections().stream().map(s -> Map.of(
                 "id", s.id(), "title", s.title(), "source", s.source(), "summary", s.summary())).toList());
@@ -434,9 +440,9 @@ public class HuddleMcpTools {
 
     private static boolean matchesHistory(HistorySessionDto session, String exerciseName, String notesContain) {
         if (exerciseName != null) {
-            String wanted = exerciseName.toLowerCase(Locale.ROOT);
+            // The app's History filter: every word, in any order ("barbell squat").
             boolean any = session.entries().stream()
-                    .anyMatch(e -> e.exerciseName() != null && e.exerciseName().toLowerCase(Locale.ROOT).contains(wanted));
+                    .anyMatch(e -> e.exerciseName() != null && ExerciseSearch.matches(e.exerciseName(), exerciseName));
             if (!any) return false;
         }
         if (notesContain != null) {
@@ -523,11 +529,16 @@ public class HuddleMcpTools {
         String exerciseName = args.string("exercise_name");
         LocalDate since = args.date("since");
         ZoneId zone = caller.zone();
+        // The PRs board's measures are held in POUNDS (PrMeasureDto). Every weight goes back in the
+        // household's unit and every measure says its unit: unlabelled pound values reached kg
+        // households, and the AI read them as kilograms.
+        String unit = AiStatsQuery.weightUnit(
+                accountRepository.findById(caller.accountId()).map(a -> a.getDefaultUnit()).orElse("lb"));
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Person person : people) {
             for (PrRowDto pr : statsService.getPrList(caller.access(), person.getId())) {
                 if (exerciseName != null && (pr.exerciseName() == null
-                        || !pr.exerciseName().toLowerCase(Locale.ROOT).contains(exerciseName.toLowerCase(Locale.ROOT)))) {
+                        || !ExerciseSearch.matches(pr.exerciseName(), exerciseName))) {
                     continue;
                 }
                 Map<String, Object> row = new LinkedHashMap<>();
@@ -551,21 +562,37 @@ public class HuddleMcpTools {
                     row.put("best_set", best);
                 }
                 if (pr.measures() != null) {
-                    recent |= putMeasure(row, "heaviest_weight_lb", pr.measures().heaviest(), zone, since);
-                    recent |= putMeasure(row, "best_session_volume", pr.measures().sessionVolume(), zone, since);
-                    recent |= putMeasure(row, "most_reps", pr.measures().totalReps(), zone, since);
+                    recent |= putMeasure(row, "heaviest_weight", pr.measures().heaviest(), unit, unit, zone, since);
+                    // Session volume is pounds for a loaded exercise, else a rep or second count.
+                    String volumeUnit = switch (pr.volumeKind() == null ? "load" : pr.volumeKind()) {
+                        case "reps" -> "reps";
+                        case "seconds" -> "seconds";
+                        default -> unit;
+                    };
+                    recent |= putMeasure(row, "best_session_volume", pr.measures().sessionVolume(), volumeUnit,
+                            unit, zone, since);
+                    recent |= putMeasure(row, "most_reps", pr.measures().totalReps(), "reps", unit, zone, since);
                 }
                 if (recent) rows.add(row);
             }
         }
-        return Map.of("records", rows);
+        return Map.of("unit", unit, "records", rows);
     }
 
+    /**
+     * One record measure, with its unit. {@code measureUnit} is "lb"/"kg" for a weight -- the
+     * value is held in pounds and converted to the household's unit -- or "reps"/"seconds" for a
+     * count, which is passed through.
+     */
     private static boolean putMeasure(Map<String, Object> row, String name, com.worktrac.backend.stats.PrMeasureDto measure,
-                                      ZoneId zone, LocalDate since) {
+                                      String measureUnit, String householdUnit, ZoneId zone, LocalDate since) {
         if (measure == null || measure.value() == null) return false;
         LocalDate date = measure.sessionStartedAt() == null ? null : LocalDate.ofInstant(measure.sessionStartedAt(), zone);
-        row.put(name, Map.of("value", measure.value(), "date", date == null ? "" : date.toString()));
+        boolean weight = "lb".equals(measureUnit) || "kg".equals(measureUnit);
+        row.put(name, Map.of(
+                "value", weight ? AiStatsQuery.inUnit(measure.value(), householdUnit) : measure.value(),
+                "unit", measureUnit,
+                "date", date == null ? "" : date.toString()));
         return since != null && date != null && !date.isBefore(since);
     }
 
@@ -584,11 +611,21 @@ public class HuddleMcpTools {
                     .map(PersonExerciseDto::id).collect(Collectors.toSet());
         }
         final Set<Long> allowed = onlyIds;
-        List<Map<String, Object>> results = exerciseService.list(caller.access()).stream()
+        List<ExerciseDto> candidates = exerciseService.list(caller.access()).stream()
                 .filter(e -> allowed == null || allowed.contains(e.id()))
-                .filter(e -> text == null || nameMatches(e, text))
                 .filter(e -> muscle == null || musclesOf(e).stream().anyMatch(m -> m.contains(muscle.toLowerCase(Locale.ROOT))))
                 .filter(e -> tracking == null || tracking.equals(trackingOf(e)))
+                .toList();
+        if (text != null) {
+            // The app's search (ExerciseSearch): ranked best first, so the limit keeps the best.
+            candidates = ExerciseSearch.search(candidates, text, ExerciseDto::name, ExerciseDto::aliases, ExerciseDto::isGlobal);
+        } else if (allowed == null) {
+            // Browsing everything, like the app's search screen before anything is typed: the
+            // household's own exercise hides a library one of the same name. Never in a person's
+            // favourites or tags, which list what THEY chose, as the app's picker does.
+            candidates = ExerciseSearch.searchable(candidates, ExerciseDto::name, ExerciseDto::isGlobal);
+        }
+        List<Map<String, Object>> results = candidates.stream()
                 .limit(limit)
                 .map(this::exerciseInfo)
                 .toList();
@@ -683,18 +720,14 @@ public class HuddleMcpTools {
                         || (e.aliases() != null && e.aliases().stream().anyMatch(a -> a.equalsIgnoreCase(wanted))))
                 .map(ExerciseDto::id).toList();
         if (!exact.isEmpty()) return exact;
-        List<Long> partial = exercises.values().stream().filter(e -> nameMatches(e, wanted)).map(ExerciseDto::id).toList();
+        // Otherwise the app's ranking, best first (exercise detail reads the first). Hiding none: a
+        // library exercise's sets count even beside the household's own of the same name.
+        List<Long> partial = ExerciseSearch.ranked(List.copyOf(exercises.values()), name, ExerciseDto::name,
+                ExerciseDto::aliases).stream().map(ExerciseDto::id).toList();
         if (partial.isEmpty()) {
             throw new AiToolGuard.ToolInputException("No exercise called '" + name + "'. Use search_exercises to find it.");
         }
         return partial;
-    }
-
-    private static boolean nameMatches(ExerciseDto exercise, String text) {
-        String wanted = text.toLowerCase(Locale.ROOT);
-        if (exercise.name().toLowerCase(Locale.ROOT).contains(wanted)) return true;
-        return exercise.aliases() != null
-                && exercise.aliases().stream().anyMatch(a -> a.toLowerCase(Locale.ROOT).contains(wanted));
     }
 
     private static List<String> musclesOf(ExerciseDto exercise) {

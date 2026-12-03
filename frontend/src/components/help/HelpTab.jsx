@@ -87,8 +87,17 @@ export default function HelpTab() {
   // .help-section, so the heading clears the sticky chrome exactly as a native jump does -- don't
   // reach for scrollTo(), which would have to re-derive that offset and could then disagree with
   // the CSS.
+  //
+  // ⚠️ A malformed escape (/app/help#%E0, a hand-typed or truncated link) names no section and must
+  // not throw: it took the handbook to the error screen. It opens at the top instead, like any
+  // link to a section that doesn't exist (searchRoute.js#exerciseIdFromPath, the same shape).
   useEffect(() => {
-    const id = hash ? decodeURIComponent(hash.slice(1)) : '';
+    let id = '';
+    try {
+      id = hash ? decodeURIComponent(hash.slice(1)) : '';
+    } catch {
+      return;
+    }
     if (!id) return;
     const target = document.getElementById(id);
     if (target) target.scrollIntoView();

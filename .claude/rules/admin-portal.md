@@ -71,6 +71,11 @@ The Accounts/People/Logins/Overview usage columns and the Pages and Errors tabs.
   "for simplicity" and don't add a second off-thread writer. What it drops is named: a full queue,
   a failed write, a shutdown. A recorder that remembers "already written" passes `onDropped`
   (`LoginActivityRecorder` releases the day's claim so the next request retries).
+  **A constraint refusal (`DataIntegrityViolationException`, other than a duplicate key) drops
+  that one row, pauses nothing and calls no `onDropped`**: it says nothing about the database's
+  health, and the same row would be refused again. One login deleted mid-request (the FK to
+  `users`) used to stop every login's activity for five minutes.
+  `LoginActivityRecorderTest#aConstraintRefusalDropsThatRowOnlyAndPausesNothing`.
 - **Errors are capped at `ServerErrorRecorder.PER_MINUTE` (60) per replica**, so an outage keeps a
   sample, not thousands of rows. Only 5xx: a 4xx is the caller's mistake. A database that is fully
   down cannot be recorded (recording is a write); the Azure alerts cover that. No stack trace and

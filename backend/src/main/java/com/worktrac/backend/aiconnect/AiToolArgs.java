@@ -4,9 +4,11 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Reads one tool call's arguments. Every problem is a {@link AiToolGuard.ToolInputException} worded
@@ -51,10 +53,15 @@ final class AiToolArgs {
         return value;
     }
 
+    /**
+     * A list of ids, each once, in the order given. An id repeated by the caller ({@code people:
+     * [5, 5]}) is read once: kept twice, every per-person total summed that person's sets twice,
+     * and the AI then quoted the doubled numbers as fact.
+     */
     List<Long> ids(String name, int max) {
         Object value = args.get(name);
-        List<Long> result = new ArrayList<>();
-        if (value == null) return result;
+        Set<Long> result = new LinkedHashSet<>();
+        if (value == null) return List.of();
         if (!(value instanceof List<?> list)) {
             throw new AiToolGuard.ToolInputException("'" + name + "' must be a list of ids.");
         }
@@ -72,7 +79,7 @@ final class AiToolArgs {
         if (result.size() > max) {
             throw new AiToolGuard.ToolInputException("'" + name + "' takes at most " + max + " items per call.");
         }
-        return result;
+        return List.copyOf(result);
     }
 
     List<String> strings(String name, int max) {

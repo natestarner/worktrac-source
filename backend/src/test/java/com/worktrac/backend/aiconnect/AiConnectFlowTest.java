@@ -294,6 +294,47 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(plain.has("exercises_without_muscles")).isFalse();
     }
 
+    // A search is a few words. An unbounded one matched every word against all the help text, so a
+    // call carrying a huge string of distinct words held a request thread; it is read up to a cap.
+    @Test
+    void anOversizedHelpSearchIsReadOnlyUpToItsCap() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        StringBuilder huge = new StringBuilder("estimated 1RM");
+        for (int i = 0; i < 20_000; i++) huge.append(" w").append(i);
+
+        JsonNode answer = callTool(tokens.access, "get_help", Map.of("search", huge.toString()));
+        assertThat(answer.at("/result/isError").asBoolean()).isFalse();
+        JsonNode content = answer.at("/result/structuredContent");
+        // The words inside the cap still find their sections...
+        assertThat(content.get("results").size()).isGreaterThan(0);
+        // ...the search is not echoed back whole, and the answer says it was cut.
+        assertThat(content.get("search").asText().length()).isLessThanOrEqualTo(AiHelpLibrary.MAX_SEARCH_CHARS + 1);
+        assertThat(content.get("note").asText()).startsWith("Only the first");
+    }
+
+    // The cap must not cut a person's question passed along whole, filler words and all: the
+    // subject is often at the END. A 20-word cap dropped exactly this one's last words.
+    @Test
+    void aLongNaturalQuestionIsSearchedToItsLastWord() throws Exception {
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+        String question = "My son logged his sets in the basement yesterday with no signal at all and now when "
+                + "he opens the app on his phone his numbers look different from what his coach told him, so how "
+                + "exactly does Huddle work out the Epley estimate";
+
+        JsonNode content = callTool(tokens.access, "get_help", Map.of("search", question))
+                .at("/result/structuredContent");
+        List<String> ids = new java.util.ArrayList<>();
+        content.get("results").forEach(r -> ids.add(r.get("id").asText()));
+        assertThat(ids).contains("prs");
+        // ...and its lines are the ones about the subject, not the first that mention a filler word.
+        List<String> lines = new java.util.ArrayList<>();
+        content.get("results").forEach(r -> {
+            if ("prs".equals(r.get("id").asText())) r.get("matching_lines").forEach(l -> lines.add(l.asText()));
+        });
+        assertThat(lines).anyMatch(line -> line.toLowerCase(java.util.Locale.ROOT).contains("epley"));
+        assertThat(content.get("note").asText()).doesNotStartWith("Only the first");
+    }
+
     @Test
     void getHelpAnswersFromTheHandbookAndSafetyPagesWithoutReadingTraining() throws Exception {
         Tokens tokens = connect(ownerToken, List.of(natePersonId));
@@ -385,7 +426,11 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         JsonNode record = records.get(0);
         assertThat(record.get("person").asText()).isEqualTo("Nate");
         assertThat(record.get("exercise").asText()).isEqualTo("Zorp Curl");
-        assertThat(record.at("/heaviest_weight_lb/value").decimalValue()).isEqualByComparingTo("45");
+        assertThat(record.at("/heaviest_weight/value").decimalValue()).isEqualByComparingTo("45");
+        assertThat(record.at("/heaviest_weight/unit").asText()).isEqualTo("lb");
+        assertThat(record.at("/best_session_volume/unit").asText()).isEqualTo("lb");
+        assertThat(record.at("/most_reps/unit").asText()).isEqualTo("reps");
+        assertThat(all.at("/result/structuredContent/unit").asText()).isEqualTo("lb");
         String setOn = record.at("/best_set/date").asText();
         assertThat(setOn).isNotBlank();
 
@@ -400,6 +445,50 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
 
         JsonNode refused = callTool(tokens.access, "get_personal_records", Map.of("people", List.of(samPersonId)));
         assertThat(refused.at("/result/isError").asBoolean()).isTrue();
+    }
+
+    // The PRs board holds its measures in pounds. A kg household was sent those pound values with no
+    // unit, and the AI read them as kilograms. Every weight now comes back in the household's unit.
+    @Test
+    void personalRecordsAnswerInAKgHouseholdsUnit() throws Exception {
+        long exerciseId = createExercise("Zorp Row");
+        logSet(natePersonId, exerciseId, 45, 8);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/account/default-unit")
+                        .header("Authorization", bearer(ownerToken)).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("defaultUnit", "kg"))))
+                .andExpect(status().isOk());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode answer = callTool(tokens.access, "get_personal_records", Map.of()).at("/result/structuredContent");
+        assertThat(answer.get("unit").asText()).isEqualTo("kg");
+        JsonNode record = answer.at("/records/0");
+        // 45 lb = 20.4 kg; a session of 45 lb x 8 = 360 lb = 163.3 kg.
+        assertThat(record.at("/heaviest_weight/value").decimalValue()).isEqualByComparingTo("20.4");
+        assertThat(record.at("/heaviest_weight/unit").asText()).isEqualTo("kg");
+        assertThat(record.at("/best_session_volume/value").decimalValue()).isEqualByComparingTo("163.3");
+        assertThat(record.at("/best_session_volume/unit").asText()).isEqualTo("kg");
+        // A count is not a weight: passed through, labelled.
+        assertThat(record.at("/most_reps/value").asInt()).isEqualTo(8);
+        assertThat(record.at("/most_reps/unit").asText()).isEqualTo("reps");
+    }
+
+    // An id the AI repeats is read once. Kept twice, every total summed that person's sets twice.
+    @Test
+    void aPersonNamedTwiceIsCountedOnce() throws Exception {
+        long exerciseId = createExercise("Zorp Dip");
+        logSet(natePersonId, exerciseId, 0, 10);
+        logSet(natePersonId, exerciseId, 0, 9);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId, leoPersonId));
+
+        JsonNode stats = callTool(tokens.access, "query_training_stats", Map.of(
+                "people", List.of(natePersonId, natePersonId), "exercise_names", List.of("Zorp Dip"),
+                "measures", List.of("sets")));
+        assertThat(stats.at("/result/isError").asBoolean()).isFalse();
+        assertThat(stats.at("/result/structuredContent/rows/0/sets").asInt()).isEqualTo(2);
+
+        JsonNode records = callTool(tokens.access, "get_personal_records",
+                Map.of("people", List.of(natePersonId, natePersonId))).at("/result/structuredContent/records");
+        assertThat(records).hasSize(1);
     }
 
     @Test
@@ -466,6 +555,70 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
                 .at("/result/isError").asBoolean()).isTrue();
         assertThat(callTool(tokens.access, "search_exercises", Map.of("person", samPersonId, "favourites_only", true))
                 .at("/result/isError").asBoolean()).isTrue();
+    }
+
+    @Test
+    void exerciseNamesAreFoundTheWayTheAppsSearchFindsThem() throws Exception {
+        // The words a person says, not the name's exact order: the app's search finds this, and the
+        // AI's used to look for the whole phrase and find nothing (ExerciseSearch).
+        long backSquat = createExercise("Zorp Barbell Back Squat");
+        long squat = createExercise("Zorp Squat");
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode found = callTool(tokens.access, "search_exercises", Map.of("text", "zorp barbell squat"))
+                .at("/result/structuredContent/exercises");
+        assertThat(found).hasSize(1);
+        assertThat(found.get(0).get("id").asLong()).isEqualTo(backSquat);
+
+        // Ranked like the app (starts with it first), so a limit keeps the best match.
+        JsonNode best = callTool(tokens.access, "search_exercises", Map.of("text", "zorp squat", "limit", 1))
+                .at("/result/structuredContent/exercises");
+        assertThat(best.get(0).get("id").asLong()).isEqualTo(squat);
+
+        assertThat(callTool(tokens.access, "get_exercise_detail",
+                Map.of("person", natePersonId, "exercise_name", "squat barbell zorp"))
+                .at("/result/structuredContent/exercise/id").asLong()).isEqualTo(backSquat);
+    }
+
+    @Test
+    void aFavouredLibraryExerciseStaysInFavouritesBesideTheHouseholdsOwnTwin() throws Exception {
+        // The household's own timed "Romanian Deadlift" beside the library's. A search shows theirs
+        // (the app's search hides the twin), but a person's favourites list what THEY chose.
+        long library = 0;
+        for (JsonNode e : json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk()))) {
+            if (e.get("isGlobal").asBoolean() && "Romanian Deadlift".equals(e.get("name").asText())) {
+                library = e.get("id").asLong();
+            }
+        }
+        assertThat(library).isNotZero();
+        long own = json(postJson(ownerToken, "/api/exercises",
+                Map.of("name", "Romanian Deadlift", "trackingType", "duration")).andExpect(status().isOk()))
+                .get("id").asLong();
+        assertThat(own).isNotEqualTo(library);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/people/" + natePersonId + "/exercises/" + library + "/favorite")
+                        .header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk());
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        List<Long> favourites = new java.util.ArrayList<>();
+        callTool(tokens.access, "search_exercises", Map.of("person", natePersonId, "favourites_only", true))
+                .at("/result/structuredContent/exercises").forEach(e -> favourites.add(e.get("id").asLong()));
+        assertThat(favourites).containsExactly(library);
+
+        List<Long> searched = new java.util.ArrayList<>();
+        callTool(tokens.access, "search_exercises", Map.of("text", "romanian deadlift"))
+                .at("/result/structuredContent/exercises").forEach(e -> searched.add(e.get("id").asLong()));
+        assertThat(searched).contains(own).doesNotContain(library);
+
+        // Looking data up by name hides nothing: the library row's sets count beside the twin.
+        logSet(natePersonId, library, 135, 5);
+        JsonNode stats = callTool(tokens.access, "query_training_stats",
+                Map.of("exercise_names", List.of("romanian"), "measures", List.of("sets")))
+                .at("/result/structuredContent/rows");
+        assertThat(stats).hasSize(1);
+        assertThat(stats.get(0).get("sets").asInt()).isEqualTo(1);
     }
 
     @Test

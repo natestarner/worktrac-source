@@ -8,6 +8,10 @@ import { exerciseMuscles, muscleName } from './muscles';
 // the muscles it mainly works ("chest"). Those rank BELOW every name match, so typing "bench" still
 // lists the exercises called that first, and "chest" lists "Cable Chest Fly" before every other
 // chest exercise. A catalog cached before either field existed simply has nothing to match there.
+//
+// ⚠️ The server has a copy of the name and other-name rules (backend ExerciseSearch.java), so an AI
+// app asking Huddle finds what typing here finds. Change both together:
+// shared/exercise-search/cases.json is checked by this file's tests and by ExerciseSearchCasesTest.
 
 function tokensOf(term) {
   return term.trim().toLowerCase().split(/\s+/).filter(Boolean);

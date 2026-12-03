@@ -21,6 +21,13 @@ describe('the exercise route', () => {
     expect(exerciseIdFromPath('/app/history')).toBeNull();
   });
 
+  it('names no exercise, and does not throw, on a malformed escape', () => {
+    expect(() => exerciseIdFromPath('/app/log/exercise/%E0')).not.toThrow();
+    expect(exerciseIdFromPath('/app/log/exercise/%E0')).toBeNull();
+    expect(exerciseIdFromPath('/app/log/exercise/%')).toBeNull();
+    expect(isLogScreenPath('/app/log/exercise/%E0')).toBe(false);
+  });
+
   it('counts the Log page and an exercise as Log screens to come back to, never the search', () => {
     expect(isLogScreenPath('/app/log')).toBe(true);
     expect(isLogScreenPath('/app/log/exercise/42')).toBe(true);
