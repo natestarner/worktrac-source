@@ -131,9 +131,7 @@ public class HuddleMcpTools {
                                 + "exercise, muscle_group, person; and choose measures. Examples: heaviest bench per "
                                 + "year (exercise_names=[bench press], group_by=[year], measures=[heaviest_weight]); "
                                 + "sets per muscle group per week; workouts per person this month. Weights are in "
-                                + "the household's unit. Max 500 rows; narrow the question if truncated is true. "
-                                + "Also returns which exercises the names matched, a note when no sets match, and "
-                                + "the exercises with no muscles set that a muscle grouping or filter met.",
+                                + "the household's unit. Max 500 rows; narrow the question if truncated is true.",
                         schema(Map.of(
                                 "people", idList("Person ids from get_household. Default: everyone shared."),
                                 "exercise_ids", idList("Exercise ids from search_exercises."),
