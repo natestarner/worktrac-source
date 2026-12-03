@@ -498,7 +498,8 @@ export default function HelpTab() {
         <h3 className="help-h3">Putting them in order</h3>
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
-          in the Log picker&rsquo;s shortcut alike. Tap <T>Reorder routines</T>, drag the handles,
+          in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, or one
+          someone copies to you, starts at the top. Tap <T>Reorder routines</T>, drag the handles,
           then tap <T>Done</T>. <ChipWait />
         </p>
         <p>

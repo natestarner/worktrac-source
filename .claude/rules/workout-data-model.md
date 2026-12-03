@@ -309,9 +309,11 @@ and the Log picker's quick-start block, and their current program at the bottom.
   against a column stuck at 0. The only case that discriminates is **creating after a reorder** —
   that is what `RoutineControllerTest`'s ordering tests do, and the first drafts of them were
   vacuous without it.
-- **Every insert path assigns a position.** `create` appends at `max + 1`; `copy` appends at the
-  **target** person's `max + 1`, not the source's — easy to miss, because `copy` builds the
-  `Routine` directly rather than going through `create`.
+- **Every insert path assigns a position, and a new routine goes on TOP** (Nate, 2026-12-03; it
+  appended until then). `create` takes `min - 1`; `copy` takes the **target** person's `min - 1`,
+  not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
+  through `create`. Positions therefore run negative as routines are added; that is fine, nothing
+  reads them but `ORDER BY`, and reorder renumbers from 0.
 - **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
   /api/people/{personId}/routines/order` requires the id set to match that person's routines
   exactly; a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no

@@ -15,9 +15,9 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // order is total even if two rows ever share a position.
     List<Routine> findByPerson_IdOrderBySortOrderAscIdAsc(Long personId);
 
-    // The tail of a person's list, for appending on create/copy. One row rather than loading
-    // every routine just to read the last one's position.
-    Optional<Routine> findFirstByPerson_IdOrderBySortOrderDesc(Long personId);
+    // The head of a person's list, for placing a new routine at the top on create/copy. One row
+    // rather than loading every routine just to read the first one's position.
+    Optional<Routine> findFirstByPerson_IdOrderBySortOrderAsc(Long personId);
 
     Optional<Routine> findByIdAndPerson_Id(Long id, Long personId);
 }

@@ -42,7 +42,7 @@ public class Routine {
 
     // Where this routine sits in its person's own list -- a preference they set by dragging on
     // the Routines tab, not a derived value. Zero-based, dense within a person, and assigned by
-    // RoutineService (append at the end on create/copy, by list position on reorder). Backfilled
+    // RoutineService (placed at the top on create/copy, by list position on reorder). Backfilled
     // from created_at in V62 so existing households saw no change when ordering shipped.
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;

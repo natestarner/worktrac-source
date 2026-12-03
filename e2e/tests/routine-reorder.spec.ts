@@ -1,6 +1,7 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { goHardOffline, goOnline } from './support/offline';
+import { addExerciseToRoutine } from './support/exercises';
 
 // Routines are listed in the person's own order (routines.sort_order, V61/V62) rather than
 // created_at ASC, which used to put the routine someone built first at the top of both this tab
@@ -20,7 +21,9 @@ async function seedRoutines(page: Page, request: APIRequestContext, names: strin
   const personId = people[0].id;
   const catalog = await (await request.get(`${apiUrl}/api/exercises`, { headers })).json();
 
-  for (const name of names) {
+  // A new routine goes on TOP of the list, so seed in reverse: the list then reads in `names`
+  // order, which is what every spec below starts from.
+  for (const name of [...names].reverse()) {
     await request.post(`${apiUrl}/api/people/${personId}/routines`, {
       headers,
       // RoutineRequest carries a prescribed target per exercise (V77), so a bare id list is no
@@ -133,6 +136,28 @@ test.describe('Routine reordering', () => {
     await expect(page.getByRole('button', { name: /Delta/ })).toBeVisible();
 
     await page.getByRole('button', { name: 'Collapse routines' }).click();
+    await expect(page.getByRole('button', { name: /Delta/ })).toHaveCount(0);
+  });
+
+  // A routine just built is the one about to be used, so it goes on TOP -- of the Routines tab and
+  // of the Log picker's quick-start block, which shows only the first four. It used to append,
+  // which put a fifth routine out of sight on the Log tab until reordered.
+  test('a newly created routine goes to the top of the list', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Tove');
+    await seedRoutines(page, request, ['Alpha', 'Bravo', 'Charlie', 'Delta']);
+
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zulu');
+    await addExerciseToRoutine(page, 'Barbell Bench Press');
+    await page.getByRole('button', { name: 'Save routine' }).click();
+
+    const expected = ['Zulu', 'Alpha', 'Bravo', 'Charlie', 'Delta'];
+    await expect.poll(() => visibleRoutineOrder(page, expected)).toEqual(expected);
+
+    // The Log picker reads the same order: the new one is on screen, the fifth is not.
+    await page.getByRole('link', { name: 'Log' }).click();
+    await expect(page.getByRole('button', { name: /Zulu/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Delta/ })).toHaveCount(0);
   });
 

@@ -289,15 +289,16 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         return names;
     }
 
-    // A new routine appends. Listing used to be created_at ASC, which produced the same answer by
-    // accident -- this pins it against the sort_order the reorder endpoint writes.
+    // A new routine goes on top: the one just built is the one about to be used. Note this case
+    // alone cannot tell a real sort_order from the id tiebreak running the other way -- the
+    // reorder test below creates after a reorder, which can.
     @Test
-    void newRoutinesAppendToTheEndOfThePersonsList() throws Exception {
+    void newRoutinesGoToTheTopOfThePersonsList() throws Exception {
         createRoutine("First");
         createRoutine("Second");
         createRoutine("Third");
 
-        assertEquals(List.of("First", "Second", "Third"), routineNames(personId));
+        assertEquals(List.of("Third", "Second", "First"), routineNames(personId));
     }
 
     @Test
@@ -324,12 +325,11 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         assertEquals(3, List.of(first, second, third).size());
 
         // Creating AFTER a reorder is the only case that can tell a real sort_order from the id
-        // tiebreak in the ORDER BY. While the list is still in creation order, every assertion
-        // above would pass just as happily against a column stuck at 0 -- ids ascend in the same
-        // direction. Here they diverge: appended, "Fourth" is last; at 0 it would tie with
-        // "Third" and the id tiebreak would sort it SECOND.
+        // tiebreak in the ORDER BY. The reorder renumbered from 0, so here they diverge: on top,
+        // "Fourth" is first at -1; at 0 it would tie with "Third" and the id tiebreak would sort
+        // it SECOND; at max + 1 (the old append) it would be last.
         createRoutine("Fourth");
-        assertEquals(List.of("Third", "First", "Second", "Fourth"), routineNames(personId));
+        assertEquals(List.of("Fourth", "Third", "First", "Second"), routineNames(personId));
     }
 
     // The list has to name every routine exactly once. A partial or duplicated list has no correct
@@ -355,7 +355,7 @@ class RoutineControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         // Refused means unchanged, not partially applied.
-        assertEquals(List.of("First", "Second"), routineNames(personId));
+        assertEquals(List.of("Second", "First"), routineNames(personId));
     }
 
     // Per-person separation, the household's core invariant: one person's routine id must not be
@@ -385,24 +385,24 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         assertEquals(List.of("Theirs"), routineNames(person2));
     }
 
-    // A copy arrives at the end of the list it is arriving IN, not at the source's position. Easy
+    // A copy arrives at the top of the list it is arriving IN, not at the source's position. Easy
     // to miss, because copy() builds the Routine directly rather than going through create().
     @Test
-    void copiedRoutineLandsAtTheEndOfTheTargetsOwnList() throws Exception {
+    void copiedRoutineLandsAtTheTopOfTheTargetsOwnList() throws Exception {
         long person2 = addPerson("Sam");
         long ownA = createRoutineFor(person2, "Sams A");
         long ownB = createRoutineFor(person2, "Sams B");
 
-        // Put the target's list into an order the ids alone would not produce, so that a copy
-        // which forgot to assign sort_order (landing at 0) sorts differently from one that
-        // appended -- without this the id tiebreak makes both look identical.
-        String reorderBody = objectMapper.writeValueAsString(Map.of("routineIds", List.of(ownB, ownA)));
+        // Reorder so the target's positions are renumbered from 0, which a copy that forgot to
+        // assign sort_order (landing at 0, tied with the head, then sorted after it by id) cannot
+        // fake. The order chosen (A, B) is the reverse of how they were created.
+        String reorderBody = objectMapper.writeValueAsString(Map.of("routineIds", List.of(ownA, ownB)));
         mockMvc.perform(put("/api/people/" + person2 + "/routines/order")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(reorderBody))
                 .andExpect(status().isOk());
-        assertEquals(List.of("Sams B", "Sams A"), routineNames(person2));
+        assertEquals(List.of("Sams A", "Sams B"), routineNames(person2));
 
         long source = createRoutine("Shared");
         String copyBody = objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(person2)));
@@ -412,9 +412,9 @@ class RoutineControllerTest extends AbstractIntegrationTest {
                         .content(copyBody))
                 .andExpect(status().isOk());
 
-        // Appended. At sort_order 0 it would tie with "Sams B" and the id tiebreak would place it
-        // SECOND, not last.
-        assertEquals(List.of("Sams B", "Sams A", "Shared"), routineNames(person2));
+        // On top. At sort_order 0 it would tie with "Sams A" and the id tiebreak would place it
+        // SECOND; at the source's position or an append it would be last.
+        assertEquals(List.of("Shared", "Sams A", "Sams B"), routineNames(person2));
     }
 
     private long createRoutineFor(long forPersonId, String name) throws Exception {
