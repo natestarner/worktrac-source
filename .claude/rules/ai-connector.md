@@ -41,6 +41,11 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
 - **Every tool is read-only and closed-world, and its annotations say so** (`readOnlyHint` true,
   `destructiveHint` false, `openWorldHint` false). Both directories check they match behaviour.
 - **Tool names and inputs are a public contract** once listed: add, never rename or remove.
+- **A tool's description says what it returns, never what the model should do.** No "start here",
+  no "use X instead", no other tool's name: Anthropic's directory review reads those as prompt
+  injection. Steering ("call get_household first", "check get_help") belongs in the server's
+  `instructions` in `application.yml`, which exist for it. Input descriptions may name the tool an
+  id comes from. `HuddleMcpToolDescriptionsTest` guards both this and the annotations above.
 - **Tools read through the app's services with the caller's `AccountAccess`**, never a repository
   directly with a bare person id, so every existing guard (visibility, coach-only check-ins, the
   Free window) applies. Free text goes back in labelled, capped fields.

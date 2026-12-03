@@ -10,6 +10,8 @@
     { "route": "/support", "rewrite": "/support.html" },
     { "route": "/family-safety.html", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/family-safety", "rewrite": "/family-safety.html" },
+    { "route": "/ai.html", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/ai", "rewrite": "/ai.html" },
     { "route": "/404.html", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/styles.css", "headers": { "Cache-Control": "public, max-age=3600" } },
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=604800" } }

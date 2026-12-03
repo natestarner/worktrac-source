@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 // of it is visible, which is exactly why it needs asserting: structured data that has drifted from
 // the page, or a not-found URL answering 200, looks perfect in a browser.
 
-const INDEXABLE = ['/', '/for-trainers.html', '/pricing.html', '/support.html', '/terms.html', '/privacy.html', '/family-safety.html'];
+const INDEXABLE = ['/', '/for-trainers.html', '/pricing.html', '/support.html', '/terms.html', '/privacy.html', '/family-safety.html', '/ai.html'];
 
 const normalize = (s: string) => s.replace(/\s+/g, ' ').trim();
 
