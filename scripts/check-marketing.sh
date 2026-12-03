@@ -22,6 +22,8 @@
 #                                       every bad URL a duplicate homepage.
 #  14. Every placeholder fills       -- a placeholder the fill script doesn't know
 #                                       would fail the deploy; fail here first.
+#  16. OpenAI's domain challenge     -- the token file is the token alone, and the
+#                                       /.well-known route still serves it.
 #
 # Usage: bash scripts/check-marketing.sh
 set -euo pipefail
@@ -296,6 +298,23 @@ else
   printf '%s\n' "$fill_out" | sed 's/^/        /'
 fi
 rm -rf "$fill_tmp"
+
+# --- 16. OpenAI's domain challenge is served, exactly ------------------------
+# OpenAI verifies the ChatGPT plugin's domain by fetching
+# https://huddle.fitness/.well-known/openai-apps-challenge and comparing the body to its token
+# EXACTLY ("only the exact token -- not JSON"). The file lives at the site root as a .txt and the SWA
+# route rewrites to it, because CI's upload-artifact drops dot-folders like .well-known/. Removing
+# either the file or the route un-verifies the listing the next time OpenAI re-checks.
+challenge="$DIR/openai-apps-challenge.txt"
+if [ ! -f "$challenge" ]; then
+  fail "openai-apps-challenge.txt is missing (OpenAI's domain verification for the ChatGPT plugin)"
+elif ! LC_ALL=C grep -qE '^[A-Za-z0-9_-]+$' "$challenge" || [ "$(wc -l < "$challenge")" -ne 0 ]; then
+  fail "openai-apps-challenge.txt must be the token alone: no spaces, no newline"
+elif ! grep -q '"route": "/.well-known/openai-apps-challenge", "rewrite": "/openai-apps-challenge.txt"' "$DIR/staticwebapp.config.json"; then
+  fail "staticwebapp.config.json no longer routes /.well-known/openai-apps-challenge to the token file"
+else
+  pass "OpenAI's domain challenge is served at /.well-known/openai-apps-challenge"
+fi
 
 echo
 if [ "$fails" -gt 0 ]; then

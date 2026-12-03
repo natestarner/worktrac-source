@@ -89,6 +89,16 @@ sign in, which is why it is not the app's `/app/help`. Don't move or rename it w
 Stripe (Settings → Business → Public details) and `docs/app-store-submission.md`. Its answers
 restate Terms §5–6 (cancellation, the 30-day refund); change them together.
 
+## `/.well-known/openai-apps-challenge` verifies the ChatGPT plugin's domain
+
+OpenAI's plugin dashboard (Starner Consulting Co. org, plugin "Huddle") verified `huddle.fitness`
+by fetching `https://huddle.fitness/.well-known/openai-apps-challenge` and comparing the body to its
+token exactly. The token is `openai-apps-challenge.txt` at the site root, and a
+`staticwebapp.config.json` route rewrites the well-known path to it. **Don't move it into a real
+`.well-known/` folder**: CI's `upload-artifact` drops hidden folders, so it would never deploy.
+Don't delete either half, or add a newline to the file; check 16 fails all three. The local preview
+server ignores SWA routes, so only the deployed site proves the route (`curl` it after a deploy).
+
 ## `family-safety.html` is the plain-language privacy policy for parents
 
 The App Store description points at `/family-safety` (the extensionless rewrite; check-marketing
