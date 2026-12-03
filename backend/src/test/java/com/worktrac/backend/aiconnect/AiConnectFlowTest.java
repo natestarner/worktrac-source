@@ -611,6 +611,14 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         callTool(tokens.access, "search_exercises", Map.of("text", "romanian deadlift"))
                 .at("/result/structuredContent/exercises").forEach(e -> searched.add(e.get("id").asLong()));
         assertThat(searched).contains(own).doesNotContain(library);
+
+        // Looking data up by name hides nothing: the library row's sets count beside the twin.
+        logSet(natePersonId, library, 135, 5);
+        JsonNode stats = callTool(tokens.access, "query_training_stats",
+                Map.of("exercise_names", List.of("romanian"), "measures", List.of("sets")))
+                .at("/result/structuredContent/rows");
+        assertThat(stats).hasSize(1);
+        assertThat(stats.get(0).get("sets").asInt()).isEqualTo(1);
     }
 
     @Test

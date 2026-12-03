@@ -112,7 +112,11 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
 - **An exercise is found by name the way the app's search finds it** (`ExerciseSearch`):
   `search_exercises`, every `exercise_name(s)` input, and the History/PRs name filters. Never go
   back to matching the whole phrase: "barbell squat" found nothing while the app found "Barbell Back
-  Squat" (`exerciseNamesAreFoundTheWayTheAppsSearchFindsThem`, red-checked).
+  Squat" (`exerciseNamesAreFoundTheWayTheAppsSearchFindsThem`, red-checked). **Hiding a library
+  exercise behind the household's own of the same name is for LISTS** (a text search, browsing
+  everything), never a person's favourites or tags and never a lookup by name (`ExerciseSearch.ranked`):
+  hidden there, a favourite vanished and the library row's sets left the stats
+  (`aFavouredLibraryExerciseStaysInFavouritesBesideTheHouseholdsOwnTwin`, both halves red-checked).
 - **History paging breaks ties on (start, id).** Imported workouts share a start time; an exclusive
   time-only cursor skipped them (`historyPagingNeverSkipsAWorkoutThatSharesItsStartTime`, red-checked).
 - **Approving a connection emails the approving login, once, and nothing else does**

@@ -720,9 +720,10 @@ public class HuddleMcpTools {
                         || (e.aliases() != null && e.aliases().stream().anyMatch(a -> a.equalsIgnoreCase(wanted))))
                 .map(ExerciseDto::id).toList();
         if (!exact.isEmpty()) return exact;
-        // Otherwise the app's search, best first: exercise detail reads the first.
-        List<Long> partial = ExerciseSearch.search(List.copyOf(exercises.values()), name, ExerciseDto::name,
-                ExerciseDto::aliases, ExerciseDto::isGlobal).stream().map(ExerciseDto::id).toList();
+        // Otherwise the app's ranking, best first (exercise detail reads the first). Hiding none: a
+        // library exercise's sets count even beside the household's own of the same name.
+        List<Long> partial = ExerciseSearch.ranked(List.copyOf(exercises.values()), name, ExerciseDto::name,
+                ExerciseDto::aliases).stream().map(ExerciseDto::id).toList();
         if (partial.isEmpty()) {
             throw new AiToolGuard.ToolInputException("No exercise called '" + name + "'. Use search_exercises to find it.");
         }

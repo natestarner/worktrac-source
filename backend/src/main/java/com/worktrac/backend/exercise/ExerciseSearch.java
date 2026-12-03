@@ -58,6 +58,16 @@ public final class ExerciseSearch {
     /** The exercises matching what was typed, best first. Nothing typed finds nothing. */
     public static <T> List<T> search(List<T> catalog, String term, Function<T, String> name,
                                      Function<T, List<String>> aliases, Predicate<T> isLibrary) {
+        return ranked(searchable(catalog, name, isLibrary), term, name, aliases);
+    }
+
+    /**
+     * Every exercise matching what was typed, best first, hiding NONE. For looking data up by name
+     * (an AI asking for "RDL"'s stats), where a library exercise's sets count even when the
+     * household also has its own of the same name: hiding is for a list a person picks from.
+     */
+    public static <T> List<T> ranked(List<T> catalog, String term, Function<T, String> name,
+                                     Function<T, List<String>> aliases) {
         String raw = raw(term);
         if (raw.isEmpty()) return List.of();
         List<String> tokens = tokens(raw);
@@ -65,7 +75,7 @@ public final class ExerciseSearch {
         Collator collator = Collator.getInstance(Locale.ENGLISH);
         record Ranked<T>(T item, String name, int tier) {
         }
-        return searchable(catalog, name, isLibrary).stream()
+        return catalog.stream()
                 .map(e -> {
                     Integer byName = rank(name.apply(e), raw, tokens);
                     if (byName != null) return new Ranked<>(e, name.apply(e), byName);
