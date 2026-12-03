@@ -4573,7 +4573,7 @@ button.person-row {
 /* ─── The AI connector: app tiles, the consent page, Settings' app rows ───────────────────────────
    docs/architecture/ai-connector.md. The marks themselves are AiAppLogo.jsx. */
 
-/* One tile for every mark (Claude, ChatGPT, Huddle, an app on this computer), so a pair or a list
+/* One tile for every mark (Claude, ChatGPT, Grok, Huddle, an app on this computer), so a pair or a list
    of them reads as a set: the same surface, hairline and lift whatever sits on it. */
 .ai-app-tile {
   display: inline-flex;
@@ -4586,8 +4586,9 @@ button.person-row {
   color: var(--color-text);
 }
 
-/* /connect's header: Huddle ── link ── the AI app. The dashes run from Huddle toward the app,
-   which is the way the training goes; the global reduced-motion rule stills them. */
+/* /connect's header: the AI app ── link ── Huddle, in the order the heading names them ("Connect
+   Claude to Huddle"). The dashes run right to left, from Huddle toward the app, which is the way
+   the training goes; the global reduced-motion rule stills them. */
 .ai-link-pair {
   display: flex;
   align-items: center;
@@ -4636,8 +4637,8 @@ button.person-row {
   animation: aiBadgeIn 320ms var(--ease-spring) 260ms both;
 }
 @keyframes aiLinkFlow {
-  from { background-position: 0 0; }
-  to { background-position: 8px 0; }
+  from { background-position: 8px 0; }
+  to { background-position: 0 0; }
 }
 @keyframes aiTileInLeft {
   from { opacity: 0; transform: translateX(10px); }

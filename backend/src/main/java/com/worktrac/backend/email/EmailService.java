@@ -15,6 +15,7 @@ import com.worktrac.backend.registrationaudit.RegistrationAuditService;
 import com.worktrac.backend.registrationaudit.RegistrationEventType;
 import com.worktrac.backend.account.AccountDeletedEvent;
 import com.worktrac.backend.aiconnect.AiAppConnectedEvent;
+import com.worktrac.backend.aiconnect.AiClientRegistry;
 import com.worktrac.backend.user.SecurityNoticeEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -452,7 +453,8 @@ public class EmailService {
     public String sendAiAppConnected(AiAppConnectedEvent event) {
         String when = NOTICE_TIME.format(Instant.ofEpochMilli(event.occurredAtMillis()));
         String app = escapeHtml(event.appName() == null ? "An AI app" : event.appName());
-        boolean local = !"claude".equals(event.appKind()) && !"chatgpt".equals(event.appKind());
+        // Every named app's kind is its own; anything else is an app on the person's computer.
+        boolean local = AiClientRegistry.Kind.fromWire(event.appKind()) == AiClientRegistry.Kind.LOCAL;
         String heading = local
                 ? "An app on your computer was connected to your Huddle login"
                 : app + " was connected to your Huddle login";

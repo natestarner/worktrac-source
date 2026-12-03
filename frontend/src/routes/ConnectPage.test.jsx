@@ -132,8 +132,9 @@ describe('ConnectPage', () => {
     useAuth.mockReturnValue({ status: 'authenticated', user: { email: 'nate@example.com' } });
     const { container } = renderAt();
     expect(await screen.findByRole('heading', { name: 'Connect Claude to Huddle' })).toBeInTheDocument();
-    expect(container.querySelector('.ai-app-tile[data-kind="huddle"]')).not.toBeNull();
-    expect(container.querySelector('.ai-app-tile[data-kind="claude"]')).not.toBeNull();
+    // The marks read in the heading's order: Claude, then Huddle.
+    const marks = [...container.querySelectorAll('.ai-link-pair .ai-app-tile')].map((tile) => tile.dataset.kind);
+    expect(marks).toEqual(['claude', 'huddle']);
     expect(screen.getByText('Signed in as nate@example.com · The Starners')).toBeInTheDocument();
     expect(screen.getByText('Claude will be able to')).toBeInTheDocument();
     expect(screen.getByText('Log, change or delete anything')).toBeInTheDocument();

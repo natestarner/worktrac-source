@@ -1,6 +1,6 @@
 // Where to go after signing in, when something sent the person to /login on the way somewhere.
 //
-// Today that is only the AI connector's consent page: Claude or ChatGPT opens /connect?request=…,
+// Today that is only the AI connector's consent page: an AI app opens /connect?request=…,
 // and a person who is signed out signs in first, then lands back on it. sessionStorage, so it
 // belongs to this tab and dies with it, and is read once.
 //

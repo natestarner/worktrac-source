@@ -55,6 +55,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
 
     private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
     private static final String CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+    private static final String GROK_CALLBACK = "https://grok.com/connectors-oauth-exchange-code/";
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -133,7 +134,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(server.get("token_endpoint_auth_methods_supported").toString()).isEqualTo("[\"none\"]");
     }
 
-    // ── Registration: Claude and ChatGPT only ─────────────────────────────────────────────────
+    // ── Registration: Claude, ChatGPT and Grok only ───────────────────────────────────────────
 
     @Test
     void registrationRefusesACallbackThatIsNotClaudesOrChatGpts() throws Exception {
@@ -141,6 +142,31 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(refused.get("error").asText()).isEqualTo("invalid_redirect_uri");
         // Claude Code's loopback callback, on the person's own computer, is allowed.
         register(List.of("http://localhost:53682/callback")).andExpect(status().isCreated());
+    }
+
+    // Grok's web app registers its published callback exactly (docs.x.com/tools/mcp: "Grok (web)").
+    // Anything near it -- no trailing slash, another grok.com path, a subdomain, http -- is not it.
+    @Test
+    void grokRegistersWithItsExactCallbackAndIsNamedGrok() throws Exception {
+        String clientId = json(register(List.of(GROK_CALLBACK)).andExpect(status().isCreated()))
+                .get("client_id").asText();
+        for (String nearMiss : List.of("https://grok.com/connectors-oauth-exchange-code",
+                "https://grok.com/evil-callback/", "https://evil.grok.com/connectors-oauth-exchange-code/",
+                "http://grok.com/connectors-oauth-exchange-code/")) {
+            register(List.of(nearMiss)).andExpect(status().isBadRequest());
+        }
+
+        Pkce pkce = new Pkce();
+        MvcResult result = mockMvc.perform(get("/oauth/authorize")
+                        .param("response_type", "code").param("client_id", clientId)
+                        .param("redirect_uri", GROK_CALLBACK)
+                        .param("code_challenge", pkce.challenge).param("code_challenge_method", "S256"))
+                .andExpect(status().isFound()).andReturn();
+        String key = query(result.getResponse().getHeader("Location")).get("request");
+        JsonNode details = json(postJson(ownerToken, "/api/ai-connect/requests/lookup", Map.of("request", key))
+                .andExpect(status().isOk()));
+        assertThat(details.get("appName").asText()).isEqualTo("Grok");
+        assertThat(details.get("appKind").asText()).isEqualTo("grok");
     }
 
     @Test
@@ -212,6 +238,60 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         JsonNode refused = callTool(tokens.access, "list_routines", Map.of("person", samPersonId));
         assertThat(refused.at("/result/isError").asBoolean()).isTrue();
         assertThat(refused.at("/result/content/0/text").asText()).contains("isn't shared");
+    }
+
+    // Asking for "RDL" over days it wasn't done answered rows: [] with no hint whether the name
+    // matched anything (2026-12-02), so the AI guessed. The answer now names the match.
+    @Test
+    void anEmptyStatsAnswerSaysWhichExerciseTheNameMatched() throws Exception {
+        long exerciseId = createExercise("Zorp Press");
+        logSet(natePersonId, exerciseId, 100, 5);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode empty = callTool(tokens.access, "query_training_stats", Map.of(
+                "exercise_names", List.of("zorp press"), "from", "2000-01-01", "to", "2000-01-31"))
+                .at("/result/structuredContent");
+        assertThat(empty.get("rows")).isEmpty();
+        assertThat(empty.get("matched_exercises")).hasSize(1);
+        assertThat(empty.at("/matched_exercises/0").asText()).isEqualTo("Zorp Press");
+        assertThat(empty.get("note").asText()).startsWith("Matched Zorp Press; no sets of it match");
+
+        // An answer with rows still names the match, and carries no note.
+        JsonNode found = callTool(tokens.access, "query_training_stats", Map.of(
+                "exercise_ids", List.of(exerciseId))).at("/result/structuredContent");
+        assertThat(found.get("rows")).hasSize(1);
+        assertThat(found.at("/matched_exercises/0").asText()).isEqualTo("Zorp Press");
+        assertThat(found.has("note")).isFalse();
+
+        // An id that names no exercise is refused rather than answered with nothing.
+        JsonNode unknown = callTool(tokens.access, "query_training_stats", Map.of("exercise_ids", List.of(987654321L)));
+        assertThat(unknown.at("/result/isError").asBoolean()).isTrue();
+        assertThat(unknown.at("/result/content/0/text").asText()).contains("No exercise with id 987654321");
+    }
+
+    // "12 of your sets count as unspecified" left the AI unable to say WHICH exercises had no muscles
+    // set (2026-12-02). Grouping or filtering by muscle now names them.
+    @Test
+    void statsByMuscleNameTheExercisesThatHaveNoMusclesSet() throws Exception {
+        long exerciseId = createExercise("Zorp Fly");
+        logSet(natePersonId, exerciseId, 20, 12);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode grouped = callTool(tokens.access, "query_training_stats", Map.of(
+                "group_by", List.of("muscle_group"))).at("/result/structuredContent");
+        assertThat(grouped.at("/rows/0/muscle_group").asText()).isEqualTo("unspecified");
+        assertThat(grouped.get("exercises_without_muscles")).hasSize(1);
+        assertThat(grouped.at("/exercises_without_muscles/0").asText()).isEqualTo("Zorp Fly");
+
+        JsonNode filtered = callTool(tokens.access, "query_training_stats", Map.of(
+                "muscle_groups", List.of("chest"))).at("/result/structuredContent");
+        assertThat(filtered.get("rows")).isEmpty();
+        assertThat(filtered.at("/exercises_without_muscles/0").asText()).isEqualTo("Zorp Fly");
+        assertThat(filtered.get("note").asText()).isEqualTo("No sets match these filters.");
+
+        // Not asked about muscles: nothing to say about them.
+        JsonNode plain = callTool(tokens.access, "query_training_stats", Map.of()).at("/result/structuredContent");
+        assertThat(plain.has("exercises_without_muscles")).isFalse();
     }
 
     @Test

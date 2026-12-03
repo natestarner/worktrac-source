@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-// The AI connector (Claude and ChatGPT reading a household's training). Every call here is
+// The AI connector (Claude, ChatGPT and Grok reading a household's training). Every call here is
 // online-only (Tier-3): approving MINTS a credential for the AI app, and the rest read or end one,
 // so there is nothing to queue. docs/architecture/ai-connector.md.
 //

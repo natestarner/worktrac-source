@@ -164,7 +164,7 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             {/* Where an invite email lands. Unauthenticated: acquiring a session is the point. */}
             <Route path="/join" element={<JoinPage />} />
-            {/* Where Claude or ChatGPT sends someone to connect Huddle. Unauthenticated: it sends a
+            {/* Where an AI app sends someone to connect Huddle. Unauthenticated: it sends a
                 signed-out person to sign in first, then back here (lib/afterSignIn.js). */}
             <Route path="/connect" element={<ConnectPage />} />
             {/* Where Stripe's hosted checkout (the App Store app's US purchase) lands the BROWSER. */}

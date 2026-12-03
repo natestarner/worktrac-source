@@ -62,6 +62,7 @@ public class HuddleMcpTools {
 
     private static final int MAX_PEOPLE = 10;
     private static final int MAX_EXERCISES = 20;
+    private static final int MAX_MATCHED_NAMES = 50;
     private static final int MAX_STATS_ROWS = 500;
     private static final int MAX_HISTORY_DAYS = 366;
     private static final int NOTE_CAP = 500;
@@ -282,7 +283,9 @@ public class HuddleMcpTools {
         result.put("glossary", Map.of(
                 "est_1rm", "Epley: weight x (1 + reps / 30), counting at most 12 reps; a single rep is itself.",
                 "volume", "Weight x reps, summed, for loaded sets. Bodyweight sets count in 'reps'; holds in seconds.",
-                "muscle_group", "Each exercise's primary muscles. A set counts once for each of them.",
+                "muscle_group", "Each exercise's primary muscles. A set counts once for each of them. An "
+                        + "exercise with no muscles set counts as 'unspecified'; whoever added it, or the account "
+                        + "owner, can set its muscles from Customize in the app.",
                 "weeks", "Weeks start on Monday.",
                 "not_recorded", "Huddle does not record effort (RPE), sleep, food or heart rate."));
         return result;
@@ -292,6 +295,11 @@ public class HuddleMcpTools {
         List<Person> people = people(caller, args);
         Map<Long, ExerciseDto> exercises = exerciseMap(caller);
         Set<Long> exerciseIds = new HashSet<>(args.ids("exercise_ids", MAX_EXERCISES));
+        for (Long id : exerciseIds) {
+            if (!exercises.containsKey(id)) {
+                throw new AiToolGuard.ToolInputException("No exercise with id " + id + ". Use search_exercises.");
+            }
+        }
         for (String name : args.strings("exercise_names", MAX_EXERCISES)) {
             exerciseIds.addAll(resolveExercise(exercises, name));
         }
@@ -312,14 +320,31 @@ public class HuddleMcpTools {
                                 .toList()))
                 .toList();
         String unit = accountRepository.findById(caller.accountId()).map(a -> a.getDefaultUnit()).orElse("lb");
-        List<Map<String, Object>> rows = new AiStatsQuery(setMeasures, exercises, zone, unit)
-                .run(sets, filters, groupBy, measures);
+        AiStatsQuery query = new AiStatsQuery(setMeasures, exercises, zone, unit);
+        List<Map<String, Object>> rows = query.run(sets, filters, groupBy, measures);
         boolean truncated = rows.size() > MAX_STATS_ROWS;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("unit", unit);
         result.put("rows", truncated ? rows.subList(0, MAX_STATS_ROWS) : rows);
         result.put("truncated", truncated);
+        // An empty answer says why, so the AI need not guess between "no such exercise" and "never
+        // done it" (it asked for "RDL" and got rows: [] with no hint, 2026-12-02).
+        List<String> matched = exerciseIds.isEmpty() ? List.of() : exerciseIds.stream()
+                .map(id -> exercises.get(id).name()).distinct().sorted().limit(MAX_MATCHED_NAMES).toList();
+        if (!matched.isEmpty()) result.put("matched_exercises", matched);
+        List<String> withoutMuscles = query.exercisesWithoutMuscles();
+        if (!withoutMuscles.isEmpty()) {
+            result.put("exercises_without_muscles", withoutMuscles.stream().limit(MAX_MATCHED_NAMES).toList());
+        }
+        if (rows.isEmpty()) result.put("note", emptyStatsNote(matched));
         return result;
+    }
+
+    private static String emptyStatsNote(List<String> matched) {
+        return matched.isEmpty()
+                ? "No sets match these filters."
+                : "Matched " + String.join(", ", matched) + "; no sets of "
+                        + (matched.size() == 1 ? "it" : "them") + " match these people, dates and filters.";
     }
 
     private Object getWorkoutHistory(AiCaller caller, AiToolArgs args) {

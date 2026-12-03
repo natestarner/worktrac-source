@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Settings for the AI connector (Claude and ChatGPT reading a household's training over MCP).
+ * Settings for the AI connector (Claude, ChatGPT and Grok reading a household's training over MCP).
  *
  * <p>Every number is an environment variable so it changes without a release, like the other rate
  * limits. The full design is docs/architecture/ai-connector.md.
@@ -47,23 +47,25 @@ public class AiConnectProperties {
     private boolean devGenerateKey = false;
 
     /**
-     * The only https callbacks an AI app may register (exact match). Claude's hosted apps and
-     * ChatGPT. Loopback callbacks (Claude Code, on the person's own computer) are allowed on top of
+     * The only https callbacks an AI app may register (exact match). Claude's hosted apps, ChatGPT,
+     * and Grok's web app (published in X's developer docs as the callback to register for "Grok
+     * (web)", trailing slash included; docs.x.com/tools/mcp, read 2026-12-03). Loopback callbacks (Claude Code, on the person's own computer) are allowed on top of
      * these, on any port (RFC 8252). Anything else is refused at registration.
      */
     private List<String> allowedRedirectUris = new ArrayList<>(List.of(
             "https://claude.ai/api/mcp/auth_callback",
             "https://claude.com/api/mcp/auth_callback",
             "https://chatgpt.com/connector_platform_oauth_redirect",
-            "https://platform.openai.com/apps-manage/oauth"));
+            "https://platform.openai.com/apps-manage/oauth",
+            "https://grok.com/connectors-oauth-exchange-code/"));
 
     /**
      * Browser origins /mcp accepts when a request carries an Origin header (MCP transport spec, DNS
-     * rebinding). A request with no Origin -- every server-to-server call from Claude and ChatGPT --
+     * rebinding). A request with no Origin -- every server-to-server call from the AI apps --
      * is not affected.
      */
     private List<String> allowedOrigins = new ArrayList<>(List.of(
-            "https://claude.ai", "https://claude.com", "https://chatgpt.com"));
+            "https://claude.ai", "https://claude.com", "https://chatgpt.com", "https://grok.com"));
 
     private Duration accessTokenTtl = Duration.ofHours(1);
 

@@ -13,7 +13,7 @@ import AiAppTile from '../components/shared/AiAppLogo';
 import { IconCheck, IconClose, IconLink, IconLock } from '../components/shared/icons';
 import { authCardStyle, authPageStyle, errorBannerStyle } from '../components/auth/authStyles';
 
-// Where Claude or ChatGPT sends someone to connect Huddle (docs/architecture/ai-connector.md).
+// Where an AI app (Claude, ChatGPT, Grok) sends someone to connect Huddle (docs/architecture/ai-connector.md).
 // The AI app's own server opened /oauth/authorize, which parked the request in the database and
 // redirected here with its key; this page signs the person in with the app's ordinary sign-in, asks
 // whose training to share, and hands the browser back to the AI app with a one-time code.
@@ -40,7 +40,7 @@ export default function ConnectPage() {
   if (!requestKey) {
     return (
       <Frame title="Connect an AI app">
-        <p style={mutedStyle}>Start from Claude or ChatGPT: add Huddle as a connector there, and it will send you here.</p>
+        <p style={mutedStyle}>Start from your AI app (Claude, ChatGPT or Grok): add Huddle as a connector there, and it will send you here.</p>
       </Frame>
     );
   }
@@ -87,7 +87,7 @@ function Consent({ requestKey }) {
         <p role="alert" style={errorBannerStyle}>
           {unreachable
             ? "Couldn't reach Huddle. Check your connection, then try again."
-            : lookup.error?.message || 'This connection request has expired. Start again from Claude or ChatGPT.'}
+            : lookup.error?.message || 'This connection request has expired. Start again from your AI app.'}
         </p>
         {unreachable && (
           <Button variant="primary" fullWidth onClick={() => lookup.refetch()}>
@@ -231,18 +231,19 @@ function Scope({ yes = false, children }) {
   );
 }
 
-// Huddle ── 🔗 ── the AI app. Decorative: the heading below names both.
+// The AI app ── 🔗 ── Huddle: the marks in the order the heading reads them ("Connect Claude to
+// Huddle"). Decorative: the heading below names both.
 function LinkedPair({ kind }) {
   return (
     <div className="ai-link-pair" aria-hidden="true">
-      <AiAppTile kind="huddle" size={64} className="ai-link-pair__left" />
+      <AiAppTile kind={kind} size={64} className="ai-link-pair__left" />
       <span className="ai-link-pair__bridge">
         <span className="ai-link-pair__line" />
         <span className="ai-link-pair__badge">
           <IconLink size={15} strokeWidth={2.5} />
         </span>
       </span>
-      <AiAppTile kind={kind} size={64} className="ai-link-pair__right" />
+      <AiAppTile kind="huddle" size={64} className="ai-link-pair__right" />
     </div>
   );
 }

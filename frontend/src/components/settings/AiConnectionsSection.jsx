@@ -18,10 +18,10 @@ import Skeleton from '../shared/Skeleton';
 import AiAppTile from '../shared/AiAppLogo';
 import { IconCopy } from '../shared/icons';
 
-// "Connected AI apps": Claude and ChatGPT connections to this household (docs/architecture/ai-connector.md).
+// "Connected AI apps": Claude, ChatGPT and Grok connections to this household (docs/architecture/ai-connector.md).
 //
 // One row per app, each with its mark, so the section says what is AVAILABLE before anything is
-// connected and what IS connected after: Claude and ChatGPT always have a row (a "Set up" button
+// connected and what IS connected after: every named app (APPS) always has a row (a "Set up" button
 // that opens that app's steps and the address to paste, or the connection itself), and any other
 // connection of this login's (an app on this computer) gets its own row beneath them.
 //
@@ -43,6 +43,7 @@ import { IconCopy } from '../shared/icons';
 const APPS = [
   { kind: 'claude', name: 'Claude' },
   { kind: 'chatgpt', name: 'ChatGPT' },
+  { kind: 'grok', name: 'Grok' },
 ];
 
 export default function AiConnectionsSection() {
@@ -60,7 +61,7 @@ export default function AiConnectionsSection() {
     queryFn: listAiConnections,
     enabled,
     // Always revalidated on mount and on return to the tab: a connection is made in ANOTHER app
-    // (Claude, ChatGPT), and the person comes straight back here to see it. Under the global 60s
+    // (Claude, ChatGPT, Grok), and the person comes straight back here to see it. Under the global 60s
     // staleTime the list (persisted, so even across a reload) kept saying "Not connected" for a
     // connection that had just been made.
     staleTime: 0,
@@ -87,12 +88,12 @@ export default function AiConnectionsSection() {
       <SectionLabel>Connected AI apps</SectionLabel>
       <Card size="dense" style={{ marginBottom: 24 }}>
         <p style={introStyle}>
-          Ask Claude or ChatGPT about your training. Only share what you allow: you choose whose workouts each app
+          Ask Claude, ChatGPT or Grok about your training. Only share what you allow: you choose whose workouts each app
           can read, and it can never change anything.
         </p>
         {!included && (
           <div style={{ marginBottom: 12 }}>
-            <PlusUpsell plan={account?.plan}>Asking Claude or ChatGPT about your training is part of Plus.</PlusUpsell>
+            <PlusUpsell plan={account?.plan}>Asking an AI app about your training is part of Plus.</PlusUpsell>
           </div>
         )}
         {query.isPending && <Skeleton height={44} />}
@@ -175,11 +176,13 @@ function AvailableRow({ app, canConnect, open, onToggle }) {
 }
 
 // How to add Huddle in each app. Until Huddle is in their directories it is added by address
-// (the handbook's "Connecting" says the same and points here).
+// (the handbook's "Connecting" says the same and points here). Grok has no directory: it is always
+// added by address.
 //
 // ⚠️ The menu names and the plan/device lines are THEIR products, not ours, and they change: both
 // were renamed once already (ChatGPT's "Apps & Connectors" is now Plugins; Claude's Connectors moved
-// under Customize). Checked against Anthropic's and OpenAI's help pages on 2026-12-02; re-check them,
+// under Customize). Checked against Anthropic's and OpenAI's help pages on 2026-12-02, and Grok's
+// against xAI's and X's MCP docs (docs.x.com/tools/mcp) on 2026-12-03; re-check them,
 // and the handbook's matching "Connecting" lines, whenever either app moves the menu. Drop the
 // plan/device lines once Huddle is in their directories.
 function SetupSteps({ id, app }) {
@@ -187,17 +190,7 @@ function SetupSteps({ id, app }) {
   return (
     <div id={id} className="ai-setup">
       <ol>
-        {app.kind === 'claude' ? (
-          <li>
-            In Claude, open <strong>Customize</strong> &rarr; <strong>Connectors</strong>, choose <strong>+ Add</strong>,
-            then <strong>Add custom connector</strong>.
-          </li>
-        ) : (
-          <li>
-            On <strong>chatgpt.com</strong> in a browser, open <strong>Plugins</strong>, choose <strong>+</strong>, then{' '}
-            <strong>Add custom MCP server</strong>.
-          </li>
-        )}
+        <FirstStep kind={app.kind} />
         <li>
           Name it <strong>Huddle</strong> and paste this address:
           <AddressField address={address} />
@@ -206,14 +199,43 @@ function SetupSteps({ id, app }) {
           Choose <strong>Connect</strong>, sign in to Huddle, and pick whose training {app.name} can read.
         </li>
       </ol>
-      <p className="ai-setup__note">
-        {app.kind === 'claude'
-          ? "Works on every Claude plan, including Free, which allows one custom connector. On a Claude Team or Enterprise plan, an owner adds it first."
-          : "Add it in a browser: ChatGPT's phone app can't add one yet. Custom connectors need a paid ChatGPT plan."}
-      </p>
+      <p className="ai-setup__note">{SETUP_NOTES[app.kind]}</p>
     </div>
   );
 }
+
+// Where each app keeps its connectors: the one step that differs between them.
+function FirstStep({ kind }) {
+  if (kind === 'claude') {
+    return (
+      <li>
+        In Claude, open <strong>Customize</strong> &rarr; <strong>Connectors</strong>, choose <strong>+ Add</strong>,
+        then <strong>Add custom connector</strong>.
+      </li>
+    );
+  }
+  if (kind === 'grok') {
+    return (
+      <li>
+        On <strong>grok.com</strong> in a browser, open <strong>Connectors</strong>, choose{' '}
+        <strong>New Connector</strong>, then <strong>Custom</strong>.
+      </li>
+    );
+  }
+  return (
+    <li>
+      On <strong>chatgpt.com</strong> in a browser, open <strong>Plugins</strong>, choose <strong>+</strong>, then{' '}
+      <strong>Add custom MCP server</strong>.
+    </li>
+  );
+}
+
+const SETUP_NOTES = {
+  claude:
+    'Works on every Claude plan, including Free, which allows one custom connector. On a Claude Team or Enterprise plan, an owner adds it first.',
+  chatgpt: "Add it in a browser: ChatGPT's phone app can't add one yet. Custom connectors need a paid ChatGPT plan.",
+  grok: 'Add it on grok.com in a browser. Connectors are on every Grok plan; on Grok Business or Enterprise, a team admin adds it first.',
+};
 
 // The address with a Copy button. Typing a URL on a phone is the step people get wrong; copying is
 // local, not a write, so it is the same in every condition. Without a clipboard (an old browser)

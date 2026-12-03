@@ -13,7 +13,7 @@ paths:
   - "frontend/src/components/help/helpExport.test.jsx"
 ---
 
-# The AI connector (Claude and ChatGPT over MCP)
+# The AI connector (Claude, ChatGPT and Grok over MCP)
 
 Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
 
@@ -33,9 +33,12 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   (`PersonService.mayWrite`), narrowed to yourself without `PlanFeature.AI_HOUSEHOLD_SHARING` (Pro,
   v1). Never cache it in the connection: the grant table is necessary, not sufficient.
   `aMemberLoginCanShareOnlyThemselves` fails if the rule goes (verified red).
-- **Registration refuses any callback that is not Claude's, ChatGPT's or loopback**
-  (`AiClientRegistry`). That one rule IS "Claude and ChatGPT only"; widening it is a product
-  decision with a consent-page change ("unverified" label), not a config tweak.
+- **Registration refuses any callback that is not a named app's (Claude, ChatGPT, Grok) or
+  loopback** (`AiClientRegistry`). That one rule IS "named apps only". Adding an app is a product
+  decision made one app at a time with its exact published callback, a `Kind`, a mark and copy
+  (`docs/architecture/ai-connector.md`, "Adding an AI app"); accepting any https callback would need
+  the consent page's "unverified" label. Never match a callback by prefix or host:
+  `grokRegistersWithItsExactCallbackAndIsNamedGrok` refuses the near misses.
 - **Refusals inside tools are tool results (`isError`), never HTTP errors**, and carry no upgrade
   pitch (ChatGPT forbids it). A lapsed plan PAUSES (`AiToolGuard.NO_PLAN`), never revokes.
 - **Every tool is read-only and closed-world, and its annotations say so** (`readOnlyHint` true,
@@ -63,7 +66,7 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   handbook and reads the family safety and privacy pages, and fails `frontend-ci` until the file
   matches (`UPDATE_HELP_EXPORT=1` regenerates). A hand-written AI copy of the help would drift.
 - **A local (loopback) app's name always carries "(on this computer)"** (`Kind.LOCAL.displayName`):
-  it names itself, and must never pass as the hosted Claude or ChatGPT. The label comes from the
+  it names itself, and must never pass as a hosted app (Claude, ChatGPT, Grok). The label comes from the
   callback the REQUEST uses, never from everything the app registered (an app listing Claude's
   callback beside a loopback one read as "Claude"; security review 2026-12-01, red-checked).
 - **Every endpoint that writes a row with nobody signed in is capped** (`AiConnectRateLimiter`):
@@ -88,6 +91,12 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   `PlusUpsell`, not the address, gated on `planIncludes(plan, 'AI_CONNECTIONS')`), the way Import
   is: each app's row reads "Included with Plus" with no Set up button. Its paused connections are
   still listed so they can be disconnected.
+- **`query_training_stats` never answers with a bare empty list.** It names what an exercise name
+  or id matched (`matched_exercises`), adds a `note` when no sets match, refuses an unknown
+  exercise id, and names the exercises a muscle grouping or filter met with no muscles set
+  (`exercises_without_muscles`, the "unspecified" bucket). Without these the AI couldn't tell "no
+  such exercise" from "never done it" ("RDL", 2026-12-02), or say which custom exercise to fix.
+  `anEmptyStatsAnswerSaysWhichExerciseTheNameMatched`, `statsByMuscleNameTheExercisesThatHaveNoMusclesSet`.
 - **History paging breaks ties on (start, id).** Imported workouts share a start time; an exclusive
   time-only cursor skipped them (`historyPagingNeverSkipsAWorkoutThatSharesItsStartTime`, red-checked).
 - **Approving a connection emails the approving login, once, and nothing else does**
@@ -101,7 +110,9 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
 - **An app's mark comes from `appKind`, never its name** (`components/shared/AiAppLogo.jsx`). A
   local app names itself, so `local` draws a laptop and never Claude's spark or OpenAI's blossom;
   both brand marks are drawn as published (Claude's terracotta, OpenAI in one colour), never
-  recoloured. `ConnectPage.test.jsx` and `AiConnectionsSection.test.jsx` pin the local case.
+  recoloured. Grok's mark is the two `mark` paths grok.com serves in its own header logo, unaltered,
+  in one colour (Nate's choice, 2026-12-03; its maker's brand download lists only SpaceX marks).
+  Take any mark from its maker's own files, never from memory or a traced screenshot. `ConnectPage.test.jsx` and `AiConnectionsSection.test.jsx` pin the local case.
 - **Settings' "Connected AI apps" is for every login, not only the owner**, and its list is read
   with `staleTime: 0`: a connection is made in another app and the person comes straight back. At
   the global 60s (persisted, so across a reload too) it kept saying "Not connected" (red-checked).

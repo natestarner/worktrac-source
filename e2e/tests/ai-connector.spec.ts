@@ -82,13 +82,14 @@ test.describe('Connecting an AI app', () => {
     // A child with no login.
     await addPerson(page, 'Zorp Kid');
 
-    // Before anything is connected, Settings still says what is available: Claude and ChatGPT,
+    // Before anything is connected, Settings still says what is available: Claude, ChatGPT and Grok,
     // each with a way to set it up. (That Settings re-asks after a connection is made elsewhere
     // is AiConnectionsSection.test.jsx's job: this visit does not reproduce the stale list.)
     await page.goto('/app/settings');
-    await expect(page.getByTestId('ai-available-app')).toHaveCount(2);
+    await expect(page.getByTestId('ai-available-app')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Set up Claude' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set up ChatGPT' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Set up Grok' })).toBeVisible();
 
     const api = await backendOrigin(request);
     const { clientId, verifier, consentPath } = await startConnection(request, api);
