@@ -164,7 +164,11 @@ bottom of the scroll.
   together.** Titled "End this workout?" with Cancel / End workout; after the End it either closes,
   or — only while "Who else trains with you?" is due — stays open, retitled "Workout done", with that
   question. It replaced a confirm dialog followed by a separate summary sheet, which read as the
-  same popup twice; don't split it back into two. SessionBar owns what follows it. Four rules:
+  same popup twice; don't split it back into two. SessionBar owns what follows it. Its open state
+  is UIContext's `endSheet` (`{ personId, ended, routine }`), not SessionBar's own, because the
+  routine card's Finish/End routine opens the SAME sheet in its routine form (`routine` set:
+  "End {name}?", three choices; `log-screen.md` has the rules). SessionBar still renders it and
+  handles everything after it. Four rules:
   - **The card is live while asking and CAPTURED at the End tap, never recounted after.** The End
     nulls the live session, so a recount reports an empty workout; the "Workout done" state renders
     only the captured copy. A workout with no sets gets no card, and the plain toast after the End.

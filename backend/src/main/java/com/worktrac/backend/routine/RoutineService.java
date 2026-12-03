@@ -77,7 +77,7 @@ public class RoutineService {
         quotaService.requireRoutineCapacity(access.accountId(), person.getId(),
                 routineRepository.countByPerson_Id(person.getId()));
         Routine routine = new Routine(person, request.name().trim());
-        routine.setSortOrder(nextSortOrder(person));
+        routine.setSortOrder(firstSortOrder(person));
         applyExercises(access.accountId(), person, routine, request.exercises());
         return RoutineDto.from(routineRepository.save(routine));
     }
@@ -116,10 +116,11 @@ public class RoutineService {
         for (Long targetPersonId : request.targetPersonIds()) {
             Person target = personService.requireWritablePerson(targetPersonId, access);
             Routine copy = new Routine(target, source.getName());
-            // The target's tail, not the source's -- a copy lands at the end of the list it is
-            // arriving in. Re-read per target because each one has its own numbering, and
-            // because copying to the same person twice must not reuse a position.
-            copy.setSortOrder(nextSortOrder(target));
+            // The target's head, not the source's position -- a copy (or a trainer's assigned
+            // program) is new to the list it arrives in, so it goes on top like any new routine.
+            // Re-read per target because each one has its own numbering, and because copying to
+            // the same person twice must not reuse a position.
+            copy.setSortOrder(firstSortOrder(target));
             attachExercises(copy, exercises);
             copyTargets(source, copy);
 
@@ -171,11 +172,15 @@ public class RoutineService {
         return reordered;
     }
 
-    // Zero-based and append-only. Reorder is the only thing that ever renumbers, so positions can
-    // go sparse after a delete -- which is harmless, since nothing reads them but ORDER BY.
-    private int nextSortOrder(Person person) {
-        return routineRepository.findFirstByPerson_IdOrderBySortOrderDesc(person.getId())
-                .map(routine -> routine.getSortOrder() + 1)
+    // A new routine goes to the TOP of the person's list (Nate, 2026-12-03): the one just built is
+    // the one about to be used, and the Log picker's quick-start block shows only the first few, so
+    // at the bottom it was out of sight there until reordered. One below the current head, so
+    // positions run negative as routines are added -- harmless, since nothing reads them but
+    // ORDER BY, and reorder renumbers from 0 whenever the person arranges the list. Gaps after a
+    // delete are equally harmless.
+    private int firstSortOrder(Person person) {
+        return routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
+                .map(routine -> routine.getSortOrder() - 1)
                 .orElse(0);
     }
 

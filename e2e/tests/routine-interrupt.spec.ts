@@ -37,9 +37,16 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await page.getByRole('button', { name: 'Dumbbell Overhead Press' }).click();
     await expect(page.getByText('2 of 2')).toBeVisible();
 
-    // The off-routine squat is not credited to either step, so both count as skipped.
+    // The off-routine squat is not credited to either step, so both count as skipped. It did start
+    // a workout, and "End routine only" leaves that running, on the exercise in front of you.
     await page.getByRole('button', { name: 'Finish routine' }).click();
-    await expect(page.getByText('Routine finished — 2 skipped', { exact: true })).toBeVisible();
+    const ask = page.getByRole('dialog', { name: 'End Push Day?' });
+    await expect(ask.getByText('0 of 2 done · 2 skipped', { exact: true })).toBeVisible();
+    await ask.getByRole('button', { name: 'End routine only' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('2 of 2')).toHaveCount(0);
+    await expect(page.getByText('Session in progress')).toBeVisible();
+    await expect(logSetButton(page)).toBeVisible();
   });
 
   // Both routine controls have to work from the PICKER, not just from an open exercise screen.
@@ -71,7 +78,8 @@ test.describe('Routine interrupted by off-routine logging', () => {
     // ...and the early exit is reachable from the picker too.
     await page.getByRole('button', { name: '← Log' }).click();
     await page.getByRole('button', { name: 'End routine' }).click();
-    await expect(page.getByText('Routine ended.', { exact: true })).toBeVisible();
+    await page.getByRole('dialog', { name: 'End Push Day?' }).getByRole('button', { name: 'End routine', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('2 of 2')).toHaveCount(0);
   });
 });

@@ -498,7 +498,8 @@ export default function HelpTab() {
         <h3 className="help-h3">Putting them in order</h3>
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
-          in the Log picker&rsquo;s shortcut alike. Tap <T>Reorder routines</T>, drag the handles,
+          in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, or one
+          someone copies to you, starts at the top. Tap <T>Reorder routines</T>, drag the handles,
           then tap <T>Done</T>. <ChipWait />
         </p>
         <p>
@@ -521,6 +522,27 @@ export default function HelpTab() {
           left ahead of you the button reads <T>Finish routine</T>. Tap any pill to jump straight to
           that exercise.
         </p>
+        <p>
+          A routine and a workout are separate: your workout keeps going until you end it.{' '}
+          <T>Finish routine</T> and <T>End routine</T> both ask the same question, showing how many
+          steps you did and skipped, with your workout so far:
+        </p>
+        <ul>
+          <li>
+            <T>End routine &amp; workout</T> ends both, exactly like <T>End workout</T>.
+          </li>
+          <li>
+            <T>End routine only</T> puts the routine away and keeps your workout going, on the
+            exercise you&rsquo;re on.
+          </li>
+          <li>
+            <T>Back to routine</T> changes nothing.
+          </li>
+        </ul>
+        <p>
+          Before you&rsquo;ve logged anything there&rsquo;s no workout yet, so it just offers{' '}
+          <T>End routine</T>.
+        </p>
 
         <h3 className="help-h3">Going off-script</h3>
         <ul>
@@ -529,8 +551,8 @@ export default function HelpTab() {
             like. Your routine position is untouched. Carry on where you left off.
           </li>
           <li>
-            <strong>Cutting it short.</strong> Tap <T>End routine</T>. Nothing you logged is affected;
-            the routine chrome just disappears and you stay exactly where you are.
+            <strong>Cutting it short.</strong> Tap <T>End routine</T>, from any step. Nothing you
+            logged is affected, and <T>End routine only</T> leaves you exactly where you are.
           </li>
           <li>
             <strong>The machine was taken.</strong> Tap a later pill, do that one, then tap back.

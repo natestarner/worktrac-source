@@ -22,6 +22,7 @@ import Button from './Button';
 import HuddleMark from './HuddleMark';
 import Modal from './Modal';
 import OfflineDisabledWrap from './OfflineDisabledWrap';
+import ReadOnlyWrap from './ReadOnlyWrap';
 
 // What "End workout" on the session bar opens: ONE sheet that asks the question and shows the
 // workout as a Huddle card while it asks. It replaced two dialogs in a row -- an "End this
@@ -37,6 +38,11 @@ import OfflineDisabledWrap from './OfflineDisabledWrap';
 //           matters most to a new account: "who else trains with you?". Shown only when that
 //           question is due (a one-person household, an owner, not yet answered "Just me"). With
 //           nothing to ask, End closes the sheet at once: the card has already been read.
+//
+// The routine card's Finish/End routine opens the asking state in a routine form (`routine` set):
+// "End {name}?", the routine's status over the same card, and three choices in place of Cancel /
+// End workout (RoutineActions, below). Its "End routine & workout" IS the End above, so "done"
+// follows it unchanged.
 //
 // A workout with nothing in it (a mis-tap, every set deleted) gets no card -- "0 exercises · 0
 // sets" would be worse than nothing -- and SessionBar says the plain sentence after the End.
@@ -123,7 +129,51 @@ function WorkoutCard({ personName, date, tiles, headline }) {
   );
 }
 
-export default function EndWorkoutSheet({ personId, sessionId, onCancel, onEnded, onClose }) {
+// The routine card's question (Finish routine and End routine both open it, identically, Nate
+// 2026-12-03). Three things a person may want, and each button names what it ENDS, because a
+// routine and a workout read as one thing until the choice sets them side by side:
+//
+//   End routine & workout  the End tap above, exactly -- no second "are you sure?"
+//   End routine only       the routine card goes, the workout carries on (onEndRoutineOnly)
+//   Back to routine        nothing changes (onCancel, like the X and Escape)
+//
+// Stacked, not side by side: three do not fit across a phone. The card shows here too -- it is
+// the workout so far whichever is chosen, and ending both from here is otherwise the one way to
+// end a workout without ever seeing it.
+//
+// With no workout to end (`canEndWorkout` false: a routine started and nothing logged yet, or a
+// past workout being edited, which the live session's End must never touch), only the routine
+// can end, so the first button goes and "only" with it.
+function RoutineActions({ personId, canEndWorkout, onEndBoth, onEndRoutineOnly, onBack }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+      {canEndWorkout && (
+        <ReadOnlyWrap personId={personId}>
+          <Button variant="primary" size="lg" onClick={onEndBoth}>
+            End routine &amp; workout
+          </Button>
+        </ReadOnlyWrap>
+      )}
+      <Button variant={canEndWorkout ? 'secondary' : 'primary'} size="lg" onClick={onEndRoutineOnly}>
+        {canEndWorkout ? 'End routine only' : 'End routine'}
+      </Button>
+      <Button variant="ghost" size="lg" onClick={onBack}>
+        Back to routine
+      </Button>
+    </div>
+  );
+}
+
+export default function EndWorkoutSheet({
+  personId,
+  sessionId,
+  routine = null,
+  canEndWorkout = true,
+  onCancel,
+  onEndRoutineOnly,
+  onEnded,
+  onClose,
+}) {
   const { clearRestTimer } = useUI();
   const { setRestTimer } = useAppState();
   const { people, account } = useAuth();
@@ -217,18 +267,49 @@ export default function EndWorkoutSheet({ personId, sessionId, onCancel, onEnded
 
   if (addingPerson) return <AddPersonModal onClose={close} />;
 
-  const card = done ?? (tiles ? { tiles, headline } : null);
+  // No workout to end, no card: whatever the recap counts belongs to a live session this sheet
+  // has been told is not there (or is not the one on screen).
+  const card = done ?? (tiles && canEndWorkout ? { tiles, headline } : null);
+  const asking = done ? 'Workout done' : routine ? `End ${routine.name}?` : 'End this workout?';
 
   return (
     <Modal
-      title={done ? 'Workout done' : 'End this workout?'}
+      title={asking}
       onClose={done ? close : onCancel}
       align={compact ? 'bottom' : 'center'}
       width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
     >
+      {routine && !done && (
+        <p
+          style={{
+            margin: '0 0 var(--space-3)',
+            fontSize: 'var(--text-sm)',
+            fontWeight: 'var(--weight-semibold)',
+            color: 'var(--color-muted)',
+          }}
+        >
+          {routine.status}
+        </p>
+      )}
+
       {card && <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />}
 
-      {done ? (
+      {routine && !done ? (
+        <>
+          {canEndWorkout && (
+            <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+              Your workout keeps going until you end it.
+            </p>
+          )}
+          <RoutineActions
+            personId={personId}
+            canEndWorkout={canEndWorkout}
+            onEndBoth={handleEnd}
+            onEndRoutineOnly={onEndRoutineOnly}
+            onBack={onCancel}
+          />
+        </>
+      ) : done ? (
         <div>
           <p style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
             Who else trains with you?

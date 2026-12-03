@@ -133,8 +133,9 @@ test.describe('Session bar stacking', () => {
   // The toast sat at the same coordinates as the floating rest timer this bar replaces, and blanked
   // its countdown for the toast's full 3.2s. z-index does not fix that -- the toast is z-40 against
   // the bar's z-20, so it was always going to win the paint. The fix is positional: the toast's
-  // `bottom` clears --bottom-bar-height. "End routine" is used to raise it because it is the one
-  // toast that leaves the session (and therefore the bar) standing.
+  // `bottom` clears --bottom-bar-height. Saving a session note raises it, because that toast leaves
+  // the session (and therefore the bar) standing. (It was "Routine ended.", until ending a routine
+  // became a question rather than a toast.)
   test('a toast sits above the bar rather than on top of it', async ({ page, request }) => {
     await registerHousehold(page, request, 'Toasty');
 
@@ -150,9 +151,11 @@ test.describe('Session bar stacking', () => {
     await prCelebration(page).click({ force: true });
     await expect(sessionBar(page)).toBeVisible();
 
-    await page.getByRole('button', { name: 'End routine' }).click();
+    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await page.getByPlaceholder('Write a note...').fill('Felt strong');
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 
-    const toast = page.getByText('Routine ended.');
+    const toast = page.getByText('Note saved', { exact: true });
     await expect(toast).toBeVisible();
     // The session is still live, so both are on screen at once -- the only state in which this can
     // be measured at all.

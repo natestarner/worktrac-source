@@ -25,7 +25,7 @@ import { endWorkout } from '../../api/sessions';
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The search screen's UIContext pair (LogTab opens and closes it); closed unless a test says so.
-const SEARCH_UI = { exerciseSearchOpen: false, setExerciseSearchOpen: vi.fn() };
+const SEARCH_UI = { exerciseSearchOpen: false, setExerciseSearchOpen: vi.fn(), setEndSheet: vi.fn() };
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useTags', () => ({ useTags: vi.fn() }));
@@ -234,32 +234,41 @@ describe('LogTab routine nav button placement', () => {
       expect(screen.getByRole('button', { name: 'Bench Press' })).toHaveAttribute('aria-current', 'step');
     });
 
-    it('offers "Finish routine" when every step ahead is done, and says what was skipped', () => {
+    // Finishing ASKS rather than ending on the spot: the routine's question (EndWorkoutSheet in
+    // its routine form, which SessionBar renders), carrying the same status the pills show. Nothing
+    // ends, and the person stays where they are, until they answer it.
+    it('asks how to finish when every step ahead is done, saying what was skipped', () => {
       const appState = baseAppState({ selectedExerciseId: 1, routineIndex: 0, routineLoggedSteps: [1] });
       useAppState.mockReturnValue(appState);
       useSessionEntries.mockReturnValue([pressSet]);
-      const showToast = vi.fn();
-      useUI.mockReturnValue({ ...SEARCH_UI, showToast });
+      const setEndSheet = vi.fn();
+      useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
-      expect(appState.nextExerciseInRoutine).toHaveBeenCalledWith(null);
-      expect(showToast).toHaveBeenCalledWith('Routine finished — 1 skipped', 2400);
-      // Finishing ends on the Log page.
-      expect(routed.pathname).toBe('/app/log');
+      expect(setEndSheet).toHaveBeenCalledWith({
+        personId: appState.activePersonId,
+        ended: false,
+        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped' },
+      });
+      expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
+      expect(appState.endRoutine).not.toHaveBeenCalled();
+      expect(routed.pathname).toBe('/app/log/exercise/1');
     });
 
-    it('says "Routine complete!" only when every step was done', () => {
+    it('says only how many were done when every step was', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1, routineLoggedSteps: [0, 1] }));
       useSessionEntries.mockReturnValue([benchSet, pressSet]);
-      const showToast = vi.fn();
-      useUI.mockReturnValue({ ...SEARCH_UI, showToast });
+      const setEndSheet = vi.fn();
+      useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
-      expect(showToast).toHaveBeenCalledWith('Routine complete!', 2400);
+      expect(setEndSheet).toHaveBeenCalledWith(
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done' } }),
+      );
     });
 
     it("records the current step when a set is logged for the current step's exercise", () => {
@@ -302,17 +311,23 @@ describe('LogTab routine nav button placement', () => {
   // solely on the LAST step -- so bailing out at step 1 of 8 meant scrubbing the pill strip to
   // the end and tapping in, or stepping through every remaining exercise.
   describe('ending a routine early', () => {
-    it('offers "End routine" on the exercise screen and clears the routine', () => {
+    // The same question as finishing (Nate, 2026-12-03): one dialog, the same three answers.
+    // Ending happens only once it is answered -- that is SessionBar's and the sheet's to test.
+    it('offers "End routine" on the exercise screen, which asks the routine question', () => {
       const appState = baseAppState({ selectedExerciseId: 1, routineIndex: 0 });
       useAppState.mockReturnValue(appState);
-      const showToast = vi.fn();
-      useUI.mockReturnValue({ ...SEARCH_UI, showToast });
+      const setEndSheet = vi.fn();
+      useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
       fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
-      expect(appState.endRoutine).toHaveBeenCalled();
-      expect(showToast).toHaveBeenCalledWith('Routine ended.');
+      expect(setEndSheet).toHaveBeenCalledWith({
+        personId: appState.activePersonId,
+        ended: false,
+        routine: { name: 'Push Day', status: '0 of 2 done' },
+      });
+      expect(appState.endRoutine).not.toHaveBeenCalled();
     });
 
     // The whole point of the placement: the routine card renders above BOTH the picker and the
@@ -320,12 +335,14 @@ describe('LogTab routine nav button placement', () => {
     it('offers "End routine" on the picker too, with no exercise selected', () => {
       const appState = baseAppState({ selectedExerciseId: null, routineIndex: 0 });
       useAppState.mockReturnValue(appState);
+      const setEndSheet = vi.fn();
+      useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
       expect(screen.getByText('exercise-picker')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
-      expect(appState.endRoutine).toHaveBeenCalled();
+      expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ routine: expect.any(Object) }));
     });
 
     // Reachable from the FIRST step, not just the last -- this is the gap the button exists to
@@ -338,8 +355,8 @@ describe('LogTab routine nav button placement', () => {
       expect(screen.queryByText('Finish routine')).not.toBeInTheDocument();
     });
 
-    // Ending the ROUTINE is not ending the WORKOUT: the session stays live (no endWorkout call,
-    // no confirm modal), so the person can keep logging off-script. The reverse direction --
+    // Ending the ROUTINE is not ending the WORKOUT: the session stays live (no endWorkout call;
+    // the question's "End routine only" keeps it so), so the person can keep logging off-script. The reverse direction --
     // ending the workout also ends the routine -- is covered separately below.
     it('leaves the live workout session running', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));

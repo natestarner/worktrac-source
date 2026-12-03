@@ -61,11 +61,17 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     // Nothing is left AHEAD of Press, so the button finishes rather than revisiting Squat.
     await expect(page.getByRole('button', { name: 'Finish routine' })).toBeVisible();
 
-    // Log Press, then finish: the toast owns up to the one step that was skipped.
+    // Log Press, then finish: the question owns up to the one step that was skipped, and the
+    // workout carries on after "End routine only" in every mode.
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Finish routine' }).click();
-    await expect(page.getByText('Routine finished — 1 skipped', { exact: true })).toBeVisible();
+    const ask = page.getByRole('dialog', { name: 'End Push Day?' });
+    await expect(ask.getByText('2 of 3 done · 1 skipped', { exact: true })).toBeVisible();
+    await ask.getByRole('button', { name: 'End routine only' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('3 of 3')).toHaveCount(0);
+    await expect(page.getByText('Session in progress')).toBeVisible();
   },
 });

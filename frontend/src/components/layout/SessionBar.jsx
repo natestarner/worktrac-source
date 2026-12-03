@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { queryClient } from '../../lib/queryClient';
 import { tryForceUpdate } from '../../lib/swUpdate';
 import { useAppState } from '../../context/AppStateContext';
@@ -34,13 +34,12 @@ export default function SessionBar() {
   const { activePersonId, editingSession, endRoutine } = useAppState();
   const { closeExercise } = useExerciseScreen();
   const { session, refetch: refetchLiveSession } = useLiveSession(activePersonId);
-  const { restTimers, showToast } = useUI();
+  // The end-workout sheet: `{ personId, ended, routine }` while it is open, or null. `ended` flips
+  // at the End tap, after which the sheet outlives the bar it was opened from. In UIContext so the
+  // routine card (LogTab) can open the same sheet as its routine question; it is still rendered,
+  // and everything after it still handled, here.
+  const { restTimers, showToast, endSheet, setEndSheet } = useUI();
   const [restEnabled] = useRestTimerPreference(activePersonId);
-  // The end-workout sheet: `{ personId, ended }` while it is open, or null. `ended` flips at the
-  // End tap, after which the sheet outlives the bar it was opened from. Plain local state, not
-  // UIContext: the sheet is a modal, so nobody can switch person under it, and it is in memory
-  // only -- a reload closes it, which is the right outcome for a summary.
-  const [endSheet, setEndSheet] = useState(null);
 
   // Editing a past session is an editor, not a live session -- and its own date/time card stays in
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
@@ -81,10 +80,17 @@ export default function SessionBar() {
 
   // A sheet still asking "End this workout?" when the workout ends some other way (another device's
   // End, seen on a refetch) has nothing left to ask about. It used to live inside the bar and went
-  // with it; it now outlives the bar, so it is closed here instead -- during render, React's
-  // pattern for state that follows a prop, so no frame ever draws the orphaned question. The End
-  // tap itself never lands here: it marks the sheet `ended` in the same event that clears the bar.
-  if (endSheet && !endSheet.ended && !visible) setEndSheet(null);
+  // with it; it now outlives the bar, so it is closed here instead -- in a LAYOUT effect, before
+  // the browser paints, so no frame ever draws the orphaned question (the state is the provider's
+  // now, and setting a parent's state during render is not allowed). The End tap itself never
+  // lands here: it marks the sheet `ended` in the same event that clears the bar.
+  //
+  // A routine's question stays open: it still has "End routine only" and "Back to routine" to
+  // offer, and it can be opened with no workout at all (a routine started, nothing logged yet). It
+  // simply stops offering to end a workout that is not there (`canEndWorkout`).
+  useLayoutEffect(() => {
+    if (endSheet && !endSheet.ended && !endSheet.routine && !visible) setEndSheet(null);
+  }, [endSheet, visible, setEndSheet]);
 
   // The End tap itself. The sheet has already captured the card and queued the END_WORKOUT write.
   function handleEnded({ hadSets, staysOpen }) {
@@ -122,11 +128,21 @@ export default function SessionBar() {
   // and the sheet's "Workout done" state is what follows it. Modal portals onto document.body, so
   // its place in this tree draws nothing -- but it keeps ONE place in it (the fragment's second
   // child, bar or no bar), so the bar going under it can never remount the sheet and drop its state.
+  // "End routine only": the routine card goes, the workout carries on, and the person stays exactly
+  // where they are -- END_ROUTINE leaves the open exercise alone (log-screen.md).
+  function handleEndRoutineOnly() {
+    setEndSheet(null);
+    endRoutine();
+  }
+
   const sheet = endSheet && (
     <EndWorkoutSheet
       personId={endSheet.personId}
       sessionId={session?.id ?? null}
+      routine={endSheet.routine}
+      canEndWorkout={visible || !!endSheet.ended}
       onCancel={() => setEndSheet(null)}
+      onEndRoutineOnly={handleEndRoutineOnly}
       onEnded={handleEnded}
       onClose={handleClosedAfterEnd}
     />

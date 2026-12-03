@@ -39,7 +39,7 @@ function routineBannerDismissKey(personId) {
 
 export default function LogTab() {
   const navigate = useNavigate();
-  const { showToast } = useUI();
+  const { setEndSheet } = useUI();
   const {
     activePersonId,
     activeRoutineId,
@@ -446,15 +446,30 @@ export default function LogTab() {
     if (pill?.scrollIntoView) pill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [routineIndex, activeRoutineId]);
 
+  // "Finish routine" (Next with nothing left ahead) and "End routine" open the SAME question --
+  // the end-workout sheet in its routine form, rendered by SessionBar (EndWorkoutSheet's
+  // RoutineActions). Both used to end the routine on the spot with a toast, which said nothing
+  // about the workout carrying on: people finished a routine and left the session open for hours.
+  // "3 of 5 done" counts the steps with a set logged; "skipped" the ones passed over, the pills'
+  // own meaning (utils/routineProgress.js). With nothing left ahead (Finish), the step on screen is
+  // passed over too, so every step not done counts -- what the old finish toast said.
+  function askToEndRoutine() {
+    const total = activeRoutine.exercises.length;
+    const doneCount = progress.done.filter(Boolean).length;
+    const skippedCount =
+      progress.nextIndex == null ? total - doneCount : progress.skipped.filter(Boolean).length;
+    const status = `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`;
+    setEndSheet({ personId: activePersonId, ended: false, routine: { name: activeRoutine.name, status } });
+  }
+
   function handleNextExercise() {
     if (!activeRoutine) return;
-    nextExerciseInRoutine(progress.nextIndex);
-    if (progress.nextIndex != null) showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
-    else closeExercise();
     if (progress.nextIndex == null) {
-      const skippedCount = progress.done.filter((isDone) => !isDone).length;
-      showToast(skippedCount === 0 ? 'Routine complete!' : `Routine finished — ${skippedCount} skipped`, 2400);
+      askToEndRoutine();
+      return;
     }
+    nextExerciseInRoutine(progress.nextIndex);
+    showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
   }
 
   // Marks the current step as logged -- but only when the set is for the current step's exercise.
@@ -466,17 +481,14 @@ export default function LogTab() {
     }
   }
 
-  // Bailing out of a routine partway through, as distinct from completing it via "Finish
-  // routine". END_ROUTINE deliberately leaves the open exercise alone (unlike stepping past
-  // the last exercise, which returns to the picker), so this drops the routine chrome and leaves
-  // the person exactly where they are -- free to keep logging the exercise they're on, off-script.
-  //
-  // No confirm dialog: this clears client-side navigation state only. Nothing logged is touched,
-  // and the routine can be restarted from the picker's quick-start list. A modal here would cost
-  // a tap on every deliberate use to guard an action with nothing to undo.
+  // Bailing out of a routine partway through asks the same question as finishing it. It was a bare
+  // END_ROUTINE plus a toast, on the grounds that a dialog taxes every deliberate use of an action
+  // with nothing to undo. What changed that (Nate, 2026-12-03) is that the dialog now offers a real
+  // choice -- end the workout too, or keep training -- rather than "are you sure?". "End routine
+  // only" is still END_ROUTINE, which leaves the open exercise alone.
   function handleEndRoutine() {
-    endRoutine();
-    showToast('Routine ended.');
+    if (!activeRoutine) return;
+    askToEndRoutine();
   }
 
   return (
