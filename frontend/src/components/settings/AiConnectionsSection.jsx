@@ -234,7 +234,7 @@ const SETUP_NOTES = {
   claude:
     'Works on every Claude plan, including Free, which allows one custom connector. On a Claude Team or Enterprise plan, an owner adds it first.',
   chatgpt: "Add it in a browser: ChatGPT's phone app can't add one yet. Custom connectors need a paid ChatGPT plan.",
-  grok: 'Add it on grok.com in a browser. Connectors are on every Grok plan; on Grok Business or Enterprise, a team admin adds it first.',
+  grok: "Add it on grok.com in a browser; it then works in Grok's phone app too. Connectors are on every Grok plan; on Grok Business or Enterprise, a team admin adds it first.",
 };
 
 // The address with a Copy button. Typing a URL on a phone is the step people get wrong; copying is

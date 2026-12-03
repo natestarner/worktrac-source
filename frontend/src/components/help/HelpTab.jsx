@@ -1452,8 +1452,9 @@ export default function HelpTab() {
             can&rsquo;t add one yet. Custom connectors need a paid ChatGPT plan.
           </li>
           <li>
-            <strong>Grok:</strong> add it on grok.com in a browser, under <T>Connectors</T>. Connectors
-            are on every Grok plan; on Grok Business or Enterprise, a team admin adds it first.
+            <strong>Grok:</strong> add it on grok.com in a browser, under <T>Connectors</T>; it then
+            works in Grok&rsquo;s phone app too. Connectors are on every Grok plan; on Grok Business or
+            Enterprise, a team admin adds it first.
           </li>
         </ul>
 
