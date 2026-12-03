@@ -35,6 +35,14 @@ export function UIProvider({ children }) {
   // it is open, so nobody can switch away mid-search. Not persisted: a reload lands on the Log page,
   // because only a tap can raise the keyboard.
   const [exerciseSearchOpen, setExerciseSearchOpen] = useState(false);
+  // The end-workout sheet (EndWorkoutSheet, rendered by SessionBar): `{ personId, ended, routine }`
+  // while it is open, or null. `routine` is set when the routine card opened it (Finish routine /
+  // End routine): `{ name, status }`, which turns the sheet into the routine's own three-way
+  // question. Here rather than in SessionBar because the routine card is LogTab's, and both must
+  // open the ONE sheet -- SessionBar still owns everything that follows it. Not per person: the
+  // sheet is a modal, so nobody can switch person under it. Not persisted: a reload closes it,
+  // which is the right outcome for a question and a summary.
+  const [endSheet, setEndSheet] = useState(null);
 
   // Suppresses the first-run welcome modal while a brand-new household is parked on the billing
   // screen, having arrived from marketing's "Go Plus". A modal interrupting someone who came here
@@ -351,6 +359,8 @@ export function UIProvider({ children }) {
       endTour,
       exerciseSearchOpen,
       setExerciseSearchOpen,
+      endSheet,
+      setEndSheet,
       onboardingDeferred,
       deferOnboarding,
       releaseOnboarding,
@@ -367,6 +377,7 @@ export function UIProvider({ children }) {
       celebration,
       tour,
       exerciseSearchOpen,
+      endSheet,
       onboardingDeferred,
       restTimers,
       holdTimers,

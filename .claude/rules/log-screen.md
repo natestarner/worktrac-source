@@ -822,7 +822,7 @@ cycling back.
 ### A green pill means a set was logged AT that step — never "it's behind you"
 
 `utils/routineProgress.js` is the one derivation behind the pills, the Next/Finish button and the
-finish toast. Pills used to go green for `idx < routineIndex`, so skipping ahead painted every
+routine question's status line. Pills used to go green for `idx < routineIndex`, so skipping ahead painted every
 earlier exercise as complete.
 
 - **Done = the step index is in `PERSON_DEFAULTS.routineLoggedSteps`**, recorded synchronously when
@@ -863,17 +863,28 @@ readout there with nothing but the pills to act on.
   control that cleared routine state was `Finish routine`, which appears on the **last** step
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
-- **The two exits are not redundant, and neither should be folded into the other.** `Finish
-  routine` is `NEXT_EXERCISE_IN_ROUTINE` with a null `nextIndex` plus `closeExercise()`, so
-  it ends back on the picker with a toast — "Routine complete!" only when every step is done,
-  otherwise "Routine finished — N skipped". `END_ROUTINE` deliberately leaves
-  the open exercise **alone**, so bailing out drops the routine chrome and leaves the person on
-  the exercise they were on, free to keep logging off-script.
-- **No confirm dialog on `End routine`.** It clears client-side navigation state only — nothing
-  logged is touched, and the routine restarts from the picker's quick-start list, which
-  `ExercisePicker` shows precisely when no routine is active. A modal would tax every deliberate
-  use to guard an action with nothing to undo. (`EndWorkoutSheet` is the opposite case: it
-  ends a real session server-side, and calls `endRoutine()` on the way through.)
+- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03)** — the
+  end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`, rendered by
+  `SessionBar`; `LogTab#askToEndRoutine` opens it through UIContext's `endSheet`). Title
+  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), the workout's card, "Your workout
+  keeps going until you end it.", then three stacked buttons, each naming what it ENDS:
+  - **End routine & workout** = the End workout tap exactly (no second confirm); the sheet carries
+    on as "Workout done" with the card.
+  - **End routine only** = `END_ROUTINE`, which leaves the open exercise **alone**, so the person
+    stays on the exercise they were on, session running, free to keep logging off-script.
+  - **Back to routine** = nothing (like the X and Escape).
+  It replaced two toasts ("Routine finished — N skipped", "Routine ended.") that said nothing
+  about the workout carrying on, so people finished a routine and left the session open. It is a
+  choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
+  applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
+  to the dialog, `exact: true` for the bare one.
+- **With no workout to end, only the routine can end.** No live session (a routine started,
+  nothing logged) or a past session being edited → `canEndWorkout` false: no card, no "keeps
+  going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the
+  workout's own question, SessionBar does NOT auto-close the routine form when the session
+  disappears; it just stops offering the workout.
+- **"skipped" on Finish counts every step not done** (nothing is left ahead, so the step on screen
+  was passed over too); on an early End it is the pills' own skipped count.
 
 None of this is a connectivity branch — routine position is pure client state — so it does not
 belong on `resilience.md`'s register.

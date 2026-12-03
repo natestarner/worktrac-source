@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SessionBar from './SessionBar';
 import { useAppState } from '../../context/AppStateContext';
@@ -58,6 +59,17 @@ function baseUI(overrides = {}) {
   return { restTimers: {}, showToast: vi.fn(), clearRestTimer: vi.fn(), ...overrides };
 }
 
+// The sheet's open state lives in UIContext (the routine card opens the same sheet), so the mock
+// has to HOLD it: a real useState, run inside whichever component calls useUI. SessionBar is the
+// one that reads it; EndWorkoutSheet's own call gets a separate, unused copy.
+// `initialSheet` stands in for the routine card (LogTab) having opened it.
+function mockUI(ui, initialSheet = null) {
+  useUI.mockImplementation(function useMockUI() {
+    const [endSheet, setEndSheet] = useState(initialSheet);
+    return { endSheet, setEndSheet, ...ui };
+  });
+}
+
 const liveSession = { id: 55, startedAt: '2026-07-15T12:00:00Z' };
 
 function restTimer(overrides = {}) {
@@ -75,7 +87,7 @@ function restReadout() {
 beforeEach(() => {
   vi.clearAllMocks();
   useAppState.mockReturnValue(baseAppState());
-  useUI.mockReturnValue(baseUI());
+  mockUI(baseUI());
   useLiveSession.mockReturnValue({ session: liveSession, refetch: vi.fn() });
   useRestTimerPreference.mockReturnValue([true, vi.fn()]);
   useSessionRecap.mockReturnValue({ exerciseCount: 3, setCount: 12, startedAt: liveSession.startedAt });
@@ -172,7 +184,7 @@ describe('SessionBar rest readout', () => {
   });
 
   it('shows elapsed alone while under the target', () => {
-    useUI.mockReturnValue(baseUI({ restTimers: restTimer({ elapsed: 72 }) }));
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 72 }) }));
     render(<SessionBar />);
 
     expect(restReadout()).toHaveAccessibleName('Rest 1:12');
@@ -181,7 +193,7 @@ describe('SessionBar rest readout', () => {
 
   // Overrun is the number the old countdown destroyed by deleting itself at zero.
   it('adds the overage once past the target', () => {
-    useUI.mockReturnValue(baseUI({ restTimers: restTimer({ elapsed: 112 }) }));
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 112 }) }));
     render(<SessionBar />);
 
     expect(restReadout()).toHaveAccessibleName('Rest 1:52, 0:22 past target');
@@ -193,7 +205,7 @@ describe('SessionBar rest readout', () => {
   });
 
   it('freezes both numbers at the ceiling instead of climbing forever', () => {
-    useUI.mockReturnValue(baseUI({ restTimers: restTimer({ elapsed: 600, capped: true }) }));
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 600, capped: true }) }));
     render(<SessionBar />);
 
     expect(screen.getByText('10:00')).toBeInTheDocument();
@@ -201,11 +213,11 @@ describe('SessionBar rest readout', () => {
   });
 
   it('fills the progress bar proportionally and stops at full', () => {
-    useUI.mockReturnValue(baseUI({ restTimers: restTimer({ elapsed: 45 }) }));
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 45 }) }));
     const { container, rerender } = render(<SessionBar />);
     expect(container.querySelector('.session-bar-progress').style.width).toBe('50%');
 
-    useUI.mockReturnValue(baseUI({ restTimers: restTimer({ elapsed: 300 }) }));
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 300 }) }));
     rerender(<SessionBar />);
     expect(container.querySelector('.session-bar-progress').style.width).toBe('100%');
   });
@@ -214,7 +226,7 @@ describe('SessionBar rest readout', () => {
   // timer off still has a workout to end.
   it('hides the readout but keeps the bar when the rest timer preference is off', () => {
     useRestTimerPreference.mockReturnValue([false, vi.fn()]);
-    useUI.mockReturnValue(baseUI({ restTimers: restTimer({ elapsed: 45 }) }));
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 45 }) }));
     render(<SessionBar />);
 
     expect(restReadout()).toBeNull();
@@ -225,7 +237,7 @@ describe('SessionBar rest readout', () => {
   // Per-person isolation: restTimers is keyed by personId, so someone else's running timer must
   // never surface on the active person's bar.
   it("never shows another person's rest timer", () => {
-    useUI.mockReturnValue(baseUI({ restTimers: { 8: { startedAt: 1, targetSeconds: 90, elapsed: 45, capped: false } } }));
+    mockUI(baseUI({ restTimers: { 8: { startedAt: 1, targetSeconds: 90, elapsed: 45, capped: false } } }));
     render(<SessionBar />);
 
     expect(restReadout()).toBeNull();
@@ -256,7 +268,7 @@ describe('SessionBar end workout', () => {
     const appState = baseAppState();
     useAppState.mockReturnValue(appState);
     const clearRestTimer = vi.fn();
-    useUI.mockReturnValue(baseUI({ clearRestTimer, restTimers: restTimer({ elapsed: 30 }) }));
+    mockUI(baseUI({ clearRestTimer, restTimers: restTimer({ elapsed: 30 }) }));
     render(<SessionBar />);
 
     await endTheWorkout();
@@ -305,7 +317,7 @@ describe('SessionBar end workout', () => {
   // after the End -- not a recount against a cache the End has cleared.
   it('shows what was actually done while asking, and keeps it after the End', async () => {
     const showToast = vi.fn();
-    useUI.mockReturnValue(baseUI({ showToast }));
+    mockUI(baseUI({ showToast }));
     // Anchored to now, not to `liveSession`'s fixed date: the duration is measured against the real
     // clock, so a literal startedAt would render however long ago that date happens to be.
     const startedAt = new Date(Date.now() - 47 * 60 * 1000).toISOString();
@@ -495,7 +507,7 @@ describe('SessionBar end workout', () => {
   // (Where the sheet stays open as "Workout done", that IS the confirmation -- see above.)
   it('says the workout was saved when the sheet closes at the End', async () => {
     const showToast = vi.fn();
-    useUI.mockReturnValue(baseUI({ showToast }));
+    mockUI(baseUI({ showToast }));
     useAuth.mockReturnValue({ people: [{ id: 7, name: 'Sam' }, { id: 8, name: 'Alex' }], account: { id: 1 } });
     useSessionRecap.mockReturnValue({ exerciseCount: 3, setCount: 12, startedAt: liveSession.startedAt });
     render(<SessionBar />);
@@ -509,7 +521,7 @@ describe('SessionBar end workout', () => {
 
   it('falls back to the plain sentence when there is nothing to report', async () => {
     const showToast = vi.fn();
-    useUI.mockReturnValue(baseUI({ showToast }));
+    mockUI(baseUI({ showToast }));
     useSessionRecap.mockReturnValue({ exerciseCount: 0, setCount: 0, startedAt: liveSession.startedAt });
     render(<SessionBar />);
 
@@ -523,5 +535,114 @@ describe('SessionBar end workout', () => {
     // No card and nothing to ask, so the End closes the sheet and the forced update runs at once.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(tryForceUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Finish routine and End routine (LogTab's routine card) open the SAME sheet, as the routine's
+// question: three choices, each naming what it ends, over the workout's card.
+describe('SessionBar end routine', () => {
+  const routineSheet = {
+    personId: 7,
+    ended: false,
+    routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped' },
+  };
+
+  function openRoutineSheet() {
+    mockUI(baseUI(), routineSheet);
+  }
+
+  it('asks about the routine over the card, and says the workout keeps going', () => {
+    openRoutineSheet();
+    render(<SessionBar />);
+
+    const dialog = screen.getByRole('dialog', { name: 'End Push Day?' });
+    const sheet = within(dialog);
+    expect(sheet.getByText('1 of 2 done · 1 skipped')).toBeInTheDocument();
+    expect(dialog.querySelector('.brand-card')).not.toBeNull();
+    expect(sheet.getByText('Your workout keeps going until you end it.')).toBeInTheDocument();
+    expect(sheet.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '',
+      'End routine & workout',
+      'End routine only',
+      'Back to routine',
+    ]);
+  });
+
+  it('"End routine only" ends the routine and leaves the workout and the screen alone', () => {
+    const appState = baseAppState();
+    useAppState.mockReturnValue(appState);
+    openRoutineSheet();
+    render(<SessionBar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
+
+    expect(appState.endRoutine).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(endWorkout).not.toHaveBeenCalled();
+    expect(mockCloseExercise).not.toHaveBeenCalled();
+    expect(tryForceUpdate).not.toHaveBeenCalled();
+    expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+  });
+
+  it('"Back to routine" ends nothing', () => {
+    const appState = baseAppState();
+    useAppState.mockReturnValue(appState);
+    openRoutineSheet();
+    render(<SessionBar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to routine' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(appState.endRoutine).not.toHaveBeenCalled();
+    expect(endWorkout).not.toHaveBeenCalled();
+    expect(tryForceUpdate).not.toHaveBeenCalled();
+  });
+
+  // Exactly the End workout tap, with no second "are you sure?": the sheet carries on as
+  // "Workout done" with the card it captured.
+  it('"End routine & workout" ends both, and keeps the card', async () => {
+    const appState = baseAppState();
+    useAppState.mockReturnValue(appState);
+    openRoutineSheet();
+    render(<SessionBar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
+
+    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
+    expect(appState.endRoutine).toHaveBeenCalled();
+    expect(mockCloseExercise).toHaveBeenCalled();
+    const done = await screen.findByRole('dialog', { name: 'Workout done' });
+    expect(within(done).getByText('12')).toBeInTheDocument();
+  });
+
+  // A routine started with nothing logged yet has no workout to end: only the routine can go.
+  it('offers only the routine when there is no workout, and is not closed for it', () => {
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    openRoutineSheet();
+    render(<SessionBar />);
+
+    const dialog = screen.getByRole('dialog', { name: 'End Push Day?' });
+    const sheet = within(dialog);
+    expect(dialog.querySelector('.brand-card')).toBeNull();
+    expect(sheet.queryByText('Your workout keeps going until you end it.')).not.toBeInTheDocument();
+    expect(sheet.queryByRole('button', { name: 'End routine & workout' })).not.toBeInTheDocument();
+    expect(sheet.queryByRole('button', { name: 'End routine only' })).not.toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Back to routine' })).toBeInTheDocument();
+  });
+
+  // Unlike the workout's own question, the routine's survives the workout ending elsewhere: it
+  // simply stops offering to end it.
+  it('stays open when the workout ends elsewhere, without the workout choice', () => {
+    openRoutineSheet();
+    const { rerender } = render(<SessionBar />);
+    expect(screen.getByRole('button', { name: 'End routine & workout' })).toBeInTheDocument();
+
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    rerender(<SessionBar />);
+
+    expect(screen.getByRole('dialog', { name: 'End Push Day?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End routine & workout' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
   });
 });

@@ -42,10 +42,16 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 2')).toBeVisible();
 
-    // Nothing was logged, so finishing owns up to both steps being skipped rather than calling
-    // the routine complete.
+    // Finishing asks rather than ending on the spot. Nothing was logged, so the question owns up
+    // to both steps being skipped -- and with no workout started there is no workout to end, so
+    // only the routine is offered.
     await page.getByRole('button', { name: 'Finish routine' }).click();
-    await expect(page.getByText('Routine finished — 2 skipped', { exact: true })).toBeVisible();
+    const ask = page.getByRole('dialog', { name: 'End Push Day?' });
+    await expect(ask.getByText('0 of 2 done · 2 skipped', { exact: true })).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'End routine & workout' })).toHaveCount(0);
+    await ask.getByRole('button', { name: 'End routine', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('2 of 2')).toHaveCount(0);
   });
 
   // A routine is meant to walk you through a whole workout, and plenty of workouts cycle back to
@@ -101,8 +107,17 @@ test.describe('Routines', () => {
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
 
+    // Finishing mid-workout offers all three answers, over the workout's card. Ending both is the
+    // End workout tap itself: the sheet carries on as "Workout done", and the bar is gone.
     await page.getByRole('button', { name: 'Finish routine' }).click();
-    await expect(page.getByText('Routine finished — 1 skipped', { exact: true })).toBeVisible();
+    const ask = page.getByRole('dialog', { name: 'End Cycle?' });
+    await expect(ask.getByText('2 of 3 done · 1 skipped', { exact: true })).toBeVisible();
+    await expect(ask.getByText('Your workout keeps going until you end it.', { exact: true })).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'End routine only' })).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'Back to routine' })).toBeVisible();
+    await ask.getByRole('button', { name: 'End routine & workout' }).click();
+    await expect(page.getByRole('dialog', { name: 'Workout done' })).toBeVisible();
+    await expect(page.getByText('Session in progress')).toHaveCount(0);
   });
 
   // The grip handle's arrow-key path is covered in RoutineFormModal.test.jsx -- jsdom never lays
@@ -225,7 +240,17 @@ test.describe('Routines', () => {
     await expect(page.getByRole('button', { name: 'Finish routine' })).toHaveCount(0);
     await page.getByRole('button', { name: 'End routine' }).click();
 
-    await expect(page.getByText('Routine ended.', { exact: true })).toBeVisible();
+    // It asks the same question as finishing. Back to routine changes nothing; with no workout
+    // started yet, End routine is the only ending on offer.
+    const ask = page.getByRole('dialog', { name: 'End Long Day?' });
+    await expect(ask.getByText('0 of 3 done', { exact: true })).toBeVisible();
+    await ask.getByRole('button', { name: 'Back to routine' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('1 of 3')).toBeVisible();
+
+    await page.getByRole('button', { name: 'End routine' }).click();
+    await ask.getByRole('button', { name: 'End routine', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('1 of 3')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'End routine' })).toHaveCount(0);
 
