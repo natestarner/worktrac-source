@@ -59,7 +59,7 @@ public class AiOAuthService {
     static final Duration CODE_TTL = Duration.ofSeconds(60);
     private static final int MAX_STATE = 1000;
     static final String EXPIRED_MESSAGE =
-            "This connection request has expired or was already used. Start again from Claude or ChatGPT.";
+            "This connection request has expired or was already used. Start again from your AI app.";
 
     private final AiConnectProperties properties;
     private final AiClientRegistry clients;
@@ -109,7 +109,7 @@ public class AiOAuthService {
     public AuthorizeOutcome authorize(AuthorizeParams p) {
         Optional<AiClientRegistry.Registered> client = clients.find(p.clientId());
         if (client.isEmpty()) {
-            return new ShowError("Huddle doesn't recognise the app that sent you here. Start again from Claude or ChatGPT.");
+            return new ShowError("Huddle doesn't recognise the app that sent you here. Start again from your AI app.");
         }
         if (p.redirectUri() == null || !clients.matchesRegistered(client.get(), p.redirectUri())) {
             return new ShowError("The app that sent you here gave Huddle an address it can't send you back to.");

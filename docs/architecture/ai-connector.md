@@ -1,6 +1,6 @@
-# The AI connector: Claude and ChatGPT reading a household's training
+# The AI connector: Claude, ChatGPT and Grok reading a household's training
 
-Plus households can connect Claude or ChatGPT to Huddle and ask about their training. The AI app
+Plus households can connect Claude, ChatGPT or Grok to Huddle and ask about their training. The AI app
 talks to Huddle's MCP server at `https://api.huddle.fitness/mcp`, signed in through OAuth 2.1, and
 reads through nine read-only tools: eight over the household's training and `get_help`, Huddle's
 own help. Decided with Nate on 2026-12-01; the plan and its review are
@@ -9,8 +9,9 @@ the "Huddle AI Connector Plan" doc (decisions table at its top). Invariants a ch
 
 ## What a person sees
 
-1. In Claude (Settings → Connectors → Add custom connector) or ChatGPT, they add Huddle by its
-   address. Once the directory listings are approved they find it there instead.
+1. In Claude (Settings → Connectors → Add custom connector), ChatGPT or Grok (grok.com →
+   Connectors → New Connector → Custom), they add Huddle by its address. Once the Claude and ChatGPT
+   directory listings are approved they find it there instead; Grok has no directory.
 2. The AI app sends them to `app.huddle.fitness/connect`. Signed out, they sign in with the app's
    ordinary sign-in (password, Apple, Google) and come straight back (`lib/afterSignIn.js`).
 3. The consent page names the app and the domain it will return to, and lists the people they can
@@ -27,7 +28,7 @@ the "Huddle AI Connector Plan" doc (decisions table at its top). Invariants a ch
 | Decision | Why |
 |---|---|
 | Inside the existing Spring Boot API, not a separate service | The tools are thin wrappers over services the app already uses with its own `AccountAccess`, so every guard (visibility, coach-only check-ins, the Free window) applies unchanged. One thing to deploy and monitor. |
-| Claude and ChatGPT only in v1 | Open registration needs a hand-written metadata fetcher (an SSRF surface) and a look-alike-app defence. Registration is open in form (Claude and ChatGPT register dynamically) but refuses any callback that is not theirs or a loopback address (`AiClientRegistry`). Widening to Grok, Gemini and others later is that one rule plus an "unverified" label. |
+| Named AI apps only (Claude and ChatGPT in v1, Grok added 2026-12-03) | Open registration needs a hand-written metadata fetcher (an SSRF surface) and a look-alike-app defence. Registration is open in form (the apps register dynamically) but refuses any callback that is not one of theirs or a loopback address (`AiClientRegistry`). Each named app is added by hand ("Adding an AI app", below), so the consent page can name it with certainty and needs no "unverified" label. Opening registration to ANY app would be the step that needs that label. |
 | Our own small OAuth server, not Spring Authorization Server | Checked in its 7.2.0 source: its authorize endpoint needs an authenticated server session (Huddle has none and runs several replicas without sticky sessions), it rejects the `http://localhost` callbacks Claude Code uses, and its token store is unhashed. Bending it would have meant replacing its sign-in step, callback validation, storage and responses, plus adding Spring Session. What we wrote is four endpoints of plain, tested code; the cryptography is Nimbus (signing) and Spring Security's resource server (checking). |
 | Sign-in and consent in the web app | Reuses the existing password / Apple / Google sign-in instead of building a second one on the API domain. The authorize request waits in the database, so no server session exists anywhere. |
 | Stateless MCP (Spring AI 2.1, `protocol: STATELESS`) | No session id and nothing kept between calls, so any replica answers any call. |
@@ -39,7 +40,7 @@ the "Huddle AI Connector Plan" doc (decisions table at its top). Invariants a ch
 ## How it fits together
 
 ```
-AI app ──POST /oauth/register──────────► AiOAuthController ─► AiClientRegistry (callbacks: Claude, ChatGPT, loopback)
+AI app ──POST /oauth/register──────────► AiOAuthController ─► AiClientRegistry (callbacks: Claude, ChatGPT, Grok, loopback)
 AI app ──GET /oauth/authorize──────────► AiOAuthService.authorize ─► ai_authorization_requests (10 min)
        ◄─302 app.huddle.fitness/connect?request=KEY
 Browser ─/connect─► ConnectPage ─POST /api/ai-connect/requests/{lookup,approve}─► AiConnectController
@@ -93,7 +94,7 @@ AI app ──POST /mcp (Bearer)─► AiConnectSecurityConfig chain ─► AiCal
   removed login and a password change (the token version no longer matches) take effect on the
   next call, on every replica.
 - A desktop app (loopback callback) names itself, so its name always carries "(on this computer)"
-  on the consent page and in Settings; it can never pass as Claude or ChatGPT.
+  on the consent page and in Settings; it can never pass as Claude, ChatGPT or Grok.
 - A refresh must carry the app's `client_id` (OAuth 2.1 4.3).
 - **An approved connection emails the login that approved it** (`AiAppConnectedEvent` →
   `EmailService.sendAiAppConnected`, through the email outbox as `email.ai-app-connected`). A stolen
@@ -164,11 +165,39 @@ Counts are kept in memory and added to `ai_usage_daily` once a minute and on shu
   the new token carries the new key. Only one key is published at a time.
 - **Per environment:** `AI_CONNECT_PUBLIC_BASE_URL` (the API origin) and `AI_CONNECT_APP_BASE_URL`
   (the web app's). Every published URL is built from these, never from the request's Host.
-- **ChatGPT's callback:** `app.ai-connect.allowed-redirect-uris` carries Claude's published callback
-  and two for ChatGPT. Confirm ChatGPT's exact callback in its developer dashboard when registering
-  and adjust the list (an env var override) if it differs.
+- **The callbacks:** `app.ai-connect.allowed-redirect-uris` carries Claude's published callback,
+  two for ChatGPT and Grok's web one (`https://grok.com/connectors-oauth-exchange-code/`, trailing
+  slash and all). Neither deploy environment overrides the list, so the code's defaults apply to
+  both. Confirm a callback in the app's own docs before changing it; adjust with an env var
+  override if one moves.
 - **Lower scales to zero** and takes ~35 seconds to start, while Claude allows 10 seconds for
   discovery and token calls. Wake lower before connecting to it.
+
+## Adding an AI app
+
+Grok was the first app added after v1 (2026-12-03). Another (Gemini, Le Chat, ...) is the same
+steps, and never "accept any https callback":
+
+1. **Its exact callback, from its own docs.** Grok's is in X's developer docs
+   (docs.x.com/tools/mcp, "Grok (web)"): `https://grok.com/connectors-oauth-exchange-code/`. Add it
+   to `allowed-redirect-uris` and its web origin to `allowed-origins` (`AiConnectProperties`). An app
+   that only publishes a callback per user or per session can't be added this way.
+2. **A `Kind`** in `AiClientRegistry` (wire value and display name) and a host rule in `kindOf`,
+   which names the app from the callback the REQUEST uses. The email's subject and the consent
+   page's heading come from it.
+3. **A mark** in `AiAppLogo.jsx`, from its maker's own files and unaltered. Grok's is the two
+   `mark` paths of the logo grok.com serves in its header, in one colour like OpenAI's. Its maker's
+   brand page (SpaceX Super Intelligence) offers only the company's SpaceX marks for download; Nate
+   chose to use Grok's own mark anyway (2026-12-03).
+4. **A row in Settings** (`AiConnectionsSection`'s `APPS`, its first step and its plan note), the
+   handbook's `#ai` section (then regenerate `huddle-help.json`), `marketing/ai.html`, the plan
+   tables (`planCopy.js`, `index.html`, `pricing.html`), `family-safety.html`, and the privacy
+   policy's AI section with the maker's privacy-policy link.
+5. **Tests:** `AiConnectFlowTest` registers the exact callback and refuses near misses (no trailing
+   slash, another path, a subdomain, http), and the email and Settings tests name it.
+
+Mobile apps are a separate question: Grok's iOS and Android callbacks aren't published, so v1 of
+Grok is grok.com in a browser.
 
 ## Trying it locally
 
@@ -214,7 +243,8 @@ of MCP meant for it. Description wording isn't part of the frozen contract (name
 ## Later
 
 - `create_routine` behind a `huddle.routines.write` scope, with a "Made with AI" label.
-- Open registration (metadata documents, then dynamic registration) for other AI apps, with an
-  "unverified" label on the consent page.
+- Open registration (metadata documents, then dynamic registration) for any AI app, with an
+  "unverified" label on the consent page. Until then, apps are added one at a time ("Adding an AI
+  app").
 - A person with their own login granting a named household member's AI app access to them.
 - Pro clients, once a client can consent for themselves.

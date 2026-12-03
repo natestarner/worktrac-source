@@ -47,7 +47,7 @@ const SECTIONS = [
   { id: 'coaching', title: 'Training clients', group: 'Making it yours' },
   { id: 'plan', title: 'Plans', group: 'Making it yours' },
   { id: 'data', title: 'Import and export', group: 'Making it yours' },
-  { id: 'ai', title: 'Asking Claude or ChatGPT', group: 'Making it yours' },
+  { id: 'ai', title: 'Asking Claude, ChatGPT or Grok', group: 'Making it yours' },
   { id: 'offline', title: 'Losing the connection', group: 'When things go wrong' },
   { id: 'trouble', title: 'Getting help', group: 'When things go wrong' },
 ];
@@ -1253,8 +1253,8 @@ export default function HelpTab() {
         <p className="help-lede">
           Free is free for good. Not a trial that runs out. Plus adds your whole history, the
           ability to bring old workouts in, a personal login for anyone who wants one, trusted
-          logins that can log for everyone, and asking Claude or ChatGPT about your training (see{' '}
-          <a href="#ai">Asking Claude or ChatGPT</a>). Pro is
+          logins that can log for everyone, and asking Claude, ChatGPT or Grok about your training (see{' '}
+          <a href="#ai">Asking Claude, ChatGPT or Grok</a>). Pro is
           for personal trainers &mdash; it adds clients who can&rsquo;t see each other, assigned
           programs and a roster.
         </p>
@@ -1272,7 +1272,7 @@ export default function HelpTab() {
             ['A personal login for each person', 'No', 'Yes', 'Yes'],
             ['Keep everyone\u2019s training private from each other', 'No', 'No', 'Yes'],
             ['A second adult or assistant who logs for everyone', 'No', 'Yes', 'Yes'],
-            ['Ask Claude or ChatGPT about your training', 'No', 'Yes', 'Your own training'],
+            ['Ask Claude, ChatGPT or Grok about your training', 'No', 'Yes', 'Your own training'],
           ]}
         />
 
@@ -1415,9 +1415,9 @@ export default function HelpTab() {
         </Note>
       </Section>
 
-      <Section id="ai" title="Asking Claude or ChatGPT">
+      <Section id="ai" title="Asking Claude, ChatGPT or Grok">
         <p className="help-lede">
-          With <T>Plus</T>, you can ask Claude or ChatGPT about your training: how a lift is going,
+          With <T>Plus</T>, you can ask Claude, ChatGPT or Grok about your training: how a lift is going,
           what you set records in, what to do next. Only share what you allow. You choose whose
           training it can read, and it can never change anything.
         </p>
@@ -1425,9 +1425,10 @@ export default function HelpTab() {
         <h3 className="help-h3">Connecting</h3>
         <ul>
           <li>
-            In Claude or ChatGPT, add Huddle as a connector. Until Huddle is listed in their
-            directories, add it by address: in <T>App Settings</T> &rarr; <T>Connected AI apps</T>,{' '}
-            <T>Set up</T> beside Claude or ChatGPT shows the steps and the address to copy.
+            In the AI app, add Huddle as a connector. Until Huddle is listed in Claude&rsquo;s and
+            ChatGPT&rsquo;s directories, and always for Grok, add it by address: in{' '}
+            <T>App Settings</T> &rarr; <T>Connected AI apps</T>, <T>Set up</T> beside the app shows the
+            steps and the address to copy.
           </li>
           <li>
             Sign in to Huddle when it asks, tick whose training the app can read, and tap{' '}
@@ -1440,6 +1441,10 @@ export default function HelpTab() {
           <li>
             <strong>ChatGPT:</strong> add it on chatgpt.com in a browser, because ChatGPT&rsquo;s phone app
             can&rsquo;t add one yet. Custom connectors need a paid ChatGPT plan.
+          </li>
+          <li>
+            <strong>Grok:</strong> add it on grok.com in a browser, under <T>Connectors</T>. Connectors
+            are on every Grok plan; on Grok Business or Enterprise, a team admin adds it first.
           </li>
         </ul>
 
@@ -1467,7 +1472,7 @@ export default function HelpTab() {
 
         <Note title="What the AI app does with it">
           <p>
-            Claude and ChatGPT keep what they read under their own privacy policies. An AI can be
+            Claude, ChatGPT and Grok keep what they read under their own privacy policies. An AI can be
             wrong, and Huddle is a training log, not medical advice: check anything that matters with
             someone qualified, especially for children or an injury.
           </p>

@@ -113,6 +113,17 @@ class EmailServiceAiAppConnectedTest {
                 .contains("Huddle Security (on this computer) can now read the training of Nate");
     }
 
+    // Grok is a named app like Claude and ChatGPT: its own name heads the email. An unknown kind
+    // (a newer server's app, or a typo) is treated as an app on this computer, never as named.
+    @Test
+    void grokIsNamedAndAnUnknownKindIsTreatedAsLocal() {
+        assertThat(sent(connected("Grok", "grok", List.of("Nate"))).getSubject())
+                .isEqualTo("Grok was connected to your Huddle login");
+        setUp();
+        assertThat(sent(connected("Gemini", "gemini", List.of("Nate"))).getSubject())
+                .isEqualTo("An app on your computer was connected to your Huddle login");
+    }
+
     @Test
     void everyNameIsEscaped() {
         EmailMessage message = sent(new AiAppConnectedEvent(RECIPIENT, "<img src=x> (on this computer)", "local",

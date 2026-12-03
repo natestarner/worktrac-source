@@ -4573,7 +4573,7 @@ button.person-row {
 /* ─── The AI connector: app tiles, the consent page, Settings' app rows ───────────────────────────
    docs/architecture/ai-connector.md. The marks themselves are AiAppLogo.jsx. */
 
-/* One tile for every mark (Claude, ChatGPT, Huddle, an app on this computer), so a pair or a list
+/* One tile for every mark (Claude, ChatGPT, Grok, Huddle, an app on this computer), so a pair or a list
    of them reads as a set: the same surface, hairline and lift whatever sits on it. */
 .ai-app-tile {
   display: inline-flex;

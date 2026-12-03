@@ -16,7 +16,7 @@ export const PLAN_FEATURES = {
   FREE: [],
   // MANAGER_ROLE is the owner's "Trusted" toggle on a login (PeopleSection) -- a second adult who
   // logs for everyone. Plus and Pro both, mirroring BillingPlan.PLUS_FEATURES.
-  // AI_CONNECTIONS / AI_HOUSEHOLD_SHARING: Claude and ChatGPT reading the household's training
+  // AI_CONNECTIONS / AI_HOUSEHOLD_SHARING: Claude, ChatGPT and Grok reading the household's training
   // (docs/architecture/ai-connector.md).
   PLUS: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE', 'AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'],
   // Everything Plus has, plus what makes Pro a trainer product. A capability lands in this list in

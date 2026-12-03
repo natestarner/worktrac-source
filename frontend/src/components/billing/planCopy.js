@@ -48,7 +48,7 @@ export const PLUS_BENEFITS = [
   // one line per PlanFeature, which is how PlanFeatureMappingTest's note says to keep them aligned.
   { id: 'trusted', label: 'Trusted logins: let another adult log workouts for everyone' },
   // PlanFeature.AI_CONNECTIONS (+ AI_HOUSEHOLD_SHARING): docs/architecture/ai-connector.md.
-  { id: 'ai', label: 'Ask Claude or ChatGPT about your training, sharing only who you choose' },
+  { id: 'ai', label: 'Ask Claude, ChatGPT or Grok about your training, sharing only who you choose' },
 ];
 
 // What Pro adds ON TOP of Plus. Written as the difference rather than the whole list, because that

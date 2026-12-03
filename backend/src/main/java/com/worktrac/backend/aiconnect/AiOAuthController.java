@@ -143,7 +143,7 @@ public class AiOAuthController {
         if (!rateLimiter.tryConsumeAuthorization(ClientIpResolver.resolveClientIp(http), clientId,
                 properties.getAuthorizationsPerIpPerHour(), properties.getAuthorizationsPerClientPerHour())) {
             return errorPage(HttpStatus.TOO_MANY_REQUESTS,
-                    "Too many tries to connect an AI app just now. Wait an hour, then start again from Claude or ChatGPT.");
+                    "Too many tries to connect an AI app just now. Wait an hour, then start again from your AI app.");
         }
         AiOAuthService.AuthorizeOutcome outcome = oauth.authorize(new AiOAuthService.AuthorizeParams(
                 responseType, clientId, redirectUri, codeChallenge, method, state, scope, resource));

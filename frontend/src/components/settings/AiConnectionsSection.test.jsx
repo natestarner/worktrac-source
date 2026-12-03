@@ -97,15 +97,20 @@ describe('AiConnectionsSection', () => {
     expect(screen.queryByText(/No AI apps connected/)).not.toBeInTheDocument();
   });
   // Before anything is connected the section still says what is AVAILABLE, with each app's mark.
-  it('lists Claude and ChatGPT as available before anything is connected', async () => {
+  it('lists Claude, ChatGPT and Grok as available before anything is connected', async () => {
     listAiConnections.mockResolvedValue({
       enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
     });
     const { container } = renderSection();
     const rows = await screen.findAllByTestId('ai-available-app');
-    expect(rows.map((r) => r.textContent)).toEqual(['ClaudeNot connectedSet up', 'ChatGPTNot connectedSet up']);
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'ClaudeNot connectedSet up',
+      'ChatGPTNot connectedSet up',
+      'GrokNot connectedSet up',
+    ]);
     expect(container.querySelector('.ai-app-tile[data-kind="claude"]')).not.toBeNull();
     expect(container.querySelector('.ai-app-tile[data-kind="chatgpt"]')).not.toBeNull();
+    expect(container.querySelector('.ai-app-tile[data-kind="grok"]')).not.toBeNull();
   });
 
   // After: the connected app's row is the connection (with its mark and a Connected status), and
@@ -117,7 +122,7 @@ describe('AiConnectionsSection', () => {
     expect(connected.querySelector('.ai-app-tile[data-kind="claude"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Set up Claude' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Set up ChatGPT' })).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-testid="ai-available-app"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-testid="ai-available-app"]')).toHaveLength(2);
   });
 
   it("opens an app's steps with the address to paste, and copies it", async () => {
@@ -146,6 +151,36 @@ describe('AiConnectionsSection', () => {
     expect(chatgpt).toHaveTextContent('On chatgpt.com in a browser, open Plugins');
     expect(chatgpt).toHaveTextContent("ChatGPT's phone app can't add one yet");
     expect(chatgpt).toHaveTextContent('need a paid ChatGPT plan');
+  });
+
+  // Grok has no directory: it is always added by address, on grok.com.
+  it('says where Grok keeps its connectors', async () => {
+    listAiConnections.mockResolvedValue({
+      enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
+    });
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Grok' }));
+    const grok = document.getElementById('ai-setup-grok');
+    expect(grok).toHaveTextContent('On grok.com in a browser, open Connectors, choose New Connector, then Custom');
+    expect(grok).toHaveTextContent('pick whose training Grok can read');
+    expect(grok).toHaveTextContent('a team admin adds it first');
+  });
+
+  // A Grok connection is listed as Grok, with its own mark, and Grok's "Set up" row goes.
+  it('shows a Grok connection under its own mark', async () => {
+    listAiConnections.mockResolvedValue({
+      enabled: true, dailyLimit: 300, householdCallsToday: 1, household: [], includingYou: [],
+      yours: [{
+        id: 9, appName: 'Grok', appKind: 'grok', connectedBy: 'Nate', people: [{ id: 1, name: 'Nate' }],
+        lastUsedAt: null, callsToday: 1, callsThisMonth: 1,
+      }],
+    });
+    const { container } = renderSection();
+    const connected = await screen.findByTestId('ai-connection');
+    expect(connected).toHaveTextContent('Grok');
+    expect(connected.querySelector('.ai-app-tile[data-kind="grok"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set up Grok' })).not.toBeInTheDocument();
+    expect(container.querySelectorAll('[data-testid="ai-available-app"]')).toHaveLength(2);
   });
 
   it('says Claude takes Huddle on every plan, Free included', async () => {
@@ -179,7 +214,7 @@ describe('AiConnectionsSection', () => {
       enabled: true, dailyLimit: 300, householdCallsToday: 0, yours: [], household: [], includingYou: [],
     });
     renderSection();
-    expect(await screen.findAllByText('Included with Plus')).toHaveLength(2);
+    expect(await screen.findAllByText('Included with Plus')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /Set up/ })).not.toBeInTheDocument();
     expect(screen.getByText(/part of Plus/)).toBeInTheDocument();
   });

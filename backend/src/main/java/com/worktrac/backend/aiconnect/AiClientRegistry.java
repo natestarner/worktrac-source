@@ -16,16 +16,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /**
  * Which AI apps may connect, and where a sign-in may send someone afterwards.
  *
- * <p>⚠️ THIS IS THE v1 "CLAUDE AND CHATGPT ONLY" RULE. AI apps register themselves (OAuth dynamic
- * client registration, RFC 7591) because that is how Claude and ChatGPT connect to a server, but a
- * registration is refused unless EVERY callback it asks for is either one of Claude's or ChatGPT's
- * published callbacks ({@code app.ai-connect.allowed-redirect-uris}, exact match) or a loopback
- * address on the person's own computer (Claude Code; RFC 8252, any port). So no registration can
- * ever send a person's sign-in to somebody else's website -- the phishing risk that open
- * registration has to defend against does not exist here.
+ * <p>⚠️ THIS IS THE "NAMED AI APPS ONLY" RULE (Claude, ChatGPT and Grok). AI apps register
+ * themselves (OAuth dynamic client registration, RFC 7591) because that is how they connect to a
+ * server, but a registration is refused unless EVERY callback it asks for is either one of those
+ * apps' published callbacks ({@code app.ai-connect.allowed-redirect-uris}, exact match) or a
+ * loopback address on the person's own computer (Claude Code; RFC 8252, any port). So no
+ * registration can ever send a person's sign-in to somebody else's website -- the phishing risk
+ * that open registration has to defend against does not exist here.
  *
- * <p>Opening to Grok, Gemini and others later means widening this one rule, plus showing an
- * "unverified" label on the consent page; nothing else changes.
+ * <p>Adding another app (Gemini, Le Chat, ...) is a curated step, never "accept any https
+ * callback": its exact published callback goes on the list, it gets a {@link Kind} (name and
+ * mark), and the consent page, Settings, the help, huddle.fitness/ai and the privacy policy name
+ * it. docs/architecture/ai-connector.md, "Adding an AI app".
  */
 @Component
 public class AiClientRegistry {
@@ -40,6 +42,7 @@ public class AiClientRegistry {
     public enum Kind {
         CLAUDE("claude", "Claude"),
         CHATGPT("chatgpt", "ChatGPT"),
+        GROK("grok", "Grok"),
         LOCAL("local", null);
 
         private final String wire;
@@ -62,7 +65,7 @@ public class AiClientRegistry {
         }
 
         /**
-         * "Claude", "ChatGPT", or a local app's own name marked as such ("Claude Code (on this
+         * "Claude", "ChatGPT", "Grok", or a local app's own name marked as such ("Claude Code (on this
          * computer)"). ⚠️ A local app NAMES ITSELF, so without the mark one could call itself "Claude"
          * on the consent page. Its callback can only ever reach the person's own computer, but the
          * name must still not claim to be the hosted app.
@@ -124,7 +127,7 @@ public class AiClientRegistry {
         for (String uri : redirectUris) {
             if (!isAllowedCallback(uri)) {
                 throw new RegistrationRefused("invalid_redirect_uri",
-                        "Huddle connects to Claude and ChatGPT only. This callback is not one of theirs: " + uri);
+                        "Huddle connects to Claude, ChatGPT and Grok only. This callback is not one of theirs: " + uri);
             }
             accepted.add(uri);
         }
@@ -200,6 +203,11 @@ public class AiClientRegistry {
             if (host.equals("chatgpt.com") || host.endsWith(".chatgpt.com") || host.equals("openai.com")
                     || host.endsWith(".openai.com")) {
                 return Kind.CHATGPT;
+            }
+            // Grok's web app (grok.com). Only its exact published callback can register at all;
+            // this only names what registered.
+            if (host.equals("grok.com") || host.endsWith(".grok.com")) {
+                return Kind.GROK;
             }
         }
         return Kind.LOCAL;

@@ -55,6 +55,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
 
     private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
     private static final String CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+    private static final String GROK_CALLBACK = "https://grok.com/connectors-oauth-exchange-code/";
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -133,7 +134,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(server.get("token_endpoint_auth_methods_supported").toString()).isEqualTo("[\"none\"]");
     }
 
-    // ── Registration: Claude and ChatGPT only ─────────────────────────────────────────────────
+    // ── Registration: Claude, ChatGPT and Grok only ───────────────────────────────────────────
 
     @Test
     void registrationRefusesACallbackThatIsNotClaudesOrChatGpts() throws Exception {
@@ -141,6 +142,31 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(refused.get("error").asText()).isEqualTo("invalid_redirect_uri");
         // Claude Code's loopback callback, on the person's own computer, is allowed.
         register(List.of("http://localhost:53682/callback")).andExpect(status().isCreated());
+    }
+
+    // Grok's web app registers its published callback exactly (docs.x.com/tools/mcp: "Grok (web)").
+    // Anything near it -- no trailing slash, another grok.com path, a subdomain, http -- is not it.
+    @Test
+    void grokRegistersWithItsExactCallbackAndIsNamedGrok() throws Exception {
+        String clientId = json(register(List.of(GROK_CALLBACK)).andExpect(status().isCreated()))
+                .get("client_id").asText();
+        for (String nearMiss : List.of("https://grok.com/connectors-oauth-exchange-code",
+                "https://grok.com/evil-callback/", "https://evil.grok.com/connectors-oauth-exchange-code/",
+                "http://grok.com/connectors-oauth-exchange-code/")) {
+            register(List.of(nearMiss)).andExpect(status().isBadRequest());
+        }
+
+        Pkce pkce = new Pkce();
+        MvcResult result = mockMvc.perform(get("/oauth/authorize")
+                        .param("response_type", "code").param("client_id", clientId)
+                        .param("redirect_uri", GROK_CALLBACK)
+                        .param("code_challenge", pkce.challenge).param("code_challenge_method", "S256"))
+                .andExpect(status().isFound()).andReturn();
+        String key = query(result.getResponse().getHeader("Location")).get("request");
+        JsonNode details = json(postJson(ownerToken, "/api/ai-connect/requests/lookup", Map.of("request", key))
+                .andExpect(status().isOk()));
+        assertThat(details.get("appName").asText()).isEqualTo("Grok");
+        assertThat(details.get("appKind").asText()).isEqualTo("grok");
     }
 
     @Test

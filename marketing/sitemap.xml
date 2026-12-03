@@ -34,7 +34,7 @@
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
-  <!-- How Claude and ChatGPT connect to Huddle: the public setup page both AI directories
+  <!-- How Claude, ChatGPT and Grok connect to Huddle: the public setup page both AI directories
        require, and what their listings link to. -->
   <url>
     <loc>__SITE_ORIGIN__/ai.html</loc>
