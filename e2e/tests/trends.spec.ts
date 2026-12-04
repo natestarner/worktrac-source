@@ -24,7 +24,7 @@ function recordRow(page, label: string) {
   return page.getByText(label, { exact: true }).locator('..');
 }
 
-// The narrowest viewport at which the weekly switcher's four pills are asserted to share one line.
+// The narrowest viewport at which the weekly switcher's five pills are asserted to share one line.
 // 375px is the narrowest iPhone portrait width Apple still ships (SE 3rd gen, 13 mini); 320px is
 // the 2016 SE/iPhone 5, and the margin there is thinner than the difference between two platforms'
 // substitute fonts. See the long note in the loop below.
@@ -62,7 +62,7 @@ test.describe('Trends analytics', () => {
     const weeklyMetric = page.getByRole('group', { name: 'Weekly metric' });
     await expect(page.getByText('Workouts per week', { exact: true })).toBeVisible();
     await expect(weeklyMetric).toHaveCount(1);
-    for (const option of ['Workouts', 'Volume', 'Sets', 'Reps']) {
+    for (const option of ['Workouts', 'Volume', 'Sets', 'Reps', 'Time']) {
       await expect(weeklyMetric.getByRole('button', { name: option, exact: true })).toBeVisible();
     }
 
@@ -73,6 +73,12 @@ test.describe('Trends analytics', () => {
     await weeklyMetric.getByRole('button', { name: 'Sets', exact: true }).click();
     await expect(page.getByText('Sets per week', { exact: true })).toBeVisible();
     await expect(page.getByText(/Volume lifted per week/)).toBeHidden();
+
+    // Active time (2026-12-04): a pill short enough to fit five, a heading that says what it is.
+    // These three sets record no time, so the chart is all zero bars; parity-active-time covers a
+    // hold.
+    await weeklyMetric.getByRole('button', { name: 'Time', exact: true }).click();
+    await expect(page.getByText('Active time per week (min)', { exact: true })).toBeVisible();
 
     await weeklyMetric.getByRole('button', { name: 'Reps', exact: true }).click();
     await expect(page.getByText('Reps per week', { exact: true })).toBeVisible();
@@ -376,7 +382,7 @@ test.describe('Trends analytics', () => {
       }
 
       const tops: number[] = [];
-      for (const label of ['Workouts', 'Volume', 'Sets', 'Reps']) {
+      for (const label of ['Workouts', 'Volume', 'Sets', 'Reps', 'Time']) {
         const pill = weeklyMetric.getByRole('button', { name: label, exact: true });
         const box = (await pill.boundingBox())!;
         expect(box, `"${label}" pill has no box`).not.toBeNull();
@@ -400,7 +406,7 @@ test.describe('Trends analytics', () => {
       // about. What 320px still gets, below, is the guarantee that matters: nothing overflows the
       // card. Wrapping to two rows there is graceful and legible; overflowing is not.
       if (width >= ONE_LINE_MIN_WIDTH) {
-        expect(new Set(tops).size, `the four pills split across ${new Set(tops).size} lines at ${width}px`).toBe(1);
+        expect(new Set(tops).size, `the five pills split across ${new Set(tops).size} lines at ${width}px`).toBe(1);
       }
 
       // INSIDE THE CARD -- the control and the "?" both, measured against the card's own padding

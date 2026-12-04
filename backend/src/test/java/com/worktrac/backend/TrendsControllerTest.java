@@ -304,6 +304,41 @@ class TrendsControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aDaysActiveSecondsAddUpTheTimeRecordedOnItsSets() throws Exception {
+        String exercisesResponse = mockMvc.perform(get("/api/exercises").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString();
+        long plank = ExerciseTestSupport.exerciseIdNamed(objectMapper.readTree(exercisesResponse), "Plank");
+
+        long today = createPastSession("2026-01-05T09:00:00Z");
+        logSet(today, 100, 5); // a lift records no time
+        for (int seconds : new int[] {60, 1500}) {
+            Map<String, Object> hold = new java.util.HashMap<>();
+            hold.put("exerciseId", plank);
+            hold.put("weight", 0);
+            hold.put("reps", 0);
+            hold.put("durationSeconds", seconds);
+            mockMvc.perform(post("/api/sessions/" + today + "/sets")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(hold)))
+                    .andExpect(status().isOk());
+        }
+        logSet(createPastSession("2026-01-04T09:00:00Z"), 100, 5); // a day with no time at all
+
+        JsonNode overview = getOverview(4);
+        JsonNode days = overview.get("workoutDays");
+        assertEquals(2, days.size());
+        assertEquals("2026-01-04", days.get(0).get("date").asText());
+        assertEquals(0, days.get(0).get("activeSeconds").asInt());
+        assertEquals(3, days.get(1).get("setCount").asInt());
+        assertEquals(1560, days.get(1).get("activeSeconds").asInt(), "every set's recorded time, summed");
+
+        // The same seconds as the week's Active time bar, so the grid and the chart agree.
+        JsonNode weeks = overview.get("weeks");
+        assertEquals(1560, weeks.get(weeks.size() - 1).get("totalHoldSeconds").asInt());
+    }
+
+    @Test
     void hasAnyHistorySeparatesANewPersonFromALapsedOne() throws Exception {
         assertFalse(getOverview(4).get("hasAnyHistory").asBoolean(), "nothing logged yet");
 

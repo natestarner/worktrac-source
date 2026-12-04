@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildGrid, firstClearLabelColumn, monthLabels, DAYS_PER_WEEK, HEATMAP_WEEKS } from './consistencyGrid';
 import { localeFormat } from '../../utils/datetime';
+import { formatActiveTime } from '../../utils/activeTime';
 import ChartHelp from '../shared/ChartHelp';
 import { CONSISTENCY_HELP } from './chartHelp';
 import Card from '../shared/Card';
@@ -33,7 +34,10 @@ function describe(cell) {
   if (!cell.setCount) return `${date}, rest day`;
   const sets = `${cell.setCount} set${cell.setCount === 1 ? '' : 's'}`;
   const workouts = cell.sessionCount === 1 ? '1 workout' : `${cell.sessionCount} workouts`;
-  return `${date}: ${sets} across ${workouts}`;
+  // The minutes are named whenever there are any, because they can be what shaded the square: a
+  // 40-minute run is one set and a dark square, and "1 set" alone would contradict the colour.
+  const time = cell.activeSeconds > 0 ? ` and ${formatActiveTime(cell.activeSeconds)} active` : '';
+  return `${date}: ${sets}${time} across ${workouts}`;
 }
 
 function Legend() {

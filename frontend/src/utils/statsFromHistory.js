@@ -519,9 +519,10 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
       if (day >= today - 29 && day <= today) thisMonth += w.load;
       else if (day >= today - 59 && day <= today - 30) lastMonth += w.load;
       if (day >= today - (HEATMAP_DAYS - 1) && day <= today) {
-        const d = days.get(day) ?? { sessionCount: 0, setCount: 0 };
+        const d = days.get(day) ?? { sessionCount: 0, setCount: 0, activeSeconds: 0 };
         d.sessionCount += 1;
         d.setCount += w.sets;
+        d.activeSeconds += w.hold;
         days.set(day, d);
       }
     }

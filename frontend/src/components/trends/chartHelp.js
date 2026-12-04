@@ -22,13 +22,13 @@
 // Both specs come from the metric-table modules, never from the chart components -- the charts
 // import this file, so reaching back into one would close an import cycle.
 import { metricSpec } from './exerciseMetrics';
-import { weeklyMetricSpec } from './weeklyMetrics';
+import { weeklyMetricSpec, weeklyMetricTitle } from './weeklyMetrics';
 
 export const CONSISTENCY_HELP = {
   label: 'What the consistency grid shows',
   title: 'Consistency',
   lines: [
-    'One square per day, oldest on the left. The darker the square, the more sets you logged that day.',
+    'One square per day, oldest on the left. The darker the square, the more you did that day: by sets, or by minutes of active time (holds, carries, cardio), whichever is more.',
     'This grid is always the last 6 months. The range buttons at the top of the tab do not change it.',
     'Tap a square for that day’s totals.',
   ],
@@ -50,8 +50,8 @@ export function weeklyMetricHelp(metric) {
   const spec = weeklyMetricSpec(metric);
   return {
     label: 'What the weekly totals chart shows',
-    title: `${spec.label} per week`,
-    // Only the week bucketing is shared by all four metrics now. "…adding up every exercise you
+    title: weeklyMetricTitle(spec),
+    // Only the week bucketing is shared by every metric now. "…adding up every exercise you
     // did that week" used to live on this line, and it is false of Workouts -- that bar counts
     // sessions and is indifferent to how many exercises are inside them. The scope of each bar
     // moved onto the barMeanings, where it can differ per metric.

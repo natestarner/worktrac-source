@@ -531,7 +531,7 @@ public class StatsService {
                 workoutCountByWeek.getOrDefault(currentWeekStart.minusWeeks(1), 0),
                 volumeThisMonthLb.setScale(1, RoundingMode.HALF_UP),
                 volumeLastMonthLb.setScale(1, RoundingMode.HALF_UP),
-                buildWorkoutDays(sessionDate, sessionSetCount, today),
+                buildWorkoutDays(sessionDate, sessionSetCount, sessionHoldSeconds, today),
                 hasAnyHistory);
     }
 
@@ -539,7 +539,8 @@ public class StatsService {
     // days are emitted -- the client draws the blank squares, so six months of 3x/week training is
     // ~78 entries rather than 182.
     private List<WorkoutDayDto> buildWorkoutDays(Map<Long, LocalDate> sessionDate,
-                                                  Map<Long, Integer> sessionSetCount, LocalDate today) {
+                                                  Map<Long, Integer> sessionSetCount,
+                                                  Map<Long, Integer> sessionHoldSeconds, LocalDate today) {
         LocalDate windowStart = today.minusDays(HEATMAP_DAYS - 1L);
         Map<LocalDate, int[]> byDay = new TreeMap<>();
         for (Map.Entry<Long, LocalDate> entry : sessionDate.entrySet()) {
@@ -547,12 +548,13 @@ public class StatsService {
             if (date.isBefore(windowStart) || date.isAfter(today)) {
                 continue;
             }
-            int[] totals = byDay.computeIfAbsent(date, k -> new int[2]);
+            int[] totals = byDay.computeIfAbsent(date, k -> new int[3]);
             totals[0]++;
             totals[1] += sessionSetCount.getOrDefault(entry.getKey(), 0);
+            totals[2] += sessionHoldSeconds.getOrDefault(entry.getKey(), 0);
         }
         return byDay.entrySet().stream()
-                .map(e -> new WorkoutDayDto(e.getKey(), e.getValue()[0], e.getValue()[1]))
+                .map(e -> new WorkoutDayDto(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2]))
                 .toList();
     }
 
