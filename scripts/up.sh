@@ -11,8 +11,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/worktree-env.sh"
 
 echo "=== Worktree '$WORKTREE_SLUG' ==="
-echo "  backend  -> http://localhost:$BACKEND_PORT"
-echo "  frontend -> http://localhost:$FRONTEND_PORT"
+echo "  phone    -> $DEV_PHONE_URL   (Tailscale; if the name doesn't resolve: $DEV_PHONE_URL_IP)"
+echo "  laptop   -> http://localhost:$FRONTEND_PORT"
+echo "  backend  -> http://localhost:$BACKEND_PORT   (the app reaches it through the frontend's /api proxy)"
 echo "  database -> $DB_NAME (on the shared worktrac-sqlserver container)"
 echo ""
 
@@ -207,7 +208,7 @@ STRIPE_PRICE_PRO_PRACTICE_MONTH="${STRIPE_PRICE_PRO_PRACTICE_MONTH:-}" \
 STRIPE_PRICE_PRO_PRACTICE_YEAR="${STRIPE_PRICE_PRO_PRACTICE_YEAR:-}" \
 STRIPE_PRICE_PRO_UNLIMITED_MONTH="${STRIPE_PRICE_PRO_UNLIMITED_MONTH:-}" \
 STRIPE_PRICE_PRO_UNLIMITED_YEAR="${STRIPE_PRICE_PRO_UNLIMITED_YEAR:-}" \
-STRIPE_RETURN_URL="${STRIPE_RETURN_URL:-http://localhost:$FRONTEND_PORT/app/billing}" \
+STRIPE_RETURN_URL="${STRIPE_RETURN_URL:-$DEV_PHONE_URL/app/billing}" \
   _detach bash -c "$(_record_exit 'mvn spring-boot:run -Dspring-boot.run.profiles=local' 'backend')" \
   >> "$LOG_DIR/backend.log" 2>&1 &
 disown
@@ -317,5 +318,6 @@ wait_for_url "frontend" "http://localhost:$FRONTEND_PORT" "$LOG_DIR/frontend.log
 
 echo ""
 echo "=== Worktree '$WORKTREE_SLUG' is up ==="
-echo "  backend  -> http://localhost:$BACKEND_PORT"
-echo "  frontend -> http://localhost:$FRONTEND_PORT"
+echo "  phone    -> $DEV_PHONE_URL   (Tailscale; if the name doesn't resolve: $DEV_PHONE_URL_IP)"
+echo "  laptop   -> http://localhost:$FRONTEND_PORT"
+echo "  backend  -> http://localhost:$BACKEND_PORT   (the app reaches it through the frontend's /api proxy)"

@@ -7,6 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/worktree-env.sh"
 
 echo "Worktree '$WORKTREE_SLUG': backend :$BACKEND_PORT | frontend :$FRONTEND_PORT | db $DB_NAME"
+echo "  phone: $DEV_PHONE_URL (or $DEV_PHONE_URL_IP)"
 echo ""
 echo "-- Listening on this worktree's ports --"
 netstat -ano | grep -E ":(${BACKEND_PORT}|${FRONTEND_PORT})[[:space:]].*LISTENING" || echo "(nothing listening -- stack is stopped)"

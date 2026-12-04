@@ -15,6 +15,15 @@ const isTest = process.env.VITEST
 // 3000/:8080 pairing so a plain `npm run dev` with no env vars set behaves exactly as before.
 const FRONTEND_PORT = Number(process.env.FRONTEND_PORT) || 3000
 const BACKEND_ORIGIN = process.env.VITE_BACKEND_ORIGIN || 'http://localhost:8080'
+// The names a phone on the tailnet opens the dev server by (scripts/worktree-env.sh's
+// DEV_TAILSCALE_HOST / DEV_TAILSCALE_IP, with the same defaults so a bare `npm run dev` accepts them
+// too). Vite refuses a Host header it doesn't know, its guard against DNS rebinding; IP addresses
+// always pass, so the IP is listed only to say so. '.ts.net' is the tailnet's full MagicDNS name.
+const DEV_ALLOWED_HOSTS = [
+  process.env.DEV_TAILSCALE_HOST || 'nate-alienware',
+  process.env.DEV_TAILSCALE_IP || '100.118.31.23',
+  '.ts.net',
+]
 const devProxy = {
   '/api': { target: BACKEND_ORIGIN, changeOrigin: true },
   '/actuator': { target: BACKEND_ORIGIN, changeOrigin: true },
@@ -160,6 +169,11 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: FRONTEND_PORT,
+    // Every interface (`vite --host`), so a phone on the tailnet can open it. That includes the LAN
+    // and any other network this laptop is on: Windows Firewall's rule for node is what stands in
+    // front of it. The API needs no second port: it is reached through the proxy below.
+    host: true,
+    allowedHosts: DEV_ALLOWED_HOSTS,
     proxy: devProxy
   },
   // `vite preview` serves the PRODUCTION build -- the only build that includes the service worker --

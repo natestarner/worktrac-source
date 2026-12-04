@@ -56,6 +56,40 @@ worktree's.
    worktree** (not the old shared `/c/tmp` location, which is exactly what caused sibling
    sessions to overwrite each other's logs before).
 
+## Opening it from your phone (Tailscale)
+
+Since 2026-12-04 every worktree's stack can be opened from a phone on the same tailnet, at
+**`http://nate-alienware:<FRONTEND_PORT>`** (fallback **`http://100.118.31.23:<FRONTEND_PORT>`**).
+`up.sh`, `status.sh` and `doctor.sh` print both. The names come from `worktree-env.sh`
+(`DEV_TAILSCALE_HOST`, `DEV_TAILSCALE_IP`); set them in the environment to use another machine.
+
+Why one port is enough, and what had to change for it:
+
+- **The dev server listens on every interface** (`vite.config.js`: `server.host: true`, the same
+  as `vite --host`), and `server.allowedHosts` lists the Tailscale name (and `.ts.net`, the full
+  MagicDNS name). Vite refuses any other `Host` header; IP addresses always pass. This also opens
+  the dev server to the LAN, and to any other network the laptop joins; Windows Firewall's rule for
+  `node` is what decides who actually reaches it.
+- **The app never calls the backend directly.** Local `public/config.json` has `apiUrl: ""`, so
+  every call is relative (`/api/...`) and goes through Vite's proxy to `localhost:<BACKEND_PORT>`.
+  The backend stays bound to the laptop; the phone never needs its port.
+- **CORS lists every origin the app is opened from.** The proxy rewrites `Host` but passes the
+  browser's `Origin` through, and a write (POST/PUT/DELETE; a GET carries no `Origin`) from an
+  origin not in `CORS_ALLOWED_ORIGINS` is a bare 403. `worktree-env.sh` lists localhost, the
+  Tailscale name and the Tailscale IP, each on this worktree's frontend port.
+- **No cookies are involved.** Sign-in is a Bearer token kept in the page's `localStorage`, so it
+  belongs to the origin: signing in at `localhost:<port>` does not sign you in at
+  `nate-alienware:<port>`, and the reverse. Use one of them.
+- **Links the backend builds point at the phone URL**: the "open the app" link in emails
+  (`APP_EMAIL_APP_URL`) and Stripe's return after checkout (`STRIPE_RETURN_URL`). The AI connector's
+  addresses stay on localhost: an AI app's servers can't reach a tailnet anyway.
+- **Plain http, so not a "secure context".** The browser withholds a few APIs off localhost:
+  `crypto.randomUUID` (the app falls back, `utils/id.js`), the clipboard (Paste code and Copy hide
+  themselves), and service workers (`vite dev` registers none anyway). Apple and Google sign-in
+  need their real registered hosts, so use email and password on the phone.
+- **e2e stays on localhost** (`e2e.sh` sets `E2E_BASE_URL=http://localhost:<FRONTEND_PORT>`).
+  Nothing in the suite depends on Tailscale being up.
+
 ## Running tests
 
 - `mvn verify` (backend) and `npm test` (frontend) don't need the dev stack running — see
