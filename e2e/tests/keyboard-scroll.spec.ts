@@ -102,17 +102,17 @@ test.describe('the keyboard and scrolling', () => {
   test('a dialog fits above the keyboard in the app, header and first field visible', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jordan');
     await page.setViewportSize(KEYBOARD_UP);
-    await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    // New routine was this dialog until the routine builder became a page (2026-12-04).
+    await page.getByRole('button', { name: '+ Add person' }).click();
 
     const dialog = page.getByRole('dialog');
     await dialogSettled(dialog);
-    await expectWithin(dialog, 0, KEYBOARD_UP.height, 'routine dialog');
+    await expectWithin(dialog, 0, KEYBOARD_UP.height, 'add-person dialog');
     await expectWithin(dialog.getByRole('button', { name: 'Close' }), 0, KEYBOARD_UP.height, 'close button');
-    await expectWithin(page.getByPlaceholder('Routine name (e.g. Push Day)'), 0, KEYBOARD_UP.height, 'name field');
+    await expectWithin(dialog.getByPlaceholder('Name', { exact: true }), 0, KEYBOARD_UP.height, 'name field');
 
     // Everything else is reachable by scrolling the dialog itself.
-    const footer = dialog.getByRole('button', { name: 'Save routine' });
+    const footer = dialog.getByRole('button', { name: 'Add', exact: true });
     await footer.scrollIntoViewIfNeeded();
     await expectWithin(footer, 0, KEYBOARD_UP.height, 'save button');
   });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExercisePreviewContent, ExercisePreviewSheet } from './ExercisePreview';
+import { ExercisePreviewSheet } from './ExercisePreview';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import { useAppState } from '../../context/AppStateContext';
 import { useExercises } from '../../hooks/useExercises';
@@ -68,16 +68,12 @@ describe('previewing an exercise', () => {
     expect(screen.getByRole('link', { name: 'Settings page' })).toBeTruthy();
   });
 
-  // The routine editor shows this inside its own dialog, holding an unsaved routine.
-  it('does not link away from the routine editor', () => {
-    useMuscleMap.mockReturnValue({ on: false, canChange: true, owner: 'household owner' });
-    render(<ExercisePreviewContent exerciseId={7} exerciseName="Barbell Bench Press" />);
-    expect(screen.getByTestId('muscle-map-off')).toHaveTextContent('Turn on the muscle highlighter on the Settings page.');
-    expect(screen.queryByRole('link', { name: 'Settings page' })).toBeNull();
-  });
-
   it('changes the person’s body figure, the same preference as the Log screen', () => {
-    render(<ExercisePreviewContent exerciseId={7} exerciseName="Barbell Bench Press" />);
+    render(
+      <MemoryRouter>
+        <ExercisePreviewSheet exerciseId={7} exerciseName="Barbell Bench Press" onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Show a female body' }));
     expect(setBodyFigure).toHaveBeenCalledWith('female');
   });

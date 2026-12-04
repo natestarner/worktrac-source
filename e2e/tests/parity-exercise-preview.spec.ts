@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, logSetAt, pickExercise, closeSearch, searchFor, searchScreen, searchField } from './support/exercises';
+import { addExerciseToRoutine, logSetAt, routineBuilder, routinePicker, pickExercise, closeSearch, searchFor, searchScreen, searchField } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // "Preview exercise": an exercise's muscles (and how-to video, where it has one) BEFORE choosing
@@ -90,39 +90,41 @@ test.describe('previewing an exercise from elsewhere', () => {
     await expectBenchMuscles(sheet);
   });
 
-  test('the routine editor shows it in place, and keeps the routine being built', async ({ page, request }) => {
+  test('the routine builder shows it from the add screen and from a step, and keeps the routine', async ({ page, request }) => {
     await registerHousehold(page, request, 'Athy');
     await page.getByRole('link', { name: 'Routines' }).click();
     await page.getByRole('button', { name: 'New routine' }).click();
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Overhead Press');
 
-    // The routine dialog's OWN search field (a real input), not the Log tab's search screen.
-    const routineSearch = page.getByRole('dialog', { name: 'New routine' }).getByPlaceholder('Search all exercises');
-    await routineSearch.fill(EXERCISE);
+    // From the add screen: a sheet over it, and closing the sheet leaves the search and the ticks.
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+    const picker = routinePicker(page);
+    const field = picker.getByPlaceholder('Search all exercises');
+    await field.fill(EXERCISE);
+    const row = picker.getByRole('button', { name: EXERCISE, exact: true });
+    await row.click();
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
     await previewButtonFor(page, EXERCISE).click();
+    const sheet = page.getByRole('dialog', { name: EXERCISE });
+    await expectBenchMuscles(sheet);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(field).toHaveValue(EXERCISE);
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    // Untick and leave: previewing adds nothing.
+    await row.click();
+    await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-    // Inside the same dialog, never a second one on top.
-    await expect(page.getByRole('dialog')).toHaveCount(1);
-    const dialog = page.getByRole('dialog', { name: EXERCISE });
-    await expectBenchMuscles(dialog);
-
-    await dialog.getByRole('button', { name: '← Back to the routine' }).click();
-    await expect(page.getByRole('dialog', { name: 'New routine' })).toBeVisible();
+    // From a step: its details open the same sheet.
+    const builder = routineBuilder(page);
+    await builder.getByRole('button', { name: 'Details: Barbell Overhead Press (1 of 1)' }).click();
+    await builder.getByRole('button', { name: 'About this exercise' }).click();
+    const stepSheet = page.getByRole('dialog', { name: 'Barbell Overhead Press' });
+    await expect(stepSheet.getByText('Primary muscles')).toBeVisible();
+    await stepSheet.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
-    await expect(page.getByText('In this routine')).toBeVisible();
-    await expect(routineSearch).toHaveValue(EXERCISE);
 
-    // The preview's own X is what most people reach for. It closes the PREVIEW, never the routine:
-    // wired to the routine's close it threw the half-built routine away.
-    await previewButtonFor(page, EXERCISE).click();
-    await page.getByRole('dialog', { name: EXERCISE }).getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByRole('dialog', { name: 'New routine' })).toBeVisible();
-    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
-    await expect(page.getByText('In this routine')).toBeVisible();
-    await expect(routineSearch).toHaveValue(EXERCISE);
-
-    // And previewing did not add it.
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Push Day', { exact: true })).toBeVisible();
     await expect(page.getByText('Barbell Overhead Press', { exact: true })).toBeVisible();

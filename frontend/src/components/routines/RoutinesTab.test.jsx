@@ -1,6 +1,6 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // This tab's data hooks are all mocked, but OfflineDataNotice reads the durable outbox count
 // straight off the mutation cache, so the tree still needs a real QueryClient around it.
@@ -14,6 +14,7 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
 import { reorderRoutines } from '../../api/routines';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -253,5 +254,113 @@ describe('RoutinesTab reordering', () => {
 
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reorder routines' })).toBeInTheDocument();
+  });
+});
+
+
+// Building and editing happen on the builder's own page (RoutineBuilder.jsx). The tab's part is
+// the way in, and the draft left half-done on this device.
+describe('RoutinesTab and the routine builder', () => {
+  const push = { id: 1, name: 'Push day', exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
+  const pull = { id: 2, name: 'Pull day', exercises: [{ exerciseId: 2, exerciseName: 'Barbell Row' }] };
+  let openConfirm;
+  let clearRoutineDraft;
+
+  function Where() {
+    return <div data-testid="where">{useLocation().pathname}</div>;
+  }
+
+  function renderTab(routineDraft = null) {
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn(), routineDraft, clearRoutineDraft });
+    return renderWithQuery(
+      <MemoryRouter initialEntries={['/app/routines']}>
+        <RoutinesTab />
+        <Where />
+      </MemoryRouter>,
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    openConfirm = vi.fn();
+    clearRoutineDraft = vi.fn();
+    useAuth.mockReturnValue({ people: [{ id: 7 }] });
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    useRoutines.mockReturnValue({ routines: [push, pull], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+  });
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('New routine and Edit open the builder', () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'New routine' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/new');
+  });
+
+  it('Edit opens that routine in the builder', () => {
+    renderTab();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/2/edit');
+  });
+
+  it('shows no draft card for a draft with nothing changed', () => {
+    renderTab(draftFromRoutine({ ...push, exercises: [{ exerciseId: 1 }] }));
+    expect(screen.queryByRole('region', { name: 'Unsaved routine' })).not.toBeInTheDocument();
+  });
+
+  it('shows unsaved changes with Continue, which is not gated', () => {
+    renderTab(setDraftName(draftFromRoutine(push), 'Push day v2'));
+    const card = screen.getByRole('region', { name: 'Unsaved routine' });
+    expect(card).toHaveTextContent('Unsaved changes');
+    expect(card).toHaveTextContent('Push day v2');
+
+    act(() => onlineManager.setOnline(false));
+    const cont = screen.getByRole('button', { name: 'Continue: Push day v2' });
+    expect(cont).not.toBeDisabled();
+    fireEvent.click(cont);
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/1/edit');
+  });
+
+  it('calls an unnamed new draft "New routine"', () => {
+    renderTab(appendExercises(draftFromRoutine(null), [4]));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue: New routine' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/new');
+  });
+
+  it('Discard asks first, then clears the draft', () => {
+    renderTab(setDraftName(draftFromRoutine(push), 'Push day v2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(openConfirm).toHaveBeenCalledWith('Your unsaved changes to Push day v2 will be lost.', expect.any(Function), {
+      title: 'Discard changes?',
+      confirmLabel: 'Discard',
+    });
+    expect(clearRoutineDraft).not.toHaveBeenCalled();
+    openConfirm.mock.calls[0][1]();
+    expect(clearRoutineDraft).toHaveBeenCalled();
+  });
+
+  it('asks before opening another routine over unsaved changes', () => {
+    renderTab(setDraftName(draftFromRoutine(push), 'Push day v2'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines');
+    expect(screen.getByTestId('where')).not.toHaveTextContent('/edit');
+
+    act(() => openConfirm.mock.calls[0][1]());
+    expect(clearRoutineDraft).toHaveBeenCalled();
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/2/edit');
+  });
+
+  it('carries straight on when the same routine is opened again', () => {
+    renderTab(setDraftName(draftFromRoutine(push), 'Push day v2'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    expect(openConfirm).not.toHaveBeenCalled();
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/1/edit');
+  });
+
+  it('offers Copy to… with only one person in the household', () => {
+    renderTab();
+    expect(screen.getAllByRole('button', { name: 'Copy to…' })).toHaveLength(2);
   });
 });

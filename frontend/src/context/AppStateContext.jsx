@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useState } f
 import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
 import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+import { isUsableDraft } from '../components/routines/routineDraft';
 
 // Client-only navigation/draft state -- which exercise is selected, active routine progress,
 // in-flight weight/reps draft, current tab, etc. The server owns everything else (logged sets,
@@ -110,6 +111,14 @@ const PERSON_DEFAULTS = {
   // Per person, because a trainer switching between two clients mid-thought must not carry one
   // client's note onto the other's screen. Cleared only on a successful save.
   checkInDraft: null,
+
+  // The routine being built or edited on the full-page builder (components/routines/routineDraft.js
+  // is its shape and every change to it), or null. Saving a routine is a gated write, so the draft
+  // is what keeps the person's work when a save is refused offline -- the checkInDraft pairing
+  // above. It is also what carries the work across the builder's own trips: to the Add exercises
+  // screen and back, a reload, an app switch, and `tryForceUpdate`'s silent reload on the
+  // navigation that trip makes. One draft per person; cleared on a save or a Discard.
+  routineDraft: null,
 
   // Which body the muscle diagram draws for this person: 'male' | 'female', or null until they
   // choose. Null draws the male body (the About sheet and the Trends muscle map both fall back to
@@ -388,6 +397,19 @@ export function reducer(state, action) {
       });
     case 'CLEAR_CHECK_IN_DRAFT':
       return updateActive(state, { checkInDraft: null });
+    case 'SET_ROUTINE_DRAFT':
+      return updateActive(state, { routineDraft: action.draft ?? null });
+    // A change is a function of the CURRENT draft, applied here for the reason SET_CHECK_IN_DRAFT
+    // merges here: two quick changes (add, then a reorder) must each see the other. Nothing to
+    // change, or a draft from a build that no longer reads, leaves the state as it is.
+    case 'UPDATE_ROUTINE_DRAFT': {
+      const current = activeSlice(state)?.routineDraft;
+      if (!isUsableDraft(current)) return state;
+      const next = action.fn(current);
+      return next === current ? state : updateActive(state, { routineDraft: next });
+    }
+    case 'CLEAR_ROUTINE_DRAFT':
+      return updateActive(state, { routineDraft: null });
     default:
       return state;
   }
@@ -520,6 +542,9 @@ export function AppStateProvider({ children }) {
       // works, since a full object is a patch over every field.
       setCheckInDraft: (patch) => dispatch({ type: 'SET_CHECK_IN_DRAFT', patch }),
       clearCheckInDraft: () => dispatch({ type: 'CLEAR_CHECK_IN_DRAFT' }),
+      setRoutineDraft: (draft) => dispatch({ type: 'SET_ROUTINE_DRAFT', draft }),
+      updateRoutineDraft: (fn) => dispatch({ type: 'UPDATE_ROUTINE_DRAFT', fn }),
+      clearRoutineDraft: () => dispatch({ type: 'CLEAR_ROUTINE_DRAFT' }),
     }),
     [],
   );

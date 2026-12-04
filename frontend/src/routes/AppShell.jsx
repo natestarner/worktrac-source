@@ -16,6 +16,7 @@ import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
 import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+import { builderRouteFromPath } from '../components/routines/routineRoutes';
 import Toast from '../components/shared/Toast';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import PRCelebration from '../components/shared/PRCelebration';
@@ -81,6 +82,9 @@ export default function AppShell() {
   const location = useLocation();
   // null on a screen that renders its own <h1> -- see the <main> below.
   const screenTitle = screenTitleFor(location.pathname);
+  // The routine builder's Add exercises screen is the same kind of screen as the Log search, and
+  // hides the chrome the same way (the class below).
+  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname)?.adding;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);
@@ -274,7 +278,7 @@ export default function AppShell() {
       // is hidden by CSS so the search field is the top of the page. A class, not conditional
       // rendering: the chrome keeps its local state and tree position, and the sticky tab bar must
       // not be wrapped (a wrapper would become its sticky containing block). See index.css.
-      className={`app-shell${exerciseSearchOpen ? ' app-shell--searching' : ''}`}
+      className={`app-shell${searching ? ' app-shell--searching' : ''}`}
       style={{ minHeight: 'var(--viewport-min-height)', background: 'var(--color-bg)' }}
     >
       {/* The first thing a keyboard reaches, and invisible until it is focused. Without it,

@@ -1,0 +1,428 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import RoutineBuilder from './RoutineBuilder';
+import { __routineStore } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useUI } from '../../context/UIContext';
+import { useRoutines } from '../../hooks/useRoutines';
+import { useExercises } from '../../hooks/useExercises';
+import { usePersonExercises } from '../../hooks/usePersonExercises';
+import { useHistory } from '../../hooks/useHistory';
+import { createRoutine, updateRoutine } from '../../api/routines';
+import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
+
+// The REAL reducer behind a tiny store, so every change goes through the same code the app runs
+// (UPDATE_ROUTINE_DRAFT applying a function to the current draft), with none of the provider's
+// auth and persistence around it.
+vi.mock('../../context/AppStateContext', async (importOriginal) => {
+  const actual = await importOriginal();
+  const { useSyncExternalStore } = await import('react');
+  const PERSON = 7;
+  let state;
+  const listeners = new Set();
+  const dispatch = (action) => {
+    state = actual.reducer(state, action);
+    listeners.forEach((l) => l());
+  };
+  const subscribe = (l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  };
+  const actions = {
+    setRoutineDraft: (draft) => dispatch({ type: 'SET_ROUTINE_DRAFT', draft }),
+    updateRoutineDraft: (fn) => dispatch({ type: 'UPDATE_ROUTINE_DRAFT', fn }),
+    clearRoutineDraft: () => dispatch({ type: 'CLEAR_ROUTINE_DRAFT' }),
+  };
+  const __routineStore = {
+    reset(draft = null) {
+      state = actual.reducer(actual.initialState, { type: 'SELECT_PERSON', personId: PERSON });
+      if (draft) state = actual.reducer(state, { type: 'SET_ROUTINE_DRAFT', draft });
+    },
+    draft: () => state.byPerson[PERSON].routineDraft,
+  };
+  function useAppState() {
+    const s = useSyncExternalStore(subscribe, () => state);
+    return { activePersonId: PERSON, routineDraft: s.byPerson[PERSON].routineDraft, ...actions };
+  }
+  return { ...actual, useAppState, __routineStore };
+});
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
+vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
+vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
+vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn() }));
+// The gate itself is useGatedMutation's own test; here a save just runs, and a failure is swallowed
+// the way the real one swallows it (after its toast).
+vi.mock('../../hooks/useGatedMutation', () => ({
+  useGatedMutation: () => ({
+    run: (fn) => async (...args) => {
+      try {
+        return await fn(...args);
+      } catch {
+        return undefined;
+      }
+    },
+  }),
+}));
+vi.mock('../exercise/ExercisePreview', () => ({
+  ExercisePreviewSheet: ({ exerciseName, onClose }) => (
+    <div role="dialog" aria-label={`About ${exerciseName}`}>
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
+}));
+
+const catalog = [
+  { id: 1, name: 'Barbell Bench Press', primaryMuscles: ['chest'], secondaryMuscles: ['triceps'] },
+  { id: 2, name: 'Barbell Back Squat', primaryMuscles: ['quads'], secondaryMuscles: ['glutes'] },
+  { id: 3, name: 'Dumbbell Curl', primaryMuscles: ['biceps'], secondaryMuscles: [] },
+  { id: 4, name: 'Cable Row', primaryMuscles: ['upper_back'], secondaryMuscles: [] },
+];
+const push = {
+  id: 9,
+  name: 'Push day',
+  exercises: [
+    { exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: 185, targetReps: 5, targetUnit: 'kg' },
+    { exerciseId: 3, exerciseName: 'Dumbbell Curl' },
+  ],
+};
+
+let openConfirm;
+let showToast;
+
+function Where() {
+  return <div data-testid="where">{useLocation().pathname}</div>;
+}
+
+function renderAt(path, state) {
+  const builder = <RoutineBuilder />;
+  return render(
+    <MemoryRouter initialEntries={[{ pathname: path, state }]}>
+      <Routes>
+        <Route path="/app/routines" element={<div>Routines list</div>} />
+        <Route path="/app/log" element={<div>Log page</div>} />
+        <Route path="/app/routines/new" element={builder} />
+        <Route path="/app/routines/new/add" element={builder} />
+        <Route path="/app/routines/:routineId/edit" element={builder} />
+        <Route path="/app/routines/:routineId/edit/add" element={builder} />
+      </Routes>
+      <Where />
+      <Link to="/app/log">Log tab</Link>
+    </MemoryRouter>,
+  );
+}
+
+const builder = () => screen.getByRole('region', { name: 'Routine builder' });
+const stepNames = () =>
+  screen.queryAllByRole('button', { name: /^Reorder: / }).map((b) => b.getAttribute('aria-label').replace(/^Reorder: (.*) \(\d+ of \d+\)$/, '$1'));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  __routineStore.reset();
+  openConfirm = vi.fn();
+  showToast = vi.fn();
+  useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
+  useUI.mockReturnValue({ openConfirm, showToast });
+  useRoutines.mockReturnValue({ routines: [push], loading: false, refetch: vi.fn() });
+  useExercises.mockReturnValue({ exercises: catalog, loading: false, unavailable: false, refetch: vi.fn() });
+  usePersonExercises.mockReturnValue({ exercises: [{ id: 4, name: 'Cable Row', isFavorite: true }], refetch: vi.fn() });
+  useHistory.mockReturnValue({ history: [] });
+  createRoutine.mockResolvedValue({ id: 10 });
+  updateRoutine.mockResolvedValue({ id: 9 });
+});
+
+describe('RoutineBuilder: starting', () => {
+  it('starts a new routine empty', () => {
+    renderAt('/app/routines/new');
+    expect(within(builder()).getByRole('heading', { name: 'New routine' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+    expect(screen.getByText('No exercises yet. Add some below.')).toBeInTheDocument();
+    expect(__routineStore.draft()).toMatchObject({ routineId: null, name: '', rows: [] });
+  });
+
+  it('starts an edit from the saved routine, a repeated exercise included', () => {
+    useRoutines.mockReturnValue({
+      routines: [{ ...push, exercises: [...push.exercises, { exerciseId: 1 }] }],
+      loading: false,
+      refetch: vi.fn(),
+    });
+    renderAt('/app/routines/9/edit');
+    expect(screen.getByRole('heading', { name: 'Edit routine' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Push day');
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Dumbbell Curl', 'Barbell Bench Press']);
+  });
+
+  it('carries on with a draft already on this device instead of starting over', () => {
+    __routineStore.reset(setDraftName(draftFromRoutine(push), 'Push day v2'));
+    renderAt('/app/routines/9/edit');
+    expect(screen.getByLabelText('Name')).toHaveValue('Push day v2');
+  });
+
+  it('goes back to a draft with changes for another routine rather than replacing it', () => {
+    __routineStore.reset(setDraftName(draftFromRoutine(null), 'Legs'));
+    renderAt('/app/routines/9/edit');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/new');
+    expect(screen.getByLabelText('Name')).toHaveValue('Legs');
+  });
+
+  it('says so when the routine being edited is not there', () => {
+    renderAt('/app/routines/404/edit');
+    expect(screen.getByText(/couldn.t find that routine/)).toBeInTheDocument();
+  });
+
+  it('ignores a stored draft it cannot read', () => {
+    __routineStore.reset({ rows: 'nonsense' });
+    renderAt('/app/routines/new');
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
+});
+
+describe('RoutineBuilder: steps', () => {
+  beforeEach(() => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Mix'), [1, 2, 1]));
+  });
+
+  it('removes only the copy whose Remove was tapped', () => {
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Barbell Bench Press (3 of 3)' }));
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Back Squat']);
+  });
+
+  it('moves focus to the row that took a removed row’s place, and to Add exercises once empty', () => {
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 3)' }));
+    expect(document.activeElement).toHaveAccessibleName('Remove: Barbell Back Squat (1 of 2)');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Barbell Back Squat (1 of 2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 1)' }));
+    expect(document.activeElement).toHaveAccessibleName('Add exercises');
+  });
+
+  it('reorders one occurrence without disturbing its twin, with the grip’s arrow keys, and says so', () => {
+    renderAt('/app/routines/new');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (3 of 3)' }), { key: 'ArrowUp' });
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Bench Press', 'Barbell Back Squat']);
+    expect(screen.getByText('Barbell Bench Press moved to position 2 of 3.')).toBeInTheDocument();
+  });
+
+  it('ignores an arrow key that would move a step off either end', () => {
+    renderAt('/app/routines/new');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (1 of 3)' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (3 of 3)' }), { key: 'ArrowDown' });
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Back Squat', 'Barbell Bench Press']);
+  });
+
+  it('opens a step for its muscles and the exercise’s About sheet', () => {
+    renderAt('/app/routines/new');
+    const chevron = screen.getByRole('button', { name: 'Details: Barbell Back Squat (2 of 3)' });
+    expect(chevron).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(chevron);
+    expect(chevron).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Quads, Glutes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'About this exercise' }));
+    expect(screen.getByRole('dialog', { name: 'About Barbell Back Squat' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(stepNames()).toHaveLength(3);
+  });
+});
+
+describe('RoutineBuilder: saving', () => {
+  it('refuses a blank name, says why and focuses the field', async () => {
+    __routineStore.reset(appendExercises(draftFromRoutine(null), [1]));
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
+    expect(await screen.findByText('Give this routine a name.')).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    expect(createRoutine).not.toHaveBeenCalled();
+  });
+
+  it('refuses a routine with no exercises, without taking the focus', async () => {
+    __routineStore.reset(setDraftName(draftFromRoutine(null), 'Legs'));
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
+    expect(await screen.findByText('Add at least one exercise.')).toBeInTheDocument();
+    expect(document.activeElement).not.toBe(screen.getByLabelText('Name'));
+    expect(createRoutine).not.toHaveBeenCalled();
+  });
+
+  it('creates a routine once per occurrence, in order, then clears the draft and goes to the list', async () => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), '  Legs '), [2, 1, 2]));
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
+    await waitFor(() => expect(createRoutine).toHaveBeenCalled());
+    const [personId, request] = createRoutine.mock.calls[0];
+    expect(personId).toBe(7);
+    expect(request.name).toBe('Legs');
+    expect(request.exercises.map((e) => e.exerciseId)).toEqual([2, 1, 2]);
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines'));
+    expect(screen.getByText('Routines list')).toBeInTheDocument();
+    expect(showToast).toHaveBeenCalledWith('Routine saved');
+    expect(__routineStore.draft()).toBeNull();
+  });
+
+  it('sends back the targets a routine already had, in the unit they were written in', async () => {
+    renderAt('/app/routines/9/edit');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Push day 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    const [, id, request] = updateRoutine.mock.calls[0];
+    expect(id).toBe(9);
+    expect(request.exercises[0]).toMatchObject({ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'kg' });
+    expect(request.exercises[1]).toMatchObject({ exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null });
+  });
+
+  it('does not pull the person back to the list when they left before the save landed', async () => {
+    let land;
+    createRoutine.mockReturnValue(new Promise((resolve) => (land = resolve)));
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Legs'), [2]));
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
+    await waitFor(() => expect(createRoutine).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('link', { name: 'Log tab' }));
+    expect(screen.getByText('Log page')).toBeInTheDocument();
+
+    await act(async () => land({ id: 10 }));
+    expect(showToast).toHaveBeenCalledWith('Routine saved');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/log');
+    expect(__routineStore.draft()).toBeNull();
+  });
+
+  it('keeps the page and the draft when the save fails', async () => {
+    updateRoutine.mockRejectedValue(new Error('offline'));
+    renderAt('/app/routines/9/edit');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Push day 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    expect(builder()).toBeInTheDocument();
+    expect(__routineStore.draft().name).toBe('Push day 2');
+  });
+});
+
+describe('RoutineBuilder: leaving', () => {
+  it('leaves at once when nothing changed', () => {
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: '← Routines' }));
+    expect(openConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText('Routines list')).toBeInTheDocument();
+  });
+
+  it('asks before discarding changes, and keeps them if the answer is no', () => {
+    renderAt('/app/routines/9/edit');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Push day 2' } });
+    fireEvent.click(screen.getByRole('button', { name: '← Routines' }));
+    expect(openConfirm).toHaveBeenCalledWith('Your changes to this routine will be lost.', expect.any(Function), {
+      title: 'Discard changes?',
+      confirmLabel: 'Discard',
+    });
+    expect(builder()).toBeInTheDocument();
+
+    act(() => openConfirm.mock.calls[0][1]());
+    expect(screen.getByText('Routines list')).toBeInTheDocument();
+    expect(__routineStore.draft()).toBeNull();
+  });
+});
+
+describe('RoutineBuilder: adding exercises', () => {
+  beforeEach(() => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Mix'), [1]));
+  });
+
+  const picker = () => screen.getByRole('region', { name: 'Add exercises' });
+
+  it('adds the exercises ticked, in the order ticked, after the ones already there', async () => {
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Add exercises' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/new/add');
+
+    const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });
+    fireEvent.change(field, { target: { value: 'curl' } });
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Dumbbell Curl' }));
+    fireEvent.change(field, { target: { value: 'squat' } });
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Barbell Back Squat' }));
+    fireEvent.change(field, { target: { value: 'bench' } });
+    // Already on the routine, and still offered: a routine may repeat an exercise.
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Barbell Bench Press' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add 3 to the routine' }));
+    expect(await screen.findByRole('region', { name: 'Routine builder' })).toBeInTheDocument();
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Dumbbell Curl', 'Barbell Back Squat', 'Barbell Bench Press']);
+  });
+
+  it('marks each ticked exercise with its place, and unticks on a second tap', async () => {
+    renderAt('/app/routines/new/add');
+    const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });
+    fireEvent.change(field, { target: { value: 'barbell' } });
+    const squat = await within(picker()).findByRole('button', { name: 'Barbell Back Squat' });
+    const bench = within(picker()).getByRole('button', { name: 'Barbell Bench Press' });
+    fireEvent.click(squat);
+    fireEvent.click(bench);
+    expect(squat).toHaveAttribute('aria-pressed', 'true');
+    expect(squat).toHaveTextContent('1');
+    expect(bench).toHaveTextContent('2');
+    fireEvent.click(squat);
+    expect(squat).toHaveAttribute('aria-pressed', 'false');
+    expect(bench).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: 'Add 1 to the routine' })).toBeInTheDocument();
+  });
+
+  it('Cancel adds nothing', async () => {
+    renderAt('/app/routines/new/add');
+    fireEvent.change(within(picker()).getByRole('textbox', { name: 'Search all exercises' }), { target: { value: 'curl' } });
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Dumbbell Curl' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('region', { name: 'Routine builder' })).toBeInTheDocument();
+    expect(stepNames()).toEqual(['Barbell Bench Press']);
+  });
+
+  it('Favorites shows the person’s favorites', async () => {
+    renderAt('/app/routines/new/add');
+    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+    expect(await within(picker()).findByRole('button', { name: 'Cable Row' })).toBeInTheDocument();
+    expect(within(picker()).queryByRole('button', { name: 'Dumbbell Curl' })).not.toBeInTheDocument();
+  });
+
+  it('Muscle narrows to a muscle group, by main muscle', async () => {
+    renderAt('/app/routines/new/add');
+    fireEvent.click(screen.getByRole('button', { name: 'Muscle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Legs' }));
+    expect(await within(picker()).findByRole('button', { name: 'Barbell Back Squat' })).toBeInTheDocument();
+    expect(within(picker()).queryByRole('button', { name: 'Barbell Bench Press' })).not.toBeInTheDocument();
+  });
+
+  it('Equipment narrows by the equipment in the name', async () => {
+    renderAt('/app/routines/new/add');
+    fireEvent.click(screen.getByRole('button', { name: 'Equipment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cable' }));
+    expect(await within(picker()).findByRole('button', { name: 'Cable Row' })).toBeInTheDocument();
+    expect(within(picker()).queryByRole('button', { name: 'Dumbbell Curl' })).not.toBeInTheDocument();
+  });
+
+  it('leads with the most recently logged, and Recent lists them newest first', async () => {
+    const entry = (exerciseId) => ({ exerciseId, exerciseName: '', sets: [{ reps: 5 }] });
+    useHistory.mockReturnValue({
+      history: [
+        { entries: [entry(3)] },
+        { entries: [entry(2), entry(1)] },
+        { entries: [entry(4), entry(3)] },
+      ],
+    });
+    renderAt('/app/routines/new/add');
+    // Nothing typed and no chip: the recent ones lead, above the whole library (so twice here).
+    expect(await within(picker()).findAllByRole('button', { name: 'Dumbbell Curl' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'See all recent' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
+    const names = within(picker())
+      .getAllByRole('button', { pressed: false })
+      .map((b) => b.getAttribute('aria-label'))
+      .filter((n) => catalog.some((c) => c.name === n));
+    expect(names).toEqual(['Dumbbell Curl', 'Barbell Back Squat', 'Barbell Bench Press', 'Cable Row']);
+  });
+
+  it('says the library needs a connection when it has never been on this device', () => {
+    useExercises.mockReturnValue({ exercises: [], loading: false, unavailable: true, refetch: vi.fn() });
+    renderAt('/app/routines/new/add');
+    expect(screen.getByText(/needs a connection the first time/)).toBeInTheDocument();
+  });
+});

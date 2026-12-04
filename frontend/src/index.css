@@ -924,6 +924,248 @@ button:not(.pressable):active:not(:disabled) {
   text-overflow: ellipsis;
 }
 
+/* A row on a screen that picks several (the routine builder's Add exercises, the `selected` prop):
+   a ring at the end that fills with the row's place in the order picked. */
+.exercise-result-pick {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-border);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-result-pick--on {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+
+/* --- The routine builder (components/routines/RoutineBuilder.jsx) ----------------------------
+   A page, not a dialog: a settings card at the top (today the name; a timed routine's settings
+   join it later), then the steps, then Add exercises and Save. Each step is one row that opens
+   for its details. */
+.routine-builder-title {
+  margin: var(--space-3) 0 var(--space-5);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+}
+
+.routine-builder-settings {
+  margin-bottom: var(--space-6);
+}
+
+.routine-builder-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-muted);
+}
+
+.routine-builder-section {
+  margin-bottom: var(--space-2);
+}
+
+.routine-builder-empty {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+
+.routine-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.routine-step {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.routine-step--lifted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  box-shadow: var(--shadow-4), var(--elevation-hairline);
+  cursor: grabbing;
+}
+
+.routine-step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+
+/* The grip is the only drag handle (never the row: this page scrolls, and a row-wide handle fights
+   every scroll gesture -- workout-data-model.md, "The reorder UI is a MODE"). */
+.routine-step-grip {
+  touch-action: none;
+  cursor: grab;
+}
+
+span.routine-step-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.routine-step-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.routine-step-chevron svg {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.routine-step-chevron--open svg {
+  transform: rotate(180deg);
+}
+
+.routine-step-details {
+  padding: 0 var(--space-3) var(--space-3) calc(40px + var(--space-2));
+}
+
+.routine-step-muscles {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.routine-builder-add {
+  margin-bottom: var(--space-6);
+}
+
+.routine-builder-save {
+  margin-bottom: var(--space-6);
+}
+
+/* The Add exercises screen: the Log search's screen (.exercise-search-bar above), with the chips
+   pinned under the field and the Add button pinned to the bottom. */
+.routine-picker-bar {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.routine-picker-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.routine-picker-field .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One line that scrolls sideways rather than wrapping: the bar is pinned, so every wrapped line
+   would be a line of results lost on a phone. */
+.routine-picker-chips {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+}
+
+.routine-picker-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-chip {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chip--sub {
+  min-height: 36px;
+  font-weight: var(--weight-medium);
+}
+
+.filter-chip--on {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+
+/* In flow at the end of the screen and sticky to the bottom, so it never covers the end of the
+   list (the SessionBar is hidden on this screen, .app-shell--searching). */
+.routine-picker-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-app-chrome);
+  margin-top: var(--space-4);
+  padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+/* The Routines tab's "Unsaved changes" card (RoutinesTab.jsx): a routine left half-built on the
+   builder, one tap from where it was. */
+.routine-draft-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-color: var(--color-accent);
+}
+
+.routine-draft-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-draft-label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-accent-text);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+.routine-draft-name {
+  margin-top: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.routine-draft-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
 /* The Log page's search "field": a button drawn as the field (ExercisePicker's SearchTrigger), so
    tapping it opens the search screen without focusing anything mid-page. It takes `.input` for the
    look, and undoes what the global button rules add: semibold text, centring, the press scale. */

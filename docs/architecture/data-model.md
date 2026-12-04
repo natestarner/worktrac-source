@@ -276,7 +276,7 @@ exercise has a drawing and a how-to video.
 ## Exercise thumbnails (V110/V111)
 
 Every library exercise has a drawn thumbnail, shown beside it in exercise search (the Log tab's
-search screen and the routine editor's). Added 2026-11-29.
+search screen and the routine builder's). Added 2026-11-29.
 
 **Where the pictures come from.** They are made outside this repo, in the sibling folder
 `huddle-exercise-thumbnails` (its README has the whole pipeline). 428 are RepDB's free flat

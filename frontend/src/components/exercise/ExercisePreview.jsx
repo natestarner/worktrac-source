@@ -3,10 +3,10 @@ import { useExercises } from '../../hooks/useExercises';
 import { exerciseMuscles } from '../../utils/muscles';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
-import ExerciseAboutSheet, { ExerciseAboutContent } from './ExerciseAboutSheet';
+import ExerciseAboutSheet from './ExerciseAboutSheet';
 
 // "About this exercise" from anywhere but the Log screen: the exercise picker's search, History's
-// and PRs' per-exercise menu, the routine editor's search. It lets someone see what an exercise
+// and PRs' per-exercise menu, the routine builder (its add screen and its steps). It lets someone see what an exercise
 // works, and watch how it's done, BEFORE choosing it.
 //
 // One lookup for every caller: the catalog row by id, from the account-shared exercise catalog
@@ -37,12 +37,4 @@ function usePreview(exerciseId, fallbackName) {
 export function ExercisePreviewSheet({ exerciseId, exerciseName, onClose }) {
   const props = usePreview(exerciseId, exerciseName);
   return <ExerciseAboutSheet {...props} onClose={onClose} />;
-}
-
-// Shown INSIDE the routine editor's dialog, whose unsaved routine lives in that dialog's state, so
-// the muscle highlighter note names Settings without linking there: following the link would leave
-// the screen and throw the half-built routine away.
-export function ExercisePreviewContent({ exerciseId, exerciseName }) {
-  const props = usePreview(exerciseId, exerciseName);
-  return <ExerciseAboutContent {...props} settingsLink={false} />;
 }

@@ -268,7 +268,7 @@ function trackApiRequests(page: Page) {
 // see ExerciseDetail.jsx. Covers BOTH the offline and intermittent-error cases; there is no
 // separate "will sync" wording anymore, only this.
 //
-// EXACT, not /Saving/. RoutineFormModal's offline toast reads "Saving a routine needs a
+// EXACT, not /Saving/. The routine builder's offline toast reads "Saving a routine needs a
 // connection.", so the loose pattern matches two unrelated things -- and since waitForOutboxDrain
 // now uses this on behalf of every spec that drains, a substring match would turn any future
 // offline-routine test into a strict-mode violation in a helper it never knowingly called.

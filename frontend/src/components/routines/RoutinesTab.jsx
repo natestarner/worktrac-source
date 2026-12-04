@@ -4,15 +4,13 @@ import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSe
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useAppState } from '../../context/AppStateContext';
-import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
-import { useExercises } from '../../hooks/useExercises';
-import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
-import RoutineFormModal from './RoutineFormModal';
 import CopyRoutineModal from './CopyRoutineModal';
+import { isDraftDirty } from './routineDraft';
+import { NEW_ROUTINE_PATH, builderPath, editRoutinePath } from './routineRoutes';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -37,22 +35,23 @@ import { useExerciseScreen } from '../log/useExerciseScreen';
 // OfflineDisabledWrap instead of a handle per row.
 //
 // The mode holds a local draft and commits ONE request on Done -- the same local-rows-then-save
-// shape RoutineFormModal uses for the exercises inside a routine. A failed commit keeps the mode
+// shape the routine builder (RoutineBuilder.jsx) uses for the exercises inside a routine. A failed commit keeps the mode
 // open with the draft intact (useGatedMutation has already shown the toast), so a dropped
 // connection never costs the arrangement someone just built.
+//
+// Building and editing a routine happen on their own page (RoutineBuilder.jsx), which keeps the
+// person's work as a draft (AppStateContext's routineDraft) until it is saved or discarded. A draft
+// with changes in it is shown at the top of this list, so work left half-done -- a refused save
+// offline, a tab switch, a reload -- is one tap from where it was.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, startRoutine } = useAppState();
+  const { activePersonId, startRoutine, routineDraft, clearRoutineDraft } = useAppState();
   const { openExercise } = useExerciseScreen();
-  const { people, account } = useAuth();
   const { openConfirm, showToast } = useUI();
   // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
-  const { exercises: catalog, refetch: refetchCatalog } = useExercises();
-  const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
   const { routines, loading, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
-  const [modalRoutine, setModalRoutine] = useState(undefined); // undefined = closed, null = create, object = edit
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
@@ -62,12 +61,15 @@ export default function RoutinesTab() {
   // One sr-only live region fed by BOTH reorder paths, so a screen-reader user hears the same
   // wording whether the move came from a drag or an arrow key.
   const [liveMessage, setLiveMessage] = useState('');
-  const hasOtherPeople = people.some((p) => p.id !== activePersonId);
   const { run } = useGatedMutation();
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
 
   const reordering = draftOrder !== null;
   const rows = reordering ? draftOrder : routines;
+  const unsaved = isDraftDirty(routineDraft) ? routineDraft : null;
+  const unsavedName = unsaved ? draftName(unsaved, routines) : null;
+  const unsavedTitle = unsavedName ?? 'New routine';
+  const discardMessage = `Your unsaved changes${unsavedName ? ` to ${unsavedName}` : ''} will be lost.`;
 
   // The draft describes THIS person's routines, so switching people has to abandon it rather
   // than carry one person's arrangement onto another's list. RoutinesTab is not remounted on a
@@ -77,6 +79,31 @@ export default function RoutinesTab() {
     setActiveId(null);
     setLiveMessage('');
   }, [activePersonId]);
+
+  // Opening the builder for one routine while there are unsaved changes to ANOTHER would lose them
+  // (one draft per person), so that asks first. The same routine just carries on with its draft.
+  function openBuilder(routineId) {
+    const go = () => navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId));
+    if (!unsaved || unsaved.routineId === routineId) {
+      go();
+      return;
+    }
+    openConfirm(
+      discardMessage,
+      () => {
+        clearRoutineDraft();
+        go();
+      },
+      { title: 'Discard changes?', confirmLabel: 'Discard' },
+    );
+  }
+
+  function discardUnsaved() {
+    openConfirm(discardMessage, clearRoutineDraft, {
+      title: 'Discard changes?',
+      confirmLabel: 'Discard',
+    });
+  }
 
   function handleStart(routine) {
     startRoutine(routine.id);
@@ -91,6 +118,8 @@ export default function RoutinesTab() {
   const handleDelete = run(
     async (routine) => {
       await removeRoutine(activePersonId, routine.id);
+      // Unsaved changes to a routine that no longer exists have nowhere to go.
+      if (routineDraft?.routineId === routine.id) clearRoutineDraft();
       refetch();
       // Said out loud, as Copy to... already is (1.5 test pass: delete and save were silent).
       showToast('Routine deleted');
@@ -133,7 +162,7 @@ export default function RoutinesTab() {
     setLiveMessage(`${name} moved to position ${newIndex + 1} of ${total}.`);
   }
 
-  // The keyboard path: one step at a time, mirroring RoutineFormModal's hand-rolled arrow keys
+  // The keyboard path: one step at a time, mirroring the builder's hand-rolled arrow keys
   // rather than dnd-kit's KeyboardSensor (that sensor derives the next slot from measured DOM
   // rects, which jsdom never lays out, so it would be untestable as a unit test).
   function moveRoutine(index, dir) {
@@ -181,7 +210,7 @@ export default function RoutinesTab() {
             <ReadOnlyWrap personId={activePersonId}>
               <Button
                 ref={newRoutineRef}
-                onClick={() => setModalRoutine(null)}
+                onClick={() => openBuilder(null)}
                 data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
                 style={actionButtonStyle}
               >
@@ -218,6 +247,25 @@ export default function RoutinesTab() {
 
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
+
+      {/* Continue is NOT gated: going back to the builder is not a write, and the work is on this
+          device. Its Save is what needs a connection. */}
+      {unsaved && !reordering && (
+        <Card as="section" size="dense" className="routine-draft-card" aria-label="Unsaved routine">
+          <div className="routine-draft-text">
+            <div className="routine-draft-label">Unsaved changes</div>
+            <div className="routine-draft-name">{unsavedTitle}</div>
+          </div>
+          <div className="routine-draft-actions">
+            <Button variant="ghost" size="sm" onClick={discardUnsaved}>
+              Discard
+            </Button>
+            <Button size="sm" onClick={() => navigate(builderPath(unsaved.routineId))} aria-label={`Continue: ${unsavedTitle}`}>
+              Continue
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {loading && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
@@ -313,16 +361,16 @@ export default function RoutinesTab() {
                       target is requireWritablePerson -- so a member could legitimately copy a
                       sibling's routine to THEMSELVES. That is a real use ("give me your program"),
                       so this stays open, and the target list is what constrains it. */}
-                  {hasOtherPeople && (
-                    <OfflineDisabledWrap message="Copying a routine needs a connection.">
-                      <button onClick={() => setCopyRoutine(r)} style={editLinkStyle}>
-                        Copy to&hellip;
-                      </button>
-                    </OfflineDisabledWrap>
-                  )}
+                  {/* Offered with one person too: Copy to... lists you as well, which is how you
+                      make a variation of a routine without rebuilding it. */}
+                  <OfflineDisabledWrap message="Copying a routine needs a connection.">
+                    <button onClick={() => setCopyRoutine(r)} style={editLinkStyle}>
+                      Copy to&hellip;
+                    </button>
+                  </OfflineDisabledWrap>
                   <OfflineDisabledWrap message="Editing a routine needs a connection.">
                     <ReadOnlyWrap personId={activePersonId}>
-                      <button onClick={() => setModalRoutine(r)} style={editLinkStyle}>
+                      <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
                         Edit
                       </button>
                     </ReadOnlyWrap>
@@ -354,23 +402,6 @@ export default function RoutinesTab() {
         </div>
       )}
 
-      {modalRoutine !== undefined && (
-        <RoutineFormModal
-          defaultUnit={account?.defaultUnit}
-          personId={activePersonId}
-          routine={modalRoutine}
-          personExercises={personExercises}
-          catalog={catalog}
-          onExerciseCreated={() => Promise.all([refetchCatalog(), refetchPersonExercises()])}
-          onClose={() => setModalRoutine(undefined)}
-          onSaved={() => {
-            setModalRoutine(undefined);
-            refetch();
-            showToast('Routine saved');
-          }}
-        />
-      )}
-
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
@@ -380,8 +411,17 @@ export default function RoutinesTab() {
 
 // Hoisted rather than a literal at the useSensor call: useSensor keys its memoization off this
 // object's IDENTITY, so a fresh literal every render rebuilds the sensor and with it tears down
-// and reattaches dnd-kit's document-level pointer listeners. Same reasoning as RoutineFormModal.
+// and reattaches dnd-kit's document-level pointer listeners. Same reasoning as RoutineBuilder.
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
+
+// What to call a draft on its card and in "Discard changes?": what was typed, else the routine's
+// saved name; null for a new routine with no name yet.
+function draftName(draft, routines) {
+  const typed = draft.name.trim();
+  if (typed) return typed;
+  const saved = draft.routineId == null ? null : routines.find((r) => r.id === draft.routineId);
+  return saved?.name || null;
+}
 
 // dnd-kit's default instructions describe ITS OWN keyboard sensor's pick-up/move/drop model, and
 // that sensor is deliberately not registered here -- so the default text would describe a

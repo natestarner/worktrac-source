@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialState, reducer, selectRestTimersByPerson, PERSON_DEFAULTS } from './AppStateContext';
+import { appendExercises, draftFromRoutine, setDraftName } from '../components/routines/routineDraft';
 
 // The active person's slice, flattened -- mirrors what the provider exposes to consumers.
 function active(state) {
@@ -646,5 +647,48 @@ describe('lastLogPath', () => {
     });
     expect(restored.byPerson[1].lastTab).toBe('/app/log');
     expect(restored.byPerson[1].lastLogPath).toBe('/app/log');
+  });
+});
+
+describe('routineDraft', () => {
+  const draft = draftFromRoutine({ id: 7, name: 'Push', exercises: [{ exerciseId: 1 }, { exerciseId: 2 }] });
+
+  it('is per person, and survives switching away and back', () => {
+    let s = reducer(withPerson(1), { type: 'SET_ROUTINE_DRAFT', draft });
+    s = reducer(s, { type: 'SELECT_PERSON', personId: 2 });
+    expect(active(s).routineDraft).toBeNull();
+    s = reducer(s, { type: 'SELECT_PERSON', personId: 1 });
+    expect(active(s).routineDraft).toEqual(draft);
+  });
+
+  it('applies each change to the CURRENT draft, so two quick changes both land', () => {
+    let s = reducer(withPerson(1), { type: 'SET_ROUTINE_DRAFT', draft });
+    s = reducer(s, { type: 'UPDATE_ROUTINE_DRAFT', fn: (d) => appendExercises(d, [3]) });
+    s = reducer(s, { type: 'UPDATE_ROUTINE_DRAFT', fn: (d) => setDraftName(d, 'Push day') });
+    expect(active(s).routineDraft.name).toBe('Push day');
+    expect(active(s).routineDraft.rows.map((r) => r.exerciseId)).toEqual([1, 2, 3]);
+  });
+
+  it('a change with no draft, or an unreadable one, leaves the state alone', () => {
+    const none = withPerson(1);
+    expect(reducer(none, { type: 'UPDATE_ROUTINE_DRAFT', fn: () => draft })).toBe(none);
+    const junk = reducer(none, { type: 'SET_ROUTINE_DRAFT', draft: { rows: 'nope' } });
+    expect(reducer(junk, { type: 'UPDATE_ROUTINE_DRAFT', fn: () => draft })).toBe(junk);
+  });
+
+  it('clears', () => {
+    let s = reducer(withPerson(1), { type: 'SET_ROUTINE_DRAFT', draft });
+    s = reducer(s, { type: 'CLEAR_ROUTINE_DRAFT' });
+    expect(active(s).routineDraft).toBeNull();
+  });
+
+  it('HYDRATE gives a slice persisted before the builder a null draft (the upgrade path)', () => {
+    const restored = reducer(initialState, {
+      type: 'HYDRATE',
+      activePersonId: 1,
+      byPerson: { 1: { lastTab: '/app/routines', repsDraft: 5 } },
+    });
+    expect(active(restored).routineDraft).toBeNull();
+    expect(active(restored).repsDraft).toBe(5);
   });
 });

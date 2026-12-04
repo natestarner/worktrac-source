@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { copyRoutine } from '../../api/routines';
 import { queryKeys } from '../../api/queryKeys';
@@ -16,7 +16,14 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const { run } = useGatedMutation();
 
-  const otherPeople = people.filter((p) => p.id !== personId);
+  const hintId = useId();
+
+  // The person whose routine this is comes first, then everyone else: a copy into the same list is
+  // how a routine gets a variation without being rebuilt (the server lands it on top, marked
+  // "From ..." only when someone else's). Who may RECEIVE a copy is still the server's call
+  // (requireWritablePerson on every target).
+  const owner = people.find((p) => p.id === personId);
+  const listed = owner ? [owner, ...people.filter((p) => p.id !== personId)] : people;
 
   function toggle(id) {
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -30,7 +37,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
     // Invalidate each RECIPIENT's routines so the copy is there the moment you switch to them,
     // not after the 60s staleTime -- the write targets other people's personId-keyed entries.
     selectedIds.forEach((id) => queryClient.invalidateQueries({ queryKey: queryKeys.routines(id) }));
-    const names = otherPeople.filter((p) => selectedIds.includes(p.id)).map((p) => p.name);
+    const names = listed.filter((p) => selectedIds.includes(p.id)).map((p) => p.name);
     showToast(`Copied "${routine.name}" to ${names.join(', ')}`);
     onClose();
   }, {
@@ -41,7 +48,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
   return (
     <Modal width={320} onClose={onClose} title={`Copy "${routine.name}" to…`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        {otherPeople.map((p) => (
+        {listed.map((p) => (
           <label
             key={p.id}
             style={{
@@ -56,8 +63,22 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
               cursor: 'pointer',
             }}
           >
-            <input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p.id)} />
-            {p.name}
+            {/* Named by the person alone, so the hint below never changes what a checkbox is called. */}
+            <input
+              type="checkbox"
+              checked={selectedIds.includes(p.id)}
+              onChange={() => toggle(p.id)}
+              aria-label={p.name}
+              aria-describedby={p.id === personId ? hintId : undefined}
+            />
+            <span>
+              {p.name}
+              {p.id === personId && (
+                <span id={hintId} style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-normal)', color: 'var(--color-muted)' }}>
+                  Another copy in this list
+                </span>
+              )}
+            </span>
           </label>
         ))}
       </div>

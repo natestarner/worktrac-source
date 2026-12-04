@@ -42,13 +42,37 @@ export async function closeSearch(page: Page) {
   await expect(screen).toHaveCount(0);
 }
 
-// The routine builder's "Add exercise to routine" pool likewise defaults to favorites/logged,
-// so search the catalog, then tap the result row (search results render as a plain-name list,
-// same as the Log picker -- the "+ Name" chip styling only applies to the default
-// favorites/logged view, not search results).
+// The routine builder page (2026-12-04): building or editing a routine is its own page, a region
+// named "Routine builder". Scope builder assertions to it -- its add screen reuses the Log search's
+// placeholder ("Search all exercises"), and the Routines list sits behind the same tab.
+export function routineBuilder(page: Page) {
+  return page.getByRole('region', { name: 'Routine builder' });
+}
+
+// The builder's add screen: a region named "Add exercises".
+export function routinePicker(page: Page) {
+  return page.getByRole('region', { name: 'Add exercises' });
+}
+
+// Adds exercises to the routine on the builder page, in this order, in ONE trip to the add screen:
+// search each name, tick it, then "Add N". Starts and ends on the builder.
+export async function addExercisesToRoutine(page: Page, names: string[]) {
+  await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+  const picker = routinePicker(page);
+  const field = picker.getByPlaceholder('Search all exercises');
+  for (const name of names) {
+    await field.fill(name);
+    const result = picker.getByRole('button', { name, exact: true });
+    await result.click();
+    await expect(result).toHaveAttribute('aria-pressed', 'true');
+  }
+  await picker.getByRole('button', { name: `Add ${names.length} to the routine` }).click();
+  await expect(routineBuilder(page)).toBeVisible();
+}
+
+// One exercise, one trip: the shape every spec used with the old dialog.
 export async function addExerciseToRoutine(page: Page, name: string) {
-  await page.getByPlaceholder('Search all exercises').fill(name);
-  await page.getByRole('button', { name, exact: true }).click();
+  await addExercisesToRoutine(page, [name]);
 }
 
 // The exercise screen's one big button, whatever it reads: "Log set" (or "Log set for Sam"), or

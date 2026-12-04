@@ -34,6 +34,7 @@ import LogTab from './components/log/LogTab';
 import HistoryTab from './components/history/HistoryTab';
 import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
+import RoutineBuilder from './components/routines/RoutineBuilder';
 import TrendsTab from './components/trends/TrendsTab';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
@@ -184,6 +185,12 @@ export default function App() {
                 <Route path="history" element={<HistoryTab />} />
                 <Route path="prs" element={<PRsTab />} />
                 <Route path="routines" element={<RoutinesTab />} />
+                {/* The routine builder is a page, not a dialog (components/routines/routineRoutes.js):
+                    building and editing, each with its own Add exercises screen at /add. */}
+                <Route path="routines/new" element={<RoutineBuilder />} />
+                <Route path="routines/new/add" element={<RoutineBuilder />} />
+                <Route path="routines/:routineId/edit" element={<RoutineBuilder />} />
+                <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
                 <Route path="trends" element={<TrendsTab />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 <Route path="profile" element={<ProfileTab />} />
