@@ -257,6 +257,8 @@ as a full set (which makes a bench-press-only week read as a triceps week) and o
   mistake one level over.
 - **Conditioning is counted, never spread over the body.** An exercise described only by
   `counted = 0` labels (Full body, Cardio) adds to `conditioning`, said in one line under the list.
+  So does a stretch or cardio exercise (`countsTowardMuscles: false`, V127), whose muscles are
+  real but whose sets are not work for them.
 - **An exercise nobody described is named**, with its sets, and the line says where to add its
   muscles (Customize). Households from before muscles existed will see their own custom exercises
   here. That line is the nudge the plan called for, not an error state.
