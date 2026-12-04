@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine } from './support/exercises';
 
 // A modal never closes on a backdrop tap. This app is used one-handed on an iPad mid-set, where a
 // stray thumb on the scrim used to discard a half-built routine or an unsaved note with no
@@ -43,22 +42,8 @@ test.describe('Modal dismissal', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
-  test('a half-built routine survives a stray tap outside the modal', async ({ page, request }) => {
-    // The failure this exists for, in the shape it actually took: several minutes of picking
-    // exercises, one mis-tap, everything gone.
-    await registerHousehold(page, request, 'Gray');
-
-    await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
-    await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Leg Day');
-    await addExerciseToRoutine(page, 'Barbell Bench Press');
-
-    await clickOutside(page);
-
-    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Leg Day');
-    await page.getByRole('button', { name: 'Save routine' }).click();
-    await expect(page.getByText('Leg Day', { exact: true })).toBeVisible();
-  });
+  // (A half-built routine was this file's example of what a stray tap lost. The routine builder is
+  // a page now, its work kept as a draft: routines.spec.ts's "leaving for another tab".)
 
   // Regression test for docs/incidents/2026-08-10-sticky-modal-header-clips-first-field.md: the
   // header is position:sticky with a z-index, which paints above ordinary flow content regardless

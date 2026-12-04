@@ -198,6 +198,36 @@ household where a dad and his sons all use the app.
 It's also the only chart here not built with recharts. A day grid isn't a plot, and staying out of
 recharts means it's the one Trends chart that can be asserted on for real in jsdom.
 
+### Active time, and a day shaded by sets OR minutes (2026-12-04)
+
+The 144 time exercises (holds, carries, runs, rides, stretches) made a gap visible: a 40-minute run
+is one set, so the grid drew it as the palest square, and the weekly chart had no way to show time
+at all. Nate's call: a fifth weekly measure that adds up **time recorded on sets**, and a grid that
+shades a day by its sets **or** its minutes, whichever is darker.
+
+- **What counts.** Every set's `duration_seconds`, summed: today that is holds, carries and cardio,
+  and once timed routines save time on rep sets, those too. **Never** how long a workout was open,
+  and never rest; both would reward leaving the app running.
+- **No new number.** The week's sum already existed as `WeeklyPointDto.totalHoldSeconds` (added for
+  holds before cardio did), on the server and in the device's fold. The weekly option reads it; only
+  the day needed a field, `WorkoutDayDto.activeSeconds`, added on both sides in the same passes and
+  pinned by the equivalence cases. Older app builds ignore the new field; a day without it shades by
+  sets, as before.
+- **The minute steps** are `[10, 20, 30]` (`consistencyGrid.js#MINUTE_THRESHOLDS`) beside the set
+  steps `[5, 12, 20]`. Recorded time is all work (no rest inside it), so 30 minutes of it is already
+  a big day, the way 20+ sets is. Fixed thresholds for the same reason as the sets.
+- **The pill says "Time", the heading "Active time per week (min)".** A fifth pill had to fit one
+  row on a 375px phone (the fourth pill's story above); "Time" does, measured by `trends.spec.ts`
+  under the stretched-font check. The chart plots minutes (`toChart`); the tooltip and the grid's day
+  label say it through `utils/activeTime.js#formatActiveTime` ("45 sec", "26 min", "1 hr 12 min"),
+  so the two cannot word it differently.
+- **The grid's day label names the minutes** whenever there are any ("1 set and 40 min active
+  across 1 workout"), because they can be what shaded the square, and "1 set" alone would
+  contradict the colour.
+
+`parity-active-time.spec.ts` logs a 25-minute hold in every connectivity mode and asserts the
+day's label and shade (red in all four with the device's day sum removed).
+
 ## The 2026-08-17 addition: a "?" on every chart
 
 Every chart here answers a question that looks obvious and isn't, and the charts themselves give

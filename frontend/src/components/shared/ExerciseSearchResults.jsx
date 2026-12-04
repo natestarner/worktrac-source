@@ -27,7 +27,19 @@ import { IconInfo } from './icons';
 // Per-row styles are CSS classes (index.css, "Exercise search results"), not style objects: the
 // search screen draws the whole library (~200 rows) at once, and React applies an inline style one
 // property at a time (the same lesson as History's blocks, frontend-core.md).
-export default function ExerciseSearchResults({ results, term, onSelect, onPreview = null, emptyMessage }) {
+//
+// `selected` (optional): the ids picked so far, IN THE ORDER PICKED, for a screen that picks several
+// (the routine builder's Add exercises). Each row then says whether it is picked (aria-pressed) and
+// shows its place in that order, which is the order the exercises join the routine. The accessible
+// name is untouched, for the reason above. Without `selected` a row is a plain button, as before.
+export default function ExerciseSearchResults({
+  results,
+  term,
+  onSelect,
+  onPreview = null,
+  emptyMessage,
+  selected = null,
+}) {
   const idPrefix = useId();
   if (results.length === 0) {
     return <div style={emptyStyle}>{emptyMessage}</div>;
@@ -35,11 +47,14 @@ export default function ExerciseSearchResults({ results, term, onSelect, onPrevi
 
   return (
     <div style={cardStyle}>
-      {results.map((ex) => (
-        <div key={ex.id} className="exercise-result">
+      {results.map((ex) => {
+        const place = selected ? selected.indexOf(ex.id) + 1 : 0;
+        return (
+        <div key={ex.id} className={`exercise-result${place ? ' exercise-result--selected' : ''}`}>
           <button
             id={`${idPrefix}-${ex.id}`}
             onClick={() => onSelect(ex.id)}
+            aria-pressed={selected ? place > 0 : undefined}
             // Splitting the name across sibling <span>s for highlighting makes browsers insert a
             // space at each element boundary when computing the accessible name (e.g. "Cable Fly"
             // -> "Ca ble Fly" for a "ca" query) -- pin it back to the real name explicitly.
@@ -57,6 +72,11 @@ export default function ExerciseSearchResults({ results, term, onSelect, onPrevi
               </span>
               <DetailLine ex={ex} term={term} />
             </span>
+            {selected && (
+              <span className={`exercise-result-pick${place ? ' exercise-result-pick--on' : ''}`} aria-hidden="true">
+                {place || ''}
+              </span>
+            )}
           </button>
           {onPreview && (
             <IconButton
@@ -67,7 +87,8 @@ export default function ExerciseSearchResults({ results, term, onSelect, onPrevi
             />
           )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

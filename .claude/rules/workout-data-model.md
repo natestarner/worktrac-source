@@ -321,6 +321,13 @@ and the Log picker's quick-start block, and their current program at the bottom.
   not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
   through `create`. Positions therefore run negative as routines are added; that is fine, nothing
   reads them but `ORDER BY`, and reorder renumbers from 0.
+- **A copy onto the routine's OWN person is renamed, server-side** (`RoutineService.copyName`,
+  Nate, 2026-12-04): "Push Day (copy)", then "(copy 2)", "(copy 3)", the first number not already
+  taken in that person's list (case-insensitive, as SQL Server compares). A copy of a copy counts on
+  from the original ("Push Day (copy) (copy)" never happens), a near-limit name gives up its end,
+  never the suffix (`NAME_MAX` 200). A copy to anyone else keeps the name: in their list there is
+  nothing to tell it apart from. Done in the service, not the client, so every caller (the app, a
+  future AI tool) names it the same way.
 - **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
   /api/people/{personId}/routines/order` requires the id set to match that person's routines
   exactly; a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
@@ -342,7 +349,7 @@ and the Log picker's quick-start block, and their current program at the bottom.
 
 `RoutinesTab` swaps the row actions for grip handles behind a `Reorder routines` toggle, holds the
 working order as a **local draft**, and commits **one** PUT on `Done` — the same
-local-rows-then-save shape `RoutineFormModal` uses for the exercises inside a routine.
+local-rows-then-save shape as the routine builder's draft (below).
 
 - **A mode, not always-visible handles.** A row already carries Copy to… / Edit / Delete / Start
   routine, and a fifth control is too many on a phone; a mode also gives exactly **one** control to
@@ -358,8 +365,48 @@ local-rows-then-save shape `RoutineFormModal` uses for the exercises inside a ro
 - **Switching people abandons the draft.** `RoutinesTab` is not remounted on a person switch, so
   without the reset one person's half-finished arrangement would show on another's list — and
   `Done` would commit it against the wrong `personId`.
-- **Reuse `RoutineFormModal`'s dnd-kit setup verbatim**: listeners on the grip handle via
+- **Reuse the routine builder's dnd-kit setup verbatim** (it has the same one): listeners on the grip handle via
   `setActivatorNodeRef` (never the row — this is a full scrolling tab, so a row-wide activator
   fights every scroll gesture), `POINTER_SENSOR_OPTIONS` hoisted to module scope (`useSensor`
   memoizes on object identity), and hand-rolled arrow keys rather than dnd-kit's `KeyboardSensor`
   (which derives the next slot from measured rects jsdom never lays out).
+
+### The routine builder is a PAGE, and everything on it is the person's draft
+
+Building and editing a routine happen on `RoutineBuilder.jsx` (`/app/routines/new`,
+`/app/routines/:id/edit`), with a second screen for adding exercises at `…/add`
+(`RoutineExercisePicker.jsx`); routes in `routineRoutes.js`. It replaced `RoutineFormModal`, a
+dialog that held the routine, the search and its results in one scrolling panel (Nate, 2026-12-03).
+
+- **Everything on the page is `PERSON_DEFAULTS.routineDraft`** (`routineDraft.js` is its shape and
+  every change to it, all pure), never component state. Saving is Tier-3 and not idempotent, so a
+  refused save must leave the work where it was -- the `checkInDraft` pairing in `frontend-core.md`.
+  It is also what carries the work through the trip to the add screen, a reload, an app switch and
+  `tryForceUpdate`'s silent reload, which can land on ANY navigation, that trip included. Only
+  what a reload may forget is local: which rows are open, a drag in progress, the save errors.
+- **Every change goes through `UPDATE_ROUTINE_DRAFT`, a function of the CURRENT draft**, applied in
+  the reducer (two quick changes must each see the other), and an unreadable stored draft
+  (`isUsableDraft`) is no draft, never a throw.
+- **One draft per person, and one with changes is never replaced without asking.** The Routines
+  list shows it ("Unsaved changes", Continue / Discard); New routine or Edit on another routine
+  asks first; and the builder sends a route naming a different routine back to the dirty draft's
+  own. Continue is not gated: going back to the page is not a write. Deleting the routine a draft
+  belongs to clears the draft.
+- **Rows are OCCURRENCES with their own keys**, never exercise ids: a routine may repeat an
+  exercise. Keys are never reused, and `nextKey` is persisted with the draft.
+- **Targets ride along unseen.** A routine's `targetWeight` / `targetReps` / `targetUnit` stay on
+  their row and go back on every save; the request is the whole truth about the routine, so
+  dropping them would wipe a trainer's numbers on a rename. There are no target fields on screen yet.
+- **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
+  `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
+  that order. Ticks are that screen's own state: Cancel adds nothing. It hides the app's chrome like
+  the Log search (`AppShell`'s `app-shell--searching`), and does NOT focus its field on arrival.
+- **Each step shows the exercise's picture** (`ExerciseThumb` at the row's 40px, between grip and
+  name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
+  winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,
+  and letting it win blanked both for every library exercise the person had favorited or logged.
+  The own list only fills in an exercise the catalog hasn't brought back yet (`RoutineBuilder.test.jsx`,
+  "step pictures", verified red).
+- **Equipment is read from the exercise's name** (`utils/exerciseEquipment.js`): there is no
+  equipment field. A library exercise whose name doesn't say is in its by-name list, which the
+  test checks against the library's picture files.

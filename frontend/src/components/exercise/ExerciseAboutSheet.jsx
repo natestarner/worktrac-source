@@ -80,8 +80,8 @@ function MuscleList({ title, codes, tone }) {
 // opened from play, and on iOS Safari that also scrolls the page behind the fixed overlay: the
 // sheet's header, Close button included, ended up above the screen with no way to scroll back.
 //
-// The sheet's contents, without the sheet. The routine editor shows them INSIDE its own dialog
-// (RoutineFormModal's preview), because a sheet over a dialog is two scrims and two focus traps.
+// The sheet's contents, without the sheet, for a caller that draws them inside a dialog of its own:
+// a sheet over a dialog is two scrims and two focus traps.
 // `settingsLink={false}` names Settings without linking to it (MuscleMapOffNote says when).
 export function ExerciseAboutContent({ exerciseName, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, video = null, children }) {
   const hasMuscles = muscles.primary.length > 0;

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnExercise, dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
+import { addOwnExercise, dismissPrCelebration, pickExercise, routineBuilder, routinePicker, tapLogSet } from './support/exercises';
 import { API_ONLY, delayNetwork, failNetwork, failWithStatus } from './support/faults';
 import { troubleBanner, goOfflineButton, goBackOnlineButton, offlineSavedLocallyBanner, outboxCountText, waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
 
@@ -57,18 +57,24 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     await newRoutineButton.click();
 
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
-    await page.getByRole('button', { name: '+ Add your own exercise' }).click();
-    await page.getByPlaceholder('Exercise name').fill('Erroring Exercise');
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+    await routinePicker(page).getByRole('button', { name: '+ Add your own exercise' }).click();
+    await page.getByPlaceholder('Exercise name').fill('Zorp Erroring Exercise');
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).last().click();
+    // The exercise just made is ticked for the routine.
+    await routinePicker(page).getByRole('button', { name: 'Add 1 to the routine' }).click();
 
     await failWithStatus(page, '**/api/people/*/routines', 500, 999);
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    // No try/catch around this write (RoutinesTab/RoutineFormModal) -- a real failure leaves the
-    // modal open with the form intact, rather than silently creating the routine or losing the
-    // user's input.
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    // A real failure leaves the page with the routine intact, rather than silently creating the
+    // routine or losing the person's input.
+    await expect(page.getByText("Couldn't save that routine.", { exact: true })).toBeVisible();
+    await expect(routineBuilder(page)).toBeVisible();
+    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
+    await expect(routineBuilder(page).getByRole('button', { name: /^Reorder: Zorp Erroring Exercise/ })).toBeVisible();
+    await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Discard', exact: true }).click();
     // Title and body are separate elements since this became an EmptyState, so the sentence can no
     // longer be matched as one string.
     await expect(page.getByText('No routines yet.')).toBeVisible();

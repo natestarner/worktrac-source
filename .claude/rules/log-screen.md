@@ -556,8 +556,8 @@ something:
    bails out and the 5x sampling rate still costs ~1 re-render/second. Without this it is a 5x
    render-rate regression on a context most of the app reads.
 3. **The interval only exists while a timer is running** (`hasActiveTimers`). The provider lives for
-   the whole app, so an always-on ticker fires forever to do nothing — and `RoutineFormModal.test`
-   mounts the real provider with real timers, where that showed up as intermittent failures.
+   the whole app, so an always-on ticker fires forever to do nothing — and the old routine dialog's test
+   mounted the real provider with real timers, where that showed up as intermittent failures.
 
 
 ### The rest timer counts UP, and lives in two places at once
@@ -723,8 +723,8 @@ opened**. Here nothing moves.
   it can be browsed (Nate, 2026-11-26); typing narrows it to ranked "Search results".
   `exerciseSearch.js#allSearchableExercises` is the same rows a search draws from (the household's
   own exercise still hides a library twin), so typing only ever narrows the list. Alphabetical, never
-  by use: the same reason the picker is never reordered (below). The routine editor's search is
-  unchanged: nothing listed until typed.
+  by use: the same reason the picker is never reordered (below). The routine builder's add screen
+  lists the library too, A-Z, under its Recent five (`RoutineExercisePicker`).
   - **⚠️ The list is drawn AFTER the tap** (`useDeferredValue(true, false)` in
     `ExerciseSearchScreen`). Whatever the screen draws on mount is drawn inside `openSearch`'s
     `flushSync`, before the focus that raises the keyboard; ~200 rows there held the tap 0.65-1.4s
@@ -747,8 +747,8 @@ opened**. Here nothing moves.
   labels, and `tapOn: 'Search all exercises'` must find the Log page's button.
 - **e2e: use `support/exercises.ts`'s `searchTrigger` / `searchFor` / `searchField` / `searchScreen` /
   `closeSearch`**, never a bare `getByPlaceholder('Search all exercises').fill()` on
-  the Log page -- there is no such field until the screen is open. (The routine dialog's search is a
-  real input with the same placeholder; scope it to that dialog.)
+  the Log page -- there is no such field until the screen is open. (The routine builder's add screen
+  has a real input with the same placeholder; reach it through `addExercisesToRoutine`.)
 - Pinned by `ExercisePicker.test.jsx` (the trigger), `ExerciseSearchScreen.test.jsx`,
   `LogTab.test.jsx`'s "exercise search screen" block (the order inside the tap, Cancel, Back, the
   closed-route redirect, Add over the screen), `e2e/tests/keyboard-scroll.spec.ts` (frame-sampled:
@@ -978,8 +978,6 @@ favorite / session-note / customize buttons, and the how-to video slot. Tapping 
   body switch would be. (The strip draws no body since #508 -- its About icon is a glyph -- so it
   needs no gating.) The muscle NAMES stay. The components default to OFF, so a caller that
   forgets the prop draws no body. Not a connectivity branch: it comes from the auth snapshot.
-  The routine editor's preview passes `settingsLink={false}`: following a link there would leave
-  the dialog and lose the unsaved routine.
 - **An undescribed own exercise offers "Add muscles worked"** in the sheet, which opens Customize
   (the one place muscles are edited). Not for library exercises, and not for a temp row: Customize
   is disabled until its create syncs. Customize hands the server's row back through
@@ -988,7 +986,7 @@ favorite / session-note / customize buttons, and the how-to video slot. Tapping 
 ### The same sheet away from the Log screen: "Preview exercise"
 
 `components/exercise/ExercisePreview.jsx` shows an exercise's muscles and video **before** it is
-chosen: a "Preview exercise" button on each search result (the picker, the routine editor), and
+chosen: a "Preview exercise" button on each search result (the Log search, the routine builder's add screen and its steps), and
 "About this exercise" in History's and PRs' per-exercise menu. One lookup for all of them (the
 catalog row by id), so it shows exactly what the strip would.
 

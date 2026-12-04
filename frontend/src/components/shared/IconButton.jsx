@@ -11,7 +11,7 @@
 // elsewhere. Keep labels on one screen mutually non-containing.
 //
 // `ref` (React 19 -- no forwardRef needed) reaches the underlying <button>. dnd-kit's
-// `setActivatorNodeRef` is the first caller (RoutineFormModal's drag handle); anything else
+// `setActivatorNodeRef` is the first caller (the routine builder's and the Routines tab's drag handles); anything else
 // that needs to measure or focus the DOM node directly can use it the same way.
 export default function IconButton({ icon: Icon, label, tone = 'default', size = 18, className = '', ref, ...rest }) {
   const toneClass = tone === 'accent' ? 'icon-btn-accent' : tone === 'danger' ? 'icon-btn-danger' : '';

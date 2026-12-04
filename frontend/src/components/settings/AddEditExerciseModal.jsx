@@ -150,7 +150,7 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
   // records its temp->real id mapping on sync. See queryClient.js.
   const createExerciseMutation = useDurableMutation({ mutationKey: CREATE_EXERCISE_MUTATION_KEY });
   const favoriteMutation = useDurableMutation({ mutationKey: FAVORITE_MUTATION_KEY });
-  // Both call sites (LogTab, RoutineFormModal) already mount these, so this shares their cache
+  // Both call sites (LogTab, the routine builder's RoutineExercisePicker) already mount these, so this shares their cache
   // entries rather than fetching again -- and neither is ever awaited here, so a stale or failing
   // background refetch can't block or hang the modal in any connectivity mode.
   const { exercises: catalog } = useExercises();

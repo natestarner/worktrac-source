@@ -80,6 +80,35 @@ The player is muted, so a coach talking over the demo doesn't matter.
 **Labels.** `source_label` is the channel's short name ("Live Lean TV", not "Live Lean TV Daily
 Exercises"; "Girls Gone Strong"), shown under the player.
 
+## 2026-12-04: 124 of the 144 time exercises (`V132`)
+
+The time exercises (V128) added holds and carries, stretches and yoga poses, warm-ups and cardio.
+`library-videos-2026-12-04-time-exercises.csv` gives 124 of them a video. Same rules as Nov 30:
+Muscle & Strength first, then Live Lean TV, then another channel's short demo of the same movement.
+
+- **Sources.** Live Lean TV 34, Muscle & Strength 15, and 75 from other channels, one or two
+  each: yoga teachers for the poses (Leap Fitness for seven), physical therapists and clinics for
+  the stretches (Hinge Health, Medbridge, Hospital for Special Surgery, Cleveland Clinic, POGO
+  Physio), and coaches for the ring and lever holds.
+- **Found by a Claude subagent, checked by Claude.** Muscle & Strength ids came from their exercise
+  pages read in a browser (their old `.html` pages embed site-locked Vimeo and were skipped). Every id
+  was then re-asked of oEmbed independently (all 200) and every title read against the exercise.
+- **A reps clip stands in for a hold** where nobody films the hold: Clamshell, Dead Bug, Single-Leg
+  Glute Bridge and Hip Thrust, Side-Lying Hip Abduction and Adduction, Single Leg RDL and the two
+  Triceps Dip holds. The clip shows the exact position being held.
+- **Changed on review.** 90/90 Switch uses Live Lean's "90/90 Hip Switch Rotation" over M&S's "90/90
+  Hip Crossover". Cat Stretch shares Cat-Cow's clip. Labels are shortened to the channel's own short
+  name ("Girls Gone Strong", "Lesley Logan").
+- **Start times.** 3 s on every Live Lean clip (its logo card); blank elsewhere. Not read from
+  storyboards this time; the player is muted, so a short spoken intro costs little.
+
+**Left without a video (20).** The eight cardio machines (Air Bike, Elliptical, Rowing Machine,
+SkiErg, Stair Climber, Stationary Bike, Treadmill Run, Treadmill Walk; agreed with Nate, Dec 3), and
+Run, Walk and Bike Ride, whose only clips were form tips or bike fitting rather than a demo. No
+usable short demo was found for Back Lever, Front Lever, Barbell Isometric Squat Hold, Barbell
+Zercher Squat Hold, Glute Kickback Hold, Landmine Single-Arm Overhead Hold, Lean-Back 90/90 Hold,
+Standing Side Bend Flow or Thread the Needle Flow. They show in the admin portal's Videos tab.
+
 ## Adding more
 
 **What needs one:** the admin portal's **Videos** tab (`/admin/videos`, `GET /api/admin/library-videos`)

@@ -19,6 +19,18 @@ describe('intensityLevel', () => {
     expect(intensityLevel(400)).toBe(4);
   });
 
+  it('maps active minutes onto the same steps, and a day takes the darker of the two', () => {
+    expect(intensityLevel(0, 30)).toBe(1); // half a minute still marks the day
+    expect(intensityLevel(0, 10 * 60)).toBe(1);
+    expect(intensityLevel(0, 10 * 60 + 1)).toBe(2);
+    expect(intensityLevel(0, 20 * 60)).toBe(2);
+    expect(intensityLevel(1, 30 * 60)).toBe(3);
+    expect(intensityLevel(1, 40 * 60)).toBe(4); // a 40-minute run is a big day, not a light one
+    expect(intensityLevel(21, 60)).toBe(4); // sets still win when they are darker
+    expect(intensityLevel(5, undefined)).toBe(1); // no field: sets alone, as before
+    expect(intensityLevel(5, null)).toBe(1);
+  });
+
   it('treats a missing count as an empty day rather than level 1', () => {
     expect(intensityLevel(undefined)).toBe(0);
     expect(intensityLevel(null)).toBe(0);

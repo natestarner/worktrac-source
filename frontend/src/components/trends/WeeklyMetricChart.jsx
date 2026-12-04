@@ -4,9 +4,9 @@ import { convertWeight } from '../../utils/formulas';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import ChartHelp from '../shared/ChartHelp';
 import { weeklyMetricHelp } from './chartHelp';
-import { WEEKLY_METRIC_OPTIONS, countNoun, weeklyMetricSpec } from './weeklyMetrics';
+import { WEEKLY_METRIC_OPTIONS, countNoun, weeklyMetricSpec, weeklyMetricTitle } from './weeklyMetrics';
 
-// One switchable bar chart rather than four stacked ones -- Trends is used mid-workout on a
+// One switchable bar chart rather than five stacked ones -- Trends is used mid-workout on a
 // phone, and three more full-height charts would push the exercise section off the screen.
 // "Workouts" was the fourth of those stacked charts until it moved in here; it was never a
 // different kind of chart, just a different column of the same `overview.weeks` row.
@@ -21,6 +21,11 @@ export function ChartTooltip({ active, payload, metric, defaultUnit }) {
   const point = payload[0].payload;
   const spec = weeklyMetricSpec(metric);
   const value = Math.round(point.metricValue);
+  // Time is charted in minutes but said in its own words ("45 sec", "1 hr 12 min"), from the
+  // week's raw seconds rather than the rounded bar height.
+  const reading = spec.formatValue
+    ? spec.formatValue(point[spec.dataKey])
+    : `${value} ${spec.isWeight ? defaultUnit : countNoun(spec, value)}`;
   return (
     <div
       style={{
@@ -34,7 +39,7 @@ export function ChartTooltip({ active, payload, metric, defaultUnit }) {
     >
       <div style={{ fontWeight: 700, marginBottom: 2 }}>{formatDateLabel(point.weekStart)}</div>
       <div style={{ color: 'var(--color-muted)' }}>
-        {value} {spec.isWeight ? defaultUnit : countNoun(spec, value)}
+        {reading}
       </div>
     </div>
   );
@@ -46,7 +51,12 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
   // convertWeight would silently scale them by 2.2 for a kg household.
   const data = weeks.map((w) => ({
     ...w,
-    metricValue: spec.isWeight ? convertWeight(w[spec.dataKey], 'lb', defaultUnit) : w[spec.dataKey],
+    // `?? 0`: a week from a server or cache older than the field reads as no time, not a gap.
+    metricValue: spec.isWeight
+      ? convertWeight(w[spec.dataKey], 'lb', defaultUnit)
+      : spec.toChart
+        ? spec.toChart(w[spec.dataKey] ?? 0)
+        : w[spec.dataKey],
   }));
 
   return (
@@ -55,7 +65,11 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
           nothing below it -- here, the metric switcher -- is ever covered by an open explanation. */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 8px 8px' }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-muted)' }}>
-          {spec.isWeight ? `${spec.label} lifted per week (${defaultUnit})` : `${spec.label} per week`}
+          {spec.isWeight
+            ? `${spec.label} lifted per week (${defaultUnit})`
+            : spec.unit
+              ? `${weeklyMetricTitle(spec)} (${spec.unit})`
+              : weeklyMetricTitle(spec)}
         </div>
         <ChartHelp help={weeklyMetricHelp(metric)} />
       </div>

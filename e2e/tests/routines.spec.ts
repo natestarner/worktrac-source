@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, prCelebration, tapLogSet, logSetButton } from './support/exercises';
+import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, prCelebration, routineBuilder, routinePicker, tapLogSet, logSetButton } from './support/exercises';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -19,16 +19,14 @@ test.describe('Routines', () => {
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
 
     // iOS Safari auto-zooms the page on focus for any input under 16px font-size -- lock
-    // this in so a future style tweak can't reintroduce that.
-    await expect(page.getByPlaceholder('Search all exercises')).toHaveCSS('font-size', '16px');
+    // this in for both fields so a future style tweak can't reintroduce that.
+    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveCSS('font-size', '16px');
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+    await expect(routinePicker(page).getByPlaceholder('Search all exercises')).toHaveCSS('font-size', '16px');
+    await routinePicker(page).getByRole('button', { name: 'Cancel', exact: true }).click();
 
-    await addExerciseToRoutine(page, 'Barbell Bench Press');
-
-    // Adding an exercise clears the search box, so it's ready for the next search
-    // instead of still showing the previous term.
-    await expect(page.getByPlaceholder('Search all exercises')).toHaveValue('');
-
-    await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
+    // Several in one trip, in the order ticked.
+    await addExercisesToRoutine(page, ['Barbell Bench Press', 'Dumbbell Overhead Press']);
     await page.getByRole('button', { name: 'Save routine' }).click();
 
     await expect(page.getByText('Push Day')).toBeVisible();
@@ -71,9 +69,9 @@ test.describe('Routines', () => {
     // The same exercise a second time -- the chip/search row is still there to tap.
     await addExerciseToRoutine(page, 'Barbell Bench Press');
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 3)' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Remove: Barbell Bench Press (3 of 3)' })).toBeVisible();
+    const builder = routineBuilder(page);
+    await expect(builder.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 3)' })).toBeVisible();
+    await expect(builder.getByRole('button', { name: 'Remove: Barbell Bench Press (3 of 3)' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save routine' }).click();
 
@@ -120,7 +118,7 @@ test.describe('Routines', () => {
     await expect(page.getByText('Session in progress')).toHaveCount(0);
   });
 
-  // The grip handle's arrow-key path is covered in RoutineFormModal.test.jsx -- jsdom never lays
+  // The grip handle's arrow-key path is covered in RoutineBuilder.test.jsx -- jsdom never lays
   // out real geometry, so it can't drive dnd-kit's PointerSensor. This is the one place an actual
   // pointer drag is exercised, in a real browser with real layout.
   test('drag a grip handle to reorder exercises, and the new order survives the save', async ({ page, request, isMobile }) => {
@@ -137,14 +135,8 @@ test.describe('Routines', () => {
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
     await addExerciseToRoutine(page, 'Barbell Back Squat');
 
-    const dialog = page.getByRole('dialog');
+    const dialog = routineBuilder(page);
     await expect(dialog.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 3)' })).toBeVisible();
-    // Three rows outgrow the space below where the dialog opened, so Modal glides it up to fit (one
-    // padding-top transition on the scrim). Measure the handles only once that has finished, or the
-    // drag starts from where they were mid-glide.
-    await expect
-      .poll(() => dialog.evaluate((el) => el.parentElement!.getAnimations().length === 0 && el.getAnimations().length === 0))
-      .toBe(true);
 
     // Drag the first row's handle down onto the third row -- past the second row on the way,
     // which is the point: dnd-kit only commits a reorder on drop, so passing over row 2 en route
@@ -179,13 +171,10 @@ test.describe('Routines', () => {
   // (same line, X at the right edge), never as "this text fits" -- text fit depends on the runner's
   // fonts.
   //
-  // The target weight/reps fields are hidden for now (RoutineFormModal's `showTargetInputs`), which
-  // leaves the whole body to the exercise name. That is asserted as structure too: the name's box
-  // runs out to the X, where the target fields used to sit between them. Run at phone and tablet
-  // width -- at phone width the old fields wrapped under the name, so only the wider run would
-  // notice them coming back beside it.
+  // The name runs out to the step's Details arrow, which sits beside the X: nothing (no target
+  // fields) between them. Run at phone and tablet width.
   for (const viewport of [{ width: 375, height: 812 }, { width: 820, height: 1180 }]) {
-    test(`at ${viewport.width}px, a routine row is grip, name, remove -- the name running out to the X`, async ({ page, request }) => {
+    test(`at ${viewport.width}px, a routine row is grip, picture, name, remove -- the name running out to the X`, async ({ page, request }) => {
       await page.setViewportSize(viewport);
       await registerHousehold(page, request, 'Casey');
 
@@ -193,26 +182,40 @@ test.describe('Routines', () => {
       await page.getByRole('button', { name: 'New routine' }).click();
       await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
 
-      const dialog = page.getByRole('dialog');
-      const grip = dialog.getByRole('button', { name: 'Reorder: Dumbbell Overhead Press (1 of 1)' });
-      const remove = dialog.getByRole('button', { name: 'Remove: Dumbbell Overhead Press (1 of 1)' });
-      const name = dialog.getByText('Dumbbell Overhead Press', { exact: true });
+      const builder = routineBuilder(page);
+      const grip = builder.getByRole('button', { name: 'Reorder: Dumbbell Overhead Press (1 of 1)' });
+      const details = builder.getByRole('button', { name: 'Details: Dumbbell Overhead Press (1 of 1)' });
+      const remove = builder.getByRole('button', { name: 'Remove: Dumbbell Overhead Press (1 of 1)' });
+      const name = builder.getByText('Dumbbell Overhead Press', { exact: true });
+      // The exercise's picture (decoration, aria-hidden), drawn for a library exercise.
+      const picture = builder.locator('li.routine-step .exercise-thumb');
       await expect(remove).toBeVisible();
-      await expect(dialog.getByLabel(/Target weight|Target reps/)).toHaveCount(0);
+      await expect(picture).toHaveAttribute('data-thumb', 'image');
+      await expect(builder.getByLabel(/Target weight|Target reps/)).toHaveCount(0);
 
       const gripBox = await grip.boundingBox();
+      const detailsBox = await details.boundingBox();
       const removeBox = await remove.boundingBox();
       const nameBox = await name.boundingBox();
-      if (!gripBox || !removeBox || !nameBox) throw new Error('Routine row controls have no layout box');
+      const pictureBox = await picture.boundingBox();
+      if (!gripBox || !detailsBox || !removeBox || !nameBox || !pictureBox) throw new Error('Routine row controls have no layout box');
+
+      // The picture sits between the grip and the name, no taller than the grip: it adds no height.
+      expect(pictureBox.x).toBeGreaterThanOrEqual(gripBox.x + gripBox.width);
+      expect(nameBox.x).toBeGreaterThanOrEqual(pictureBox.x + pictureBox.width);
+      expect(pictureBox.height).toBeLessThanOrEqual(gripBox.height);
+      expect(pictureBox.y).toBeGreaterThanOrEqual(gripBox.y - 1);
+      expect(pictureBox.y + pictureBox.height).toBeLessThanOrEqual(gripBox.y + gripBox.height + 1);
 
       // Same line: the X's vertical centre falls inside the grip's own height.
       const removeCentreY = removeBox.y + removeBox.height / 2;
       expect(removeCentreY).toBeGreaterThan(gripBox.y);
       expect(removeCentreY).toBeLessThan(gripBox.y + gripBox.height);
-      // The X is the row's right end, past the name rather than tucked under it...
-      expect(removeBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
-      // ...and the name fills the space up to it: nothing wider than the row's 4px gap between them.
-      expect(removeBox.x - (nameBox.x + nameBox.width)).toBeLessThanOrEqual(8);
+      // The X is the row's right end, past the arrow, which is past the name...
+      expect(removeBox.x).toBeGreaterThanOrEqual(detailsBox.x + detailsBox.width);
+      expect(detailsBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
+      // ...and the name fills the space up to the arrow: nothing wider than the row's gap between them.
+      expect(detailsBox.x - (nameBox.x + nameBox.width)).toBeLessThanOrEqual(8);
     });
   }
 
@@ -269,6 +272,86 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: '← Log' }).click();
     await expect(page.getByText('Start a routine', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Long Day/ })).toBeVisible();
+  });
+
+  // Building a routine is a page, and its work is a per-person draft (AppStateContext's
+  // routineDraft): leaving for another tab keeps it, the Routines list offers it back, and Discard
+  // asks first. The reload half is parity-routine-builder.spec.ts.
+  test('a half-built routine survives leaving for another tab, and Discard asks first', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Gray');
+
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Leg Day');
+    await addExerciseToRoutine(page, 'Barbell Back Squat');
+
+    await page.getByRole('link', { name: 'History' }).click();
+    await page.getByRole('link', { name: 'Routines' }).click();
+    const card = page.getByRole('region', { name: 'Unsaved routine' });
+    await expect(card.getByText('Unsaved changes', { exact: true })).toBeVisible();
+    await card.getByRole('button', { name: 'Continue: Zorp Leg Day' }).click();
+    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Zorp Leg Day');
+    await expect(routineBuilder(page).getByRole('button', { name: 'Reorder: Barbell Back Squat (1 of 1)' })).toBeVisible();
+
+    // Back with changes asks; "Cancel" keeps them.
+    await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
+    const ask = page.getByRole('dialog', { name: 'Discard changes?' });
+    await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Zorp Leg Day');
+
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await card.getByRole('button', { name: 'Discard', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByText('No routines yet.')).toBeVisible();
+  });
+
+  // Copy to... lists the routine's own person too, so a one-person household has it as well: a
+  // second copy to change without rebuilding the first. It is named the way file copies are,
+  // "Zorp Push (copy)", so the two can be told apart in the list.
+  test('copy a routine to yourself for a second copy to change', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Morgan');
+
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Push');
+    await addExerciseToRoutine(page, 'Barbell Bench Press');
+    await page.getByRole('button', { name: 'Save routine' }).click();
+    await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Copy to…' }).click();
+    const morgan = page.getByRole('checkbox', { name: 'Morgan' });
+    await expect(morgan).toHaveAccessibleDescription('Another copy in this list');
+    await morgan.check();
+    await page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(page.getByText('Copied "Zorp Push" to Morgan', { exact: true })).toBeVisible();
+    await expect(page.getByText('Zorp Push (copy)', { exact: true })).toBeVisible();
+    await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Start routine' })).toHaveCount(2);
+  });
+
+  // The add screen's field has a clear X (SearchInput): it empties the search, keeps what was
+  // ticked, and leaves the focus in the field so the next search can be typed straight away.
+  test('the add screen clears its search with the X', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Morgan');
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+
+    const picker = routinePicker(page);
+    const field = picker.getByPlaceholder('Search all exercises');
+    await expect(picker.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+    await field.fill('Barbell Bench Press');
+    const bench = picker.getByRole('button', { name: 'Barbell Bench Press', exact: true });
+    await bench.click();
+    await expect(bench).toHaveAttribute('aria-pressed', 'true');
+
+    await field.focus();
+    await picker.getByRole('button', { name: 'Clear search' }).click();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+    await expect(picker.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+    await expect(picker.getByRole('button', { name: 'Add 1 to the routine' })).toBeVisible();
   });
 
   test('copy a routine to another person and it appears independently in their routine list', async ({ page, request }) => {

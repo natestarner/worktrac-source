@@ -30,12 +30,23 @@ describe('CopyRoutineModal', () => {
     copyRoutine.mockResolvedValue([{ id: 6, name: 'Push Day' }]);
   });
 
-  it('renders a checkbox for every other person, excluding the active person', () => {
+  it('lists the routine\'s own person first, as another copy in this list, then everyone else', () => {
+    renderWithQuery(<CopyRoutineModal routine={routine} personId={2} onClose={vi.fn()} />);
+
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Sam', 'Nate', 'Jordan']);
+    expect(screen.getByRole('checkbox', { name: 'Sam' })).toHaveAccessibleDescription('Another copy in this list');
+    expect(screen.getByRole('checkbox', { name: 'Nate' })).not.toHaveAccessibleDescription();
+  });
+
+  it('copies to the same person', async () => {
     renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
 
-    expect(screen.getByRole('checkbox', { name: 'Sam' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Jordan' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Nate' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Nate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+
+    await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [1]));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Copied "Push Day" to Nate'));
   });
 
   // Disabled rather than an error after the tap: pressing it with nobody ticked used to drop focus

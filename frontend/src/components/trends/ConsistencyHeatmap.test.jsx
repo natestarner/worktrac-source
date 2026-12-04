@@ -88,6 +88,32 @@ describe('ConsistencyHeatmap', () => {
     expect(screen.getByTestId('heat-2026-07-15')).toHaveAccessibleName('Wed, Jul 15: 12 sets across 1 workout');
   });
 
+  // Active time (2026-12-04): a day shades by sets or minutes, whichever is darker, so one long
+  // run is not the palest square on the grid.
+  it('shades a day by its active minutes when they read darker than its sets', () => {
+    render(
+      <ConsistencyHeatmap
+        workoutDays={[
+          { date: '2026-07-13', sessionCount: 1, setCount: 1, activeSeconds: 40 * 60 },
+          { date: '2026-07-14', sessionCount: 1, setCount: 15, activeSeconds: 60 },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('heat-2026-07-13')).toHaveAttribute('data-level', '4');
+    expect(screen.getByTestId('heat-2026-07-14')).toHaveAttribute('data-level', '3');
+  });
+
+  it('names the active minutes that shaded the square', () => {
+    render(<ConsistencyHeatmap workoutDays={[{ date: '2026-07-15', sessionCount: 1, setCount: 1, activeSeconds: 2400 }]} />);
+    expect(screen.getByTestId('heat-2026-07-15')).toHaveAccessibleName('Wed, Jul 15: 1 set and 40 min active across 1 workout');
+  });
+
+  it('reads a day from a server older than active time by its sets alone', () => {
+    render(<ConsistencyHeatmap workoutDays={[{ date: '2026-07-15', sessionCount: 1, setCount: 3 }]} />);
+    expect(screen.getByTestId('heat-2026-07-15')).toHaveAttribute('data-level', '1');
+    expect(screen.getByTestId('heat-2026-07-15')).toHaveAccessibleName('Wed, Jul 15: 3 sets across 1 workout');
+  });
+
   it('pluralises a two-a-day correctly', () => {
     render(<ConsistencyHeatmap workoutDays={[{ date: '2026-07-15', sessionCount: 2, setCount: 1 }]} />);
     expect(screen.getByTestId('heat-2026-07-15')).toHaveAccessibleName('Wed, Jul 15: 1 set across 2 workouts');

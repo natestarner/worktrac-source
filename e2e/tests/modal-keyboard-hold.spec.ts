@@ -1,6 +1,5 @@
 import { test, expect, Page, Locator } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine } from './support/exercises';
 
 // A dialog must not jump when the keyboard opens, or when its own content grows (TestFlight, 1.4:
 // New exercise, New routine and the rest visibly leapt as a field was tapped on iPhone and iPad).
@@ -177,18 +176,23 @@ test.describe('a dialog holds still when the keyboard opens', () => {
   test('a dialog whose content grows grows downward, its top held', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jordan');
     // Tall enough that the grown dialog still fits: past the bottom it glides up by design (the
-    // spec above). The search for Barbell Bench Press lists more rows since the library grew
-    // (2026-11-30: Wide-Grip and Paused Barbell Bench Press), which took it 3px past 1000.
+    // spec above). New routine was this dialog until the routine builder became a page
+    // (2026-12-04). Add exercise shrinks to a one-line "you already have it" note for a name the
+    // library has, and grows back to its full form when that name is cleared: open it on such a
+    // name, then clear it.
     await page.setViewportSize({ width: 1280, height: 1200 });
-    await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await page.getByRole('button', { name: '+ Add your own exercise' }).click();
     const dialog = page.getByRole('dialog');
+    const field = dialog.getByPlaceholder('Exercise name');
+    await field.fill('Barbell Bench Press');
+    await expect(dialog.getByText('You already have this exercise.')).toBeVisible();
     await dialogSettled(dialog);
     const before = Math.round((await dialog.boundingBox())!.y);
     const heightBefore = Math.round((await dialog.boundingBox())!.height);
 
     await startSampling(page);
-    await addExerciseToRoutine(page, 'Barbell Bench Press');
+    await field.fill('');
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.height)).toBeGreaterThan(heightBefore);
     const tops = await stopSampling(page);
 
     // Centred, the top rose by half of whatever the list added. Held, it stays put.

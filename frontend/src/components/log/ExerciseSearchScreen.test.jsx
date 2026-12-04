@@ -57,6 +57,16 @@ describe('ExerciseSearchScreen', () => {
     expect(screen.queryByRole('button', { name: 'Bench Press' })).toBeNull();
   });
 
+  it('the X clears the field back to the full list, and tells LogTab the term changed', () => {
+    const onTermChange = vi.fn();
+    renderScreen({ search: 'squat', onTermChange });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByPlaceholderText('Search all exercises')).toHaveValue('');
+    expect(screen.getByText('All exercises')).toBeInTheDocument();
+    expect(onTermChange).toHaveBeenLastCalledWith('');
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+  });
+
   // Cancel means "never mind": LogTab unmounts the screen on close, and the next one starts empty.
   it('what was typed goes with the screen: a new one starts empty', () => {
     const { view } = renderScreen({ search: 'ben' });

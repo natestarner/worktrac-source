@@ -9,7 +9,7 @@ import { addPerson } from './support/people';
 // proves is the bit that makes the feature real -- that a routine's target survives the round trip
 // and renders on the screen somebody logs from.
 //
-// The builder's target fields are hidden for now (RoutineFormModal's `showTargetInputs`), so the
+// The builder's target fields are hidden for now (the routine builder has none yet), so the
 // targets are written through the API. When the fields come back, drive these through the builder
 // again -- that is the path a trainer actually uses.
 test.describe('Pro — programs', () => {

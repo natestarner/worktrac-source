@@ -489,10 +489,19 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Building one</h3>
         <p>
-          <T>Routines</T> tab &rarr; <T>New routine</T>. Name it (Push Day, Legs, Warm-up) and add
-          exercises from your library in the order you&rsquo;ll do them. An exercise
-          can appear more than once; each position is its own step, so a routine that opens and closes
-          with the same movement works fine. <ChipWait />
+          <T>Routines</T> tab &rarr; <T>New routine</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
+          <T>Add exercises</T>. Search, or browse <T>Favorites</T>, <T>Recent</T>, a muscle group or a
+          kind of equipment; tick the exercises you want in the order you&rsquo;ll do them, and tap{' '}
+          <T>Add</T>. Drag a step&rsquo;s handle to move it, and tap its arrow to see the muscles it
+          works. An exercise can appear more than once; each position is its own step, so a routine
+          that opens and closes with the same movement works fine. Tap a routine&rsquo;s{' '}
+          <T>Edit</T> to change it the same way.
+        </p>
+        <p>
+          Saving needs a connection, but nothing is lost without one. What you&rsquo;ve built stays
+          on this device, even through a reload, and the <T>Routines</T> tab shows it under{' '}
+          <strong>Unsaved changes</strong> until you <T>Continue</T> and save it, or tap{' '}
+          <T>Discard</T>. Leaving the page with changes asks before throwing them away. <ChipWait />
         </p>
 
         <h3 className="help-h3">Putting them in order</h3>
@@ -567,7 +576,11 @@ export default function HelpTab() {
         <h3 className="help-h3">Sharing one with someone else</h3>
         <p>
           Tap <T>Copy to&hellip;</T> on any routine to give another person their own copy. It&rsquo;s
-          independent from that moment on: they can reorder or delete theirs without touching yours.{' '}
+          independent from that moment on: they can reorder or delete theirs without touching yours.
+          You&rsquo;re in the list too: copying a routine to its own person makes a second copy to
+          change, like a lighter week or a shorter version. That copy is named with
+          &ldquo;(copy)&rdquo; on the end (&ldquo;Push Day (copy)&rdquo;, then &ldquo;(copy 2)&rdquo;), so
+          you can tell the two apart; a copy for someone else keeps the routine&rsquo;s name.{' '}
           <ChipWait />
         </p>
       </Section>
@@ -809,8 +822,9 @@ export default function HelpTab() {
 
         <h3 className="help-h3">The consistency grid</h3>
         <p>
-          One square per day; the darker the square, the more sets you logged. Tap a square for that
-          day&rsquo;s totals.
+          One square per day; the darker the square, the more you did. A day is shaded by its sets or
+          by its minutes of active time, whichever is more, so a 40-minute run is a dark square even
+          though it is one set. Tap a square for that day&rsquo;s totals.
         </p>
         <Note title="The grid ignores the range buttons">
           <p>
@@ -827,11 +841,11 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Weekly totals</h3>
         <p>
-          One bar per week, starting Monday. Switch between four measures of that week:
+          One bar per week, starting Monday. Switch between five measures of that week:
         </p>
         <HelpTable
           head={['Metric', 'Each bar is']}
-          rows={Object.values(WEEKLY_METRICS).map((m) => [m.label, m.barMeaning])}
+          rows={Object.values(WEEKLY_METRICS).map((m) => [m.title ?? m.label, m.barMeaning])}
         />
 
         <h3 className="help-h3">Muscles worked</h3>
@@ -1233,8 +1247,8 @@ export default function HelpTab() {
         </Note>
 
         {/* Targets on a routine (a weight and reps per exercise, shown on the client's log screen)
-            are hidden in the routine builder until the feature is finished -- RoutineFormModal's
-            `showTargetInputs`. Their table row and two paragraphs came out with them; restore them
+            are not in the routine builder until the feature is finished (RoutineBuilder.jsx carries a
+            routine's targets through a save without showing them). Their table row and two paragraphs came out with them; restore them
             from git history when the fields come back. */}
 
         <Note title="Notes your client cannot see">
@@ -1540,7 +1554,7 @@ export default function HelpTab() {
             <div className="help-split-head"><ChipWait /></div>
             <ul>
               <li>Adding or editing a person</li>
-              <li>Creating, editing, copying or deleting a routine</li>
+              <li>Saving, copying or deleting a routine (one you&rsquo;re building waits on this device)</li>
               <li>Standing notes, tags and setup fields</li>
               <li>Renaming or deleting an exercise</li>
               <li>Changing units or the rest-timer setting</li>

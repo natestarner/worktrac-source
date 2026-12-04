@@ -19,6 +19,11 @@ Full reasoning: `docs/architecture/design-system.md`.
 - **Reach for a primitive before writing a style object.** `Button` (with `variant`/`size`), `Card`,
   `Input`, `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` in `components/shared/`. At most
   **one** `variant="primary"` visible per screen.
+- **Every search field is a `SearchInput`** (`Input` + a "Clear search" `IconButton` while there is
+  text): the Log search, the routine builder's add screen, History/PRs' filter. The X never takes
+  the focus (its mousedown is cancelled, so the keyboard stays up), and a Tab-focused X hands focus
+  back to the field. Don't hand-roll another X, and don't lean on the browser's
+  `::-webkit-search-cancel-button` (hidden app-wide in `index.css`).
 - **A `Button` mid-action is `aria-disabled` + `aria-busy`, never natively `disabled`, and its
   label goes transparent, never `visibility: hidden`.** A focused button that becomes `disabled`
   drops the focus to `<body>`, outside the open Modal, and Modal hears Escape only on its dialog:
