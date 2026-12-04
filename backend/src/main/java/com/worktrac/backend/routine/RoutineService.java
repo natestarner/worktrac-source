@@ -18,8 +18,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -115,7 +118,13 @@ public class RoutineService {
         List<RoutineDto> copies = new ArrayList<>();
         for (Long targetPersonId : request.targetPersonIds()) {
             Person target = personService.requireWritablePerson(targetPersonId, access);
-            Routine copy = new Routine(target, source.getName());
+            // A copy onto the routine's OWN person is a second copy to change, so it is named apart
+            // from the original. Onto anyone else the name is kept: it is their first.
+            String name = target.getId().equals(sourcePerson.getId())
+                    ? copyName(source.getName(), routineRepository.findByPerson_IdOrderBySortOrderAscIdAsc(target.getId())
+                            .stream().map(Routine::getName).toList())
+                    : source.getName();
+            Routine copy = new Routine(target, name);
             // The target's head, not the source's position -- a copy (or a trainer's assigned
             // program) is new to the list it arrives in, so it goes on top like any new routine.
             // Re-read per target because each one has its own numbering, and because copying to
@@ -141,6 +150,31 @@ public class RoutineService {
             favorite(target, exercises);
         }
         return copies;
+    }
+
+    // RoutineRequest's limit and the column's (NVARCHAR(200)).
+    static final int NAME_MAX = 200;
+
+    private static final Pattern COPY_SUFFIX = Pattern.compile("^(.+?) \\(copy(?: (\\d+))?\\)$");
+
+    // The way file copies are named: "Push Day (copy)", then "Push Day (copy 2)", "(copy 3)", the
+    // first one the person doesn't already have. A copy of a copy counts on from the original's name
+    // instead of stacking ("Push Day (copy) (copy)"). Names are compared ignoring case, as SQL
+    // Server compares them. A name near the limit gives up its end, never the "(copy N)".
+    static String copyName(String name, List<String> taken) {
+        Matcher suffix = COPY_SUFFIX.matcher(name);
+        String base = suffix.matches() ? suffix.group(1) : name;
+        Set<String> takenLower = taken.stream().map(n -> n.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        for (int n = 1; ; n++) {
+            String tail = n == 1 ? " (copy)" : " (copy " + n + ")";
+            String head = base.length() + tail.length() > NAME_MAX
+                    ? base.substring(0, NAME_MAX - tail.length()).stripTrailing()
+                    : base;
+            String candidate = head + tail;
+            if (!takenLower.contains(candidate.toLowerCase(Locale.ROOT))) {
+                return candidate;
+            }
+        }
     }
 
     // Rewrites the person's whole arrangement in one shot. The request must name every one of

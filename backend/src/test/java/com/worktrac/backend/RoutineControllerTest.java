@@ -222,6 +222,35 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         assertEquals(1, objectMapper.readTree(person2ListAfterDelete).size());
     }
 
+    // A copy onto the routine's own person is a second copy to change, so it is named apart from the
+    // original; one onto somebody else keeps the name, as copyRoutineToMultipleTargets shows.
+    @Test
+    void copyRoutineToItsOwnPersonNamesTheCopy() throws Exception {
+        long person2 = addPerson("Sam");
+        long routineId = createRoutine("Push Day");
+        String toBoth = objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(personId, person2)));
+
+        JsonNode first = objectMapper.readTree(mockMvc.perform(post("/api/people/" + personId + "/routines/" + routineId + "/copy")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toBoth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertEquals("Push Day (copy)", first.get(0).get("name").asText());
+        assertEquals("Push Day", first.get(1).get("name").asText());
+
+        String toSelf = objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(personId)));
+        mockMvc.perform(post("/api/people/" + personId + "/routines/" + routineId + "/copy")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toSelf))
+                .andExpect(status().isOk());
+
+        // Newest on top, each named apart; Sam's keeps the original name.
+        assertEquals(List.of("Push Day (copy 2)", "Push Day (copy)", "Push Day"), routineNames(personId));
+        assertEquals(List.of("Push Day"), routineNames(person2));
+    }
+
     @Test
     void copyRoutineFailsWithEmptyTargetList() throws Exception {
         String createBody = objectMapper.writeValueAsString(Map.of("name", "Push Day", "exercises", asRequest(exerciseIds)));

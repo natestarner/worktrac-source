@@ -321,6 +321,13 @@ and the Log picker's quick-start block, and their current program at the bottom.
   not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
   through `create`. Positions therefore run negative as routines are added; that is fine, nothing
   reads them but `ORDER BY`, and reorder renumbers from 0.
+- **A copy onto the routine's OWN person is renamed, server-side** (`RoutineService.copyName`,
+  Nate, 2026-12-04): "Push Day (copy)", then "(copy 2)", "(copy 3)", the first number not already
+  taken in that person's list (case-insensitive, as SQL Server compares). A copy of a copy counts on
+  from the original ("Push Day (copy) (copy)" never happens), a near-limit name gives up its end,
+  never the suffix (`NAME_MAX` 200). A copy to anyone else keeps the name: in their list there is
+  nothing to tell it apart from. Done in the service, not the client, so every caller (the app, a
+  future AI tool) names it the same way.
 - **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
   /api/people/{personId}/routines/order` requires the id set to match that person's routines
   exactly; a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no

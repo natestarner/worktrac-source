@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import SectionLabel from '../shared/SectionLabel';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import Skeleton from '../shared/Skeleton';
-import Input from '../shared/Input';
+import SearchInput from '../shared/SearchInput';
 import Button from '../shared/Button';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -113,9 +113,10 @@ export default function RoutineExercisePicker({ personId, catalog, loading = fal
     <section className="exercise-search-screen routine-picker" aria-label="Add exercises">
       <div className="exercise-search-bar routine-picker-bar">
         <div className="routine-picker-field">
-          <Input
+          <SearchInput
             value={term}
             onChange={(e) => setTerm(e.target.value)}
+            onClear={() => setTerm('')}
             onKeyDown={handleKeyDown}
             placeholder="Search all exercises"
             enterKeyHint="search"

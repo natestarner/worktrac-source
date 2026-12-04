@@ -296,7 +296,8 @@ test.describe('Routines', () => {
   });
 
   // Copy to... lists the routine's own person too, so a one-person household has it as well: a
-  // second copy to change without rebuilding the first.
+  // second copy to change without rebuilding the first. It is named the way file copies are,
+  // "Zorp Push (copy)", so the two can be told apart in the list.
   test('copy a routine to yourself for a second copy to change', async ({ page, request }) => {
     await registerHousehold(page, request, 'Morgan');
 
@@ -313,8 +314,33 @@ test.describe('Routines', () => {
     await morgan.check();
     await page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(page.getByText('Copied "Zorp Push" to Morgan', { exact: true })).toBeVisible();
-    await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('Zorp Push (copy)', { exact: true })).toBeVisible();
+    await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Start routine' })).toHaveCount(2);
+  });
+
+  // The add screen's field has a clear X (SearchInput): it empties the search, keeps what was
+  // ticked, and leaves the focus in the field so the next search can be typed straight away.
+  test('the add screen clears its search with the X', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Morgan');
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+
+    const picker = routinePicker(page);
+    const field = picker.getByPlaceholder('Search all exercises');
+    await expect(picker.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+    await field.fill('Barbell Bench Press');
+    const bench = picker.getByRole('button', { name: 'Barbell Bench Press', exact: true });
+    await bench.click();
+    await expect(bench).toHaveAttribute('aria-pressed', 'true');
+
+    await field.focus();
+    await picker.getByRole('button', { name: 'Clear search' }).click();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+    await expect(picker.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+    await expect(picker.getByRole('button', { name: 'Add 1 to the routine' })).toBeVisible();
   });
 
   test('copy a routine to another person and it appears independently in their routine list', async ({ page, request }) => {

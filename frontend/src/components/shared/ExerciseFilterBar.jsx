@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import DatePickerSheet from './DatePickerSheet';
 import { IconCalendar } from './icons';
+import SearchInput from './SearchInput';
 import { formatDateRangeLabel } from '../../utils/dateRange';
 
 // Shared search + tag-filter chrome for History and PRs. Each tab instantiates its own
@@ -58,8 +59,8 @@ export default function ExerciseFilterBar({
       {/* The search field and, on History, the calendar trigger to its right: one row, one
           height. The field flexes; the trigger is a fixed 48px square stretched to match it. */}
       <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-        <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
-          <input
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <SearchInput
             type="search"
             inputMode="search"
             enterKeyHint="search"
@@ -69,15 +70,11 @@ export default function ExerciseFilterBar({
             placeholder="Search exercises"
             value={text}
             onChange={(e) => onTextChange(e.target.value)}
+            onClear={() => onTextChange('')}
             onKeyDown={handleKeyDown}
             className="exercise-filter-input"
             style={searchInputStyle}
           />
-          {text && (
-            <button onClick={() => onTextChange('')} aria-label="Clear search" style={clearButtonStyle}>
-              &times;
-            </button>
-          )}
         </div>
         {dateSearch && (
           // The accessible name stays "Search by date" whether or not a date is applied -- the
@@ -197,27 +194,12 @@ export default function ExerciseFilterBar({
 const searchInputStyle = {
   width: '100%',
   boxSizing: 'border-box',
-  padding: '12px 40px 12px 14px',
+  padding: '12px 44px 12px 14px',
   border: '1px solid var(--color-border)',
   borderRadius: 'var(--radius-lg)',
   fontSize: 16,
   background: 'var(--color-surface)',
   color: 'var(--color-text)',
-};
-
-// 44x44 minimum hit area -- one-handed dismissal without hunting for the keyboard's own delete key.
-const clearButtonStyle = {
-  position: 'absolute',
-  right: 0,
-  top: '50%',
-  transform: 'translateY(-50%)',
-  width: 44,
-  height: 44,
-  border: 'none',
-  background: 'none',
-  color: 'var(--color-muted)',
-  fontSize: 20,
-  cursor: 'pointer',
 };
 
 // --color-accent-strong, not --color-accent: 13px white text on the brand accent is 3.44:1 and

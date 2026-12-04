@@ -367,6 +367,17 @@ describe('RoutineBuilder: adding exercises', () => {
     expect(screen.getByRole('button', { name: 'Add 1 to the routine' })).toBeInTheDocument();
   });
 
+  it('the X clears the search and keeps the ticks', async () => {
+    renderAt('/app/routines/new/add');
+    const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });
+    fireEvent.change(field, { target: { value: 'squat' } });
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Barbell Back Squat' }));
+    fireEvent.click(within(picker()).getByRole('button', { name: 'Clear search' }));
+    expect(field).toHaveValue('');
+    expect(within(picker()).queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 1 to the routine' })).toBeInTheDocument();
+  });
+
   it('Cancel adds nothing', async () => {
     renderAt('/app/routines/new/add');
     fireEvent.change(within(picker()).getByRole('textbox', { name: 'Search all exercises' }), { target: { value: 'curl' } });

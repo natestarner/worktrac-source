@@ -831,7 +831,7 @@ button:not(.pressable):active:not(:disabled) {
   border-bottom: 1px solid var(--color-border);
 }
 
-.exercise-search-bar .input {
+.exercise-search-bar .search-input {
   flex: 1;
   min-width: 0;
 }
@@ -1073,7 +1073,7 @@ span.routine-step-grip {
   gap: var(--space-2);
 }
 
-.routine-picker-field .input {
+.routine-picker-field .search-input {
   flex: 1;
   min-width: 0;
 }
@@ -1627,6 +1627,26 @@ button.search-trigger:active {
    own styled clear control -- two X's in every search field. The native one can't be
    restyled or repositioned, and the app's version is the one wired to the filter state, so
    the native one goes. */
+/* SearchInput: the field and its clear X (an IconButton) at the right end. The field keeps room
+   for the X whether or not it is showing, so text never reflows when it appears. Centred by
+   margin, not a transform: .pressable's press scale is a transform and would replace it. */
+.search-input {
+  position: relative;
+  min-width: 0;
+}
+
+.search-input .input {
+  padding-right: 44px;
+}
+
+.search-input-clear {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: var(--space-1);
+  margin: auto 0;
+}
+
 input[type='search']::-webkit-search-cancel-button,
 input[type='search']::-webkit-search-decoration,
 input[type='search']::-webkit-search-results-button,

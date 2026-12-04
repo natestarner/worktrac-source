@@ -578,7 +578,10 @@ export default function HelpTab() {
           Tap <T>Copy to&hellip;</T> on any routine to give another person their own copy. It&rsquo;s
           independent from that moment on: they can reorder or delete theirs without touching yours.
           You&rsquo;re in the list too: copying a routine to its own person makes a second copy to
-          change, like a lighter week or a shorter version. <ChipWait />
+          change, like a lighter week or a shorter version. That copy is named with
+          &ldquo;(copy)&rdquo; on the end (&ldquo;Push Day (copy)&rdquo;, then &ldquo;(copy 2)&rdquo;), so
+          you can tell the two apart; a copy for someone else keeps the routine&rsquo;s name.{' '}
+          <ChipWait />
         </p>
       </Section>
 

@@ -2,7 +2,7 @@ import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 're
 import SectionLabel from '../shared/SectionLabel';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import Skeleton from '../shared/Skeleton';
-import Input from '../shared/Input';
+import SearchInput from '../shared/SearchInput';
 import Button from '../shared/Button';
 import { allSearchableExercises, searchExercises } from '../../utils/exerciseSearch';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -77,9 +77,13 @@ export default function ExerciseSearchScreen({
     window.scrollTo(0, initialScrollY);
   }, [listShown, loading, initialScrollY]);
 
+  function setSearchTerm(value) {
+    setExerciseSearch(value);
+    onTermChange?.(value);
+  }
+
   function handleChange(event) {
-    setExerciseSearch(event.target.value);
-    onTermChange?.(event.target.value);
+    setSearchTerm(event.target.value);
   }
 
   function handleKeyDown(event) {
@@ -103,10 +107,11 @@ export default function ExerciseSearchScreen({
       <div className="exercise-search-bar">
         {/* The primitive: `.input` holds the iOS 16px floor that keeps Safari from zooming on focus
             (two e2e specs assert it). */}
-        <Input
+        <SearchInput
           ref={fieldRef}
           value={exerciseSearch}
           onChange={handleChange}
+          onClear={() => setSearchTerm('')}
           onKeyDown={handleKeyDown}
           placeholder="Search all exercises"
           enterKeyHint="search"
