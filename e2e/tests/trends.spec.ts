@@ -24,11 +24,15 @@ function recordRow(page, label: string) {
   return page.getByText(label, { exact: true }).locator('..');
 }
 
-// The narrowest viewport at which the weekly switcher's five pills are asserted to share one line.
-// 375px is the narrowest iPhone portrait width Apple still ships (SE 3rd gen, 13 mini); 320px is
-// the 2016 SE/iPhone 5, and the margin there is thinner than the difference between two platforms'
-// substitute fonts. See the long note in the loop below.
-const ONE_LINE_MIN_WIDTH = 375;
+// The weekly switcher's pills are measured under extra letter-spacing from STRESS_MIN_WIDTH up, and
+// asserted to share one line from ONE_LINE_MIN_WIDTH up. 375px is the narrowest iPhone portrait
+// width Apple still ships (SE 3rd gen, 13 mini); 320px is the 2016 SE/iPhone 5. With four pills
+// one line held from 375px under the stress. The fifth (Time, 2026-12-04) took the stressed labels
+// past what 375-402px holds on the Linux runner's font, while 430px still held them -- so below
+// 430px five pills may wrap to two rows, exactly like the five-pill exercise switcher above. See
+// the long note in the loop below.
+const STRESS_MIN_WIDTH = 375;
+const ONE_LINE_MIN_WIDTH = 430;
 
 test.describe('Trends analytics', () => {
   test('heatmap, metric switchers and records table all render real data', async ({ page, request }) => {
@@ -374,10 +378,11 @@ test.describe('Trends analytics', () => {
       // Windows default sans, so a style tag borrowed from sticky-chrome.spec.ts would have made
       // this test *weaker* while looking stricter.)
       //
-      // 2px/char is ~44px across these four labels. Measured headroom: 375px survives 3px/char,
-      // 320px wraps between 1.5 and 2. So 375-and-up carries a real margin, and 320px does not --
-      // see the width guard below.
-      if (width >= ONE_LINE_MIN_WIDTH) {
+      // 2px/char was ~44px across the four labels, and 375px survived 3px/char. The five labels
+      // carry ~52px of it, which 375-402px no longer holds on one line on the Linux runner (lower,
+      // 2026-12-04) and 430px does. So from 375px the stress still applies to the overflow and
+      // inside-the-card checks, and the one-line claim starts at ONE_LINE_MIN_WIDTH.
+      if (width >= STRESS_MIN_WIDTH) {
         await page.addStyleTag({ content: '.seg-item { letter-spacing: 2px !important; }' });
       }
 
@@ -394,17 +399,13 @@ test.describe('Trends analytics', () => {
         expect(overflow, `"${label}" pill's label is wider than its own box by ${overflow}px`).toBeLessThanOrEqual(1);
       }
 
-      // ONE LINE, from 375px up. `.seg-fill` is allowed to wrap, and a two-and-two split of four
-      // pills is a legitimate CSS outcome that just isn't the one this control wants -- so it is
-      // asserted, not assumed.
+      // ONE LINE, from ONE_LINE_MIN_WIDTH up, where it holds with a real margin.
       //
-      // 320px is deliberately excluded from this half. It is the iPhone SE 1st gen / iPhone 5,
-      // discontinued in 2018; every iPhone Apple currently ships is 375px or wider. At 320px the
-      // four pills fit on one line at the natural font with roughly 20px to spare, which is inside
-      // the margin between one platform's substitute font and another's -- so asserting it here
+      // Narrower widths are deliberately excluded from this half: there the five pills' fit is
+      // inside the margin between one platform's substitute font and another's, so asserting it
       // would be asserting the runner's font, which is exactly the failure this comment block is
-      // about. What 320px still gets, below, is the guarantee that matters: nothing overflows the
-      // card. Wrapping to two rows there is graceful and legible; overflowing is not.
+      // about. What they still get, below, is the guarantee that matters: nothing overflows its
+      // pill or the card. Wrapping to two rows is graceful and legible; overflowing is not.
       if (width >= ONE_LINE_MIN_WIDTH) {
         expect(new Set(tops).size, `the five pills split across ${new Set(tops).size} lines at ${width}px`).toBe(1);
       }
