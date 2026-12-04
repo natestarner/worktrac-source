@@ -1042,8 +1042,22 @@ span.routine-step-grip {
   transform: rotate(180deg);
 }
 
+/* The step's picture, at the row's own 40px (the grip and the buttons beside it), so it adds no
+   height: the row is as tall as it was without one. Search's 56px would make every row taller. */
+.routine-step .exercise-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.routine-step .exercise-thumb svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Lines up under the name: row padding + grip + gap + picture + gap (4 + 40 + 4 + 40 + 4). */
 .routine-step-details {
-  padding: 0 var(--space-3) var(--space-3) calc(40px + var(--space-2));
+  padding: 0 var(--space-3) var(--space-3) calc(80px + var(--space-3));
 }
 
 .routine-step-muscles {

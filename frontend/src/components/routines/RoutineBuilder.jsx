@@ -17,6 +17,7 @@ import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
 import SectionLabel from '../shared/SectionLabel';
@@ -172,9 +173,11 @@ export default function RoutineBuilder() {
 
   if (!route) return null;
 
-  // Exercise names: the catalog holds every exercise the person can see; their own list overlays it
-  // for one created moments ago that the catalog's refetch hasn't brought back yet.
-  const exerciseById = new Map([...catalog, ...personExercises].map((e) => [e.id, e]));
+  // The catalog holds every exercise the person can see, WITH its muscles and picture; their own list
+  // only fills in one created moments ago that the catalog's refetch hasn't brought back yet. The
+  // catalog row wins: a person row (PersonExerciseDto) carries neither muscles nor `imageKey`, so
+  // letting it win blanked both for every library exercise the person had favorited or logged.
+  const exerciseById = new Map([...personExercises, ...catalog].map((e) => [e.id, e]));
 
   if (!draft) {
     // Editing a routine this device doesn't have (yet): still loading, or gone.
@@ -359,6 +362,7 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
                 <span className="routine-step-grip" aria-hidden="true">
                   <IconGripVertical />
                 </span>
+                <ExerciseThumb exercise={exerciseById.get(activeRow.exerciseId)} />
                 <span className="routine-step-name">{nameOf(activeRow)}</span>
               </div>
             ) : null}
@@ -418,6 +422,7 @@ function StepRow({ row, index, total, exercise, name, open, onToggle, onRemove, 
           label={`Reorder: ${position}`}
           style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
         />
+        <ExerciseThumb exercise={exercise} />
         <span className="routine-step-name">{name}</span>
         <IconButton
           icon={IconChevronDown}

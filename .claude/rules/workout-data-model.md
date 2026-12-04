@@ -401,6 +401,12 @@ dialog that held the routine, the search and its results in one scrolling panel 
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It hides the app's chrome like
   the Log search (`AppShell`'s `app-shell--searching`), and does NOT focus its field on arrival.
+- **Each step shows the exercise's picture** (`ExerciseThumb` at the row's 40px, between grip and
+  name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
+  winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,
+  and letting it win blanked both for every library exercise the person had favorited or logged.
+  The own list only fills in an exercise the catalog hasn't brought back yet (`RoutineBuilder.test.jsx`,
+  "step pictures", verified red).
 - **Equipment is read from the exercise's name** (`utils/exerciseEquipment.js`): there is no
   equipment field. A library exercise whose name doesn't say is in its by-name list, which the
   test checks against the library's picture files.

@@ -174,7 +174,7 @@ test.describe('Routines', () => {
   // The name runs out to the step's Details arrow, which sits beside the X: nothing (no target
   // fields) between them. Run at phone and tablet width.
   for (const viewport of [{ width: 375, height: 812 }, { width: 820, height: 1180 }]) {
-    test(`at ${viewport.width}px, a routine row is grip, name, remove -- the name running out to the X`, async ({ page, request }) => {
+    test(`at ${viewport.width}px, a routine row is grip, picture, name, remove -- the name running out to the X`, async ({ page, request }) => {
       await page.setViewportSize(viewport);
       await registerHousehold(page, request, 'Casey');
 
@@ -187,14 +187,25 @@ test.describe('Routines', () => {
       const details = builder.getByRole('button', { name: 'Details: Dumbbell Overhead Press (1 of 1)' });
       const remove = builder.getByRole('button', { name: 'Remove: Dumbbell Overhead Press (1 of 1)' });
       const name = builder.getByText('Dumbbell Overhead Press', { exact: true });
+      // The exercise's picture (decoration, aria-hidden), drawn for a library exercise.
+      const picture = builder.locator('li.routine-step .exercise-thumb');
       await expect(remove).toBeVisible();
+      await expect(picture).toHaveAttribute('data-thumb', 'image');
       await expect(builder.getByLabel(/Target weight|Target reps/)).toHaveCount(0);
 
       const gripBox = await grip.boundingBox();
       const detailsBox = await details.boundingBox();
       const removeBox = await remove.boundingBox();
       const nameBox = await name.boundingBox();
-      if (!gripBox || !detailsBox || !removeBox || !nameBox) throw new Error('Routine row controls have no layout box');
+      const pictureBox = await picture.boundingBox();
+      if (!gripBox || !detailsBox || !removeBox || !nameBox || !pictureBox) throw new Error('Routine row controls have no layout box');
+
+      // The picture sits between the grip and the name, no taller than the grip: it adds no height.
+      expect(pictureBox.x).toBeGreaterThanOrEqual(gripBox.x + gripBox.width);
+      expect(nameBox.x).toBeGreaterThanOrEqual(pictureBox.x + pictureBox.width);
+      expect(pictureBox.height).toBeLessThanOrEqual(gripBox.height);
+      expect(pictureBox.y).toBeGreaterThanOrEqual(gripBox.y - 1);
+      expect(pictureBox.y + pictureBox.height).toBeLessThanOrEqual(gripBox.y + gripBox.height + 1);
 
       // Same line: the X's vertical centre falls inside the grip's own height.
       const removeCentreY = removeBox.y + removeBox.height / 2;

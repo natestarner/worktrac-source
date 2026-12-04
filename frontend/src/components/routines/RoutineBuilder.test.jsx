@@ -79,7 +79,7 @@ const catalog = [
   { id: 1, name: 'Barbell Bench Press', primaryMuscles: ['chest'], secondaryMuscles: ['triceps'] },
   { id: 2, name: 'Barbell Back Squat', primaryMuscles: ['quads'], secondaryMuscles: ['glutes'] },
   { id: 3, name: 'Dumbbell Curl', primaryMuscles: ['biceps'], secondaryMuscles: [] },
-  { id: 4, name: 'Cable Row', primaryMuscles: ['upper_back'], secondaryMuscles: [] },
+  { id: 4, name: 'Cable Row', primaryMuscles: ['upper_back'], secondaryMuscles: [], imageKey: 'cable-row' },
 ];
 const push = {
   id: 9,
@@ -225,6 +225,43 @@ describe('RoutineBuilder: steps', () => {
     expect(screen.getByRole('dialog', { name: 'About Barbell Back Squat' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(stepNames()).toHaveLength(3);
+  });
+});
+
+// Each step shows the exercise's picture. A library exercise the person has favorited or logged is
+// in BOTH lists, and their own row (PersonExerciseDto) has no picture and no muscles: the catalog
+// row must be the one used, or both go blank. An exercise only in their own list (just created)
+// still gets a row, with the dumbbell placeholder.
+describe('RoutineBuilder: step pictures', () => {
+  beforeEach(() => {
+    usePersonExercises.mockReturnValue({
+      exercises: [
+        { id: 4, name: 'Cable Row', isFavorite: true },
+        { id: 50, name: 'Zorp Sled Push', isFavorite: false },
+      ],
+      refetch: vi.fn(),
+    });
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Pull'), [4, 50]));
+  });
+
+  const pictureIn = (stepName) =>
+    screen.getByRole('button', { name: `Reorder: ${stepName}` }).closest('li').querySelector('.exercise-thumb');
+
+  it('draws the library picture and muscles for an exercise that is also in the person’s own list', () => {
+    renderAt('/app/routines/new');
+    const picture = pictureIn('Cable Row (1 of 2)');
+    expect(picture).toHaveAttribute('data-thumb', 'image');
+    expect(picture.querySelector('img').getAttribute('src')).toMatch(/exercise-images\/cable-row\.webp$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Cable Row (1 of 2)' }));
+    expect(screen.getByText('Upper back')).toBeInTheDocument();
+  });
+
+  it('draws the placeholder for an exercise with no picture, and the picture never names the row', () => {
+    renderAt('/app/routines/new');
+    const picture = pictureIn('Zorp Sled Push (2 of 2)');
+    expect(picture).toHaveAttribute('data-thumb', 'placeholder');
+    expect(picture).toHaveAttribute('aria-hidden', 'true');
+    expect(stepNames()).toEqual(['Cable Row', 'Zorp Sled Push']);
   });
 });
 
