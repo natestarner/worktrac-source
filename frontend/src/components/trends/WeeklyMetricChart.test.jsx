@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ChartTooltip } from './WeeklyMetricChart';
-import { countNoun, weeklyMetricSpec } from './weeklyMetrics';
+import WeeklyMetricChart, { ChartTooltip } from './WeeklyMetricChart';
+import { WEEKLY_METRIC_OPTIONS, countNoun, weeklyMetricSpec } from './weeklyMetrics';
 
 const payload = [{ payload: { weekStart: '2026-07-13', metricValue: 12450 } }];
 
@@ -11,6 +11,16 @@ describe('weeklyMetricSpec', () => {
     expect(weeklyMetricSpec('sets').dataKey).toBe('totalSets');
     expect(weeklyMetricSpec('reps').dataKey).toBe('totalReps');
     expect(weeklyMetricSpec('volume').dataKey).toBe('totalVolumeLb');
+    expect(weeklyMetricSpec('time').dataKey).toBe('totalHoldSeconds');
+  });
+
+  // Active time (2026-12-04): the week's recorded seconds, charted in minutes. It is the fifth
+  // pill, so it comes last and the order a person already knows is unchanged.
+  it('offers Time last, charted in minutes and never through the weight unit', () => {
+    expect(WEEKLY_METRIC_OPTIONS.map((o) => o.label)).toEqual(['Workouts', 'Volume', 'Sets', 'Reps', 'Time']);
+    const spec = weeklyMetricSpec('time');
+    expect(spec.isWeight).toBe(false);
+    expect(spec.toChart(1560)).toBe(26);
   });
 
   it('falls back to workouts, the same metric a first-time visitor sees', () => {
@@ -96,8 +106,48 @@ describe('ChartTooltip', () => {
     expect(screen.getByText('4 workouts')).toBeInTheDocument();
   });
 
+  it('says active time in minutes from the week\'s own seconds, not the rounded bar', () => {
+    render(
+      <ChartTooltip
+        active
+        payload={[{ payload: { weekStart: '2026-07-13', totalHoldSeconds: 3600 + 12 * 60, metricValue: 72 } }]}
+        metric="time"
+        defaultUnit="kg"
+      />,
+    );
+    expect(screen.getByText('1 hr 12 min')).toBeInTheDocument();
+  });
+
+  it('says seconds for a week of one short hold', () => {
+    render(
+      <ChartTooltip
+        active
+        payload={[{ payload: { weekStart: '2026-07-13', totalHoldSeconds: 45, metricValue: 0.75 } }]}
+        metric="time"
+        defaultUnit="lb"
+      />,
+    );
+    expect(screen.getByText('45 sec')).toBeInTheDocument();
+  });
+
   it('renders nothing when recharts reports no active hover', () => {
     const { container } = render(<ChartTooltip active={false} payload={payload} metric="volume" defaultUnit="lb" />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('WeeklyMetricChart heading', () => {
+  // The pill is "Time" to fit five on a phone; the heading says what it is.
+  it('titles the time chart Active time, in minutes', () => {
+    render(
+      <WeeklyMetricChart
+        weeks={[{ weekStart: '2026-07-13', workoutCount: 1, totalVolumeLb: 0, totalSets: 1, totalReps: 0, totalHoldSeconds: 2400 }]}
+        metric="time"
+        onMetricChange={() => {}}
+        defaultUnit="lb"
+      />,
+    );
+    expect(screen.getByText('Active time per week (min)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Time' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

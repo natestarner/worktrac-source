@@ -6,18 +6,30 @@ import { localeFormat } from '../../utils/datetime';
 export const HEATMAP_WEEKS = 26;
 export const DAYS_PER_WEEK = 7;
 
-// Intensity by sets logged that day. Fixed thresholds rather than quantiles of the person's own
+// Intensity by sets logged that day (or minutes, below). Fixed thresholds rather than quantiles of the person's own
 // history: a quantile scale silently redefines what "dark" means every time the data shifts, so
 // two people (or the same person across months) can't be compared. At household scale a plain
 // "how many sets was that" reading is what someone actually wants.
 const LEVEL_THRESHOLDS = [5, 12, 20]; // <=5 -> 1, <=12 -> 2, <=20 -> 3, else 4
 
-export function intensityLevel(setCount) {
-  if (!setCount) return 0;
-  for (let i = 0; i < LEVEL_THRESHOLDS.length; i += 1) {
-    if (setCount <= LEVEL_THRESHOLDS[i]) return i + 1;
+// The same four steps by MINUTES of active time (time recorded on sets: holds, carries, cardio;
+// never how long the workout was open or rest). A day takes whichever of the two is darker, so a
+// 40-minute run -- one set -- is a dark square rather than the lightest one (Nate, 2026-12-04).
+// Recorded time is all work, so 30 minutes of it is already a big day, the way 20+ sets is.
+const MINUTE_THRESHOLDS = [10, 20, 30]; // <=10 -> 1, <=20 -> 2, <=30 -> 3, else 4
+
+function stepFor(value, thresholds) {
+  if (!(value > 0)) return 0;
+  for (let i = 0; i < thresholds.length; i += 1) {
+    if (value <= thresholds[i]) return i + 1;
   }
-  return LEVEL_THRESHOLDS.length + 1;
+  return thresholds.length + 1;
+}
+
+// `activeSeconds` is absent on a day from a server older than it (an installed app's cached
+// overview); that day shades by sets alone, as it always did.
+export function intensityLevel(setCount, activeSeconds = 0) {
+  return Math.max(stepFor(setCount, LEVEL_THRESHOLDS), stepFor((activeSeconds || 0) / 60, MINUTE_THRESHOLDS));
 }
 
 function toKey(date) {
@@ -63,7 +75,8 @@ export function buildGrid(workoutDays, today = new Date()) {
         future: key > todayKey,
         sessionCount: entry?.sessionCount ?? 0,
         setCount: entry?.setCount ?? 0,
-        level: intensityLevel(entry?.setCount ?? 0),
+        activeSeconds: entry?.activeSeconds ?? 0,
+        level: intensityLevel(entry?.setCount ?? 0, entry?.activeSeconds ?? 0),
       });
     }
   }

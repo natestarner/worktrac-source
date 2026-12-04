@@ -174,6 +174,8 @@ carry the signal, and stay two records rather than one fused load-adjusted score
 
 `WeeklyPointDto.totalHoldSeconds` exists because a hold contributes 0 to both volume and reps —
 without it a week of plank and wall-sit work reads as no work at all on every chart but set count.
+It is what the weekly **Time** option charts (Active time), and `WorkoutDayDto.activeSeconds` is the
+same sum per day.
 Both fold into the **existing** `getOverview` / `getExerciseTrend` / `getExerciseRecords` passes;
 neither adds a query.
 
@@ -350,11 +352,19 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
   over the squares. `trends.spec.ts`'s scroll test measures every drawn label (red against the old code).
 - Weekly buckets start **Monday** (`DayOfWeek.MONDAY` server-side, `mondayOf` client-side). The
   heatmap's rows and the bar chart must agree or the same day lands in different weeks.
+- **A heatmap day is shaded by its sets OR its minutes of active time, whichever is darker**
+  (`consistencyGrid.js#intensityLevel`; `WorkoutDayDto.activeSeconds`, folded in the same passes on
+  both sides and pinned by the equivalence cases). Active time is time recorded on sets, the same
+  sum as `totalHoldSeconds`: **never** how long a workout was open, and never rest. A day without the
+  field (an older server's answer) shades by sets alone. Its label names the minutes whenever there
+  are any, since they can be what shaded it. Narrative: `docs/architecture/trends.md`, "Active
+  time".
 
 ### There is ONE weekly bar chart, and a new weekly series is an option on it
 
 `WeeklyMetricChart` plots any column of an `overview.weeks` row: `workoutCount`, `totalVolumeLb`,
-`totalSets`, `totalReps`. Workouts-per-week was a second, visually identical chart
+`totalSets`, `totalReps`, and `totalHoldSeconds` as **Time** ("Active time", 2026-12-04; plotted in
+minutes through the spec's `toChart`, worded through `utils/activeTime.js#formatActiveTime`). Workouts-per-week was a second, visually identical chart
 (`WeeklyFrequencyChart`) sitting directly above it until 2026-09-20, purely because it predated
 the switcher — same card, same height, same accent, same Monday buckets, a sibling field off the
 same row. **Don't add a second weekly bar chart back.** A new weekly series is an entry in

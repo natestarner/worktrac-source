@@ -1,4 +1,6 @@
-// The four ways WeeklyMetricChart can plot a week. Split out of the component (and mirroring
+import { formatActiveTime } from '../../utils/activeTime';
+
+// The five ways WeeklyMetricChart can plot a week. Split out of the component (and mirroring
 // exerciseMetrics.js, which was always its twin) so chartHelp.js can read a spec without importing
 // the chart -- the chart imports chartHelp, and a cycle between the two would leave one of these
 // tables undefined at module-evaluation time depending on which side loaded first.
@@ -18,6 +20,12 @@
 // `barMeaning` is the plain-English sentence ChartHelp shows for this metric. It rides on the spec
 // for the same reason exerciseMetrics.js's `dotMeaning` does: a new metric can't ship without one,
 // and it reaches the screen through weeklyMetricSpec's fallback rather than a raw table lookup.
+//
+// Time (Active time, 2026-12-04) is the fifth: time recorded on sets. It reads the week's
+// `totalHoldSeconds`, charts it in minutes (`toChart`) and words its tooltip through
+// formatActiveTime. Its pill says "Time" and its title "Active time": five pills share one row on a
+// 375px phone (.claude/rules/trends.md, "A fifth option needs .seg-fill's budget checked").
+
 export const WEEKLY_METRICS = {
   workouts: {
     label: 'Workouts',
@@ -51,6 +59,19 @@ export const WEEKLY_METRICS = {
       'Every rep you logged that week, across every exercise, added up. A Time exercise counts as ' +
       '0 reps. It is measured in seconds.',
   },
+  time: {
+    label: 'Time',
+    title: 'Active time',
+    dataKey: 'totalHoldSeconds',
+    isWeight: false,
+    unit: 'min',
+    toChart: (seconds) => seconds / 60,
+    formatValue: formatActiveTime,
+    barMeaning:
+      'Active time is the time recorded on your sets that week, added up: holds, carries, runs, ' +
+      'rides and stretches. It never counts how long a workout was open, or rest between sets. Only ' +
+      'sets that record a time add to it.',
+  },
 };
 
 export const WEEKLY_METRIC_OPTIONS = Object.entries(WEEKLY_METRICS).map(([value, m]) => ({
@@ -67,6 +88,12 @@ export const WEEKLY_METRIC_OPTIONS = Object.entries(WEEKLY_METRICS).map(([value,
 // value lands on the same bars a first-time visitor sees rather than a second, silent default.
 export function weeklyMetricSpec(metric) {
   return WEEKLY_METRICS[metric] || WEEKLY_METRICS.workouts;
+}
+
+// The chart's and the "?" sheet's heading. Most metrics are named by their pill; Time's pill is
+// short for room, and its heading says what it is.
+export function weeklyMetricTitle(spec) {
+  return `${spec.title ?? spec.label} per week`;
 }
 
 // Sets, reps and workouts are counts, and the tooltip says "3 sets" / "1 workout" by lowercasing

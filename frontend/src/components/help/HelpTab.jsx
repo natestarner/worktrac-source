@@ -822,8 +822,9 @@ export default function HelpTab() {
 
         <h3 className="help-h3">The consistency grid</h3>
         <p>
-          One square per day; the darker the square, the more sets you logged. Tap a square for that
-          day&rsquo;s totals.
+          One square per day; the darker the square, the more you did. A day is shaded by its sets or
+          by its minutes of active time, whichever is more, so a 40-minute run is a dark square even
+          though it is one set. Tap a square for that day&rsquo;s totals.
         </p>
         <Note title="The grid ignores the range buttons">
           <p>
@@ -840,11 +841,11 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Weekly totals</h3>
         <p>
-          One bar per week, starting Monday. Switch between four measures of that week:
+          One bar per week, starting Monday. Switch between five measures of that week:
         </p>
         <HelpTable
           head={['Metric', 'Each bar is']}
-          rows={Object.values(WEEKLY_METRICS).map((m) => [m.label, m.barMeaning])}
+          rows={Object.values(WEEKLY_METRICS).map((m) => [m.title ?? m.label, m.barMeaning])}
         />
 
         <h3 className="help-h3">Muscles worked</h3>
