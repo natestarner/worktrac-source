@@ -33,7 +33,7 @@ export const WEEKLY_METRICS = {
     isWeight: true,
     barMeaning:
       'Volume is weight × reps, added up over every set of every exercise that week. A bodyweight ' +
-      'set adds nothing (there is no weight on it), and neither does a timed hold (it has no reps).',
+      'set adds nothing (there is no weight on it), and neither does a Time exercise (it has no reps).',
   },
   sets: {
     label: 'Sets',
@@ -48,7 +48,7 @@ export const WEEKLY_METRICS = {
     dataKey: 'totalReps',
     isWeight: false,
     barMeaning:
-      'Every rep you logged that week, across every exercise, added up. A timed hold counts as ' +
+      'Every rep you logged that week, across every exercise, added up. A Time exercise counts as ' +
       '0 reps. It is measured in seconds.',
   },
 };

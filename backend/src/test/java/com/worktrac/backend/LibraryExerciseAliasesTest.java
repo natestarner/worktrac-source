@@ -128,6 +128,8 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
         // 47 from V96, 22 from V100 (the 2026-11-06 expansion); V117 (2026-11-30) gave 60 of the new
         // exercises other names, put the left-out duplicates' names on 4 exercises that had none,
         // and moved Weighted Sissy Squat's only alias ("Sissy Squat") to the exercise of that name.
-        assertEquals(132, described);
+        // V130 (2026-12-04) gave 23 of the new time exercises other names, and put the five left-out
+        // near-twins' names on the exercise each duplicates, 4 of which had none.
+        assertEquals(159, described);
     }
 }

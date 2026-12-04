@@ -399,9 +399,9 @@ export default function HelpTab() {
           entire idea you have to learn.
         </p>
         <p>
-          Planks, wall sits, dead hangs and jump rope are measured in <strong>time</strong>. Burpees,
+          Planks, wall sits, carries, runs, rides and stretches are measured in <strong>time</strong>. Burpees,
           mountain climbers and air squats are measured in <strong>reps</strong>. The rule behind the
-          library: things you count are reps, things you sustain are time.
+          library: things you count are reps, things you keep going are time.
         </p>
         <p>
           On a timed exercise the second stepper reads <T>Time</T> instead of <T>Reps</T> and shows
@@ -426,7 +426,7 @@ export default function HelpTab() {
           your screen locks mid-plank.
         </p>
 
-        <Note title="Holds are ranked on seconds alone">
+        <Note title="Time is ranked on seconds alone">
           <p>
             A 60-second plank ties another 60-second plank whether or not you wore a weight vest; the
             vest only decides which of the two the board names. Added load is kept as a <strong>separate</strong> record, called &ldquo;heaviest load
@@ -578,8 +578,8 @@ export default function HelpTab() {
           Workouts are listed newest first, each with its date, its time (or a start&ndash;end range),
           every exercise and every set. Personal records are badged where they happened, and the
           badge says which kind: a trophy for your best single effort, a double chevron for a top
-          weight. On a bodyweight exercise the trophy means most reps, and on a hold it means longest
-          hold &mdash; the badge names whichever it is. A whole-workout record sits next to the
+          weight. On a bodyweight exercise the trophy means most reps, and on a Time exercise it means
+          longest time &mdash; the badge names whichever it is. A whole-workout record sits next to the
           exercise name rather than on one set, because no single set is the answer to
           &ldquo;most volume&rdquo;. A small key above the list repeats what each shape means. See{' '}
           <a href="#prs">PRs</a> for what each one means.
@@ -694,7 +694,7 @@ export default function HelpTab() {
               <strong>A bodyweight exercise</strong> has no weight to estimate from, so it&rsquo;s
               ranked by reps. That&rsquo;s why those rows show a rep count rather than a weight.
             </li>
-            <li><strong>A hold</strong> is ranked by seconds.</li>
+            <li><strong>A Time exercise</strong> is ranked by seconds.</li>
           </ul>
           <p>
             When two sets tie, the one with more weight on it holds the record. If they match exactly,
@@ -711,7 +711,7 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Est. 1RM</strong> &mdash; your best single effort. On a bodyweight exercise this
-            is your rep count, and on a hold it&rsquo;s your time.
+            is your rep count, and on a Time exercise it&rsquo;s your time.
           </li>
           <li>
             <strong>Top weight</strong> &mdash; the heaviest you&rsquo;ve ever loaded this exercise.
@@ -723,7 +723,7 @@ export default function HelpTab() {
             <strong>Volume</strong> &mdash; the most total work you&rsquo;ve ever done of one
             exercise in a single workout. This one fires once per workout, on the set that passes
             your old record, not again on every set after it. Volume is weight &times; reps added
-            up; on a bodyweight exercise it&rsquo;s your total reps, and on a hold your total time.
+            up; on a bodyweight exercise it&rsquo;s your total reps, and on a Time exercise your total time.
             Your first workout of an exercise sets the baseline, so volume can only be beaten from
             your second workout on.
           </li>

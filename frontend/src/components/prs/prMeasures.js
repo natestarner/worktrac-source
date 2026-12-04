@@ -134,7 +134,7 @@ export function formatPrBreakdown(entry, defaultUnit, { limit = Infinity } = {})
 // Why a row has no value on the selected measure. Shown as an always-visible caption rather than
 // hover-only text: this app is used on an iPad mid-workout, where hover does not exist.
 export function measureUnavailableCaption(row) {
-  if (row?.durationTracked) return 'Timed hold';
+  if (row?.durationTracked) return 'Time exercise';
   if (row?.bodyweightOnly) return 'Bodyweight';
   return 'Not recorded';
 }
@@ -162,7 +162,7 @@ export function measureFallback(row, defaultUnit) {
 
 export function measureUnavailableTitle(row, measure) {
   const spec = prMeasureSpec(measure);
-  if (row?.durationTracked) return `A timed hold has no ${spec.label.toLowerCase()}.`;
+  if (row?.durationTracked) return `A Time exercise has no ${spec.label.toLowerCase()}.`;
   if (row?.bodyweightOnly) return `A bodyweight exercise has no ${spec.label.toLowerCase()}.`;
   return `No ${spec.label.toLowerCase()} recorded for this exercise.`;
 }
@@ -184,7 +184,7 @@ export function formatPrMeasure(entry, measure, row, defaultUnit) {
     if (entry.durationSeconds != null) {
       return {
         value: formatRestTime(entry.durationSeconds),
-        caption: entry.weightLb > 0 ? `Longest hold at ${w(entry.weightLb)} ${defaultUnit}` : 'Longest hold',
+        caption: entry.weightLb > 0 ? `Longest time at ${w(entry.weightLb)} ${defaultUnit}` : 'Longest time',
       };
     }
     if (entry.weightLb === 0) {

@@ -60,7 +60,7 @@ export const EXERCISE_METRICS = {
       'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
       'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
       'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so it ' +
-      'ranks on your rep count instead, and a timed hold ranks on seconds.',
+      'ranks on your rep count instead, and a Time exercise ranks on seconds.',
   },
   heaviest: {
     label: 'Top weight',
@@ -90,11 +90,11 @@ export const EXERCISE_METRICS = {
     pr: { scope: 'session', celebrates: true, badgeLabel: 'Volume' },
     dotMeaning:
       'Each dot is the whole session added up: weight × reps for every set you did of this ' +
-      'exercise. For a bodyweight exercise it is your total reps, and for a timed hold your total ' +
+      'exercise. For a bodyweight exercise it is your total reps, and for a Time exercise your total ' +
       'time. It is a session total, not one set.',
     recordMeaning:
       'Your biggest single workout of this exercise: weight × reps for every set you did that ' +
-      'session, added up. For a bodyweight exercise it is your total reps, and for a timed hold ' +
+      'session, added up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
       'your total time. It is a session total, not one set. Your first workout of an exercise ' +
       'sets the baseline, so it is never marked as a volume record.',
   },
@@ -117,10 +117,10 @@ export const EXERCISE_METRICS = {
     pr: { scope: 'session', celebrates: false, badgeLabel: 'Reps' },
     recordMeaning:
       'The most reps you have ever done of this exercise in one workout, added up across every ' +
-      'set. It is a session total, not one set. A timed hold counts as 0 reps.',
+      'set. It is a session total, not one set. A Time exercise counts as 0 reps.',
     dotMeaning:
       'Each dot is every rep you did of this exercise that session, added up. It is a session ' +
-      'total, not one set. A timed hold counts as 0 reps.',
+      'total, not one set. A Time exercise counts as 0 reps.',
   },
 };
 

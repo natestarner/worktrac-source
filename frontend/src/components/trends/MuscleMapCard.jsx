@@ -85,7 +85,7 @@ export default function MuscleMapCard({ muscleSets, weeks, gender = 'male', musc
         )}
         {conditioning > 0 && (
           <p>
-            Plus {setsLabel(conditioning)} of conditioning (full body or cardio), which count toward
+            Plus {setsLabel(conditioning)} of conditioning (cardio, stretching or full body), which count toward
             no single muscle.
           </p>
         )}

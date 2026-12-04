@@ -22,7 +22,7 @@ export const RECORD_BADGES_HELP = {
   title: 'Record badges',
   lines: [
     'A badge marks the set that beat your previous best for that exercise. Matching your best again is not marked a second time.',
-    `${est1rm}: your best single effort. That is an estimated 1RM on a loaded lift, the most reps on a bodyweight exercise, and the longest time on a hold.`,
+    `${est1rm}: your best single effort. That is an estimated 1RM on a loaded lift, the most reps on a bodyweight exercise, and the longest time on a Time exercise.`,
     `${heaviest}: the heaviest weight you have lifted on that exercise.`,
     `${volume}: the most volume in one workout. It sits beside the exercise name rather than on one set, because no single set is the answer.`,
     'The same badges mark a record on the Log tab while you are still lifting, and here afterwards.',
