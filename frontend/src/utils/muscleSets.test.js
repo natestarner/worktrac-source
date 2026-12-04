@@ -77,6 +77,35 @@ describe('muscleSets', () => {
     expect(result.totalSets).toBe(7);
   });
 
+  it('counts a stretch or cardio set not to count toward its muscles as conditioning', () => {
+    const stretch = {
+      id: 6, name: 'Hamstring Stretch', primaryMuscles: ['hamstrings'], secondaryMuscles: [],
+      countsTowardMuscles: false,
+    };
+    const jumpRope = {
+      id: 7, name: 'Jump Rope', primaryMuscles: ['cardio'], secondaryMuscles: ['calves'],
+      countsTowardMuscles: false,
+    };
+    const digests = digestOf(session(11, '2026-11-05T15:00:00Z', [
+      { exerciseId: 6, exerciseName: 'Hamstring Stretch', sets: [set(), set()] },
+      { exerciseId: 7, exerciseName: 'Jump Rope', sets: [set()] },
+      entry(2, 1),
+    ]));
+    const result = muscleSets(digests, [...catalog, stretch, jumpRope], { weeks: 4, zone: ZONE, now: NOW });
+    expect(result.conditioning).toBe(3);
+    expect(result.worked.map((m) => m.code)).toEqual(['lats', 'biceps']);
+    expect(result.unlisted).toEqual([]);
+  });
+
+  it('reads a catalog row without the setting (cached before it) as counting', () => {
+    const digests = digestOf(session(12, '2026-11-05T15:00:00Z', [entry(2, 2)]));
+    const row = catalog.find((e) => e.id === 2);
+    expect('countsTowardMuscles' in row).toBe(false);
+    const result = muscleSets(digests, catalog, { weeks: 4, zone: ZONE, now: NOW });
+    expect(result.worked[0]).toEqual({ code: 'lats', name: 'Lats', sets: 2 });
+    expect(result.conditioning).toBe(0);
+  });
+
   it('lists every counted muscle that got no sets, and never the conditioning labels', () => {
     const digests = digestOf(session(8, '2026-11-05T15:00:00Z', [entry(1, 1)]));
     const { notWorked } = muscleSets(digests, catalog, { weeks: 4, zone: ZONE, now: NOW });

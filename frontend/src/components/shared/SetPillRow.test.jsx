@@ -86,7 +86,7 @@ describe('SetPillRow', () => {
     // ⚠️ The est.-1RM record is a REP COUNT at weight 0 and SECONDS for a hold, so naming it
     // "est. 1rm" on a pull-up or a plank is the "rep count wearing a costume" mistake trends.md
     // forbids -- and it has to be avoided on History too, not just in the celebration overlay.
-    // The same record must not be "Longest hold" in the overlay and "est. 1rm" on the row it made.
+    // The same record must not be "Longest time" in the overlay and "est. 1rm" on the row it made.
     it('names a bodyweight record by its reps, not as an estimated 1RM', () => {
       render(<SetPillRow sets={[{ id: 1, weight: 0, reps: 12, unit: 'lb' }]} prMarks={[['est1rm']]} />);
       expect(screen.getByTitle(/Personal record/)).toHaveAccessibleName('BW×12, personal record: most reps');
@@ -99,7 +99,7 @@ describe('SetPillRow', () => {
           prMarks={[['est1rm']]}
         />,
       );
-      expect(screen.getByTitle(/Personal record/)).toHaveAccessibleName('1:00, personal record: longest hold');
+      expect(screen.getByTitle(/Personal record/)).toHaveAccessibleName('1:00, personal record: longest time');
     });
 
     // A weighted hold takes the top-weight record too -- reps are 0 so volume cannot fire, but the
@@ -112,7 +112,7 @@ describe('SetPillRow', () => {
         />,
       );
       expect(screen.getByTitle(/Personal record/)).toHaveAccessibleName(
-        '25lb×1:00, personal record: top weight, longest hold',
+        '25lb×1:00, personal record: top weight, longest time',
       );
     });
 

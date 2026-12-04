@@ -58,7 +58,7 @@ describe('PRCelebration', () => {
   it('names the load on a weighted hold instead of calling it bodyweight', () => {
     useUI.mockReturnValue({
       celebration: celebrate('Weighted Plank', [
-        { type: 'est1rm', label: 'Longest hold', valueText: '1:00 hold', caption: 'Weighted · 25 lb' },
+        { type: 'est1rm', label: 'Longest time', valueText: '1:00 hold', caption: 'Weighted · 25 lb' },
       ]),
       dismissCelebration: vi.fn(),
     });
@@ -74,7 +74,7 @@ describe('PRCelebration', () => {
   it('still says bodyweight for a hold with no weight on it', () => {
     useUI.mockReturnValue({
       celebration: celebrate('Plank', [
-        { type: 'est1rm', label: 'Longest hold', valueText: '1:00 hold', caption: 'Bodyweight' },
+        { type: 'est1rm', label: 'Longest time', valueText: '1:00 hold', caption: 'Bodyweight' },
       ]),
       dismissCelebration: vi.fn(),
     });

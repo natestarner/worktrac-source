@@ -42,7 +42,7 @@ export const MUSCLE_MAP_HELP = {
   lines: [
     'Every set you logged in the range, added up by muscle. A set counts as one set for each of the exercise’s primary muscles, and half a set for each secondary muscle.',
     'The darker the muscle, the more sets it got, compared with your most-worked muscle in the same range. The range buttons at the top of the tab change it.',
-    'Running, rowing and other conditioning count as sets of their own, not toward any muscle. An exercise with no muscles listed is not counted; add its muscles from Customize on the exercise.',
+    'Running, rowing, stretches and other conditioning count as sets of their own, not toward any muscle. An exercise with no muscles listed is not counted; add its muscles from Customize on the exercise.',
   ],
 };
 
@@ -79,7 +79,7 @@ export function exerciseTrendHelp(metric) {
       // sometimes not the highest point on the chart in front of them.
       'A larger green dot is a personal record: a new best for this exercise as of that session. ' +
         'PRs are judged the same way whatever this chart is showing: estimated 1RM for a loaded ' +
-        'lift, rep count for a bodyweight exercise, time for a hold. So a green dot is not always ' +
+        'lift, rep count for a bodyweight exercise, time for a Time exercise. So a green dot is not always ' +
         'the highest point on this chart.',
       // The cap changes what this line's own numbers mean, so it is stated where the measure is
       // described rather than left to the handbook alone.
@@ -111,7 +111,7 @@ export function prRecordHelp(measure) {
     lines: [
       'Every row is your all-time best for that exercise on the record picked above. Changing the record changes the number on every row, and the date beside it.',
       spec.recordMeaning,
-      'When a record does not apply to an exercise -- a pull-up has no top weight, a timed hold has no reps -- the row shows that exercise’s best effort in grey instead, and says why underneath. Those rows sort last, because there is nothing to rank them on.',
+      'When a record does not apply to an exercise -- a pull-up has no top weight, a Time exercise has no reps -- the row shows that exercise’s best effort in grey instead, and says why underneath. Those rows sort last, because there is nothing to rank them on.',
       // The breakdown replaced a bare "One session", which was unreadable on its own: there was
       // no way to tell a genuine heavy day from ten junk sets of an empty bar. Saying so here is
       // what makes the number trustworthy rather than merely large.

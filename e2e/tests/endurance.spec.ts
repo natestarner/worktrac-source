@@ -77,9 +77,9 @@ test.describe('endurance exercises', () => {
     await pickExercise(page, 'Wall Sit');
     await logHoldAt(page, 75);
 
-    // Anchored, not a bare substring: "Xs longer for a Longest hold PR" also contains "Longest
+    // Anchored, not a bare substring: "Xs longer for a Longest time PR" also contains "Longest
     // hold" and can be on screen at the same time as this card's own label.
-    await expect(page.getByText(/^Longest hold/)).toBeVisible();
+    await expect(page.getByText(/^Longest time/)).toBeVisible();
     // Never an est. 1RM -- Epley over zero reps is meaningless, and seconds presented as pounds is
     // the "rep count wearing a costume" mistake the bodyweight branch already guards against.
     await expect(page.getByText('Est. 1RM')).toHaveCount(0);
@@ -101,8 +101,8 @@ test.describe('endurance exercises', () => {
   test('a household can add its own timed exercise', async ({ page, request }) => {
     await registerHousehold(page, request, 'Sable');
 
-    await searchFor(page, 'Ring Support Hold');
-    await addOwnTimedExercise(page, 'Ring Support Hold');
+    await searchFor(page, 'Zorp Ring Hold');
+    await addOwnTimedExercise(page, 'Zorp Ring Hold');
 
     await expect(page.getByLabel('Time')).toBeVisible();
     await logHoldAt(page, 20);
@@ -130,8 +130,8 @@ test.describe('endurance exercises', () => {
       createSettled();
     });
 
-    await searchFor(page, 'Ring Support Hold');
-    await addOwnTimedExercise(page, 'Ring Support Hold');
+    await searchFor(page, 'Zorp Ring Hold');
+    await addOwnTimedExercise(page, 'Zorp Ring Hold');
     await expect(page.getByLabel('Time')).toBeVisible();
 
     // Dialled while the exercise still has only its temp id...
@@ -418,7 +418,7 @@ test.describe('endurance exercises', () => {
 
     await page.getByRole('link', { name: 'Trends' }).click();
     await expect(page.getByText('Records · holds')).toBeVisible();
-    await expect(page.getByText('Longest hold')).toBeVisible();
+    await expect(page.getByText('Longest time')).toBeVisible();
     // Weight-based rows disappear rather than rendering zeros.
     await expect(page.getByText('Best est. 1RM')).toHaveCount(0);
   });

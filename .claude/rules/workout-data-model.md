@@ -123,6 +123,13 @@ Full narrative: `docs/architecture/data-model.md`, "Muscles worked".
   and `frontend/src/utils/muscles.js`. Never edit V91 to add one.
 - **Muscles go on `ExerciseDto` only**, resolved once per list call by `ExerciseMuscleResolver`,
   never per row.
+- **`exercises.counts_toward_muscles` (V127) is a second question beside the muscles, never a
+  muscle label.** 0 for stretches and cardio (78 library rows: V128's 76 plus Jump Rope and
+  Battle Ropes): they keep their real muscles for search, filters and the drawing, and their sets
+  count as conditioning on the muscle map (`utils/muscleSets.js`). Set by migration only; a
+  household exercise takes the default 1 and nothing writes it. On `ExerciseDto` as
+  `countsTowardMuscles`; absent (an older cached catalog) reads as true.
+  `LibraryExerciseMusclesTest` pins the 78.
 - **Never make muscles required on a create.** A custom exercise's muscles are optional, and
   `ExerciseService.add` is a durable write: a 400 for missing or unknown muscles would discard the
   create and every set queued behind its temp id. An unknown code from a newer client is dropped,
@@ -182,9 +189,9 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   exercise a month names: every device would re-download its whole History once (`backend-core.md`).
 - **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
   on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (316: 213 from V111, 103 from V118).
+  every App Store build). Pins the count (460: 213 from V111, 103 from V118, 144 from V131).
 - **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
-  `final/168/`, `tools/finalize.py`). 284 are restyled RepDB drawings, so **the Help screen's
+  `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
   and **no RepDB image may be given to an AI image model** as input or reference.
 - **Missing is a placeholder, never a hole.** No key (a household exercise, a catalog cached before

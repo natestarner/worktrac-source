@@ -75,6 +75,12 @@ public class Exercise {
     @Column(name = "load_type", nullable = false, length = 20)
     private String loadType = LOAD_TYPE_EXTERNAL;
 
+    // Whether this exercise's sets count toward its muscles on Trends' muscle map (V127). Off for
+    // stretches and cardio: they keep their real muscles for search and the drawing, but a hamstring
+    // stretch is not hamstring work. Set by migration only; no setter until a screen needs one.
+    @Column(name = "counts_toward_muscles", nullable = false)
+    private boolean countsTowardMuscles = true;
+
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted = false;
 
@@ -171,6 +177,10 @@ public class Exercise {
 
     public void setLoadType(String loadType) {
         this.loadType = normalizeLoadType(loadType);
+    }
+
+    public boolean countsTowardMuscles() {
+        return countsTowardMuscles;
     }
 
     public boolean isDeleted() {

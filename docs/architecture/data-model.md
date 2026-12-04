@@ -97,6 +97,12 @@ in-app how-to videos, which share the same entry point and the same library-cura
   (`bodyOutlines.js`, since V109; `.claude/rules/body-art.md` says how to add one). Only
   `full_body` and `cardio` are not: they are labels for conditioning work, neither drawn nor
   counted.
+- **`exercises.counts_toward_muscles`** (V127, 2026-12-04) says whether an exercise's sets count
+  toward its muscles at all. It is 0 for stretches and cardio: a hamstring stretch keeps
+  hamstrings as its muscle, for search, filters and its drawing, but stretching is not hamstring
+  work, so its sets count as conditioning, like Full body and Cardio. A column rather than
+  another label because the muscles stay true either way; changing it later is a data change
+  with no code.
 - **`exercise_muscles`** holds `(exercise_id, muscle_code, role)` with role `primary` or
   `secondary`, one row per pair. Library and household exercises use the same table.
 - **One list, three copies, one test each.** `shared/muscles/muscles.json` is the agreed list; the
@@ -219,6 +225,27 @@ Fifty exercises joined the library (163 to 213), approved by Nate from a hand-cu
   account first" preference that creating an exercise applies. Nothing on the server changes, and
   the library row stays reachable wherever it is already in someone's list.
 
+## The 2026-12-04 time exercises (V127-V131)
+
+144 exercises joined the library (316 to 460) so routines can hold timed and cardio steps: 12
+cardio, 61 holds and carries, 64 stretches and yoga poses, 4 warm-ups, two plyo push-ups and
+Scissor Kick. Picked with Nate from RepDB's free drawings; the reviewed list is
+`repdb-timed-exercises.csv` beside the thumbnails. Bench and band versions of stretches with a
+plain one, balance-dome and TRX moves, rehab and neck drills, resting poses, Planche and Human
+Flag were left out, and five near-twins of existing exercises became their other names.
+
+- **Names** follow V98/V115 (equipment first, "Single-Arm", Push-up spelling) and use the plain
+  word for cardio ("Run", "Bike Ride"), with RepDB's and common names as aliases (V130).
+- **Measure and load.** Every hold, carry, stretch and cardio is a Time exercise; Inchworm, the
+  plyo push-ups, the band warm-ups and Battle Rope Double Slam count reps. Only the 11 that hold
+  or carry a barbell, kettlebell, dumbbell, sandbag or landmine are `external`; the rest are
+  bodyweight, so the box reads Added (a vest on a run is fine).
+- **Muscles** are RepDB's primaries in Huddle's vocabulary, no helpers. Stretches and cardio do
+  not count toward them (`counts_toward_muscles`, above).
+- **"Longest hold" became "Longest time"**, and "timed hold" became "Time exercise" in the help,
+  since a run is not a hold. The records themselves are unchanged.
+- **No videos yet**; they are their own change.
+
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
 103 exercises joined the library (213 to 316), reviewed with Nate. After this every library
@@ -252,7 +279,7 @@ Every library exercise has a drawn thumbnail, shown beside it in exercise search
 search screen and the routine editor's). Added 2026-11-29.
 
 **Where the pictures come from.** They are made outside this repo, in the sibling folder
-`huddle-exercise-thumbnails` (its README has the whole pipeline). 284 are RepDB's free flat
+`huddle-exercise-thumbnails` (its README has the whole pipeline). 428 are RepDB's free flat
 drawings (github.com/RepDB/exercise-dataset), restyled by code only: transparent background,
 charcoal shirt, terracotta shorts. 32 were drawn with Grok on a green screen for exercises RepDB
 lacks or matches poorly, then keyed and framed by the same code. RepDB's free-tier licence asks for

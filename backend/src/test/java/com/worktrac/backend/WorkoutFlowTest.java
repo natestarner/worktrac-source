@@ -1,6 +1,7 @@
 package com.worktrac.backend;
 
 import com.worktrac.backend.support.AbstractIntegrationTest;
+import com.worktrac.backend.support.ExerciseTestSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
@@ -63,7 +64,8 @@ class WorkoutFlowTest extends AbstractIntegrationTest {
 
         String exercisesResponse = mockMvc.perform(get("/api/exercises").header("Authorization", "Bearer " + token))
                 .andReturn().getResponse().getContentAsString();
-        exerciseId = objectMapper.readTree(exercisesResponse).get(0).get("id").asLong();
+        exerciseId = ExerciseTestSupport.exerciseIdNamed(objectMapper.readTree(exercisesResponse),
+                ExerciseTestSupport.LOADED_LIFT);
     }
 
     private JsonNode logLiveSet(double weight, int reps) throws Exception {

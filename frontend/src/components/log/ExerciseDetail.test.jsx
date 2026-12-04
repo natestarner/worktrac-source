@@ -254,7 +254,7 @@ describe('ExerciseDetail PR celebration payload', () => {
   // The cause was one flag answering two questions. `isBodyweight: isBodyweight || isHold` is
   // correct for "does this set have an est. 1RM to show" and wrong for "was this performed at
   // bodyweight", and PRCelebration rendered it as the literal word. PRsTab has always split those
-  // correctly ("Longest hold at 25lb"), so the two surfaces disagreed about the same set.
+  // correctly ("Longest time at 25lb"), so the two surfaces disagreed about the same set.
   it('names the load on a weighted hold rather than calling it bodyweight', async () => {
     useAppState.mockReturnValue(typedDraft({ weight: 25, reps: 0 }));
     renderExerciseDetail({ exercise: { ...exercise, trackingType: 'duration' } });
@@ -296,7 +296,7 @@ describe('ExerciseDetail PR celebration payload', () => {
     fireEvent.click(await screen.findByText('Log set'));
 
     await waitFor(() => expect(showCelebration).toHaveBeenCalled());
-    expect(rowFor('est1rm').label).toBe('Longest hold');
+    expect(rowFor('est1rm').label).toBe('Longest time');
     // A weighted hold ALSO takes the top-weight record: reps are 0 so volume cannot fire, but the
     // load is real. This is the combination case that produced the old "every hold is Bodyweight"
     // bug one layer up.
@@ -3109,7 +3109,7 @@ describe('ExerciseDetail duration-tracked exercises', () => {
     });
     renderExerciseDetail({ exercise: plank, liveSession: { id: 101 } });
 
-    expect(await screen.findByText('Longest hold')).toBeInTheDocument();
+    expect(await screen.findByText('Longest time')).toBeInTheDocument();
     expect(screen.getByText('1:45')).toBeInTheDocument();
   });
 

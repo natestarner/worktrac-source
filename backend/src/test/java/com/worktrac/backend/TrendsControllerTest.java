@@ -7,6 +7,7 @@ import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.MutableClock;
 import com.worktrac.backend.billing.SubscriptionRepository;
 import com.worktrac.backend.support.BillingTestSupport;
+import com.worktrac.backend.support.ExerciseTestSupport;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,8 +96,8 @@ class TrendsControllerTest extends AbstractIntegrationTest {
 
         String exercisesResponse = mockMvc.perform(get("/api/exercises").header("Authorization", "Bearer " + token))
                 .andReturn().getResponse().getContentAsString();
-        JsonNode firstExercise = objectMapper.readTree(exercisesResponse).get(0);
-        exerciseId = firstExercise.get("id").asLong();
+        exerciseId = ExerciseTestSupport.exerciseIdNamed(objectMapper.readTree(exercisesResponse),
+                ExerciseTestSupport.LOADED_LIFT);
     }
 
     private long createPastSession(String startedAt) throws Exception {

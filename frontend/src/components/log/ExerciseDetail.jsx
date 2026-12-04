@@ -1081,7 +1081,7 @@ export default function ExerciseDetail({
           // one logged with weight on it. The comment said a hold "takes the same rep-focused
           // presentation branch", which is true of the LAYOUT and false of the LABEL; one flag was
           // answering both questions. The caption does not repeat the word "hold": the badge above
-          // already reads "Longest hold", so what is missing for a weighted hold is only the load.
+          // already reads "Longest time", so what is missing for a weighted hold is only the load.
           // The badge above now names the measure, so this no longer prefixes "Est. 1RM ·" --
           // that read twice in the same row. What is left is the set the estimate came from,
           // which is what the records table shows in parentheses after the number.
@@ -1099,7 +1099,7 @@ export default function ExerciseDetail({
             // screens it appears on.
             label: est1rmLabelForSet(loggedSet),
             // epley() now carries the 12-rep cap, so this is the same number the board will show.
-            // No trailing "hold": the badge above already names it "Longest hold", and repeating
+            // No trailing "hold": the badge above already names it "Longest time", and repeating
             // the word on the big number under it was the actual redundancy, not a second naming.
             valueText: isHold
               ? formatRestTime(loggedSet.durationSeconds)
@@ -1189,7 +1189,7 @@ export default function ExerciseDetail({
   // and with the rows on screen, in every connectivity mode.
   //
   // A hold has no est. 1RM (BestDto sends null), so the card names the record it actually has:
-  // the longest hold. Rendering "null lb" would be the "0 lb column" mistake bodyweightOnly
+  // the longest time. Rendering "null lb" would be the "0 lb column" mistake bodyweightOnly
   // already avoids on the records table.
   //
   // A bodyweight best is the same mistake in reps: Epley collapses to 0 at a weight of 0, so the
@@ -1211,7 +1211,7 @@ export default function ExerciseDetail({
   const bestCardLabel = effectiveBest
     ? est1rmLabelForSet(effectiveBest)
     : isDuration
-      ? 'Longest hold'
+      ? 'Longest time'
       : bodyweightLoad
         ? 'Most reps'
         : 'Est. 1RM';
@@ -1256,7 +1256,7 @@ export default function ExerciseDetail({
       ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: durationValue, unit: defaultUnit }
       : { weight: Number(weightValue) || 0, reps: Number(repsValue) || 0, unit: defaultUnit };
     const recordName = est1rmLabelForSet(draftSet);
-    // "a Est. 1RM PR" is wrong and "an Longest hold PR" is wrong; which one applies depends on the
+    // "a Est. 1RM PR" is wrong and "an Longest time PR" is wrong; which one applies depends on the
     // record's name, which varies by set shape. Sounded from the first letter -- "Est." reads
     // "ess", so it takes "an".
     const article = /^[AEIOU]/.test(recordName) ? 'an' : 'a';
@@ -1794,7 +1794,7 @@ export default function ExerciseDetail({
                           // used the warm palette, and which never said WHICH record fell.
                           //
                           // The set is passed so an est.-1RM record on a pull-up reads "most reps"
-                          // and on a plank "longest hold" -- see est1rmLabelForSet.
+                          // and on a plank "longest time" -- see est1rmLabelForSet.
                           <span
                             title={prBadgeTitle(prTypes, set)}
                             aria-label={prBadgeLabel(prTypes, set)}

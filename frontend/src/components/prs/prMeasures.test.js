@@ -176,7 +176,7 @@ describe('formatPrMeasure', () => {
     });
     expect(formatPrMeasure(measureEntry(plank, 'est1rm'), 'est1rm', plank, 'lb')).toEqual({
       value: '2:10',
-      caption: 'Longest hold',
+      caption: 'Longest time',
     });
   });
 
@@ -199,7 +199,7 @@ describe('formatPrMeasure', () => {
 describe('measureUnavailableCaption', () => {
   it('names why, so a dash reads as an answer rather than a gap', () => {
     expect(measureUnavailableCaption(pullUp)).toBe('Bodyweight');
-    expect(measureUnavailableCaption(plank)).toBe('Timed hold');
+    expect(measureUnavailableCaption(plank)).toBe('Time exercise');
     expect(measureUnavailableCaption({})).toBe('Not recorded');
   });
 

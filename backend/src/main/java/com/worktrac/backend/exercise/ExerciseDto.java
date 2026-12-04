@@ -32,6 +32,10 @@ import java.util.List;
 // own bundle as /exercise-images/<key>.webp; null for a household's own exercise. A key, never a URL,
 // like video. A catalog cached before it lacks the field, and an installed build may not ship a
 // newer key's file: the client shows its placeholder for both (resilience.md, axis D).
+//
+// countsTowardMuscles is false for stretches and cardio (V127): their sets count as conditioning on
+// Trends' muscle map rather than toward the muscles listed above. A catalog cached before it lacks
+// the field, which the client reads as true, what every exercise was (resilience.md, axis D).
 public record ExerciseDto(
         Long id,
         String name,
@@ -45,7 +49,8 @@ public record ExerciseDto(
         ExerciseVideoDto video,
         List<String> aliases,
         String loadType,
-        String imageKey
+        String imageKey,
+        boolean countsTowardMuscles
 ) {
     public static ExerciseDto from(Exercise exercise, ExerciseAttribution attribution, ExerciseMuscles muscles,
                                    ExerciseVideoDto video, List<String> aliases, String imageKey) {
@@ -62,6 +67,7 @@ public record ExerciseDto(
                 video,
                 aliases,
                 exercise.getLoadType(),
-                imageKey);
+                imageKey,
+                exercise.countsTowardMuscles());
     }
 }

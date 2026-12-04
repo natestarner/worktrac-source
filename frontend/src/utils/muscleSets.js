@@ -14,7 +14,10 @@ import { MUSCLES, exerciseMuscles, muscleByCode } from './muscles';
 //   - an exercise with no muscles listed counts toward nothing, and is named, so the person can
 //     add them (`unlisted`);
 //   - an exercise described only by a label that is not a muscle -- Full body, Cardio -- is
-//     conditioning: counted as sets of its own (`conditioning`), never spread over the body.
+//     conditioning: counted as sets of its own (`conditioning`), never spread over the body;
+//   - so is an exercise set not to count toward its muscles (`countsTowardMuscles: false`, V127):
+//     stretches and cardio. They keep their real muscles for search and the drawing, but a hamstring
+//     stretch is not hamstring work. Absent (a catalog cached before the field) reads as counting.
 //
 // There is no server counterpart and nothing to keep equal: this is new, and only the device
 // computes it. The range is trendsRange's, so it covers exactly the weeks the weekly chart draws.
@@ -59,9 +62,11 @@ export function muscleSets(digests, catalog, { weeks, zone, now }) {
       if (sets === 0) continue;
       totalSets += sets;
 
-      const { primary, secondary } = exerciseMuscles(byId.get(String(exerciseId)));
-      const mainly = primary.filter(isCounted);
-      const helping = secondary.filter(isCounted);
+      const catalogRow = byId.get(String(exerciseId));
+      const { primary, secondary } = exerciseMuscles(catalogRow);
+      const counts = catalogRow?.countsTowardMuscles !== false;
+      const mainly = counts ? primary.filter(isCounted) : [];
+      const helping = counts ? secondary.filter(isCounted) : [];
       if (mainly.length === 0 && helping.length === 0) {
         if (primary.length > 0 || secondary.length > 0) {
           conditioning += sets;

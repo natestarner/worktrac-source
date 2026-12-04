@@ -276,6 +276,8 @@ since at 4wk and 12wk the charts for that range are complete and the lead would 
 - **Range from `trendsRange`**, shared with `trendsOverview`. Don't recompute the Monday maths.
 - **Half sets are integers (`halves`)** until display. Don't sum 0.5s as floats.
 - **`counted = 0` labels (Full body, Cardio) never land on a muscle**; they are `conditioning`.
+  So is every set of an exercise with `countsTowardMuscles === false` (stretches, cardio; V127),
+  whatever muscles it lists. Only `false` excludes: absent is a catalog cached before the field.
   An exercise with no muscles is `unlisted` and NAMED. A missing catalog is `null`, never zeros.
 - **Shading is relative to the top row** in `SHADE_STEPS`, and every shade is also a row with a
   number. The rule's wording lives once, in `MUSCLE_MAP_HELP`; the handbook renders those lines.

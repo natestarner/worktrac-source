@@ -45,10 +45,10 @@ export function prBadgeGlyph(type) {
 // cases, or name none. These are the words the records table already uses.
 //
 // One derivation, two consumers -- the celebration overlay's row label and History's accessible
-// name. They must agree: the same record cannot be "Longest hold" in the overlay and "est. 1rm"
+// name. They must agree: the same record cannot be "Longest time" in the overlay and "est. 1rm"
 // on the History row it produced.
 export function est1rmLabelForSet(set) {
-  if (set?.durationSeconds != null) return 'Longest hold';
+  if (set?.durationSeconds != null) return 'Longest time';
   if (Number(set?.weight) === 0) return 'Most reps';
   return 'Est. 1RM';
 }

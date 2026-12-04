@@ -73,7 +73,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
 
   // Same call as bodyweightOnly below, one measure over: a hold carries 0 reps, so every
   // weight- and rep-based record is 0 and a column of zeros is worse than no column. The two
-  // records that mean anything are the longest hold and the heaviest load held -- kept separate
+  // records that mean anything are the longest time and the heaviest load held -- kept separate
   // rather than fused into one load-adjusted score, exactly as heaviest weight sits beside
   // est. 1RM. Mirrors ExerciseRecordsDto.durationTracked.
   if (records.durationTracked) {
@@ -81,7 +81,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
       <div style={{ marginTop: 8 }}>
         <RecordsSectionLabel>Records &middot; holds</RecordsSectionLabel>
         <Row
-          label="Longest hold"
+          label="Longest time"
           value={
             records.longestHold.weightLb > 0
               ? `${formatRestTime(records.longestHold.durationSeconds)} @ ${w(records.longestHold.weightLb)} ${defaultUnit}`
@@ -90,7 +90,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
           date={records.longestHold.date}
         />
         {/* Only worth a row once something was actually loaded -- otherwise it just restates the
-            longest hold at 0 lb. */}
+            longest time at 0 lb. */}
         {records.heaviestLoadHeld?.weightLb > 0 && (
           <Row
             label="Heaviest load held"
