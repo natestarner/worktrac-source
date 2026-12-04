@@ -12,16 +12,26 @@ import java.math.BigDecimal;
  *
  * <p><b>A prescription, not a limit.</b> Nothing validates a logged set against these numbers, and
  * nothing should: a client who lifts more than prescribed has had a good day, not made a mistake.
+ *
+ * <p>The timed step settings (V128, {@link StepPlan}) are new response fields, null for every step
+ * that has none; an older client ignores them, and a current one must send them back on save.
  */
 public record RoutineExerciseDto(Long exerciseId, String exerciseName,
-                                 BigDecimal targetWeight, Integer targetReps, String targetUnit) {
+                                 BigDecimal targetWeight, Integer targetReps, String targetUnit,
+                                 String stepMode, Integer targetDurationSeconds, Integer restAfterSeconds,
+                                 String targetNote) {
 
     public static RoutineExerciseDto from(RoutineExercise routineExercise) {
+        StepPlan plan = routineExercise.getStepPlan();
         return new RoutineExerciseDto(
                 routineExercise.getExercise().getId(),
                 routineExercise.getExercise().getName(),
                 routineExercise.getTargetWeight(),
                 routineExercise.getTargetReps(),
-                routineExercise.getTargetUnit());
+                routineExercise.getTargetUnit(),
+                plan.stepMode(),
+                plan.targetDurationSeconds(),
+                plan.restAfterSeconds(),
+                plan.targetNote());
     }
 }

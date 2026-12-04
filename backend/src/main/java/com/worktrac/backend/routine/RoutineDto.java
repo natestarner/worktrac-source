@@ -15,9 +15,12 @@ import java.util.List;
  * since been removed ({@code ON DELETE SET NULL} — a client keeps the program they are following),
  * or the assigner has no person in this account to take a name from. Never print "null", and never
  * infer "self-made" from a null name alone — check {@code assignedAt}.
+ *
+ * <p>{@code routineType} (V127) is 'standard' or 'timed'. A client must treat a missing value (a
+ * list cached before the field) as "unknown" rather than "standard", and leave it out of a save.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
-                         String assignedByName, Instant assignedAt) {
+                         String assignedByName, Instant assignedAt, String routineType) {
 
     /**
      * ⚠️ Leaves {@code assignedByName} null. Resolving a user id to a name is a query, and this is
@@ -35,6 +38,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.getName(),
                 routine.getExercises().stream().map(RoutineExerciseDto::from).toList(),
                 assignedByName,
-                routine.getAssignedAt());
+                routine.getAssignedAt(),
+                routine.getRoutineType());
     }
 }

@@ -627,4 +627,161 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         }
     }
 
+
+    /**
+     * Timed routines (V127/V128): the type and each step's settings, and above all the guard that
+     * keeps them when an App Store build from before them saves the routine.
+     */
+    @Nested
+    @DisplayName("timed routines")
+    class TimedRoutines {
+
+        private Map<String, Object> step(long exerciseId, String mode, Integer seconds, Integer rest, String note) {
+            Map<String, Object> step = new java.util.HashMap<>();
+            step.put("exerciseId", exerciseId);
+            step.put("stepMode", mode);
+            step.put("targetDurationSeconds", seconds);
+            step.put("restAfterSeconds", rest);
+            step.put("targetNote", note);
+            return step;
+        }
+
+        private JsonNode send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+                              Object body) throws Exception {
+            return objectMapper.readTree(mockMvc.perform(request
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(body)))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString());
+        }
+
+        /** Bike 5:00 (rest 1:00, "level 8"), then the second exercise until done. */
+        private JsonNode createTimed() throws Exception {
+            return send(post("/api/people/" + personId + "/routines"), Map.of(
+                    "name", "Conditioning",
+                    "routineType", "timed",
+                    "exercises", List.of(
+                            step(exerciseIds.get(0), "timed", 300, 60, "level 8"),
+                            step(exerciseIds.get(1), "open", null, 30, null))));
+        }
+
+        @Test
+        void aTimedRoutineRoundTripsItsStepSettings() throws Exception {
+            JsonNode created = createTimed();
+
+            assertEquals("timed", created.get("routineType").asText());
+            JsonNode first = created.get("exercises").get(0);
+            assertEquals("timed", first.get("stepMode").asText());
+            assertEquals(300, first.get("targetDurationSeconds").asInt());
+            assertEquals(60, first.get("restAfterSeconds").asInt());
+            assertEquals("level 8", first.get("targetNote").asText());
+            assertEquals("open", created.get("exercises").get(1).get("stepMode").asText());
+            assertTrue(created.get("exercises").get(1).get("targetDurationSeconds").isNull());
+        }
+
+        @Test
+        void aRoutineFromAnOlderBuildIsStandardWithNoStepSettings() throws Exception {
+            long routineId = createRoutineFor(personId, "Push Day");
+            JsonNode routine = routinesForMe().get(0);
+            assertEquals(routineId, routine.get("id").asLong());
+            assertEquals("standard", routine.get("routineType").asText());
+            assertTrue(routine.get("exercises").get(0).get("stepMode").isNull());
+        }
+
+        // ⚠️ THE ONE THAT WOULD HAVE BEEN SILENT DATA LOSS, again (see aTargetSurvivesRenamingTheRoutine).
+        // An App Store build from before timed routines sends no routineType and no step settings.
+        // Renaming and reordering a timed routine on it must keep the type and every step's settings.
+        @Test
+        void anOlderBuildsSaveKeepsTheTypeAndEveryStepSetting() throws Exception {
+            long routineId = createTimed().get("id").asLong();
+
+            JsonNode updated = send(put("/api/people/" + personId + "/routines/" + routineId), Map.of(
+                    "name", "Conditioning (renamed on an old iPad)",
+                    "exercises", asRequest(List.of(exerciseIds.get(1), exerciseIds.get(0)))));
+
+            assertEquals("timed", updated.get("routineType").asText());
+            JsonNode first = updated.get("exercises").get(0);
+            assertEquals(exerciseIds.get(1), first.get("exerciseId").asLong());
+            assertEquals("open", first.get("stepMode").asText());
+            assertEquals(30, first.get("restAfterSeconds").asInt());
+            JsonNode second = updated.get("exercises").get(1);
+            assertEquals(300, second.get("targetDurationSeconds").asInt());
+            assertEquals("level 8", second.get("targetNote").asText());
+        }
+
+        // A current client sends routineType, and is then the whole truth: leaving a setting out
+        // clears it, exactly like a target.
+        @Test
+        void aCurrentClientsSaveIsTheWholeTruth() throws Exception {
+            long routineId = createTimed().get("id").asLong();
+
+            JsonNode updated = send(put("/api/people/" + personId + "/routines/" + routineId), Map.of(
+                    "name", "Conditioning",
+                    "routineType", "timed",
+                    "exercises", List.of(
+                            step(exerciseIds.get(0), "timed", 240, null, null),
+                            Map.of("exerciseId", exerciseIds.get(1)))));
+
+            assertEquals(240, updated.get("exercises").get(0).get("targetDurationSeconds").asInt());
+            assertTrue(updated.get("exercises").get(0).get("restAfterSeconds").isNull());
+            assertTrue(updated.get("exercises").get(1).get("stepMode").isNull());
+        }
+
+        // Switching to standard keeps the settings (hidden in the editor), so switching back loses nothing.
+        @Test
+        void switchingToStandardKeepsTheStepSettings() throws Exception {
+            JsonNode created = createTimed();
+            long routineId = created.get("id").asLong();
+
+            JsonNode updated = send(put("/api/people/" + personId + "/routines/" + routineId), Map.of(
+                    "name", "Conditioning",
+                    "routineType", "standard",
+                    "exercises", List.of(
+                            step(exerciseIds.get(0), "timed", 300, 60, "level 8"),
+                            step(exerciseIds.get(1), "open", null, 30, null))));
+
+            assertEquals("standard", updated.get("routineType").asText());
+            assertEquals(300, updated.get("exercises").get(0).get("targetDurationSeconds").asInt());
+        }
+
+        @Test
+        void copyingCarriesTheTypeAndStepSettings() throws Exception {
+            long routineId = createTimed().get("id").asLong();
+            long kidId = objectMapper.readTree(mockMvc.perform(post("/api/people")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("name", "Max"))))
+                    .andReturn().getResponse().getContentAsString())
+                    .get("id").asLong();
+
+            JsonNode copy = send(post("/api/people/" + personId + "/routines/" + routineId + "/copy"),
+                    Map.of("targetPersonIds", List.of(kidId))).get(0);
+
+            assertEquals("timed", copy.get("routineType").asText());
+            assertEquals(300, copy.get("exercises").get(0).get("targetDurationSeconds").asInt());
+            assertEquals("open", copy.get("exercises").get(1).get("stepMode").asText());
+        }
+
+        @Test
+        void refusesAnUnknownStepModeOrAZeroSecondStep() throws Exception {
+            for (Map<String, Object> bad : List.of(
+                    step(exerciseIds.get(0), "sprint", 30, null, null),
+                    step(exerciseIds.get(0), "timed", 0, null, null),
+                    step(exerciseIds.get(0), "timed", 30, -5, null))) {
+                mockMvc.perform(post("/api/people/" + personId + "/routines")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of(
+                                        "name", "Broken", "routineType", "timed", "exercises", List.of(bad)))))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+
+        private JsonNode routinesForMe() throws Exception {
+            return objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/routines")
+                            .header("Authorization", "Bearer " + token))
+                    .andReturn().getResponse().getContentAsString());
+        }
+    }
 }

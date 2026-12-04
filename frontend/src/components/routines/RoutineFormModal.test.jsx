@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RoutineFormModal from './RoutineFormModal';
 import { createRoutine, updateRoutine } from '../../api/routines';
 
+// Every saved step carries the timed settings (V128), null when the routine has none.
+const NO_STEP_SETTINGS = { stepMode: null, targetDurationSeconds: null, restAfterSeconds: null, targetNote: null };
+
 vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn() }));
 
 // Saving is a Tier-3 write and now goes through useGatedMutation, which composes useRequireOnline
@@ -287,7 +290,7 @@ describe('RoutineFormModal validation', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Bench Press' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
 
-    await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, { name: 'Push Day', exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null }] }));
+    await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, { name: 'Push Day', routineType: 'standard', exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }] }));
     expect(onSaved).toHaveBeenCalled();
   });
 
@@ -302,7 +305,7 @@ describe('RoutineFormModal validation', () => {
 
     // The backend stores one routine_exercises row per position (sort_order 0/1/2) -- there is
     // no unique index on (routine_id, exercise_id), so the duplicate survives the round trip.
-    await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, { name: 'Cycle', exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null }, { exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null }, { exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null }] }));
+    await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, { name: 'Cycle', routineType: 'standard', exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }, { exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }, { exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }] }));
   });
 
   it('seeds the form from an existing routine that already repeats an exercise', async () => {
@@ -312,7 +315,7 @@ describe('RoutineFormModal validation', () => {
     expect(screen.getAllByText('Bench Press')).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
-    await waitFor(() => expect(updateRoutine).toHaveBeenCalledWith(1, 7, { name: 'Cycle', exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null }, { exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null }, { exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null }] }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalledWith(1, 7, { name: 'Cycle', exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }, { exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }, { exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }] }));
   });
 });
 
@@ -341,7 +344,8 @@ describe('RoutineFormModal targets', () => {
 
     await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, {
       name: 'Squat Day',
-      exercises: [{ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'lb' }],
+      routineType: 'standard',
+      exercises: [{ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'lb', ...NO_STEP_SETTINGS }],
     }));
   });
 
@@ -355,7 +359,8 @@ describe('RoutineFormModal targets', () => {
 
     await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, {
       name: 'Plain',
-      exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null }],
+      routineType: 'standard',
+      exercises: [{ exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_STEP_SETTINGS }],
     }));
   });
 
@@ -369,7 +374,8 @@ describe('RoutineFormModal targets', () => {
 
     await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(1, {
       name: 'AMRAP',
-      exercises: [{ exerciseId: 1, targetWeight: null, targetReps: 8, targetUnit: null }],
+      routineType: 'standard',
+      exercises: [{ exerciseId: 1, targetWeight: null, targetReps: 8, targetUnit: null, ...NO_STEP_SETTINGS }],
     }));
   });
 
@@ -381,7 +387,7 @@ describe('RoutineFormModal targets', () => {
       routine: {
         id: 7,
         name: 'Imported',
-        exercises: [{ exerciseId: 1, targetWeight: 100, targetReps: 5, targetUnit: 'kg' }],
+        exercises: [{ exerciseId: 1, targetWeight: 100, targetReps: 5, targetUnit: 'kg', ...NO_STEP_SETTINGS }],
       },
     });
 
@@ -390,7 +396,7 @@ describe('RoutineFormModal targets', () => {
 
     await waitFor(() => expect(updateRoutine).toHaveBeenCalledWith(1, 7, {
       name: 'Imported',
-      exercises: [{ exerciseId: 1, targetWeight: 100, targetReps: 5, targetUnit: 'kg' }],
+      exercises: [{ exerciseId: 1, targetWeight: 100, targetReps: 5, targetUnit: 'kg', ...NO_STEP_SETTINGS }],
     }));
   });
 });
@@ -418,7 +424,7 @@ describe('RoutineFormModal with target fields hidden (the default)', () => {
       routine: {
         id: 7,
         name: 'Prescribed',
-        exercises: [{ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'lb' }],
+        exercises: [{ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'lb', ...NO_STEP_SETTINGS }],
       },
     });
 
@@ -427,7 +433,37 @@ describe('RoutineFormModal with target fields hidden (the default)', () => {
 
     await waitFor(() => expect(updateRoutine).toHaveBeenCalledWith(1, 7, {
       name: 'Renamed',
-      exercises: [{ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'lb' }],
+      exercises: [{ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'lb', ...NO_STEP_SETTINGS }],
     }));
+  });
+});
+
+// Timed routines (V127/V128). This editor does not show step settings yet, so the whole job here is
+// not to lose them: an edit sends every step's settings back, and a routine read before routine
+// types existed is saved WITHOUT a type, so the server keeps whatever it really has.
+describe('RoutineFormModal and timed step settings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateRoutine.mockResolvedValue({});
+  });
+
+  it('sends a timed routine back with its type and every step setting', async () => {
+    const bike = { exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, stepMode: 'timed', targetDurationSeconds: 300, restAfterSeconds: 60, targetNote: 'level 8' };
+    const rows = { exerciseId: 3, targetWeight: null, targetReps: 15, targetUnit: null, stepMode: 'open', targetDurationSeconds: null, restAfterSeconds: 30, targetNote: null };
+    renderModal({ routine: { id: 7, name: 'Conditioning', routineType: 'timed', exercises: [bike, rows] } });
+
+    fireEvent.change(screen.getByDisplayValue('Conditioning'), { target: { value: 'Cardio' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
+
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalledWith(1, 7, { name: 'Cardio', routineType: 'timed', exercises: [bike, rows] }));
+  });
+
+  it('saves a routine read before routine types existed without a type', async () => {
+    renderModal({ routine: { id: 7, name: 'Old cache', exercises: [{ exerciseId: 1 }] } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
+
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    expect(updateRoutine.mock.calls[0][2].routineType).toBeUndefined();
   });
 });

@@ -9,13 +9,19 @@ export function listRoutines(personId) {
 // "no target", never "leave what was there". Anything that edits a routine must round-trip what it
 // read, not just the ids.
 //
-// Each entry: { exerciseId, targetWeight?, targetReps?, targetUnit? }.
-export function createRoutine(personId, { name, exercises }) {
-  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises });
+// Each entry: { exerciseId, targetWeight?, targetReps?, targetUnit?, stepMode?,
+// targetDurationSeconds?, restAfterSeconds?, targetNote? }.
+//
+// `routineType` ('standard' | 'timed') marks the request as the whole truth about the step settings
+// too. Leave it undefined (it is then not sent) when editing a routine read before the field existed:
+// the server then keeps the routine's type and every step's settings, exactly as it does for an App
+// Store build that predates timed routines (utils/timedRoutine.js#savedRoutineType).
+export function createRoutine(personId, { name, exercises, routineType }) {
+  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises, routineType });
 }
 
-export function updateRoutine(personId, routineId, { name, exercises }) {
-  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises });
+export function updateRoutine(personId, routineId, { name, exercises, routineType }) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises, routineType });
 }
 
 export function removeRoutine(personId, routineId) {

@@ -54,6 +54,23 @@ public class RoutineExercise {
     @Column(name = "target_unit", length = 2)
     private String targetUnit;
 
+    // ── Timed step settings (V128) ─────────────────────────────────────────────────────────────
+    //
+    // Null for every step that existed before timed routines. Read and written only as a StepPlan,
+    // so the fields travel together through update, the older-build carry-over and copy; see
+    // StepPlan for why that matters when cardio targets are added.
+    @Column(name = "step_mode", length = 10)
+    private String stepMode;
+
+    @Column(name = "target_duration_seconds")
+    private Integer targetDurationSeconds;
+
+    @Column(name = "rest_after_seconds")
+    private Integer restAfterSeconds;
+
+    @Column(name = "target_note", length = 200)
+    private String targetNote;
+
     protected RoutineExercise() {
     }
 
@@ -109,5 +126,18 @@ public class RoutineExercise {
         this.targetWeight = weight;
         this.targetReps = reps;
         this.targetUnit = weight == null ? null : unit;
+    }
+
+    public StepPlan getStepPlan() {
+        return new StepPlan(stepMode, targetDurationSeconds, restAfterSeconds, targetNote);
+    }
+
+    /** Sets or clears every timed step setting at once; null clears them all. */
+    public void setStepPlan(StepPlan plan) {
+        StepPlan p = plan == null ? StepPlan.NONE : plan;
+        this.stepMode = p.stepMode();
+        this.targetDurationSeconds = p.targetDurationSeconds();
+        this.restAfterSeconds = p.restAfterSeconds();
+        this.targetNote = p.targetNote();
     }
 }

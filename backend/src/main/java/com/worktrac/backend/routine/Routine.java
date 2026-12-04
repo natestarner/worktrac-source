@@ -25,6 +25,20 @@ import java.util.List;
 @Table(name = "routines")
 public class Routine {
 
+    /** Every routine that existed before timed routines, and the default. */
+    public static final String TYPE_STANDARD = "standard";
+    /** Run step by step by the full-screen player (V127). */
+    public static final String TYPE_TIMED = "timed";
+
+    /**
+     * Null for a request from a client that predates routine types: the caller keeps what the
+     * routine already has. Anything else this server does not know reads as standard -- the safe
+     * reading, since a standard routine is exactly what every routine was before.
+     */
+    public static String normalizeType(String type) {
+        return TYPE_TIMED.equals(type) ? TYPE_TIMED : TYPE_STANDARD;
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -65,6 +79,15 @@ public class Routine {
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "assigned_at")
     private Instant assignedAt;
+
+    // ── Routine type (V127) ────────────────────────────────────────────────────────────────────
+    //
+    // 'standard' or 'timed'. Only the editor's step settings, the player and the AI connector read
+    // it; History, records and the Log screen never do, because a timed routine logs ordinary sets.
+    // ⚠️ Never reset by a request that does not mention it (an older app build): see
+    // RoutineService.update.
+    @Column(name = "routine_type", nullable = false, length = 20)
+    private String routineType = TYPE_STANDARD;
 
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
@@ -115,6 +138,18 @@ public class Routine {
 
     public List<RoutineExercise> getExercises() {
         return exercises;
+    }
+
+    public String getRoutineType() {
+        return routineType;
+    }
+
+    public void setRoutineType(String routineType) {
+        this.routineType = normalizeType(routineType);
+    }
+
+    public boolean isTimed() {
+        return TYPE_TIMED.equals(routineType);
     }
 
     public Long getAssignedByUserId() {

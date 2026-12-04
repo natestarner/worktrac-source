@@ -356,3 +356,24 @@ local-rows-then-save shape `RoutineFormModal` uses for the exercises inside a ro
   fights every scroll gesture), `POINTER_SENSOR_OPTIONS` hoisted to module scope (`useSensor`
   memoizes on object identity), and hand-rolled arrow keys rather than dnd-kit's `KeyboardSensor`
   (which derives the next slot from measured rects jsdom never lays out).
+
+## Timed routines (`routines.routine_type`, `routine_exercises` step settings, V127/V128)
+
+Full narrative: `docs/architecture/timed-routines.md`.
+
+- **`routine_type` is `'standard'` (every routine before Dec 2026) or `'timed'`.** A timed routine's
+  steps are ONE set each (to do an exercise twice it is in the routine twice) and carry a
+  `StepPlan`: `step_mode` (`'timed'` | `'open'` = until done | null = not configured),
+  `target_duration_seconds`, `rest_after_seconds` (rest AFTER the step; no rest between sets) and
+  `target_note`. All nullable; a standard routine keeps them hidden, so switching back loses nothing.
+- **⚠️ The older-build guard.** `update` rebuilds a routine from the request, and App Store builds
+  from before V128 send no step settings. A request **without `routineType`** is therefore read as
+  one of those: the type is kept and each step keeps its settings by exercise
+  (`LegacyStepCarryOver`, pinned by `LegacyStepCarryOverTest` and `RoutineControllerTest`'s timed
+  tests). A request **with** it is the whole truth, like targets. The client sends no type for a
+  routine it read before the field existed (`utils/timedRoutine.js#savedRoutineType`), so a stale
+  cache cannot flatten one either. Never make `routineType` required.
+- **Step settings travel as one `StepPlan`**, through update, the carry-over, copy and the DTO. Cardio
+  targets (distance, calories, ...) are added to `StepPlan` and `STEP_SETTING_FIELDS`
+  (`utils/timedRoutine.js`), never as loose fields, or an older build's save starts wiping them.
+- **Copy carries the type and every step's settings**, like targets.

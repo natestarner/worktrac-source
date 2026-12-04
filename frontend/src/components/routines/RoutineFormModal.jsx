@@ -16,6 +16,7 @@ import { searchExercises } from '../../utils/exerciseSearch';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import BackLink from '../shared/BackLink';
 import { ExercisePreviewContent } from '../exercise/ExercisePreview';
+import { savedRoutineType, stepSettingsOf } from '../../utils/timedRoutine';
 
 // Same favorites/logged-first-then-search model as the Log picker: the "Add exercise to
 // routine" pool defaults to the person's own list (personExercises); typing a search reveals
@@ -80,6 +81,8 @@ export default function RoutineFormModal({ personId, routine, personExercises, c
           targetWeight: e.targetWeight ?? null,
           targetReps: e.targetReps ?? null,
           targetUnit: e.targetUnit ?? null,
+          // The timed step settings (V128) ride along the same way. See stepSettingsOf.
+          ...stepSettingsOf(e),
         }))
       : [],
   );
@@ -226,11 +229,17 @@ export default function RoutineFormModal({ personId, routine, personExercises, c
         // it was WRITTEN in; a newly typed one takes the account's current default. Never
         // recomputed, so changing the account default does not reinterpret an existing target.
         targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? targetUnit),
+        ...stepSettingsOf(row),
       }));
+      // ⚠️ routineType is what tells the server this save is the whole truth about the step
+      // settings. A routine read from a list cached before the field existed has no type, and then
+      // NOTHING is sent: the server keeps the routine's type and every step's settings rather than
+      // flattening a timed routine because this device's copy of it was old (savedRoutineType).
+      const routineType = savedRoutineType(routine);
       if (isEditing) {
-        await updateRoutine(personId, routine.id, { name: trimmed, exercises });
+        await updateRoutine(personId, routine.id, { name: trimmed, exercises, routineType });
       } else {
-        await createRoutine(personId, { name: trimmed, exercises });
+        await createRoutine(personId, { name: trimmed, exercises, routineType });
       }
       onSaved();
     },

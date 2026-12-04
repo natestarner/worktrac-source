@@ -78,7 +78,10 @@ public class RoutineService {
                 routineRepository.countByPerson_Id(person.getId()));
         Routine routine = new Routine(person, request.name().trim());
         routine.setSortOrder(firstSortOrder(person));
-        applyExercises(access.accountId(), person, routine, request.exercises());
+        // An older build's create has no type: a new routine from it is standard, as all were.
+        routine.setRoutineType(request.routineType());
+        applyExercises(access.accountId(), person, routine, request.exercises(),
+                request.carriesStepPlans() ? stepPlansOf(request) : null);
         return RoutineDto.from(routineRepository.save(routine));
     }
 
@@ -88,8 +91,25 @@ public class RoutineService {
         Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
         routine.setName(request.name().trim());
+
+        // ⚠️ THE OLDER-BUILD GUARD. A request with no routineType comes from an app build that
+        // predates timed routines (or from a client editing a routine it read before the field
+        // existed). It cannot express step settings, so treating it as the whole truth would wipe
+        // every time, rest and note in a timed routine the moment someone renamed it on an
+        // un-updated iPad. Instead the type stays as it is and each step keeps its settings by
+        // exercise (LegacyStepCarryOver). Read BEFORE clear(): orphanRemoval deletes the rows.
+        List<StepPlan> plans;
+        if (request.carriesStepPlans()) {
+            routine.setRoutineType(request.routineType());
+            plans = stepPlansOf(request);
+        } else {
+            List<LegacyStepCarryOver.ExistingStep> existing = routine.getExercises().stream()
+                    .map(re -> new LegacyStepCarryOver.ExistingStep(re.getExercise().getId(), re.getStepPlan()))
+                    .toList();
+            plans = LegacyStepCarryOver.plansFor(existing, request.exerciseIds());
+        }
         routine.getExercises().clear();
-        applyExercises(access.accountId(), person, routine, request.exercises());
+        applyExercises(access.accountId(), person, routine, request.exercises(), plans);
         return RoutineDto.from(routine);
     }
 
@@ -116,6 +136,7 @@ public class RoutineService {
         for (Long targetPersonId : request.targetPersonIds()) {
             Person target = personService.requireWritablePerson(targetPersonId, access);
             Routine copy = new Routine(target, source.getName());
+            copy.setRoutineType(source.getRoutineType());
             // The target's head, not the source's position -- a copy (or a trainer's assigned
             // program) is new to the list it arrives in, so it goes on top like any new routine.
             // Re-read per target because each one has its own numbering, and because copying to
@@ -184,8 +205,17 @@ public class RoutineService {
                 .orElse(0);
     }
 
+    /** The step settings a current client sent, one per requested exercise, in order. */
+    private static List<StepPlan> stepPlansOf(RoutineRequest request) {
+        return request.exercises().stream().map(StepPlan::of).toList();
+    }
+
+    /**
+     * @param plans one per requested exercise, applied by position like the targets; null on a
+     *              create from an older build, which leaves every step unset
+     */
     private void applyExercises(Long accountId, Person person, Routine routine,
-                                List<RoutineExerciseRequest> requested) {
+                                List<RoutineExerciseRequest> requested, List<StepPlan> plans) {
         List<Exercise> exercises = resolveVisibleExercises(accountId,
                 requested.stream().map(RoutineExerciseRequest::exerciseId).toList());
         attachExercises(routine, exercises);
@@ -201,6 +231,9 @@ public class RoutineService {
                     target.hasWeightTarget() ? target.targetWeight() : null,
                     target.targetReps(),
                     target.targetUnit());
+            if (plans != null && i < plans.size()) {
+                attached.get(i).setStepPlan(plans.get(i));
+            }
         }
 
         favorite(person, exercises);
@@ -264,6 +297,9 @@ public class RoutineService {
         for (int i = 0; i < to.size() && i < from.size(); i++) {
             RoutineExercise original = from.get(i);
             to.get(i).setTarget(original.getTargetWeight(), original.getTargetReps(), original.getTargetUnit());
+            // The timed settings travel with the targets: a timed routine copied onto a client or a
+            // child must arrive with its times, or it arrives as a list of names to retype.
+            to.get(i).setStepPlan(original.getStepPlan());
         }
     }
 }

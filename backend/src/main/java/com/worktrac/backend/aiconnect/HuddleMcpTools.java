@@ -194,7 +194,8 @@ public class HuddleMcpTools {
                         this::searchExercises),
                 tool("list_routines", "Routines",
                         "A person's saved routines: exercises with target weight and reps, and who assigned the "
-                                + "routine.",
+                                + "routine. A timed routine (type 'timed') also gives each step's mode ('timed' "
+                                + "counts down, 'open' waits for the person), target seconds, rest after it and a note.",
                         schema(Map.of("person", Map.of("type", "integer", "description", "Person id from get_household.")),
                                 List.of("person")),
                         this::listRoutines),
@@ -639,6 +640,8 @@ public class HuddleMcpTools {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("name", cap(r.name(), 100));
                     row.put("assigned_by", r.assignedByName());
+                    row.put("type", r.routineType());
+                    boolean timed = "timed".equals(r.routineType());
                     row.put("exercises", r.exercises().stream().map(e -> {
                         Map<String, Object> ex = new LinkedHashMap<>();
                         ex.put("exercise", cap(e.exerciseName(), 100));
@@ -646,6 +649,14 @@ public class HuddleMcpTools {
                         ex.put("target_weight", e.targetWeight());
                         ex.put("target_reps", e.targetReps());
                         ex.put("unit", e.targetUnit());
+                        // Only on a timed routine: a standard one keeps step settings hidden (they
+                        // survive switching the type back), and the app does not show them there.
+                        if (timed) {
+                            ex.put("step", e.stepMode() == null ? "not set" : e.stepMode());
+                            ex.put("target_seconds", e.targetDurationSeconds());
+                            ex.put("rest_after_seconds", e.restAfterSeconds());
+                            ex.put("note", cap(e.targetNote(), 200));
+                        }
                         return ex;
                     }).toList());
                     return row;
