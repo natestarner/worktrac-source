@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -83,6 +84,15 @@ class CheckInTest extends AbstractIntegrationTest {
                         .param("email", trainerEmail)
                         .param("plan", "PRO"))
                 .andExpect(status().isNoContent());
+
+        // A new Pro practice starts Private (Subscription.setPlan). This class is about the
+        // check-in rules on a practice whose clients CAN see each other -- the case where a private
+        // observation could leak -- so it chooses Shared through the trainer's real toggle.
+        mockMvc.perform(put("/api/account/member-visibility")
+                        .header("Authorization", bearer(trainerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("membersSeeEveryone", true))))
+                .andExpect(status().isOk());
 
         danaPersonId = json(mockMvc.perform(post("/api/people")
                 .header("Authorization", bearer(trainerToken))

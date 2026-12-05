@@ -4,6 +4,7 @@ import HuddleMark from '../shared/HuddleMark';
 import { isKnownPlan } from '../../utils/planFeatures';
 import { planCopy } from './planCopy';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 
 // The household's plan, in the header, immediately left of the account menu.
 //
@@ -41,8 +42,11 @@ export default function PlanBadge() {
   const { account } = useAuth();
   const plan = account?.plan;
   const channel = useBillingChannel();
+  const { isOwner } = useAccountAccess();
 
-  if (!isKnownPlan(plan)) {
+  // Both pills lead to Plan & billing, which is the owner's alone (RoleGate). A client or assistant
+  // gets no badge rather than a link to a screen that is not theirs.
+  if (!isOwner || !isKnownPlan(plan)) {
     return null;
   }
 

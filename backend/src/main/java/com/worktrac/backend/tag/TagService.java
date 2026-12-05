@@ -42,7 +42,13 @@ public class TagService {
 
     @Transactional(readOnly = true)
     public List<TagDto> list(AccountAccess access) {
-        return tagRepository.findByAccount_IdOrderByNameAsc(access.accountId()).stream()
+        // ⚠️ A tag name is free text a client typed ("knee rehab"), so a private client must not
+        // see a sibling's -- the same predicate as ExerciseService.seesWholeCatalogue. Filters the
+        // READ only; getOrCreate never refuses (coaching.md).
+        List<Tag> tags = access.membersSeeEveryone() || access.has(Permission.VIEW_OTHER_PEOPLE)
+                ? tagRepository.findByAccount_IdOrderByNameAsc(access.accountId())
+                : tagRepository.findVisibleToMember(access.accountId(), access.userId(), access.selfPersonId());
+        return tags.stream()
                 .map(tag -> TagDto.from(tag, canDelete(access, tag)))
                 .toList();
     }

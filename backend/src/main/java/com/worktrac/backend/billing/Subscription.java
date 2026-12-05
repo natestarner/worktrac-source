@@ -207,7 +207,25 @@ public class Subscription {
         return plan;
     }
 
+    /**
+     * Records the tier, and on the way INTO a tier with private members, makes them private.
+     *
+     * <p>⚠️ <b>Pro defaults to Private, and this is the one place that makes it so.</b> The column
+     * defaults to 1 (the family answer), so without this a household that became Pro kept
+     * "clients see each other" until the trainer found the toggle -- the opposite of what billing
+     * promises. Every path that changes a tier (Stripe, the App Store, a comp, test support) comes
+     * through here, which is why the rule lives here rather than in each of them.
+     *
+     * <p>Only on the TRANSITION (a tier without the feature to one with it), so a trainer who chose
+     * Shared keeps it across renewals and band changes. A lapse records FREE, so coming back to Pro
+     * after one lands on Private again -- the safe direction. Nothing here ever turns sharing ON:
+     * that stays the owner's toggle ({@code AccountService.setMemberVisibility}).
+     */
     public void setPlan(BillingPlan plan) {
+        boolean hadPrivate = this.plan != null && this.plan.has(PlanFeature.PRIVATE_MEMBERS);
+        if (plan != null && plan.has(PlanFeature.PRIVATE_MEMBERS) && !hadPrivate && account != null) {
+            account.setMembersSeeEveryone(false);
+        }
         this.plan = plan;
     }
 

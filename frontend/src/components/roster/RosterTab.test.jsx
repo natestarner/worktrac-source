@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ selectPerson: vi.fn() }) }));
 
 const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' };
 

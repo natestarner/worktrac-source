@@ -75,6 +75,53 @@ test.describe('Pro — private clients', () => {
     await expect(page.getByRole('button', { name: 'Barbell Bench Press', exact: true })).toBeVisible();
   });
 
+  // Pro test pass, 2026-12-05. Three things a client saw that they shouldn't, all checked with NO
+  // setMemberVisibility call, because a new Pro practice must START private:
+  //   - a sibling's tag name in App Settings (tags are account-scoped, like exercises);
+  //   - Plan & billing in their menu (the trainer's renewal date and client count);
+  //   - the Clients list by its address.
+  test('a new Pro practice starts private: tags, billing and the Clients list stay the trainer\'s', async ({ page, request }) => {
+    const ownerEmail = await registerHousehold(page, request, 'Nate');
+    await addPerson(page, 'Sam');
+    await addPerson(page, 'Alex');
+    const sam = await addMemberLogin(page, request, ownerEmail, 'Sam', undefined, 'PRO');
+    const alex = await addMemberLogin(page, request, ownerEmail, 'Alex', undefined, 'PRO');
+
+    const { apiUrl } = await (await request.get('/config.json')).json();
+    const tagAs = async (email: string, password: string, name: string) => {
+      const login = await request.post(`${apiUrl}/api/auth/login`, { data: { email, password } });
+      const { token } = await login.json();
+      const created = await request.post(`${apiUrl}/api/tags`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name },
+      });
+      expect(created.status()).toBe(200);
+    };
+    const privateTag = `sam knee rehab ${Date.now()}`;
+    const alexTag = `alex own tag ${Date.now()}`;
+    await tagAs(sam.email, sam.password, privateTag);
+
+    await loginAs(page, alex.email, alex.password);
+    await page.goto('/app/settings');
+    // Positive control: Alex adds a tag of their own, which also refetches the list from the server
+    // (an API-seeded row can sit behind the warmed cache for its staleTime). Once Alex's tag shows,
+    // the list on screen is the server's answer, and Sam's tag must not be in it.
+    await page.getByRole('textbox', { name: 'New tag name' }).fill(alexTag);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('button', { name: `Delete tag ${alexTag}` })).toBeVisible();
+    await expect(page.getByText(privateTag)).toHaveCount(0);
+
+    await page.locator('.header-bar').getByRole('button').click();
+    await expect(page.getByRole('menuitem', { name: 'App Settings' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Plan & billing' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.goto('/app/roster');
+    await expect(page.getByText("This screen isn't part of your login", { exact: true })).toBeVisible();
+    await page.goto('/app/billing');
+    await expect(page.getByText("This screen isn't part of your login", { exact: true })).toBeVisible();
+  });
+
   test('a Plus household cannot make its members private', async ({ page, request }) => {
     const ownerEmail = await registerHousehold(page, request, 'Nate');
     await setBillingPlan(request, ownerEmail, 'PLUS');

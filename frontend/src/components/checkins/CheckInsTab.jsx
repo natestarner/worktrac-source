@@ -37,7 +37,7 @@ export default function CheckInsTab() {
   const queryClient = useQueryClient();
   const { account, people } = useAuth();
   const { activePersonId, checkInDraft, setCheckInDraft, clearCheckInDraft } = useAppState();
-  const { canWritePerson, isMember } = useAccountAccess();
+  const { canWritePerson, isMember, isOwner, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
 
   const vocab = accountVocab(account?.vocab);
@@ -58,7 +58,13 @@ export default function CheckInsTab() {
   const mayWrite = canWritePerson(activePersonId);
   // Only staff may keep something back. A person cannot hide an entry from themselves, and the
   // server forces that regardless of what is sent.
-  const mayKeepPrivate = !isMember;
+  // Nor on their OWN person: "Keep this to myself, <you> won't see it" offered a trainer privacy
+  // from themselves (Pro test pass, 2026-12-05). The owner's selfPersonId is null by design, so
+  // their own person is the primary one.
+  const onSelf =
+    (selfPersonId != null && String(selfPersonId) === String(activePersonId)) ||
+    (isOwner && person?.isPrimary === true);
+  const mayKeepPrivate = !isMember && !onSelf;
 
   const save = run(
     async () => {
@@ -148,7 +154,7 @@ export default function CheckInsTab() {
           )}
 
           <OfflineDisabledWrap message="Saving a check-in needs a connection.">
-            <Button variant="primary" fullWidth disabled={pending || nothingToSave} onClick={() => save()}>
+            <Button variant="primary" fullWidth style={{ marginTop: 'var(--space-4)' }} disabled={pending || nothingToSave} onClick={() => save()}>
               Save check-in
             </Button>
           </OfflineDisabledWrap>

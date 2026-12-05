@@ -104,6 +104,7 @@ export default function ProfileTab() {
       <PeopleSection
         plan={account?.plan}
         vocab={vocab}
+        membersSeeEveryone={account?.membersSeeEveryone}
         people={people}
         refreshPeople={refreshPeople}
         isOwner={isOwner}

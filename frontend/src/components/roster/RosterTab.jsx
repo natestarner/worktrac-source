@@ -9,6 +9,7 @@ import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useAppState } from '../../context/AppStateContext';
 
 /**
  * The roster — everyone on the account, quietest first.
@@ -24,6 +25,7 @@ import { useGoBack } from '../../hooks/useGoBack';
 export default function RosterTab() {
   const goBack = useGoBack();
   const { account, people } = useAuth();
+  const { selectPerson } = useAppState();
   const vocab = accountVocab(account?.vocab);
 
   const { data: roster, isLoading, isError } = useQuery({
@@ -71,7 +73,7 @@ export default function RosterTab() {
       )}
 
       {clients && clients.length === 0 && (
-        <EmptyState title={`No ${vocab.member}s yet`} body={`Add one from App Settings, or invite them to their own login.`} />
+        <EmptyState title={`No ${vocab.member}s yet`} body={`Add one with + Add person in the bar across the top, then invite them to their own login from Profile.`} />
       )}
 
       {clients && clients.length > 0 && (
@@ -82,6 +84,7 @@ export default function RosterTab() {
               entry={entry}
               vocab={vocab}
               last={index === clients.length - 1}
+              onOpen={() => selectPerson(entry.personId)}
             />
           ))}
         </Card>
@@ -90,10 +93,24 @@ export default function RosterTab() {
   );
 }
 
-function RosterRow({ entry, vocab, last }) {
+// A tap opens that client: it selects them, and AppShell's person switch takes the trainer to that
+// client's last screen, exactly as the person bar does. Rows were not tappable until the 2026-12-05
+// Pro test pass.
+function RosterRow({ entry, vocab, last, onOpen }) {
   return (
-    <div
+    <button
+      type="button"
+      className="pressable"
+      onClick={onOpen}
       style={{
+        width: '100%',
+        textAlign: 'left',
+        background: 'none',
+        border: 'none',
+        color: 'inherit',
+        font: 'inherit',
+        cursor: 'pointer',
+        minHeight: 44,
         display: 'flex',
         alignItems: 'baseline',
         justifyContent: 'space-between',
@@ -115,7 +132,7 @@ function RosterRow({ entry, vocab, last }) {
       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>
         {entry.sessionsInWindow} in 4 wks
       </div>
-    </div>
+    </button>
   );
 }
 

@@ -44,7 +44,9 @@ public class AccountService {
     /**
      * Whether members of this account see everyone in it, or only themselves.
      *
-     * <p>⚠️ THE ONLY CALLER OF {@code Account.setMembersSeeEveryone}, and the gate is here rather
+     * <p>⚠️ THE ONLY CALLER THAT CAN TURN SHARING ON. (The one other writer is
+     * {@code Subscription.setPlan}, which only ever turns it OFF, once, as a household becomes Pro.)
+     * The gate is here rather
      * than in the entity because it is a PLAN question, not a data-integrity one. A plan without
      * {@code PRIVATE_MEMBERS} keeps the family default — everyone sees everyone — which is what a
      * household expects and what the app has always done.
