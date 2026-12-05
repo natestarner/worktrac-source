@@ -32,6 +32,10 @@ forEachConnectivityMode<void>('building a routine works the same in every mode, 
     await page.getByRole('button', { name: 'New routine' }).click();
     await routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, ['Barbell Bench Press']);
+    // The builder is a full page with no tab bar, so the harness's return to the Log tab needs the
+    // Routines list under it first. Browser Back leaves without asking; the draft stays.
+    await page.goBack();
+    await expect(page.getByRole('region', { name: 'Unsaved routine' })).toBeVisible();
   },
 
   async navigate(page) {

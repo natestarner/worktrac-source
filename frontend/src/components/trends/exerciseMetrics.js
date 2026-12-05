@@ -129,8 +129,34 @@ export const EXERCISE_METRIC_OPTIONS = Object.entries(EXERCISE_METRICS).map(([va
   value,
 }));
 
+// A Time exercise's chart (lower test pass, Dec 4: Child's Pose was plotted under "est. 1RM" with a
+// bare number axis). Its five weight-and-reps metrics say nothing true about a hold, so it gets two
+// of its own, read off the trend point's seconds and drawn in m:ss (`seconds`). Kept OUT of
+// EXERCISE_METRICS on purpose: that table is also the PRs board's measures and the celebrated
+// records, and neither changes -- a hold's records still rank on seconds through the same specs.
+export const TIME_METRICS = {
+  longestTime: {
+    label: 'Longest time',
+    dataKey: 'bestHoldSeconds',
+    isWeight: false,
+    seconds: true,
+    title: 'longest time',
+    dotMeaning: 'Each dot is your longest single hold in that session.',
+  },
+  totalTime: {
+    label: 'Total time',
+    dataKey: 'totalHoldSeconds',
+    isWeight: false,
+    seconds: true,
+    title: 'total time',
+    dotMeaning: 'Each dot is all your time on this exercise in that session, added up.',
+  },
+};
+
+const TIME_METRIC_OPTIONS = Object.entries(TIME_METRICS).map(([value, m]) => ({ value, label: m.label }));
+
 export function metricSpec(metric) {
-  return EXERCISE_METRICS[metric] || EXERCISE_METRICS.est1rm;
+  return EXERCISE_METRICS[metric] || TIME_METRICS[metric] || EXERCISE_METRICS.est1rm;
 }
 
 // The `pr` block for a measure, via metricSpec's fallback so an unrecognised key can never throw.
@@ -166,7 +192,8 @@ export const SESSION_PR_TYPES = CELEBRATED_PR_TYPES.filter(
 // because it is total reps there (utils/sessionVolume.js).
 const WEIGHT_ONLY_METRICS = new Set(['heaviest', 'bestSetVolume']);
 
-export function visibleMetricOptions(bodyweightOnly) {
+export function visibleMetricOptions(bodyweightOnly, durationTracked = false) {
+  if (durationTracked) return TIME_METRIC_OPTIONS;
   return bodyweightOnly
     ? EXERCISE_METRIC_OPTIONS.filter((opt) => !WEIGHT_ONLY_METRICS.has(opt.value))
     : EXERCISE_METRIC_OPTIONS;

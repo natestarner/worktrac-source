@@ -38,6 +38,7 @@ export default function ExercisePicker({
   onStartRoutine,
   onOpenSearch,
   hasActiveRoutine,
+  unsavedRoutineId = null,
 }) {
   // Plain local state, not AppStateContext: LogTab mounts this component with
   // key={activePersonId}, so a person switch remounts it and these reset -- the same isolation
@@ -96,7 +97,16 @@ export default function ExercisePicker({
                   textAlign: 'left',
                 }}
               >
-                <span>{r.name}</span>
+                <span>
+                  {r.name}
+                  {/* Lower test pass, Dec 4: started from here, a routine with unsaved edits ran
+                      its saved version with no hint. */}
+                  {unsavedRoutineId != null && r.id === unsavedRoutineId && (
+                    <span style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-normal)', color: 'var(--color-muted)' }}>
+                      Unsaved edits
+                    </span>
+                  )}
+                </span>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-accent-text)' }}>Start &rarr;</span>
               </button>
             ))}

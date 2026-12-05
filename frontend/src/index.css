@@ -1026,9 +1026,12 @@ span.routine-step-grip {
   color: var(--color-muted);
 }
 
+/* The extra margin puts ~12px between the picture and the name (lower test pass, Dec 4: the name
+   touched the picture at the row's 4px gap). */
 .routine-step-name {
   flex: 1;
   min-width: 0;
+  margin-left: var(--space-2);
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
@@ -1055,9 +1058,16 @@ span.routine-step-grip {
   height: 20px;
 }
 
-/* Lines up under the name: row padding + grip + gap + picture + gap (4 + 40 + 4 + 40 + 4). */
+/* Lines up under the name: row padding + grip + gap + picture + gap + the name's margin
+   (4 + 40 + 4 + 40 + 4 + 8). */
 .routine-step-details {
-  padding: 0 var(--space-3) var(--space-3) calc(80px + var(--space-3));
+  padding: 0 var(--space-3) var(--space-3) calc(88px + var(--space-3));
+}
+
+/* A ghost button's text sits a padding in from its box; pull the box back so "About this exercise"
+   starts on the muscles line's left edge. */
+.routine-step-about {
+  margin-left: calc(-1 * var(--space-3));
 }
 
 .routine-step-muscles {
@@ -1074,11 +1084,61 @@ span.routine-step-grip {
   margin-bottom: var(--space-6);
 }
 
+/* Full width under a thumb on a phone; on a wider screen a full-width bar read as heavy next to the
+   rest of the page (lower test pass, Dec 4), so it is an ordinary button on the right. */
+@media (min-width: 600px) {
+  .routine-builder-save.btn-full {
+    display: flex;
+    width: auto;
+    min-width: 160px;
+    margin-left: auto;
+  }
+}
+
+/* A routine card's name and its Copy to... / Edit / Delete links. On a phone a long name used to
+   squeeze the links until "Copy to..." broke over two lines (lower test pass, Dec 4): now the links
+   keep their width and go under the name when both don't fit. */
+.routine-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.routine-card-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.routine-card-actions {
+  display: flex;
+  gap: var(--space-4);
+  white-space: nowrap;
+}
+
+/* Copy to...'s person checkboxes in the app's colour, not the browser's blue. */
+.copy-routine-person input[type='checkbox'] {
+  accent-color: var(--color-accent-strong);
+}
+
 /* The Add exercises screen: the Log search's screen (.exercise-search-bar above), with the chips
    pinned under the field and the Add button pinned to the bottom. */
 .routine-picker-bar {
   flex-direction: column;
   align-items: stretch;
+}
+
+.routine-picker-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .routine-picker-field {

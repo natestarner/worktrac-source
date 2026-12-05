@@ -30,6 +30,8 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import { IconCheck, IconClose } from '../shared/icons';
 import Card from '../shared/Card';
+import { NEW_ROUTINE_PATH } from '../routines/routineRoutes';
+import { isDraftDirty } from '../routines/routineDraft';
 import { exerciseMuscles } from '../../utils/muscles';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 
@@ -55,6 +57,7 @@ export default function LogTab() {
     doneEditingSession,
     updateEditingSession,
     clearVolumePrCelebrated,
+    routineDraft,
   } = useAppState();
 
   const {
@@ -515,7 +518,7 @@ export default function LogTab() {
             {/* Was a bare <span onClick>: not focusable, not keyboard-operable and
                 announced as plain text. A real button with the link styling instead. */}
             <button
-              onClick={() => navigate('/app/routines')}
+              onClick={() => navigate(NEW_ROUTINE_PATH)}
               className="pressable"
               style={{
                 background: 'none',
@@ -766,6 +769,8 @@ export default function LogTab() {
               key={activePersonId}
               personExercises={personExercises}
               routines={routines}
+              // Starting a routine runs its SAVED version, so one with unsaved edits says so.
+              unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
               loading={personExercisesLoading}
               onSelectExercise={(id) => openExercise(id)}
               onAddExercise={(term) => setAddExerciseName((term || '').trim())}

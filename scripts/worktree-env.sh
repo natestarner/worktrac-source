@@ -7,7 +7,8 @@
 #
 # Usage: `source "$(dirname "${BASH_SOURCE[0]}")/worktree-env.sh"` from another script in
 # this directory. Exports: WORKTREE_SLUG, BACKEND_PORT, FRONTEND_PORT, DB_NAME,
-# SPRING_DATASOURCE_URL, CORS_ALLOWED_ORIGINS, VITE_BACKEND_ORIGIN, APP_EMAIL_APP_URL.
+# SPRING_DATASOURCE_URL, CORS_ALLOWED_ORIGINS, VITE_BACKEND_ORIGIN, APP_EMAIL_APP_URL,
+# DEV_TAILSCALE_HOST, DEV_TAILSCALE_IP, DEV_PHONE_URL, DEV_PHONE_URL_IP.
 set -euo pipefail
 
 _WTENV_REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -133,6 +134,22 @@ fi
 
 export WORKTREE_SLUG BACKEND_PORT FRONTEND_PORT DB_NAME
 export SPRING_DATASOURCE_URL="jdbc:sqlserver://localhost:1434;database=${DB_NAME};encrypt=false;trustServerCertificate=true"
-export CORS_ALLOWED_ORIGINS="http://localhost:${FRONTEND_PORT}"
+
+# Opening the local app from a phone, over Tailscale (2026-12-04). The dev server listens on every
+# interface (vite.config.js's server.host) and the app calls its API through Vite's /api proxy
+# (public/config.json's apiUrl is ""), so the phone needs nothing but this worktree's FRONTEND_PORT
+# at the laptop's Tailscale name. Set either variable to use another machine's names.
+export DEV_TAILSCALE_HOST="${DEV_TAILSCALE_HOST:-nate-alienware}"
+export DEV_TAILSCALE_IP="${DEV_TAILSCALE_IP:-100.118.31.23}"
+export DEV_PHONE_URL="http://${DEV_TAILSCALE_HOST}:${FRONTEND_PORT}"
+export DEV_PHONE_URL_IP="http://${DEV_TAILSCALE_IP}:${FRONTEND_PORT}"
+
+# Every origin a browser may load this worktree's app from. The proxy rewrites Host to the backend
+# but passes the browser's own Origin through, and Spring answers a write whose Origin isn't listed
+# with a bare 403 (GETs carry no Origin, so only writes fail: the "silent CORS 403"). localhost stays
+# first: e2e and the laptop's own browser use it.
+export CORS_ALLOWED_ORIGINS="http://localhost:${FRONTEND_PORT},${DEV_PHONE_URL},${DEV_PHONE_URL_IP}"
 export VITE_BACKEND_ORIGIN="http://localhost:${BACKEND_PORT}"
-export APP_EMAIL_APP_URL="http://localhost:${FRONTEND_PORT}/app/log"
+# The "open the app" link in emails: the phone URL, so a link opened on the phone works there. e2e
+# never follows an emailed link (it builds its own, against E2E_BASE_URL).
+export APP_EMAIL_APP_URL="${DEV_PHONE_URL}/app/log"

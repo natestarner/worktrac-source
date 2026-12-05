@@ -204,7 +204,7 @@ describe('RoutineBuilder: steps', () => {
     renderAt('/app/routines/new');
     fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (3 of 3)' }), { key: 'ArrowUp' });
     expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Bench Press', 'Barbell Back Squat']);
-    expect(screen.getByText('Barbell Bench Press moved to position 2 of 3.')).toBeInTheDocument();
+    expect(screen.getByText('Barbell Bench Press moved to step 2 of 3.')).toBeInTheDocument();
   });
 
   it('ignores an arrow key that would move a step off either end', () => {

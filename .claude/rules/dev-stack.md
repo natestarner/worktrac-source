@@ -97,6 +97,17 @@ point, and it is also the one behaviour change. It does not accumulate: `up.sh` 
 first, so the next start on that worktree reclaims its own port. A stray server between sessions is
 cleared with `bash scripts/down.sh` in that worktree.
 
+## The phone reaches the stack through the FRONTEND port only (Tailscale)
+
+`docs/DEVELOPMENT.md`, "Opening it from your phone". Don't undo any of these:
+
+- Vite listens on every interface (`server.host: true`) and `allowedHosts` names the Tailscale host.
+- The app's API calls stay relative (local `config.json`'s `apiUrl: ""`), through the `/api` proxy.
+  Never point the local frontend at `localhost:<BACKEND_PORT>` directly: the phone can't reach it.
+- `CORS_ALLOWED_ORIGINS` lists localhost AND the two Tailscale origins on the frontend port. Drop
+  one and every write from that origin is a bare 403 while reads work.
+- e2e and the readiness checks stay on localhost, so nothing depends on Tailscale being up.
+
 ## Worktree isolation is by PORT, and every script must keep it that way
 
 Each worktree derives and persists its own `BACKEND_PORT`/`FRONTEND_PORT` (`worktree-env.sh`) and

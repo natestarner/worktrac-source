@@ -417,8 +417,11 @@ test.describe('endurance exercises', () => {
     await expect(page.getByText('1:05').first()).toBeVisible();
 
     await page.getByRole('link', { name: 'Trends' }).click();
-    await expect(page.getByText('Records · holds')).toBeVisible();
-    await expect(page.getByText('Longest time')).toBeVisible();
+    // The chart plots time too (lower test pass, Dec 4): its first pill is Longest time, and the
+    // records table names the same record, so the words appear twice.
+    await expect(page.getByRole('button', { name: 'Longest time' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Est. 1RM' })).toHaveCount(0);
+    await expect(page.getByText('Longest time', { exact: true })).toHaveCount(2);
     // Weight-based rows disappear rather than rendering zeros.
     await expect(page.getByText('Best est. 1RM')).toHaveCount(0);
   });

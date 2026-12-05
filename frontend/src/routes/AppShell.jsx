@@ -85,9 +85,11 @@ export default function AppShell() {
   const location = useLocation();
   // null on a screen that renders its own <h1> -- see the <main> below.
   const screenTitle = screenTitleFor(location.pathname);
-  // The routine builder's Add exercises screen is the same kind of screen as the Log search, and
-  // hides the chrome the same way (the class below).
-  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname)?.adding;
+  // The routine builder (New / Edit routine and its Add exercises screen) is a full page, like the
+  // Log search, and hides the chrome the same way (the class below). Only the add screen did until
+  // the lower test pass (Dec 4), so a phone showed a few steps under the header, person bar, tabs and
+  // workout bar. "← Routines" is the way out; with no person bar a person switch can't land here.
+  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);

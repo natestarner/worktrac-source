@@ -82,7 +82,8 @@ Using the ports `scripts/up.sh` printed:
 - Frontend: poll `http://localhost:<FRONTEND_PORT>` (or tail `.dev-logs/frontend.log` for
   `ready in`). **Confirm the log's `Local:` line matches the expected port** — if it doesn't,
   something is still holding that port; check `bash scripts/status.sh` rather than continuing
-  on the wrong port.
+  on the wrong port. The log also lists a `Network:` line per interface, the 100.x Tailscale
+  address among them: the dev server listens on all of them (`vite.config.js`'s `server.host`).
 
 If either fails to come up, read its log under `.dev-logs/` and report the actual error rather
 than retrying blindly.
@@ -104,7 +105,11 @@ here is worth mentioning to the user but is not a reason to report `/run-local` 
 
 ### 5. Report readiness
 Tell the user (using this worktree's actual ports):
-- Frontend: `http://localhost:<FRONTEND_PORT>`
+- **Frontend, the URL to open (phone or laptop): `http://nate-alienware:<FRONTEND_PORT>`** over
+  Tailscale, with `http://100.118.31.23:<FRONTEND_PORT>` as the fallback if the name doesn't
+  resolve. `up.sh` prints both (`DEV_PHONE_URL`, `DEV_PHONE_URL_IP`). Lead with it: Nate tests from
+  his phone. (`http://localhost:<FRONTEND_PORT>` still works on the laptop, but a sign-in there
+  isn't shared with the Tailscale URL: each origin keeps its own.)
 - Backend health: `http://localhost:<BACKEND_PORT>/actuator/health`
 - Database: `<DB_NAME>` on the shared `worktrac-sqlserver` container (port 1434)
 - The seeded login: `nate@starner.co` / `password`

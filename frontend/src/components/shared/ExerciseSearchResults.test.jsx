@@ -81,7 +81,7 @@ describe('search result rows', () => {
   it('puts the detail line under the name without changing the accessible name', () => {
     render(<ExerciseSearchResults results={[BENCH, PLANK]} term="" onSelect={vi.fn()} emptyMessage="none" />);
     expect(screen.getByRole('button', { name: 'Barbell Bench Press' }).textContent).toContain('Chest');
-    expect(screen.getByRole('button', { name: 'Plank' }).textContent).toContain('Abs · Timed');
+    expect(screen.getByRole('button', { name: 'Plank' }).textContent).toContain('Abs · Time');
   });
 });
 
@@ -96,11 +96,11 @@ describe('detailLine', () => {
 
   it('says why it matched instead, when the name is not the reason', () => {
     expect(detailLine(BENCH, 'flat')).toBe('Also called Flat Bench');
-    expect(detailLine(PLANK, 'abs')).toBe('Works Abs · Timed');
+    expect(detailLine(PLANK, 'abs')).toBe('Works Abs · Time');
   });
 
   it('marks a timed exercise, and says nothing when there is nothing to say', () => {
-    expect(detailLine(PLANK, '')).toBe('Abs · Timed');
+    expect(detailLine(PLANK, '')).toBe('Abs · Time');
     // A catalog row cached before muscles (and the creator fields) existed.
     expect(detailLine({ id: 9, name: 'Old row' }, '')).toBe('');
   });
@@ -110,7 +110,7 @@ describe('detailLine', () => {
     expect(detailLine({ ...OWN, createdByYou: false, createdByName: 'Sam' }, '')).toBe('Created by Sam');
     expect(
       detailLine({ ...OWN, createdByYou: false, createdByName: 'Sam', primaryMuscles: ['chest'], trackingType: 'duration' }, ''),
-    ).toBe('Created by Sam · Chest · Timed');
+    ).toBe('Created by Sam · Chest · Time');
     expect(detailLine({ ...OWN, primaryMuscles: ['chest'] }, 'chest')).toBe('Created by you · Works Chest');
   });
 

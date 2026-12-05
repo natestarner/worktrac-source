@@ -138,6 +138,11 @@ not worktree-scoped:
   run side by side. The primary `main` worktree keeps `:8080`/`:3000`. Don't start the
   backend/frontend manually with hardcoded ports outside the primary worktree — use
   `scripts/up.sh` (or `/run-local`). Design + troubleshooting: `docs/DEVELOPMENT.md`.
+- **Always start dev servers with `scripts/up.sh` (or `/run-local`), and give Nate the Tailscale
+  URL it prints, never localhost:** `http://nate-alienware:<FRONTEND_PORT>`, with
+  `http://100.118.31.23:<FRONTEND_PORT>` as the fallback. He tests from his phone. The dev server
+  listens on every interface and the app reaches the API through Vite's `/api` proxy, so that one
+  port is all a phone needs (`docs/DEVELOPMENT.md`, "Opening it from your phone").
 - **NEVER commit passwords, tokens, or connection strings to code.**
 - Lower and production SQL Databases are on the Basic tier (switched 2026-07-18 from serverless
   auto-pause, which added cold-start delays). Production Container Apps run `min-replicas=1`

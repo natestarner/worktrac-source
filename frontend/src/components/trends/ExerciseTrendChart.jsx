@@ -1,5 +1,5 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatDateLabel } from '../../utils/datetime';
+import { formatDateLabel, formatRestTime } from '../../utils/datetime';
 import { convertWeight, displayWeight } from '../../utils/formulas';
 import { metricSpec } from './exerciseMetrics';
 import { dtoVolumeKind, formatVolume, volumeIsWeight } from '../../utils/sessionVolume';
@@ -48,9 +48,11 @@ function ChartTooltip({ active, payload, metric, defaultUnit }) {
   const point = payload[0].payload;
   const spec = metricSpec(metric);
   const volumeKind = volumeKindFor(metric, point);
-  const valueText = volumeKind
-    ? formatVolume(point[spec.dataKey], volumeKind, defaultUnit)
-    : `${Math.round(point.metricValue * 10) / 10} ${spec.isWeight ? defaultUnit : 'reps'}`;
+  const valueText = spec.seconds
+    ? formatRestTime(point.metricValue)
+    : volumeKind
+      ? formatVolume(point[spec.dataKey], volumeKind, defaultUnit)
+      : `${Math.round(point.metricValue * 10) / 10} ${spec.isWeight ? defaultUnit : 'reps'}`;
   return (
     <div
       style={{
@@ -67,7 +69,10 @@ function ChartTooltip({ active, payload, metric, defaultUnit }) {
         {spec.title} {valueText}
       </div>
       <div style={{ color: 'var(--color-muted)', fontSize: 12, marginTop: 2 }}>
-        {point.setCount} set{point.setCount === 1 ? '' : 's'} &middot; best {point.weightDisplay} {defaultUnit} &times; {point.reps}
+        {point.setCount} set{point.setCount === 1 ? '' : 's'} &middot;{' '}
+        {spec.seconds
+          ? `longest ${formatRestTime(point.bestHoldSeconds ?? 0)}`
+          : `best ${point.weightDisplay} ${defaultUnit} × ${point.reps}`}
       </div>
       {point.isPr && <div style={{ color: 'var(--color-record-text)', fontWeight: 700, marginTop: 2 }}>New PR</div>}
     </div>
@@ -119,6 +124,8 @@ export default function ExerciseTrendChart({ points, metric, defaultUnit }) {
               ? ['auto', 'auto']
               : [0, 'auto']}
             allowDecimals={isWeight}
+            // A Time exercise's axis reads in m:ss, like every other time in the app.
+            tickFormatter={spec.seconds ? formatRestTime : undefined}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={false}
             tickLine={false}

@@ -323,6 +323,20 @@ describe('RoutinesTab and the routine builder', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/1/edit');
   });
 
+  // Lower test pass, Dec 4: New routine quietly reopened a days-old unsaved new routine.
+  it('New routine over an unsaved new routine asks before starting fresh', () => {
+    renderTab(appendExercises(draftFromRoutine(null), [4]));
+    fireEvent.click(screen.getByRole('button', { name: 'New routine' }));
+    expect(openConfirm).toHaveBeenCalledWith('Your unsaved changes will be lost.', expect.any(Function), {
+      title: 'Discard changes?',
+      confirmLabel: 'Discard',
+    });
+    expect(screen.getByTestId('where')).not.toHaveTextContent('/app/routines/new');
+    act(() => openConfirm.mock.calls[0][1]());
+    expect(clearRoutineDraft).toHaveBeenCalled();
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/new');
+  });
+
   it('calls an unnamed new draft "New routine"', () => {
     renderTab(appendExercises(draftFromRoutine(null), [4]));
     fireEvent.click(screen.getByRole('button', { name: 'Continue: New routine' }));

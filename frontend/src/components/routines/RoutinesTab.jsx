@@ -81,10 +81,12 @@ export default function RoutinesTab() {
   }, [activePersonId]);
 
   // Opening the builder for one routine while there are unsaved changes to ANOTHER would lose them
-  // (one draft per person), so that asks first. The same routine just carries on with its draft.
+  // (one draft per person), so that asks first. Edit on the same routine just carries on with its
+  // draft; New routine over an unsaved new one asks too (lower test pass, Dec 4: it quietly reopened
+  // a days-old draft). Cancel keeps it, and the Unsaved changes card is how to continue it.
   function openBuilder(routineId) {
     const go = () => navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId));
-    if (!unsaved || unsaved.routineId === routineId) {
+    if (!unsaved || (routineId != null && unsaved.routineId === routineId)) {
       go();
       return;
     }
@@ -285,7 +287,7 @@ export default function RoutinesTab() {
         </div>
       )}
 
-      {!loading && routines.length === 0 && (
+      {!loading && routines.length === 0 && !unsaved && (
         <EmptyState
           icon={IconClipboardList}
           title="No routines yet."
@@ -340,8 +342,8 @@ export default function RoutinesTab() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {routines.map((r) => (
             <Card key={r.id}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <div>
+              <div className="routine-card-head">
+                <div className="routine-card-name">
                   <div style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</div>
                   {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
                       is resolved server-side in one batched lookup; null is legitimate and means a
@@ -355,7 +357,7 @@ export default function RoutinesTab() {
                     </div>
                   )}
                 </div>
-                <div style={{ display: 'flex', gap: 14 }}>
+                <div className="routine-card-actions">
                   {/* Copy reads this person's routine and writes it to whoever is picked in the
                       modal. The server guards both ends -- source is requireVisiblePerson, every
                       target is requireWritablePerson -- so a member could legitimately copy a

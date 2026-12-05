@@ -29,10 +29,10 @@ const loggedExercises = [
   { exerciseId: 2, exerciseName: 'Bench Press' },
 ];
 
-function setup({ bodyweightOnly, metric = 'est1rm', onMetricChange = vi.fn(), points = [] } = {}) {
+function setup({ bodyweightOnly, durationTracked, metric = 'est1rm', onMetricChange = vi.fn(), points = [] } = {}) {
   usePrs.mockReturnValue({ prs: loggedExercises });
   useExerciseTrend.mockReturnValue({ points, loading: false });
-  useExerciseRecords.mockReturnValue({ records: { bodyweightOnly }, loading: false });
+  useExerciseRecords.mockReturnValue({ records: { bodyweightOnly, durationTracked }, loading: false });
 
   render(
     <MemoryRouter>
@@ -61,6 +61,19 @@ describe('ExerciseTrendSection metric switcher', () => {
   // two metrics were flat zero lines no matter the rep count. Hidden, not disabled -- a column
   // of zeros is worse than no column (see ExerciseRecordsTable's identical bodyweightOnly branch).
   // Volume stays: for a bodyweight exercise it is total reps (utils/sessionVolume.js).
+  // Lower test pass, Dec 4: Child's Pose was charted as "est. 1RM" on a bare number axis.
+  it('offers only Longest time and Total time for a Time exercise, showing Longest time first', () => {
+    const onMetricChange = vi.fn();
+    setup({ bodyweightOnly: true, durationTracked: true, metric: 'heaviest', onMetricChange });
+    expect(screen.getByRole('button', { name: 'Longest time' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Total time' })).toBeInTheDocument();
+    ['Est. 1RM', 'Top weight', 'Volume', 'Best set', 'Reps'].forEach((label) => {
+      expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
+    });
+    // Display only: the stored preference is left for the next weighted exercise.
+    expect(onMetricChange).not.toHaveBeenCalled();
+  });
+
   it('hides Top weight and Best set for a bodyweight-only exercise, but keeps Volume', () => {
     setup({ bodyweightOnly: true });
     expect(screen.getByRole('button', { name: 'Est. 1RM' })).toBeInTheDocument();

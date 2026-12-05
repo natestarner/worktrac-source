@@ -37,6 +37,7 @@ fi
 
 echo ""
 echo "Ports for this worktree: backend :$BACKEND_PORT, frontend :$FRONTEND_PORT"
+echo "Phone URL (Tailscale): $DEV_PHONE_URL (or $DEV_PHONE_URL_IP)"
 if netstat -ano | grep -qE ":(${BACKEND_PORT}|${FRONTEND_PORT})[[:space:]].*LISTENING"; then
   echo "[info] something is already listening on the above -- scripts/up.sh frees this worktree's own ports before starting"
 else

@@ -65,7 +65,9 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
   // than print "0 lb".
   const sessionVolumeRow = records.bestSessionVolume && (records.volumeKind || !(records.bodyweightOnly || records.durationTracked)) && (
     <Row
-      label="Best session volume"
+      // A hold's session volume is its total time (lower test pass, Dec 4: "Best session volume
+      // 0:30" on Child's Pose), so it is named as one there.
+      label={records.durationTracked ? 'Most time in a session' : 'Best session volume'}
       value={formatVolume(records.bestSessionVolume.valueLb, dtoVolumeKind(records), defaultUnit)}
       date={records.bestSessionVolume.date}
     />
@@ -79,7 +81,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
   if (records.durationTracked) {
     return (
       <div style={{ marginTop: 8 }}>
-        <RecordsSectionLabel>Records &middot; holds</RecordsSectionLabel>
+        <RecordsSectionLabel>Records</RecordsSectionLabel>
         <Row
           label="Longest time"
           value={
@@ -99,7 +101,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
           />
         )}
         {sessionVolumeRow}
-        <Row label="Total time under tension" value={formatRestTime(records.totalHoldSeconds)} />
+        <Row label="Total time" value={formatRestTime(records.totalHoldSeconds)} />
         <Row label="Total sets" value={records.totalSets} />
       </div>
     );

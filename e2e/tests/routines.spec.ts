@@ -278,13 +278,17 @@ test.describe('Routines', () => {
   // routineDraft): leaving for another tab keeps it, the Routines list offers it back, and Discard
   // asks first. The reload half is parity-routine-builder.spec.ts.
   test('a half-built routine survives leaving for another tab, and Discard asks first', async ({ page, request }) => {
+    // The builder is a full page (no tab bar), so it is left by browser Back before the tab trip.
     await registerHousehold(page, request, 'Gray');
 
     await page.getByRole('link', { name: 'Routines' }).click();
     await page.getByRole('button', { name: 'New routine' }).click();
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Leg Day');
+    // A full page, like the Log search: no tab bar under the builder (lower test pass, Dec 4).
+    await expect(page.getByRole('link', { name: 'History' })).toBeHidden();
     await addExerciseToRoutine(page, 'Barbell Back Squat');
 
+    await page.goBack();
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByRole('link', { name: 'Routines' }).click();
     const card = page.getByRole('region', { name: 'Unsaved routine' });
@@ -299,7 +303,7 @@ test.describe('Routines', () => {
     await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Zorp Leg Day');
 
-    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.goBack();
     await card.getByRole('button', { name: 'Discard', exact: true }).click();
     await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
     await expect(card).toHaveCount(0);

@@ -73,11 +73,14 @@ export default function ExerciseTrendSection({
   // history is bodyweight (see visibleMetricOptions). While records are still loading, show the
   // unfiltered list rather than gating the switcher on a second loading flag; this query is
   // range-free and normally cache-warm, so it's a brief state, not a lasting one.
-  const options = visibleMetricOptions(recordsLoading ? false : records?.bodyweightOnly);
+  const options = recordsLoading
+    ? visibleMetricOptions(false)
+    : visibleMetricOptions(records?.bodyweightOnly, records?.durationTracked);
   // The persisted `metric` is one global per-person preference shared across every exercise in the
   // dropdown, so a bodyweight exercise falls back to est1rm for DISPLAY only -- onMetricChange
   // below still writes the real preference, so picking a weighted exercise again restores it.
-  const effectiveMetric = options.some((opt) => opt.value === metric) ? metric : 'est1rm';
+  // A Time exercise's first pill is Longest time; everything else's is est. 1RM, as before.
+  const effectiveMetric = options.some((opt) => opt.value === metric) ? metric : options[0].value;
   const spec = metricSpec(effectiveMetric);
   // The row backing the <select>'s current value, for the history link's name. Read off the list
   // already in hand rather than fetched: the link and the dropdown must name the same exercise.
