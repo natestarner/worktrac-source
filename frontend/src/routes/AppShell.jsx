@@ -16,6 +16,9 @@ import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
 import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+
+// Screens a person switch keeps you on rather than taking you to the new person's last tab.
+const STAY_ON_PERSON_SWITCH = ['/app/check-ins'];
 import { builderRouteFromPath } from '../components/routines/routineRoutes';
 import Toast from '../components/shared/Toast';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
@@ -209,9 +212,18 @@ export default function AppShell() {
   useEffect(() => {
     if (prevPersonIdRef.current && activePersonId && prevPersonIdRef.current !== activePersonId) {
       tryForceUpdate(queryClient, prevPersonIdRef.current);
-      navigate(lastTab);
+      // A trainer going down the person bar on Check-ins is checking in on each client in turn, so
+      // the screen stays and becomes the new person's last tab. Jumping to each person's own last
+      // tab broke that walk (Pro test pass, 2026-12-05).
+      if (STAY_ON_PERSON_SWITCH.includes(location.pathname)) {
+        setLastTab(location.pathname);
+      } else {
+        navigate(lastTab);
+      }
     }
     prevPersonIdRef.current = activePersonId;
+    // location.pathname is read, not watched: this acts only when the person changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePersonId, lastTab, navigate, queryClient]);
 
   // "Switch section" and "switch exercise" forced-reload trigger: location.pathname changes on a

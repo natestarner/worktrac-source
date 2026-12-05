@@ -83,7 +83,12 @@ forced to "everyone sees everyone" by construction rather than by a check somebo
 | Pro | `false` (private) | Yes, `OWNER` only |
 | Team *(next)* | `true` | Yes |
 
-- **`PUT /api/account/member-visibility` is the ONLY writer.** A profile-gated test-support route
+- ⚠️ **Pro STARTS Private.** The column defaults to `1`, so `Subscription.setPlan` turns it off on
+  the transition INTO a tier with `PRIVATE_MEMBERS` (every billing path goes through it). Only on
+  the transition, so a trainer's chosen Shared survives renewals; a lapse and return lands on
+  Private again. It never turns sharing ON. Before this, a new Pro account started Shared, against
+  billing's "Clients can't see each other" (test pass 2026-12-05). Pinned by `MemberPermissionsTest.ProStartsPrivate`.
+- **`PUT /api/account/member-visibility` is the ONLY way to turn sharing ON.** A profile-gated test-support route
   used to write the column directly; it was deleted rather than kept beside this one, because it
   skipped the plan gate and could therefore put a household into a state the product cannot reach.
   Two writers for one setting is the bug.
@@ -112,7 +117,10 @@ not to make.
 - `seesWholeCatalogue(access)` is `membersSeeEveryone || has(VIEW_OTHER_PEOPLE)` — one predicate, so
   a role added later is covered without a second place branching on roles.
 - **Any new account-scoped collection must answer this question before it ships.** Ask: *can a
-  private client's own text reach a sibling through this?* Tags are the next one.
+  private client's own text reach a sibling through this?* Tags answer it like exercises:
+  `TagService.list` uses `findVisibleToMember` (no creator, your own, staff's, or applied to one of
+  your own exercises) when `seesWholeCatalogue` is false. `getOrCreate`'s dedup stays account-wide
+  (names are unique per account); the last clause is what keeps a tag you typed visible to you.
 - Pinned by `pro-private-clients.spec.ts` and `MemberPermissionsTest`. Note the person-switcher test
   stays green with the catalogue wide open — **the catalogue needs its own coverage** and cannot be
   assumed covered by person-level privacy.

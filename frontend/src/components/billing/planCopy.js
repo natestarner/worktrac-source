@@ -68,6 +68,20 @@ export const PRO_ADDITIONS = [
   // feature, here and on pricing.html / for-trainers.html together.
   { id: 'programs', label: 'Assign a program to one client or twenty, in one step' },
   { id: 'roster', label: 'A roster that shows you who has stopped showing up' },
+  // PlanFeature.CHECK_INS. Missing until the 2026-12-05 Pro test pass, though Pro sells it.
+  { id: 'checkins', label: 'Check-ins: weigh-ins and notes for each client, private ones too' },
+];
+
+// Everything a Pro practice HAS, for "What Pro includes" on its own billing screen. Not Plus's list
+// plus PRO_ADDITIONS: three of Plus's lines are family promises that are false or misleading for a
+// trainer (logins "for anyone in the household", Trusted logins "for everyone", and AI "sharing
+// only who you choose", when a Pro connection reads only the trainer's own training --
+// AiSharing, ai-connector.md). Those are reworded here, and Trusted is the "assistants" line.
+export const PRO_INCLUDED = [
+  ...PRO_ADDITIONS,
+  ...PLUS_BENEFITS.filter((b) => ['history', 'records', 'import'].includes(b.id)),
+  { id: 'logins', label: 'A personal login for every client who wants one' },
+  { id: 'ai', label: 'Ask Claude, ChatGPT or Grok about your own training' },
 ];
 
 // ⚠️ THE BAND IS A CEILING ON ADDING, NEVER A REVOCATION. Going over it refuses the NEXT client;
@@ -128,6 +142,8 @@ export const PLANS = {
     tagline: 'Private coaching, full control',
     blurb: "Everything trainers need — individual client logins, with your clients' training kept private from each other.",
     benefits: PRO_ADDITIONS,
+    // The whole list a Pro practice has (BillingTab's "What Pro includes"); see PRO_INCLUDED.
+    included: PRO_INCLUDED,
     bands: PRO_BANDS,
     welcome: 'Here’s what Pro adds for you and your clients:',
   },

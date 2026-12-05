@@ -653,7 +653,9 @@ function PaidSummary({
   const name = copy?.name ?? plan;
   // Everything Plus includes, plus what this tier adds over it -- `benefits` is deliberately only
   // the increment (see planCopy), and a Pro household has all of both.
-  const benefits = plan === 'PLUS' ? PLUS_BENEFITS : [...PLUS_BENEFITS, ...(copy?.benefits ?? [])];
+  // A tier that words its whole list itself (Pro: PRO_INCLUDED) uses it; otherwise Plus's list plus
+  // the tier's increment.
+  const benefits = plan === 'PLUS' ? PLUS_BENEFITS : copy?.included ?? [...PLUS_BENEFITS, ...(copy?.benefits ?? [])];
 
   return (
     <>

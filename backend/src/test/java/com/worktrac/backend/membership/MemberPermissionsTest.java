@@ -357,12 +357,115 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
             assertThat(catalogueNames(otherMemberToken)).contains("Family Farmer Carry");
         }
 
+        /**
+         * Tags are account-scoped like exercises, and a tag name is free text too ("knee rehab").
+         * Before the filter a private client saw every sibling's tags in App Settings and could apply
+         * them (Pro test pass, 2026-12-05). Both sides again: the owner sees it, the creator sees it,
+         * the sibling does not.
+         */
+        @Test
+        void anotherMembersOwnTagIsNotInTheirTagList() throws Exception {
+            setVisibility(false);
+
+            mockMvc.perform(post("/api/tags")
+                            .header("Authorization", bearer(memberToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("name", "sam knee rehab"))))
+                    .andExpect(status().isOk());
+
+            assertThat(tagNames(ownerToken)).contains("sam knee rehab");
+            assertThat(tagNames(memberToken)).contains("sam knee rehab");
+            String otherMemberToken = memberTokenForNewPerson("Imogen");
+            assertThat(tagNames(otherMemberToken)).doesNotContain("sam knee rehab");
+        }
+
+        @Test
+        void theOwnersTagsStayVisibleToAPrivateMember() throws Exception {
+            setVisibility(false);
+
+            mockMvc.perform(post("/api/tags")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("name", "Week 1 block"))))
+                    .andExpect(status().isOk());
+
+            assertThat(tagNames(memberToken)).contains("Week 1 block");
+        }
+
+        private List<String> tagNames(String token) throws Exception {
+            JsonNode rows = json(mockMvc.perform(get("/api/tags")
+                    .header("Authorization", bearer(token))).andExpect(status().isOk()));
+            List<String> names = new ArrayList<>();
+            rows.forEach(row -> names.add(row.get("name").asText()));
+            return names;
+        }
+
         private List<String> catalogueNames(String token) throws Exception {
             JsonNode rows = json(mockMvc.perform(get("/api/exercises")
                     .header("Authorization", bearer(token))));
             List<String> names = new ArrayList<>();
             rows.forEach(row -> names.add(row.get("name").asText()));
             return names;
+        }
+    }
+
+    /**
+     * A household that becomes Pro starts Private, because billing sells "Clients can't see each
+     * other". The column defaults to the family answer, and until the 2026-12-05 Pro test pass
+     * nothing changed it on upgrade. {@code Subscription.setPlan} is the one place that does; the
+     * test-support plan route goes through it like every billing path.
+     */
+    @Nested
+    @DisplayName("becoming Pro")
+    class ProStartsPrivate {
+
+        private void setPlan(String plan) throws Exception {
+            mockMvc.perform(post("/api/auth/test/billing-plan")
+                            .header("X-E2E-Test-Key", "local-dev-only-e2e-test-key-do-not-use-elsewhere")
+                            .param("email", ownerEmail)
+                            .param("plan", plan))
+                    .andExpect(status().isNoContent());
+        }
+
+        private boolean membersSeeEveryone() {
+            return Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT members_see_everyone FROM accounts WHERE id = ?", Boolean.class, accountId));
+        }
+
+        @Test
+        void turnsClientPrivacyOn() throws Exception {
+            assertThat(membersSeeEveryone()).isTrue();
+
+            setPlan("PRO");
+
+            assertThat(membersSeeEveryone()).isFalse();
+            // And the member feels it at once: they no longer see the owner.
+            JsonNode people = json(mockMvc.perform(get("/api/auth/me")
+                    .header("Authorization", bearer(memberToken)))).get("people");
+            assertThat(people).hasSize(1);
+        }
+
+        // Only on the way IN: a trainer who chose Shared keeps it when the plan is applied again
+        // (a renewal, a band change, a redelivered webhook).
+        @Test
+        void keepsATrainersChosenSharedAcrossAReapply() throws Exception {
+            setPlan("PRO");
+            mockMvc.perform(put("/api/account/member-visibility")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("membersSeeEveryone", true))))
+                    .andExpect(status().isOk());
+
+            setPlan("PRO");
+
+            assertThat(membersSeeEveryone()).isTrue();
+        }
+
+        // Plus never has private members, so applying it must leave the family default alone.
+        @Test
+        void plusLeavesTheFamilyDefault() throws Exception {
+            setPlan("PLUS");
+            assertThat(membersSeeEveryone()).isTrue();
         }
     }
 

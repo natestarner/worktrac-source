@@ -46,6 +46,7 @@ import ContactTab from './components/contact/ContactTab';
 // is working with no signal, a route that has to fetch a chunk is a worse failure shape than one
 // that doesn't. See the header comment in HelpTab.jsx.
 import BillingTab from './components/billing/BillingTab';
+import RoleGate from './components/shared/RoleGate';
 import HelpTab from './components/help/HelpTab';
 import PageViewBeacon from './components/shared/PageViewBeacon';
 import AdminShell from './routes/admin/AdminShell';
@@ -197,9 +198,9 @@ export default function App() {
                 {/* Eagerly imported like every other route -- see frontend-core.md on why this app
                     has no React.lazy: a route that must fetch a chunk is a worse failure shape
                     than one that cannot, even when the chunk is precached. */}
-                <Route path="roster" element={<RosterTab />} />
+                <Route path="roster" element={<RoleGate who="staff"><RosterTab /></RoleGate>} />
                 <Route path="check-ins" element={<CheckInsTab />} />
-                <Route path="billing" element={<BillingTab />} />
+                <Route path="billing" element={<RoleGate who="owner"><BillingTab /></RoleGate>} />
                 <Route path="help" element={<HelpTab />} />
                 <Route path="contact" element={<ContactTab />} />
               </Route>

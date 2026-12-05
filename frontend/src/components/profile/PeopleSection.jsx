@@ -47,6 +47,9 @@ import { useBillingChannel } from '../../hooks/useBillingChannel';
 export default function PeopleSection({
   plan,
   vocab,
+  // AccountDto.membersSeeEveryone. Only an explicit false (a Pro account on Private) changes the
+  // intro; absent keeps the family sentence, which is what every older snapshot describes.
+  membersSeeEveryone,
   people = [],
   refreshPeople,
   isOwner = true,
@@ -251,7 +254,10 @@ export default function PeopleSection({
         <div style={introStyle}>
           <p style={{ margin: 0 }}>
             Everyone here keeps their own workouts. Give someone a login so they can sign in on their
-            own device &mdash; they&rsquo;ll see everyone&rsquo;s workouts but change only their own.
+            own device &mdash;{' '}
+            {membersSeeEveryone === false
+              ? 'they’ll see and change only their own workouts.'
+              : 'they’ll see everyone’s workouts but change only their own.'}
             {canTrust && <> Make someone <strong>{roleWord}</strong> to let them log for everyone.</>}
           </p>
           {/* One line for the whole list rather than an upsell on every row without a login: on Free

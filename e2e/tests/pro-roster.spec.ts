@@ -36,7 +36,7 @@ test.describe('Pro — the roster', () => {
 
     // "Clients", not "Family members": the menu label and the heading both come from AccountVocab,
     // which the server derives from the tier.
-    await expect(page.getByText('Clients', { exact: true })).toBeVisible();
+    await expect(page.locator('.section-label').getByText('Clients', { exact: true })).toBeVisible();
     // The trainer is not their own client -- only Sam belongs on this screen.
     await expect(page.getByText('Sam', { exact: true })).toBeVisible();
     await expect(page.getByText('Nate', { exact: true })).not.toBeVisible();

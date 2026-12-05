@@ -88,8 +88,11 @@ export default function AiConnectionsSection() {
       <SectionLabel>Connected AI apps</SectionLabel>
       <Card size="dense" style={{ marginBottom: 24 }}>
         <p style={introStyle}>
-          Ask Claude, ChatGPT or Grok about your training. Only share what you allow: you choose whose workouts each app
-          can read, and it can never change anything.
+          {/* Pro has AI_CONNECTIONS without AI_HOUSEHOLD_SHARING: a connection reads only your own
+              training, so "you choose whose workouts" would be false there (Pro test pass, 2026-12-05). */}
+          {planIncludes(account?.plan, 'AI_HOUSEHOLD_SHARING')
+            ? 'Ask Claude, ChatGPT or Grok about your training. Only share what you allow: you choose whose workouts each app can read, and it can never change anything.'
+            : 'Ask Claude, ChatGPT or Grok about your own training. Each app reads only your workouts, and it can never change anything.'}
         </p>
         {!included && (
           <div style={{ marginBottom: 12 }}>
@@ -186,6 +189,8 @@ function AvailableRow({ app, canConnect, open, onToggle }) {
 // and the handbook's matching "Connecting" lines, whenever either app moves the menu. Drop the
 // plan/device lines once Huddle is in their directories.
 function SetupSteps({ id, app }) {
+  const { account } = useAuth();
+  const sharing = planIncludes(account?.plan, 'AI_HOUSEHOLD_SHARING');
   const address = getApiUrl('/mcp');
   return (
     <div id={id} className="ai-setup">
@@ -196,7 +201,8 @@ function SetupSteps({ id, app }) {
           <AddressField address={address} />
         </li>
         <li>
-          Choose <strong>Connect</strong>, sign in to Huddle, and pick whose training {app.name} can read.
+          Choose <strong>Connect</strong>, sign in to Huddle,{' '}
+          {sharing ? <>and pick whose training {app.name} can read.</> : <>and allow it to read your training.</>}
         </li>
       </ol>
       <p className="ai-setup__note">{SETUP_NOTES[app.kind]}</p>

@@ -29,7 +29,7 @@ export default function UserMenu({ booting = false }) {
   const { people, logout, isAdmin, account, client } = useAuth();
   const reviewUrl = appReviewUrl(client?.appStoreUrl);
   const vocab = accountVocab(account?.vocab);
-  const { selfPersonId, isMember } = useAccountAccess();
+  const { selfPersonId, isMember, isOwner } = useAccountAccess();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -200,7 +200,9 @@ export default function UserMenu({ booting = false }) {
               that string is the billing screen's own primary button, and a Free household
               standing on /app/billing would then have two controls with the same accessible
               name. The header badge is "Go Plus" for the same reason. */}
-          <MenuItem label="Plan & billing" onClick={() => go('/app/billing')} />
+          {/* Owner-only: a client or assistant can change nothing here, and a client must not
+              read the trainer's renewal date or client count (Pro test pass, 2026-12-05). */}
+          {isOwner && <MenuItem label="Plan & billing" onClick={() => go('/app/billing')} />}
           {/* Help sits directly above Contact Us so the menu reads as an escalation ladder:
               answer it yourself, then ask a human. Both labels deliberately share no substring
               with Profile / App Settings / Admin Portal / Logout / Log out anyway / Cancel --

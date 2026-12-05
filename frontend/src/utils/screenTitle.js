@@ -19,6 +19,10 @@ const TITLES = {
   '/app/settings': 'App settings',
   '/app/profile': 'Profile',
   '/app/billing': 'Plan and billing',
+  // Pro-only screens (the roster is the Clients list). Missing until the 2026-12-05 Pro test pass, so
+  // their tab read "Huddle · Huddle" with an empty heading.
+  '/app/roster': 'Clients',
+  '/app/check-ins': 'Check-ins',
   '/app/contact': 'Contact us',
 };
 

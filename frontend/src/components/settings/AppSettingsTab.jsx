@@ -259,7 +259,7 @@ export default function AppSettingsTab() {
           <div style={{ fontSize: 15, fontWeight: 600 }}>
             {account?.defaultUnit}
             <span style={{ display: 'block', fontSize: 13, fontWeight: 400, color: 'var(--color-muted)', marginTop: 4 }}>
-              Set by the household owner.
+              Set by the {vocab.owner}.
             </span>
           </div>
         ) : (
@@ -327,8 +327,8 @@ export default function AppSettingsTab() {
         <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
           Shades the muscles each exercise works on a drawing of the human body, front and back: in
           About this exercise, in exercise previews and on Trends. It&rsquo;s off by default so each{' '}
-          {vocab.account} can decide whether to show anatomy drawings, which some families with
-          young children prefer to leave out. The muscle names are listed either way.
+          {vocab.account} can decide whether to show anatomy drawings, which some people prefer to
+          leave out. The muscle names are listed either way.
         </div>
         {!isOwner ? (
           <div style={{ fontSize: 15, fontWeight: 600 }}>

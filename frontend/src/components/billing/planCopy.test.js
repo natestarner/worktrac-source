@@ -44,6 +44,16 @@ describe('planCopy', () => {
     }
   });
 
+  // "What Pro includes" on a trainer's own billing screen must not sell them the family plan:
+  // household logins, Trusted logins, or AI sharing they don't have (Pro test pass, 2026-12-05).
+  it("describes a Pro practice without Plus's family lines", () => {
+    const labels = PLANS.PRO.included.map((b) => b.label.toLowerCase());
+    expect(labels.some((l) => l.includes('household'))).toBe(false);
+    expect(labels.some((l) => l.includes('trusted'))).toBe(false);
+    expect(labels.some((l) => l.includes('who you choose'))).toBe(false);
+    expect(labels.some((l) => l.includes('check-ins'))).toBe(true);
+  });
+
   // ⚠️ The softened privacy claim. What shipped is ONE account-wide switch defaulting to private,
   // so copy promising per-client granularity would describe a setting that does not exist.
   it('promises privacy the product can keep', () => {
