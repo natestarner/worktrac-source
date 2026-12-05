@@ -82,9 +82,12 @@ export function exerciseTrendHelp(metric) {
         'lift, rep count for a bodyweight exercise, time for a Time exercise. So a green dot is not always ' +
         'the highest point on this chart.',
       // The cap changes what this line's own numbers mean, so it is stated where the measure is
-      // described rather than left to the handbook alone.
-      'Only the first 12 reps of a set count towards an estimated 1RM, so a very long light set ' +
-        'cannot out-rank a heavy one.',
+      // described rather than left to the handbook alone. Not on a Time exercise's chart, which has
+      // no reps.
+      ...(spec.seconds
+        ? []
+        : ['Only the first 12 reps of a set count towards an estimated 1RM, so a very long light set ' +
+            'cannot out-rank a heavy one.']),
       'Dots are spaced evenly, so the gap between two of them does not show how much time passed.',
     ],
   };

@@ -113,15 +113,21 @@ export default function RoutineBuilder() {
   const [exercisesError, setExercisesError] = useState(false);
   const nameInputRef = useRef(null);
 
-  const handleSave = run(
-    async () => {
-      const request = routineRequest(draft, account?.defaultUnit);
-      if (!request.name || request.exercises.length === 0) {
-        setNameError(!request.name);
-        setExercisesError(request.exercises.length === 0);
-        if (!request.name) nameInputRef.current?.focus();
-        return;
-      }
+  // Checked BEFORE the gated save, so a missing name or exercise shows its message without the
+  // button flashing its saving state first (lower test pass, Dec 4).
+  function handleSave() {
+    const request = routineRequest(draft, account?.defaultUnit);
+    if (!request.name || request.exercises.length === 0) {
+      setNameError(!request.name);
+      setExercisesError(request.exercises.length === 0);
+      if (!request.name) nameInputRef.current?.focus();
+      return;
+    }
+    return save(request);
+  }
+
+  const save = run(
+    async (request) => {
       if (draft.routineId == null) await createRoutine(activePersonId, request);
       else await updateRoutine(activePersonId, draft.routineId, request);
       leavingRef.current = true;
@@ -196,6 +202,7 @@ export default function RoutineBuilder() {
     return (
       <RoutineExercisePicker
         personId={activePersonId}
+        routineName={draft.name}
         catalog={catalog}
         loading={catalogLoading}
         unavailable={catalogUnavailable}
@@ -242,6 +249,22 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
   const focusAfterRemove = useRef(null);
 
   const nameOf = (row) => exerciseById.get(row.exerciseId)?.name ?? 'Exercise';
+  const nameOfKey = (key) => {
+    const row = rows.find((r) => r.key === key);
+    return row ? nameOf(row) : 'Exercise';
+  };
+  // dnd-kit's own announcements name its ids ("Draggable item 4 was dropped over droppable area 4").
+  // A drop is announced by announceMove below, in words, so the library says only the pick-up and a
+  // cancel, by name.
+  const accessibility = {
+    ...dndAccessibility,
+    announcements: {
+      onDragStart: ({ active }) => `Picked up ${nameOfKey(active.id)}.`,
+      onDragOver: () => undefined,
+      onDragEnd: () => undefined,
+      onDragCancel: ({ active }) => `${nameOfKey(active.id)} was not moved.`,
+    },
+  };
 
   // After a remove, its button is gone and focus would fall to <body>: focus the row that took its
   // place (or the one before it), and "+ Add exercises" once the list is empty -- never a text field,
@@ -256,7 +279,7 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
   }, [rows]);
 
   function announceMove(row, newIndex) {
-    setLiveMessage(`${nameOf(row)} moved to position ${newIndex + 1} of ${rows.length}.`);
+    setLiveMessage(`${nameOf(row)} moved to step ${newIndex + 1} of ${rows.length}.`);
   }
 
   function moveByKey(index, dir) {
@@ -331,7 +354,7 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
-          accessibility={dndAccessibility}
+          accessibility={accessibility}
           onDragStart={(event) => setActiveKey(event.active.id)}
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveKey(null)}
@@ -438,7 +461,7 @@ function StepRow({ row, index, total, exercise, name, open, onToggle, onRemove, 
         <div id={detailsId} className="routine-step-details">
           <p className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</p>
           {exercise && (
-            <Button variant="ghost" size="sm" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
+            <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
               About this exercise
             </Button>
           )}

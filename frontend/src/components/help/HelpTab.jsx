@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { EXERCISE_METRICS } from '../trends/exerciseMetrics';
+import { EXERCISE_METRICS, TIME_METRICS } from '../trends/exerciseMetrics';
 import { WEEKLY_METRICS } from '../trends/weeklyMetrics';
 import { MUSCLE_MAP_HELP } from '../trends/chartHelp';
 import { DEFAULT_REST_TARGET_SECONDS, REST_CEILING_SECONDS } from '../../utils/restTarget';
@@ -869,6 +869,11 @@ export default function HelpTab() {
         <HelpTable
           head={['Metric', 'Each dot is']}
           rows={Object.values(EXERCISE_METRICS).map((m) => [m.label, m.dotMeaning])}
+        />
+        <p>A Time exercise (a plank, a stretch) has two of its own instead, drawn in minutes and seconds:</p>
+        <HelpTable
+          head={['Metric', 'Each dot is']}
+          rows={Object.values(TIME_METRICS).map((m) => [m.label, m.dotMeaning])}
         />
 
         <Note title="Three things about this chart that catch people out">

@@ -139,7 +139,8 @@ export function detailLine(ex, term) {
   const reason = matchReason(ex, term);
   const muscles = exerciseMuscles(ex).primary.slice(0, 3).map(muscleName).filter(Boolean).join(', ');
   const main = reason ?? muscles;
-  const timed = ex.trackingType === 'duration' ? 'Timed' : '';
+  // "Time", the plan's word for these exercises; "Timed" is kept for Phase 3's timed routines.
+  const timed = ex.trackingType === 'duration' ? 'Time' : '';
   return [creator, main, timed].filter(Boolean).join(' · ');
 }
 

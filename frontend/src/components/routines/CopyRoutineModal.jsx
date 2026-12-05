@@ -51,6 +51,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
         {listed.map((p) => (
           <label
             key={p.id}
+            className="copy-routine-person"
             style={{
               display: 'flex',
               alignItems: 'center',

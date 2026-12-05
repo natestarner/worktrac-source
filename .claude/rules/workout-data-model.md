@@ -399,8 +399,16 @@ dialog that held the routine, the search and its results in one scrolling panel 
   dropping them would wipe a trainer's numbers on a rename. There are no target fields on screen yet.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
-  that order. Ticks are that screen's own state: Cancel adds nothing. It hides the app's chrome like
-  the Log search (`AppShell`'s `app-shell--searching`), and does NOT focus its field on arrival.
+  that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
+  arrival.
+- **Every builder screen hides the app's chrome like the Log search** (`AppShell`'s
+  `app-shell--searching`, keyed on `builderRouteFromPath`): New, Edit and Add exercises alike, so a
+  phone shows the steps rather than the header, person bar, tabs and workout bar (lower test pass,
+  2026-12-04; only the add screen did before). "← Routines" is the way out. With no person bar on
+  screen, a person switch cannot land mid-build.
+- **New routine over an unsaved NEW routine asks** ("Discard changes?"), like Edit on another
+  routine; Cancel keeps it for the Unsaved changes card's Continue. The Log tab's "Start a routine"
+  list marks a routine with unsaved edits ("Unsaved edits"), because starting it runs the saved one.
 - **Each step shows the exercise's picture** (`ExerciseThumb` at the row's 40px, between grip and
   name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
   winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,

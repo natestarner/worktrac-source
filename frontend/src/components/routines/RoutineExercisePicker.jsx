@@ -32,7 +32,7 @@ import { useHistory } from '../../hooks/useHistory';
 // - Muscle / Equipment: a second row picks a muscle group or a kind of equipment
 //   (utils/exerciseEquipment.js reads that from the name).
 // Typing searches within whatever the chip shows, ranked as the Log's search ranks.
-export default function RoutineExercisePicker({ personId, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
+export default function RoutineExercisePicker({ personId, routineName = '', catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
   const [chip, setChip] = useState(null);
   const [muscleGroup, setMuscleGroup] = useState(null);
@@ -112,6 +112,8 @@ export default function RoutineExercisePicker({ personId, catalog, loading = fal
   return (
     <section className="exercise-search-screen routine-picker" aria-label="Add exercises">
       <div className="exercise-search-bar routine-picker-bar">
+        {/* Says which routine these go into (lower test pass, Dec 4: the screen named nothing). */}
+        <h2 className="routine-picker-title">{routineName.trim() ? `Add to ${routineName.trim()}` : 'Add to new routine'}</h2>
         <div className="routine-picker-field">
           <SearchInput
             value={term}
