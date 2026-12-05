@@ -1,6 +1,6 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // This tab's data hooks are all mocked, but OfflineDataNotice reads the durable outbox count
 // straight off the mutation cache, so the tree still needs a real QueryClient around it.
@@ -76,6 +76,50 @@ describe('RoutinesTab offline', () => {
     expect(screen.getByRole('button', { name: 'Copy to…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(screen.getByText(/Offline.*data as of/)).toBeInTheDocument();
+  });
+
+  it('says routines need a connection when they were never loaded here, never "No routines yet"', () => {
+    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: true, isFetching: false, refetch: vi.fn(), updatedAt: 0 });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+
+    expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
+    expect(screen.queryByText('No routines yet.')).not.toBeInTheDocument();
+  });
+
+  it('still says "No routines yet" for a person who has none', () => {
+    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+
+    expect(screen.getByText('No routines yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Routines need a connection the first time.')).not.toBeInTheDocument();
+  });
+
+  // Phase 1d: how often each routine has been done, and the way into its report.
+  it('shows how often a routine has been done and opens its report', () => {
+    useRoutines.mockReturnValue({
+      routines: [{ ...routine, timesDone: 6, lastDoneAt: '2026-12-03T18:00:00Z' }],
+      loading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      updatedAt: 1,
+    });
+    renderWithQuery(
+      <MemoryRouter initialEntries={['/app/routines']}>
+        <Routes>
+          <Route path="/app/routines" element={<RoutinesTab />} />
+          <Route path="/app/routines/:routineId/report" element={<div>report page</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/^Done 6 times · last /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See report' }));
+    expect(screen.getByText('report page')).toBeInTheDocument();
+  });
+
+  it('says a routine never done is not done yet', () => {
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.getByText('Not done yet')).toBeInTheDocument();
   });
 
   it('still lets a routine be started while offline (purely local, no network)', () => {

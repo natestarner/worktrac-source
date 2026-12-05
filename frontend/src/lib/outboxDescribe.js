@@ -41,6 +41,8 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
       return { kind, personName, exerciseName, detail: 'deleted a set' };
     case 'saveNote':
       return { kind, personName, exerciseName, detail: variables.note?.trim() ? 'updated the note' : 'cleared the note' };
+    case 'endRoutineRun':
+      return { kind, personName, exerciseName: null, detail: `finished ${variables.routineName || 'a routine'}` };
     case 'endWorkout':
       return { kind, personName, exerciseName: null, detail: 'ended the workout' };
     case 'favorite':

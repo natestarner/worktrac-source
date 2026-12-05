@@ -6,7 +6,11 @@ import { apiClient } from './client';
 //
 // durationSeconds carries a hold's seconds instead of a rep count (reps is then 0). Both endpoints
 // take it -- rest_seconds still keys off WHICH endpoint handled the write, never off the measure.
-export function logLiveSet(personId, { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt }) {
+//
+// routineRun (phase 1d) names the routine run a live set was logged in -- { key, routineId,
+// routineName, startedAt, stepId } -- and is sent only when present. A past workout's sets join no
+// run, so logSetIntoSession takes none.
+export function logLiveSet(personId, { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun }) {
   return apiClient.post(`/api/people/${personId}/live-sets`, {
     exerciseId,
     weight,
@@ -14,6 +18,7 @@ export function logLiveSet(personId, { exerciseId, weight, reps, durationSeconds
     durationSeconds,
     idempotencyKey,
     clientLoggedAt,
+    ...(routineRun?.key ? { routineRun } : {}),
   });
 }
 

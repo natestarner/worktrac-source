@@ -552,6 +552,30 @@ export default function HelpTab() {
           Before you&rsquo;ve logged anything there&rsquo;s no workout yet, so it just offers{' '}
           <T>End routine</T>.
         </p>
+        <p>
+          If you logged a set in the routine, ending it shows <strong>Push Day complete</strong>: how
+          long it took, who did it, which time this is (&ldquo;6th time&rdquo;), and a line for each
+          new best you set. Tap <T>Done</T> to close it. This works the same with no signal: the
+          routine is counted once its sets sync.
+        </p>
+
+        <h3 className="help-h3">How often, and how it&rsquo;s going</h3>
+        <p>
+          Each routine on the <T>Routines</T> tab says how many times it&rsquo;s been done and when
+          last. A routine counts as done once you&rsquo;ve logged at least one set in it. Tap{' '}
+          <T>See report</T> for the times done, the last time, who did it, the average length, and
+          each step&rsquo;s best set, time by time. Changing a routine keeps its history: moving,
+          renaming or adding a step doesn&rsquo;t reset the others.
+        </p>
+        <p>
+          In <a href="#history">History</a>, a workout done from a routine names it under the date,
+          with how long it took (&ldquo;Push Day &middot; 52 min&rdquo;).
+        </p>
+        <p>
+          The report needs a connection the first time you open it on a device; after that it shows
+          what it last read. On a new device with no connection, the <T>Routines</T> tab says
+          routines need a connection the first time, instead of saying you have none.
+        </p>
 
         <h3 className="help-h3">Going off-script</h3>
         <ul>
@@ -1550,7 +1574,7 @@ export default function HelpTab() {
               <li>Session notes</li>
               <li>Favoriting</li>
               <li>Creating your own exercise</li>
-              <li>Running a routine</li>
+              <li>Running and finishing a routine</li>
               <li>Reading History, PRs, Trends and routines</li>
               <li>Searching the exercise library</li>
             </ul>
@@ -1565,6 +1589,7 @@ export default function HelpTab() {
               <li>Changing units or the rest-timer setting</li>
               <li>Logging a past workout</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
+              <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>
               <li>Changing your plan or managing billing</li>
               <li>Deleting your account</li>

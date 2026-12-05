@@ -239,6 +239,20 @@ describe('registerOfflineMutationDefaults dispatches to the right endpoint', () 
     expect(logSetIntoSession).not.toHaveBeenCalled();
   });
 
+  // Phase 1d: a live set carries its routine run, so the server opens the run from it however
+  // late the set lands. A set added to a past workout joins no run.
+  it('a live set carries its routine run; a past-workout set never does', async () => {
+    const routineRun = { key: 'run-1', routineId: 4, routineName: 'Push Day', startedAt: 't0', stepId: 9 };
+    await dispatch({ mode: 'live', personId: 7, exerciseId: 3, weight: 100, reps: 5, idempotencyKey: 'k3', clientLoggedAt: 't', routineRun });
+    await dispatch({ mode: 'session', sessionId: 42, personId: 7, exerciseId: 3, weight: 100, reps: 5, idempotencyKey: 'k4', clientLoggedAt: 't', routineRun });
+    await dispatch({ mode: 'live', personId: 7, exerciseId: 3, weight: 100, reps: 5, idempotencyKey: 'k5', clientLoggedAt: 't' });
+
+    expect(logLiveSet.mock.calls[0][1].routineRun).toEqual(routineRun);
+    expect(logSetIntoSession.mock.calls[0][1]).not.toHaveProperty('routineRun');
+    // A set queued by a build from before runs has none, and sends none.
+    expect(logLiveSet.mock.calls[1][1]).not.toHaveProperty('routineRun');
+  });
+
   it('a set logged into a specific session posts to the session endpoint', async () => {
     await dispatch({ mode: 'session', sessionId: 42, personId: 7, exerciseId: 3, weight: 100, reps: 5, idempotencyKey: 'k2', clientLoggedAt: 't' });
     expect(logSetIntoSession).toHaveBeenCalledWith(42, expect.objectContaining({ exerciseId: 3, idempotencyKey: 'k2' }));

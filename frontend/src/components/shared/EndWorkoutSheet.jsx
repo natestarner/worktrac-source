@@ -11,11 +11,13 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSessionRecap } from '../../hooks/useSessionRecap';
+import { useRoutines } from '../../hooks/useRoutines';
 import { LIVE_WORKOUT_ID, VIEWER_ZONE, useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { accountVocab } from '../../utils/accountVocab';
 import { localeFormat } from '../../utils/datetime';
 import { sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
-import { workoutHeadline } from '../../utils/workoutHeadline';
+import { workoutHeadline, workoutRecords } from '../../utils/workoutHeadline';
+import { formatRunLength, nthTimeOf, ordinal, secondsBetween } from '../../utils/routineRuns';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import AddPersonModal from './AddPersonModal';
 import Button from './Button';
@@ -144,6 +146,27 @@ function WorkoutCard({ personName, date, tiles, headline }) {
 // With no workout to end (`canEndWorkout` false: a routine started and nothing logged yet, or a
 // past workout being edited, which the live session's End must never touch), only the routine
 // can end, so the first button goes and "only" with it.
+// Routine complete (phase 1d): what follows the routine question when the run had a set in it.
+// The time, who did it, which time this is, and any new records as quiet lines -- captured at the
+// tap like the card, from what the device holds, so it reads the same with or without a signal.
+function RoutineComplete({ complete }) {
+  const facts = [formatRunLength(complete.seconds), complete.who, complete.nth ? `${ordinal(complete.nth)} time` : null]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <div className="routine-complete">
+      {facts && <p className="routine-complete-facts">{facts}</p>}
+      {complete.records.length > 0 && (
+        <ul className="routine-complete-records" aria-label="New records">
+          {complete.records.map((name) => (
+            <li key={name}>New best on {name}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function RoutineActions({ personId, canEndWorkout, onEndBoth, onEndRoutineOnly, onBack }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
@@ -175,7 +198,11 @@ export default function EndWorkoutSheet({
   onClose,
 }) {
   const { clearRestTimer } = useUI();
-  const { setRestTimer } = useAppState();
+  const { setRestTimer, activePersonId, routineRun } = useAppState();
+  // The run being ended (phase 1d) -- the active person's, which is who the routine question is
+  // always opened for. Read live and captured at the tap: ending the routine clears it.
+  const run = routineRun && activePersonId === personId ? routineRun : null;
+  const { routines } = useRoutines(personId);
   const { people, account } = useAuth();
   const { isMember } = useAccountAccess();
   const compact = useMediaQuery('(max-width: 599px)');
@@ -184,6 +211,8 @@ export default function EndWorkoutSheet({
   const stats = useStatsFromHistory(personId);
   // `{ summary, tiles, headline, reviewDue }` captured at the End tap, or null while asking.
   const [done, setDone] = useState(null);
+  // The Routine complete screen's facts, captured when the routine is ended, or null.
+  const [complete, setComplete] = useState(null);
   const [addingPerson, setAddingPerson] = useState(false);
   // The moment the sheet opened: the card's date, and the "now" its headline is judged against.
   const [openedAt] = useState(() => Date.now());
@@ -213,6 +242,35 @@ export default function EndWorkoutSheet({
     [hasSets, stats.digests, stats.status, stats.historyWindow, workoutId, openedAt],
   );
 
+  // Routine complete's facts, at the tap: only for a routine with a set logged in it (a run the
+  // server will count). "Nth time" comes from the Routines list's count, plus this run unless the
+  // list already counted it (nthTimeOf).
+  function captureComplete() {
+    if (!routine?.hadSets || !run) return null;
+    const records = workoutRecords(stats.digests, {
+      workoutId,
+      ready: stats.status === 'ready',
+      zone: VIEWER_ZONE,
+      now: Date.now(),
+      windowStart: stats.historyWindow?.windowStart ?? null,
+    });
+    return {
+      name: routine.name,
+      seconds: secondsBetween(run.startedAt, new Date().toISOString()),
+      who: personName ?? null,
+      nth: nthTimeOf(routines.find((r) => r.id === run.routineId), run.key),
+      records,
+    };
+  }
+
+  // "End routine only" (or "End routine"): the routine ends and the workout carries on. With a run
+  // to report, the sheet stays open as Routine complete; its Done then closes it with nothing more.
+  function handleEndRoutineOnly() {
+    const captured = captureComplete();
+    onEndRoutineOnly({ staysOpen: !!captured });
+    if (captured) setComplete(captured);
+  }
+
   // Only while the household is one person, only for whoever can add one (MANAGE_PEOPLE is
   // owner-only, and PersonPillBar hides its button from a member for the same reason), and only
   // until it has been answered. A second person answers it; so does "Just me", which is
@@ -222,6 +280,7 @@ export default function EndWorkoutSheet({
   function handleEnd() {
     // Captured first, while the workout is still live in every cache it is read from.
     const captured = { tiles, headline };
+    const completed = routine ? captureComplete() : null;
     // Record the ended id SYNCHRONOUSLY before touching the query cache. The cache clear below only
     // reaches disk on the persister's next throttled tick, so a silent service-worker reload can
     // restore this finished session and -- because it carries a real id -- have it treated as live.
@@ -250,8 +309,10 @@ export default function EndWorkoutSheet({
     // lib/reviewPrompt.js (3rd workout, then every 5th); a no-op on the web.
     const reviewDue = noteWorkoutEnded({ setCount });
     // staysOpen: the "Workout done" state is the confirmation then, so SessionBar adds no toast.
-    onEnded({ hadSets: !!captured.tiles, staysOpen: !!(captured.tiles && askForPerson) });
-    if (captured.tiles && askForPerson) {
+    const staysOpen = !!((captured.tiles && askForPerson) || completed);
+    onEnded({ hadSets: !!captured.tiles, staysOpen });
+    if (completed) setComplete(completed);
+    if (staysOpen) {
       setDone({ ...captured, reviewDue });
     } else {
       onClose({ reviewDue });
@@ -269,8 +330,16 @@ export default function EndWorkoutSheet({
 
   // No workout to end, no card: whatever the recap counts belongs to a live session this sheet
   // has been told is not there (or is not the one on screen).
-  const card = done ?? (tiles && canEndWorkout ? { tiles, headline } : null);
-  const asking = done ? 'Workout done' : routine ? `End ${routine.name}?` : 'End this workout?';
+  // After "End routine only" the workout carries on, so it has no card to show yet.
+  const card = done ?? (tiles && canEndWorkout && !complete ? { tiles, headline } : null);
+  const asking = complete
+    ? `${complete.name} complete`
+    : done
+      ? 'Workout done'
+      : routine
+        ? `End ${routine.name}?`
+        : 'End this workout?';
+  const askingForPerson = !!(done?.tiles && askForPerson);
 
   return (
     <Modal
@@ -279,7 +348,9 @@ export default function EndWorkoutSheet({
       align={compact ? 'bottom' : 'center'}
       width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
     >
-      {routine && !done && (
+      {complete && <RoutineComplete complete={complete} />}
+
+      {routine && !done && !complete && (
         <p
           style={{
             margin: '0 0 var(--space-3)',
@@ -294,7 +365,11 @@ export default function EndWorkoutSheet({
 
       {card && <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />}
 
-      {routine && !done ? (
+      {complete && !askingForPerson ? (
+        <Button variant="primary" size="lg" onClick={done ? close : onCancel} style={{ width: '100%' }}>
+          Done
+        </Button>
+      ) : routine && !done ? (
         <>
           {canEndWorkout && (
             <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
@@ -305,7 +380,7 @@ export default function EndWorkoutSheet({
             personId={personId}
             canEndWorkout={canEndWorkout}
             onEndBoth={handleEnd}
-            onEndRoutineOnly={onEndRoutineOnly}
+            onEndRoutineOnly={handleEndRoutineOnly}
             onBack={onCancel}
           />
         </>

@@ -54,7 +54,8 @@ public class HistoryMonths {
     // the sessions' date filter.
     private static final String LOAD = """
             WITH vs AS (
-                SELECT id, started_at, ended_at, manual, row_version, CONVERT(CHAR(7), started_at, 126) AS month
+                SELECT id, started_at, ended_at, manual, routine_name, row_version,
+                       CONVERT(CHAR(7), started_at, 126) AS month
                 FROM workout_sessions
                 WHERE person_id = :personId %1$s
             ),
@@ -69,13 +70,14 @@ public class HistoryMonths {
                    CAST(NULL AS NVARCHAR(200)) AS exercise_name, CAST(NULL AS BIGINT) AS exercise_rv,
                    CAST(NULL AS DECIMAL(6,2)) AS weight, CAST(NULL AS INT) AS reps,
                    CAST(NULL AS INT) AS duration_seconds, CAST(NULL AS NVARCHAR(2)) AS unit,
-                   CAST(NULL AS DATETIME2) AS created_at, CAST(NULL AS NVARCHAR(1000)) AS note
+                   CAST(NULL AS DATETIME2) AS created_at, CAST(NULL AS NVARCHAR(1000)) AS note,
+                   vs.routine_name
             FROM vs
             UNION ALL
             SELECT 'T', vs.month, s.session_id,
                    NULL, NULL, NULL, CAST(s.row_version AS BIGINT),
                    s.id, s.exercise_id, e.name, CAST(e.row_version AS BIGINT),
-                   s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL
+                   s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL, NULL
             FROM %3$s
             INNER HASH JOIN person_exercises e ON e.id = s.exercise_id
             WHERE s.person_id = :personId
@@ -83,7 +85,7 @@ public class HistoryMonths {
             SELECT 'N', vs.month, sen.session_id,
                    NULL, NULL, NULL, CAST(sen.row_version AS BIGINT),
                    NULL, sen.exercise_id, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, sen.note
+                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL
             FROM vs INNER LOOP JOIN session_exercise_notes sen ON sen.session_id = vs.id
             """;
 
@@ -198,7 +200,7 @@ public class HistoryMonths {
                 case "S" -> sessions.put(sessionId, new SessionRow(sessionId, month,
                         instant(rs.getObject("started_at", LocalDateTime.class)),
                         instant(rs.getObject("ended_at", LocalDateTime.class)),
-                        rs.getBoolean("manual"), rv));
+                        rs.getBoolean("manual"), rs.getString("routine_name"), rv));
                 case "T" -> sets.add(new SetRow(sessionId, month, rs.getLong("set_id"),
                         rs.getLong("exercise_id"), rs.getString("exercise_name"),
                         BigInteger.valueOf(rs.getLong("exercise_rv")),
@@ -272,7 +274,8 @@ public class HistoryMonths {
                                 .toList(),
                         notes.get(exerciseSets.get(0).exerciseId())))
                 .toList();
-        return new HistorySessionDto(session.id(), session.startedAt(), session.endedAt(), session.manual(), entries);
+        return new HistorySessionDto(session.id(), session.startedAt(), session.endedAt(), session.manual(),
+                session.routineName(), entries);
     }
 
     private static LocalDateTime utc(Instant instant) {
@@ -316,7 +319,8 @@ public class HistoryMonths {
         }
     }
 
-    private record SessionRow(long id, String month, Instant startedAt, Instant endedAt, boolean manual, BigInteger rv) {}
+    private record SessionRow(long id, String month, Instant startedAt, Instant endedAt, boolean manual,
+                              String routineName, BigInteger rv) {}
 
     private record SetRow(long sessionId, String month, long id, long exerciseId, String exerciseName,
                           BigInteger exerciseRv, BigDecimal weight, int reps, Integer durationSeconds,

@@ -9,7 +9,8 @@ export function listRoutines(personId) {
 // "no target", never "leave what was there". Anything that edits a routine must round-trip what it
 // read, not just the ids.
 //
-// Each entry: { exerciseId, targetWeight?, targetReps?, targetUnit? }.
+// Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit? }. `id` (phase 1d) is the step's own id when
+// it already exists, so a reorder keeps each step's identity; omit it for a new step.
 export function createRoutine(personId, { name, exercises }) {
   return apiClient.post(`/api/people/${personId}/routines`, { name, exercises });
 }
@@ -30,4 +31,15 @@ export function reorderRoutines(personId, routineIds) {
 
 export function copyRoutine(personId, routineId, targetPersonIds) {
   return apiClient.post(`/api/people/${personId}/routines/${routineId}/copy`, { targetPersonIds });
+}
+
+// Phase 1d: a routine run ends with one ordinary queued write. The run itself was opened on the
+// server by the first set that carried its key, so a key the server never saw is a no-op (204).
+export function endRoutineRun(personId, key, endedAt) {
+  return apiClient.put(`/api/people/${personId}/routine-runs/${encodeURIComponent(key)}/end`, { endedAt });
+}
+
+// How often a routine has been done and each step over time. An online read, cached like any query.
+export function getRoutineReport(personId, routineId) {
+  return apiClient.get(`/api/people/${personId}/routines/${routineId}/report`);
 }

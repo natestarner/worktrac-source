@@ -418,3 +418,38 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Equipment is read from the exercise's name** (`utils/exerciseEquipment.js`): there is no
   equipment field. A library exercise whose name doesn't say is in its by-name list, which the
   test checks against the library's picture files.
+
+## Routine runs and stable step ids (phase 1d, V133-V136)
+
+Full narrative: `docs/architecture/data-model.md`, "Routine runs".
+
+- **A routine's steps keep their ids across an edit.** `RoutineService#keepSteps` matches each
+  requested row to an existing step by its `id` (the builder sends `RoutineExerciseDto.id` back),
+  then an id-less row (a new step, or every row from a build before ids) claims the first unclaimed
+  step of the same exercise. It used to clear and rebuild, which gave every step a new id on every
+  save. **Never go back to clear-and-rebuild**: the sets logged at a step and the report hang off
+  the id. An id that is not this routine's step, or names another exercise, is a new step, never a
+  400 (a stale draft would hit it).
+- **The DEVICE names a run** (`PERSON_DEFAULTS.routineRun.key`, minted by `startRoutine`), so
+  starting a routine needs no connection. Every live set carries `routineRun` on its durable
+  variables (`LogSetRequest.routineRun`); the server opens `routine_runs` the first time it sees the
+  key (`RoutineRunService#attach`), so a run logged offline is opened by whichever of its sets lands
+  first. Ending it is one queued `END_ROUTINE_RUN` (`PUT /routine-runs/{key}/end`), sent by ONE
+  watcher in `AppStateProvider` whenever a person's run key goes away. Don't add a second end call
+  at a call site.
+- **`routineRun` can never refuse a set.** Every problem with it (blank or long key, another
+  person's key, a step that is not the routine's, a deleted routine) keeps the set and drops only
+  the bad part. A 4xx here would discard a queued set (`resolveMeasure`'s rule). A key race is
+  answered like a set-key race (`answeringConcurrentCopies`, `UX_routine_runs_client_key`).
+- **Live sets only.** A set added to a past workout (`logSetIntoSession`) joins no run, for the
+  same reason it gets no `rest_seconds`. `workout_sets.routine_run_id` is `updatable = false`.
+- **Routine and step ids are soft references** (no FK): History outlives a deleted routine or
+  step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
+  name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
+  `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
+- **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
+  `timesDone` + `lastRunKey` tell Routine complete whether this run is already counted
+  (`utils/routineRuns.js#nthTimeOf`).
+- **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
+  `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
+  covering it.

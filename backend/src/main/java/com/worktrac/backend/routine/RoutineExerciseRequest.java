@@ -28,7 +28,12 @@ public record RoutineExerciseRequest(
         @NotNull Long exerciseId,
         @DecimalMin(value = "0", message = "must be 0 or greater") BigDecimal targetWeight,
         @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
-        @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit) {
+        @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit,
+        // The step's stable id when this row is an existing step (RoutineExerciseDto.id); null for a
+        // step added in this edit. Optional and never validated: an id that is not one of this
+        // routine's steps is simply a new step (RoutineService.update), and a build that predates
+        // step ids sends none at all.
+        Long id) {
 
     /** True when this carries a weight the client can actually render. */
     public boolean hasWeightTarget() {

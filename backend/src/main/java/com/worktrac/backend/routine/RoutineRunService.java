@@ -1,0 +1,272 @@
+package com.worktrac.backend.routine;
+
+import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.membership.AccountAccess;
+import com.worktrac.backend.person.Person;
+import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.workoutsession.WorkoutSession;
+import com.worktrac.backend.workoutset.LogSetRoutineRun;
+import com.worktrac.backend.workoutset.WorkoutSet;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Routine runs (phase 1d): one time a person ran one of their routines.
+ *
+ * <h2>Named by the device, opened by the first set</h2>
+ *
+ * Starting a routine writes nothing. The device mints a key, every live set logged while the routine
+ * runs carries it ({@link LogSetRoutineRun}), and {@link #attach} opens the run the first time the
+ * server sees the key -- the way {@code WorkoutSessionService.getOrCreateLiveSession} opens a workout
+ * on its first set. So starting a routine works identically in every connectivity mode, nothing waits
+ * on the network, and there is no new kind of offline write. Finishing the run is one ordinary queued
+ * write ({@link #end}).
+ *
+ * <h2>Nothing here may refuse a set</h2>
+ *
+ * {@link #attach} runs inside a live set's write, and a definitive 4xx permanently discards a set the
+ * outbox may have held through a whole outage. So every doubt resolves to keeping the set and
+ * dropping only the routine detail: a malformed key, another person's run, a step no longer in the
+ * routine. {@link #end} is equally lenient: ending a run the server has never seen (nothing was
+ * logged in it) is a no-op, never a 404.
+ */
+@Service
+public class RoutineRunService {
+
+    static final int KEY_MAX = 64;
+    static final int NAME_MAX = RoutineService.NAME_MAX;
+
+    private final RoutineRunRepository runRepository;
+    private final RoutineRepository routineRepository;
+    private final RoutineExerciseRepository stepRepository;
+    private final PersonService personService;
+    private final Clock clock;
+
+    public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
+                             RoutineExerciseRepository stepRepository, PersonService personService, Clock clock) {
+        this.runRepository = runRepository;
+        this.routineRepository = routineRepository;
+        this.stepRepository = stepRepository;
+        this.personService = personService;
+        this.clock = clock;
+    }
+
+    /**
+     * Places a not-yet-saved live set in its routine run, opening the run if this is the first the
+     * server has heard of it, and names the workout's routine for History. Runs inside the caller's
+     * write transaction; does nothing at all when the set carries no run.
+     *
+     * <p>⚠️ Two first sets of one run racing (the same set replayed while its first copy is still in
+     * flight, which is what lie-fi produces) both find no run, and the second insert hits
+     * UX_routine_runs_client_key. {@code WorkoutSetService.answeringConcurrentCopies} answers that copy
+     * with the set that won, exactly as it does for the set's own key.
+     */
+    public void attach(Person person, WorkoutSession session, WorkoutSet set, LogSetRoutineRun ref,
+                       Instant loggedAt) {
+        String key = cleanKey(ref == null ? null : ref.key());
+        if (key == null) {
+            return;
+        }
+        RoutineRun run = runRepository.findByClientKey(key).orElse(null);
+        if (run == null) {
+            run = runRepository.saveAndFlush(open(person, key, ref, loggedAt));
+        } else if (!run.getPersonId().equals(person.getId())) {
+            // Another person's run. A device names a run per person, so this is a forged or confused
+            // key -- keep the set, outside any run. (Family runs, phase 2, widen exactly this check.)
+            return;
+        }
+        Long stepId = ref.stepId() != null && run.getRoutineId() != null
+                && stepRepository.existsByIdAndRoutine_Id(ref.stepId(), run.getRoutineId())
+                ? ref.stepId()
+                : null;
+        set.placeInRoutineRun(run.getId(), stepId);
+        session.nameRoutineIfUnnamed(run.getRoutineName());
+    }
+
+    private RoutineRun open(Person person, String key, LogSetRoutineRun ref, Instant loggedAt) {
+        // Only the person's own routine is recorded; a routine since deleted (or never theirs) leaves
+        // the run naming no routine, but still named for History.
+        Routine routine = ref.routineId() == null
+                ? null
+                : routineRepository.findByIdAndPerson_Id(ref.routineId(), person.getId()).orElse(null);
+        String name = cleanName(ref.routineName());
+        if (name == null) {
+            name = routine != null ? routine.getName() : "Routine";
+        }
+        // The device's start, unless it is missing or after the set itself (a skewed clock): a run
+        // cannot start after its own first set.
+        Instant startedAt = ref.startedAt() == null || ref.startedAt().isAfter(loggedAt) ? loggedAt : ref.startedAt();
+        return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt);
+    }
+
+    /**
+     * Ends a run: the first end wins, and an end the server cannot place (no run under that key for
+     * this person -- nothing was logged in it) is quietly nothing. The time is the device's, kept
+     * between the run's start and now.
+     */
+    @Transactional
+    public void end(AccountAccess access, Long personId, String key, Instant endedAt) {
+        Person person = personService.requireWritablePerson(personId, access);
+        String clean = cleanKey(key);
+        if (clean == null) {
+            return;
+        }
+        runRepository.findByClientKeyAndPersonId(clean, person.getId()).ifPresent(run -> {
+            Instant now = clock.instant();
+            Instant at = endedAt == null || endedAt.isAfter(now) ? now : endedAt;
+            run.endAt(at.isBefore(run.getStartedAt()) ? run.getStartedAt() : at);
+        });
+    }
+
+    /** What the Routines list shows about each routine's runs. */
+    public record Tally(int timesDone, Instant lastDoneAt, String lastRunKey) {
+    }
+
+    /** Per routine id, for every routine of this person's that has been done. One statement. */
+    public Map<Long, Tally> tallies(Long personId) {
+        Map<Long, Tally> out = new HashMap<>();
+        for (Object[] row : runRepository.tallyByRoutine(personId)) {
+            out.put(((Number) row[0]).longValue(),
+                    new Tally(((Number) row[1]).intValue(), utcInstant(row[2]), (String) row[3]));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public RoutineReportDto report(AccountAccess access, Long personId, Long routineId) {
+        Person person = personService.requireVisiblePerson(personId, access);
+        Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
+                .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
+
+        List<RoutineRun> runs = runRepository.findDoneRuns(person.getId(), routine.getId());
+        List<WorkoutSet> sets = runRepository.findSetsInRuns(person.getId(), routine.getId());
+        Map<Long, List<WorkoutSet>> setsByRun = new HashMap<>();
+        for (WorkoutSet set : sets) {
+            setsByRun.computeIfAbsent(set.getRoutineRunId(), id -> new ArrayList<>()).add(set);
+        }
+
+        List<RoutineReportDto.Run> allRuns = new ArrayList<>();
+        long measuredTotal = 0;
+        int measured = 0;
+        for (RoutineRun run : runs) {
+            List<WorkoutSet> runSets = setsByRun.getOrDefault(run.getId(), List.of());
+            Long seconds = runSeconds(run, runSets);
+            if (seconds != null) {
+                measuredTotal += seconds;
+                measured++;
+            }
+            allRuns.add(new RoutineReportDto.Run(run.getStartedAt(), seconds, runSets.size()));
+        }
+        List<RoutineRun> recent = runs.subList(Math.max(0, runs.size() - RoutineReportDto.RECENT_RUNS), runs.size());
+
+        List<RoutineReportDto.Step> steps = new ArrayList<>();
+        for (RoutineExercise step : routine.getExercises()) {
+            List<RoutineReportDto.Point> points = new ArrayList<>();
+            for (RoutineRun run : recent) {
+                List<WorkoutSet> atStep = setsByRun.getOrDefault(run.getId(), List.of()).stream()
+                        .filter(s -> step.getId().equals(s.getRoutineStepId()))
+                        .toList();
+                if (!atStep.isEmpty()) {
+                    WorkoutSet best = best(atStep);
+                    points.add(new RoutineReportDto.Point(run.getStartedAt(), best.getWeight(), best.getReps(),
+                            best.getDurationSeconds(), best.getUnit(), atStep.size()));
+                }
+            }
+            steps.add(new RoutineReportDto.Step(step.getId(), step.getExercise().getId(),
+                    step.getExercise().getName(), step.getExercise().isDurationTracked(), points));
+        }
+
+        return new RoutineReportDto(
+                routine.getId(),
+                routine.getName(),
+                runs.size(),
+                runs.isEmpty() ? null : runs.get(runs.size() - 1).getStartedAt(),
+                runs.isEmpty() ? List.of() : List.of(person.getName()),
+                measured == 0 ? null : Math.round((double) measuredTotal / measured),
+                allRuns.subList(Math.max(0, allRuns.size() - RoutineReportDto.RECENT_RUNS), allRuns.size()),
+                steps);
+    }
+
+    // How long a run took: its start to its end, or -- never ended (the workout was ended from the
+    // session bar, or the app was closed) -- to its last set. Null when there is nothing to measure.
+    static Long runSeconds(RoutineRun run, List<WorkoutSet> sets) {
+        Instant end = run.getEndedAt();
+        if (end == null) {
+            end = sets.stream().map(WorkoutSet::getCreatedAt).max(Instant::compareTo).orElse(null);
+        }
+        if (end == null) {
+            return null;
+        }
+        long seconds = Duration.between(run.getStartedAt(), end).getSeconds();
+        return seconds <= 0 ? null : seconds;
+    }
+
+    // The step's best set in one run: for a Time exercise the longest; otherwise the heaviest (compared
+    // in pounds, so a kg set and an lb set rank honestly), then the most reps.
+    static WorkoutSet best(List<WorkoutSet> sets) {
+        WorkoutSet best = sets.get(0);
+        for (WorkoutSet set : sets) {
+            if (set.getDurationSeconds() != null || best.getDurationSeconds() != null) {
+                int a = set.getDurationSeconds() == null ? 0 : set.getDurationSeconds();
+                int b = best.getDurationSeconds() == null ? 0 : best.getDurationSeconds();
+                if (a > b) {
+                    best = set;
+                }
+                continue;
+            }
+            int byWeight = pounds(set).compareTo(pounds(best));
+            if (byWeight > 0 || (byWeight == 0 && set.getReps() > best.getReps())) {
+                best = set;
+            }
+        }
+        return best;
+    }
+
+    private static BigDecimal pounds(WorkoutSet set) {
+        return "kg".equals(set.getUnit()) ? set.getWeight().multiply(new BigDecimal("2.20462")) : set.getWeight();
+    }
+
+    static String cleanKey(String key) {
+        if (key == null) {
+            return null;
+        }
+        String trimmed = key.trim();
+        return trimmed.isEmpty() || trimmed.length() > KEY_MAX ? null : trimmed;
+    }
+
+    static String cleanName(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        String trimmed = name.trim();
+        return trimmed.length() > NAME_MAX ? trimmed.substring(0, NAME_MAX).stripTrailing() : trimmed;
+    }
+
+    private static Instant utcInstant(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Timestamp ts) {
+            return ts.toLocalDateTime().toInstant(ZoneOffset.UTC);
+        }
+        if (value instanceof LocalDateTime ldt) {
+            return ldt.toInstant(ZoneOffset.UTC);
+        }
+        if (value instanceof Instant instant) {
+            return instant;
+        }
+        throw new IllegalStateException("Unexpected timestamp type " + value.getClass());
+    }
+}

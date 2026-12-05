@@ -1,0 +1,157 @@
+import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useAppState } from '../../context/AppStateContext';
+import { getRoutineReport } from '../../api/routines';
+import { queryKeys } from '../../api/queryKeys';
+import { useGoBack } from '../../hooks/useGoBack';
+import BackLink from '../shared/BackLink';
+import Card from '../shared/Card';
+import EmptyState from '../shared/EmptyState';
+import SectionLabel from '../shared/SectionLabel';
+import Skeleton from '../shared/Skeleton';
+import RefreshIndicator from '../shared/RefreshIndicator';
+import { IconClipboardList } from '../shared/icons';
+import { formatDate } from '../../utils/datetime';
+import { formatSetSpaced } from '../../utils/formatSet';
+import { formatRunLength, timesDoneLabel } from '../../utils/routineRuns';
+import { ROUTINES_PATH } from './routineRoutes';
+
+// One routine's report (phase 1d), reached from its row on the Routines tab: how often it has been
+// done, when last, by whom, how long it usually takes, and each step's best set run by run.
+//
+// An online read (GET /routines/{id}/report), cached and persisted like any query, so a report
+// this device has opened before still shows offline. One never opened here with no way to fetch
+// it says so, keyed on the READ's state, never on useOnlineStatus -- the same rule as the
+// Routines list (resilience.md's register).
+export default function RoutineReport() {
+  const { routineId: routineIdParam } = useParams();
+  const routineId = Number(routineIdParam);
+  const { activePersonId } = useAppState();
+  const goBack = useGoBack(ROUTINES_PATH);
+
+  const query = useQuery({
+    queryKey: queryKeys.routineReport(activePersonId, routineId),
+    queryFn: () => getRoutineReport(activePersonId, routineId),
+    enabled: !!activePersonId && Number.isFinite(routineId),
+    // A routine that is gone (deleted, or another person's) answers 404; asking again won't change it.
+    retry: (count, error) => error?.status !== 404 && count < 3,
+  });
+  const report = query.data;
+  const unavailable = report === undefined && (query.isPaused || (query.isError && query.error?.status !== 404));
+  const gone = report === undefined && query.error?.status === 404;
+
+  return (
+    <div>
+      <BackLink onClick={goBack}>← Routines</BackLink>
+      <RefreshIndicator show={query.isFetching && !query.isLoading} />
+
+      {query.isLoading && (
+        <Card>
+          <Skeleton width={180} height={20} style={{ marginBottom: 12 }} />
+          <Skeleton width={240} height={14} />
+        </Card>
+      )}
+
+      {unavailable && (
+        <EmptyState
+          icon={IconClipboardList}
+          title="The report needs a connection the first time."
+          body="You can still start the routine and log it."
+        />
+      )}
+
+      {gone && <EmptyState icon={IconClipboardList} title="This routine is gone." body="It may have been deleted." />}
+
+      {report && <ReportBody report={report} />}
+    </div>
+  );
+}
+
+function ReportBody({ report }) {
+  const done = timesDoneLabel(report.timesDone);
+  const average = formatRunLength(report.averageSeconds);
+  return (
+    <div className="routine-report">
+      <h1 className="routine-report-title">{report.name}</h1>
+
+      {!done ? (
+        <EmptyState
+          icon={IconClipboardList}
+          title="Not done yet."
+          body="Start it from Routines, and each time you do it shows here."
+        />
+      ) : (
+        <>
+          <Card as="section" aria-label="Summary">
+            <dl className="routine-report-stats">
+              <div>
+                <dt>Times done</dt>
+                <dd>{report.timesDone}</dd>
+              </div>
+              <div>
+                <dt>Last done</dt>
+                <dd>{formatDate(report.lastDoneAt)}</dd>
+              </div>
+              <div>
+                <dt>Who</dt>
+                <dd>{report.people?.length ? report.people.join(', ') : '—'}</dd>
+              </div>
+              <div>
+                <dt>Average length</dt>
+                <dd>{average ?? '—'}</dd>
+              </div>
+            </dl>
+          </Card>
+
+          <section className="routine-report-section" aria-labelledby="routine-report-steps">
+            <SectionLabel as="h2" id="routine-report-steps">
+              Each step over time
+            </SectionLabel>
+            <div className="routine-report-list">
+              {report.steps.map((step) => (
+                <Card key={step.stepId ?? `ex-${step.exerciseId}`} as="section" aria-label={step.exerciseName}>
+                  <div className="routine-report-step-name">{step.exerciseName}</div>
+                  {step.points.length === 0 ? (
+                    <div className="routine-report-muted">Not logged yet</div>
+                  ) : (
+                    <ol className="routine-report-points">
+                      {step.points.map((p) => (
+                        <li key={p.startedAt}>
+                          <span className="routine-report-muted">{formatDate(p.startedAt)}</span>
+                          <span>
+                            {formatSetSpaced(p)}
+                            {p.sets > 1 ? ` · ${p.sets} sets` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </Card>
+              ))}
+            </div>
+          </section>
+
+          <section className="routine-report-section" aria-labelledby="routine-report-runs">
+            <SectionLabel as="h2" id="routine-report-runs">
+              Recent runs
+            </SectionLabel>
+            <Card>
+              <ol className="routine-report-points">
+                {report.runs.map((run) => (
+                  <li key={run.startedAt}>
+                    <span className="routine-report-muted">{formatDate(run.startedAt)}</span>
+                    <span>
+                      {[formatRunLength(run.seconds), `${run.sets} ${run.sets === 1 ? 'set' : 'sets'}`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

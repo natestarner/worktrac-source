@@ -101,6 +101,10 @@ export default function ExerciseDetail({
   // The routine exercise being followed at this position, when a routine is running -- carrying
   // whatever the trainer prescribed. Null the rest of the time.
   prescribed = null,
+  // The routine run this set belongs to (phase 1d), or null: { key, routineId, routineName,
+  // startedAt, stepId }. Carried on the set's own durable variables, so a set queued offline still
+  // opens or joins its run when it lands.
+  routineRun = null,
   // Optional: called once per set logged here, after the write is dispatched. LogTab uses it to
   // mark the routine step the set was logged at.
   onSetLogged,
@@ -1149,6 +1153,7 @@ export default function ExerciseDetail({
       tempId,
       idempotencyKey: newId(),
       clientLoggedAt: new Date().toISOString(),
+      routineRun: editingSessionId ? null : routineRun,
     });
     onSetLogged?.();
     return ack;

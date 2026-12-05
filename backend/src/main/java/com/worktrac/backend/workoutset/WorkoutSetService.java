@@ -9,6 +9,7 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.routine.RoutineRunService;
 import com.worktrac.backend.stats.BestDto;
 import com.worktrac.backend.stats.SetMeasures;
 import com.worktrac.backend.stats.StatsService;
@@ -37,6 +38,9 @@ public class WorkoutSetService {
 
     private static final Logger log = LoggerFactory.getLogger(WorkoutSetService.class);
     private static final String CLIENT_KEY_INDEX = "UX_workout_sets_client_key";
+    // A run's key (V133). Two copies of a run's FIRST set racing both open the run; the loser trips
+    // this one before it reaches the set's own, and is answered the same way (answeringConcurrentCopies).
+    private static final String RUN_KEY_INDEX = "UX_routine_runs_client_key";
 
     private final WorkoutSetRepository workoutSetRepository;
     private final WorkoutSessionRepository workoutSessionRepository;
@@ -46,6 +50,7 @@ public class WorkoutSetService {
     private final PersonService personService;
     private final StatsService statsService;
     private final SetMeasures setMeasures;
+    private final RoutineRunService routineRunService;
     private final Clock clock;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
@@ -53,7 +58,8 @@ public class WorkoutSetService {
     public WorkoutSetService(WorkoutSetRepository workoutSetRepository, WorkoutSessionRepository workoutSessionRepository,
                               WorkoutSessionService workoutSessionService, ExerciseRepository exerciseRepository,
                               AccountRepository accountRepository, PersonService personService, StatsService statsService,
-                              SetMeasures setMeasures, Clock clock, PlatformTransactionManager transactionManager) {
+                              SetMeasures setMeasures, RoutineRunService routineRunService, Clock clock,
+                              PlatformTransactionManager transactionManager) {
         this.workoutSetRepository = workoutSetRepository;
         this.workoutSessionRepository = workoutSessionRepository;
         this.workoutSessionService = workoutSessionService;
@@ -62,6 +68,7 @@ public class WorkoutSetService {
         this.personService = personService;
         this.statsService = statsService;
         this.setMeasures = setMeasures;
+        this.routineRunService = routineRunService;
         this.clock = clock;
         this.writeTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction = new TransactionTemplate(transactionManager);
@@ -97,8 +104,10 @@ public class WorkoutSetService {
         // (no separate "null on replay" special-case needed).
         Integer restSeconds = computeRestSeconds(session, exercise, loggedAt);
         Measure measure = resolveMeasure(exercise, request.reps(), request.durationSeconds());
+        // Only a LIVE set joins a routine run: a set added to a past workout (below) was not done in
+        // one, whatever the device was running at the time.
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), restSeconds, loggedAt, request.idempotencyKey());
+                account.getDefaultUnit(), restSeconds, loggedAt, request.idempotencyKey(), request.routineRun());
     }
 
     // Logs directly into an explicit session (retroactive session, or "editing a past
@@ -134,7 +143,7 @@ public class WorkoutSetService {
         Instant loggedAt = request.clientLoggedAt() != null ? request.clientLoggedAt() : clock.instant();
         Measure measure = resolveMeasure(exercise, request.reps(), request.durationSeconds());
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey());
+                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey(), null);
     }
 
     // Runs one set write in its own transaction, and answers a copy that lost the race with the set
@@ -160,7 +169,7 @@ public class WorkoutSetService {
         try {
             return writeTransaction.execute(status -> write.get());
         } catch (DataIntegrityViolationException e) {
-            if (!violates(e, CLIENT_KEY_INDEX)) {
+            if (!violates(e, CLIENT_KEY_INDEX) && !violates(e, RUN_KEY_INDEX)) {
                 throw e;
             }
             LogSetResultDto winner = readTransaction.execute(status -> findDuplicate(access, idempotencyKey));
@@ -269,12 +278,15 @@ public class WorkoutSetService {
 
     private LogSetResultDto insertSetAndDetectPr(Person person, WorkoutSession session, Exercise exercise,
                                                   BigDecimal weight, Measure measure, String unit, Integer restSeconds,
-                                                  Instant createdAt, String clientKey) {
+                                                  Instant createdAt, String clientKey, LogSetRoutineRun routineRun) {
         Optional<BigDecimal> prevBestComparable = statsService.getBestComparableValue(person.getId(), exercise.getId());
 
-        WorkoutSet set = workoutSetRepository.save(
-                new WorkoutSet(session, person, exercise, weight, measure.reps(), measure.durationSeconds(), unit,
-                        restSeconds, createdAt, clientKey));
+        WorkoutSet unsaved = new WorkoutSet(session, person, exercise, weight, measure.reps(), measure.durationSeconds(),
+                unit, restSeconds, createdAt, clientKey);
+        if (routineRun != null) {
+            routineRunService.attach(person, session, unsaved, routineRun, createdAt);
+        }
+        WorkoutSet set = workoutSetRepository.save(unsaved);
 
         BigDecimal newComparable = setMeasures.comparableValue(weight, measure.reps(), measure.durationSeconds(), unit);
         boolean isPR = prevBestComparable.isEmpty() || newComparable.compareTo(prevBestComparable.get()) > 0;

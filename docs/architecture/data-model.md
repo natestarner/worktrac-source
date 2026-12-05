@@ -426,3 +426,37 @@ RPE, tempo and per-side disambiguation are out of scope for a different reason â
 - **Bodyweight tracking** would retire the hold-ranking limitation above and make bodyweight-lift
   progression honest generally.
 
+
+## Routine runs (phase 1d, V133-V136)
+
+Phase 1d of the timed and family routines plan: each time someone does a routine is a **run**, and
+the workout and each set point back to it. That gives History its routine line ("Push Day Â· 52
+min"), each routine a report, and the end of a routine its "Push Day complete" screen.
+
+**Why the device names the run.** Starting a routine has always worked offline, because it is
+pure client state. A run created by a server call would have made it an online-only write, or
+needed a second queued create and a temp-id mapping for every set behind it. Instead
+`startRoutine` mints a key (`PERSON_DEFAULTS.routineRun`), every live set carries the run on its
+own durable variables, and the server opens the `routine_runs` row the first time it sees the key.
+Whichever set lands first opens it, in any order, after any outage. Ending a run is one more
+ordinary queued write, sent by a single watcher in `AppStateProvider` when the person's run key
+goes away, so every way a routine ends (Finish, End routine, End workout, starting another one)
+ends the run without each path having to remember.
+
+**Why a run counts only once it has a set.** A routine started and abandoned before a set was
+logged leaves no row at all (the server never saw its key), and one opened by a set is "done".
+`timesDone` and the report read the same rule (`findDoneRuns`), so the two never disagree.
+
+**Why steps needed stable ids first.** The routine edit used to clear its steps and rebuild them,
+so every save gave every step a new id. Sets logged at a step, and the report's "each step over
+time", hang off that id, so `RoutineService#keepSteps` now keeps each step's row: matched by the
+id the builder sends back, or (for an older build that sends none) by exercise, in order.
+
+**Why the routine's name is on the workout.** History's routine line could have joined runs, but
+History's fingerprint covers exactly the tables it reads, and a new one would have meant a new
+input to fold into both fingerprint computations. `workout_sessions.routine_name` is stamped by the
+first run's first set (the session row's `row_version` moves, so the fingerprint already covers
+it), and it survives the routine being renamed or deleted, which is what History should show.
+
+**Not carried by CSV export/import yet.** The round trip stays byte-identical because no column
+was added; a "Routine" column is a follow-up.
