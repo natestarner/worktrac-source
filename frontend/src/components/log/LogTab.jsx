@@ -20,7 +20,7 @@ import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { editSession } from '../../api/sessions';
 import { localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
-import { routineProgress, routineQuestion } from '../../utils/routineProgress';
+import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
@@ -266,14 +266,7 @@ export default function LogTab() {
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
   // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine
-    ? routineProgress(
-        activeRoutine.exercises,
-        routineIndex,
-        routineLoggedSteps,
-        new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
-      )
-    : null;
+  const progress = activeRoutine ? progressOfRun(activeRoutine, routineIndex, routineLoggedSteps, sessionEntries) : null;
 
   // Record marks for the workout in progress, from the SAME fold History uses -- so an exercise
   // row in "Session exercises" and the same row on History cannot disagree about which records

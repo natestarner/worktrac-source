@@ -14,6 +14,10 @@ public interface RoutineListPositionRepository extends JpaRepository<RoutineList
     // on the person (UX_routine_list_positions_person_routine), never an IN list of routine ids.
     List<RoutineListPosition> findByPersonId(Long personId);
 
+    // Who has already placed one routine: a repeat share writes no second row
+    // (IX_routine_list_positions_routine).
+    List<RoutineListPosition> findByRoutineId(Long routineId);
+
     // The head of the person's positions, for placing a new routine above everything in their list.
     @Query("SELECT MIN(p.sortOrder) FROM RoutineListPosition p WHERE p.personId = :personId")
     Optional<Integer> findTopSortOrder(@Param("personId") Long personId);

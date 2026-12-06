@@ -349,7 +349,7 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         assertEquals(List.of("Third", "First", "Second"), responseNames);
 
         // Re-read rather than trusting the response: persisting sort_order is the point, and only
-        // a fresh load exercises findByPerson_IdOrderBySortOrderAscIdAsc.
+        // a fresh load exercises the list's sort_order, id ordering (RoutineRepository#findListedFor).
         assertEquals(List.of("Third", "First", "Second"), routineNames(personId));
         assertEquals(3, List.of(first, second, third).size());
 

@@ -52,6 +52,19 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
   return { done, skipped, nextIndex };
 }
 
+// A running routine's progress from what a screen holds: the routine, AppState's routineIndex and
+// routineLoggedSteps, and the workout's session entries (useSessionEntries, still-queued sets
+// included). The ONE way LogTab's routine card and the session bar's routine question
+// (useRoutineQuestion) derive it, so the two can never count a step differently.
+export function progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries) {
+  return routineProgress(
+    routine.exercises,
+    routineIndex,
+    routineLoggedSteps,
+    new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
+  );
+}
+
 // The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", and
 // whether a step has a set in it (`hadSets`: a run the server counts, so Routine complete has
 // something to report). With nothing left ahead (Finish), the step on screen is passed over too, so

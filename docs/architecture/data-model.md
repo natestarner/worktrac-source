@@ -510,7 +510,7 @@ turning Family off deletes the routine's rows (shared again, it lands on top aga
 routine cascades; removing a person deletes theirs (`person_id` is a soft reference, for V139's
 reason). A person added to the household after a routine was shared has no row for it, so it sits at
 the top of their list, newest first, until they arrange it. A new routine goes above everything,
-the family routines a person has placed included (`firstSortOrder` takes the lower of the two
+the family routines a person has placed included (`RoutineListOrder#topOf` takes the lower of the two
 heads). Reorder takes the whole list, family routines included, and writes each position to its
 home; every build sends the whole list it shows, so builds from before family routines still match.
 The list costs one extra query only when it holds somebody else's family routine.

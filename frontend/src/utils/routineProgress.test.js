@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routineProgress, routineQuestion } from './routineProgress';
+import { progressOfRun, routineProgress, routineQuestion } from './routineProgress';
 
 // A B C D E, one exercise each.
 const fiveSteps = [10, 20, 30, 40, 50].map((exerciseId) => ({ exerciseId }));
@@ -94,6 +94,17 @@ describe('routineProgress', () => {
 
 // The routine question's facts, shared by the routine card's Finish / End routine and the session
 // bar's End workout during a routine.
+describe('progressOfRun', () => {
+  it('credits an exercise only when its session entry holds a set, like routineProgress over those ids', () => {
+    const routine = { exercises: [{ exerciseId: 1 }, { exerciseId: 2 }, { exerciseId: 3 }] };
+    const entries = [
+      { exerciseId: 1, sets: [{ id: 'a' }] },
+      { exerciseId: 2, sets: [] },
+    ];
+    expect(progressOfRun(routine, 1, [], entries)).toEqual(routineProgress(routine.exercises, 1, [], new Set([1])));
+  });
+});
+
 describe('routineQuestion', () => {
   const routine = { name: 'Push Day', exercises: fiveSteps };
 

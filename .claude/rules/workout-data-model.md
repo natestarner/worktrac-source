@@ -310,7 +310,11 @@ Routines are listed by `sort_order`, not `created_at`. The old ordering was **ol
 put the routine someone built first (and most likely abandoned) at the top of both the Routines tab
 and the Log picker's quick-start block, and their current program at the bottom.
 
-- **The finder is `findByPerson_IdOrderBySortOrderAscIdAsc`.** The `id` tiebreak is defensive, and
+- **The list's finder (`findListedFor`) fetches every routine's steps and their exercises in its one
+  statement**: every caller maps them, and lazily that was a SELECT per routine and per exercise.
+  `RoutineListQueryCostTest` requires the same statement count for 2 routines as for 7, and for 1
+  family routine as for 7. Add a per-routine read to the list and it fails.
+- **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
   it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
   direction as `sort_order`, so an assertion over a freshly-created list passes just as happily
   against a column stuck at 0. The only case that discriminates is **creating after a reorder** —
@@ -478,7 +482,7 @@ timed and cardio steps in routines", Phase 2.
 - **`routines.is_family` shares a routine with the household; everything personal stays with its
   person.** A family routine is on every person's list in the account, marked with a Family tag and
   placed wherever that person put it (`RoutineRepository#findListedFor`,
-  `RoutineService#listedInOrder`; no Family group since Nate, Dec 6), but only where members see each other
+  `RoutineListOrder#listFor`; no Family group since Nate, Dec 6), but only where members see each other
   (`AccountAccess.membersSeeEveryone`): on a Pro practice with private clients nothing is shared and
   the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
   for workout data. The one cross-person read is the routine itself, the same shape as a
@@ -496,7 +500,8 @@ timed and cardio steps in routines", Phase 2.
 - **`RoutineRequest.family` is a `Boolean`: null means "leave it as it is"**, which is what every
   build before 2a sends. Turning it ON needs early access (`EarlyAccessFeature.FAMILY_ROUTINES`)
   and shared visibility (409 otherwise); turning it off never does. A copy is never Family.
-- **`routine_step_targets` is the ONE home for targets, on every routine** (creator's, trainer
+- **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
+  one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
   programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
   V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
   (no FK: the step cascades, and `people` already reaches routines another way), so
@@ -512,12 +517,14 @@ timed and cardio steps in routines", Phase 2.
 - **Each person orders their own list, family routines included (V140).** A routine's place has
   ONE home per list: `routines.sort_order` in its own person's list, a `routine_list_positions` row
   (person, routine) in anyone else's. Never put a second copy of either anywhere else.
-  - **Becoming Family writes a row on top of every other person's list** (`placeForHousehold`, from
+  **`RoutineListOrder` is the only class that reads or writes a position**, like `RoutineTargets` for
+  targets; `RoutineService` keeps the guards and the DTOs and calls both.
+  - **Becoming Family writes a row on top of every other person's list** (`RoutineListOrder#placeForHousehold`, from
     create and from update turning it on); **turning Family off deletes the routine's rows**; the
     routine's delete cascades; `PersonService.remove` deletes the person's rows (`person_id` is a soft
     reference, for V139's reason). A person with no row (added to the household after it was shared)
     sees it on top, newest first, until they arrange their list.
-  - **`firstSortOrder` is the head of the WHOLE list** (own routines and placed rows), or a new
+  - **`RoutineListOrder#topOf` is the head of the WHOLE list** (own routines and placed rows), or a new
     routine would land below a family routine someone moved up.
   - **Reorder takes the whole list, family routines included, and refuses anything else** (400).
     Every build sends the whole list it shows, so a build from before family routines still matches.

@@ -13,19 +13,16 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MemberPersonName;
 import com.worktrac.backend.person.Person;
-import com.worktrac.backend.person.PersonRepository;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,21 +41,18 @@ public class RoutineService {
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
     private final RoutineRunService routineRunService;
-    private final RoutineStepTargetRepository targetRepository;
+    private final RoutineTargets targets;
     private final AccountRepository accountRepository;
-    private final RoutineListPositionRepository positionRepository;
-    private final PersonRepository personRepository;
+    private final RoutineListOrder listOrder;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseRepository exerciseRepository,
                            PersonService personService, PersonExerciseService personExerciseService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
-                           RoutineRunService routineRunService, RoutineStepTargetRepository targetRepository,
-                           AccountRepository accountRepository, RoutineListPositionRepository positionRepository,
-                           PersonRepository personRepository, Clock clock) {
-        this.positionRepository = positionRepository;
-        this.personRepository = personRepository;
-        this.targetRepository = targetRepository;
+                           RoutineRunService routineRunService, RoutineTargets targets,
+                           AccountRepository accountRepository, RoutineListOrder listOrder, Clock clock) {
+        this.listOrder = listOrder;
+        this.targets = targets;
         this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
         this.exerciseRepository = exerciseRepository;
@@ -78,7 +72,7 @@ public class RoutineService {
     @Transactional(readOnly = true)
     public List<RoutineDto> list(AccountAccess access, Long personId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        List<Routine> routines = listedInOrder(access, person);
+        List<Routine> routines = listOrder.listFor(access, person);
 
         // ⚠️ ONE lookup for every assigner's and creator's name, resolved BEFORE the mapping loop. Asking
         // per routine would be an N+1 on a list a client opens constantly -- the same rule
@@ -110,7 +104,7 @@ public class RoutineService {
         quotaService.requireRoutineCapacity(access.accountId(), person.getId(),
                 routineRepository.countByPerson_Id(person.getId()));
         Routine routine = new Routine(person, request.name().trim(), access.userId());
-        routine.setSortOrder(firstSortOrder(person));
+        routine.setSortOrder(listOrder.topOf(person));
         if (Boolean.TRUE.equals(request.family())) {
             requireFamilyAllowed(access);
             routine.setFamily(true);
@@ -121,9 +115,9 @@ public class RoutineService {
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
         if (routine.isFamily()) {
-            placeForHousehold(routine);
+            listOrder.placeForHousehold(routine);
         }
-        applyTargets(person, routine, request.exercises());
+        targets.writeFromRows(person, routine, request.exercises());
         return single(access, person, routine);
     }
 
@@ -141,11 +135,9 @@ public class RoutineService {
             if (request.family()) {
                 requireFamilyAllowed(access);
                 // Newly shared: on top of everyone else's list, like a routine they just made.
-                placeForHousehold(routine);
+                listOrder.placeForHousehold(routine);
             } else {
-                // Nobody else sees it now, so nobody else places it. Shared again later, it lands on
-                // top again, like the first time.
-                positionRepository.deleteByRoutineId(routine.getId());
+                listOrder.forgetPlaces(routine);
             }
             routine.setFamily(request.family());
         }
@@ -154,7 +146,7 @@ public class RoutineService {
         keepSteps(routine, request.exercises(), exercises);
         favorite(person, exercises);
         routineRepository.saveAndFlush(routine);
-        applyTargets(person, routine, request.exercises());
+        targets.writeFromRows(person, routine, request.exercises());
         return single(access, person, routine);
     }
 
@@ -167,17 +159,7 @@ public class RoutineService {
     public RoutineDto saveTargets(AccountAccess access, Long personId, Long routineId, RoutineTargetsRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
-        Map<Long, RoutineTargetsRequest.StepTarget> byStep = new HashMap<>();
-        for (RoutineTargetsRequest.StepTarget target : request.targets()) {
-            byStep.putIfAbsent(target.stepId(), target);
-        }
-        List<TargetValues> values = new ArrayList<>();
-        for (RoutineExercise step : routine.getExercises()) {
-            RoutineTargetsRequest.StepTarget t = byStep.get(step.getId());
-            values.add(t == null ? TargetValues.NONE
-                    : TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()));
-        }
-        writeTargets(person.getId(), routine, values);
+        targets.writeFromRequest(person, routine, request);
         return single(access, person, routine);
     }
 
@@ -222,7 +204,7 @@ public class RoutineService {
             // program) is new to the list it arrives in, so it goes on top like any new routine.
             // Re-read per target because each one has its own numbering, and because copying to
             // the same person twice must not reuse a position.
-            copy.setSortOrder(firstSortOrder(target));
+            copy.setSortOrder(listOrder.topOf(target));
             attachExercises(copy, exercises);
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
@@ -238,7 +220,7 @@ public class RoutineService {
                 copy.markAssignedBy(access.userId(), clock.instant());
             }
             routineRepository.saveAndFlush(copy);
-            copyTargets(source, sourceSteps, target, copy);
+            targets.copyOnto(source, sourceSteps, target, copy);
 
             copies.add(single(access, target, copy));
             favorite(target, exercises);
@@ -271,137 +253,14 @@ public class RoutineService {
         }
     }
 
-    // Rewrites the person's whole arrangement in one shot: every routine in their list, family
-    // routines included, in the order given (phase 2a: one list, Nate, Dec 6). The request must name
-    // every one of them exactly once: a partial list has no correct answer (the omitted routines
-    // would keep positions that now collide), and silently renumbering around it is worse than
-    // refusing. IllegalArgumentException is a 400, which is terminal -- correct here, since this is
-    // an online-gated write with no outbox behind it to retry.
-    //
-    // Each position goes to its one home: the routine's own sort_order for a routine that is this
-    // person's, this person's routine_list_positions row for a family routine somebody else made.
-    // Every build sends the whole list it shows, and every build shows the server's list, so a build
-    // from before family routines (which arranged the family routines it was sent, too) still matches.
+    // Rewrites the person's whole arrangement in one shot, family routines included
+    // (RoutineListOrder#arrange: the whole list or a 400).
     @Transactional
     public List<RoutineDto> reorder(AccountAccess access, Long personId, ReorderRoutinesRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
-        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone());
-
-        Map<Long, Routine> byId = new HashMap<>();
-        for (Routine routine : listed) {
-            byId.put(routine.getId(), routine);
-        }
-        List<Long> ids = request.routineIds();
-        Set<Long> requested = new LinkedHashSet<>(ids);
-        if (requested.size() != ids.size() || !requested.equals(byId.keySet())) {
-            throw new IllegalArgumentException("That list of routines doesn't match this person's routines.");
-        }
-
-        Map<Long, RoutineListPosition> positions = positionsByRoutine(person);
-        int position = 0;
-        List<Routine> reordered = new ArrayList<>();
-        for (Long routineId : ids) {
-            Routine routine = byId.get(routineId);
-            if (isOwn(routine, person)) {
-                routine.setSortOrder(position);
-            } else {
-                RoutineListPosition row = positions.get(routineId);
-                if (row == null) {
-                    positionRepository.save(new RoutineListPosition(person.getId(), routineId, position));
-                } else {
-                    row.setSortOrder(position);
-                }
-            }
-            position++;
-            reordered.add(routine);
-        }
-        View view = viewFor(access, person, reordered);
-        return reordered.stream().map(r -> toDto(r, view, null, null, null)).toList();
-    }
-
-    // ── One list, each person's own order (phase 2a) ───────────────────────────────────────────
-
-    /**
-     * Everything on the person's list in their order. A routine's place is the routine's own
-     * sort_order when it is theirs, and their routine_list_positions row when it is a family routine
-     * somebody else made (V140). A family routine they have no row for yet (they joined the household
-     * after it was shared) sits at the top, newest first, until they arrange their list.
-     */
-    private List<Routine> listedInOrder(AccountAccess access, Person person) {
-        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone());
-        if (listed.stream().allMatch(r -> isOwn(r, person))) {
-            return listed; // already in sort_order, id order: most households, and no second query
-        }
-        Map<Long, RoutineListPosition> positions = positionsByRoutine(person);
-        List<Routine> unplaced = new ArrayList<>();
-        List<Routine> placed = new ArrayList<>();
-        Map<Long, Integer> place = new HashMap<>();
-        for (Routine routine : listed) {
-            if (isOwn(routine, person)) {
-                place.put(routine.getId(), routine.getSortOrder());
-                placed.add(routine);
-            } else if (positions.containsKey(routine.getId())) {
-                place.put(routine.getId(), positions.get(routine.getId()).getSortOrder());
-                placed.add(routine);
-            } else {
-                unplaced.add(routine);
-            }
-        }
-        unplaced.sort(Comparator.comparing(Routine::getId, Comparator.reverseOrder()));
-        // The id tie-break keeps the order total if a person's own position ever equals a row's.
-        placed.sort(Comparator.<Routine>comparingInt(r -> place.get(r.getId())).thenComparing(Routine::getId));
-        List<Routine> ordered = new ArrayList<>(unplaced);
-        ordered.addAll(placed);
-        return ordered;
-    }
-
-    private static boolean isOwn(Routine routine, Person person) {
-        return routine.getPerson().getId().equals(person.getId());
-    }
-
-    private Map<Long, RoutineListPosition> positionsByRoutine(Person person) {
-        return positionRepository.findByPersonId(person.getId()).stream()
-                .collect(Collectors.toMap(RoutineListPosition::getRoutineId, p -> p, (first, second) -> first));
-    }
-
-    /**
-     * A routine just made Family goes on TOP of every other person's list in the household, like a
-     * routine they had just made themselves (create's rule). Its own person's place is the routine's
-     * sort_order, unchanged. Anyone who already has a row keeps it (a repeat save).
-     */
-    private void placeForHousehold(Routine routine) {
-        Long ownerId = routine.getPerson().getId();
-        for (Person other : personRepository.findByAccount_IdOrderByCreatedAtAsc(routine.getPerson().getAccount().getId())) {
-            if (other.getId().equals(ownerId)) {
-                continue;
-            }
-            boolean hasRow = positionRepository.findByPersonId(other.getId()).stream()
-                    .anyMatch(p -> p.getRoutineId().equals(routine.getId()));
-            if (!hasRow) {
-                positionRepository.save(new RoutineListPosition(other.getId(), routine.getId(), firstSortOrder(other)));
-            }
-        }
-    }
-
-    // A new routine goes to the TOP of the person's list (Nate, 2026-12-03): the one just built is
-    // the one about to be used, and the Log picker's quick-start block shows only the first few, so
-    // at the bottom it was out of sight there until reordered. One below the current head -- the
-    // head of the WHOLE list, the person's own routines and the family routines they have placed
-    // (V140) -- so positions run negative as routines are added: harmless, since nothing reads them
-    // but ORDER BY, and reorder renumbers from 0 whenever the person arranges the list. Gaps after a
-    // delete are equally harmless.
-    private int firstSortOrder(Person person) {
-        Integer ownHead = routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
-                .map(Routine::getSortOrder)
-                .orElse(null);
-        Integer placedHead = positionRepository.findTopSortOrder(person.getId()).orElse(null);
-        if (ownHead == null && placedHead == null) {
-            return 0;
-        }
-        int head = ownHead == null ? placedHead : placedHead == null ? ownHead : Math.min(ownHead, placedHead);
-        return head - 1;
+        List<Routine> arranged = listOrder.arrange(access, person, request.routineIds());
+        View view = viewFor(access, person, arranged);
+        return arranged.stream().map(r -> toDto(r, view, null, null, null)).toList();
     }
 
     // An exercise placed in a routine auto-favorites for that routine's person, so it shows in
@@ -453,7 +312,7 @@ public class RoutineService {
      * Steps nobody claimed are removed (orphanRemoval); the sets logged at them keep their history.
      *
      * <p>The targets in the request are the person's own, and are written after this, by position,
-     * onto the steps it leaves ({@link #applyTargets}).
+     * onto the steps it leaves ({@link RoutineTargets#writeFromRows}).
      */
     private void keepSteps(Routine routine, List<RoutineExerciseRequest> requested, List<Exercise> exercises) {
         List<RoutineExercise> existing = new ArrayList<>(routine.getExercises());
@@ -498,7 +357,7 @@ public class RoutineService {
                 routine.getExercises().add(step);
             }
         }
-        routine.getExercises().sort(java.util.Comparator.comparingInt(RoutineExercise::getSortOrder));
+        routine.getExercises().sort(Comparator.comparingInt(RoutineExercise::getSortOrder));
     }
 
     private void attachExercises(Routine routine, List<Exercise> exercises) {
@@ -523,24 +382,20 @@ public class RoutineService {
         Map<Long, RoutineStepTarget> own = new HashMap<>();
         Map<Long, RoutineStepTarget> creators = new HashMap<>();
         if (!routines.isEmpty()) {
-            for (RoutineStepTarget target : targetRepository.findByPersonId(person.getId())) {
-                own.put(target.getStepId(), target);
-            }
+            own = targets.ownByStep(person.getId());
             // Only needed for a family routine somebody else made, and then for the whole household in
             // one statement rather than per routine.
             boolean othersFamily = routines.stream()
-                    .anyMatch(r -> r.isFamily() && !r.getPerson().getId().equals(person.getId()));
+                    .anyMatch(r -> r.isFamily() && !RoutineListOrder.isOwn(r, person));
             if (othersFamily) {
-                for (RoutineStepTarget target : targetRepository.findFamilyRoutineOwnersTargets(access.accountId())) {
-                    creators.put(target.getStepId(), target);
-                }
+                creators = targets.familyCreatorsByStep(access.accountId());
             }
         }
         return new View(person, access, personService.mayWrite(person, access), own, creators);
     }
 
     private List<RoutineExerciseDto> steps(Routine routine, View view) {
-        boolean someoneElses = routine.isFamily() && !routine.getPerson().getId().equals(view.person().getId());
+        boolean someoneElses = routine.isFamily() && !RoutineListOrder.isOwn(routine, view.person());
         return routine.getExercises().stream()
                 .map(step -> RoutineExerciseDto.from(step, view.own().get(step.getId()),
                         someoneElses ? view.creators().get(step.getId()) : null))
@@ -610,95 +465,5 @@ public class RoutineService {
         if (!account.hasEarlyAccess(EarlyAccessFeature.FAMILY_ROUTINES)) {
             throw new ConflictException("Family routines aren't switched on for this household yet.");
         }
-    }
-
-    /** A target as written: a weight with its unit, reps, or nothing. */
-    private record TargetValues(BigDecimal weight, Integer reps, String unit) {
-        static final TargetValues NONE = new TargetValues(null, null, null);
-
-        static TargetValues of(BigDecimal weight, Integer reps, String unit) {
-            // A weight with no unit can't be read, so it is no weight (RoutineExerciseRequest.hasWeightTarget).
-            BigDecimal w = weight != null && unit != null ? weight : null;
-            return new TargetValues(w, reps, w == null ? null : unit);
-        }
-
-        boolean isEmpty() {
-            return weight == null && reps == null;
-        }
-    }
-
-    /**
-     * Writes this person's own targets from a create or save, by POSITION: the request's rows and the
-     * routine's steps are in the same order once {@link #keepSteps} has run.
-     *
-     * <p>⚠️ By position, not by exercise id: the same exercise may appear twice in one routine (a top
-     * set and a back-off set), and matching by id would give both the first one's target.
-     */
-    private void applyTargets(Person person, Routine routine, List<RoutineExerciseRequest> rows) {
-        List<TargetValues> values = new ArrayList<>();
-        for (int i = 0; i < routine.getExercises().size(); i++) {
-            RoutineExerciseRequest row = i < rows.size() ? rows.get(i) : null;
-            values.add(row == null ? TargetValues.NONE
-                    : TargetValues.of(row.targetWeight(), row.targetReps(), row.targetUnit()));
-        }
-        writeTargets(person.getId(), routine, values);
-    }
-
-    /**
-     * One person's targets on one routine become exactly {@code values} (one per step, in step order):
-     * a row is added or changed where there is a target and removed where there is none. Nobody
-     * else's targets are touched.
-     */
-    private void writeTargets(Long personId, Routine routine, List<TargetValues> values) {
-        Map<Long, RoutineStepTarget> existing = new HashMap<>();
-        for (RoutineStepTarget target : targetRepository.findForRoutine(personId, routine.getId())) {
-            existing.put(target.getStepId(), target);
-        }
-        List<RoutineExercise> steps = routine.getExercises();
-        for (int i = 0; i < steps.size(); i++) {
-            Long stepId = steps.get(i).getId();
-            TargetValues value = i < values.size() ? values.get(i) : TargetValues.NONE;
-            RoutineStepTarget row = existing.get(stepId);
-            if (value.isEmpty()) {
-                if (row != null) {
-                    targetRepository.delete(row);
-                }
-            } else {
-                if (row == null) {
-                    row = new RoutineStepTarget(stepId, personId);
-                }
-                row.set(value.weight(), value.reps(), value.unit());
-                targetRepository.save(row);
-            }
-        }
-    }
-
-    /**
-     * A copy carries targets: copying is how a trainer assigns a program, and a template whose numbers
-     * didn't travel would arrive as a bare list of names. For each step the new person's OWN target on
-     * the original wins (somebody copying a family routine keeps their numbers, never a parent's);
-     * otherwise the targets as the original's person saw them. By position, as everywhere.
-     */
-    private void copyTargets(Routine source, List<RoutineExerciseDto> sourceSteps, Person target, Routine copy) {
-        Map<Long, RoutineStepTarget> theirs = new HashMap<>();
-        if (!target.getId().equals(source.getPerson().getId()) && source.isFamily()) {
-            for (RoutineStepTarget t : targetRepository.findForRoutine(target.getId(), source.getId())) {
-                theirs.put(t.getStepId(), t);
-            }
-        }
-        List<TargetValues> values = new ArrayList<>();
-        for (int i = 0; i < copy.getExercises().size(); i++) {
-            Long sourceStepId = i < source.getExercises().size() ? source.getExercises().get(i).getId() : null;
-            RoutineStepTarget own = sourceStepId == null ? null : theirs.get(sourceStepId);
-            if (own != null && !own.isEmpty()) {
-                values.add(TargetValues.of(own.getTargetWeight(), own.getTargetReps(), own.getTargetUnit()));
-            } else if (i < sourceSteps.size()) {
-                RoutineExerciseDto step = sourceSteps.get(i);
-                values.add(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetUnit()));
-            } else {
-                values.add(TargetValues.NONE);
-            }
-        }
-        writeTargets(target.getId(), copy, values);
     }
 }

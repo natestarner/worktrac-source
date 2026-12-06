@@ -1,5 +1,5 @@
 import { useAppState } from '../context/AppStateContext';
-import { routineProgress, routineQuestion } from '../utils/routineProgress';
+import { progressOfRun, routineQuestion } from '../utils/routineProgress';
 import { useExercises } from './useExercises';
 import { useHistory } from './useHistory';
 import { useLiveSession } from './useLiveSession';
@@ -10,7 +10,8 @@ import { useSessionEntries } from './useSessionEntries';
 // for the session bar, whose End workout during a routine asks the same question as the routine
 // card's Finish / End routine (Nate, 2026-12-06: ending a routine always looks the same). The bar
 // is on every tab and LogTab is not, so the bar cannot borrow LogTab's progress; this derives it
-// the same way, from the same inputs (utils/routineProgress.js), read from the caches only.
+// through the same helper from the same inputs (routineProgress.js#progressOfRun), read from the
+// caches only.
 export function useRoutineQuestion(personId) {
   const { activeRoutineId, routineIndex, routineLoggedSteps } = useAppState();
   const { routines } = useRoutines(personId);
@@ -22,11 +23,5 @@ export function useRoutineQuestion(personId) {
 
   const routine = activeRoutineId != null ? routines.find((r) => r.id === activeRoutineId) : null;
   if (!routine) return null;
-  const progress = routineProgress(
-    routine.exercises,
-    routineIndex,
-    routineLoggedSteps,
-    new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
-  );
-  return routineQuestion(routine, progress);
+  return routineQuestion(routine, progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries));
 }

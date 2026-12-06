@@ -15,10 +15,6 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     long countByPerson_Id(Long personId);
 
 
-    // sort_order is the person's own arrangement (V61/V62); id breaks ties defensively so the
-    // order is total even if two rows ever share a position.
-    List<Routine> findByPerson_IdOrderBySortOrderAscIdAsc(Long personId);
-
     // The head of a person's list, for placing a new routine at the top on create/copy. One row
     // rather than loading every routine just to read the first one's position.
     Optional<Routine> findFirstByPerson_IdOrderBySortOrderAsc(Long personId);
@@ -32,10 +28,18 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // each other (a Pro practice) nothing is shared, so a family routine is only its own person's.
     //
     // Ordered by the routines' own sort_order, which is the person's order only for routines that are
-    // theirs: RoutineService#listedInOrder places somebody else's family routine by the person's
+    // theirs: RoutineListOrder#listFor places somebody else's family routine by the person's
     // routine_list_positions row (V140).
 
-    @Query("SELECT r FROM Routine r WHERE r.person.id = :personId "
+    //
+    // ⚠️ Steps and their exercises are fetched in this one statement, because every caller maps every
+    // routine's steps (the Routines list, reorder's reply, copy's names): left lazy, that was one
+    // SELECT per routine and one per exercise, on a list a client opens constantly (backend-core.md,
+    // "A list that reads a lazy collection ... loads it in the list's own queries").
+    // RoutineListQueryCostTest pins it. The steps come in Routine.exercises' @OrderBy, which Hibernate
+    // appends to the fetch; naming re.sortOrder here as well is a duplicate SQL Server refuses.
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
+            + "WHERE r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
             + "ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
