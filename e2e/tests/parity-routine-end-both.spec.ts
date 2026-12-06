@@ -15,12 +15,12 @@ async function openTab(page: Page, name: string, url: RegExp) {
 }
 
 // Ending a routine and the workout together, when the workout was the routine and nothing else
-// (Nate, 2026-12-06): the routine question shows no card, Routine complete is the whole report, and
-// its Done closes the sheet with "Workout saved to History." -- no second screen with the card.
-// Whether the workout was only the routine is decided on the device at the Start tap (the run's
-// freshWorkout), so it must read the same with no signal as online.
+// (Nate, 2026-12-06): ONE sheet. The routine's sheet shows its card (what was done) and which time
+// this is while it asks, and "End routine & workout" closes it with "Workout saved to History." --
+// no second screen. Whether the workout was only the routine is decided on the device at the Start
+// tap (the run's freshWorkout), so it must read the same with no signal as online.
 //
-// A two-person household, so "who else trains with you?" is not asked under Routine complete.
+// A two-person household, so "who else trains with you?" is not asked.
 // Routine CRUD needs a connection, so the routine is built online in setup.
 forEachConnectivityMode<{ personName: string }>('ending a routine-only workout reports the run once, in every mode', {
   setup: async (page, request) => {
@@ -56,15 +56,13 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
   assert: async (page, { personName }) => {
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
-    await expect(ask.getByText('1 of 1 done', { exact: true })).toBeVisible();
-    await expect(ask.locator('.brand-card')).toHaveCount(0);
+    await expect(ask.getByText('1 of 1 done · 1st time', { exact: true })).toBeVisible();
+    const card = ask.locator('.brand-card');
+    await expect(card.getByText(personName, { exact: true })).toBeVisible();
+    await expect(card.locator('.brand-card__stat').first()).toHaveText(/^1\s*exercise$/);
     await ask.getByRole('button', { name: 'End routine & workout' }).click();
 
-    const complete = page.getByRole('dialog', { name: 'Push Day complete' });
-    await expect(complete.getByText(new RegExp(`^\\d+ min · ${personName} · 1st time$`))).toBeVisible();
-    await expect(complete.locator('.brand-card')).toHaveCount(0);
-    await complete.getByRole('button', { name: 'Done', exact: true }).click();
-
+    // Nothing follows: the routine's card was the workout's.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Workout saved to History.', { exact: true })).toBeVisible();
     await expect(page.getByText('Session in progress')).toHaveCount(0);

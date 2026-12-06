@@ -52,7 +52,7 @@ describe('RoutinesTab offline', () => {
   });
   afterEach(() => onlineManager.setOnline(true));
 
-  // Ending both later shows the workout's card after Routine complete only when the workout held
+  // Ending both later shows the workout's card after the routine's end sheet only when the workout held
   // more than the routine, which is decided here, at Start (EndWorkoutSheet).
   it('starts a routine saying whether a workout was already under way', () => {
     const startRoutine = vi.fn();

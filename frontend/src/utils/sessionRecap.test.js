@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatWorkoutDuration, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
+import { formatWorkoutDuration, routineRecapTiles, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
 
 // The end-workout card's tiles, including the singular and the dropped-duration cases.
 describe('sessionRecapTiles', () => {
@@ -32,6 +32,24 @@ describe('sessionRecapTiles', () => {
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
+
+// A routine's card when its workout began before it: the steps done and the run's time.
+describe('routineRecapTiles', () => {
+  it("counts the steps done and the run's minutes", () => {
+    expect(routineRecapTiles({ doneCount: 2, total: 3, elapsedMs: 18 * 60000 })).toEqual([
+      { value: '2/3', label: 'steps' },
+      { value: '18', label: 'minutes' },
+    ]);
+  });
+
+  it('says step for a one-step routine and leaves off a time under a minute', () => {
+    expect(routineRecapTiles({ doneCount: 1, total: 1, elapsedMs: 20000 })).toEqual([{ value: '1/1', label: 'step' }]);
+  });
+
+  it('is nothing with no step done', () => {
+    expect(routineRecapTiles({ doneCount: 0, total: 3, elapsedMs: 600000 })).toBeNull();
+  });
+});
 
 describe('formatWorkoutDuration', () => {
   it.each([

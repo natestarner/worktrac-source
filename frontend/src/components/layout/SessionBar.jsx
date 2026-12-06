@@ -117,13 +117,10 @@ export default function SessionBar() {
   // after the End: the App Store rating ask, and the forced update, which reloads the page -- at the
   // tap it took the sheet with it. Every exit after the End (End itself when nothing is asked, the
   // X, Escape, "Just me", the add-person dialog) is this one callback.
-  // `saved`: the workout had sets and the sheet closed without its card on screen (Routine complete
-  // for a workout that was only the routine), so this says where the workout went.
-  function handleClosedAfterEnd({ reviewDue, saved = false }) {
+  function handleClosedAfterEnd({ reviewDue }) {
     const sheet = endSheet;
     setEndSheet(null);
     if (!sheet) return;
-    if (saved) showToast('Workout saved to History.');
     askForReviewAfterWorkout({ due: reviewDue });
     // An explicit "I'm done with this session" signal -- one of the forced-reload trigger points
     // (guarded: a no-op if the END_WORKOUT write itself, or anything else for this person, is
@@ -137,9 +134,9 @@ export default function SessionBar() {
   // child, bar or no bar), so the bar going under it can never remount the sheet and drop its state.
   // "End routine only": the routine card goes, the workout carries on, and the person stays exactly
   // where they are -- END_ROUTINE leaves the open exercise alone (log-screen.md).
-  // With a run to report the sheet stays open as Routine complete (phase 1d), and its Done closes it.
-  function handleEndRoutineOnly({ staysOpen = false } = {}) {
-    if (!staysOpen) setEndSheet(null);
+  // The routine's sheet has already shown what was done, so it closes: one sheet (Nate, 2026-12-06).
+  function handleEndRoutineOnly() {
+    setEndSheet(null);
     endRoutine();
   }
 

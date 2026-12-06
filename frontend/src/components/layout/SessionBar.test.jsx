@@ -47,12 +47,12 @@ vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false),
 // The end-workout sheet reads the household (for its card's name and its "who else trains with
 // you?" ask).
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
-// The Routines list, for Routine complete's "Nth time" (phase 1d).
+// The Routines list, for the routine sheet's "Nth time" (phase 1d).
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 // The running routine's question, for End workout during a routine; its derivation is
 // routineProgress's (routineProgress.test.js). Null: no routine running.
 vi.mock('../../hooks/useRoutineQuestion', () => ({ useRoutineQuestion: vi.fn(() => null) }));
-// Routine complete's record lines; the rule itself is workoutHeadline.test.js's.
+// The routine sheet's record lines; the rule itself is workoutHeadline.test.js's.
 vi.mock('../../utils/workoutHeadline', async (importOriginal) => ({
   ...(await importOriginal()),
   workoutRecords: vi.fn(() => []),
@@ -570,7 +570,7 @@ describe('SessionBar end workout', () => {
 });
 
 // Finish routine and End routine (LogTab's routine card) open the SAME sheet, as the routine's
-// question: three choices, each naming what it ends, over the workout's card.
+// question: three choices, each naming what it ends, under the routine's card.
 describe('SessionBar end routine', () => {
   const routineSheet = {
     personId: 7,
@@ -582,9 +582,9 @@ describe('SessionBar end routine', () => {
     mockUI(baseUI(), routineSheet);
   }
 
-  // No card on the routine's question: what follows the choice shows what was done (it showed the
-  // card here and again on Routine complete straight after, Nate 2026-12-06).
-  it('asks about the routine, with no card, and says the workout keeps going', () => {
+  // With nothing logged in the routine there is nothing to report: the question, the status and the
+  // three choices.
+  it('asks about the routine, with no card while nothing is logged in it, and says the workout keeps going', () => {
     openRoutineSheet();
     render(<SessionBar />);
 
@@ -632,7 +632,7 @@ describe('SessionBar end routine', () => {
   });
 
   // Exactly the End workout tap, with no second "are you sure?". With nothing logged in the routine
-  // there is no Routine complete, and the question showed no card, so "Workout done" shows it.
+  // its sheet showed no card, so "Workout done" shows the workout's.
   it('"End routine & workout" with nothing in the routine ends both and shows the card', async () => {
     const appState = baseAppState();
     useAppState.mockReturnValue(appState);
@@ -648,10 +648,12 @@ describe('SessionBar end routine', () => {
     expect(within(done).getByText('12')).toBeInTheDocument();
   });
 
-  // Routine complete (phase 1d): a run with a set in it is reported before the sheet closes.
-  describe('Routine complete', () => {
+  // ONE sheet for a routine with a set in it (Nate, 2026-12-06): the routine's card, which time this
+  // is and its new records, shown while it asks; whatever is chosen, nothing follows it unless the
+  // workout held more than the routine.
+  describe('the routine\'s one sheet', () => {
     const run = { key: 'run-1', routineId: 4, routineName: 'Push Day', startedAt: new Date(Date.now() - 52 * 60000).toISOString() };
-    const doneSheet = { ...routineSheet, routine: { ...routineSheet.routine, hadSets: true } };
+    const doneSheet = { ...routineSheet, routine: { ...routineSheet.routine, doneCount: 1, total: 2, hadSets: true } };
 
     beforeEach(() => {
       useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }], account: { id: 1 }, refreshPeople: vi.fn() });
@@ -659,23 +661,32 @@ describe('SessionBar end routine', () => {
       useRoutines.mockReturnValue({ routines: [{ id: 4, name: 'Push Day', timesDone: 5, lastRunKey: 'older' }] });
     });
 
-    it('"End routine only" reports the run, and Done closes with the workout still going', () => {
-      const appState = baseAppState({ routineRun: run });
-      useAppState.mockReturnValue(appState);
+    function cardValues(dialog) {
+      return [...dialog.querySelectorAll('.brand-card__stat')].map((stat) => stat.textContent);
+    }
+
+    // The workout began with the routine, so the routine's card is the workout's numbers over the
+    // run's own time.
+    it('shows the routine\'s card and which time this is while it asks', () => {
+      useAppState.mockReturnValue(baseAppState({ routineRun: { ...run, freshWorkout: true } }));
       mockUI(baseUI(), doneSheet);
       render(<SessionBar />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
+      const dialog = screen.getByRole('dialog', { name: 'End Push Day?' });
+      expect(within(dialog).getByText('1 of 2 done · 1 skipped · 6th time')).toBeInTheDocument();
+      expect(within(dialog).getByText('Nate')).toBeInTheDocument();
+      expect(cardValues(dialog)).toEqual(['3exercises', '12sets', '52minutes']);
+      expect(within(dialog).getByRole('button', { name: 'End routine & workout' })).toBeInTheDocument();
+    });
 
-      expect(appState.endRoutine).toHaveBeenCalledTimes(1);
-      const dialog = screen.getByRole('dialog', { name: 'Push Day complete' });
-      expect(within(dialog).getByText('52 min · Nate · 6th time')).toBeInTheDocument();
-      // The workout carries on, so it has no card yet.
-      expect(dialog.querySelector('.brand-card')).toBeNull();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(endWorkout).not.toHaveBeenCalled();
-      expect(tryForceUpdate).not.toHaveBeenCalled();
+    // The workout began before the routine: its sets are not all the routine's, so the card counts
+    // the routine's steps.
+    it('counts the routine\'s steps when the workout began before it', () => {
+      useAppState.mockReturnValue(baseAppState({ routineRun: run }));
+      mockUI(baseUI(), doneSheet);
+      render(<SessionBar />);
+
+      expect(cardValues(screen.getByRole('dialog', { name: 'End Push Day?' }))).toEqual(['1/2steps', '52minutes']);
     });
 
     it('does not count the run twice once the list already has it', () => {
@@ -684,14 +695,29 @@ describe('SessionBar end routine', () => {
       mockUI(baseUI(), doneSheet);
       render(<SessionBar />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
-
-      expect(screen.getByText('52 min · Nate · 6th time')).toBeInTheDocument();
+      expect(screen.getByText('1 of 2 done · 1 skipped · 6th time')).toBeInTheDocument();
     });
 
-    // The workout was the routine and nothing else: Routine complete is the whole of it, and the
-    // sheet closes on its Done saying where the workout went.
-    it('"End routine & workout" on a workout that was only the routine reports the run, then closes', async () => {
+    it('"End routine only" closes the sheet, and the workout carries on', () => {
+      const appState = baseAppState({ routineRun: run });
+      useAppState.mockReturnValue(appState);
+      const ui = baseUI();
+      mockUI(ui, doneSheet);
+      render(<SessionBar />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
+
+      expect(appState.endRoutine).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(endWorkout).not.toHaveBeenCalled();
+      expect(tryForceUpdate).not.toHaveBeenCalled();
+      expect(ui.showToast).not.toHaveBeenCalled();
+      expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+    });
+
+    // The workout was the routine and nothing else: the routine's card was the workout's, so the
+    // sheet closes at the tap, saying where the workout went.
+    it('"End routine & workout" on a workout that was only the routine closes with nothing after it', async () => {
       const appState = baseAppState({ routineRun: { ...run, freshWorkout: true } });
       useAppState.mockReturnValue(appState);
       const ui = baseUI();
@@ -701,19 +727,14 @@ describe('SessionBar end routine', () => {
       fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
 
       await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
-      const dialog = screen.getByRole('dialog', { name: 'Push Day complete' });
-      expect(within(dialog).getByText('52 min · Nate · 6th time')).toBeInTheDocument();
-      expect(dialog.querySelector('.brand-card')).toBeNull();
-      expect(ui.showToast).not.toHaveBeenCalled();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(ui.showToast).toHaveBeenCalledWith('Workout saved to History.');
       expect(tryForceUpdate).toHaveBeenCalled();
     });
 
-    // The workout began before the routine (or a run from an older build, which says nothing):
-    // Routine complete, then the card for the whole workout, which nothing has shown yet.
-    it('"End routine & workout" on a workout that held more shows the card after Routine complete', async () => {
+    // The workout began before the routine (or a run from an older build, which says nothing): the
+    // card for the whole workout follows, since nothing has shown it.
+    it('"End routine & workout" on a workout that held more shows the workout\'s card after', async () => {
       const appState = baseAppState({ routineRun: run });
       useAppState.mockReturnValue(appState);
       const ui = baseUI();
@@ -723,12 +744,9 @@ describe('SessionBar end routine', () => {
       fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
 
       await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
-      const complete = screen.getByRole('dialog', { name: 'Push Day complete' });
-      expect(complete.querySelector('.brand-card')).toBeNull();
-      fireEvent.click(within(complete).getByRole('button', { name: 'Done' }));
-
       const done = screen.getByRole('dialog', { name: 'Workout done' });
-      expect(within(done).getByText('12')).toBeInTheDocument();
+      // The WHOLE workout's card: its numbers over the workout's time, not the run's steps.
+      expect(cardValues(done).slice(0, 2)).toEqual(['3exercises', '12sets']);
       expect(tryForceUpdate).not.toHaveBeenCalled();
       fireEvent.click(within(done).getByRole('button', { name: 'Done' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -736,22 +754,21 @@ describe('SessionBar end routine', () => {
       expect(ui.showToast).not.toHaveBeenCalledWith('Workout saved to History.');
     });
 
-    // A one-person household is still asked who else trains with them, under Routine complete.
-    it('asks a one-person household who else trains, under Routine complete', async () => {
+    // A one-person household is still asked who else trains with them, on "Workout done", as after
+    // any workout.
+    it('asks a one-person household who else trains, on "Workout done"', async () => {
       useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], account: { id: 1 }, refreshPeople: vi.fn() });
       useAppState.mockReturnValue(baseAppState({ routineRun: { ...run, freshWorkout: true } }));
-      const ui = baseUI();
-      mockUI(ui, doneSheet);
+      mockUI(baseUI(), doneSheet);
       render(<SessionBar />);
 
       fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
 
-      const dialog = await screen.findByRole('dialog', { name: 'Push Day complete' });
+      const dialog = await screen.findByRole('dialog', { name: 'Workout done' });
       expect(within(dialog).getByText('Who else trains with you?')).toBeInTheDocument();
       expect(within(dialog).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Just me' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(ui.showToast).toHaveBeenCalledWith('Workout saved to History.');
     });
 
     // New bests are the routine's: all the workout's when the workout is the routine, and only the
@@ -763,41 +780,29 @@ describe('SessionBar end routine', () => {
       useAppState.mockReturnValue(baseAppState({ routineRun: run }));
       mockUI(baseUI(), doneSheet);
       const { unmount } = render(<SessionBar />);
-      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
       expect(workoutRecords).toHaveBeenLastCalledWith([], expect.objectContaining({ onlyExerciseIds: new Set([11, 12]) }));
       unmount();
 
       useAppState.mockReturnValue(baseAppState({ routineRun: { ...run, freshWorkout: true } }));
       mockUI(baseUI(), doneSheet);
       render(<SessionBar />);
-      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
       expect(workoutRecords).toHaveBeenLastCalledWith([], expect.objectContaining({ onlyExerciseIds: null }));
     });
 
-    it('names new records as quiet lines', () => {
-      useAppState.mockReturnValue(baseAppState({ routineRun: run }));
+    it('names new records as quiet lines under the card', () => {
+      useAppState.mockReturnValue(baseAppState({ routineRun: { ...run, freshWorkout: true } }));
       mockUI(baseUI(), doneSheet);
       workoutRecords.mockReturnValue(['Bench Press']);
       render(<SessionBar />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
-
+      const dialog = screen.getByRole('dialog', { name: 'End Push Day?' });
       expect(within(screen.getByRole('list', { name: 'New records' })).getByText('New best on Bench Press')).toBeInTheDocument();
-    });
-
-    it('closes as before when nothing was logged in the routine', () => {
-      useAppState.mockReturnValue(baseAppState({ routineRun: run }));
-      mockUI(baseUI(), routineSheet);
-      render(<SessionBar />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
-
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(dialog.querySelector('.brand-card')).not.toBeNull();
     });
   });
 
   // End workout on the bar while a routine runs asks the routine's question (Nate, 2026-12-06): it
-  // used to end the routine silently, with no Routine complete.
+  // used to end the routine silently, with nothing to show what was done.
   it('End workout during a routine asks the routine\'s question', () => {
     useRoutineQuestion.mockReturnValue({ name: 'Push Day', status: '2 of 3 done · 1 skipped', hadSets: true });
     render(<SessionBar />);

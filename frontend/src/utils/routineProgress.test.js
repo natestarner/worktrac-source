@@ -111,7 +111,7 @@ describe('routineQuestion', () => {
   it("counts the pills' skipped steps on an early end", () => {
     // On C with A done and B passed over; D and E are still ahead.
     const progress = routineProgress(fiveSteps, 2, [0], new Set([10]));
-    expect(routineQuestion(routine, progress)).toEqual({ name: 'Push Day', status: '1 of 5 done · 1 skipped', hadSets: true });
+    expect(routineQuestion(routine, progress)).toEqual({ name: 'Push Day', status: '1 of 5 done · 1 skipped', doneCount: 1, total: 5, hadSets: true });
   });
 
   it('counts every step not done when nothing is left ahead (Finish)', () => {
@@ -121,6 +121,6 @@ describe('routineQuestion', () => {
 
   it('has no sets when no step is done', () => {
     const progress = routineProgress(fiveSteps, 0, [], new Set());
-    expect(routineQuestion(routine, progress)).toEqual({ name: 'Push Day', status: '0 of 5 done', hadSets: false });
+    expect(routineQuestion(routine, progress)).toEqual({ name: 'Push Day', status: '0 of 5 done', doneCount: 0, total: 5, hadSets: false });
   });
 });

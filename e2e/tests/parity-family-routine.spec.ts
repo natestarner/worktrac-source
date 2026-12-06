@@ -22,7 +22,7 @@ async function openTab(page: Page, name: string, url: RegExp) {
 // A family routine somebody else manages (phase 2a), started by a member. Nothing about running it
 // is new -- it is the member's own run, logged into the member's own workout -- but the routine
 // comes from somebody else's person, so this proves the member's device holds it like their own:
-// listed in the Family group, startable, finished to Routine complete, and counted once it lands,
+// listed with a Family tag, startable, finished on its end sheet, and counted once it lands,
 // the same in every mode.
 //
 // Sharing a routine needs a connection (routine CRUD is gated), so the owner builds it online in
@@ -75,11 +75,9 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
     await expect(page.getByText('2 of 2')).toBeVisible();
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Family Night?' });
+    await expect(ask.getByText(/ · 1st time$/)).toBeVisible();
+    await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
-
-    const complete = page.getByRole('dialog', { name: 'Family Night complete' });
-    await expect(complete.getByText(new RegExp(`^\\d+ min · ${personName} · 1st time$`))).toBeVisible();
-    await complete.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Session in progress')).toBeVisible();
   },

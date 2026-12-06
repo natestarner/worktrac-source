@@ -64,7 +64,7 @@ describe('routine runs in app state', () => {
   });
 
   // Whether a workout was already under way decides whether ending both shows the workout's card
-  // after Routine complete (EndWorkoutSheet). Unsaid reads as false: the card shows.
+  // after the routine's end sheet (EndWorkoutSheet). Unsaid reads as false: the card shows.
   it('remembers whether the routine started the workout', async () => {
     await mount();
 

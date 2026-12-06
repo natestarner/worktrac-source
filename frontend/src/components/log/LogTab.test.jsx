@@ -253,7 +253,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true },
+        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', doneCount: 1, total: 2, hadSets: true },
       });
       expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
       expect(appState.endRoutine).not.toHaveBeenCalled();
@@ -270,7 +270,7 @@ describe('LogTab routine nav button placement', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith(
-        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true } }),
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', doneCount: 2, total: 2, hadSets: true } }),
       );
     });
 
@@ -313,7 +313,7 @@ describe('LogTab routine nav button placement', () => {
   // Ending a routine early. Before this button the only exit was "Finish routine", which shows
   // solely on the LAST step -- so bailing out at step 1 of 8 meant scrubbing the pill strip to
   // the end and tapping in, or stepping through every remaining exercise.
-  // Ending both later shows the workout's card after Routine complete only when the workout held
+  // Ending both later shows the workout's card after the routine's end sheet only when the workout held
   // more than the routine, which is decided here, at Start (EndWorkoutSheet).
   it('starts a routine from the Log page saying whether a workout was already under way', () => {
     const appState = baseAppState({ activeRoutineId: null });
@@ -345,7 +345,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false },
+        routine: { name: 'Push Day', status: '0 of 2 done', doneCount: 0, total: 2, hadSets: false },
       });
       expect(appState.endRoutine).not.toHaveBeenCalled();
     });

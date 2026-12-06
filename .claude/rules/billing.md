@@ -306,7 +306,7 @@ about a workout the app had just saved.
 - **A routine's report clamps its runs, never its count** (`RoutineRunService#report`,
   `workout-data-model.md`). The runs shown are the window's, and `RoutineReport` says so with
   `HistoryWindowNotice` ("Runs here cover the last 90 days."); times done stays whole-history,
-  because Routine complete's "Nth time" is counted from it, the same reason PR detection is.
+  because the routine's end sheet's "Nth time" is counted from it, the same reason PR detection is.
 
 ## The mark names the PRODUCT, not the entitlement
 

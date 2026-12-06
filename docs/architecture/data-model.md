@@ -451,7 +451,7 @@ logged leaves no row at all (the server never saw its key), and one opened by a 
 applied to what the report SHOWS: its recent runs, their lengths and average, and each step's
 points, which are the workouts themselves, the same 90 days History shows (keyed on the run's
 start, as History keys on the workout's). Times done and last done stay the whole history, on the
-report and on the Routines list. Routine complete's "Nth time" is counted from that list, and a
+report and on the Routines list. The routine's end sheet's "Nth time" is counted from that list, and a
 clamped count would tell somebody their 20th run was their first: the same false claim as a PR
 against the visible window, which is why PR detection reads full history on Free. A clamped count
 would also read "Not done yet" for a routine last done four months ago, the "looks complete"

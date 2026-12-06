@@ -18,7 +18,7 @@ import { formatDateLabel } from './datetime';
 // Records come from the badges' fold, not exerciseTrend's `isPr`, since 2a's test pass: `isPr` is
 // the comparable best only, across workouts only, so a top-weight record, a session-volume record
 // or a second set beating the first on a first workout got "New PR!" mid-workout and no line at
-// the end (Bench showed it during a routine; Routine complete listed only Plank).
+// the end (Bench showed it during a routine; its end screen listed only Plank).
 //
 // ## In order, the first that is true wins
 //
@@ -66,14 +66,14 @@ function ordinal(n) {
   return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
 }
 
-// A new best today: the headline's first rule, and the Routine complete screen's record lines (one
+// A new best today: the headline's first rule, and the routine's end sheet's record lines (one
 // per exercise, by name). The same fold, the same rule.
 function newBests(digests, workoutId) {
   return new Set(workoutRecordExerciseIds(digestedWorkouts(digests), workoutId));
 }
 
 // `onlyExerciseIds` (a Set, or null for all) narrows it to some of the workout's exercises:
-// Routine complete's, when the workout began before the routine did.
+// the routine's, on its end sheet, when the workout began before the routine did.
 export function workoutRecords(digests, { workoutId, ready, onlyExerciseIds = null }) {
   if (!ready) return [];
   const bests = newBests(digests, workoutId);

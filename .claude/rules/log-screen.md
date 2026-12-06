@@ -870,8 +870,10 @@ readout there with nothing but the pills to act on.
   `endSheet`, both building the facts with `routineProgress.js#routineQuestion`, the bar through
   `hooks/useRoutineQuestion.js` since LogTab is not mounted on other tabs). Title
   "End {routine}?", a status line ("2 of 3 done · 1 skipped"), "Your workout keeps going until
-  you end it.", then three stacked buttons, each naming what it ENDS. **No card on the question**:
-  it showed one and then again on Routine complete straight after (Nate, 2026-12-06):
+  you end it.", then three stacked buttons, each naming what it ENDS. **ONE sheet** (Nate,
+  2026-12-06; a question with no card followed by a "Routine complete" screen was the version he
+  rejected): with a set in the routine it shows what was done while it asks (below), and nothing
+  follows a choice unless the workout held more than the routine:
   - **End routine & workout** = the End workout tap exactly (no second confirm); what follows is
     below.
   - **End routine only** = `END_ROUTINE`, which leaves the open exercise **alone**, so the person
@@ -882,26 +884,34 @@ readout there with nothing but the pills to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
-- **A run with a set in it ends on Routine complete (phase 1d).** Either "End routine" choice,
-  when a step has a set logged (`routine.hadSets`), keeps the sheet open as "{name} complete": the
-  run's time, who, "Nth time" and any new records as quiet lines, captured at the tap like the card
-  (records from `workoutHeadline.js#workoutRecords`, the headline's own rule: every exercise whose
-  badges show a record in this workout -- top weight and session volume included, and a first
-  workout's later set that beat its first -- never a first-ever set alone. It read only
-  `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and no
-  line at the end). When the workout began before the routine, only the routine's own exercises'
-  records (`onlyExerciseIds`); the workout's card has the rest. What its Done does
-  (`EndWorkoutSheet`'s `stages`, Nate 2026-12-06):
-  - after **"End routine only"**: closes; the workout carries on, and its card comes at End workout.
-  - after **"& workout", the workout was only the routine** (`routineRun.freshWorkout`: no live
-    session when Start was tapped, recorded by `startRoutine`'s callers): closes, and SessionBar
-    toasts "Workout saved to History." (`onClose`'s `saved`). No second screen.
-  - after **"& workout", the workout held more**: "Workout done" with the card for the WHOLE
-    workout, captured at the End tap, which nothing had shown. A run missing `freshWorkout` (an
-    older build's, or adopted) reads as false, so the card shows: the safe side.
-  - With no set in the routine: no Routine complete; "& workout" shows "Workout done" with the card
-    when the workout has sets.
-  - The household question ("who else trains with you?") rides on the LAST screen shown.
+- **A run with a set in it is reported ON the question (phase 1d; one sheet since Nate,
+  2026-12-06).** When a step has a set logged (`routine.hadSets`), the status line adds "Nth time"
+  ("2 of 3 done · 6th time"), and above the buttons sit the routine's card and any new records as
+  quiet lines, all read live while it asks, from what the device holds:
+  - **The card** is the brand card with who and the date. When the workout began with the routine
+    (`routineRun.freshWorkout`: no live session when Start was tapped, recorded by `startRoutine`'s
+    callers) the workout IS the routine: its exercises and sets, over the RUN's minutes. When it
+    began before, the steps done ("2/3 steps") and the run's minutes
+    (`sessionRecap.js#routineRecapTiles`): History doesn't say which of the workout's sets were the
+    routine's. The workout's headline shows on it only when the workout is the routine and no record
+    line is listed (they would name the same best).
+  - **Records** come from `workoutHeadline.js#workoutRecords`, the headline's own rule: every
+    exercise whose badges show a record in this workout -- top weight and session volume included,
+    and a first workout's later set that beat its first -- never a first-ever set alone. It read
+    only `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and
+    no line at the end. When the workout began before the routine, only the routine's own
+    exercises' records (`onlyExerciseIds`); the workout's card has the rest.
+  - What follows a choice:
+    - **"End routine only"**: the sheet closes; the workout carries on, and its card comes at End
+      workout.
+    - **"& workout", the workout was only the routine**: closes, and SessionBar toasts "Workout
+      saved to History." No second screen.
+    - **"& workout", the workout held more, or the routine had no set**: "Workout done" with the
+      card for the WHOLE workout, captured at the End tap, which nothing had shown. A run missing
+      `freshWorkout` (an older build's, or adopted) reads as false, so the card shows: the safe
+      side.
+    - The household question ("who else trains with you?"), when due, is asked on "Workout done",
+      as after a plain End (so a one-person household sees "Workout done" after ending both).
 - **With no workout to end, only the routine can end.** No live session (a routine started,
   nothing logged) or a past session being edited → `canEndWorkout` false: no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the

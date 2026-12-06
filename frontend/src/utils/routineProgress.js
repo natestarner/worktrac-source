@@ -65,9 +65,10 @@ export function progressOfRun(routine, routineIndex, routineLoggedSteps, session
   );
 }
 
-// The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", and
-// whether a step has a set in it (`hadSets`: a run the server counts, so Routine complete has
-// something to report). With nothing left ahead (Finish), the step on screen is passed over too, so
+// The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", the
+// counts behind it (`doneCount`, `total`: the card's steps when the workout began before the
+// routine), and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet
+// has something to report). With nothing left ahead (Finish), the step on screen is passed over too, so
 // every step not done counts. One function, so the routine card's Finish / End routine and the
 // session bar's End workout during a routine ask exactly the same question.
 export function routineQuestion(routine, progress) {
@@ -77,6 +78,8 @@ export function routineQuestion(routine, progress) {
   return {
     name: routine.name,
     status: `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`,
+    doneCount,
+    total,
     hadSets: doneCount > 0,
   };
 }

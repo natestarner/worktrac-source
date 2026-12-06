@@ -590,7 +590,7 @@ export function AppStateProvider({ children }) {
         }),
       // The run is named HERE, on the device, so starting a routine needs no connection (phase 1d).
       // `freshWorkout`: no workout was under way when it started, so the workout is the routine
-      // and nothing else -- ending both then shows Routine complete alone, with no workout card
+      // and nothing else -- ending both then closes the routine's sheet, with no workout card
       // after it (EndWorkoutSheet). Recorded at the tap, from what the caller's live session says.
       // A run without it (restored from an older build, or adopted) reads as false, which only
       // ever shows the card: the safe side.

@@ -458,17 +458,17 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
   It was the time the request arrived, so an End queued with no signal stretched History's time
   range and its routine line by however long the device was offline (2a's test pass: "2 min" in
-  History, "1 min" on Routine complete). History's routine line is still the WORKOUT's length and
-  Routine complete / the report the RUN's: they differ by the gap between Start routine and the
+  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
+  the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
-  `timesDone` + `lastRunKey` tell Routine complete whether this run is already counted
+  `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
 - **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
   `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
   `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
-  Routine complete's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
+  the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
   `RoutineRunFreeWindowTest`, verified red without the clamp.
 - **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
   `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration

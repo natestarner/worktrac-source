@@ -137,7 +137,7 @@ describe('workoutHeadline', () => {
   });
 });
 
-// Routine complete's record lines, and the headline's first rule: whatever the set's badge says,
+// The routine's end sheet's record lines, and the headline's first rule: whatever the set's badge says,
 // which is what the "New PR!" celebration said mid-workout. 2a's test pass found the old rule
 // (exerciseTrend's comparable best, across workouts only) left Bench off the screen after Bench
 // had shown "New PR!" during the run.
@@ -201,7 +201,7 @@ describe('workoutRecords', () => {
     expect(workoutRecords(digests, { ...OPTS, workoutId: null })).toEqual(['Bench Press']);
   });
 
-  // Routine complete when the workout began before the routine: only the routine's exercises.
+  // The routine's end sheet when the workout began before the routine: only the routine's exercises.
   it('narrows to the exercises asked about', () => {
     const sessions = [
       session(99, '2026-10-14', [entry(3, 'Plank', [{ seconds: 45 }]), entry(1, 'Bench Press', [[110, 3]])]),
