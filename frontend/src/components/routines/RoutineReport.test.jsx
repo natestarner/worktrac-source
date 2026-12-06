@@ -5,11 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import RoutineReport from './RoutineReport';
 import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { getRoutineReport } from '../../api/routines';
 import { ApiError } from '../../api/client';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../api/routines', () => ({ getRoutineReport: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
 
 const report = {
   routineId: 4,
@@ -51,6 +55,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   onlineManager.setOnline(true);
   useAppState.mockReturnValue({ activePersonId: 7 });
+  useAuth.mockReturnValue({ account: { plan: 'PLUS' } });
+  useHistoryWindow.mockReturnValue({ historyWindow: { windowStart: null, hiddenSessions: 0, earliestHiddenAt: null } });
 });
 afterEach(() => onlineManager.setOnline(true));
 
@@ -70,6 +76,46 @@ describe('RoutineReport', () => {
     expect(press.getByText('145 lb × 5')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Zorp Plank' })).getByText('Not logged yet')).toBeInTheDocument();
     expect(screen.getByText('54 min · 1 set')).toBeInTheDocument();
+  });
+
+  // Free: the server shows only the window's runs (billing.md), and the report says what they
+  // cover in the same words as PRs and Trends.
+  it('says what the runs cover when the Free window leaves workouts off screen', async () => {
+    const windowStart = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    useAuth.mockReturnValue({ account: { plan: 'FREE' } });
+    useHistoryWindow.mockReturnValue({ historyWindow: { windowStart, hiddenSessions: 4, earliestHiddenAt: '2026-01-10T10:00:00Z' } });
+    getRoutineReport.mockResolvedValue(report);
+    renderReport();
+
+    expect(await screen.findByText(/^Runs here cover the last 90 days\./)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Zorp Press' })).toBeInTheDocument();
+  });
+
+  it('says nothing about a window on Plus', async () => {
+    getRoutineReport.mockResolvedValue(report);
+    renderReport();
+
+    expect(await screen.findByRole('heading', { name: 'Push Day' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Runs here cover/)).not.toBeInTheDocument();
+  });
+
+  // Every run before the window: still done (the count is the whole history), so the summary
+  // shows, with no steps reading "Not logged yet" about a routine done twice.
+  it('shows the summary alone when every run is before the window', async () => {
+    getRoutineReport.mockResolvedValue({
+      ...report,
+      averageSeconds: null,
+      runs: [],
+      steps: report.steps.map((step) => ({ ...step, points: [] })),
+    });
+    renderReport();
+
+    const summary = within(await screen.findByRole('region', { name: 'Summary' }));
+    expect(summary.getByText('2')).toBeInTheDocument();
+    expect(screen.queryByText('Not done yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Each step over time')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not logged yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recent runs')).not.toBeInTheDocument();
   });
 
   it('says a routine never done is not done yet', async () => {

@@ -450,6 +450,11 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell Routine complete whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
+- **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
+  `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
+  `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
+  Routine complete's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
+  `RoutineRunFreeWindowTest`, verified red without the clamp.
 - **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
   `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
   covering it.

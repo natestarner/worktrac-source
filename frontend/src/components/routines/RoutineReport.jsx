@@ -1,12 +1,16 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { getRoutineReport } from '../../api/routines';
 import { queryKeys } from '../../api/queryKeys';
 import { useGoBack } from '../../hooks/useGoBack';
 import BackLink from '../shared/BackLink';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
+import HistoryWindowNotice from '../shared/HistoryWindowNotice';
+import { windowLabel } from '../shared/historyWindowCopy';
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
@@ -23,10 +27,17 @@ import { ROUTINES_PATH } from './routineRoutes';
 // this device has opened before still shows offline. One never opened here with no way to fetch
 // it says so, keyed on the READ's state, never on useOnlineStatus -- the same rule as the
 // Routines list (resilience.md's register).
+//
+// On Free the server shows only the runs inside the history window (billing.md), while Times done
+// and Last done stay the whole history: the window notice says what the runs cover, in the words
+// PRs and Trends use, and a routine whose every run is older shows its summary alone rather than
+// steps reading "Not logged yet".
 export default function RoutineReport() {
   const { routineId: routineIdParam } = useParams();
   const routineId = Number(routineIdParam);
   const { activePersonId } = useAppState();
+  const { account } = useAuth();
+  const { historyWindow } = useHistoryWindow(activePersonId);
   const goBack = useGoBack(ROUTINES_PATH);
 
   const query = useQuery({
@@ -62,12 +73,23 @@ export default function RoutineReport() {
 
       {gone && <EmptyState icon={IconClipboardList} title="This routine is gone." body="It may have been deleted." />}
 
-      {report && <ReportBody report={report} />}
+      {report && (
+        <ReportBody
+          report={report}
+          notice={
+            <HistoryWindowNotice
+              plan={account?.plan}
+              historyWindow={historyWindow}
+              lead={`Runs here cover ${windowLabel(historyWindow?.windowStart)}.`}
+            />
+          }
+        />
+      )}
     </div>
   );
 }
 
-function ReportBody({ report }) {
+function ReportBody({ report, notice }) {
   const done = timesDoneLabel(report.timesDone);
   const average = formatRunLength(report.averageSeconds);
   return (
@@ -103,53 +125,59 @@ function ReportBody({ report }) {
             </dl>
           </Card>
 
-          <section className="routine-report-section" aria-labelledby="routine-report-steps">
-            <SectionLabel as="h2" id="routine-report-steps">
-              Each step over time
-            </SectionLabel>
-            <div className="routine-report-list">
-              {report.steps.map((step) => (
-                <Card key={step.stepId ?? `ex-${step.exerciseId}`} as="section" aria-label={step.exerciseName}>
-                  <div className="routine-report-step-name">{step.exerciseName}</div>
-                  {step.points.length === 0 ? (
-                    <div className="routine-report-muted">Not logged yet</div>
-                  ) : (
-                    <ol className="routine-report-points">
-                      {step.points.map((p) => (
-                        <li key={p.startedAt}>
-                          <span className="routine-report-muted">{formatDate(p.startedAt)}</span>
-                          <span>
-                            {formatSetSpaced(p)}
-                            {p.sets > 1 ? ` · ${p.sets} sets` : ''}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </Card>
-              ))}
-            </div>
-          </section>
+          {notice}
 
-          <section className="routine-report-section" aria-labelledby="routine-report-runs">
-            <SectionLabel as="h2" id="routine-report-runs">
-              Recent runs
-            </SectionLabel>
-            <Card>
-              <ol className="routine-report-points">
-                {report.runs.map((run) => (
-                  <li key={run.startedAt}>
-                    <span className="routine-report-muted">{formatDate(run.startedAt)}</span>
-                    <span>
-                      {[formatRunLength(run.seconds), `${run.sets} ${run.sets === 1 ? 'set' : 'sets'}`]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </li>
+          {report.runs.length > 0 && (
+            <section className="routine-report-section" aria-labelledby="routine-report-steps">
+              <SectionLabel as="h2" id="routine-report-steps">
+                Each step over time
+              </SectionLabel>
+              <div className="routine-report-list">
+                {report.steps.map((step) => (
+                  <Card key={step.stepId ?? `ex-${step.exerciseId}`} as="section" aria-label={step.exerciseName}>
+                    <div className="routine-report-step-name">{step.exerciseName}</div>
+                    {step.points.length === 0 ? (
+                      <div className="routine-report-muted">Not logged yet</div>
+                    ) : (
+                      <ol className="routine-report-points">
+                        {step.points.map((p) => (
+                          <li key={p.startedAt}>
+                            <span className="routine-report-muted">{formatDate(p.startedAt)}</span>
+                            <span>
+                              {formatSetSpaced(p)}
+                              {p.sets > 1 ? ` · ${p.sets} sets` : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </Card>
                 ))}
-              </ol>
-            </Card>
-          </section>
+              </div>
+            </section>
+          )}
+
+          {report.runs.length > 0 && (
+            <section className="routine-report-section" aria-labelledby="routine-report-runs">
+              <SectionLabel as="h2" id="routine-report-runs">
+                Recent runs
+              </SectionLabel>
+              <Card>
+                <ol className="routine-report-points">
+                  {report.runs.map((run) => (
+                    <li key={run.startedAt}>
+                      <span className="routine-report-muted">{formatDate(run.startedAt)}</span>
+                      <span>
+                        {[formatRunLength(run.seconds), `${run.sets} ${run.sets === 1 ? 'set' : 'sets'}`]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            </section>
+          )}
         </>
       )}
     </div>

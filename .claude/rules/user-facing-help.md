@@ -6,6 +6,9 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/export/**"
   - "frontend/src/components/trends/**"
   - "frontend/src/components/help/**"
+  # Routine runs: what the handbook says about times done, the report and the Free window.
+  - "backend/src/main/java/com/worktrac/backend/routine/RoutineRunService.java"
+  - "frontend/src/components/routines/RoutineReport.jsx"
   - "frontend/src/utils/formulas.js"
   - "frontend/src/utils/prSort.js"
   - "frontend/src/utils/sessionVolume.js"
@@ -62,6 +65,7 @@ that isn't one.
 | **that on Pro the trainer's own training is the ONLY person who doesn't take a client place** — an assistant who trains takes one like anybody else | `QuotaService#requirePersonCapacity`'s `clientSeats + 1`, `SubscriptionService#currentClientCount`. ⚠️ Also stated on `marketing/for-trainers.html`, `marketing/pricing.html` and **`marketing/terms.html`**, which is a pricing term — all four move together or the app contradicts the contract |
 | **the muscle highlighter (the body drawings) is off by default, account-wide, and only the owner turns it on**; off, the muscles are still named | `V102__add_muscle_map_enabled_to_accounts.sql`'s default, `AccountController#setMuscleMap`'s permission, `hooks/useMuscleMap.js` |
 | **routines count as done once a set is logged in one**; Routine complete shows time, who, "Nth time" and new bests; the report (times done, last, who, average length, each step's best per time); History names the routine with its length; editing a routine keeps its history | `RoutineRunService` (`findDoneRuns`, `tallyByRoutine`, `report`), `RoutineService#keepSteps`, `EndWorkoutSheet.jsx`'s `RoutineComplete`, `RoutineReport.jsx`, `utils/routineRuns.js` |
+| **on Free a routine report's runs cover the last 90 days, while times done counts every time** (and the "Free and Plus" note lists routine reports among what shows 90 days) | `RoutineRunService#report`, `SubscriptionService.FREE_HISTORY_WINDOW`, `RoutineReport.jsx` |
 | exactly which actions work offline vs. need a connection — **including that History, PRs and Trends all read offline**, and that a how-to video needs a connection while the muscles beside it do not | `useRequireOnline.js`, `useGatedMutation.js`, or moving a write between the two; `hooks/useStatsFromHistory.js` (PRs and Trends read from the device's History); `components/exercise/ExerciseVideoCard.jsx` |
 | import requires `Exercise` + `Date` + (`Reps` or `Duration (sec)`), and every other column's default | `csvimport/**`, `export/**` |
 | adding an exercise you already have opens it instead of duplicating | `utils/exerciseDuplicates.js` |

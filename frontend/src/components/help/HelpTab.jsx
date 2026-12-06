@@ -568,6 +568,12 @@ export default function HelpTab() {
           renaming or adding a step doesn&rsquo;t reset the others.
         </p>
         <p>
+          On <T>Free</T> the report&rsquo;s runs and each step&rsquo;s sets cover the last 90 days,
+          like History. How many times you&rsquo;ve done a routine always counts every time, so the
+          screen at the end of a routine never calls your tenth time your first. See{' '}
+          <a href="#plan">Free and Plus</a>.
+        </p>
+        <p>
           In <a href="#history">History</a>, a workout done from a routine names it under the date,
           with how long it took (&ldquo;Push Day &middot; 52 min&rdquo;).
         </p>
@@ -1365,7 +1371,7 @@ export default function HelpTab() {
 
         <Note title="Nothing you log is ever deleted">
           <p>
-            On Free, History, PRs and Trends <strong>show the last 90 days</strong>. Everything
+            On Free, History, PRs, Trends and routine reports <strong>show the last 90 days</strong>. Everything
             older is still saved &mdash; every set stays exactly where it was, and the moment you
             subscribe your whole history is on screen again. If you later cancel, you keep Plus until
             the period you paid for ends, and then those screens go back to 90 days.{' '}
@@ -1373,7 +1379,7 @@ export default function HelpTab() {
           </p>
           <p>
             You don&rsquo;t have to keep track of this yourself. Whenever your full history holds
-            more than History, PRs or Trends is showing, that screen says so and tells you how many
+            more than History, PRs, Trends or a routine report is showing, that screen says so and tells you how many
             workouts &mdash; tap <T>About your full history</T> there for the details.
           </p>
         </Note>

@@ -1,5 +1,6 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.billing.SubscriptionService;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
@@ -52,14 +53,17 @@ public class RoutineRunService {
     private final RoutineRepository routineRepository;
     private final RoutineExerciseRepository stepRepository;
     private final PersonService personService;
+    private final SubscriptionService subscriptionService;
     private final Clock clock;
 
     public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
-                             RoutineExerciseRepository stepRepository, PersonService personService, Clock clock) {
+                             RoutineExerciseRepository stepRepository, PersonService personService,
+                             SubscriptionService subscriptionService, Clock clock) {
         this.runRepository = runRepository;
         this.routineRepository = routineRepository;
         this.stepRepository = stepRepository;
         this.personService = personService;
+        this.subscriptionService = subscriptionService;
         this.clock = clock;
     }
 
@@ -134,7 +138,11 @@ public class RoutineRunService {
     public record Tally(int timesDone, Instant lastDoneAt, String lastRunKey) {
     }
 
-    /** Per routine id, for every routine of this person's that has been done. One statement. */
+    /**
+     * Per routine id, for every routine of this person's that has been done. One statement. Never
+     * clamped to the Free-tier window: see {@link #report} for why the count is the person's whole
+     * history.
+     */
     public Map<Long, Tally> tallies(Long personId) {
         Map<Long, Tally> out = new HashMap<>();
         for (Object[] row : runRepository.tallyByRoutine(personId)) {
@@ -157,10 +165,27 @@ public class RoutineRunService {
             setsByRun.computeIfAbsent(set.getRoutineRunId(), id -> new ArrayList<>()).add(set);
         }
 
+        // The Free-tier window (billing.md), applied to the runs SHOWN: their lengths, their sets
+        // and every step's points -- the workouts themselves, which History shows the same 90 days
+        // of. A read filter only; nothing is touched, so going Plus again brings every run back.
+        //
+        // How often and when last are deliberately NOT clamped, here or on the Routines list
+        // (tallies): they are what "1st time" on Routine complete is counted from, and telling
+        // somebody their 20th run is their first is the same lie as a PR they did not set -- which
+        // is why PR detection reads full history on Free too. Clamped, a routine last done four
+        // months ago would also read "Not done yet", the "looks complete" failure the window
+        // notice exists to prevent. The report says what it covers with that notice.
+        //
+        // Keyed on the run's start, as History keys a workout on the session's.
+        Instant floor = subscriptionService.historyFloor(access.accountId());
+        List<RoutineRun> shown = floor == null
+                ? runs
+                : runs.stream().filter(run -> SubscriptionService.isVisible(floor, run.getStartedAt())).toList();
+
         List<RoutineReportDto.Run> allRuns = new ArrayList<>();
         long measuredTotal = 0;
         int measured = 0;
-        for (RoutineRun run : runs) {
+        for (RoutineRun run : shown) {
             List<WorkoutSet> runSets = setsByRun.getOrDefault(run.getId(), List.of());
             Long seconds = runSeconds(run, runSets);
             if (seconds != null) {
@@ -169,7 +194,7 @@ public class RoutineRunService {
             }
             allRuns.add(new RoutineReportDto.Run(run.getStartedAt(), seconds, runSets.size()));
         }
-        List<RoutineRun> recent = runs.subList(Math.max(0, runs.size() - RoutineReportDto.RECENT_RUNS), runs.size());
+        List<RoutineRun> recent = shown.subList(Math.max(0, shown.size() - RoutineReportDto.RECENT_RUNS), shown.size());
 
         List<RoutineReportDto.Step> steps = new ArrayList<>();
         for (RoutineExercise step : routine.getExercises()) {

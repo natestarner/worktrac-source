@@ -447,6 +447,18 @@ ends the run without each path having to remember.
 logged leaves no row at all (the server never saw its key), and one opened by a set is "done".
 `timesDone` and the report read the same rule (`findDoneRuns`), so the two never disagree.
 
+**Why Free clamps the report's runs but not the count.** The Free-tier window (`billing.md`) is
+applied to what the report SHOWS: its recent runs, their lengths and average, and each step's
+points, which are the workouts themselves, the same 90 days History shows (keyed on the run's
+start, as History keys on the workout's). Times done and last done stay the whole history, on the
+report and on the Routines list. Routine complete's "Nth time" is counted from that list, and a
+clamped count would tell somebody their 20th run was their first: the same false claim as a PR
+against the visible window, which is why PR detection reads full history on Free. A clamped count
+would also read "Not done yet" for a routine last done four months ago, the "looks complete"
+failure. The report says what its runs cover with `HistoryWindowNotice`, and shows its summary
+alone when every run is before the window. `RoutineRunFreeWindowTest` pins both halves and the
+downgrade-then-upgrade round trip.
+
 **Why steps needed stable ids first.** The routine edit used to clear its steps and rebuild them,
 so every save gave every step a new id. Sets logged at a step, and the report's "each step over
 time", hang off that id, so `RoutineService#keepSteps` now keeps each step's row: matched by the
