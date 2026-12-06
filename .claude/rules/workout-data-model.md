@@ -317,7 +317,7 @@ and the Log picker's quick-start block, and their current program at the bottom.
   that is what `RoutineControllerTest`'s ordering tests do, and the first drafts of them were
   vacuous without it.
 - **Every insert path assigns a position, and a new routine goes on TOP** (Nate, 2026-12-03; it
-  appended until then). `create` takes `min - 1`; `copy` takes the **target** person's `min - 1`,
+  appended until then). `create` takes `min - 1` over the whole list (V140's placed rows too); `copy` takes the **target** person's `min - 1`,
   not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
   through `create`. Positions therefore run negative as routines are added; that is fine, nothing
   reads them but `ORDER BY`, and reorder renumbers from 0.
@@ -329,8 +329,8 @@ and the Log picker's quick-start block, and their current program at the bottom.
   nothing to tell it apart from. Done in the service, not the client, so every caller (the app, a
   future AI tool) names it the same way.
 - **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
-  /api/people/{personId}/routines/order` requires the id set to match that person's routines
-  exactly; a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
+  /api/people/{personId}/routines/order` requires the id set to match that person's LIST exactly
+  (their routines and the family routines they see, V140); a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
   correct interpretation — the omitted routines would keep positions that now collide — and
   silently renumbering around it is worse than refusing. Terminal 4xx is right here because this is
   an online-gated write with no outbox behind it.
@@ -476,8 +476,9 @@ Full narrative: `docs/architecture/data-model.md`, "Family routines". Plan: the 
 timed and cardio steps in routines", Phase 2.
 
 - **`routines.is_family` shares a routine with the household; everything personal stays with its
-  person.** A family routine is on every person's list in the account (family group first,
-  `RoutineRepository#findListedFor`), but only where members see each other
+  person.** A family routine is on every person's list in the account, marked with a Family tag and
+  placed wherever that person put it (`RoutineRepository#findListedFor`,
+  `RoutineService#listedInOrder`; no Family group since Nate, Dec 6), but only where members see each other
   (`AccountAccess.membersSeeEveryone`): on a Pro practice with private clients nothing is shared and
   the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
   for workout data. The one cross-person read is the routine itself, the same shape as a
@@ -508,8 +509,21 @@ timed and cardio steps in routines", Phase 2.
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the
   routine's is skipped, not refused (a stale page).
-- **Reorder covers the person's own routines only.** A family routine's place is its creator's
-  order; ids of family routines sent by an older build are set aside, not refused.
+- **Each person orders their own list, family routines included (V140).** A routine's place has
+  ONE home per list: `routines.sort_order` in its own person's list, a `routine_list_positions` row
+  (person, routine) in anyone else's. Never put a second copy of either anywhere else.
+  - **Becoming Family writes a row on top of every other person's list** (`placeForHousehold`, from
+    create and from update turning it on); **turning Family off deletes the routine's rows**; the
+    routine's delete cascades; `PersonService.remove` deletes the person's rows (`person_id` is a soft
+    reference, for V139's reason). A person with no row (added to the household after it was shared)
+    sees it on top, newest first, until they arrange their list.
+  - **`firstSortOrder` is the head of the WHOLE list** (own routines and placed rows), or a new
+    routine would land below a family routine someone moved up.
+  - **Reorder takes the whole list, family routines included, and refuses anything else** (400).
+    Every build sends the whole list it shows, so a build from before family routines still matches.
+  - `FamilyRoutineTest`'s "one list, each person's own order" block pins all of it (verified red with
+    the positions ignored and with the person cleanup removed). `family-routines.spec.ts` proves it in
+    a browser.
 - **Copy names "(copy)" when the target's list already shows the source** (their own routine, or a
   family routine they can see), and carries the target person's own targets where they had set
   some, else the source person's view of them.

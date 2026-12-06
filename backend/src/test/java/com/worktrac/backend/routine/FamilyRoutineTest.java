@@ -248,8 +248,9 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
     class Sharing {
 
         @Test
-        void aFamilyRoutineIsOnEveryonesListInTheFamilyGroupFirst() throws Exception {
-            // Sam has a routine of their own, made first.
+        void aFamilyRoutineIsOnEveryonesListOnTopWhenShared() throws Exception {
+            // Sam has a routine of their own, made first. The family routine is new to Sam's list, so it
+            // goes on top like a routine Sam had just made.
             create(memberToken, memberPersonId, body("Sam's Legs", null, List.of(row(null, exerciseIds.get(0), null, null))))
                     .andExpect(status().isOk());
             long routineId = natesFamilyRoutine().get("id").asLong();
@@ -327,30 +328,156 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
         }
 
         @Test
-        void reorderingFromAnOlderBuildThatListsFamilyRoutinesStillSaves() throws Exception {
-            long familyId = natesFamilyRoutine().get("id").asLong();
-            long a = json(create(memberToken, memberPersonId, body("A", null, List.of(row(null, exerciseIds.get(0), null, null)))))
-                    .get("id").asLong();
-            long b = json(create(memberToken, memberPersonId, body("B", null, List.of(row(null, exerciseIds.get(0), null, null)))))
-                    .get("id").asLong();
-            mockMvc.perform(put("/api/people/" + memberPersonId + "/routines/order")
-                            .header("Authorization", bearer(memberToken))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(Map.of("routineIds", List.of(a, familyId, b)))))
-                    .andExpect(status().isOk());
-            JsonNode sams = list(memberToken, memberPersonId);
-            assertThat(sams.get(0).get("id").asLong()).isEqualTo(familyId);
-            assertThat(sams.get(1).get("id").asLong()).isEqualTo(a);
-            assertThat(sams.get(2).get("id").asLong()).isEqualTo(b);
-        }
-
-        @Test
         void theReportIsTheOpenersOwnRuns() throws Exception {
             long routineId = natesFamilyRoutine().get("id").asLong();
             JsonNode report = json(mockMvc.perform(get("/api/people/" + memberPersonId + "/routines/" + routineId + "/report")
                             .header("Authorization", bearer(memberToken)))
                     .andExpect(status().isOk()));
             assertThat(report.get("timesDone").asInt()).isZero();
+        }
+    }
+
+    // ── one list, each person's own order (V140) ────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("one list, each person's own order")
+    class ListOrder {
+
+        private long routineFor(String token, long personId, String name) throws Exception {
+            return json(create(token, personId, body(name, null, List.of(row(null, exerciseIds.get(0), null, null))))
+                    .andExpect(status().isOk())).get("id").asLong();
+        }
+
+        private ResultActions reorder(String token, long personId, List<Long> ids) throws Exception {
+            return mockMvc.perform(put("/api/people/" + personId + "/routines/order")
+                    .header("Authorization", bearer(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("routineIds", ids))));
+        }
+
+        private List<Long> ids(JsonNode list) {
+            List<Long> ids = new java.util.ArrayList<>();
+            list.forEach(r -> ids.add(r.get("id").asLong()));
+            return ids;
+        }
+
+        private int positionRows(String where, long id) {
+            return jdbc.queryForObject("SELECT COUNT(*) FROM routine_list_positions WHERE " + where + " = ?",
+                    Integer.class, id);
+        }
+
+        @Test
+        void eachPersonPutsAFamilyRoutineWhereTheyWantItWithoutMovingItForAnyoneElse() throws Exception {
+            long samsOwn = routineFor(memberToken, memberPersonId, "Sam's Legs");
+            long family = natesFamilyRoutine().get("id").asLong();
+            long natesOwn = routineFor(ownerToken, ownerPersonId, "Nate's Arms");
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(family, samsOwn);
+            assertThat(ids(list(ownerToken, ownerPersonId))).containsExactly(natesOwn, family);
+
+            // Sam moves the family routine to the bottom; Nate's list is untouched.
+            reorder(memberToken, memberPersonId, List.of(samsOwn, family)).andExpect(status().isOk());
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(samsOwn, family);
+            assertThat(ids(list(ownerToken, ownerPersonId))).containsExactly(natesOwn, family);
+
+            // Nate moves it to the top of his; Sam's stays where Sam put it.
+            reorder(ownerToken, ownerPersonId, List.of(family, natesOwn)).andExpect(status().isOk());
+            assertThat(ids(list(ownerToken, ownerPersonId))).containsExactly(family, natesOwn);
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(samsOwn, family);
+        }
+
+        @Test
+        void aNewRoutineGoesAboveTheFamilyRoutinesYouPlaced() throws Exception {
+            long samsOwn = routineFor(memberToken, memberPersonId, "Sam's Legs");
+            long family = natesFamilyRoutine().get("id").asLong();
+            reorder(memberToken, memberPersonId, List.of(samsOwn, family)).andExpect(status().isOk());
+            reorder(memberToken, memberPersonId, List.of(family, samsOwn)).andExpect(status().isOk());
+
+            long newest = routineFor(memberToken, memberPersonId, "Sam's Core");
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(newest, family, samsOwn);
+        }
+
+        @Test
+        void aNewFamilyRoutineGoesAboveEverythingInEveryoneElsesList() throws Exception {
+            long samsOwn = routineFor(memberToken, memberPersonId, "Sam's Legs");
+            long first = natesFamilyRoutine().get("id").asLong();
+            reorder(memberToken, memberPersonId, List.of(samsOwn, first)).andExpect(status().isOk());
+
+            long second = json(create(ownerToken, ownerPersonId, body("Weekend", true,
+                    List.of(row(null, exerciseIds.get(0), null, null))))).get("id").asLong();
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(second, samsOwn, first);
+        }
+
+        @Test
+        void theWholeListMustBeSentFamilyRoutinesIncluded() throws Exception {
+            long samsOwn = routineFor(memberToken, memberPersonId, "Sam's Legs");
+            long family = natesFamilyRoutine().get("id").asLong();
+            reorder(memberToken, memberPersonId, List.of(samsOwn)).andExpect(status().isBadRequest());
+            reorder(memberToken, memberPersonId, List.of(samsOwn, family, family)).andExpect(status().isBadRequest());
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(family, samsOwn);
+        }
+
+        @Test
+        void anOlderBuildArrangingTheListItWasSentStillSaves() throws Exception {
+            // Every build before family routines shows the server's list and sends all of it back.
+            long family = natesFamilyRoutine().get("id").asLong();
+            long a = routineFor(memberToken, memberPersonId, "A");
+            long b = routineFor(memberToken, memberPersonId, "B");
+            reorder(memberToken, memberPersonId, List.of(a, family, b)).andExpect(status().isOk());
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(a, family, b);
+        }
+
+        @Test
+        void turningFamilyOffForgetsEveryonesPlaceAndSharingAgainPutsItOnTop() throws Exception {
+            long samsOwn = routineFor(memberToken, memberPersonId, "Sam's Legs");
+            JsonNode routine = natesFamilyRoutine();
+            long family = routine.get("id").asLong();
+            reorder(memberToken, memberPersonId, List.of(samsOwn, family)).andExpect(status().isOk());
+
+            List<Map<String, Object>> steps = List.of(
+                    row(routine.get("exercises").get(0).get("id").asLong(), exerciseIds.get(0), 100, 10));
+            save(ownerToken, ownerPersonId, family, body("Family Night", false, steps)).andExpect(status().isOk());
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(samsOwn);
+            assertThat(positionRows("routine_id", family)).isZero();
+
+            save(ownerToken, ownerPersonId, family, body("Family Night", true, steps)).andExpect(status().isOk());
+            assertThat(ids(list(memberToken, memberPersonId))).containsExactly(family, samsOwn);
+        }
+
+        @Test
+        void someoneAddedAfterItWasSharedSeesItOnTopUntilTheyArrangeTheirList() throws Exception {
+            long family = natesFamilyRoutine().get("id").asLong();
+            long kid = json(mockMvc.perform(post("/api/people").header("Authorization", bearer(ownerToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", "Lily"))))).get("id").asLong();
+            long kidsOwn = routineFor(ownerToken, kid, "Lily's Swim");
+            assertThat(positionRows("person_id", kid)).isZero();
+            assertThat(ids(list(ownerToken, kid))).containsExactly(family, kidsOwn);
+
+            reorder(ownerToken, kid, List.of(kidsOwn, family)).andExpect(status().isOk());
+            assertThat(ids(list(ownerToken, kid))).containsExactly(kidsOwn, family);
+        }
+
+        @Test
+        void deletingTheRoutineOrRemovingThePersonClearsTheirPlaces() throws Exception {
+            long kid = json(mockMvc.perform(post("/api/people").header("Authorization", bearer(ownerToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", "Lily"))))).get("id").asLong();
+            long first = natesFamilyRoutine().get("id").asLong();
+            long second = json(create(ownerToken, ownerPersonId, body("Weekend", true,
+                    List.of(row(null, exerciseIds.get(0), null, null))))).get("id").asLong();
+            // Sam and Lily each got a place for both when they were shared.
+            assertThat(positionRows("routine_id", first)).isEqualTo(2);
+            assertThat(positionRows("person_id", kid)).isEqualTo(2);
+
+            mockMvc.perform(delete("/api/people/" + ownerPersonId + "/routines/" + first)
+                            .header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().isNoContent());
+            assertThat(positionRows("routine_id", first)).isZero();
+
+            mockMvc.perform(delete("/api/people/" + kid).header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().isNoContent());
+            assertThat(positionRows("person_id", kid)).isZero();
+            assertThat(positionRows("routine_id", second)).isEqualTo(1); // Sam's
         }
     }
 

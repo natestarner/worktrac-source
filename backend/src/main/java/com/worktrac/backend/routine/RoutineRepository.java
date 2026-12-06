@@ -30,6 +30,10 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // A person sees their own routines and, when `family` is true, every Family routine in their
     // household. `family` is the caller's AccountAccess.membersSeeEveryone(): where people can't see
     // each other (a Pro practice) nothing is shared, so a family routine is only its own person's.
+    //
+    // Ordered by the routines' own sort_order, which is the person's order only for routines that are
+    // theirs: RoutineService#listedInOrder places somebody else's family routine by the person's
+    // routine_list_positions row (V140).
 
     @Query("SELECT r FROM Routine r WHERE r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
@@ -41,10 +45,6 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId))")
     Optional<Routine> findVisibleTo(@Param("id") Long id, @Param("personId") Long personId,
                                     @Param("accountId") Long accountId, @Param("family") boolean family);
-
-    // A person's OWN list, family routines left out: what reordering arranges. The Family group sits
-    // above it in the creators' order.
-    List<Routine> findByPerson_IdAndFamilyFalseOrderBySortOrderAscIdAsc(Long personId);
 
     // Before a login is deleted (its last household gone), the routines it made elsewhere stop naming
     // it: FK_routines_created_by is NO ACTION (V138). Like clearing membership_invites.invited_by.

@@ -529,9 +529,10 @@ export default function HelpTab() {
             <p>
               Your household is trying family routines early. With two or more people, a routine has a{' '}
               <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
-              <T>Routines</T> tab, in a <strong>Family</strong> group at the top. Whoever made it, the
-              account holder and trusted members change its steps and their order. Everyone else sees who
-              manages it and can start it, but not change it.
+              <T>Routines</T> tab, at the top of each list, marked <strong>Family</strong>. Everyone can
+              move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
+              nobody else. Whoever made it, the account holder and trusted members change its steps and
+              their order. Everyone else sees who manages it and can start it, but not change it.
             </p>
             <p>
               Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives

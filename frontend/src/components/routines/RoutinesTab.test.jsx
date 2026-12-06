@@ -443,7 +443,8 @@ describe('RoutinesTab and the routine builder', () => {
   });
 });
 
-// Phase 2a: family routines sit in a Family group at the top; a routine somebody else manages
+// Phase 2a: family routines are in the one list, in the server's order (each person's own), with a
+// Family tag on the row (Nate, Dec 6: no Family group); a routine somebody else manages
 // offers no Edit or Delete, and Set targets only where targets are shown: early access, on a timed
 // routine (routineDraft.js#showsTargets; `timed` stands in for Phase 3's timed steps).
 describe('RoutinesTab family routines', () => {
@@ -478,12 +479,24 @@ describe('RoutinesTab family routines', () => {
     });
   });
 
-  it('lists the Family group first, then the person own routines', () => {
+  it('lists everything in the server order, marking the family routine with a tag and no group headers', () => {
+    useRoutines.mockReturnValue({
+      routines: [routine, familyNight, legs],
+      loading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      updatedAt: 1,
+    });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     const text = document.body.textContent;
-    expect(text.indexOf('Family')).toBeLessThan(text.indexOf('Family Night'));
-    expect(text.indexOf('Family Night')).toBeLessThan(text.indexOf('Your routines'));
-    expect(text.indexOf('Your routines')).toBeLessThan(text.indexOf('Push day'));
+    expect(text.indexOf('Push day')).toBeLessThan(text.indexOf('Family Night'));
+    expect(text.indexOf('Family Night')).toBeLessThan(text.indexOf('Legs'));
+    // One tag, on the family routine's card, and no group labels.
+    const tags = screen.getAllByText('Family', { exact: true });
+    expect(tags).toHaveLength(1);
+    expect(tags[0].closest('.routine-card-title')).toHaveTextContent('Family Night');
+    expect(screen.queryByText('Your routines')).not.toBeInTheDocument();
+    expect(document.querySelector('.routines-group-label')).toBeNull();
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
   });
 
@@ -508,14 +521,21 @@ describe('RoutinesTab family routines', () => {
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
   });
 
-  it('reordering arranges only the person own routines', async () => {
+  it('reordering arranges the whole list, family routines included, and keeps their tag', async () => {
     reorderRoutines.mockResolvedValue([]);
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Reorder routines' }));
     const grips = screen.getAllByRole('button', { name: /^Reorder: / });
-    expect(grips.map((g) => g.getAttribute('aria-label'))).toEqual(['Reorder: Push day (1 of 2)', 'Reorder: Legs (2 of 2)']);
+    expect(grips.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Reorder: Family Night (1 of 3)',
+      'Reorder: Push day (2 of 3)',
+      'Reorder: Legs (3 of 3)',
+    ]);
+    expect(screen.getByText('Family', { exact: true })).toBeInTheDocument();
+    // A family routine somebody else manages moves like any other: the place is this person's own.
     fireEvent.keyDown(grips[0], { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Family Night (2 of 3)' }), { key: 'ArrowDown' });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Done' })));
-    expect(reorderRoutines).toHaveBeenCalledWith(7, [2, 1]);
+    expect(reorderRoutines).toHaveBeenCalledWith(7, [1, 2, 12]);
   });
 });

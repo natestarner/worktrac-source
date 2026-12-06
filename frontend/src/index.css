@@ -1190,6 +1190,31 @@ span.routine-step-grip {
   overflow-wrap: anywhere;
 }
 
+/* The name and, on a family routine, its Family tag (phase 2a: a tag on the row, not a Family group).
+   The tag wraps under a long name rather than squeezing it. */
+.routine-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* The Family tag: People's person-tag shape, in the highlight tone People uses for Trusted. */
+.routine-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-highlight-border);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.6;
+  white-space: nowrap;
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+}
+
 .routine-card-actions {
   display: flex;
   gap: var(--space-4);

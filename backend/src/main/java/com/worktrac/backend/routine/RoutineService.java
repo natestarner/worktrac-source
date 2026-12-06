@@ -13,6 +13,7 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MemberPersonName;
 import com.worktrac.backend.person.Person;
+import com.worktrac.backend.person.PersonRepository;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,13 +46,18 @@ public class RoutineService {
     private final RoutineRunService routineRunService;
     private final RoutineStepTargetRepository targetRepository;
     private final AccountRepository accountRepository;
+    private final RoutineListPositionRepository positionRepository;
+    private final PersonRepository personRepository;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseRepository exerciseRepository,
                            PersonService personService, PersonExerciseService personExerciseService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineStepTargetRepository targetRepository,
-                           AccountRepository accountRepository, Clock clock) {
+                           AccountRepository accountRepository, RoutineListPositionRepository positionRepository,
+                           PersonRepository personRepository, Clock clock) {
+        this.positionRepository = positionRepository;
+        this.personRepository = personRepository;
         this.targetRepository = targetRepository;
         this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
@@ -64,17 +71,14 @@ public class RoutineService {
     }
 
     /**
-     * The person's Routines list: the household's Family routines first (phase 2a), in their creators'
-     * order, then the person's own. Every step carries THIS person's targets.
+     * The person's Routines list, in the person's own order, family routines mixed in wherever they
+     * put them (phase 2a, Nate, Dec 6: one list, no Family group). Every step carries THIS person's
+     * targets.
      */
     @Transactional(readOnly = true)
     public List<RoutineDto> list(AccountAccess access, Long personId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone());
-        List<Routine> routines = new ArrayList<>();
-        listed.stream().filter(Routine::isFamily).forEach(routines::add);
-        listed.stream().filter(r -> !r.isFamily()).forEach(routines::add);
+        List<Routine> routines = listedInOrder(access, person);
 
         // ⚠️ ONE lookup for every assigner's and creator's name, resolved BEFORE the mapping loop. Asking
         // per routine would be an N+1 on a list a client opens constantly -- the same rule
@@ -116,6 +120,9 @@ public class RoutineService {
         favorite(person, exercises);
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
+        if (routine.isFamily()) {
+            placeForHousehold(routine);
+        }
         applyTargets(person, routine, request.exercises());
         return single(access, person, routine);
     }
@@ -133,6 +140,12 @@ public class RoutineService {
         if (request.family() != null && request.family() != routine.isFamily()) {
             if (request.family()) {
                 requireFamilyAllowed(access);
+                // Newly shared: on top of everyone else's list, like a routine they just made.
+                placeForHousehold(routine);
+            } else {
+                // Nobody else sees it now, so nobody else places it. Shared again later, it lands on
+                // top again, like the first time.
+                positionRepository.deleteByRoutineId(routine.getId());
             }
             routine.setFamily(request.family());
         }
@@ -258,53 +271,137 @@ public class RoutineService {
         }
     }
 
-    // Rewrites the person's whole arrangement in one shot. The request must name every one of
-    // their routines exactly once: a partial list has no correct answer (the omitted routines
+    // Rewrites the person's whole arrangement in one shot: every routine in their list, family
+    // routines included, in the order given (phase 2a: one list, Nate, Dec 6). The request must name
+    // every one of them exactly once: a partial list has no correct answer (the omitted routines
     // would keep positions that now collide), and silently renumbering around it is worse than
-    // refusing. IllegalArgumentException is a 400, which is terminal -- correct here, since this
-    // is an online-gated write with no outbox behind it to retry.
+    // refusing. IllegalArgumentException is a 400, which is terminal -- correct here, since this is
+    // an online-gated write with no outbox behind it to retry.
+    //
+    // Each position goes to its one home: the routine's own sort_order for a routine that is this
+    // person's, this person's routine_list_positions row for a family routine somebody else made.
+    // Every build sends the whole list it shows, and every build shows the server's list, so a build
+    // from before family routines (which arranged the family routines it was sent, too) still matches.
     @Transactional
     public List<RoutineDto> reorder(AccountAccess access, Long personId, ReorderRoutinesRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
-        // The person's OWN list: the Family group above it keeps its creators' order (phase 2a).
-        List<Routine> existing = routineRepository.findByPerson_IdAndFamilyFalseOrderBySortOrderAscIdAsc(person.getId());
+        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
+                access.membersSeeEveryone());
 
         Map<Long, Routine> byId = new HashMap<>();
-        for (Routine routine : existing) {
+        for (Routine routine : listed) {
             byId.put(routine.getId(), routine);
         }
-        // A build from before family routines arranges the whole list it was given, Family routines
-        // included. Those ids are set aside rather than refused, so its Done still saves the person's
-        // own order. Anything else that doesn't match is still a 400.
-        Set<Long> familyIds = routineRepository.findListedFor(person.getId(), access.accountId(), access.membersSeeEveryone())
-                .stream().filter(Routine::isFamily).map(Routine::getId).collect(Collectors.toSet());
-        List<Long> ids = request.routineIds().stream().filter(id -> !familyIds.contains(id)).toList();
+        List<Long> ids = request.routineIds();
         Set<Long> requested = new LinkedHashSet<>(ids);
         if (requested.size() != ids.size() || !requested.equals(byId.keySet())) {
             throw new IllegalArgumentException("That list of routines doesn't match this person's routines.");
         }
 
+        Map<Long, RoutineListPosition> positions = positionsByRoutine(person);
         int position = 0;
         List<Routine> reordered = new ArrayList<>();
         for (Long routineId : ids) {
             Routine routine = byId.get(routineId);
-            routine.setSortOrder(position++);
+            if (isOwn(routine, person)) {
+                routine.setSortOrder(position);
+            } else {
+                RoutineListPosition row = positions.get(routineId);
+                if (row == null) {
+                    positionRepository.save(new RoutineListPosition(person.getId(), routineId, position));
+                } else {
+                    row.setSortOrder(position);
+                }
+            }
+            position++;
             reordered.add(routine);
         }
         View view = viewFor(access, person, reordered);
         return reordered.stream().map(r -> toDto(r, view, null, null, null)).toList();
     }
 
+    // ── One list, each person's own order (phase 2a) ───────────────────────────────────────────
+
+    /**
+     * Everything on the person's list in their order. A routine's place is the routine's own
+     * sort_order when it is theirs, and their routine_list_positions row when it is a family routine
+     * somebody else made (V140). A family routine they have no row for yet (they joined the household
+     * after it was shared) sits at the top, newest first, until they arrange their list.
+     */
+    private List<Routine> listedInOrder(AccountAccess access, Person person) {
+        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
+                access.membersSeeEveryone());
+        if (listed.stream().allMatch(r -> isOwn(r, person))) {
+            return listed; // already in sort_order, id order: most households, and no second query
+        }
+        Map<Long, RoutineListPosition> positions = positionsByRoutine(person);
+        List<Routine> unplaced = new ArrayList<>();
+        List<Routine> placed = new ArrayList<>();
+        Map<Long, Integer> place = new HashMap<>();
+        for (Routine routine : listed) {
+            if (isOwn(routine, person)) {
+                place.put(routine.getId(), routine.getSortOrder());
+                placed.add(routine);
+            } else if (positions.containsKey(routine.getId())) {
+                place.put(routine.getId(), positions.get(routine.getId()).getSortOrder());
+                placed.add(routine);
+            } else {
+                unplaced.add(routine);
+            }
+        }
+        unplaced.sort(Comparator.comparing(Routine::getId, Comparator.reverseOrder()));
+        // The id tie-break keeps the order total if a person's own position ever equals a row's.
+        placed.sort(Comparator.<Routine>comparingInt(r -> place.get(r.getId())).thenComparing(Routine::getId));
+        List<Routine> ordered = new ArrayList<>(unplaced);
+        ordered.addAll(placed);
+        return ordered;
+    }
+
+    private static boolean isOwn(Routine routine, Person person) {
+        return routine.getPerson().getId().equals(person.getId());
+    }
+
+    private Map<Long, RoutineListPosition> positionsByRoutine(Person person) {
+        return positionRepository.findByPersonId(person.getId()).stream()
+                .collect(Collectors.toMap(RoutineListPosition::getRoutineId, p -> p, (first, second) -> first));
+    }
+
+    /**
+     * A routine just made Family goes on TOP of every other person's list in the household, like a
+     * routine they had just made themselves (create's rule). Its own person's place is the routine's
+     * sort_order, unchanged. Anyone who already has a row keeps it (a repeat save).
+     */
+    private void placeForHousehold(Routine routine) {
+        Long ownerId = routine.getPerson().getId();
+        for (Person other : personRepository.findByAccount_IdOrderByCreatedAtAsc(routine.getPerson().getAccount().getId())) {
+            if (other.getId().equals(ownerId)) {
+                continue;
+            }
+            boolean hasRow = positionRepository.findByPersonId(other.getId()).stream()
+                    .anyMatch(p -> p.getRoutineId().equals(routine.getId()));
+            if (!hasRow) {
+                positionRepository.save(new RoutineListPosition(other.getId(), routine.getId(), firstSortOrder(other)));
+            }
+        }
+    }
+
     // A new routine goes to the TOP of the person's list (Nate, 2026-12-03): the one just built is
     // the one about to be used, and the Log picker's quick-start block shows only the first few, so
-    // at the bottom it was out of sight there until reordered. One below the current head, so
-    // positions run negative as routines are added -- harmless, since nothing reads them but
-    // ORDER BY, and reorder renumbers from 0 whenever the person arranges the list. Gaps after a
+    // at the bottom it was out of sight there until reordered. One below the current head -- the
+    // head of the WHOLE list, the person's own routines and the family routines they have placed
+    // (V140) -- so positions run negative as routines are added: harmless, since nothing reads them
+    // but ORDER BY, and reorder renumbers from 0 whenever the person arranges the list. Gaps after a
     // delete are equally harmless.
     private int firstSortOrder(Person person) {
-        return routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
-                .map(routine -> routine.getSortOrder() - 1)
-                .orElse(0);
+        Integer ownHead = routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
+                .map(Routine::getSortOrder)
+                .orElse(null);
+        Integer placedHead = positionRepository.findTopSortOrder(person.getId()).orElse(null);
+        if (ownHead == null && placedHead == null) {
+            return 0;
+        }
+        int head = ownHead == null ? placedHead : placedHead == null ? ownHead : Math.min(ownHead, placedHead);
+        return head - 1;
     }
 
     // An exercise placed in a routine auto-favorites for that routine's person, so it shows in

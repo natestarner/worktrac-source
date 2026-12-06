@@ -482,7 +482,7 @@ household, and every person keeps their own weight and reps for each step ("Your
 **Shared like a household's own exercises.** A family routine is one row, stamped with who made it
 (`routines.created_by_user_id`), and changed under the custom-exercise rule: its creator, the owner
 and Trusted logins, plus anyone who may write the routine's own person. Everyone else sees it on
-their list, in a Family group at the top, and opens it locked. What is personal — runs, sets,
+their list, marked with a Family tag, and opens it locked. What is personal — runs, sets,
 targets — stays with its person, so nothing new is exempt from the person rule. Where members can't
 see each other (a Pro practice on Private), nothing is shared: a family routine is not on a
 client's list and the switch is refused.
@@ -500,6 +500,20 @@ their own.
 not change the routine saves theirs through `PUT /routines/{id}/targets`. Neither touches anybody
 else's row. Removing a person deletes their targets (the column is a soft reference: the step
 already cascades, and a second cascade path from `people` is one SQL Server refuses).
+
+**Each person's own order (V140).** There is no Family group: a family routine sits in the one
+list wherever each person put it (Nate, Dec 6). Its position in its OWN person's list stays on the
+routine (`routines.sort_order`); everyone else's is a row in `routine_list_positions` (person,
+routine, position), so a routine's place in a list has exactly one home. Making a routine Family
+writes a row for every other person at the top of their list, like a routine they had just made;
+turning Family off deletes the routine's rows (shared again, it lands on top again); deleting the
+routine cascades; removing a person deletes theirs (`person_id` is a soft reference, for V139's
+reason). A person added to the household after a routine was shared has no row for it, so it sits at
+the top of their list, newest first, until they arrange it. A new routine goes above everything,
+the family routines a person has placed included (`firstSortOrder` takes the lower of the two
+heads). Reorder takes the whole list, family routines included, and writes each position to its
+home; every build sends the whole list it shows, so builds from before family routines still match.
+The list costs one extra query only when it holds somebody else's family routine.
 
 **Early access.** Family routines ship switched off. `accounts.early_access` (V137) holds the
 unreleased features switched on for one household from the admin portal (production included);
