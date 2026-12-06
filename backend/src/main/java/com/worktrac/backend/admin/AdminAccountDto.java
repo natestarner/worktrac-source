@@ -82,6 +82,12 @@ public record AdminAccountDto(
          * have traced back to this screen.
          */
         Integer clientSeats,
+        /**
+         * How many of those seats are in use: everyone on the account but the owner. Null unless the
+         * entitled plan is Pro, the only tier with seats to count against. The same number the
+         * household's own billing screen shows ({@code SubscriptionService.clientsAmong}).
+         */
+        Integer clientCount,
         String stripeCustomerId,
         /**
          * Who bills this household: STRIPE, APP_STORE or GOOGLE_PLAY, or null when nothing ever has.

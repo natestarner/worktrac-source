@@ -55,6 +55,7 @@ function immediateConfirm() {
 
 describe('AdminAccounts plan grants', () => {
   beforeEach(() => {
+    localStorage.clear();
     confirmMessage = '';
     vi.clearAllMocks();
     useUI.mockReturnValue(immediateConfirm());
@@ -121,6 +122,7 @@ describe('AdminAccounts plan grants', () => {
     }));
 
     expect(screen.getByText('App Store (sandbox)')).toBeInTheDocument();
+    expect(screen.getByTitle('App Store subscription')).toHaveTextContent('2000000999');
     const button = screen.getByRole('button', { name: 'Change plan' });
     expect(button).toBeDisabled();
     expect(button.getAttribute('title')).toMatch(/App Store/);
@@ -179,6 +181,67 @@ describe('AdminAccounts plan grants', () => {
     await waitFor(() => expect(revokeComp).toHaveBeenCalledWith(1));
     expect(confirmMessage).toMatch(/pause/i);
     expect(confirmMessage).toMatch(/no workouts are deleted/i);
+  });
+
+  it('shows whether a plan is monthly or yearly, which Pro band it is, and how full that band is', async () => {
+    listAccounts.mockResolvedValue([
+      account({ id: 1, name: 'Monthly Plus', plan: 'PLUS', billingInterval: 'MONTH' }),
+      account({
+        id: 2,
+        name: 'Yearly Practice',
+        plan: 'PRO',
+        billingInterval: 'YEAR',
+        clientSeats: 40,
+        clientCount: 31,
+      }),
+      account({ id: 3, name: 'Comped Unlimited', plan: 'PRO', comped: true, clientSeats: null, clientCount: 12 }),
+      account({ id: 4, name: 'Odd Seats', plan: 'PRO', billingInterval: 'MONTH', clientSeats: 7, clientCount: 3 }),
+      account({ id: 5, name: 'Just Free', plan: 'FREE' }),
+    ]);
+    render(<AdminAccounts />);
+
+    expect(await screen.findByText('Monthly')).toBeInTheDocument();
+    expect(screen.getByText('Practice · 31 of 40 · Yearly')).toBeInTheDocument();
+    expect(screen.getByText('Unlimited · 12 clients')).toBeInTheDocument();
+    expect(screen.getByText('3 of 7 · Monthly')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter Households' }), {
+      target: { value: 'yearly' },
+    });
+    expect(screen.getByText('Yearly Practice')).toBeInTheDocument();
+    expect(screen.queryByText('Monthly Plus')).not.toBeInTheDocument();
+    expect(screen.queryByText('Just Free')).not.toBeInTheDocument();
+  });
+
+  it('puts the billing id on the row, where it can be copied and filtered', async () => {
+    listAccounts.mockResolvedValue([
+      account({
+        id: 1,
+        name: 'Stripe Household',
+        plan: 'PLUS',
+        subscriptionStatus: 'ACTIVE',
+        billingSource: 'STRIPE',
+        stripeCustomerId: 'cus_copyme',
+      }),
+      account({
+        id: 2,
+        name: 'Store Household',
+        plan: 'PLUS',
+        subscriptionStatus: 'ACTIVE',
+        billingSource: 'GOOGLE_PLAY',
+        storeSubscriptionId: 'gp-sub-77',
+      }),
+    ]);
+    render(<AdminAccounts />);
+
+    expect(await screen.findByTitle('Stripe customer')).toHaveTextContent('cus_copyme');
+    expect(screen.getByTitle('Google Play subscription')).toHaveTextContent('gp-sub-77');
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter Households' }), {
+      target: { value: 'cus_copyme' },
+    });
+    expect(screen.getByText('Stripe Household')).toBeInTheDocument();
+    expect(screen.queryByText('Store Household')).not.toBeInTheDocument();
   });
 
   it('shows the reason a household was comped', async () => {
