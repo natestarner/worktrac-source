@@ -110,14 +110,16 @@ test.describe('Log workout', () => {
     await expect(logSetButton(page)).toBeVisible();
   });
 
-  test('nudges a routine-less person to create one, links to Routines, and stays dismissed', async ({ page, request }) => {
+  test('nudges a routine-less person to create one, opens New routine, and stays dismissed', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
 
     await expect(page.getByText('create a routine')).toBeVisible();
     await page.getByText('create a routine').click();
-    await expect(page).toHaveURL(/\/app\/routines/);
+    // Straight to New routine (#684), a full page with no tab bar, so it is left by browser Back.
+    await expect(page).toHaveURL(/\/app\/routines\/new$/);
+    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Log' }).click();
+    await page.goBack();
     await expect(page.getByText('create a routine')).toBeVisible();
     await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByText('create a routine')).not.toBeVisible();

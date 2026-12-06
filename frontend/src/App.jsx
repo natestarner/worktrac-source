@@ -35,6 +35,7 @@ import HistoryTab from './components/history/HistoryTab';
 import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
+import RoutineReport from './components/routines/RoutineReport';
 import TrendsTab from './components/trends/TrendsTab';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
@@ -192,6 +193,7 @@ export default function App() {
                 <Route path="routines/new/add" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
+                <Route path="routines/:routineId/report" element={<RoutineReport />} />
                 <Route path="trends" element={<TrendsTab />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 <Route path="profile" element={<ProfileTab />} />

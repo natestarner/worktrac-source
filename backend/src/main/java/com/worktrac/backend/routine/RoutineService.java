@@ -34,18 +34,20 @@ public class RoutineService {
     private final PersonExerciseService personExerciseService;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
+    private final RoutineRunService routineRunService;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseRepository exerciseRepository,
                            PersonService personService, PersonExerciseService personExerciseService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
-                           Clock clock) {
+                           RoutineRunService routineRunService, Clock clock) {
         this.routineRepository = routineRepository;
         this.exerciseRepository = exerciseRepository;
         this.personService = personService;
         this.personExerciseService = personExerciseService;
         this.quotaService = quotaService;
         this.membershipRepository = membershipRepository;
+        this.routineRunService = routineRunService;
         this.clock = clock;
     }
 
@@ -66,11 +68,15 @@ public class RoutineService {
                                 (first, second) -> first))
                 : Map.of();
 
+        // How often each has been done (phase 1d): one statement for the whole list, like the names.
+        Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty() ? Map.of() : routineRunService.tallies(person.getId());
+
         return routines.stream()
                 .map(routine -> RoutineDto.from(routine,
                         routine.getAssignedByUserId() == null
                                 ? null
-                                : nameByUserId.get(routine.getAssignedByUserId())))
+                                : nameByUserId.get(routine.getAssignedByUserId()),
+                        tallies.get(routine.getId())))
                 .toList();
     }
 
@@ -91,8 +97,9 @@ public class RoutineService {
         Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
         routine.setName(request.name().trim());
-        routine.getExercises().clear();
-        applyExercises(access.accountId(), person, routine, request.exercises());
+        List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
+        keepSteps(routine, request.exercises(), exercises);
+        favorite(person, exercises);
         return RoutineDto.from(routine);
     }
 
@@ -273,6 +280,71 @@ public class RoutineService {
             resolved.add(exercise);
         }
         return resolved;
+    }
+
+    /**
+     * Rewrites a routine's steps from an edit, keeping each existing step's row -- and so its id --
+     * rather than rebuilding them all (phase 1d). Sets logged at a step, the routine's report and
+     * (from phase 2) each person's targets hang off that id, so reordering, renaming or adding a step
+     * must not give the others new ones. It used to clear and rebuild by position.
+     *
+     * <p>A requested row is matched to an existing step by its {@code id}. A row with no id -- a step
+     * added in this edit, or every row from a build that predates step ids -- takes the first
+     * still-unclaimed step of the same exercise, in order, so an older build saving a routine keeps
+     * its steps' identities too. An id that is not one of this routine's steps, or names a step of a
+     * different exercise, is a new step: never a 400, which a stale draft would otherwise hit.
+     * Steps nobody claimed are removed (orphanRemoval); the sets logged at them keep their history.
+     *
+     * <p>Targets are still applied from the request, position by position: it is the whole truth
+     * about the routine (RoutineRequest).
+     */
+    private void keepSteps(Routine routine, List<RoutineExerciseRequest> requested, List<Exercise> exercises) {
+        List<RoutineExercise> existing = new ArrayList<>(routine.getExercises());
+        Map<Long, RoutineExercise> unclaimedById = new HashMap<>();
+        for (RoutineExercise step : existing) {
+            unclaimedById.put(step.getId(), step);
+        }
+
+        List<RoutineExercise> ordered = new ArrayList<>();
+        // Ids first, so a row that names its step is never beaten to it by an id-less row of the same
+        // exercise earlier in the list.
+        RoutineExercise[] chosen = new RoutineExercise[requested.size()];
+        for (int i = 0; i < requested.size(); i++) {
+            Long id = requested.get(i).id();
+            RoutineExercise step = id == null ? null : unclaimedById.get(id);
+            if (step != null && step.getExercise().getId().equals(exercises.get(i).getId())) {
+                chosen[i] = step;
+                unclaimedById.remove(id);
+            }
+        }
+        for (int i = 0; i < requested.size(); i++) {
+            if (chosen[i] == null && requested.get(i).id() == null) {
+                Long exerciseId = exercises.get(i).getId();
+                for (RoutineExercise step : existing) {
+                    if (unclaimedById.containsKey(step.getId()) && step.getExercise().getId().equals(exerciseId)) {
+                        chosen[i] = step;
+                        unclaimedById.remove(step.getId());
+                        break;
+                    }
+                }
+            }
+            RoutineExercise step = chosen[i] != null ? chosen[i] : new RoutineExercise(routine, exercises.get(i), i);
+            step.setSortOrder(i);
+            RoutineExerciseRequest target = requested.get(i);
+            step.setTarget(target.hasWeightTarget() ? target.targetWeight() : null, target.targetReps(),
+                    target.targetUnit());
+            ordered.add(step);
+        }
+
+        // Remove only what nobody claimed, and add only what is new: taking a kept step out of the
+        // collection and putting it back would let orphanRemoval delete it.
+        routine.getExercises().removeIf(step -> unclaimedById.containsKey(step.getId()));
+        for (RoutineExercise step : ordered) {
+            if (step.getId() == null) {
+                routine.getExercises().add(step);
+            }
+        }
+        routine.getExercises().sort(java.util.Comparator.comparingInt(RoutineExercise::getSortOrder));
     }
 
     private void attachExercises(Routine routine, List<Exercise> exercises) {

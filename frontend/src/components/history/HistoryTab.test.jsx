@@ -65,6 +65,23 @@ describe('HistoryTab session notes', () => {
     expect(await screen.findByText('Shoulder felt off today')).toBeInTheDocument();
   });
 
+  // Phase 1d: a workout done from a routine names it, with how long it took.
+  it('names the routine a workout was done from, with its length', async () => {
+    const entries = [{ exerciseId: 1, exerciseName: 'Barbell Bench Press', sets: [{ weight: 135, reps: 8, unit: 'lb' }] }];
+    useHistory.mockReturnValue({
+      loading: false,
+      history: [
+        { id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T12:52:00Z', routineName: 'Push Day', entries },
+        { id: 102, startedAt: '2026-06-30T12:00:00Z', endedAt: '2026-06-30T12:40:00Z', routineName: null, entries },
+      ],
+    });
+
+    renderHistoryTab();
+
+    expect(await screen.findByText('Push Day · 52 min')).toBeInTheDocument();
+    expect(document.querySelectorAll('.history-block-routine')).toHaveLength(1);
+  });
+
   it('omits the note line for an entry with no note', async () => {
     useHistory.mockReturnValue({
       loading: false,

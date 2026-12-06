@@ -878,6 +878,12 @@ readout there with nothing but the pills to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
+- **A run with a set in it ends on Routine complete (phase 1d).** Either "End routine" choice,
+  when a step has a set logged (`routine.hadSets`), keeps the sheet open as "{name} complete": the
+  run's time, who, "Nth time" and any new records as quiet lines, captured at the tap like the card
+  (records from `workoutHeadline.js#workoutRecords`, the headline's own rule). Its Done closes it:
+  after "End routine only" with nothing more, after "& workout" as the End's close
+  (`handleClosedAfterEnd`). With no set in the routine it closes as before.
 - **With no workout to end, only the routine can end.** No live session (a routine started,
   nothing logged) or a past session being edited → `canEndWorkout` false: no card, no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the

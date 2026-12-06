@@ -552,6 +552,36 @@ export default function HelpTab() {
           Before you&rsquo;ve logged anything there&rsquo;s no workout yet, so it just offers{' '}
           <T>End routine</T>.
         </p>
+        <p>
+          If you logged a set in the routine, ending it shows <strong>Push Day complete</strong>: how
+          long it took, who did it, which time this is (&ldquo;6th time&rdquo;), and a line for each
+          new best you set. Tap <T>Done</T> to close it. This works the same with no signal: the
+          routine is counted once its sets sync.
+        </p>
+
+        <h3 className="help-h3">How often, and how it&rsquo;s going</h3>
+        <p>
+          Each routine on the <T>Routines</T> tab says how many times it&rsquo;s been done and when
+          last. A routine counts as done once you&rsquo;ve logged at least one set in it. Tap{' '}
+          <T>See report</T> for the times done, the last time, who did it, the average length, and
+          each step&rsquo;s best set, time by time. Changing a routine keeps its history: moving,
+          renaming or adding a step doesn&rsquo;t reset the others.
+        </p>
+        <p>
+          On <T>Free</T> the report&rsquo;s runs and each step&rsquo;s sets cover the last 90 days,
+          like History. How many times you&rsquo;ve done a routine always counts every time, so the
+          screen at the end of a routine never calls your tenth time your first. See{' '}
+          <a href="#plan">Free and Plus</a>.
+        </p>
+        <p>
+          In <a href="#history">History</a>, a workout done from a routine names it under the date,
+          with how long it took (&ldquo;Push Day &middot; 52 min&rdquo;).
+        </p>
+        <p>
+          The report needs a connection the first time you open it on a device; after that it shows
+          what it last read. On a new device with no connection, the <T>Routines</T> tab says
+          routines need a connection the first time, instead of saying you have none.
+        </p>
 
         <h3 className="help-h3">Going off-script</h3>
         <ul>
@@ -1341,7 +1371,7 @@ export default function HelpTab() {
 
         <Note title="Nothing you log is ever deleted">
           <p>
-            On Free, History, PRs and Trends <strong>show the last 90 days</strong>. Everything
+            On Free, History, PRs, Trends and routine reports <strong>show the last 90 days</strong>. Everything
             older is still saved &mdash; every set stays exactly where it was, and the moment you
             subscribe your whole history is on screen again. If you later cancel, you keep Plus until
             the period you paid for ends, and then those screens go back to 90 days.{' '}
@@ -1349,7 +1379,7 @@ export default function HelpTab() {
           </p>
           <p>
             You don&rsquo;t have to keep track of this yourself. Whenever your full history holds
-            more than History, PRs or Trends is showing, that screen says so and tells you how many
+            more than History, PRs, Trends or a routine report is showing, that screen says so and tells you how many
             workouts &mdash; tap <T>About your full history</T> there for the details.
           </p>
         </Note>
@@ -1550,7 +1580,7 @@ export default function HelpTab() {
               <li>Session notes</li>
               <li>Favoriting</li>
               <li>Creating your own exercise</li>
-              <li>Running a routine</li>
+              <li>Running and finishing a routine</li>
               <li>Reading History, PRs, Trends and routines</li>
               <li>Searching the exercise library</li>
             </ul>
@@ -1565,6 +1595,7 @@ export default function HelpTab() {
               <li>Changing units or the rest-timer setting</li>
               <li>Logging a past workout</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
+              <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>
               <li>Changing your plan or managing billing</li>
               <li>Deleting your account</li>

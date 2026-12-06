@@ -250,7 +250,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped' },
+        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true },
       });
       expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
       expect(appState.endRoutine).not.toHaveBeenCalled();
@@ -267,7 +267,7 @@ describe('LogTab routine nav button placement', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith(
-        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done' } }),
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true } }),
       );
     });
 
@@ -325,7 +325,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '0 of 2 done' },
+        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false },
       });
       expect(appState.endRoutine).not.toHaveBeenCalled();
     });
@@ -576,6 +576,16 @@ describe('LogTab "create a routine" banner', () => {
     render(logRoutesFor());
 
     expect(screen.getByText(bannerText, { exact: false })).toBeInTheDocument();
+  });
+
+  // Never loaded on this device, and no way to load them now: "create a routine" would say there
+  // are none (resilience.md's register; keyed on the read, never on useOnlineStatus).
+  it('says routines need a connection when they were never loaded here', () => {
+    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: true });
+    render(logRoutesFor());
+
+    expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
+    expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
   });
 
   it('hides the banner while routines are still loading', () => {

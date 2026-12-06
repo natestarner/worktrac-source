@@ -1,0 +1,109 @@
+package com.worktrac.backend.routine;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.Instant;
+
+/**
+ * One time a person ran one of their routines (V133). Opened by the server the first time it sees a
+ * set carrying the run's key -- the device names the run when the routine starts -- and ended by an
+ * ordinary queued write. See {@link RoutineRunService}.
+ *
+ * <p>{@code routineId} is a soft reference (no foreign key) and {@code routineName} is the name the
+ * routine had when the run started: a run is history and outlives renames and deletes.
+ */
+@Entity
+@Table(name = "routine_runs")
+public class RoutineRun {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // Who started the run. A plain id rather than a Person: nothing here needs the person loaded, and
+    // every finder scopes by it.
+    @Column(name = "person_id", nullable = false, updatable = false)
+    private Long personId;
+
+    @Column(name = "client_key", nullable = false, length = 64, updatable = false)
+    private String clientKey;
+
+    @Column(name = "routine_id", updatable = false)
+    private Long routineId;
+
+    @Column(name = "routine_name", nullable = false, length = 200, updatable = false)
+    private String routineName;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "started_at", nullable = false, updatable = false)
+    private Instant startedAt;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected RoutineRun() {
+    }
+
+    public RoutineRun(Long personId, String clientKey, Long routineId, String routineName, Instant startedAt) {
+        this.personId = personId;
+        this.clientKey = clientKey;
+        this.routineId = routineId;
+        this.routineName = routineName;
+        this.startedAt = startedAt;
+    }
+
+    @PrePersist
+    void prePersist() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getPersonId() {
+        return personId;
+    }
+
+    public String getClientKey() {
+        return clientKey;
+    }
+
+    public Long getRoutineId() {
+        return routineId;
+    }
+
+    public String getRoutineName() {
+        return routineName;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
+
+    public Instant getEndedAt() {
+        return endedAt;
+    }
+
+    /** The first end wins: a replayed or repeated end never moves it. */
+    public void endAt(Instant at) {
+        if (endedAt == null) {
+            endedAt = at;
+        }
+    }
+}

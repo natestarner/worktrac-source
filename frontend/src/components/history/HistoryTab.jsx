@@ -20,6 +20,7 @@ import PullToRefresh from './PullToRefresh';
 import { jumpAndSettle } from '../../lib/jumpAndSettle';
 import { useGrowingList } from './useGrowingList';
 import { DEFAULT_ROW_WIDTH, estimatedSessionBlockHeight } from './blockHeightEstimate';
+import { routineLineFor } from '../../utils/routineRuns';
 import BackLink from '../shared/BackLink';
 import ChartHelp from '../shared/ChartHelp';
 import { RECORD_BADGES_HELP } from './historyHelp';
@@ -607,17 +608,22 @@ const SessionBlock = memo(function SessionBlock({
   setSessionRef,
   rowWidth,
 }) {
+  const routineLine = routineLineFor(session);
   return (
     <div
       ref={(el) => setSessionRef(session.id, el)}
       className="history-block"
       // The one per-block style left inline: it differs per workout. See .history-block.
       style={{
-        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0)}px`,
+        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, !!routineLine)}px`,
       }}
     >
       <div className="history-block-header">
-        <div className="history-block-label">{sessionHeaderLabel(session)}</div>
+        <div>
+          <div className="history-block-label">{sessionHeaderLabel(session)}</div>
+          {/* The routine it was done from, and how long it took (phase 1d). */}
+          {routineLine && <div className="history-block-routine">{routineLine}</div>}
+        </div>
         <ReadOnlyWrap personId={activePersonId}>
           <button onClick={() => onEdit(session)} className="history-edit">
             Edit

@@ -27,6 +27,12 @@ public class HistoryEpoch {
 
     // ⚠️ Bump when History's CONTENT or SHAPE changes without its rows changing (see above).
     // HistoryFingerprintTest#everyFieldHistorySendsIsCoveredByTheFingerprint names this constant.
+    //
+    // NOT bumped for HistorySessionDto.routineName (phase 1d, V135), deliberately: the column was added
+    // with no backfill, so every workout that existed is null in it -- which the client reads exactly as
+    // it reads the field's absence -- and every workout that gains one is stamped by a write that moves
+    // its own row_version. No device's copy of any month became wrong, so a bump would only have made
+    // every device re-download its whole History for nothing.
     public static final int FORMAT_VERSION = 1;
 
     private static final Duration TTL = Duration.ofMinutes(5);

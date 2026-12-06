@@ -130,8 +130,9 @@ export default function SessionBar() {
   // child, bar or no bar), so the bar going under it can never remount the sheet and drop its state.
   // "End routine only": the routine card goes, the workout carries on, and the person stays exactly
   // where they are -- END_ROUTINE leaves the open exercise alone (log-screen.md).
-  function handleEndRoutineOnly() {
-    setEndSheet(null);
+  // With a run to report the sheet stays open as Routine complete (phase 1d), and its Done closes it.
+  function handleEndRoutineOnly({ staysOpen = false } = {}) {
+    if (!staysOpen) setEndSheet(null);
     endRoutine();
   }
 

@@ -56,6 +56,24 @@ function ordinal(n) {
   return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
 }
 
+// A new best today on an exercise done before: the headline's first rule, and the Routine complete
+// screen's record lines (one per exercise, by name). The same fold, the same rule.
+function isNewBest(e) {
+  return e.index > 0 && e.today.isPr;
+}
+
+export function workoutRecords(digests, { workoutId, ready, zone, now, windowStart = null }) {
+  if (!ready) return [];
+  return workoutExercises(digests, workoutId)
+    .map(({ exerciseId, name }) => {
+      const points = exerciseTrend(digests, exerciseId, { weeks: ALL_WEEKS, zone, now, windowStart });
+      const index = points.findIndex((p) => p.sessionId === workoutId);
+      return { name, index, today: points[index] };
+    })
+    .filter(isNewBest)
+    .map((e) => e.name);
+}
+
 export function workoutHeadline(digests, { workoutId, ready, zone, now, windowStart = null, hiddenSessions = 0 }) {
   if (!ready) return null;
   const exercises = workoutExercises(digests, workoutId);
@@ -76,7 +94,7 @@ export function workoutHeadline(digests, { workoutId, ready, zone, now, windowSt
   });
 
   // 1. A new best on something done before.
-  const records = perExercise.filter((e) => e.index > 0 && e.today.isPr);
+  const records = perExercise.filter(isNewBest);
   // No "today": the card carries the date.
   if (records.length === 1) return line(`A new best on ${records[0].name}.`, records[0].name);
   if (records.length > 1) return line(`New bests on ${records.length} exercises.`, `${records.length} exercises`);

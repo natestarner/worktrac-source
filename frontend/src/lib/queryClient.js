@@ -6,6 +6,7 @@ import { logLiveSet, logSetIntoSession, editSet, deleteSet } from '../api/sets';
 import { addExercise, favoriteExercise, unfavoriteExercise } from '../api/exercises';
 import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
 import { endWorkout, getHistory } from '../api/sessions';
+import { endRoutineRun } from '../api/routines';
 import { getAuthToken } from '../api/client';
 import { OUTBOX_SCOPE_ID } from './outboxPersistence';
 import { resolveExerciseId, setExerciseIdMapping, isTempExerciseId } from './exerciseIdMap';
@@ -107,6 +108,8 @@ export const DELETE_SET_MUTATION_KEY = ['deleteSet'];
 export const SAVE_NOTE_MUTATION_KEY = ['saveNote'];
 export const END_WORKOUT_MUTATION_KEY = ['endWorkout'];
 export const FAVORITE_MUTATION_KEY = ['favorite'];
+// Phase 1d: ends a routine run. The run was opened server-side by the first set carrying its key.
+export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
 
 // Failure taxonomy (hardening #8) as a pure, testable predicate: a real 4xx is the server's answer
 // -> stop, since retrying it can never succeed and (in the serial outbox scope) would otherwise
@@ -549,6 +552,10 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         idempotencyKey: vars.idempotencyKey,
         clientLoggedAt: vars.clientLoggedAt,
       };
+      // The routine run this set was logged in (phase 1d): { key, routineId, routineName, startedAt,
+      // stepId }. Live sets only -- a set added to a past workout joins no run. Absent on a set an
+      // older build queued, which simply joins no run.
+      if (vars.mode !== 'session' && vars.routineRun?.key) payload.routineRun = vars.routineRun;
       return vars.mode === 'session'
         ? logSetIntoSession(vars.sessionId, payload)
         : logLiveSet(vars.personId, payload);
@@ -904,6 +911,17 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
       refreshHistory(client, vars.personId);
+    },
+  }));
+
+  // End a routine run (phase 1d). Idempotent: the first end wins and a key the server never saw (a
+  // routine ended before any set was logged in it) is a 204 no-op. Queued like every other durable
+  // write, so ending a routine with no signal is the same as with one.
+  client.setMutationDefaults(END_ROUTINE_RUN_MUTATION_KEY, durable({
+    mutationFn: (vars) => endRoutineRun(vars.personId, vars.key, vars.endedAt),
+    onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+      client.invalidateQueries({ queryKey: queryKeys.routineReportsFor(vars.personId) });
     },
   }));
 

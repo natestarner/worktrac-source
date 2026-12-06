@@ -10,7 +10,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 // {
 //   routineId: null (a new routine) | number (the routine being edited),
 //   name: string,
-//   rows: [{ key, exerciseId, targetWeight, targetReps, targetUnit }],
+//   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit }],
 //   nextKey: number,          // keys are never reused, and must survive a reload
 //   base: { name, steps },    // what was loaded, to tell whether anything changed
 // }
@@ -20,6 +20,11 @@ import { arrayMove } from '@dnd-kit/sortable';
 // index-based"). The targets ride along unread and go back on save: the request is the whole truth
 // about the routine, so dropping them would wipe a trainer's numbers on every rename
 // (api/routines.js).
+//
+// `stepId` (phase 1d) is the server's id for a loaded step, null for one added here. It goes back
+// on save so the server keeps each step's identity across a reorder -- the sets logged at a step
+// and the routine's report hang off it. A draft persisted before step ids has none, and the server
+// then matches rows by exercise, in order (RoutineService#keepSteps).
 
 function stepsOf(rows) {
   return rows.map((r) => [r.exerciseId, r.targetWeight ?? null, r.targetReps ?? null, r.targetUnit ?? null]);
@@ -28,6 +33,7 @@ function stepsOf(rows) {
 export function draftFromRoutine(routine) {
   const rows = (routine?.exercises ?? []).map((e, i) => ({
     key: i + 1,
+    stepId: e.id ?? null,
     exerciseId: e.exerciseId,
     targetWeight: e.targetWeight ?? null,
     targetReps: e.targetReps ?? null,
@@ -59,6 +65,7 @@ export function appendExercises(draft, exerciseIds) {
   let nextKey = draft.nextKey;
   const added = exerciseIds.map((exerciseId) => ({
     key: nextKey++,
+    stepId: null,
     exerciseId,
     targetWeight: null,
     targetReps: null,
@@ -82,6 +89,7 @@ export function routineRequest(draft, defaultUnit) {
   return {
     name: draft.name.trim(),
     exercises: draft.rows.map((row) => ({
+      ...(row.stepId != null ? { id: row.stepId } : {}),
       exerciseId: row.exerciseId,
       targetWeight: row.targetWeight ?? null,
       targetReps: row.targetReps ?? null,

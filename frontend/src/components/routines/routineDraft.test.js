@@ -14,9 +14,9 @@ const routine = {
   id: 7,
   name: 'Push Day',
   exercises: [
-    { exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg' },
-    { exerciseId: 2 },
-    { exerciseId: 1 },
+    { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg' },
+    { id: 32, exerciseId: 2 },
+    { id: 33, exerciseId: 1 },
   ],
 };
 
@@ -80,9 +80,9 @@ describe('routineDraft', () => {
     expect(request).toEqual({
       name: 'Push Day',
       exercises: [
-        { exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg' },
-        { exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null },
-        { exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null },
+        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg' },
+        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null },
+        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null },
       ],
     });
   });
@@ -91,6 +91,23 @@ describe('routineDraft', () => {
     const draft = draftFromRoutine({ id: 1, name: 'A', exercises: [{ exerciseId: 1, targetWeight: 50 }] });
     expect(routineRequest(draft, 'kg').exercises[0].targetUnit).toBe('kg');
     expect(routineRequest(draft, undefined).exercises[0].targetUnit).toBe('lb');
+  });
+
+  // Phase 1d: each loaded step's id goes back on save, so a reorder keeps every step's identity
+  // (the sets logged at it, the report). A new row has none; the server makes it a new step.
+  it('sends each loaded step back with its id, and a new row without one', () => {
+    let draft = moveRow(draftFromRoutine(routine), 2, 0);
+    draft = appendExercises(draft, [5]);
+    expect(routineRequest(draft, 'lb').exercises.map((e) => e.id)).toEqual([33, 31, 32, undefined]);
+    expect(routineRequest(draft, 'lb').exercises[3]).not.toHaveProperty('id');
+  });
+
+  // A draft persisted before step ids has none: it saves exactly as it did, and the server matches
+  // its rows to steps by exercise.
+  it('saves a draft persisted before step ids without ids', () => {
+    const old = { ...draftFromRoutine(routine), rows: draftFromRoutine(routine).rows.map(({ stepId: _s, ...r }) => r) };
+    expect(isUsableDraft(old)).toBe(true);
+    expect(routineRequest(old, 'lb').exercises.every((e) => !('id' in e))).toBe(true);
   });
 
   it('treats anything not shaped like a draft as no draft', () => {

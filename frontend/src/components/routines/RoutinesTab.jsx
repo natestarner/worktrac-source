@@ -10,7 +10,9 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isDraftDirty } from './routineDraft';
-import { NEW_ROUTINE_PATH, builderPath, editRoutinePath } from './routineRoutes';
+import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
+import { timesDoneLabel } from '../../utils/routineRuns';
+import { formatDate } from '../../utils/datetime';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -51,7 +53,7 @@ export default function RoutinesTab() {
   // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
-  const { routines, loading, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
+  const { routines, loading, unavailable, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
@@ -108,7 +110,7 @@ export default function RoutinesTab() {
   }
 
   function handleStart(routine) {
-    startRoutine(routine.id);
+    startRoutine(routine.id, { routineName: routine.name });
     // Straight to the first exercise; Back from it returns here.
     const first = routine.exercises[0]?.exerciseId;
     if (first != null) openExercise(first);
@@ -287,7 +289,15 @@ export default function RoutinesTab() {
         </div>
       )}
 
-      {!loading && routines.length === 0 && !unsaved && (
+      {!loading && unavailable && (
+        <EmptyState
+          icon={IconClipboardList}
+          title="Routines need a connection the first time."
+          body="You can still log any exercise from the Log tab."
+        />
+      )}
+
+      {!loading && !unavailable && routines.length === 0 && !unsaved && (
         <EmptyState
           icon={IconClipboardList}
           title="No routines yet."
@@ -389,8 +399,25 @@ export default function RoutinesTab() {
                   </OfflineDisabledWrap>
                 </div>
               </div>
-              <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 14 }}>
+              <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
                 {r.exercises.map((e) => e.exerciseName).join(', ')}
+              </div>
+              {/* How often it has been done (phase 1d), and the way into its report. A read, so it
+                  is never gated: offline the report shows what this device last read. */}
+              <div className="routine-row-runs">
+                <span>
+                  {timesDoneLabel(r.timesDone)
+                    ? `${timesDoneLabel(r.timesDone)} · last ${formatDate(r.lastDoneAt)}`
+                    : 'Not done yet'}
+                </span>
+                <button
+                  type="button"
+                  className="pressable"
+                  onClick={() => navigate(routineReportPath(r.id))}
+                  style={editLinkStyle}
+                >
+                  See report
+                </button>
               </div>
               {/* Starting a routine puts the app into logging mode for THIS person, so it is the
                   front door to a write rather than a read. */}

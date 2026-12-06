@@ -1,6 +1,9 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 
+// The workout block around a date header: its nearest `.history-block` ancestor.
+const BLOCK = 'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " history-block ")][1]';
+
 // Resolves once the element has kept its position for three frames in a row (the same rule as the
 // app's jumpAndSettle), and fails, rather than hanging, if it is still moving after 120 frames.
 // Returns where it settled, and the viewport's height.
@@ -91,8 +94,9 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   await page.getByRole('link', { name: 'History' }).click();
   await expect(page.getByText(/lb\s?×/).first()).toBeVisible();
 
-  // Every workout block skips rendering while off screen.
-  const blockOf = (text: RegExp) => page.getByText(text).first().locator('xpath=../..');
+  // Every workout block skips rendering while off screen. The block is found by its class, not by
+  // counting levels up from the date: the date sits in a wrapper beside the routine line (phase 1d).
+  const blockOf = (text: RegExp) => page.getByText(text).first().locator(BLOCK);
   const firstBlock = blockOf(new RegExp(`^${headerDay(2)} ·`));
   await expect(firstBlock).toHaveCSS('content-visibility', 'auto');
 
@@ -103,7 +107,7 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   // A workout ~10 months down: open its exercise chooser and ask for that exercise's history.
   const target = 300;
   const targetHeader = page.getByText(new RegExp(`^${headerDay(target)} ·`)).first();
-  const targetBlock = targetHeader.locator('xpath=../..');
+  const targetBlock = targetHeader.locator(BLOCK);
   // Scrolled to, the way a person gets there: each time the end of the list comes near, more is
   // drawn, until the target exists.
   await expect(async () => {
@@ -165,7 +169,7 @@ test('Done after editing an old workout returns to that workout', async ({ page,
 
   const target = 300;
   const targetHeader = page.getByText(new RegExp(`^${headerDay(target)} ·`)).first();
-  const targetBlock = targetHeader.locator('xpath=../..');
+  const targetBlock = targetHeader.locator(BLOCK);
   await expect(async () => {
     await page.getByTestId('history-more').scrollIntoViewIfNeeded({ timeout: 2000 });
     await expect(targetHeader).toBeAttached({ timeout: 1000 });

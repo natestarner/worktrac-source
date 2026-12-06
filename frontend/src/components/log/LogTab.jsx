@@ -47,6 +47,7 @@ export default function LogTab() {
     activeRoutineId,
     routineIndex,
     routineLoggedSteps,
+    routineRun,
     editingSession,
     startRoutine,
     jumpToRoutineIndex,
@@ -72,6 +73,7 @@ export default function LogTab() {
   const {
     routines,
     loading: routinesLoading,
+    unavailable: routinesUnavailable,
     isFetching: routinesFetching,
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
@@ -425,7 +427,7 @@ export default function LogTab() {
   }
 
   function handleStartRoutine(routine) {
-    startRoutine(routine.id);
+    startRoutine(routine.id, { routineName: routine.name });
     const first = routine.exercises[0]?.exerciseId;
     if (first != null) openExercise(first);
   }
@@ -462,7 +464,13 @@ export default function LogTab() {
     const skippedCount =
       progress.nextIndex == null ? total - doneCount : progress.skipped.filter(Boolean).length;
     const status = `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`;
-    setEndSheet({ personId: activePersonId, ended: false, routine: { name: activeRoutine.name, status } });
+    // hadSets: a step has a set logged in it, so the run is one the server counts and Routine
+    // complete has something to report (phase 1d).
+    setEndSheet({
+      personId: activePersonId,
+      ended: false,
+      routine: { name: activeRoutine.name, status, hadSets: doneCount > 0 },
+    });
   }
 
   function handleNextExercise() {
@@ -513,6 +521,11 @@ export default function LogTab() {
             gap: 'var(--space-3)',
           }}
         >
+          {routinesUnavailable ? (
+            // Never loaded on this device and no way to load them now: "create a routine" would
+            // say there are none (resilience.md's register).
+            <div style={{ fontSize: 'var(--text-sm)' }}>Routines need a connection the first time.</div>
+          ) : (
           <div style={{ fontSize: 'var(--text-sm)' }}>
             For faster exercise logging,{' '}
             {/* Was a bare <span onClick>: not focusable, not keyboard-operable and
@@ -535,6 +548,7 @@ export default function LogTab() {
             </button>
             .
           </div>
+          )}
           <IconButton onClick={dismissRoutineBanner} label="Dismiss" icon={IconClose} size={16} />
         </div>
       )}
@@ -810,6 +824,20 @@ export default function LogTab() {
               //
               // Null whenever no routine is running, which is most of the time.
               prescribed={activeRoutine?.exercises?.[routineIndex] ?? null}
+              // The run this set joins (phase 1d). The step only when the set is for the current
+              // step's exercise -- an off-script set is in the run but at no step, the same rule
+              // handleSetLogged applies to the pills.
+              routineRun={
+                routineRun?.key && activeRoutineId != null && !editingSession
+                  ? {
+                      ...routineRun,
+                      stepId:
+                        activeRoutine?.exercises?.[routineIndex]?.exerciseId === selectedExercise.id
+                          ? (activeRoutine.exercises[routineIndex].id ?? null)
+                          : null,
+                    }
+                  : null
+              }
               onSetLogged={handleSetLogged}
             />
           )}

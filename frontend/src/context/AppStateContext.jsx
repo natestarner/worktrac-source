@@ -1,8 +1,10 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
 import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
 import { isUsableDraft } from '../components/routines/routineDraft';
+import { newId } from '../utils/id';
+import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite } from '../lib/queryClient';
 
 // Client-only navigation/draft state -- which exercise is selected, active routine progress,
 // in-flight weight/reps draft, current tab, etc. The server owns everything else (logged sets,
@@ -23,6 +25,13 @@ const PERSON_DEFAULTS = {
   // The routine step indexes a set has been logged AT. By position, not exercise id, for the same
   // reason routineIndex is: a routine can repeat an exercise. Read through utils/routineProgress.js.
   routineLoggedSteps: [],
+  // The run of the active routine (phase 1d): { key, routineId, routineName, startedAt }, or null.
+  // The DEVICE names the run with `key` when the routine starts, so starting one needs no signal:
+  // every live set logged in it carries the run, and the server opens the run the first time it
+  // sees the key. Ending it is one queued END_ROUTINE_RUN write, sent by the provider's watcher
+  // whenever this goes away (every path that ends a routine clears it). Here, in this synchronously
+  // persisted slice, so the run survives a reload mid-routine.
+  routineRun: null,
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
   // object in hand when entering edit mode (History's Edit button / the Past Session modal); kept
   // per person so switching away mid-edit and back resumes it.
@@ -343,7 +352,17 @@ export function reducer(state, action) {
         activeRoutineId: action.routineId,
         routineIndex: 0,
         routineLoggedSteps: [],
+        routineRun: action.run ?? null,
       });
+    // A routine started by a build from before runs (phase 1d) and still active after the update:
+    // give it a run now, so its remaining sets are counted. Only ever fills an empty one.
+    case 'ADOPT_ROUTINE_RUN': {
+      const slice = state.byPerson[action.personId];
+      if (!slice || slice.activeRoutineId == null || slice.routineRun) return state;
+      return updatePerson(state, action.personId, {
+        routineRun: { key: action.key, routineId: slice.activeRoutineId, routineName: null, startedAt: action.startedAt },
+      });
+    }
     // Routine position only. The exercise for the step is opened by the caller's navigation
     // (useExerciseScreen), since which exercise is open is the URL.
     case 'JUMP_TO_ROUTINE_INDEX':
@@ -358,9 +377,10 @@ export function reducer(state, action) {
         activeRoutineId: null,
         routineIndex: 0,
         routineLoggedSteps: [],
+        routineRun: null,
       });
     case 'END_ROUTINE':
-      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [] });
+      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineRun: null });
     case 'RECORD_ROUTINE_STEP_LOGGED': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
       if (active.routineLoggedSteps.includes(action.index)) return state;
@@ -501,6 +521,47 @@ export function AppStateProvider({ children }) {
     saveAppState(accountId, userId, { activePersonId: state.activePersonId, byPerson: state.byPerson });
   }, [state, accountId, userId, status, hydrated]);
 
+  // Ending a routine run (phase 1d): ONE watcher, not a call at each of the places a routine ends
+  // (Finish, End routine, End workout, starting another routine, the gone-routine cleanup). When a
+  // person's run key goes away, by whatever path, the end is queued once, as an ordinary durable
+  // write, so it is the same with or without a signal. Compared only within one hydrated login:
+  // hydrating, switching login and pruning a removed person are not a routine ending.
+  const previousRunsRef = useRef(null);
+  useEffect(() => {
+    if (status !== 'authenticated' || !hydrated) {
+      previousRunsRef.current = null;
+      return;
+    }
+    const runs = {};
+    for (const [id, slice] of Object.entries(state.byPerson)) {
+      if (slice?.routineRun?.key) runs[id] = slice.routineRun;
+    }
+    const previous = previousRunsRef.current;
+    previousRunsRef.current = { scopeKey, runs };
+    if (!previous || previous.scopeKey !== scopeKey) return;
+    for (const [id, run] of Object.entries(previous.runs)) {
+      const slice = state.byPerson[id];
+      if (!slice || slice.routineRun?.key === run.key) continue;
+      enqueueOutboxWrite(END_ROUTINE_RUN_MUTATION_KEY, {
+        personId: Number(id),
+        key: run.key,
+        routineName: run.routineName ?? null,
+        endedAt: new Date().toISOString(),
+      });
+    }
+  }, [state.byPerson, status, hydrated, scopeKey]);
+
+  // A routine left running by a build from before runs: give it one once hydrated (see
+  // ADOPT_ROUTINE_RUN). The key is minted here, not in the reducer, which must stay pure.
+  useEffect(() => {
+    if (status !== 'authenticated' || !hydrated) return;
+    for (const [id, slice] of Object.entries(state.byPerson)) {
+      if (slice?.activeRoutineId != null && !slice.routineRun) {
+        dispatch({ type: 'ADOPT_ROUTINE_RUN', personId: id, key: newId(), startedAt: new Date().toISOString() });
+      }
+    }
+  }, [state.byPerson, status, hydrated]);
+
   const actions = useMemo(
     () => ({
       selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId }),
@@ -527,7 +588,13 @@ export function AppStateProvider({ children }) {
           startedAt: options?.startedAt ?? null,
           targetSeconds: options?.targetSeconds ?? null,
         }),
-      startRoutine: (routineId) => dispatch({ type: 'START_ROUTINE', routineId }),
+      // The run is named HERE, on the device, so starting a routine needs no connection (phase 1d).
+      startRoutine: (routineId, { routineName = null } = {}) =>
+        dispatch({
+          type: 'START_ROUTINE',
+          routineId,
+          run: { key: newId(), routineId, routineName, startedAt: new Date().toISOString() },
+        }),
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),

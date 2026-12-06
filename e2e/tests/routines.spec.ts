@@ -106,7 +106,7 @@ test.describe('Routines', () => {
     await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
 
     // Finishing mid-workout offers all three answers, over the workout's card. Ending both is the
-    // End workout tap itself: the sheet carries on as "Workout done", and the bar is gone.
+    // End workout tap itself: the sheet carries on as Routine complete, and the bar is gone.
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Cycle?' });
     await expect(ask.getByText('2 of 3 done · 1 skipped', { exact: true })).toBeVisible();
@@ -114,7 +114,7 @@ test.describe('Routines', () => {
     await expect(ask.getByRole('button', { name: 'End routine only' })).toBeVisible();
     await expect(ask.getByRole('button', { name: 'Back to routine' })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine & workout' }).click();
-    await expect(page.getByRole('dialog', { name: 'Workout done' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Cycle complete' })).toBeVisible();
     await expect(page.getByText('Session in progress')).toHaveCount(0);
   });
 

@@ -20,6 +20,11 @@ export function useRoutines(personId) {
   return {
     routines: query.data ?? [],
     loading: query.isLoading,
+    // Never held on this device, and the fetch paused (offline) or failing (lie-fi, a cold or sick
+    // backend): there is no list to show, and "No routines yet" would tell somebody with routines
+    // they have none. Keyed on the READ's state, never on useOnlineStatus (resilience.md's
+    // register). Routines are warmed for offline, so this is only a device that never had them.
+    unavailable: query.data === undefined && (query.isPaused || query.isError),
     isFetching: query.isFetching,
     updatedAt: query.dataUpdatedAt,
     // "Has a fetch actually completed since this observer mounted?" -- TanStack derives it from
