@@ -12,6 +12,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { reorderRoutines } from '../../api/routines';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
@@ -22,6 +23,8 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// Whether a workout is under way when a routine starts (the run's freshWorkout).
+vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
 vi.mock('../../api/routines', () => ({ removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
 
 const routine = {
@@ -48,6 +51,23 @@ describe('RoutinesTab offline', () => {
     });
   });
   afterEach(() => onlineManager.setOnline(true));
+
+  // Ending both later shows the workout's card after Routine complete only when the workout held
+  // more than the routine, which is decided here, at Start (EndWorkoutSheet).
+  it('starts a routine saying whether a workout was already under way', () => {
+    const startRoutine = vi.fn();
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine });
+    useLiveSession.mockReturnValue({ session: null });
+    const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start routine' }));
+    expect(startRoutine).toHaveBeenLastCalledWith(1, { routineName: 'Push day', freshWorkout: true });
+    unmount();
+
+    useLiveSession.mockReturnValue({ session: { id: 55, startedAt: '2026-07-22T15:00:00Z' } });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start routine' }));
+    expect(startRoutine).toHaveBeenLastCalledWith(1, { routineName: 'Push day', freshWorkout: false });
+  });
 
   it('leaves New/Edit/Copy/Delete enabled and hides the offline notice while online', () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);

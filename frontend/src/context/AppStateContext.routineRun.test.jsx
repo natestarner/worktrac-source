@@ -57,9 +57,20 @@ describe('routine runs in app state', () => {
       routineId: 4,
       routineName: 'Push Day',
       startedAt: expect.any(String),
+      freshWorkout: false,
     });
     expect(api.routineRun.key.length).toBeGreaterThan(8);
     expect(endsQueued()).toEqual([]);
+  });
+
+  // Whether a workout was already under way decides whether ending both shows the workout's card
+  // after Routine complete (EndWorkoutSheet). Unsaid reads as false: the card shows.
+  it('remembers whether the routine started the workout', async () => {
+    await mount();
+
+    act(() => api.startRoutine(4, { routineName: 'Push Day', freshWorkout: true }));
+
+    expect(api.routineRun.freshWorkout).toBe(true);
   });
 
   it('queues the end once when the routine ends', async () => {

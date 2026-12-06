@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
@@ -58,6 +59,8 @@ export default function RoutinesTab() {
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
   const { routines, loading, unavailable, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
+  // Whether a workout is already under way when a routine starts (AppStateContext#startRoutine).
+  const { session: liveSession } = useLiveSession(activePersonId);
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
@@ -138,7 +141,7 @@ export default function RoutinesTab() {
   }
 
   function handleStart(routine) {
-    startRoutine(routine.id, { routineName: routine.name });
+    startRoutine(routine.id, { routineName: routine.name, freshWorkout: !liveSession });
     // Straight to the first exercise; Back from it returns here.
     const first = routine.exercises[0]?.exerciseId;
     if (first != null) openExercise(first);

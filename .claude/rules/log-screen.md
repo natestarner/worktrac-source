@@ -863,13 +863,17 @@ readout there with nothing but the pills to act on.
   control that cleared routine state was `Finish routine`, which appears on the **last** step
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
-- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03)** — the
-  end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`, rendered by
-  `SessionBar`; `LogTab#askToEndRoutine` opens it through UIContext's `endSheet`). Title
-  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), the workout's card, "Your workout
-  keeps going until you end it.", then three stacked buttons, each naming what it ENDS:
-  - **End routine & workout** = the End workout tap exactly (no second confirm); the sheet carries
-    on as "Workout done" with the card.
+- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03), and so does the
+  session bar's `End workout` while a routine runs (2026-12-06; it used to end the routine
+  silently)** — the end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`,
+  rendered by `SessionBar`; `LogTab#askToEndRoutine` and the bar open it through UIContext's
+  `endSheet`, both building the facts with `routineProgress.js#routineQuestion`, the bar through
+  `hooks/useRoutineQuestion.js` since LogTab is not mounted on other tabs). Title
+  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), "Your workout keeps going until
+  you end it.", then three stacked buttons, each naming what it ENDS. **No card on the question**:
+  it showed one and then again on Routine complete straight after (Nate, 2026-12-06):
+  - **End routine & workout** = the End workout tap exactly (no second confirm); what follows is
+    below.
   - **End routine only** = `END_ROUTINE`, which leaves the open exercise **alone**, so the person
     stays on the exercise they were on, session running, free to keep logging off-script.
   - **Back to routine** = nothing (like the X and Escape).
@@ -885,11 +889,21 @@ readout there with nothing but the pills to act on.
   badges show a record in this workout -- top weight and session volume included, and a first
   workout's later set that beat its first -- never a first-ever set alone. It read only
   `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and no
-  line at the end). Its Done closes it:
-  after "End routine only" with nothing more, after "& workout" as the End's close
-  (`handleClosedAfterEnd`). With no set in the routine it closes as before.
+  line at the end). When the workout began before the routine, only the routine's own exercises'
+  records (`onlyExerciseIds`); the workout's card has the rest. What its Done does
+  (`EndWorkoutSheet`'s `stages`, Nate 2026-12-06):
+  - after **"End routine only"**: closes; the workout carries on, and its card comes at End workout.
+  - after **"& workout", the workout was only the routine** (`routineRun.freshWorkout`: no live
+    session when Start was tapped, recorded by `startRoutine`'s callers): closes, and SessionBar
+    toasts "Workout saved to History." (`onClose`'s `saved`). No second screen.
+  - after **"& workout", the workout held more**: "Workout done" with the card for the WHOLE
+    workout, captured at the End tap, which nothing had shown. A run missing `freshWorkout` (an
+    older build's, or adopted) reads as false, so the card shows: the safe side.
+  - With no set in the routine: no Routine complete; "& workout" shows "Workout done" with the card
+    when the workout has sets.
+  - The household question ("who else trains with you?") rides on the LAST screen shown.
 - **With no workout to end, only the routine can end.** No live session (a routine started,
-  nothing logged) or a past session being edited → `canEndWorkout` false: no card, no "keeps
+  nothing logged) or a past session being edited → `canEndWorkout` false: no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the
   workout's own question, SessionBar does NOT auto-close the routine form when the session
   disappears; it just stops offering the workout.

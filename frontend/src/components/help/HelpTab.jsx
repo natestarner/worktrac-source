@@ -558,11 +558,11 @@ export default function HelpTab() {
         <p>
           A routine and a workout are separate: your workout keeps going until you end it.{' '}
           <T>Finish routine</T> and <T>End routine</T> both ask the same question, showing how many
-          steps you did and skipped, with your workout so far:
+          steps you did and skipped. So does <T>End workout</T> while a routine is running:
         </p>
         <ul>
           <li>
-            <T>End routine &amp; workout</T> ends both, exactly like <T>End workout</T>.
+            <T>End routine &amp; workout</T> ends both.
           </li>
           <li>
             <T>End routine only</T> puts the routine away and keeps your workout going, on the
@@ -579,8 +579,10 @@ export default function HelpTab() {
         <p>
           If you logged a set in the routine, ending it shows <strong>Push Day complete</strong>: how
           long it took, who did it, which time this is (&ldquo;6th time&rdquo;), and a line for each
-          new best you set. Tap <T>Done</T> to close it. This works the same with no signal: the
-          routine is counted once its sets sync.
+          new best you set. Tap <T>Done</T> to close it. If you ended your workout too and it was just
+          the routine, that&rsquo;s the end of it, and your workout is saved to History. If you did
+          more in that workout than the routine, the card for the whole workout comes next. This works
+          the same with no signal: the routine is counted once its sets sync.
         </p>
 
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>

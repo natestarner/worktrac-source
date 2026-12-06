@@ -41,10 +41,25 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 //           question is due (a one-person household, an owner, not yet answered "Just me"). With
 //           nothing to ask, End closes the sheet at once: the card has already been read.
 //
-// The routine card's Finish/End routine opens the asking state in a routine form (`routine` set):
-// "End {name}?", the routine's status over the same card, and three choices in place of Cancel /
-// End workout (RoutineActions, below). Its "End routine & workout" IS the End above, so "done"
-// follows it unchanged.
+// The routine card's Finish/End routine -- and End workout on the bar while a routine is running --
+// opens the asking state in a routine form (`routine` set): "End {name}?", the routine's status, and
+// three choices in place of Cancel / End workout (RoutineActions, below). No card there: what
+// follows the choice shows what was done (Nate, 2026-12-06, after the card showed twice in a row).
+//
+// ## What follows the End, as screens in order (`stages`)
+//
+//   plain End                    nothing more (the question showed the card), or "Workout done"
+//                                with the card when "who else trains with you?" is due
+//   a routine, with a set in it  Routine complete ("{name} complete": time, who, Nth time, new
+//                                bests). After "End routine only" its Done closes and the workout
+//                                carries on. After "& workout" its Done closes too when the workout
+//                                was the routine and nothing else (`run.freshWorkout`: no workout
+//                                under way when it started), with "Workout saved to History."; when
+//                                it held more, "Workout done" and the card for the WHOLE workout
+//                                follow, since nothing has shown it yet
+//   a routine, no set in it      "Workout done" and the card, when the workout has sets of its own
+//
+// The household question rides on the last screen shown.
 //
 // A workout with nothing in it (a mis-tap, every set deleted) gets no card -- "0 exercises · 0
 // sets" would be worse than nothing -- and SessionBar says the plain sentence after the End.
@@ -132,20 +147,21 @@ function WorkoutCard({ personName, date, tiles, headline }) {
 }
 
 // The routine card's question (Finish routine and End routine both open it, identically, Nate
-// 2026-12-03). Three things a person may want, and each button names what it ENDS, because a
+// 2026-12-03; so does the bar's End workout while a routine runs, 2026-12-06). Three things a person may want, and each button names what it ENDS, because a
 // routine and a workout read as one thing until the choice sets them side by side:
 //
 //   End routine & workout  the End tap above, exactly -- no second "are you sure?"
 //   End routine only       the routine card goes, the workout carries on (onEndRoutineOnly)
 //   Back to routine        nothing changes (onCancel, like the X and Escape)
 //
-// Stacked, not side by side: three do not fit across a phone. The card shows here too -- it is
-// the workout so far whichever is chosen, and ending both from here is otherwise the one way to
-// end a workout without ever seeing it.
+// Stacked, not side by side: three do not fit across a phone. No card here (it was, and then
+// showed again on Routine complete straight after): whatever is chosen, the screens that follow
+// show what was done, and the card itself whenever the workout held more than the routine.
 //
 // With no workout to end (`canEndWorkout` false: a routine started and nothing logged yet, or a
 // past workout being edited, which the live session's End must never touch), only the routine
 // can end, so the first button goes and "only" with it.
+
 // Routine complete (phase 1d): what follows the routine question when the run had a set in it.
 // The time, who did it, which time this is, and any new records as quiet lines -- captured at the
 // tap like the card, from what the device holds, so it reads the same with or without a signal.
@@ -209,10 +225,14 @@ export default function EndWorkoutSheet({
   const { exerciseCount, setCount, startedAt } = useSessionRecap(personId);
   // The PRs board's and Trends' own fold, with this workout still live in it.
   const stats = useStatsFromHistory(personId);
-  // `{ summary, tiles, headline, reviewDue }` captured at the End tap, or null while asking.
+  // `{ tiles, headline, reviewDue }` captured at the End tap, or null until the workout is ended.
   const [done, setDone] = useState(null);
   // The Routine complete screen's facts, captured when the routine is ended, or null.
   const [complete, setComplete] = useState(null);
+  // The screens still to show after the choice, in order ('complete', 'card'); the first is on
+  // screen. Empty while asking.
+  const [stages, setStages] = useState([]);
+  const stage = stages[0] ?? null;
   const [addingPerson, setAddingPerson] = useState(false);
   // The moment the sheet opened: the card's date, and the "now" its headline is judged against.
   const [openedAt] = useState(() => Date.now());
@@ -244,15 +264,22 @@ export default function EndWorkoutSheet({
 
   // Routine complete's facts, at the tap: only for a routine with a set logged in it (a run the
   // server will count). "Nth time" comes from the Routines list's count, plus this run unless the
-  // list already counted it (nthTimeOf).
+  // list already counted it (nthTimeOf). New bests are the workout's -- the same thing when the
+  // workout is the routine; when it began before the routine, only the routine's own exercises, so
+  // a best from before it started is not called the routine's (the workout's card has it).
   function captureComplete() {
     if (!routine?.hadSets || !run) return null;
-    const records = workoutRecords(stats.digests, { workoutId, ready: stats.status === 'ready' });
+    const ran = routines.find((r) => r.id === run.routineId);
+    const records = workoutRecords(stats.digests, {
+      workoutId,
+      ready: stats.status === 'ready',
+      onlyExerciseIds: run.freshWorkout ? null : new Set((ran?.exercises ?? []).map((e) => e.exerciseId)),
+    });
     return {
       name: routine.name,
       seconds: secondsBetween(run.startedAt, new Date().toISOString()),
       who: personName ?? null,
-      nth: nthTimeOf(routines.find((r) => r.id === run.routineId), run.key),
+      nth: nthTimeOf(ran, run.key),
       records,
     };
   }
@@ -262,7 +289,10 @@ export default function EndWorkoutSheet({
   function handleEndRoutineOnly() {
     const captured = captureComplete();
     onEndRoutineOnly({ staysOpen: !!captured });
-    if (captured) setComplete(captured);
+    if (captured) {
+      setComplete(captured);
+      setStages(['complete']);
+    }
   }
 
   // Only while the household is one person, only for whoever can add one (MANAGE_PEOPLE is
@@ -304,18 +334,28 @@ export default function EndWorkoutSheet({
     // rating ask itself waits until the sheet closes (SessionBar). On the schedule in
     // lib/reviewPrompt.js (3rd workout, then every 5th); a no-op on the web.
     const reviewDue = noteWorkoutEnded({ setCount });
-    // staysOpen: the "Workout done" state is the confirmation then, so SessionBar adds no toast.
-    const staysOpen = !!((captured.tiles && askForPerson) || completed);
-    onEnded({ hadSets: !!captured.tiles, staysOpen });
+    const hadSets = !!captured.tiles;
+    // The screens that follow (the table at the top). The card follows a routine only when nothing
+    // has shown it: the routine question has none, and Routine complete is the routine's.
+    let next;
+    if (completed) next = hadSets && !run?.freshWorkout ? ['complete', 'card'] : ['complete'];
+    else if (routine) next = hadSets ? ['card'] : [];
+    else next = hadSets && askForPerson ? ['card'] : [];
+    // staysOpen: a screen follows, so SessionBar adds no toast now (close says whether it should).
+    const staysOpen = next.length > 0;
+    onEnded({ hadSets, staysOpen });
     if (completed) setComplete(completed);
     if (staysOpen) {
       setDone({ ...captured, reviewDue });
+      setStages(next);
     } else {
       onClose({ reviewDue });
     }
   }
 
-  const close = () => onClose({ reviewDue: done?.reviewDue ?? false });
+  // Every way out after the End. `saved`: the workout had sets and its card is not what is being
+  // closed, so SessionBar says where it went ("Workout saved to History.").
+  const close = () => onClose({ reviewDue: done?.reviewDue ?? false, saved: !!done?.tiles && stage !== 'card' });
 
   function justMe() {
     declineHouseholdAsk(account?.id);
@@ -324,18 +364,23 @@ export default function EndWorkoutSheet({
 
   if (addingPerson) return <AddPersonModal onClose={close} />;
 
-  // No workout to end, no card: whatever the recap counts belongs to a live session this sheet
-  // has been told is not there (or is not the one on screen).
-  // After "End routine only" the workout carries on, so it has no card to show yet.
-  const card = done ?? (tiles && canEndWorkout && !complete ? { tiles, headline } : null);
-  const asking = complete
-    ? `${complete.name} complete`
-    : done
-      ? 'Workout done'
-      : routine
-        ? `End ${routine.name}?`
-        : 'End this workout?';
-  const askingForPerson = !!(done?.tiles && askForPerson);
+  // The card: live on the plain question, captured on "Workout done", and nowhere else. No workout
+  // to end, no card: whatever the recap counts belongs to a live session this sheet has been told
+  // is not there (or is not the one on screen).
+  const card =
+    stage === 'card' ? done : !stage && !routine && tiles && canEndWorkout ? { tiles, headline } : null;
+  const asking =
+    stage === 'complete'
+      ? `${complete.name} complete`
+      : stage === 'card'
+        ? 'Workout done'
+        : routine
+          ? `End ${routine.name}?`
+          : 'End this workout?';
+  // The household question, on the last screen after the End.
+  const askingForPerson = !!(done?.tiles && askForPerson && stages.length === 1);
+  // Done on a screen with another after it shows the next; on the last, it closes.
+  const finishStage = stages.length > 1 ? () => setStages((s) => s.slice(1)) : done ? close : onCancel;
 
   return (
     <Modal
@@ -344,9 +389,9 @@ export default function EndWorkoutSheet({
       align={compact ? 'bottom' : 'center'}
       width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
     >
-      {complete && <RoutineComplete complete={complete} />}
+      {stage === 'complete' && <RoutineComplete complete={complete} />}
 
-      {routine && !done && !complete && (
+      {routine && !stage && (
         <p
           style={{
             margin: '0 0 var(--space-3)',
@@ -361,11 +406,11 @@ export default function EndWorkoutSheet({
 
       {card && <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />}
 
-      {complete && !askingForPerson ? (
-        <Button variant="primary" size="lg" onClick={done ? close : onCancel} style={{ width: '100%' }}>
+      {stage && !askingForPerson ? (
+        <Button variant="primary" size="lg" onClick={finishStage} style={{ width: '100%' }}>
           Done
         </Button>
-      ) : routine && !done ? (
+      ) : routine && !stage ? (
         <>
           {canEndWorkout && (
             <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
@@ -380,7 +425,7 @@ export default function EndWorkoutSheet({
             onBack={onCancel}
           />
         </>
-      ) : done ? (
+      ) : askingForPerson ? (
         <div>
           <p style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
             Who else trains with you?

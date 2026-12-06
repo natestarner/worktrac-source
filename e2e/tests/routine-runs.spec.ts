@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, logSetAt, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet } from './support/exercises';
 
 const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Overhead Press';
@@ -115,4 +115,79 @@ test('Routine complete names a best set during the run', async ({ page, request 
 
   const complete = page.getByRole('dialog', { name: 'Bench Only complete' });
   await expect(complete.getByRole('list', { name: 'New records' }).getByText(`New best on ${BENCH}`, { exact: true })).toBeVisible();
+});
+
+// A workout that began before the routine (Nate, 2026-12-06): ending both reports the run on
+// Routine complete, then "Workout done" shows the card for the WHOLE workout, which nothing has
+// shown yet. A one-person household's "who else trains with you?" rides on that last screen.
+test('ending a routine and a workout that held more shows the workout card after Routine complete', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Petra');
+
+  await routinesTab(page).click();
+  await page.getByRole('button', { name: 'New routine' }).click();
+  await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Bench Only');
+  await addExerciseToRoutine(page, BENCH);
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
+
+  // A set before the routine starts: the workout is under way.
+  await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
+  await pickExercise(page, PRESS);
+  await logSetAt(page, 40, 8);
+  await expect(page.getByText('Session in progress')).toBeVisible();
+
+  await routinesTab(page).click();
+  await page.getByRole('button', { name: 'Start routine' }).click();
+  await expect(page.getByText('1 of 1')).toBeVisible();
+  await logSetAt(page, 135, 5);
+  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('dialog', { name: 'End Bench Only?' }).getByRole('button', { name: 'End routine & workout' }).click();
+
+  const complete = page.getByRole('dialog', { name: 'Bench Only complete' });
+  await expect(complete.getByText(/^\d+ min · Petra · 1st time$/)).toBeVisible();
+  await expect(complete.locator('.brand-card')).toHaveCount(0);
+  await complete.getByRole('button', { name: 'Done', exact: true }).click();
+
+  const done = page.getByRole('dialog', { name: 'Workout done' });
+  await expect(done.locator('.brand-card')).toBeVisible();
+  // Both exercises: the card is the whole workout, not the routine.
+  await expect(done.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
+  await expect(done.getByText('Who else trains with you?')).toBeVisible();
+  await done.getByRole('button', { name: 'Just me' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Session in progress')).toHaveCount(0);
+});
+
+// End workout on the session bar while a routine runs asks the routine's question (Nate,
+// 2026-12-06), so ending a routine looks the same however it is reached. It used to end the routine
+// silently, with no Routine complete.
+test('End workout during a routine asks the routine question', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Quill');
+
+  await routinesTab(page).click();
+  await page.getByRole('button', { name: 'New routine' }).click();
+  await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
+  await addExerciseToRoutine(page, BENCH);
+  await addExerciseToRoutine(page, PRESS);
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Start routine' }).click();
+  await expect(page.getByText('1 of 2')).toBeVisible();
+  await logSetAt(page, 135, 5);
+  await page.locator('.session-bar').getByRole('button', { name: 'End workout' }).click();
+
+  const ask = page.getByRole('dialog', { name: 'End Push Day?' });
+  await expect(ask.getByText('1 of 2 done', { exact: true })).toBeVisible();
+  await ask.getByRole('button', { name: 'End routine & workout' }).click();
+
+  // The workout was only the routine: Routine complete is the whole report, with the household
+  // question under it, and closing says where the workout went.
+  const complete = page.getByRole('dialog', { name: 'Push Day complete' });
+  await expect(complete.getByText(/^\d+ min · Quill · 1st time$/)).toBeVisible();
+  await expect(complete.locator('.brand-card')).toHaveCount(0);
+  await complete.getByRole('button', { name: 'Just me' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Workout saved to History.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Session in progress')).toHaveCount(0);
 });

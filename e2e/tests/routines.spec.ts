@@ -105,7 +105,7 @@ test.describe('Routines', () => {
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
 
-    // Finishing mid-workout offers all three answers, over the workout's card. Ending both is the
+    // Finishing mid-workout offers all three answers. Ending both is the
     // End workout tap itself: the sheet carries on as Routine complete, and the bar is gone.
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Cycle?' });

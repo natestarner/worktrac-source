@@ -201,6 +201,16 @@ describe('workoutRecords', () => {
     expect(workoutRecords(digests, { ...OPTS, workoutId: null })).toEqual(['Bench Press']);
   });
 
+  // Routine complete when the workout began before the routine: only the routine's exercises.
+  it('narrows to the exercises asked about', () => {
+    const sessions = [
+      session(99, '2026-10-14', [entry(3, 'Plank', [{ seconds: 45 }]), entry(1, 'Bench Press', [[110, 3]])]),
+      session(1, '2026-10-07', [entry(3, 'Plank', [{ seconds: 30 }]), entry(1, 'Bench Press', [[100, 10]])]),
+    ];
+    expect(records(sessions, { onlyExerciseIds: new Set([1]) })).toEqual(['Bench Press']);
+    expect(records(sessions, { onlyExerciseIds: null })).toEqual(['Plank', 'Bench Press']);
+  });
+
   it('says nothing when History is not on this device', () => {
     expect(records([session(99, '2026-10-14', [entry(1, 'Bench Press', [[100, 5], [110, 5]])])], { ready: false })).toEqual([]);
   });

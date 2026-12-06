@@ -4,6 +4,7 @@ import { tryForceUpdate } from '../../lib/swUpdate';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
+import { useRoutineQuestion } from '../../hooks/useRoutineQuestion';
 import { allowScreenSleep, keepScreenAwake } from '../../lib/native';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
@@ -40,6 +41,9 @@ export default function SessionBar() {
   // and everything after it still handled, here.
   const { restTimers, showToast, endSheet, setEndSheet } = useUI();
   const [restEnabled] = useRestTimerPreference(activePersonId);
+  // While a routine runs, End workout asks the routine's question, so ending a routine always looks
+  // the same however it is reached (Nate, 2026-12-06). It used to end the routine silently.
+  const routineQuestion = useRoutineQuestion(activePersonId);
 
   // Editing a past session is an editor, not a live session -- and its own date/time card stays in
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
@@ -113,10 +117,13 @@ export default function SessionBar() {
   // after the End: the App Store rating ask, and the forced update, which reloads the page -- at the
   // tap it took the sheet with it. Every exit after the End (End itself when nothing is asked, the
   // X, Escape, "Just me", the add-person dialog) is this one callback.
-  function handleClosedAfterEnd({ reviewDue }) {
+  // `saved`: the workout had sets and the sheet closed without its card on screen (Routine complete
+  // for a workout that was only the routine), so this says where the workout went.
+  function handleClosedAfterEnd({ reviewDue, saved = false }) {
     const sheet = endSheet;
     setEndSheet(null);
     if (!sheet) return;
+    if (saved) showToast('Workout saved to History.');
     askForReviewAfterWorkout({ due: reviewDue });
     // An explicit "I'm done with this session" signal -- one of the forced-reload trigger points
     // (guarded: a no-op if the END_WORKOUT write itself, or anything else for this person, is
@@ -218,7 +225,7 @@ export default function SessionBar() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setEndSheet({ personId: activePersonId, ended: false })}
+              onClick={() => setEndSheet({ personId: activePersonId, ended: false, routine: routineQuestion })}
               style={{ color: 'var(--color-muted)', flexShrink: 0 }}
             >
               End workout
