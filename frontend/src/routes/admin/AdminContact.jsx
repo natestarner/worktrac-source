@@ -113,7 +113,29 @@ const COLUMNS = [
   { key: 'subject', label: 'Subject', wrap: true },
   // wrap: true or the whole message renders on one nowrap line and the table scrolls sideways
   // forever -- see AdminTable's `col.wrap`.
-  { key: 'message', label: 'Message', wrap: true, render: (row) => <MessageRow row={row} /> },
+  {
+    key: 'message',
+    label: 'Message',
+    wrap: true,
+    render: (row) => <MessageRow row={row} />,
+    // The diagnostics sit behind "Show diagnostics", and a correlation id is the usual thing to
+    // paste in. They stay searchable while folded.
+    filterText: (row) =>
+      [
+        row.correlationId,
+        row.appBuild,
+        row.screen,
+        row.userAgent,
+        row.ipAddress,
+        row.personName,
+        row.accountName,
+        row.clientError,
+        row.bootFailure,
+        row.alertDetail,
+      ]
+        .filter(Boolean)
+        .join(' '),
+  },
   { key: 'alertStatus', label: 'Alert', render: (row) => <AlertBadge status={row.alertStatus} /> },
 ];
 
@@ -125,6 +147,8 @@ export default function AdminContact() {
 
   return (
     <AdminTable
+      tableId="contact"
+      name="Messages"
       columns={COLUMNS}
       rows={data ?? []}
       rowKey={(row) => row.id}

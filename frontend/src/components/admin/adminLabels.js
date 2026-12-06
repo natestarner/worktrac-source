@@ -11,3 +11,25 @@ export function methodLabel(method) {
 export function platformLabel(platform) {
   return PLATFORM_LABELS[platform] ?? platform;
 }
+
+// The words on the sign-in and platform pills, so a search for "Apple" or "iOS" matches the
+// cell and a sort of that column follows the same words.
+export function householdSignInText(row) {
+  const parts = [
+    ['PASSWORD', row.passwordLoginCount],
+    ['APPLE', row.appleLoginCount],
+    ['GOOGLE', row.googleLoginCount],
+  ].filter(([, count]) => count > 0);
+  if (parts.length === 0) return '';
+  return parts.map(([method, count]) => `${methodLabel(method)} ${count}`).join(' ');
+}
+
+export function signInMethodsText(methods) {
+  if (!methods || methods.length === 0) return '';
+  return methods.map((method) => methodLabel(method)).join(' ');
+}
+
+export function platformsText(platforms) {
+  if (!platforms || platforms.length === 0) return '';
+  return platforms.map((platform) => platformLabel(platform)).join(' ');
+}

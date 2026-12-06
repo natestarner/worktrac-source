@@ -9,7 +9,13 @@ import { share } from '../../components/admin/adminFormat';
 const SOURCE_LABELS = { MARKETING: 'Website', APP: 'Web app' };
 
 const PAGE_COLUMNS = [
-  { key: 'source', label: 'Where', render: (row) => SOURCE_LABELS[row.source] ?? row.source },
+  {
+    key: 'source',
+    label: 'Where',
+    render: (row) => SOURCE_LABELS[row.source] ?? row.source,
+    filterText: (row) => SOURCE_LABELS[row.source] ?? '',
+    sortValue: (row) => SOURCE_LABELS[row.source] ?? row.source,
+  },
   { key: 'page', label: 'Page' },
   { key: 'today', label: 'Today' },
   { key: 'last7Days', label: '7 days' },
@@ -72,6 +78,8 @@ export default function AdminPages() {
         }
       >
         <AdminTable
+          tableId="pages"
+          name="Pages"
           columns={PAGE_COLUMNS}
           rows={data.pages}
           rowKey={(row) => `${row.source}${row.page}`}
@@ -81,6 +89,8 @@ export default function AdminPages() {
 
       <AdminSection title="Sites that sent visitors" note="Other sites that linked to the website, last 30 days.">
         <AdminTable
+          tableId="page-referrers"
+          name="Referrers"
           columns={REFERRER_COLUMNS}
           rows={data.referrers}
           rowKey={(row) => row.host}
@@ -89,7 +99,14 @@ export default function AdminPages() {
       </AdminSection>
 
       <AdminSection title="By day">
-        <AdminTable columns={DAY_COLUMNS} rows={days} rowKey={(row) => row.day} emptyMessage="No days counted yet." />
+        <AdminTable
+          tableId="page-days"
+          name="Days"
+          columns={DAY_COLUMNS}
+          rows={days}
+          rowKey={(row) => row.day}
+          emptyMessage="No days counted yet."
+        />
       </AdminSection>
     </div>
   );

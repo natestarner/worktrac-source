@@ -315,9 +315,16 @@ public class SubscriptionService {
     // with an assistant who trains read "14 of 15 clients" and got a 403 on the next add.
     //
     // An assistant is therefore NOT free: their training profile spends a seat like anybody else's.
-    // If that is ever revisited, it is one edit in TWO places or it is the same bug again.
+    // If that is ever revisited, it is one edit in TWO places or it is the same bug again: this
+    // subtraction, and QuotaService's {@code clientSeats + 1} ceiling. The admin portal reads
+    // {@link #clientsAmong} rather than restating it, so it is not a third copy.
     private int currentClientCount(Long accountId) {
-        return (int) Math.max(0, personRepository.countByAccount_Id(accountId) - 1);
+        return clientsAmong(personRepository.countByAccount_Id(accountId));
+    }
+
+    /** Everyone on the account but the owner. The number beside a Pro band on the billing screen. */
+    public static int clientsAmong(long peopleOnAccount) {
+        return (int) Math.max(0, peopleOnAccount - 1);
     }
 
     // Called from RegistrationService the moment an account exists, so "one row per account" is
