@@ -81,5 +81,7 @@ class TestSupportControllerProfileTest {
                 () -> org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class));
         // Added with the test identity provider's minting route (sign in with Apple / Google).
         context.registerBean(java.time.Clock.class, java.time.Clock::systemUTC);
+        context.registerBean(com.worktrac.backend.account.EarlyAccessService.class,
+                () -> org.mockito.Mockito.mock(com.worktrac.backend.account.EarlyAccessService.class));
     }
 }
