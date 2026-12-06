@@ -505,8 +505,10 @@ already cascades, and a second cascade path from `people` is one SQL Server refu
 unreleased features switched on for one household from the admin portal (production included);
 `/me` tells the app, and the server refuses Family for a household without it. Releasing the
 feature is flipping `EarlyAccessFeature.FAMILY_ROUTINES`'s `released` flag. The builder's target
-fields are behind the same switch, because the plan keeps targets hidden on routines that aren't
-timed until Phase 3; whether they stay visible on those at release is Nate's call.
+fields are behind the same switch, and shown only on a timed routine (Nate, Dec 6:
+`routineDraft.js#showsTargets`), so until Phase 3 makes steps timed no routine shows them. The
+targets' data path (the table, the DTO, both writers, the Log screen's Target line) is whole, so
+Phase 3 only has to mark its steps timed.
 
 **What 2a does not do.** "Who's doing this?" and one run for everyone (2b), timed routines (Phase 3)
 and any AI connector change. The connector already lists family routines, read-only, because it

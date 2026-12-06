@@ -12,7 +12,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
-import { isDraftDirty } from './routineDraft';
+import { isDraftDirty, showsTargets } from './routineDraft';
 import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
 import { timesDoneLabel } from '../../utils/routineRuns';
 import { formatDate } from '../../utils/datetime';
@@ -72,7 +72,7 @@ export default function RoutinesTab() {
 
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
-  const showTargets = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
 
   // Phase 2a: the household's family routines come first, in a Family group, in the order the
   // server sends them (the creator's); this person's own follow in their own order. Reordering
@@ -421,8 +421,10 @@ export default function RoutinesTab() {
                     </OfflineDisabledWrap>
                     {/* RoutineDto.editable is the server's own answer to "may this login change it" (a
                         family routine somebody else manages answers no; absent, from an older cache,
-                        reads as yes and the server still refuses). Not editable: the person may still
-                        set their own targets, where targets are shown at all; Delete is never offered. */}
+                        reads as yes and the server still refuses). Not editable: on a timed routine the person
+                        may still set their own targets (routineDraft.js#showsTargets); otherwise the
+                        card's step names, Start, Copy to... and the report are all there is, and
+                        Delete is never offered. */}
                     {r.editable !== false ? (
                       <OfflineDisabledWrap message="Editing a routine needs a connection.">
                         <ReadOnlyWrap personId={activePersonId}>
@@ -432,7 +434,8 @@ export default function RoutinesTab() {
                         </ReadOnlyWrap>
                       </OfflineDisabledWrap>
                     ) : (
-                      showTargets && (
+                      familyAccess &&
+                      showsTargets(r.exercises) && (
                         <OfflineDisabledWrap message="Setting targets needs a connection.">
                           <ReadOnlyWrap personId={activePersonId}>
                             <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>

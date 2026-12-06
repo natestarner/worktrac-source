@@ -13,7 +13,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 //   family: boolean,          // the Family switch (phase 2a): shared with the household
 //   editable: boolean,        // may this login change the routine itself (RoutineDto.editable)
 //   managedByName: string|null, // who manages a family routine, for the locked page's line
-//   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit, inheritedReps }],
+//   rows: [{ key, stepId, exerciseId, timed, targetWeight, targetReps, targetUnit, inheritedReps }],
 //   nextKey: number,          // keys are never reused, and must survive a reload
 //   base: { name, family, steps }, // what was loaded, to tell whether anything changed
 // }
@@ -38,6 +38,16 @@ import { arrayMove } from '@dnd-kit/sortable';
 // A draft persisted before 2a has no family/editable/managedByName: it reads as an ordinary routine
 // this login may change, which is what every routine was then.
 
+// Whether a routine's page shows everyone's own targets: only on a TIMED routine (Nate, Dec 6). On
+// a plain routine the fields were one more thing per step to look past. `steps` are a draft's rows
+// or a RoutineDto's exercises; a step is timed once Phase 3 gives it a timer (`timed`), so until
+// then no routine shows them. Only the fields are hidden: the targets still load, ride along and go
+// back on save, and their own write (saveRoutineTargets, PUT .../targets) is unchanged, ready for
+// the routines that show them.
+export function showsTargets(steps) {
+  return (steps ?? []).some((step) => step?.timed === true);
+}
+
 function stepsOf(rows) {
   return rows.map((r) => [r.exerciseId, r.targetWeight ?? null, r.targetReps ?? null, r.targetUnit ?? null]);
 }
@@ -49,6 +59,7 @@ export function draftFromRoutine(routine) {
       key: i + 1,
       stepId: e.id ?? null,
       exerciseId: e.exerciseId,
+      timed: e.timed === true,
       targetWeight: own ? (e.targetWeight ?? null) : null,
       targetReps: own ? (e.targetReps ?? null) : null,
       targetUnit: own ? (e.targetUnit ?? null) : null,

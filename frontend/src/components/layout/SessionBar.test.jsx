@@ -270,9 +270,24 @@ describe('SessionBar end workout', () => {
 
     await endTheWorkout();
 
-    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
     expect(appState.endRoutine).toHaveBeenCalled();
     expect(mockCloseExercise).toHaveBeenCalled();
+  });
+
+  // The tap's time travels with the queued end, so an end that reaches the server late (no signal,
+  // a cold start) does not stretch the workout in History (WorkoutSessionService#endWorkout).
+  it('sends the time End was tapped, not the time the request lands', async () => {
+    useAppState.mockReturnValue(baseAppState());
+    render(<SessionBar />);
+    const before = Date.now();
+    await endTheWorkout();
+    const after = Date.now();
+
+    await waitFor(() => expect(endWorkout).toHaveBeenCalled());
+    const endedAt = Date.parse(endWorkout.mock.calls[0][1]);
+    expect(endedAt).toBeGreaterThanOrEqual(before);
+    expect(endedAt).toBeLessThanOrEqual(after);
   });
 
   it("stops that person's rest timer, in memory AND on disk", async () => {
@@ -284,7 +299,7 @@ describe('SessionBar end workout', () => {
 
     await endTheWorkout();
 
-    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
     expect(clearRestTimer).toHaveBeenCalledWith(7);
     // Clearing only the in-memory copy leaves the persisted start for AppShell to resume on the
     // next mount -- a rest timer for a workout that is over.
@@ -462,7 +477,7 @@ describe('SessionBar end workout', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
     expect(tryForceUpdate).toHaveBeenCalledTimes(1);
     expect(askForReviewAfterWorkout).toHaveBeenCalledWith({ due: true });
   });
@@ -619,7 +634,7 @@ describe('SessionBar end routine', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
 
-    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
     expect(appState.endRoutine).toHaveBeenCalled();
     expect(mockCloseExercise).toHaveBeenCalled();
     const done = await screen.findByRole('dialog', { name: 'Workout done' });
@@ -675,7 +690,7 @@ describe('SessionBar end routine', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
 
-      await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7));
+      await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
       const dialog = screen.getByRole('dialog', { name: 'Push Day complete' });
       expect(within(dialog).getByText('52 min · Nate · 6th time')).toBeInTheDocument();
       expect(dialog.querySelector('.brand-card')).not.toBeNull();

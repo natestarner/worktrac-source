@@ -5,8 +5,11 @@ export function getLiveSession(personId) {
   return apiClient.get(`/api/people/${personId}/sessions/live`);
 }
 
-export function endWorkout(personId) {
-  return apiClient.post(`/api/people/${personId}/sessions/live/end`);
+// `endedAt` is when End was tapped, so a workout ended with no signal is not stretched to whenever
+// the queued end reaches the server (WorkoutSessionService#endWorkout keeps it between the start and
+// now). A queued end persisted by an older build has none, and ends at the time it arrives.
+export function endWorkout(personId, endedAt) {
+  return apiClient.post(`/api/people/${personId}/sessions/live/end`, endedAt ? { endedAt } : undefined);
 }
 
 export function createPastSession(personId, startedAt) {

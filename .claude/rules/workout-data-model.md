@@ -397,8 +397,9 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Targets are the active person's OWN, and ride along on every save** (phase 2a,
   `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
   save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
-  on a rename. Target fields show on screen ("Your targets" in an opened step) only for a household
-  with early access to family routines -- see "Family routines" below.
+  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
+  routine, for a household with early access (`routineDraft.js#showsTargets`) -- see "Family
+  routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -449,6 +450,14 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
   name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
   `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
+- **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
+  `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
+  It was the time the request arrived, so an End queued with no signal stretched History's time
+  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
+  History, "1 min" on Routine complete). History's routine line is still the WORKOUT's length and
+  Routine complete / the report the RUN's: they differ by the gap between Start routine and the
+  first set, and by any training after "End routine only". Showing the run's own length in History
+  would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell Routine complete whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
@@ -505,6 +514,11 @@ timed and cardio steps in routines", Phase 2.
   family routine they can see), and carries the target person's own targets where they had set
   some, else the source person's view of them.
 - **The app offers Family and Your targets only with early access** (`utils/earlyAccess.js`), so
-  every other household sees exactly the builder it had. That is also where the plan's "Routines
-  that aren't timed keep targets hidden until that feature returns" stands: decide at release
-  whether target fields stay on routines that aren't timed.
+  every other household sees exactly the builder it had.
+- **Target fields show only on a TIMED routine** (Nate, Dec 6: hidden on routines that aren't
+  timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (a step with
+  `timed: true`), used by the builder and the Routines list's Set targets; no step is timed until
+  Phase 3, so today no routine shows them. Only the FIELDS are hidden: every target still loads,
+  rides along on save, and `PUT .../targets` and the Log screen's Target line are unchanged. A
+  family routine somebody else manages therefore offers no way into the builder on a plain routine
+  (its card lists the steps; Start, Copy to... and the report remain).

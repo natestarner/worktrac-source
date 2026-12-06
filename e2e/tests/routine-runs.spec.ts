@@ -91,3 +91,28 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await routinesTab(page).click();
   await expect(page.getByText(/^Done 2 times · last /)).toBeVisible();
 });
+
+// Routine complete names every exercise the "New PR!" celebration fired for -- read off the same
+// fold as the set badges (historyPrFlags.js). 2a's test pass found it listing only est. 1RM records
+// on exercises done before, so a first workout's second set beating its first got "New PR!" mid-run
+// and no line at the end.
+test('Routine complete names a best set during the run', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Odile');
+
+  await routinesTab(page).click();
+  await page.getByRole('button', { name: 'New routine' }).click();
+  await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Bench Only');
+  await addExerciseToRoutine(page, BENCH);
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Start routine' }).click();
+  await expect(page.getByText('1 of 1')).toBeVisible();
+  await logSetAt(page, 100, 5);
+  await logSetAt(page, 110, 5);
+  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('dialog', { name: 'End Bench Only?' }).getByRole('button', { name: 'End routine only' }).click();
+
+  const complete = page.getByRole('dialog', { name: 'Bench Only complete' });
+  await expect(complete.getByRole('list', { name: 'New records' }).getByText(`New best on ${BENCH}`, { exact: true })).toBeVisible();
+});

@@ -247,13 +247,7 @@ export default function EndWorkoutSheet({
   // list already counted it (nthTimeOf).
   function captureComplete() {
     if (!routine?.hadSets || !run) return null;
-    const records = workoutRecords(stats.digests, {
-      workoutId,
-      ready: stats.status === 'ready',
-      zone: VIEWER_ZONE,
-      now: Date.now(),
-      windowStart: stats.historyWindow?.windowStart ?? null,
-    });
+    const records = workoutRecords(stats.digests, { workoutId, ready: stats.status === 'ready' });
     return {
       name: routine.name,
       seconds: secondsBetween(run.startedAt, new Date().toISOString()),
@@ -301,7 +295,9 @@ export default function EndWorkoutSheet({
     // the live session itself.
     clearRestTimer(personId);
     setRestTimer({});
-    enqueueOutboxWrite(END_WORKOUT_MUTATION_KEY, { personId });
+    // The tap's time travels with the write, so the workout ends when it was ended, not when the
+    // queued end reaches the server.
+    enqueueOutboxWrite(END_WORKOUT_MUTATION_KEY, { personId, endedAt: new Date().toISOString() });
     // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
     tryHaptic('complete');
     // Counted here, at the tap, so a reload with the sheet open cannot lose it; the App Store

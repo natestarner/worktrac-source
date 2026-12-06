@@ -424,7 +424,8 @@ describe('RoutinesTab and the routine builder', () => {
 });
 
 // Phase 2a: family routines sit in a Family group at the top; a routine somebody else manages
-// offers no Edit or Delete, and Set targets only where targets are shown (early access).
+// offers no Edit or Delete, and Set targets only where targets are shown: early access, on a timed
+// routine (routineDraft.js#showsTargets; `timed` stands in for Phase 3's timed steps).
 describe('RoutinesTab family routines', () => {
   const familyNight = {
     id: 12,
@@ -466,11 +467,18 @@ describe('RoutinesTab family routines', () => {
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
   });
 
-  it('a routine somebody else manages offers Set targets, never Edit or Delete', () => {
-    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+  it('a routine somebody else manages offers no Edit or Delete, and no Set targets unless timed', () => {
+    const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    unmount();
+
+    const timed = { ...familyNight, exercises: [{ exerciseId: 1, exerciseName: 'Bench Press', timed: true }] };
+    useRoutines.mockReturnValue({ routines: [timed, routine, legs], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     expect(screen.getAllByRole('button', { name: 'Set targets' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
   });
 
   it('without early access a locked routine offers nothing to change', () => {

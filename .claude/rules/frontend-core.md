@@ -193,9 +193,10 @@ bottom of the scroll.
     finished workout's queued sets leave the live fold and History does not have them yet, so a
     headline computed after it misses the workout in every degraded mode -- verified: computed in
     the old post-End sheet, `parity-session-recap`'s "names a new best" failed lie-fi, hard-offline
-    and pinned-offline and passed online. It only CHOOSES among the fold's answers
-    (`exerciseTrend`, `trendsOverview`); never give it arithmetic of its own, or it can disagree
-    with the PRs board and Trends.
+    and pinned-offline and passed online. It only CHOOSES among the folds' answers
+    (`exerciseTrend`, `trendsOverview`; and a "new best" is whatever the set's badge says,
+    `historyPrFlags.js#workoutRecordExerciseIds`, so it matches the "New PR!" the set got); never
+    give it arithmetic of its own, or it can disagree with the PRs board, Trends and the badges.
 
 ### Modals: `Modal` never closes on a backdrop tap
 

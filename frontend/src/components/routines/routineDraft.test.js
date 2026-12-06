@@ -10,6 +10,7 @@ import {
   setDraftFamily,
   setDraftName,
   setRowTarget,
+  showsTargets,
   targetsRequest,
 } from './routineDraft';
 
@@ -176,5 +177,26 @@ describe('routineDraft', () => {
       const next = setRowTarget(draft, draft.rows[0].key, { targetWeight: 140 }, 'lb');
       expect(next.rows[0].targetUnit).toBe('kg');
     });
+  });
+});
+
+// Everyone's own targets show only on a timed routine (Nate, Dec 6). Timed steps come with Phase
+// 3; a step marked `timed` stands in for one. The targets themselves keep loading and saving.
+describe('showsTargets', () => {
+  it('only a routine with a timed step shows targets', () => {
+    expect(showsTargets([{ exerciseId: 1 }, { exerciseId: 2, timed: false }])).toBe(false);
+    expect(showsTargets([{ exerciseId: 1 }, { exerciseId: 2, timed: true }])).toBe(true);
+    expect(showsTargets(undefined)).toBe(false);
+  });
+
+  it('reads a loaded routine and its draft the same way, and keeps the targets either way', () => {
+    const routine = { id: 4, name: 'Plain', exercises: [{ id: 1, exerciseId: 1, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }] };
+    const draft = draftFromRoutine(routine);
+    expect(showsTargets(routine.exercises)).toBe(false);
+    expect(showsTargets(draft.rows)).toBe(false);
+    expect(draft.rows[0]).toMatchObject({ targetWeight: 50, targetReps: 8, targetUnit: 'lb' });
+
+    const timed = { ...routine, exercises: [{ ...routine.exercises[0], timed: true }] };
+    expect(showsTargets(draftFromRoutine(timed).rows)).toBe(true);
   });
 });

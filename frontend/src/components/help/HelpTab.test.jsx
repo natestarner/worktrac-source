@@ -205,11 +205,14 @@ describe('HelpTab family routines', () => {
     expect(screen.queryByRole('heading', { name: 'Family routines (early access)' })).not.toBeInTheDocument();
   });
 
-  it('explains Family and Your targets to a household with early access', () => {
+  // Targets show only on timed routines (Nate, Dec 6), which no routine is yet: the handbook
+  // promises nothing about them.
+  it('explains Family to a household with early access, and nothing about targets', () => {
     authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
     renderHelp();
     expect(screen.getByRole('heading', { name: 'Family routines (early access)' })).toBeInTheDocument();
-    expect(screen.getByText(/you get the routine’s reps, never its weights/)).toBeInTheDocument();
+    expect(screen.getByText(/can start it, but not change it/)).toBeInTheDocument();
+    expect(screen.queryByText(/targets/i)).not.toBeInTheDocument();
     authState.value = { client: null };
   });
 });

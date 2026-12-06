@@ -881,7 +881,11 @@ readout there with nothing but the pills to act on.
 - **A run with a set in it ends on Routine complete (phase 1d).** Either "End routine" choice,
   when a step has a set logged (`routine.hadSets`), keeps the sheet open as "{name} complete": the
   run's time, who, "Nth time" and any new records as quiet lines, captured at the tap like the card
-  (records from `workoutHeadline.js#workoutRecords`, the headline's own rule). Its Done closes it:
+  (records from `workoutHeadline.js#workoutRecords`, the headline's own rule: every exercise whose
+  badges show a record in this workout -- top weight and session volume included, and a first
+  workout's later set that beat its first -- never a first-ever set alone. It read only
+  `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and no
+  line at the end). Its Done closes it:
   after "End routine only" with nothing more, after "& workout" as the End's close
   (`handleClosedAfterEnd`). With no set in the routine it closes as before.
 - **With no workout to end, only the routine can end.** No live session (a routine started,

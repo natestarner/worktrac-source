@@ -476,7 +476,9 @@ describe('RoutineBuilder: adding exercises', () => {
 });
 
 // Phase 2a: the Family switch, the locked page for a family routine somebody else manages, and
-// everyone's own targets. All of it only for a household with early access to family routines.
+// everyone's own targets. All of it only for a household with early access to family routines, and
+// the targets only on a timed routine (routineDraft.js#showsTargets): Family Night's first step is
+// marked `timed`, standing in for Phase 3's timed steps.
 describe('RoutineBuilder: family routines', () => {
   const household = [
     { id: 7, name: 'Sam' },
@@ -489,7 +491,7 @@ describe('RoutineBuilder: family routines', () => {
     editable: false,
     managedByName: 'Nate',
     exercises: [
-      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false },
+      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', timed: true, targetWeight: null, targetReps: 10, ownTarget: false },
       { id: 52, exerciseId: 3, exerciseName: 'Dumbbell Curl', targetWeight: 20, targetReps: 12, targetUnit: 'lb', ownTarget: true },
     ],
   };
@@ -547,6 +549,23 @@ describe('RoutineBuilder: family routines', () => {
     expect(screen.queryByRole('button', { name: /Add exercises/ })).not.toBeInTheDocument();
   });
 
+  // Targets are for timed routines (Nate, Dec 6): on a plain one, locked or not, the fields never
+  // show, and a locked one has nothing to save.
+  it('shows no targets on a routine with no timed step, and a locked one offers no Save', () => {
+    withEarlyAccess();
+    const plain = { ...familyNight, exercises: familyNight.exercises.map(({ timed, ...step }) => step) };
+    useRoutines.mockReturnValue({ routines: [push, plain], loading: false, refetch: vi.fn() });
+    const { unmount } = renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+    unmount();
+    __routineStore.reset();
+    renderAt('/app/routines/12/edit');
+    expect(screen.getByText('Nate manages this routine.', { exact: false })).not.toHaveTextContent(/targets/);
+    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
   it('saves only the person own targets, and the creator reps are a hint, never saved', async () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
@@ -584,7 +603,7 @@ describe('RoutineBuilder: family routines', () => {
       people: household,
       membership: { accountRole: 'OWNER', personId: 5 },
     });
-    renderAt('/app/routines/9/edit');
+    renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     expect(screen.getByRole('group', { name: "Sam's targets: Barbell Bench Press (1 of 2)" })).toBeInTheDocument();
   });

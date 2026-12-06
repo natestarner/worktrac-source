@@ -907,7 +907,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
 
   // End the live workout. Idempotent (ending an already-ended/absent session is a no-op server-side).
   client.setMutationDefaults(END_WORKOUT_MUTATION_KEY, durable({
-    mutationFn: (vars) => endWorkout(vars.personId),
+    mutationFn: (vars) => endWorkout(vars.personId, vars.endedAt),
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
       refreshHistory(client, vars.personId);

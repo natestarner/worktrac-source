@@ -39,6 +39,7 @@ import {
   setDraftFamily,
   setDraftName,
   setRowTarget,
+  showsTargets,
   targetsRequest,
 } from './routineDraft';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
@@ -255,13 +256,15 @@ export default function RoutineBuilder() {
     );
   }
 
-  const showTargets = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const familyRoutines = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  // Everyone's own targets, on a timed routine only (routineDraft.js#showsTargets).
+  const showTargets = familyRoutines && showsTargets(draft.rows);
   const activePerson = people?.find((p) => String(p.id) === String(activePersonId));
   const targetsLabel =
     selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
       ? 'Your targets'
       : `${activePerson.name}'s targets`;
-  const canShare = showTargets && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone !== false;
+  const canShare = familyRoutines && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone !== false;
 
   return (
     <BuilderPage

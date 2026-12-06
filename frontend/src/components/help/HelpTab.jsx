@@ -530,15 +530,13 @@ export default function HelpTab() {
               Your household is trying family routines early. With two or more people, a routine has a{' '}
               <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
               <T>Routines</T> tab, in a <strong>Family</strong> group at the top. Whoever made it, the
-              account holder and trusted members change its steps and their order. Everyone else opens it
-              with the steps locked and a line saying who manages it, and taps <T>Set targets</T>.
+              account holder and trusted members change its steps and their order. Everyone else sees who
+              manages it and can start it, but not change it.
             </p>
             <p>
-              <strong>Your targets</strong> are your own weight and reps for each step: open a step to set
-              them. They&rsquo;re yours alone, and the Log screen shows each person their own. Until you
-              set yours you get the routine&rsquo;s reps, never its weights. <T>Copy to&hellip;</T> on a
-              family routine gives you an ordinary routine of your own. Family routines aren&rsquo;t offered
-              where people can&rsquo;t see each other&rsquo;s training. <ChipWait />
+              Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
+              you an ordinary routine of your own to change. Family routines aren&rsquo;t offered where people
+              can&rsquo;t see each other&rsquo;s training. <ChipWait />
             </p>
           </>
         )}

@@ -58,7 +58,7 @@ describe('active-loop writes are durable (queue offline, replay on reconnect)', 
     dispatch(client, EDIT_SET_MUTATION_KEY, { setId: 5, weight: 100, reps: 5, personId: 7, sessionId: 9, exerciseId: 1 });
     dispatch(client, DELETE_SET_MUTATION_KEY, { setId: 6, personId: 7, sessionId: 9, exerciseId: 1 });
     dispatch(client, SAVE_NOTE_MUTATION_KEY, { mode: 'live', personId: 7, sessionId: null, exerciseId: 1, note: 'felt easy' });
-    dispatch(client, END_WORKOUT_MUTATION_KEY, { personId: 7 });
+    dispatch(client, END_WORKOUT_MUTATION_KEY, { personId: 7, endedAt: '2026-10-14T12:00:00.000Z' });
     dispatch(client, FAVORITE_MUTATION_KEY, { personId: 7, exerciseId: 1, favorite: true });
 
     await vi.waitFor(() =>
@@ -73,7 +73,7 @@ describe('active-loop writes are durable (queue offline, replay on reconnect)', 
     expect(editSet).toHaveBeenCalledWith(5, { weight: 100, reps: 5 });
     expect(deleteSet).toHaveBeenCalledWith(6);
     expect(saveLiveExerciseNote).toHaveBeenCalledWith(7, { exerciseId: 1, note: 'felt easy' });
-    expect(endWorkout).toHaveBeenCalledWith(7);
+    expect(endWorkout).toHaveBeenCalledWith(7, '2026-10-14T12:00:00.000Z');
     expect(favoriteExercise).toHaveBeenCalledWith(7, 1);
   });
 
