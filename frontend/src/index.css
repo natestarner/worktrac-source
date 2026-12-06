@@ -1070,6 +1070,83 @@ span.routine-step-grip {
   margin-left: calc(-1 * var(--space-3));
 }
 
+/* A locked step (a family routine somebody else manages) has no grip: the details line up under
+   the name from one column further left (4 + 40 + 4 + 8). */
+.routine-step-row--locked + .routine-step-details {
+  padding-left: calc(44px + var(--space-3));
+}
+
+/* The Family switch: the same shape as the People sheet's Trusted toggle, the word plus what it means. */
+.routine-builder-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.routine-builder-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--color-accent-strong);
+}
+
+.routine-builder-toggle strong {
+  color: var(--color-text);
+}
+
+.routine-builder-managed {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+/* "Family" beside a routine's name on the Routines list and the locked builder. */
+.routine-family-mark {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  vertical-align: middle;
+}
+
+.routine-step-targets {
+  margin: 0 0 var(--space-3);
+}
+
+.routine-step-target-fields {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.routine-step-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.routine-step-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .routine-step-muscles {
   margin: 0 0 var(--space-2);
   color: var(--color-muted);

@@ -11,6 +11,11 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "accounts")
@@ -44,6 +49,12 @@ public class Account {
     // Off by default; the owner turns it on in Settings. Chrome only: nothing on the server reads it.
     @Column(name = "muscle_map_enabled", nullable = false)
     private boolean muscleMapEnabled = false;
+
+    // Early access (V137): the unreleased features switched on for this household alone, as
+    // comma-separated EarlyAccessFeature keys, or null for none. Read through hasEarlyAccess, which
+    // also counts released features; written only by the admin portal (setEarlyAccess).
+    @Column(name = "early_access", length = 200)
+    private String earlyAccess;
 
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -101,5 +112,45 @@ public class Account {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * Whether this household has the feature: released to everyone, or switched on for this household
+     * alone from the admin portal (V137). The one answer the server's gates and AccountDto both read.
+     */
+    public boolean hasEarlyAccess(EarlyAccessFeature feature) {
+        return feature.released() || switchedOn().contains(feature);
+    }
+
+    /** Every feature this household has, released ones included: what the app is told (AccountDto). */
+    public List<EarlyAccessFeature> earlyAccess() {
+        return Arrays.stream(EarlyAccessFeature.values()).filter(this::hasEarlyAccess).toList();
+    }
+
+    /** Only the features switched on for this household (the admin portal shows these). */
+    public Set<EarlyAccessFeature> switchedOn() {
+        Set<EarlyAccessFeature> on = EnumSet.noneOf(EarlyAccessFeature.class);
+        if (earlyAccess == null || earlyAccess.isBlank()) {
+            return on;
+        }
+        // A key this build doesn't know (written by a newer build, or since retired) is skipped, never a
+        // throw: the column is read on every /me.
+        for (String key : earlyAccess.split(",")) {
+            EarlyAccessFeature.fromKey(key).ifPresent(on::add);
+        }
+        return on;
+    }
+
+    /** Switches one feature on or off for this household. Only the admin portal calls this. */
+    public void setEarlyAccess(EarlyAccessFeature feature, boolean on) {
+        Set<EarlyAccessFeature> features = switchedOn();
+        if (on) {
+            features.add(feature);
+        } else {
+            features.remove(feature);
+        }
+        earlyAccess = features.isEmpty()
+                ? null
+                : features.stream().map(EarlyAccessFeature::key).sorted().collect(Collectors.joining(","));
     }
 }

@@ -9,7 +9,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
-import { createRoutine, updateRoutine } from '../../api/routines';
+import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
 
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
@@ -53,7 +53,7 @@ vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
-vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn() }));
+vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn(), saveRoutineTargets: vi.fn() }));
 // The gate itself is useGatedMutation's own test; here a save just runs, and a failure is swallowed
 // the way the real one swallows it (after its toast).
 vi.mock('../../hooks/useGatedMutation', () => ({
@@ -472,5 +472,120 @@ describe('RoutineBuilder: adding exercises', () => {
     useExercises.mockReturnValue({ exercises: [], loading: false, unavailable: true, refetch: vi.fn() });
     renderAt('/app/routines/new/add');
     expect(screen.getByText(/needs a connection the first time/)).toBeInTheDocument();
+  });
+});
+
+// Phase 2a: the Family switch, the locked page for a family routine somebody else manages, and
+// everyone's own targets. All of it only for a household with early access to family routines.
+describe('RoutineBuilder: family routines', () => {
+  const household = [
+    { id: 7, name: 'Sam' },
+    { id: 5, name: 'Nate' },
+  ];
+  const familyNight = {
+    id: 12,
+    name: 'Family Night',
+    family: true,
+    editable: false,
+    managedByName: 'Nate',
+    exercises: [
+      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false },
+      { id: 52, exerciseId: 3, exerciseName: 'Dumbbell Curl', targetWeight: 20, targetReps: 12, targetUnit: 'lb', ownTarget: true },
+    ],
+  };
+
+  function withEarlyAccess(extra = {}) {
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', earlyAccess: ['family_routines'], ...extra },
+      people: household,
+      membership: { accountRole: 'MEMBER', personId: 7 },
+    });
+  }
+
+  beforeEach(() => {
+    saveRoutineTargets.mockResolvedValue([]);
+    useRoutines.mockReturnValue({ routines: [push, familyNight], loading: false, refetch: vi.fn() });
+  });
+
+  it('offers nothing new to a household without early access', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: household });
+    renderAt('/app/routines/9/edit');
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+  });
+
+  it('the Family switch is saved with the routine', async () => {
+    withEarlyAccess();
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Family' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    expect(updateRoutine.mock.calls[0][2].family).toBe(true);
+  });
+
+  it('no Family switch with one person, or where people cannot see each other', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] }, people: [household[0]] });
+    const { unmount } = renderAt('/app/routines/new');
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    unmount();
+    __routineStore.reset();
+    withEarlyAccess({ membersSeeEveryone: false });
+    renderAt('/app/routines/new');
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+  });
+
+  it('opens a family routine somebody else manages locked, saying who manages it', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    expect(within(builder()).getByRole('heading', { name: 'Family Night' })).toBeInTheDocument();
+    expect(screen.getByText(/Nate manages this routine\./)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    expect(stepNames()).toEqual([]);
+    expect(screen.queryByRole('button', { name: /^Remove: / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add exercises/ })).not.toBeInTheDocument();
+  });
+
+  it('saves only the person own targets, and the creator reps are a hint, never saved', async () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    const group = screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (1 of 2)' });
+    expect(within(group).getByText(/the routine’s 10 reps show/)).toBeInTheDocument();
+    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).toHaveAttribute('placeholder', '10');
+    fireEvent.change(within(group).getByLabelText('Target weight: Barbell Bench Press (1 of 2)'), { target: { value: '42.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
+    expect(updateRoutine).not.toHaveBeenCalled();
+    expect(saveRoutineTargets).toHaveBeenCalledWith(7, 12, [
+      { stepId: 51, targetWeight: 42.5, targetReps: null, targetUnit: 'lb' },
+      { stepId: 52, targetWeight: 20, targetReps: 12, targetUnit: 'lb' },
+    ]);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Targets saved'));
+  });
+
+  it('half-typed numbers are never saved', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
+    const reps = screen.getByLabelText('Target reps: Dumbbell Curl (2 of 2)');
+    fireEvent.change(reps, { target: { value: '0' } });
+    expect(reps).toHaveValue('0');
+    expect(__routineStore.draft().rows[1].targetReps).toBe(12);
+    fireEvent.change(reps, { target: { value: '' } });
+    expect(__routineStore.draft().rows[1].targetReps).toBeNull();
+  });
+
+  it('names whose targets they are when logging for somebody else', () => {
+    withEarlyAccess();
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] },
+      people: household,
+      membership: { accountRole: 'OWNER', personId: 5 },
+    });
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.getByRole('group', { name: "Sam's targets: Barbell Bench Press (1 of 2)" })).toBeInTheDocument();
   });
 });

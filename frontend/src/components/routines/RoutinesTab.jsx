@@ -5,6 +5,9 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
+import { useAuth } from '../../context/AuthContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
@@ -21,6 +24,7 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import EmptyState from '../shared/EmptyState';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
+import SectionLabel from '../shared/SectionLabel';
 import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
@@ -66,8 +70,32 @@ export default function RoutinesTab() {
   const { run } = useGatedMutation();
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
 
+  const { account, people } = useAuth();
+  const { selfPersonId } = useAccountAccess();
+  const showTargets = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+
+  // Phase 2a: the household's family routines come first, in a Family group, in the order the
+  // server sends them (the creator's); this person's own follow in their own order. Reordering
+  // arranges only the person's own: a family routine's place isn't theirs to choose
+  // (PUT .../routines/order takes the own list alone).
+  const familyRoutines = routines.filter((r) => r.family === true);
+  const ownRoutines = familyRoutines.length === 0 ? routines : routines.filter((r) => r.family !== true);
+  const activePerson = people?.find((p) => String(p.id) === String(activePersonId));
+  const ownLabel =
+    selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
+      ? 'Your routines'
+      : `${activePerson.name}'s routines`;
+  const listed =
+    familyRoutines.length === 0
+      ? ownRoutines
+      : [
+          { header: 'Family', key: 'group-family' },
+          ...familyRoutines,
+          ...(ownRoutines.length > 0 ? [{ header: ownLabel, key: 'group-own' }, ...ownRoutines] : []),
+        ];
+
   const reordering = draftOrder !== null;
-  const rows = reordering ? draftOrder : routines;
+  const rows = reordering ? draftOrder : ownRoutines;
   const unsaved = isDraftDirty(routineDraft) ? routineDraft : null;
   const unsavedName = unsaved ? draftName(unsaved, routines) : null;
   const unsavedTitle = unsavedName ?? 'New routine';
@@ -152,7 +180,7 @@ export default function RoutinesTab() {
 
   async function handleDone() {
     const unchanged =
-      draftOrder.length === routines.length && draftOrder.every((r, i) => r.id === routines[i].id);
+      draftOrder.length === ownRoutines.length && draftOrder.every((r, i) => r.id === ownRoutines[i].id);
     // Opening the mode and closing it again is not a write. Skipping it also means the gate never
     // refuses a no-op offline, which would read as "reordering is broken".
     if (unchanged) {
@@ -227,7 +255,7 @@ export default function RoutinesTab() {
 
         {/* One routine can't be reordered, so the control only earns its place at two or more. */}
         {!loading &&
-          routines.length > 1 &&
+          ownRoutines.length > 1 &&
           (reordering ? (
             <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
               Done
@@ -240,7 +268,7 @@ export default function RoutinesTab() {
                   the mode is open -- a strict-mode violation, and exactly the mutually-containing
                   labels frontend-core.md warns about. */}
               <ReadOnlyWrap personId={activePersonId}>
-                <Button onClick={() => setDraftOrder(routines)} style={actionButtonStyle}>
+                <Button onClick={() => setDraftOrder(ownRoutines)} style={actionButtonStyle}>
                   <IconArrowUpDown size={16} />
                   Reorder routines
                 </Button>
@@ -350,84 +378,114 @@ export default function RoutinesTab() {
 
       {!loading && !reordering && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          {routines.map((r) => (
-            <Card key={r.id}>
-              <div className="routine-card-head">
-                <div className="routine-card-name">
-                  <div style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</div>
-                  {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
-                      is resolved server-side in one batched lookup; null is legitimate and means a
-                      self-made routine OR an assigner whose login has since been removed, so it
-                      renders as naming nobody rather than printing "null".
-                      Without this a client has a program in their list with no idea who wrote it,
-                      which is the difference between being coached and being handed a checklist. */}
-                  {r.assignedByName && (
-                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-                      From {r.assignedByName}
-                    </div>
-                  )}
-                </div>
-                <div className="routine-card-actions">
-                  {/* Copy reads this person's routine and writes it to whoever is picked in the
-                      modal. The server guards both ends -- source is requireVisiblePerson, every
-                      target is requireWritablePerson -- so a member could legitimately copy a
-                      sibling's routine to THEMSELVES. That is a real use ("give me your program"),
-                      so this stays open, and the target list is what constrains it. */}
-                  {/* Offered with one person too: Copy to... lists you as well, which is how you
-                      make a variation of a routine without rebuilding it. */}
-                  <OfflineDisabledWrap message="Copying a routine needs a connection.">
-                    <button onClick={() => setCopyRoutine(r)} style={editLinkStyle}>
-                      Copy to&hellip;
-                    </button>
-                  </OfflineDisabledWrap>
-                  <OfflineDisabledWrap message="Editing a routine needs a connection.">
-                    <ReadOnlyWrap personId={activePersonId}>
-                      <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
-                        Edit
+          {listed.map((r) =>
+            r.header ? (
+              <SectionLabel key={r.key} className="routines-group-label">
+                {r.header}
+              </SectionLabel>
+            ) : (
+              <Card key={r.id}>
+                <div className="routine-card-head">
+                  <div className="routine-card-name">
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</div>
+                    {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
+                        is resolved server-side in one batched lookup; null is legitimate and means a
+                        self-made routine OR an assigner whose login has since been removed, so it
+                        renders as naming nobody rather than printing "null".
+                        Without this a client has a program in their list with no idea who wrote it,
+                        which is the difference between being coached and being handed a checklist. */}
+                    {r.assignedByName && !r.family && (
+                      <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
+                        From {r.assignedByName}
+                      </div>
+                    )}
+                    {/* A family routine names who manages it (RoutineDto.managedByName; null names nobody). */}
+                    {r.family && r.managedByName && (
+                      <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
+                        Managed by {r.managedByName}
+                      </div>
+                    )}
+                  </div>
+                  <div className="routine-card-actions">
+                    {/* Copy reads this person's routine and writes it to whoever is picked in the
+                        modal. The server guards both ends -- source is requireVisiblePerson, every
+                        target is requireWritablePerson -- so a member could legitimately copy a
+                        sibling's routine to THEMSELVES. That is a real use ("give me your program"),
+                        so this stays open, and the target list is what constrains it. */}
+                    {/* Offered with one person too: Copy to... lists you as well, which is how you
+                        make a variation of a routine without rebuilding it. */}
+                    <OfflineDisabledWrap message="Copying a routine needs a connection.">
+                      <button onClick={() => setCopyRoutine(r)} style={editLinkStyle}>
+                        Copy to&hellip;
                       </button>
-                    </ReadOnlyWrap>
-                  </OfflineDisabledWrap>
-                  <OfflineDisabledWrap message="Deleting a routine needs a connection.">
-                    <ReadOnlyWrap personId={activePersonId}>
-                      <button
-                        onClick={() => openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(r), { title: `Delete "${r.name}"?` })}
-                        style={deleteLinkStyle}
-                      >
-                        Delete
-                      </button>
-                    </ReadOnlyWrap>
-                  </OfflineDisabledWrap>
+                    </OfflineDisabledWrap>
+                    {/* RoutineDto.editable is the server's own answer to "may this login change it" (a
+                        family routine somebody else manages answers no; absent, from an older cache,
+                        reads as yes and the server still refuses). Not editable: the person may still
+                        set their own targets, where targets are shown at all; Delete is never offered. */}
+                    {r.editable !== false ? (
+                      <OfflineDisabledWrap message="Editing a routine needs a connection.">
+                        <ReadOnlyWrap personId={activePersonId}>
+                          <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
+                            Edit
+                          </button>
+                        </ReadOnlyWrap>
+                      </OfflineDisabledWrap>
+                    ) : (
+                      showTargets && (
+                        <OfflineDisabledWrap message="Setting targets needs a connection.">
+                          <ReadOnlyWrap personId={activePersonId}>
+                            <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
+                              Set targets
+                            </button>
+                          </ReadOnlyWrap>
+                        </OfflineDisabledWrap>
+                      )
+                    )}
+                    {r.editable !== false && (
+                      <OfflineDisabledWrap message="Deleting a routine needs a connection.">
+                        <ReadOnlyWrap personId={activePersonId}>
+                          <button
+                            onClick={() => openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(r), { title: `Delete "${r.name}"?` })}
+                            style={deleteLinkStyle}
+                          >
+                            Delete
+                          </button>
+                        </ReadOnlyWrap>
+                      </OfflineDisabledWrap>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
-                {r.exercises.map((e) => e.exerciseName).join(', ')}
-              </div>
-              {/* How often it has been done (phase 1d), and the way into its report. A read, so it
-                  is never gated: offline the report shows what this device last read. */}
-              <div className="routine-row-runs">
-                <span>
-                  {timesDoneLabel(r.timesDone)
-                    ? `${timesDoneLabel(r.timesDone)} · last ${formatDate(r.lastDoneAt)}`
-                    : 'Not done yet'}
-                </span>
-                <button
-                  type="button"
-                  className="pressable"
-                  onClick={() => navigate(routineReportPath(r.id))}
-                  style={editLinkStyle}
-                >
-                  See report
-                </button>
-              </div>
-              {/* Starting a routine puts the app into logging mode for THIS person, so it is the
-                  front door to a write rather than a read. */}
-              <ReadOnlyWrap personId={activePersonId}>
-                <button onClick={() => handleStart(r)} style={startButtonStyle}>
-                  Start routine
-                </button>
-              </ReadOnlyWrap>
-            </Card>
-          ))}
+                <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
+                  {r.exercises.map((e) => e.exerciseName).join(', ')}
+                </div>
+                {/* How often it has been done (phase 1d), and the way into its report. A read, so it
+                    is never gated: offline the report shows what this device last read. */}
+                <div className="routine-row-runs">
+                  <span>
+                    {timesDoneLabel(r.timesDone)
+                      ? `${timesDoneLabel(r.timesDone)} · last ${formatDate(r.lastDoneAt)}`
+                      : 'Not done yet'}
+                  </span>
+                  <button
+                    type="button"
+                    className="pressable"
+                    onClick={() => navigate(routineReportPath(r.id))}
+                    style={editLinkStyle}
+                  >
+                    See report
+                  </button>
+                </div>
+                {/* Starting a routine puts the app into logging mode for THIS person, so it is the
+                    front door to a write rather than a read. */}
+                <ReadOnlyWrap personId={activePersonId}>
+                  <button onClick={() => handleStart(r)} style={startButtonStyle}>
+                    Start routine
+                  </button>
+                </ReadOnlyWrap>
+              </Card>
+            ),
+          )}
         </div>
       )}
 

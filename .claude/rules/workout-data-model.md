@@ -394,9 +394,11 @@ dialog that held the routine, the search and its results in one scrolling panel 
   belongs to clears the draft.
 - **Rows are OCCURRENCES with their own keys**, never exercise ids: a routine may repeat an
   exercise. Keys are never reused, and `nextKey` is persisted with the draft.
-- **Targets ride along unseen.** A routine's `targetWeight` / `targetReps` / `targetUnit` stay on
-  their row and go back on every save; the request is the whole truth about the routine, so
-  dropping them would wipe a trainer's numbers on a rename. There are no target fields on screen yet.
+- **Targets are the active person's OWN, and ride along on every save** (phase 2a,
+  `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
+  save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
+  on a rename. Target fields show on screen ("Your targets" in an opened step) only for a household
+  with early access to family routines -- see "Family routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -458,3 +460,51 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
 - **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
   `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
   covering it.
+
+## Family routines and everyone's own targets (phase 2a, V137-V139)
+
+Full narrative: `docs/architecture/data-model.md`, "Family routines". Plan: the Claude Doc "Huddle:
+timed and cardio steps in routines", Phase 2.
+
+- **`routines.is_family` shares a routine with the household; everything personal stays with its
+  person.** A family routine is on every person's list in the account (family group first,
+  `RoutineRepository#findListedFor`), but only where members see each other
+  (`AccountAccess.membersSeeEveryone`): on a Pro practice with private clients nothing is shared and
+  the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
+  for workout data. The one cross-person read is the routine itself, the same shape as a
+  household's own exercises.
+- **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
+  (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
+  Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
+  member's attempt to change steps, name, Family or delete is a **403**; reading it is fine.
+  `RoutineDto.editable` is the server's own precomputed answer, so the app never offers what it
+  would refuse (`member-access.md`). Pinned by `FamilyRoutineTest` (verified red without the check).
+- **`created_by_user_id` is NO ACTION, cleared before a login is deleted** (`AccountDeletionService`,
+  `TestDataCleanupService`: `clearCreatorForUsers`), because `assigned_by_user_id` already cascades
+  to `users` and SQL Server refuses a second cascade path. A null creator names nobody and is
+  changeable by the owner and the routine's own person.
+- **`RoutineRequest.family` is a `Boolean`: null means "leave it as it is"**, which is what every
+  build before 2a sends. Turning it ON needs early access (`EarlyAccessFeature.FAMILY_ROUTINES`)
+  and shared visibility (409 otherwise); turning it off never does. A copy is never Family.
+- **`routine_step_targets` is the ONE home for targets, on every routine** (creator's, trainer
+  programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
+  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
+  (no FK: the step cascades, and `people` already reaches routines another way), so
+  `PersonService.remove` deletes a removed person's targets itself.
+- **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
+  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
+  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
+  person their own.
+- **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
+  own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
+  not change the routine. Neither ever touches another person's row. A step id that isn't the
+  routine's is skipped, not refused (a stale page).
+- **Reorder covers the person's own routines only.** A family routine's place is its creator's
+  order; ids of family routines sent by an older build are set aside, not refused.
+- **Copy names "(copy)" when the target's list already shows the source** (their own routine, or a
+  family routine they can see), and carries the target person's own targets where they had set
+  some, else the source person's view of them.
+- **The app offers Family and Your targets only with early access** (`utils/earlyAccess.js`), so
+  every other household sees exactly the builder it had. That is also where the plan's "Routines
+  that aren't timed keep targets hidden until that feature returns" stands: decide at release
+  whether target fields stay on routines that aren't timed.

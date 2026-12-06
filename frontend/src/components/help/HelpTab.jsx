@@ -10,6 +10,7 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 
 // The end-user handbook. Invariants + what invalidates them: `.claude/rules/user-facing-help.md`.
 //
@@ -58,7 +59,12 @@ export default function HelpTab() {
   const goBack = useGoBack();
   const { hash } = useLocation();
   const { startTour } = useUI();
-  const appStoreUrl = useAuth().client?.appStoreUrl || null;
+  const auth = useAuth();
+  const appStoreUrl = auth.client?.appStoreUrl || null;
+  // Family routines are described only to a household with early access to them (phase 2a): until
+  // they are released, everyone else's handbook -- and the export the AI connector serves
+  // (helpExport.test.jsx renders with no account) -- says exactly what it always did.
+  const familyRoutines = hasEarlyAccess(auth.account, EARLY_ACCESS.FAMILY_ROUTINES);
   // Sign in with Apple / Google is described only where it is actually offered: this environment's
   // config.json names the providers (lib/native/socialSignIn.js). Production carries none until
   // launch, so its handbook says exactly what it always did. Words branching on configuration, not
@@ -516,6 +522,26 @@ export default function HelpTab() {
           <T>Start a routine</T> shortcut only shows the first four, so the ones you put at the top
           are the ones waiting for you when you walk in.
         </p>
+
+        {familyRoutines && (
+          <>
+            <h3 className="help-h3">Family routines (early access)</h3>
+            <p>
+              Your household is trying family routines early. With two or more people, a routine has a{' '}
+              <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
+              <T>Routines</T> tab, in a <strong>Family</strong> group at the top. Whoever made it, the
+              account holder and trusted members change its steps and their order. Everyone else opens it
+              with the steps locked and a line saying who manages it, and taps <T>Set targets</T>.
+            </p>
+            <p>
+              <strong>Your targets</strong> are your own weight and reps for each step: open a step to set
+              them. They&rsquo;re yours alone, and the Log screen shows each person their own. Until you
+              set yours you get the routine&rsquo;s reps, never its weights. <T>Copy to&hellip;</T> on a
+              family routine gives you an ordinary routine of your own. Family routines aren&rsquo;t offered
+              where people can&rsquo;t see each other&rsquo;s training. <ChipWait />
+            </p>
+          </>
+        )}
 
         <h3 className="help-h3">Running one</h3>
         <p>

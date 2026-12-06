@@ -472,3 +472,42 @@ it), and it survives the routine being renamed or deleted, which is what History
 
 **Not carried by CSV export/import yet.** The round trip stays byte-identical because no column
 was added; a "Routine" column is a follow-up.
+
+## Family routines and everyone's own targets (phase 2a, V137-V139)
+
+Phase 2a of the timed and family routines plan: a **Family** switch shares a routine with the
+household, and every person keeps their own weight and reps for each step ("Your targets"). Rules:
+`.claude/rules/workout-data-model.md`, "Family routines".
+
+**Shared like a household's own exercises.** A family routine is one row, stamped with who made it
+(`routines.created_by_user_id`), and changed under the custom-exercise rule: its creator, the owner
+and Trusted logins, plus anyone who may write the routine's own person. Everyone else sees it on
+their list, in a Family group at the top, and opens it locked. What is personal — runs, sets,
+targets — stays with its person, so nothing new is exempt from the person rule. Where members can't
+see each other (a Pro practice on Private), nothing is shared: a family routine is not on a
+client's list and the switch is refused.
+
+**One home for targets.** `routine_step_targets` (step, person, weight, reps, unit) holds every
+person's targets on every routine, the creator's and trainer programs' included. V139 copied the
+old per-step targets in as the routine's own person's and nothing reads those columns any more, so
+assigning a program, the builder and the Log screen's Target line all read one place. The DTO sends
+each person their own target; on a family routine somebody hasn't set targets on, it sends the
+creator's reps and never the creator's weight, because a parent's weight is the wrong number for a
+child. An older build reads the same three fields it always did, so it already shows each person
+their own.
+
+**Two writers.** Saving the routine writes the saver's own targets (by position); someone who may
+not change the routine saves theirs through `PUT /routines/{id}/targets`. Neither touches anybody
+else's row. Removing a person deletes their targets (the column is a soft reference: the step
+already cascades, and a second cascade path from `people` is one SQL Server refuses).
+
+**Early access.** Family routines ship switched off. `accounts.early_access` (V137) holds the
+unreleased features switched on for one household from the admin portal (production included);
+`/me` tells the app, and the server refuses Family for a household without it. Releasing the
+feature is flipping `EarlyAccessFeature.FAMILY_ROUTINES`'s `released` flag. The builder's target
+fields are behind the same switch, because the plan keeps targets hidden on routines that aren't
+timed until Phase 3; whether they stay visible on those at release is Nate's call.
+
+**What 2a does not do.** "Who's doing this?" and one run for everyone (2b), timed routines (Phase 3)
+and any AI connector change. The connector already lists family routines, read-only, because it
+reads the same routine list (accepted in the plan).

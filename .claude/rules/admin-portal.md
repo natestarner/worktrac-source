@@ -25,7 +25,7 @@ Reconciled in exactly two places: `AuthService.login` (promotes **and** demotes,
 `AdminBootstrap` (an `ApplicationRunner` — promotes only, at startup).
 `RegistrationService.confirmEmail`'s auto-login deliberately does **not** reconcile.
 
-## Read-only, with exactly three sanctioned exceptions
+## Read-only, with exactly four sanctioned exceptions
 
 `/api/admin/**` is gated at the route level (`SecurityConfig` → `hasRole("ADMIN")`), not
 per-method. `AdminController`/`AdminService` are the one place in the app that deliberately reads
@@ -34,11 +34,13 @@ across every account instead of scoping to `CurrentUser.accountId()`.
 Admin DTOs must **never** include `password_hash`, `pending_registrations.code_hash`, or any
 hashed value — curate every field added to them.
 
-The three exceptions (any new admin action touching app data needs the same explicit sign-off):
+The four exceptions (any new admin action touching app data needs the same explicit sign-off):
 
 1. `PUT /api/admin/registration-alert-settings` — alerting *configuration*, not app data.
 2. `DELETE /api/admin/test-data` — see below.
 3. `POST` / `DELETE /api/admin/accounts/{id}/comp` — granting a household a paid plan. See below.
+4. `PUT /api/admin/accounts/{id}/early-access/{feature}` — switching an unreleased feature on for
+   one household (V137). Signed off in the timed and family routines plan ("Early access"). See below.
 
 **Keep a new admin route on `AdminController`.** Both admin controllers are on
 `HandlerPermissionCoverageTest`'s exempt list by class name, so a route on a *new* class fails the
@@ -129,6 +131,29 @@ Reasoning and the reversal it represents: `docs/architecture/billing.md`. Invari
   (per-household `invalidateAccount`), and both directions are asserted.
 - `COMPED_EMAILS` and `CompBootstrap` are **retired**. `CompGrantService` is the only production
   writer of `comped` / `comped_plan`.
+
+## Early access (`EarlyAccessService`) — exception #4
+
+A switch per household that turns an unreleased feature on for that household alone, production
+included, so a phase can be tried on one household before anyone else sees it. Releasing a feature
+turns it on for everyone.
+
+- **The keys are `EarlyAccessFeature`, stored comma-separated in `accounts.early_access`** (V137).
+  Releasing one is flipping its `released` flag in the enum, not a migration; a key the build does
+  not know (a newer build wrote it, or it was retired) is skipped on read, never a throw, because
+  the column is read on every `/me`.
+- **`EarlyAccessService.set` is the ONE writer**, and the profile-gated e2e route
+  (`POST /api/auth/test/early-access`) goes through it too, so a spec exercises exactly the
+  portal's write. The actor is `CurrentUser`'s email (logged), never the request body.
+- **`AdminAccountDto.earlyAccess` lists only UNRELEASED features**; `AccountDto.earlyAccess` (the
+  app's, on `/me`) lists every feature the household has, released ones included, so the app's
+  answer rides in the auth snapshot and holds offline (`frontend/src/utils/earlyAccess.js`).
+- **The app only hides; the server refuses.** Every feature behind a switch is refused server-side
+  for a household without it (family routines: a 409 in `RoutineService#requireFamilyAllowed`).
+  A stale snapshot can at worst offer a control whose save says why it was refused.
+- An unknown feature or household is a 404, like every other admin lookup.
+  `AdminAuthorizationTest#earlyAccessIsSwitchedPerHouseholdByAnAdminOnly` pins the gate (an
+  owner cannot switch their own household), the 404s and the round trip to `/me`.
 
 ## Test-data cleanup (`TestDataCleanupService`)
 

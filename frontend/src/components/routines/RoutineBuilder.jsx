@@ -11,7 +11,10 @@ import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
-import { createRoutine, updateRoutine } from '../../api/routines';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import BackLink from '../shared/BackLink';
@@ -33,7 +36,10 @@ import {
   moveRow,
   removeRow,
   routineRequest,
+  setDraftFamily,
   setDraftName,
+  setRowTarget,
+  targetsRequest,
 } from './routineDraft';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
 
@@ -56,7 +62,18 @@ import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } fr
 //
 // ⚠️ "One builder" (the plan): later phases add to this page, they don't rebuild it. The settings
 // card at the top is where a routine's own switches go (Family, Timed), and a step row expands for
-// that step's settings. Today the card holds the name and the expanded row the exercise's muscles.
+// that step's settings. The card holds the name and (phase 2a) the Family switch; an expanded row
+// holds the exercise's muscles and (2a) the person's own targets for that step.
+//
+// Phase 2a, family routines. A routine this login may not change (RoutineDto.editable false: a
+// family routine somebody else manages) opens LOCKED: its steps are shown without grips, Remove or
+// Add exercises, a line says who manages it, and only the person's own targets can be changed,
+// saved through their own endpoint. The Family switch and the target fields are offered only to a
+// household with early access to family routines (utils/earlyAccess.js), so everyone else sees
+// exactly today's builder; the plan keeps targets hidden on routines that aren't timed until that
+// feature returns, so showing them is part of what early access tries out. The switch is offered
+// only where the household can share at all: two or more people, and members who see each other
+// (never on a Pro practice with private clients, where the server refuses it).
 //
 // Saving is Tier-3 (createRoutine/updateRoutine are not idempotent, so never queued), through
 // useGatedMutation. A refused or failed save keeps the page and the draft exactly as they were.
@@ -66,7 +83,8 @@ export default function RoutineBuilder() {
   const goBack = useGoBack(ROUTINES_PATH);
   const route = builderRouteFromPath(location.pathname);
   const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft } = useAppState();
-  const { account } = useAuth();
+  const { account, people } = useAuth();
+  const { selfPersonId } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
   const { routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
@@ -116,6 +134,7 @@ export default function RoutineBuilder() {
   // Checked BEFORE the gated save, so a missing name or exercise shows its message without the
   // button flashing its saving state first (lower test pass, Dec 4).
   function handleSave() {
+    if (!draft.editable) return saveTargets(targetsRequest(draft, account?.defaultUnit));
     const request = routineRequest(draft, account?.defaultUnit);
     if (!request.name || request.exercises.length === 0) {
       setNameError(!request.name);
@@ -139,6 +158,27 @@ export default function RoutineBuilder() {
     {
       offlineMessage: 'Saving a routine needs a connection.',
       errorMessage: "Couldn't save that routine.",
+      // Phase 2a's refusals are written for people (Family not available here, or the routine is
+      // now somebody else's to change); the client hides both cases, so these reach only a stale page.
+      showServerMessage: true,
+    },
+  );
+
+  // A family routine somebody else manages: only this person's own targets are saved.
+  const saveTargets = run(
+    async (targets) => {
+      await saveRoutineTargets(activePersonId, draft.routineId, targets);
+      leavingRef.current = true;
+      clearRoutineDraft();
+      refetchRoutines();
+      showToast('Targets saved');
+      if (onScreenRef.current) navigate(ROUTINES_PATH, { replace: true });
+    },
+    {
+      offlineMessage: 'Saving targets needs a connection.',
+      errorMessage: "Couldn't save those targets.",
+      // A 403/409 here says why (the routine changed hands, or stopped being shared).
+      showServerMessage: true,
     },
   );
 
@@ -215,9 +255,25 @@ export default function RoutineBuilder() {
     );
   }
 
+  const showTargets = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const activePerson = people?.find((p) => String(p.id) === String(activePersonId));
+  const targetsLabel =
+    selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
+      ? 'Your targets'
+      : `${activePerson.name}'s targets`;
+  const canShare = showTargets && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone !== false;
+
   return (
     <BuilderPage
       draft={draft}
+      showTargets={showTargets}
+      targetsLabel={targetsLabel}
+      // Already Family stays switchable off, wherever the household now stands.
+      showFamilySwitch={draft.editable !== false && (canShare || !!draft.family)}
+      vocab={accountVocab(account?.vocab)}
+      defaultUnit={account?.defaultUnit ?? 'lb'}
+      onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
+      onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       exerciseById={exerciseById}
       nameInputRef={nameInputRef}
       nameError={nameError}
@@ -235,8 +291,28 @@ export default function RoutineBuilder() {
   );
 }
 
-function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesError, onName, onMove, onRemove, onAddExercises, onBack, onSave }) {
+function BuilderPage({
+  draft,
+  showTargets,
+  targetsLabel,
+  showFamilySwitch,
+  vocab,
+  defaultUnit,
+  onFamily,
+  onTarget,
+  exerciseById,
+  nameInputRef,
+  nameError,
+  exercisesError,
+  onName,
+  onMove,
+  onRemove,
+  onAddExercises,
+  onBack,
+  onSave,
+}) {
   const isEditing = draft.routineId != null;
+  const locked = draft.editable === false;
   const rows = draft.rows;
   // Which rows are open. Local: a reload closing them loses nothing.
   const [expanded, setExpanded] = useState(() => new Set());
@@ -318,25 +394,55 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
   return (
     <section aria-label="Routine builder" className="routine-builder">
       <BackLink onClick={onBack}>&larr; Routines</BackLink>
-      <h2 className="routine-builder-title">{isEditing ? 'Edit routine' : 'New routine'}</h2>
+      <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
 
-      {/* The routine's own settings. Phase 2 adds the Family switch and Your targets here, Phase 3
-          the Timed switch: one card, so the page never gets rebuilt. */}
-      <Card className="routine-builder-settings">
-        <label htmlFor="routine-name" className="routine-builder-label">
-          Name
-        </label>
-        <Input
-          id="routine-name"
-          ref={nameInputRef}
-          value={draft.name}
-          onChange={(e) => onName(e.target.value)}
-          placeholder="Routine name (e.g. Push Day)"
-          maxLength={FIELD_LIMITS.routineName}
-          error={nameError ? 'Give this routine a name.' : undefined}
-          autoComplete="off"
-        />
-      </Card>
+      {/* The routine's own settings: the name and (phase 2a) the Family switch, and Phase 3's Timed
+          switch beside it -- one card, so the page never gets rebuilt. Locked, the card says who
+          manages the routine instead. */}
+      {locked ? (
+        <Card className="routine-builder-settings">
+          <p className="routine-builder-managed">
+            <span className="routine-family-mark">Family</span>{' '}
+            {draft.managedByName ? `${draft.managedByName} manages this routine.` : 'Someone else manages this routine.'}
+            {showTargets ? ` Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets.` : ''}
+          </p>
+        </Card>
+      ) : (
+        <Card className="routine-builder-settings">
+          <label htmlFor="routine-name" className="routine-builder-label">
+            Name
+          </label>
+          <Input
+            id="routine-name"
+            ref={nameInputRef}
+            value={draft.name}
+            onChange={(e) => onName(e.target.value)}
+            placeholder="Routine name (e.g. Push Day)"
+            maxLength={FIELD_LIMITS.routineName}
+            error={nameError ? 'Give this routine a name.' : undefined}
+            autoComplete="off"
+          />
+          {showFamilySwitch && (
+            <label className="routine-builder-toggle">
+              <input
+                type="checkbox"
+                checked={!!draft.family}
+                onChange={(e) => onFamily(e.target.checked)}
+                aria-label="Family"
+                aria-describedby="routine-family-help"
+              />
+              <span>
+                <strong>Family</strong>
+                <br />
+                <span id="routine-family-help">
+                  Everyone in the {vocab.account} sees this routine and sets their own targets. Only you, the {vocab.owner}{' '}
+                  and {vocab.manager}s change its steps.
+                </span>
+              </span>
+            </label>
+          )}
+        </Card>
+      )}
 
       <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
 
@@ -370,6 +476,11 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
                   exercise={exerciseById.get(row.exerciseId)}
                   name={nameOf(row)}
                   open={expanded.has(row.key)}
+                  locked={locked}
+                  showTargets={showTargets}
+                  targetsLabel={targetsLabel}
+                  defaultUnit={defaultUnit}
+                  onTarget={onTarget}
                   onToggle={toggle}
                   onRemove={remove}
                   onMoveByKey={moveByKey}
@@ -393,14 +504,19 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
         </DndContext>
       )}
 
-      <Button ref={addButtonRef} variant="secondary" fullWidth onClick={onAddExercises} className="routine-builder-add">
-        <IconPlus size={16} />
-        Add exercises
-      </Button>
+      {!locked && (
+        <Button ref={addButtonRef} variant="secondary" fullWidth onClick={onAddExercises} className="routine-builder-add">
+          <IconPlus size={16} />
+          Add exercises
+        </Button>
+      )}
 
-      <Button variant="primary" fullWidth onClick={onSave} className="routine-builder-save">
-        {isEditing ? 'Save' : 'Save routine'}
-      </Button>
+      {/* Locked with no targets to set, there is nothing to save. */}
+      {(!locked || showTargets) && (
+        <Button variant="primary" fullWidth onClick={onSave} className="routine-builder-save">
+          {isEditing ? 'Save' : 'Save routine'}
+        </Button>
+      )}
 
       {preview && <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />}
     </section>
@@ -410,8 +526,27 @@ function BuilderPage({ draft, exerciseById, nameInputRef, nameError, exercisesEr
 // One step. The grip carries the drag (setActivatorNodeRef, never the row: this is a scrolling
 // page, and a row-wide activator would fight every scroll) and the arrow keys. The chevron opens the
 // step's details, where Phase 3's step settings will go.
-function StepRow({ row, index, total, exercise, name, open, onToggle, onRemove, onMoveByKey, onPreview }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key });
+function StepRow({
+  row,
+  index,
+  total,
+  exercise,
+  name,
+  open,
+  locked,
+  showTargets,
+  targetsLabel,
+  defaultUnit,
+  onTarget,
+  onToggle,
+  onRemove,
+  onMoveByKey,
+  onPreview,
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: row.key,
+    disabled: locked,
+  });
   const style = {
     transform: CSS.Transform.toString(transform ? { ...transform, x: 0 } : transform),
     transition,
@@ -435,16 +570,18 @@ function StepRow({ row, index, total, exercise, name, open, onToggle, onRemove, 
 
   return (
     <li ref={setNodeRef} style={style} className="routine-step">
-      <div className="routine-step-row">
-        <IconButton
-          {...attributes}
-          {...listeners}
-          ref={setActivatorNodeRef}
-          onKeyDown={handleKeyDown}
-          icon={IconGripVertical}
-          label={`Reorder: ${position}`}
-          style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
-        />
+      <div className={locked ? 'routine-step-row routine-step-row--locked' : 'routine-step-row'}>
+        {!locked && (
+          <IconButton
+            {...attributes}
+            {...listeners}
+            ref={setActivatorNodeRef}
+            onKeyDown={handleKeyDown}
+            icon={IconGripVertical}
+            label={`Reorder: ${position}`}
+            style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+          />
+        )}
         <ExerciseThumb exercise={exercise} />
         <span className="routine-step-name">{name}</span>
         <IconButton
@@ -455,10 +592,15 @@ function StepRow({ row, index, total, exercise, name, open, onToggle, onRemove, 
           onClick={() => onToggle(row.key)}
           className={open ? 'routine-step-chevron routine-step-chevron--open' : 'routine-step-chevron'}
         />
-        <IconButton icon={IconClose} label={`Remove: ${position}`} tone="danger" onClick={() => onRemove(row.key)} data-row-remove="" />
+        {!locked && (
+          <IconButton icon={IconClose} label={`Remove: ${position}`} tone="danger" onClick={() => onRemove(row.key)} data-row-remove="" />
+        )}
       </div>
       {open && (
         <div id={detailsId} className="routine-step-details">
+          {showTargets && (
+            <StepTargets row={row} position={position} label={targetsLabel} defaultUnit={defaultUnit} onTarget={onTarget} />
+          )}
           <p className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</p>
           {exercise && (
             <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
@@ -468,6 +610,74 @@ function StepRow({ row, index, total, exercise, name, open, onToggle, onRemove, 
         </div>
       )}
     </li>
+  );
+}
+
+// One person's own targets for one step ("Your targets", phase 2a). The draft holds numbers; each
+// field keeps its own text so "12." can be typed on the way to "12.5". Nothing half-typed is ever
+// saved: a value that isn't a number yet leaves the draft as it was.
+function StepTargets({ row, position, label, defaultUnit, onTarget }) {
+  const unit = row.targetUnit ?? defaultUnit;
+  const inherited = row.targetReps == null && row.inheritedReps != null;
+  return (
+    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
+      <span className="routine-builder-label">{label}</span>
+      <div className="routine-step-target-fields">
+        <TargetField
+          label={`Weight (${unit})`}
+          ariaLabel={`Target weight: ${position}`}
+          value={row.targetWeight}
+          decimal
+          onCommit={(targetWeight) => onTarget(row.key, { targetWeight })}
+        />
+        <TargetField
+          label="Reps"
+          ariaLabel={`Target reps: ${position}`}
+          value={row.targetReps}
+          placeholder={inherited ? String(row.inheritedReps) : undefined}
+          onCommit={(targetReps) => onTarget(row.key, { targetReps })}
+        />
+      </div>
+      {inherited && <p className="routine-step-hint">Until you set your own, the routine&rsquo;s {row.inheritedReps} reps show.</p>}
+    </div>
+  );
+}
+
+function parseTarget(text, decimal) {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  if (decimal ? !/^\d+(\.\d*)?$/.test(trimmed) : !/^\d+$/.test(trimmed)) return undefined;
+  const value = Number(trimmed);
+  if (!decimal && value < 1) return undefined;
+  return value;
+}
+
+function TargetField({ label, ariaLabel, value, decimal = false, placeholder, onCommit }) {
+  const [text, setText] = useState(value == null ? '' : String(value));
+  // Follow the draft when it changes from elsewhere (a discard, a reload of the routine), adjusted
+  // during render rather than in an effect (React's "storing information from previous renders").
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    if (parseTarget(text, decimal) !== (value ?? null)) setText(value == null ? '' : String(value));
+  }
+  return (
+    <label className="routine-step-target">
+      <span>{label}</span>
+      <Input
+        value={text}
+        inputMode={decimal ? 'decimal' : 'numeric'}
+        aria-label={ariaLabel}
+        placeholder={placeholder}
+        maxLength={decimal ? 7 : 3}
+        autoComplete="off"
+        onChange={(e) => {
+          setText(e.target.value);
+          const parsed = parseTarget(e.target.value, decimal);
+          if (parsed !== undefined && parsed !== (value ?? null)) onCommit(parsed);
+        }}
+      />
+    </label>
   );
 }
 

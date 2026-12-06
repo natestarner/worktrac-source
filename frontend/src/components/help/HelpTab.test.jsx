@@ -13,7 +13,8 @@ import { useUI } from '../../context/UIContext';
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The install section reads the App Store listing from /me's client config (HelpTab.native.test.jsx
 // covers both answers); nothing else on the page reaches into AuthContext.
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ client: null }) }));
+const authState = vi.hoisted(() => ({ value: { client: null } }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => authState.value }));
 
 function renderHelp() {
   return render(
@@ -190,5 +191,25 @@ describe('HelpTab', () => {
     const link = screen.getByRole('link', { name: 'Exercise data by RepDB (repdb.co)' });
     expect(link.getAttribute('href')).toBe('https://repdb.co');
     expect(link.closest('details')).toBeNull();
+  });
+});
+
+// Phase 2a: family routines are described only to a household with early access to them, so
+// everyone else's handbook (and the export the AI connector serves) is unchanged until release.
+describe('HelpTab family routines', () => {
+  beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
+
+  it('says nothing about family routines without early access', () => {
+    authState.value = { client: null, account: {} };
+    renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Family routines (early access)' })).not.toBeInTheDocument();
+  });
+
+  it('explains Family and Your targets to a household with early access', () => {
+    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Family routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByText(/you get the routine’s reps, never its weights/)).toBeInTheDocument();
+    authState.value = { client: null };
   });
 });

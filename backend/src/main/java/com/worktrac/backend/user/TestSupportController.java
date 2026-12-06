@@ -1,5 +1,7 @@
 package com.worktrac.backend.user;
 
+import com.worktrac.backend.account.EarlyAccessFeature;
+import com.worktrac.backend.account.EarlyAccessService;
 import com.worktrac.backend.identity.TestIdentityTokens;
 import java.time.Clock;
 import java.time.Instant;
@@ -70,6 +72,7 @@ public class TestSupportController {
     private final JdbcTemplate jdbcTemplate;
     private final TestIdentityTokens testIdentityTokens;
     private final Clock clock;
+    private final EarlyAccessService earlyAccessService;
 
     public TestSupportController(TestCodeCache testCodeCache, EmailProperties emailProperties,
                                   AccountMembershipRepository membershipRepository,
@@ -83,7 +86,9 @@ public class TestSupportController {
                                   SubscriptionRepository subscriptionRepository,
                                   SubscriptionService subscriptionService,
                                   TestIdentityTokens testIdentityTokens,
-                                  Clock clock) {
+                                  Clock clock,
+                                  EarlyAccessService earlyAccessService) {
+        this.earlyAccessService = earlyAccessService;
         this.testCodeCache = testCodeCache;
         this.emailProperties = emailProperties;
         this.registrationEventRepository = registrationEventRepository;
@@ -158,6 +163,34 @@ public class TestSupportController {
     // It writes `comped` rather than a fake ACTIVE subscription: a comped household is Plus through
     // the same single derivation as a paying one (SubscriptionService.isPlus), so a test that passes
     // here is exercising the real entitlement path, not a special case built for tests.
+    // Switches an early-access feature (V137) on or off for the household this login OWNS, through
+    // the same EarlyAccessService the admin portal's switch uses, so a spec sees exactly what a
+    // household Nate switched on sees. Same key and 404s as billing-plan; an unknown feature is a 404
+    // too. Not a bypass of anything: on lower and production the admin portal does the same write.
+    @PostMapping("/api/auth/test/early-access")
+    public ResponseEntity<Void> setEarlyAccess(
+            @RequestParam String email,
+            @RequestParam String feature,
+            @RequestParam boolean enabled,
+            @RequestHeader(value = "X-E2E-Test-Key", required = false) String testKey) {
+        if (!keyMatches(testKey) || EarlyAccessFeature.fromKey(feature).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Optional<User> user = userRepository.findByEmail(email.trim().toLowerCase());
+        if (user.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        List<AccountMembership> owned = membershipRepository.findByUser_IdOrderByCreatedAtAscIdAsc(user.get().getId())
+                .stream()
+                .filter(m -> m.getAccountRole() == AccountRole.OWNER)
+                .toList();
+        if (owned.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        earlyAccessService.set(owned.get(0).getAccount().getId(), feature, enabled, "e2e test support");
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/api/auth/test/billing-plan")
     public ResponseEntity<Void> setBillingPlan(
             @RequestParam String email,

@@ -422,3 +422,72 @@ describe('RoutinesTab and the routine builder', () => {
     expect(screen.getAllByRole('button', { name: 'Copy to…' })).toHaveLength(2);
   });
 });
+
+// Phase 2a: family routines sit in a Family group at the top; a routine somebody else manages
+// offers no Edit or Delete, and Set targets only where targets are shown (early access).
+describe('RoutinesTab family routines', () => {
+  const familyNight = {
+    id: 12,
+    name: 'Family Night',
+    family: true,
+    editable: false,
+    managedByName: 'Nate',
+    exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }],
+  };
+  const legs = { id: 2, name: 'Legs', exercises: [{ exerciseId: 2, exerciseName: 'Squat' }] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAuth.mockReturnValue({
+      account: { earlyAccess: ['family_routines'] },
+      people: [{ id: 7, name: 'Sam' }, { id: 5, name: 'Nate' }],
+      membership: { accountRole: 'MEMBER', personId: 7 },
+    });
+    useUI.mockReturnValue({ openConfirm: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    useRoutines.mockReturnValue({
+      routines: [familyNight, routine, legs],
+      loading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      updatedAt: 1,
+    });
+  });
+
+  it('lists the Family group first, then the person own routines', () => {
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    const text = document.body.textContent;
+    expect(text.indexOf('Family')).toBeLessThan(text.indexOf('Family Night'));
+    expect(text.indexOf('Family Night')).toBeLessThan(text.indexOf('Your routines'));
+    expect(text.indexOf('Your routines')).toBeLessThan(text.indexOf('Push day'));
+    expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
+  });
+
+  it('a routine somebody else manages offers Set targets, never Edit or Delete', () => {
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Set targets' })).toHaveLength(1);
+  });
+
+  it('without early access a locked routine offers nothing to change', () => {
+    useAuth.mockReturnValue({ account: {}, people: [{ id: 7, name: 'Sam' }], membership: { personId: 7 } });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+  });
+
+  it('reordering arranges only the person own routines', async () => {
+    reorderRoutines.mockResolvedValue([]);
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder routines' }));
+    const grips = screen.getAllByRole('button', { name: /^Reorder: / });
+    expect(grips.map((g) => g.getAttribute('aria-label'))).toEqual(['Reorder: Push day (1 of 2)', 'Reorder: Legs (2 of 2)']);
+    fireEvent.keyDown(grips[0], { key: 'ArrowDown' });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Done' })));
+    expect(reorderRoutines).toHaveBeenCalledWith(7, [2, 1]);
+  });
+});
