@@ -20,7 +20,7 @@ import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { editSession } from '../../api/sessions';
 import { localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
-import { routineProgress } from '../../utils/routineProgress';
+import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
@@ -266,14 +266,7 @@ export default function LogTab() {
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
   // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine
-    ? routineProgress(
-        activeRoutine.exercises,
-        routineIndex,
-        routineLoggedSteps,
-        new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
-      )
-    : null;
+  const progress = activeRoutine ? progressOfRun(activeRoutine, routineIndex, routineLoggedSteps, sessionEntries) : null;
 
   // Record marks for the workout in progress, from the SAME fold History uses -- so an exercise
   // row in "Session exercises" and the same row on History cannot disagree about which records
@@ -427,7 +420,7 @@ export default function LogTab() {
   }
 
   function handleStartRoutine(routine) {
-    startRoutine(routine.id, { routineName: routine.name });
+    startRoutine(routine.id, { routineName: routine.name, freshWorkout: !liveSession });
     const first = routine.exercises[0]?.exerciseId;
     if (first != null) openExercise(first);
   }
@@ -455,22 +448,10 @@ export default function LogTab() {
   // the end-workout sheet in its routine form, rendered by SessionBar (EndWorkoutSheet's
   // RoutineActions). Both used to end the routine on the spot with a toast, which said nothing
   // about the workout carrying on: people finished a routine and left the session open for hours.
-  // "3 of 5 done" counts the steps with a set logged; "skipped" the ones passed over, the pills'
-  // own meaning (utils/routineProgress.js). With nothing left ahead (Finish), the step on screen is
-  // passed over too, so every step not done counts -- what the old finish toast said.
+  // "3 of 5 done · 1 skipped" is utils/routineProgress.js#routineQuestion, which the session bar's
+  // End workout during a routine asks through too (useRoutineQuestion).
   function askToEndRoutine() {
-    const total = activeRoutine.exercises.length;
-    const doneCount = progress.done.filter(Boolean).length;
-    const skippedCount =
-      progress.nextIndex == null ? total - doneCount : progress.skipped.filter(Boolean).length;
-    const status = `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`;
-    // hadSets: a step has a set logged in it, so the run is one the server counts and Routine
-    // complete has something to report (phase 1d).
-    setEndSheet({
-      personId: activePersonId,
-      ended: false,
-      routine: { name: activeRoutine.name, status, hadSets: doneCount > 0 },
-    });
+    setEndSheet({ personId: activePersonId, ended: false, routine: routineQuestion(activeRoutine, progress) });
   }
 
   function handleNextExercise() {

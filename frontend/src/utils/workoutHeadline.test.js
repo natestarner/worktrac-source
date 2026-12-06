@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { historyDigests } from './statsFromHistory';
-import { workoutHeadline } from './workoutHeadline';
+import { workoutHeadline, workoutRecords } from './workoutHeadline';
 
 // Every case builds a History, folds it with the SAME historyDigests the PRs board and Trends use,
 // and asks for the headline of its newest workout (id 99, "today", Wednesday 14 Oct 2026). The
@@ -134,5 +134,84 @@ describe('workoutHeadline', () => {
       expect(result.emphasis).toBe(emphasis);
       if (emphasis) expect(result.text).toContain(emphasis);
     }
+  });
+});
+
+// The routine's end sheet's record lines, and the headline's first rule: whatever the set's badge says,
+// which is what the "New PR!" celebration said mid-workout. 2a's test pass found the old rule
+// (exerciseTrend's comparable best, across workouts only) left Bench off the screen after Bench
+// had shown "New PR!" during the run.
+describe('workoutRecords', () => {
+  // Several sets of one exercise in one workout: [weight, reps] or { seconds }.
+  function entry(exerciseId, exerciseName, sets) {
+    return {
+      exerciseId,
+      exerciseName,
+      note: null,
+      sets: sets.map((s) =>
+        Array.isArray(s)
+          ? { weight: s[0], reps: s[1], durationSeconds: null, unit: 'lb' }
+          : { weight: 0, reps: 1, durationSeconds: s.seconds, unit: 'lb' },
+      ),
+    };
+  }
+  const session = (id, day, entries) => ({ id, startedAt: `${day}T12:00:00Z`, endedAt: null, manual: false, entries });
+  const records = (sessions, opts = {}) => workoutRecords(historyDigests(sessions), { ...OPTS, ...opts });
+
+  // 110 x 3 is a lighter est. 1RM (121) than last week's 100 x 10 (133), but the heaviest weight
+  // ever lifted: the celebration calls that "New PR!", so the screen must name it.
+  it('names a top-weight record that is not an est. 1RM record', () => {
+    const sessions = [
+      session(99, '2026-10-14', [entry(1, 'Bench Press', [[110, 3]])]),
+      session(1, '2026-10-07', [entry(1, 'Bench Press', [[100, 10]])]),
+    ];
+    expect(records(sessions)).toEqual(['Bench Press']);
+    expect(workoutHeadline(historyDigests(sessions), OPTS)?.text).toBe('A new best on Bench Press.');
+  });
+
+  // The first time an exercise is done, its first set is the baseline ("First Bench"); a later set
+  // that beats it is a record, and the celebration fired for it.
+  it('names a first-time exercise whose later set beat its first', () => {
+    const sessions = [
+      session(99, '2026-10-14', [entry(1, 'Bench Press', [[100, 5], [110, 5]])]),
+      session(1, '2026-10-07', [entry(2, 'Back Squat', [[200, 5]])]),
+    ];
+    expect(records(sessions)).toEqual(['Bench Press']);
+  });
+
+  it('never names a first-time exercise for its first set alone', () => {
+    const sessions = [
+      session(99, '2026-10-14', [entry(1, 'Bench Press', [[100, 5], [90, 5]])]),
+      session(1, '2026-10-07', [entry(2, 'Back Squat', [[200, 5]])]),
+    ];
+    expect(records(sessions)).toEqual([]);
+  });
+
+  it('names a longer hold, and leaves out an exercise that beat nothing', () => {
+    const sessions = [
+      session(99, '2026-10-14', [entry(3, 'Plank', [{ seconds: 45 }]), entry(1, 'Bench Press', [[90, 5]])]),
+      session(1, '2026-10-07', [entry(3, 'Plank', [{ seconds: 30 }]), entry(1, 'Bench Press', [[100, 5]])]),
+    ];
+    expect(records(sessions)).toEqual(['Plank']);
+  });
+
+  it('reads a workout that has not synced yet, from the live copy', () => {
+    const live = { id: null, startedAt: '2026-10-14T12:00:00Z', entries: [entry(1, 'Bench Press', [[110, 3]])] };
+    const digests = historyDigests([session(1, '2026-10-07', [entry(1, 'Bench Press', [[100, 10]])])], { live });
+    expect(workoutRecords(digests, { ...OPTS, workoutId: null })).toEqual(['Bench Press']);
+  });
+
+  // The routine's end sheet when the workout began before the routine: only the routine's exercises.
+  it('narrows to the exercises asked about', () => {
+    const sessions = [
+      session(99, '2026-10-14', [entry(3, 'Plank', [{ seconds: 45 }]), entry(1, 'Bench Press', [[110, 3]])]),
+      session(1, '2026-10-07', [entry(3, 'Plank', [{ seconds: 30 }]), entry(1, 'Bench Press', [[100, 10]])]),
+    ];
+    expect(records(sessions, { onlyExerciseIds: new Set([1]) })).toEqual(['Bench Press']);
+    expect(records(sessions, { onlyExerciseIds: null })).toEqual(['Plank', 'Bench Press']);
+  });
+
+  it('says nothing when History is not on this device', () => {
+    expect(records([session(99, '2026-10-14', [entry(1, 'Bench Press', [[100, 5], [110, 5]])])], { ready: false })).toEqual([]);
   });
 });

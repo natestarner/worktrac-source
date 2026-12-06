@@ -451,7 +451,7 @@ logged leaves no row at all (the server never saw its key), and one opened by a 
 applied to what the report SHOWS: its recent runs, their lengths and average, and each step's
 points, which are the workouts themselves, the same 90 days History shows (keyed on the run's
 start, as History keys on the workout's). Times done and last done stay the whole history, on the
-report and on the Routines list. Routine complete's "Nth time" is counted from that list, and a
+report and on the Routines list. The routine's end sheet's "Nth time" is counted from that list, and a
 clamped count would tell somebody their 20th run was their first: the same false claim as a PR
 against the visible window, which is why PR detection reads full history on Free. A clamped count
 would also read "Not done yet" for a routine last done four months ago, the "looks complete"
@@ -472,3 +472,58 @@ it), and it survives the routine being renamed or deleted, which is what History
 
 **Not carried by CSV export/import yet.** The round trip stays byte-identical because no column
 was added; a "Routine" column is a follow-up.
+
+## Family routines and everyone's own targets (phase 2a, V137-V139)
+
+Phase 2a of the timed and family routines plan: a **Family** switch shares a routine with the
+household, and every person keeps their own weight and reps for each step ("Your targets"). Rules:
+`.claude/rules/workout-data-model.md`, "Family routines".
+
+**Shared like a household's own exercises.** A family routine is one row, stamped with who made it
+(`routines.created_by_user_id`), and changed under the custom-exercise rule: its creator, the owner
+and Trusted logins, plus anyone who may write the routine's own person. Everyone else sees it on
+their list, marked with a Family tag, and opens it locked. What is personal — runs, sets,
+targets — stays with its person, so nothing new is exempt from the person rule. Where members can't
+see each other (a Pro practice on Private), nothing is shared: a family routine is not on a
+client's list and the switch is refused.
+
+**One home for targets.** `routine_step_targets` (step, person, weight, reps, unit) holds every
+person's targets on every routine, the creator's and trainer programs' included. V139 copied the
+old per-step targets in as the routine's own person's and nothing reads those columns any more, so
+assigning a program, the builder and the Log screen's Target line all read one place. The DTO sends
+each person their own target; on a family routine somebody hasn't set targets on, it sends the
+creator's reps and never the creator's weight, because a parent's weight is the wrong number for a
+child. An older build reads the same three fields it always did, so it already shows each person
+their own.
+
+**Two writers.** Saving the routine writes the saver's own targets (by position); someone who may
+not change the routine saves theirs through `PUT /routines/{id}/targets`. Neither touches anybody
+else's row. Removing a person deletes their targets (the column is a soft reference: the step
+already cascades, and a second cascade path from `people` is one SQL Server refuses).
+
+**Each person's own order (V140).** There is no Family group: a family routine sits in the one
+list wherever each person put it (Nate, Dec 6). Its position in its OWN person's list stays on the
+routine (`routines.sort_order`); everyone else's is a row in `routine_list_positions` (person,
+routine, position), so a routine's place in a list has exactly one home. Making a routine Family
+writes a row for every other person at the top of their list, like a routine they had just made;
+turning Family off deletes the routine's rows (shared again, it lands on top again); deleting the
+routine cascades; removing a person deletes theirs (`person_id` is a soft reference, for V139's
+reason). A person added to the household after a routine was shared has no row for it, so it sits at
+the top of their list, newest first, until they arrange it. A new routine goes above everything,
+the family routines a person has placed included (`RoutineListOrder#topOf` takes the lower of the two
+heads). Reorder takes the whole list, family routines included, and writes each position to its
+home; every build sends the whole list it shows, so builds from before family routines still match.
+The list costs one extra query only when it holds somebody else's family routine.
+
+**Early access.** Family routines ship switched off. `accounts.early_access` (V137) holds the
+unreleased features switched on for one household from the admin portal (production included);
+`/me` tells the app, and the server refuses Family for a household without it. Releasing the
+feature is flipping `EarlyAccessFeature.FAMILY_ROUTINES`'s `released` flag. The builder's target
+fields are behind the same switch, and shown only on a timed routine (Nate, Dec 6:
+`routineDraft.js#showsTargets`), so until Phase 3 makes steps timed no routine shows them. The
+targets' data path (the table, the DTO, both writers, the Log screen's Target line) is whole, so
+Phase 3 only has to mark its steps timed.
+
+**What 2a does not do.** "Who's doing this?" and one run for everyone (2b), timed routines (Phase 3)
+and any AI connector change. The connector already lists family routines, read-only, because it
+reads the same routine list (accepted in the plan).

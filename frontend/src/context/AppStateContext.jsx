@@ -589,11 +589,16 @@ export function AppStateProvider({ children }) {
           targetSeconds: options?.targetSeconds ?? null,
         }),
       // The run is named HERE, on the device, so starting a routine needs no connection (phase 1d).
-      startRoutine: (routineId, { routineName = null } = {}) =>
+      // `freshWorkout`: no workout was under way when it started, so the workout is the routine
+      // and nothing else -- ending both then closes the routine's sheet, with no workout card
+      // after it (EndWorkoutSheet). Recorded at the tap, from what the caller's live session says.
+      // A run without it (restored from an older build, or adopted) reads as false, which only
+      // ever shows the card: the safe side.
+      startRoutine: (routineId, { routineName = null, freshWorkout = false } = {}) =>
         dispatch({
           type: 'START_ROUTINE',
           routineId,
-          run: { key: newId(), routineId, routineName, startedAt: new Date().toISOString() },
+          run: { key: newId(), routineId, routineName, startedAt: new Date().toISOString(), freshWorkout },
         }),
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),

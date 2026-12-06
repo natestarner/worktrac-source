@@ -4,6 +4,7 @@ import { tryForceUpdate } from '../../lib/swUpdate';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
+import { useRoutineQuestion } from '../../hooks/useRoutineQuestion';
 import { allowScreenSleep, keepScreenAwake } from '../../lib/native';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
@@ -40,6 +41,9 @@ export default function SessionBar() {
   // and everything after it still handled, here.
   const { restTimers, showToast, endSheet, setEndSheet } = useUI();
   const [restEnabled] = useRestTimerPreference(activePersonId);
+  // While a routine runs, End workout asks the routine's question, so ending a routine always looks
+  // the same however it is reached (Nate, 2026-12-06). It used to end the routine silently.
+  const routineQuestion = useRoutineQuestion(activePersonId);
 
   // Editing a past session is an editor, not a live session -- and its own date/time card stays in
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
@@ -130,9 +134,9 @@ export default function SessionBar() {
   // child, bar or no bar), so the bar going under it can never remount the sheet and drop its state.
   // "End routine only": the routine card goes, the workout carries on, and the person stays exactly
   // where they are -- END_ROUTINE leaves the open exercise alone (log-screen.md).
-  // With a run to report the sheet stays open as Routine complete (phase 1d), and its Done closes it.
-  function handleEndRoutineOnly({ staysOpen = false } = {}) {
-    if (!staysOpen) setEndSheet(null);
+  // The routine's sheet has already shown what was done, so it closes: one sheet (Nate, 2026-12-06).
+  function handleEndRoutineOnly() {
+    setEndSheet(null);
     endRoutine();
   }
 
@@ -218,7 +222,7 @@ export default function SessionBar() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setEndSheet({ personId: activePersonId, ended: false })}
+              onClick={() => setEndSheet({ personId: activePersonId, ended: false, routine: routineQuestion })}
               style={{ color: 'var(--color-muted)', flexShrink: 0 }}
             >
               End workout

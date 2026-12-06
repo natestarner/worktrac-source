@@ -100,11 +100,13 @@ public class RoutineRunService {
     }
 
     private RoutineRun open(Person person, String key, LogSetRoutineRun ref, Instant loggedAt) {
-        // Only the person's own routine is recorded; a routine since deleted (or never theirs) leaves
-        // the run naming no routine, but still named for History.
+        // Only a routine on the person's list is recorded -- their own, or a Family routine of their
+        // household (phase 2a); a routine since deleted (or never theirs) leaves the run naming no
+        // routine, but still named for History.
         Routine routine = ref.routineId() == null
                 ? null
-                : routineRepository.findByIdAndPerson_Id(ref.routineId(), person.getId()).orElse(null);
+                : routineRepository.findVisibleTo(ref.routineId(), person.getId(), person.getAccount().getId(), true)
+                        .orElse(null);
         String name = cleanName(ref.routineName());
         if (name == null) {
             name = routine != null ? routine.getName() : "Routine";
@@ -155,7 +157,10 @@ public class RoutineRunService {
     @Transactional(readOnly = true)
     public RoutineReportDto report(AccountAccess access, Long personId, Long routineId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
+        // The person's own routine, or a Family routine on their list (phase 2a): either way the report
+        // is THIS person's runs of it.
+        Routine routine = routineRepository.findVisibleTo(routineId, person.getId(), access.accountId(),
+                        access.membersSeeEveryone())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
 
         List<RoutineRun> runs = runRepository.findDoneRuns(person.getId(), routine.getId());

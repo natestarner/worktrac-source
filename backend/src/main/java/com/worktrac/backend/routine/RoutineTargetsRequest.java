@@ -1,0 +1,33 @@
+package com.worktrac.backend.routine;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * One person's own targets for a routine's steps ("Your targets", phase 2a), and nothing else: what
+ * somebody who may not change a family routine's steps can still change. The WHOLE truth about this
+ * person's targets on this routine, like RoutineRequest is about the routine: a step left out has no
+ * target of theirs afterwards.
+ *
+ * <p>A step id that is not (or no longer) one of the routine's steps is skipped, never a 400: a draft
+ * opened before somebody else removed that step would otherwise lose every other target in it.
+ */
+public record RoutineTargetsRequest(
+        @NotNull @Size(max = 100, message = "cannot hold more than 100 steps")
+        List<@Valid StepTarget> targets) {
+
+    /** The same rules as a row of RoutineExerciseRequest: a weight needs its unit, reps are 1 or more. */
+    public record StepTarget(
+            @NotNull Long stepId,
+            @DecimalMin(value = "0", message = "must be 0 or greater") BigDecimal targetWeight,
+            @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
+            @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit) {
+    }
+}

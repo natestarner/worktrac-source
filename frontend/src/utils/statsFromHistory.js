@@ -307,6 +307,20 @@ export function workoutExercises(digests, workoutId) {
   return [...found].map(([exerciseId, name]) => ({ exerciseId, name }));
 }
 
+// Every workout the digests hold, as the session objects they were folded from (History's own, or
+// the live copy for the workout in progress), in no particular order. What the record badges' fold
+// (historyPrFlags.js) reads, so a caller holding only the digests asks it about the very same
+// workouts these screens show.
+export function digestedWorkouts(digests) {
+  const seen = new Set();
+  for (const digest of digests) {
+    for (const part of digest.exercises.values()) {
+      for (const point of part.sessions) seen.add(point.session);
+    }
+  }
+  return [...seen];
+}
+
 // A workout's total in the exercise's own unit (sessionVolume.js), scaled by volumeScale(kind).
 const pointVolume = (point, kind) => (kind === 'seconds' ? point.hold : kind === 'reps' ? point.reps : point.load);
 

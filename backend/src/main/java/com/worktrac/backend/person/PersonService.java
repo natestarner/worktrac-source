@@ -10,6 +10,8 @@ import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.RoutineListPositionRepository;
+import com.worktrac.backend.routine.RoutineStepTargetRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,13 +29,19 @@ public class PersonService {
     // messages, and names nobody: the caller can already see the owner's name on screen.
     static final String OWNER_ONLY = "Only the account owner can change their own workouts.";
 
+    private final RoutineStepTargetRepository routineStepTargetRepository;
+    private final RoutineListPositionRepository routineListPositionRepository;
     private final PersonRepository personRepository;
     private final AccountRepository accountRepository;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
-                          QuotaService quotaService, AccountMembershipRepository membershipRepository) {
+                          QuotaService quotaService, AccountMembershipRepository membershipRepository,
+                          RoutineStepTargetRepository routineStepTargetRepository,
+                          RoutineListPositionRepository routineListPositionRepository) {
+        this.routineStepTargetRepository = routineStepTargetRepository;
+        this.routineListPositionRepository = routineListPositionRepository;
         this.personRepository = personRepository;
         this.accountRepository = accountRepository;
         this.quotaService = quotaService;
@@ -218,6 +226,12 @@ public class PersonService {
         if (person.isPrimary()) {
             throw new ConflictException("Cannot remove the primary person on an account");
         }
+        // Their own targets on other people's family routines go with them: routine_step_targets has
+        // no FK to people (V139), so nothing else would. Their own routines' targets go with the steps.
+        routineStepTargetRepository.deleteByPersonId(person.getId());
+        // And where they had placed other people's family routines in their list (V140), for the
+        // same reason.
+        routineListPositionRepository.deleteByPersonId(person.getId());
         personRepository.delete(person);
     }
 }

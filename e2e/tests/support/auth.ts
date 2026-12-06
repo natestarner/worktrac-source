@@ -285,3 +285,21 @@ export async function fetchEmailOutcome(request: APIRequestContext, apiUrl: stri
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 }
+
+// Switches an unreleased feature on (or off) for the household this email OWNS, through the same
+// EarlyAccessService write the admin portal makes (V137). The app learns it from its next /me, so
+// reload after calling this on a page that is already signed in.
+export async function setEarlyAccess(
+  request: APIRequestContext,
+  ownerEmail: string,
+  feature = 'family_routines',
+  enabled = true,
+): Promise<void> {
+  const configResponse = await request.get('/config.json');
+  const { apiUrl } = await configResponse.json();
+  const params = new URLSearchParams({ email: ownerEmail, feature, enabled: String(enabled) });
+  const response = await request.post(`${apiUrl}/api/auth/test/early-access?${params.toString()}`, {
+    headers: { 'X-E2E-Test-Key': process.env.E2E_TEST_SUPPORT_KEY ?? '' },
+  });
+  expect(response.status(), `setEarlyAccess failed -- check E2E_TEST_SUPPORT_KEY and that ${ownerEmail} owns a household`).toBe(204);
+}

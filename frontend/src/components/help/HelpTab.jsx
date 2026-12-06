@@ -10,6 +10,7 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 
 // The end-user handbook. Invariants + what invalidates them: `.claude/rules/user-facing-help.md`.
 //
@@ -58,7 +59,12 @@ export default function HelpTab() {
   const goBack = useGoBack();
   const { hash } = useLocation();
   const { startTour } = useUI();
-  const appStoreUrl = useAuth().client?.appStoreUrl || null;
+  const auth = useAuth();
+  const appStoreUrl = auth.client?.appStoreUrl || null;
+  // Family routines are described only to a household with early access to them (phase 2a): until
+  // they are released, everyone else's handbook -- and the export the AI connector serves
+  // (helpExport.test.jsx renders with no account) -- says exactly what it always did.
+  const familyRoutines = hasEarlyAccess(auth.account, EARLY_ACCESS.FAMILY_ROUTINES);
   // Sign in with Apple / Google is described only where it is actually offered: this environment's
   // config.json names the providers (lib/native/socialSignIn.js). Production carries none until
   // launch, so its handbook says exactly what it always did. Words branching on configuration, not
@@ -517,6 +523,25 @@ export default function HelpTab() {
           are the ones waiting for you when you walk in.
         </p>
 
+        {familyRoutines && (
+          <>
+            <h3 className="help-h3">Family routines (early access)</h3>
+            <p>
+              Your household is trying family routines early. With two or more people, a routine has a{' '}
+              <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
+              <T>Routines</T> tab, at the top of each list, marked <strong>Family</strong>. Everyone can
+              move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
+              nobody else. Whoever made it, the account holder and trusted members change its steps and
+              their order. Everyone else sees who manages it and can start it, but not change it.
+            </p>
+            <p>
+              Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
+              you an ordinary routine of your own to change. Family routines aren&rsquo;t offered where people
+              can&rsquo;t see each other&rsquo;s training. <ChipWait />
+            </p>
+          </>
+        )}
+
         <h3 className="help-h3">Running one</h3>
         <p>
           Start it from the <T>Routines</T> tab, or from the <T>Start a routine</T> shortcut at the top
@@ -534,11 +559,11 @@ export default function HelpTab() {
         <p>
           A routine and a workout are separate: your workout keeps going until you end it.{' '}
           <T>Finish routine</T> and <T>End routine</T> both ask the same question, showing how many
-          steps you did and skipped, with your workout so far:
+          steps you did and skipped. So does <T>End workout</T> while a routine is running:
         </p>
         <ul>
           <li>
-            <T>End routine &amp; workout</T> ends both, exactly like <T>End workout</T>.
+            <T>End routine &amp; workout</T> ends both.
           </li>
           <li>
             <T>End routine only</T> puts the routine away and keeps your workout going, on the
@@ -553,10 +578,13 @@ export default function HelpTab() {
           <T>End routine</T>.
         </p>
         <p>
-          If you logged a set in the routine, ending it shows <strong>Push Day complete</strong>: how
-          long it took, who did it, which time this is (&ldquo;6th time&rdquo;), and a line for each
-          new best you set. Tap <T>Done</T> to close it. This works the same with no signal: the
-          routine is counted once its sets sync.
+          If you logged a set in the routine, the question also shows what you did: a card with its
+          exercises, sets and minutes (the steps done instead, if your workout started before the
+          routine), which time this is (&ldquo;6th time&rdquo;), and a line for each new best you set.
+          Whatever you choose, nothing else follows: if you ended your workout too and it was just the
+          routine, it&rsquo;s saved to History. If you did more in that workout than the routine, the
+          card for the whole workout comes next. This works the same with no signal: the routine is
+          counted once its sets sync.
         </p>
 
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>

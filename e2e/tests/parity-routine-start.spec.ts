@@ -61,19 +61,16 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
   assert: async (page, { personName }) => {
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
 
-    // Finish with the workout still going: the routine question, then Routine complete. Which
-    // time this is comes from the Routines list the device holds, so it reads "1st time" in every
-    // mode -- the run is not counted there until it has landed.
+    // Finish with the workout still going: the routine's one sheet. Which time this is comes from
+    // the Routines list the device holds, so it reads "1st time" in every mode -- the run is not
+    // counted there until it has landed.
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 2')).toBeVisible();
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
-    await expect(ask.getByText('1 of 2 done · 1 skipped', { exact: true })).toBeVisible();
+    await expect(ask.getByText('1 of 2 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
+    await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
-
-    const complete = page.getByRole('dialog', { name: 'Push Day complete' });
-    await expect(complete.getByText(new RegExp(`^\\d+ min · ${personName} · 1st time$`))).toBeVisible();
-    await complete.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('2 of 2')).toHaveCount(0);
     await expect(page.getByText('Session in progress')).toBeVisible();

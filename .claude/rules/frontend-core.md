@@ -173,7 +173,10 @@ bottom of the scroll.
   is UIContext's `endSheet` (`{ personId, ended, routine }`), not SessionBar's own, because the
   routine card's Finish/End routine opens the SAME sheet in its routine form (`routine` set:
   "End {name}?", three choices; `log-screen.md` has the rules). SessionBar still renders it and
-  handles everything after it. Four rules:
+  handles everything after it. The routine form is ONE sheet: it shows the routine's card while it
+  asks, and the workout's card follows a choice only when that card has not been shown (ending both
+  on a workout that was only the routine closes at once with "Workout saved to History.";
+  `log-screen.md` has the table). Four rules:
   - **The card is live while asking and CAPTURED at the End tap, never recounted after.** The End
     nulls the live session, so a recount reports an empty workout; the "Workout done" state renders
     only the captured copy. A workout with no sets gets no card, and the plain toast after the End.
@@ -193,9 +196,10 @@ bottom of the scroll.
     finished workout's queued sets leave the live fold and History does not have them yet, so a
     headline computed after it misses the workout in every degraded mode -- verified: computed in
     the old post-End sheet, `parity-session-recap`'s "names a new best" failed lie-fi, hard-offline
-    and pinned-offline and passed online. It only CHOOSES among the fold's answers
-    (`exerciseTrend`, `trendsOverview`); never give it arithmetic of its own, or it can disagree
-    with the PRs board and Trends.
+    and pinned-offline and passed online. It only CHOOSES among the folds' answers
+    (`exerciseTrend`, `trendsOverview`; and a "new best" is whatever the set's badge says,
+    `historyPrFlags.js#workoutRecordExerciseIds`, so it matches the "New PR!" the set got); never
+    give it arithmetic of its own, or it can disagree with the PRs board, Trends and the badges.
 
 ### Modals: `Modal` never closes on a backdrop tap
 

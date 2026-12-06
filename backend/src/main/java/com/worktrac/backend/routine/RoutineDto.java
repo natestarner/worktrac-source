@@ -10,11 +10,16 @@ import java.util.List;
  * and {@code ExerciseDto.createdByName}. It answers "where did this come from?" on the client's own
  * Routines list, which is what makes a program feel assigned rather than mysteriously present.
  *
- * <p>⚠️ <b>Null is legitimate and must render as naming nobody.</b> Three ways it happens: the
+ * <p>⚠️ <b>A null {@code assignedByName} is legitimate and must render as naming nobody.</b> Three ways it happens: the
  * routine was built by the person themselves (the overwhelming majority), the assigning login has
  * since been removed ({@code ON DELETE SET NULL} — a client keeps the program they are following),
  * or the assigner has no person in this account to take a name from. Never print "null", and never
  * infer "self-made" from a null name alone — check {@code assignedAt}.
+ *
+ * <p>{@code family}, {@code managedByName} and {@code editable} (phase 2a): a family routine shows on
+ * everyone's list; {@code managedByName} names whoever made it ("Nate manages this routine"), null
+ * when nobody is recorded (render it as naming nobody, never "null"); {@code editable} is false when
+ * this login may change only its own targets on it. The client hides what the server would refuse.
  *
  * <p>{@code timesDone}, {@code lastDoneAt} and {@code lastRunKey} (phase 1d) are the person's runs
  * of it that have at least one set: 0 / null / null for a routine never done. {@code lastRunKey}
@@ -25,31 +30,28 @@ import java.util.List;
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
-                         int timesDone, Instant lastDoneAt, String lastRunKey) {
+                         int timesDone, Instant lastDoneAt, String lastRunKey,
+                         boolean family, String managedByName, boolean editable) {
 
     /**
-     * ⚠️ Leaves {@code assignedByName} null. Resolving a user id to a name is a query, and this is
-     * called once per routine in a list — see {@code RoutineService.list}, which resolves every name
-     * in ONE lookup and fills them in afterwards. A convenience overload that took a repository
-     * would put that query back inside the loop.
+     * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
+     * @param editable       whether this login may change the routine itself (name, steps, Family,
+     *                       delete): the server's own answer, like {@code ExerciseDto.renamable}
+     * @param managedByName  on a family routine, the name of whoever made it, or null
      */
-    public static RoutineDto from(Routine routine) {
-        return from(routine, null, null);
-    }
-
-    public static RoutineDto from(Routine routine, String assignedByName) {
-        return from(routine, assignedByName, null);
-    }
-
-    public static RoutineDto from(Routine routine, String assignedByName, RoutineRunService.Tally tally) {
+    public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
+                                  RoutineRunService.Tally tally, boolean editable, String managedByName) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
-                routine.getExercises().stream().map(RoutineExerciseDto::from).toList(),
+                steps,
                 assignedByName,
                 routine.getAssignedAt(),
                 tally == null ? 0 : tally.timesDone(),
                 tally == null ? null : tally.lastDoneAt(),
-                tally == null ? null : tally.lastRunKey());
+                tally == null ? null : tally.lastRunKey(),
+                routine.isFamily(),
+                routine.isFamily() ? managedByName : null,
+                editable);
     }
 }

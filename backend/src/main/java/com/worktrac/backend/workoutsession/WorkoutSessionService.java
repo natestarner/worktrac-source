@@ -117,10 +117,22 @@ public class WorkoutSessionService {
         return getLiveSession(person).map(WorkoutSessionDto::from);
     }
 
+    /**
+     * Ends the live workout at the time End was tapped on the device, kept between the workout's
+     * start and now -- the way a routine run's end is (RoutineRunService#end). It was the time the
+     * request ARRIVED, so a workout ended with no signal ran in History until the device came back
+     * (hours, for an End queued in a basement), and even online the length grew by the round trip:
+     * History's routine line said "2 min" for a run Routine complete called "1 min" (2a's test pass).
+     * No time (an older build) is now, as before.
+     */
     @Transactional
-    public void endWorkout(AccountAccess access, Long personId) {
+    public void endWorkout(AccountAccess access, Long personId, Instant endedAt) {
         Person person = personService.requireWritablePerson(personId, access);
-        getLiveSession(person).ifPresent(session -> session.setEndedAt(Instant.now(clock)));
+        getLiveSession(person).ifPresent(session -> {
+            Instant now = Instant.now(clock);
+            Instant at = endedAt == null || endedAt.isAfter(now) ? now : endedAt;
+            session.setEndedAt(at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at);
+        });
     }
 
     @Transactional
