@@ -43,7 +43,7 @@ export default function ConfirmDialog() {
         <button onClick={closeConfirm} className="pressable" style={cancelButtonStyle}>
           Cancel
         </button>
-        <button onClick={handleDelete} disabled={pending} className="pressable" style={{ ...deleteButtonStyle, position: 'relative' }}>
+        <button onClick={handleDelete} disabled={pending} className="pressable" style={{ ...(confirmDialog.destructive === false ? confirmButtonStyle : deleteButtonStyle), position: 'relative' }}>
           <span style={{ visibility: pending ? 'hidden' : undefined }}>
             {confirmDialog?.confirmLabel ?? 'Delete'}
           </span>
@@ -67,6 +67,21 @@ export const cancelButtonStyle = {
   padding: 'var(--space-3) var(--space-4)',
   background: 'var(--color-subtle-bg)',
   color: 'var(--color-text)',
+  border: 'none',
+  borderRadius: 'var(--radius-md)',
+  fontSize: 'var(--text-base)',
+  fontWeight: 'var(--weight-semibold)',
+  cursor: 'pointer',
+};
+
+// A confirm that destroys nothing (openConfirm's `destructive: false`): the accent, at the strong
+// shade small filled buttons use for contrast (frontend-core.md, "Pick the right accent token").
+const confirmButtonStyle = {
+  flex: 1,
+  minHeight: 44,
+  padding: 'var(--space-3) var(--space-4)',
+  background: 'var(--color-accent-strong)',
+  color: 'var(--color-accent-contrast)',
   border: 'none',
   borderRadius: 'var(--radius-md)',
   fontSize: 'var(--text-base)',

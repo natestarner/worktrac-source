@@ -82,6 +82,18 @@ public class Routine {
     @Column(name = "created_by_user_id", updatable = false)
     private Long createdByUserId;
 
+    // ── Timed routines (V142, phase 3) ────────────────────────────────────────────────────────
+    //
+    // What kind of routine this is: STANDARD (every routine until phase 3, and every one built
+    // without the Timed switch) or TIMED, whose steps carry their own settings (RoutineExercise's
+    // step settings) and whose page shows everyone's own targets. Turning a routine Timed is gated
+    // on early access (RoutineService). Turning it back keeps every step setting, hidden.
+    @Column(name = "routine_type", nullable = false, length = 10)
+    private String routineType = STANDARD;
+
+    public static final String STANDARD = "standard";
+    public static final String TIMED = "timed";
+
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
@@ -136,6 +148,19 @@ public class Routine {
 
     public void setFamily(boolean family) {
         this.family = family;
+    }
+
+    public String getRoutineType() {
+        return routineType;
+    }
+
+    public boolean isTimed() {
+        return TIMED.equals(routineType);
+    }
+
+    /** {@link #STANDARD} or {@link #TIMED}; anything else is refused before it gets here (RoutineRequest). */
+    public void setRoutineType(String routineType) {
+        this.routineType = TIMED.equals(routineType) ? TIMED : STANDARD;
     }
 
     public Long getCreatedByUserId() {

@@ -520,10 +520,97 @@ unreleased features switched on for one household from the admin portal (product
 `/me` tells the app, and the server refuses Family for a household without it. Releasing the
 feature is flipping `EarlyAccessFeature.FAMILY_ROUTINES`'s `released` flag. The builder's target
 fields are behind the same switch, and shown only on a timed routine (Nate, Dec 6:
-`routineDraft.js#showsTargets`), so until Phase 3 makes steps timed no routine shows them. The
-targets' data path (the table, the DTO, both writers, the Log screen's Target line) is whole, so
-Phase 3 only has to mark its steps timed.
+`routineDraft.js#showsTargets`, which Phase 3 now answers from the routine's type).
 
 **What 2a does not do.** "Who's doing this?" and one run for everyone (2b), timed routines (Phase 3)
 and any AI connector change. The connector already lists family routines, read-only, because it
 reads the same routine list (accepted in the plan).
+
+## "Who's doing this?" and runs done together (phase 2b, V141)
+
+Starting a family routine asks who is doing it: everyone this login can log for, with last time's
+group ticked. Start starts it for each person ticked. Rules: `.claude/rules/workout-data-model.md`,
+"Runs done together".
+
+**Each person keeps their own run; a group key ties them.** The plan asked for "one routine run
+that records everyone who took part". A single shared `routine_runs` row was rejected:
+`routine_runs.person_id` cascades from `people` and `workout_sets.routine_run_id` is NO ACTION, so
+removing one person would have to delete or re-home a run other people's sets hang off, and the
+plan already says runs stay with their person. So the device mints one `groupKey` at Start, gives
+every picked person their own run key, and every set carries both (`LogSetRequest.routineRun`). The
+server stores the group key on each person's run (`routine_runs.group_key`, V141, with a filtered
+index). Who took part is "the runs with this group key that have a set", read within the account.
+
+**How each surface reads with several people** (Nate approved, Dec 6):
+
+| Surface | Reads |
+|---|---|
+| The run | One per person, as before. Each person ends their own on the one end sheet (2a's design), so ending never touches several people at once (#688 is not made worse) |
+| "Nth time" | Per person: a run counts for whoever logged a set in it |
+| The report's Who | The person first, then everyone who did it with them across the report's runs, by name (`RoutineRunService#who`) |
+| History's routine line | Unchanged. "with Sam" would need another person's data in History's fingerprint |
+| Preselection | `RoutineDto.lastTogether`: the people in the person's latest done run's group (just the person for a run started alone, empty for a routine never done) |
+
+**Starting writes nothing**, so the question and the start are the same in every connectivity mode
+(`parity-family-start.spec.ts`). The people come from the auth snapshot and last time's group from
+the cached Routines list. A starter who doesn't tick themselves hands the device to the first person
+ticked; everyone else not holding the device opens on the first step when they are switched to.
+
+**Where people can't see each other** nobody else is named: `lastTogether` is empty and the report
+names the person alone, even for runs done together before the practice went private. The picker
+itself is never offered there (family routines aren't either).
+
+**Saving a routine refreshes every person's held Routines list** (`useRoutines`' refetch,
+`refetchType: 'all'`), so a routine made Family is on everyone's list on this device before the
+signal goes. Without it the person not on screen kept a list without the routine, and their routine
+card had nothing to show offline.
+
+## Timed routines (phase 3, V142-V143)
+
+A **Timed** switch beside Family makes a routine run like an interval app: each step is a Countdown
+(it counts down and moves on by itself) or Until done (it shows the target and waits for a tap),
+with its own time, the rest after it and a step note, and everyone's own targets show. Rules:
+`.claude/rules/workout-data-model.md`, "Timed routines". Plan: the Claude Doc "Huddle: timed and
+cardio steps in routines", Phase 3.
+
+**A type, not a flag (V142).** `routines.routine_type` is `standard` or `timed`. Family is a
+property any routine can have; Timed is what kind of routine it is, and its player and review
+(phases 4 and 5) will be their own code. A later kind is one more value in the CHECK. The default
+`standard` made adding it a metadata change: no row was rewritten.
+
+**What a step shares, on the step (V143).** `routine_exercises` gained `step_mode`,
+`duration_seconds`, `rest_after_seconds` and `note`, all nullable. What is personal (each person's
+weight and reps) stays in `routine_step_targets`, Phase 2's one home for targets. Rest is stored on
+the step rather than as a "Rest" exercise, which would have shown up in the picker, History and
+records. One row is one set, so "3 sets of 10" is three steps (the builder's Duplicate). The upper
+bounds are the app's min:sec wheel (59:59): the builder reuses the Log screen's
+`DurationPickerSheet` rather than a second wheel.
+
+**Older builds keep everything.** An App Store build from before Phase 3 sends no `routineType`
+and no step settings. The server reads a missing type as "this build doesn't know", and keeps the
+routine's type and every kept step's settings, matched by step id exactly as Phase 1d keeps a step's
+identity. A build that sends the type sends every step's settings by position, so what it sends is
+the whole truth. Targets were already kept per person by Phase 2's writers.
+
+**Defaults, and the gaps they leave.** The app gives a step its default the moment it is in a timed
+routine (cardio 5:00 Countdown, any other Time exercise 0:30, a rep exercise Until done; Nate, Dec
+3), and never overwrites a step that already has a mode. Cardio is a list of library names plus a
+household exercise with the Cardio muscle, since there is no cardio field (V128 kept the real
+muscles for search and the drawing). A Countdown whose time is cleared is the builder's amber "Set
+time"; starting the routine warns once ("1 step has no time set", Start anyway) and runs it as
+Until done.
+
+**The stepping stone.** Until the player, a timed routine opens in today's routine flow. The Log
+screen's Target line shows the step's time, its rest after and its step note beside the person's
+own targets ("Target 5:00 · rest 0:30 · Easy pace"). Shown, never prefilled
+(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`). A family timed routine still
+starts through "Who's doing this?". Starting writes nothing, so the warning and the start are the
+same in every connectivity mode (`parity-timed-start.spec.ts`); saving stays online-only with the
+draft kept, like every routine write.
+
+**Early access.** `EarlyAccessFeature.TIMED_ROUTINES`, switched on per household like Family. The
+server refuses turning Timed on without it (409, with a sentence for people); turning it off never
+needs it, and a timed routine stays timed and editable if the household loses it.
+
+**What Phase 3 does not do.** The player (phase 4), its review and save (phase 5), any AI connector
+change, and builder polish beyond the plan.

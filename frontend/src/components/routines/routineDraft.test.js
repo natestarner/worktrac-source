@@ -24,6 +24,8 @@ const routine = {
   ],
 };
 
+const NO_SETTINGS = { stepMode: null, durationSeconds: null, restAfterSeconds: null, note: null };
+
 describe('routineDraft', () => {
   it('starts a new routine empty and clean', () => {
     const draft = draftFromRoutine(null);
@@ -84,10 +86,11 @@ describe('routineDraft', () => {
     expect(request).toEqual({
       name: 'Push Day',
       family: false,
+      routineType: 'standard',
       exercises: [
-        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg' },
-        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null },
-        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null },
+        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg', ...NO_SETTINGS },
+        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS },
+        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS },
       ],
     });
   });
@@ -180,23 +183,25 @@ describe('routineDraft', () => {
   });
 });
 
-// Everyone's own targets show only on a timed routine (Nate, Dec 6). Timed steps come with Phase
-// 3; a step marked `timed` stands in for one. The targets themselves keep loading and saving.
+// Everyone's own targets show only on a timed routine (Nate, Dec 6). The targets themselves keep
+// loading and saving on any routine.
 describe('showsTargets', () => {
-  it('only a routine with a timed step shows targets', () => {
-    expect(showsTargets([{ exerciseId: 1 }, { exerciseId: 2, timed: false }])).toBe(false);
-    expect(showsTargets([{ exerciseId: 1 }, { exerciseId: 2, timed: true }])).toBe(true);
+  it('only a timed routine shows targets', () => {
+    expect(showsTargets({ routineType: 'standard', exercises: [{ exerciseId: 1 }] })).toBe(false);
+    expect(showsTargets({ routineType: 'timed', exercises: [{ exerciseId: 1 }] })).toBe(true);
+    expect(showsTargets({ exercises: [] })).toBe(false);
     expect(showsTargets(undefined)).toBe(false);
   });
 
   it('reads a loaded routine and its draft the same way, and keeps the targets either way', () => {
     const routine = { id: 4, name: 'Plain', exercises: [{ id: 1, exerciseId: 1, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }] };
     const draft = draftFromRoutine(routine);
-    expect(showsTargets(routine.exercises)).toBe(false);
-    expect(showsTargets(draft.rows)).toBe(false);
+    expect(showsTargets(routine)).toBe(false);
+    expect(showsTargets(draft)).toBe(false);
     expect(draft.rows[0]).toMatchObject({ targetWeight: 50, targetReps: 8, targetUnit: 'lb' });
 
-    const timed = { ...routine, exercises: [{ ...routine.exercises[0], timed: true }] };
-    expect(showsTargets(draftFromRoutine(timed).rows)).toBe(true);
+    const timed = { ...routine, routineType: 'timed' };
+    expect(showsTargets(timed)).toBe(true);
+    expect(showsTargets(draftFromRoutine(timed))).toBe(true);
   });
 });

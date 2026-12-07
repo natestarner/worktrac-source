@@ -847,6 +847,23 @@ earlier exercise as complete.
   icon, not colour alone. Use `aria-label` rather than an `sr-only` span: browsers differ on
   whitespace around a visually hidden span, and e2e selects pills by exact name.
 
+### The Target line: what the routine prescribes here, shown and NEVER prefilled
+
+`ExerciseDetail`'s Target line reads the routine step at `routineIndex` (`prescribed`, from
+`LogTab`; by position, never by exercise id, since a routine may repeat an exercise). It is text
+and nothing else: it never writes the weight, reps or Time fields
+(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`).
+
+- **On a TIMED routine (phase 3) it also carries the step's time, the rest after it and the step
+  note** ("Target 5:00 · rest 0:30 · Easy pace"): `prescribedTimed` / `prescribedRestSeconds` from
+  `LogTab`, formatted by `timedSteps.js#formatStepTarget`, the one rule the builder uses too. The rest
+  is as it is RUN (`restAfter`: none after the last step). On any other routine it is the targets
+  alone, exactly as before.
+- **Until the player (phase 4) nothing counts down here.** A timed routine runs as today's routine
+  flow; the Target line is the stepping stone. Don't start a timer from it.
+- Pinned by `ExerciseDetail.test.jsx`'s "Target line" block (verified red without the note) and
+  `parity-timed-start.spec.ts`.
+
 ### Every routine control lives in the card, and none of them may be gated on `selectedExercise`
 
 `LogTab`'s routine card renders above **both** the picker and the exercise screen, which makes it

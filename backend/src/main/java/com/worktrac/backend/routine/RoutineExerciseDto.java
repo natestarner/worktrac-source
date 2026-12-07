@@ -18,12 +18,19 @@ import java.math.BigDecimal;
  * treat a null {@code targetWeight} as "no target at all" rather than as "zero", and must never
  * render a weight without its unit.
  *
+ * <p>{@code stepMode}, {@code durationSeconds}, {@code restAfterSeconds} and {@code note} (phase 3, V143)
+ * are the step's SHARED settings, the same for everyone: Countdown or Until done, its time, the rest
+ * after it, and the step note. They mean something only on a timed routine ({@code RoutineDto.routineType});
+ * on a standard one they are kept, hidden, for when Timed is turned back on. All null on a step that has
+ * never been in a timed routine, and the app then fills in a default.
+ *
  * <p><b>A prescription, not a limit.</b> Nothing validates a logged set against these numbers, and
  * nothing should: a client who lifts more than prescribed has had a good day, not made a mistake.
  */
 public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id,
-                                 boolean ownTarget) {
+                                 boolean ownTarget,
+                                 String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note) {
 
     /**
      * The step with the targets of the person whose list it is in (phase 2a): their own when they have
@@ -54,6 +61,10 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 reps,
                 unit,
                 step.getId(),
-                own != null && !own.isEmpty());
+                own != null && !own.isEmpty(),
+                step.getSettings().stepMode(),
+                step.getSettings().durationSeconds(),
+                step.getSettings().restAfterSeconds(),
+                step.getSettings().note());
     }
 }

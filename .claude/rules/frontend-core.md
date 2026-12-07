@@ -356,6 +356,15 @@ yes, it needs one of the three above — not a plain `useState` in a shared prov
 Exceptions that are genuinely global one-shot notifications: toasts, the destructive-action
 confirm dialog, the PR celebration overlay.
 
+**One action writes several people's slices: `START_ROUTINE_TOGETHER`** ("Who's doing this?",
+phase 2b). Each person ticked gets their own run, position and pills in their own slice; nothing is
+shared between slices but the run's `groupKey`. Anyone not holding the device gets `lastTab` /
+`lastLogPath` set to the routine's first step, so AppShell's person switch opens it. A run it
+replaces is ended by the ONE `END_ROUTINE_RUN` watcher, per person, like any other. Every start of
+a routine goes through `components/routines/useRoutineStart.jsx` (the Routines tab and the Log
+page's prompt); don't add a third. `activeRoutinesByPerson` is the cross-person projection the
+question reads ("In Legs now. Starting ends it."), the same shape as `restTimersByPerson`.
+
 ### Adding a field to `PERSON_DEFAULTS` is a persisted-schema change
 
 `HYDRATE` underlays `PERSON_DEFAULTS` beneath every restored slice

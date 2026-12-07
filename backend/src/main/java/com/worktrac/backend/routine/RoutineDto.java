@@ -27,20 +27,32 @@ import java.util.List;
  * "6th time"). Only {@code RoutineService.list} fills them, in one statement; a single routine
  * returned from a write carries zeroes, which the client never reads as a count (it refetches the
  * list after every write).
+ *
+ * <p>{@code lastTogether} (phase 2b) is who did the person's latest run of it together, them included:
+ * the people "Who's doing this?" ticks the next time they start it. Empty when that run was started
+ * alone, never done, or where household members don't see each other. Person ids only; the client
+ * already holds the names.
+ *
+ * <p>{@code routineType} (phase 3) is "standard" or "timed": a timed routine's steps carry their
+ * settings and its page shows everyone's own targets. Absent (a cache from before phase 3) reads as
+ * standard.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
                          int timesDone, Instant lastDoneAt, String lastRunKey,
-                         boolean family, String managedByName, boolean editable) {
+                         boolean family, String managedByName, boolean editable, List<Long> lastTogether,
+                         String routineType) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
      * @param editable       whether this login may change the routine itself (name, steps, Family,
      *                       delete): the server's own answer, like {@code ExerciseDto.renamable}
      * @param managedByName  on a family routine, the name of whoever made it, or null
+     * @param seeEachOther   whether household members see each other; when not, nobody is named together
      */
     public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
-                                  RoutineRunService.Tally tally, boolean editable, String managedByName) {
+                                  RoutineRunService.Tally tally, boolean editable, String managedByName,
+                                  boolean seeEachOther) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
@@ -52,6 +64,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 tally == null ? null : tally.lastRunKey(),
                 routine.isFamily(),
                 routine.isFamily() ? managedByName : null,
-                editable);
+                editable,
+                tally == null || !seeEachOther ? List.of() : List.copyOf(tally.lastTogether()),
+                routine.getRoutineType());
     }
 }

@@ -42,6 +42,11 @@ public class RoutineRun {
     @Column(name = "routine_name", nullable = false, length = 200, updatable = false)
     private String routineName;
 
+    // Shared by the runs of people who started a family routine together (phase 2b, V141): each person
+    // keeps their own run, and this is what records who took part. Null for a run started alone.
+    @Column(name = "group_key", length = 64, updatable = false)
+    private String groupKey;
+
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "started_at", nullable = false, updatable = false)
     private Instant startedAt;
@@ -57,12 +62,14 @@ public class RoutineRun {
     protected RoutineRun() {
     }
 
-    public RoutineRun(Long personId, String clientKey, Long routineId, String routineName, Instant startedAt) {
+    public RoutineRun(Long personId, String clientKey, Long routineId, String routineName, Instant startedAt,
+                      String groupKey) {
         this.personId = personId;
         this.clientKey = clientKey;
         this.routineId = routineId;
         this.routineName = routineName;
         this.startedAt = startedAt;
+        this.groupKey = groupKey;
     }
 
     @PrePersist
@@ -90,6 +97,10 @@ public class RoutineRun {
 
     public String getRoutineName() {
         return routineName;
+    }
+
+    public String getGroupKey() {
+        return groupKey;
     }
 
     public Instant getStartedAt() {

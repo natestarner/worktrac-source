@@ -65,6 +65,8 @@ export default function HelpTab() {
   // they are released, everyone else's handbook -- and the export the AI connector serves
   // (helpExport.test.jsx renders with no account) -- says exactly what it always did.
   const familyRoutines = hasEarlyAccess(auth.account, EARLY_ACCESS.FAMILY_ROUTINES);
+  // Timed routines (phase 3), the same way: only a household with early access reads about them.
+  const timedRoutines = hasEarlyAccess(auth.account, EARLY_ACCESS.TIMED_ROUTINES);
   // Sign in with Apple / Google is described only where it is actually offered: this environment's
   // config.json names the providers (lib/native/socialSignIn.js). Production carries none until
   // launch, so its handbook says exactly what it always did. Words branching on configuration, not
@@ -535,9 +537,51 @@ export default function HelpTab() {
               their order. Everyone else sees who manages it and can start it, but not change it.
             </p>
             <p>
+              Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
+              you can log for. Whoever did it with you last time is already ticked (just you the first
+              time), so a regular group is one tap. Each person ticked gets the routine on their own Log,
+              at their own step with their own pills: switch people to log for each, and each picks up
+              where they left off. Each person ends it on their own, and it counts as a time done for
+              each person who logged a set. The routine&rsquo;s report lists who did it with you.
+            </p>
+            <p>
               Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
               you an ordinary routine of your own to change. Family routines aren&rsquo;t offered where people
               can&rsquo;t see each other&rsquo;s training. <ChipWait />
+            </p>
+          </>
+        )}
+
+        {timedRoutines && (
+          <>
+            <h3 className="help-h3">Timed routines (early access)</h3>
+            <p>
+              Your household is trying timed routines early. A routine has a <T>Timed</T> switch under its
+              name. Turn it on and each step gets its own settings: open a step to choose{' '}
+              <strong>Countdown</strong> (it counts down and moves on by itself) or <strong>Until done</strong>{' '}
+              (it shows the target and waits for you), its time, the rest after it, and a step note everyone
+              doing it sees (&ldquo;Easy pace&rdquo;). Cardio starts at 5:00, any other timed exercise at 0:30,
+              and an exercise you count in reps Until done. A Countdown with no time yet is marked{' '}
+              <strong>Set time</strong>. There is no rest after the last step.
+            </p>
+            <p>
+              Each step is one set: to do an exercise twice, open its step and tap <T>Duplicate</T>. Rest shows
+              as its own line under its step, and the top of the page adds it all up (&ldquo;About 52 min, plus 2
+              untimed steps&rdquo;). Turning <T>Timed</T> off hides the settings and keeps them for when you turn
+              it back on, and <T>Copy to&hellip;</T> keeps them too.
+            </p>
+            <p>
+              Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
+              a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
+              manages it sets the times. With no targets of your own you see the routine&rsquo;s reps, never
+              anyone else&rsquo;s weight.
+            </p>
+            <p>
+              For now a timed routine runs like any other: <T>Start routine</T> opens its first step, and the
+              Log screen&rsquo;s <strong>Target</strong> line shows the step&rsquo;s time, the rest after it and its
+              step note (&ldquo;Target 5:00 &middot; rest 0:30 &middot; Easy pace&rdquo;). Nothing is filled in for
+              you. If a Countdown has no time, starting asks once first and runs that step as Until done.
+              Saving a routine needs a connection; starting one doesn&rsquo;t. <ChipWait />
             </p>
           </>
         )}

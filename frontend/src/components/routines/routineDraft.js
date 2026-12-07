@@ -1,4 +1,5 @@
 import { arrayMove } from '@dnd-kit/sortable';
+import { ROUTINE_STANDARD, ROUTINE_TIMED, isTimedRoutine, withStepDefaults } from '../../utils/timedSteps';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -11,11 +12,13 @@ import { arrayMove } from '@dnd-kit/sortable';
 //   routineId: null (a new routine) | number (the routine being edited),
 //   name: string,
 //   family: boolean,          // the Family switch (phase 2a): shared with the household
+//   timed: boolean,           // the Timed switch (phase 3): its steps' settings and targets show
 //   editable: boolean,        // may this login change the routine itself (RoutineDto.editable)
 //   managedByName: string|null, // who manages a family routine, for the locked page's line
-//   rows: [{ key, stepId, exerciseId, timed, targetWeight, targetReps, targetUnit, inheritedReps }],
+//   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit, inheritedReps,
+//            stepMode, durationSeconds, restAfterSeconds, note }],
 //   nextKey: number,          // keys are never reused, and must survive a reload
-//   base: { name, family, steps }, // what was loaded, to tell whether anything changed
+//   base: { name, family, timed, steps }, // what was loaded, to tell whether anything changed
 // }
 //
 // Rows are OCCURRENCES, not exercise ids: a routine may list an exercise twice (bench, row, bench),
@@ -37,19 +40,30 @@ import { arrayMove } from '@dnd-kit/sortable';
 //
 // A draft persisted before 2a has no family/editable/managedByName: it reads as an ordinary routine
 // this login may change, which is what every routine was then.
+//
+// Phase 3, timed routines. Each row also carries the step's SHARED settings (stepMode,
+// durationSeconds, restAfterSeconds, note: utils/timedSteps.js), which the server stores on the step
+// and everyone doing it sees. Like the targets they ride along on every save, Timed on or off:
+// turning Timed off HIDES them, it never drops them, so turning it back on loses nothing. A row with
+// no mode yet (added while Timed was off, or saved by an older build) gets its defaults the moment
+// the routine is timed: when the switch goes on, when a step is added to a timed routine, and on
+// the way out (routineRequest), so what the page shows is what is saved. A draft persisted before
+// phase 3 has none of these: an ordinary routine with no settings, which is what it was.
 
 // Whether a routine's page shows everyone's own targets: only on a TIMED routine (Nate, Dec 6). On
-// a plain routine the fields were one more thing per step to look past. `steps` are a draft's rows
-// or a RoutineDto's exercises; a step is timed once Phase 3 gives it a timer (`timed`), so until
-// then no routine shows them. Only the fields are hidden: the targets still load, ride along and go
-// back on save, and their own write (saveRoutineTargets, PUT .../targets) is unchanged, ready for
-// the routines that show them.
-export function showsTargets(steps) {
-  return (steps ?? []).some((step) => step?.timed === true);
+// a plain routine the fields were one more thing per step to look past. `routine` is a RoutineDto or
+// a draft. Only the fields are hidden: the targets still load, ride along and go back on save, and
+// their own write (saveRoutineTargets, PUT .../targets) is the same either way.
+export function showsTargets(routine) {
+  return isTimedRoutine(routine);
+}
+
+function settingsOf(r) {
+  return [r.stepMode ?? null, r.durationSeconds ?? null, r.restAfterSeconds ?? null, r.note ?? null];
 }
 
 function stepsOf(rows) {
-  return rows.map((r) => [r.exerciseId, r.targetWeight ?? null, r.targetReps ?? null, r.targetUnit ?? null]);
+  return rows.map((r) => [r.exerciseId, r.targetWeight ?? null, r.targetReps ?? null, r.targetUnit ?? null, ...settingsOf(r)]);
 }
 
 export function draftFromRoutine(routine) {
@@ -59,25 +73,30 @@ export function draftFromRoutine(routine) {
       key: i + 1,
       stepId: e.id ?? null,
       exerciseId: e.exerciseId,
-      timed: e.timed === true,
       targetWeight: own ? (e.targetWeight ?? null) : null,
       targetReps: own ? (e.targetReps ?? null) : null,
       targetUnit: own ? (e.targetUnit ?? null) : null,
       inheritedReps: own ? null : (e.targetReps ?? null),
+      stepMode: e.stepMode ?? null,
+      durationSeconds: e.durationSeconds ?? null,
+      restAfterSeconds: e.restAfterSeconds ?? null,
+      note: e.note ?? null,
     };
   });
   const name = routine?.name ?? '';
   const family = routine?.family === true;
+  const timed = isTimedRoutine(routine);
   return {
     routineId: routine?.id ?? null,
     name,
     family,
+    timed,
     // Absent (a routine cached before 2a) is "yes": the server still refuses, with its own message.
     editable: routine?.editable !== false,
     managedByName: routine?.managedByName ?? null,
     rows,
     nextKey: rows.length + 1,
-    base: { name, family, steps: stepsOf(rows) },
+    base: { name, family, timed, steps: stepsOf(rows) },
   };
 }
 
@@ -86,6 +105,7 @@ export function isDraftDirty(draft) {
   if (!draft) return false;
   if (draft.name !== draft.base?.name) return true;
   if (!!draft.family !== !!draft.base?.family) return true;
+  if (!!draft.timed !== !!draft.base?.timed) return true;
   return JSON.stringify(stepsOf(draft.rows)) !== JSON.stringify(draft.base?.steps ?? []);
 }
 
@@ -95,6 +115,28 @@ export function setDraftName(draft, name) {
 
 export function setDraftFamily(draft, family) {
   return { ...draft, family: !!family };
+}
+
+// The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
+// is the catalog lookup); off, nothing is touched, only hidden.
+export function setDraftTimed(draft, timed, exerciseOf) {
+  if (!timed) return { ...draft, timed: false };
+  return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
+}
+
+// One step's shared settings: any of stepMode, durationSeconds, restAfterSeconds, note.
+export function setRowSettings(draft, key, patch) {
+  return { ...draft, rows: draft.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) };
+}
+
+// Duplicate (Nate, Dec 3: one set per step, so doing an exercise twice is two steps): an exact copy
+// of the step right below it, settings and targets included, as a NEW step (no stepId).
+export function duplicateRow(draft, key) {
+  const index = draft.rows.findIndex((r) => r.key === key);
+  if (index === -1) return draft;
+  const copy = { ...draft.rows[index], key: draft.nextKey, stepId: null };
+  const rows = [...draft.rows.slice(0, index + 1), copy, ...draft.rows.slice(index + 1)];
+  return { ...draft, rows, nextKey: draft.nextKey + 1 };
 }
 
 // One step's own targets. A weight with no unit takes the one given (the account's default); a
@@ -116,17 +158,25 @@ export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUn
   };
 }
 
-// Appended in the order given -- the order they were ticked ("Add 4", Nate, Dec 3).
-export function appendExercises(draft, exerciseIds) {
+// Appended in the order given -- the order they were ticked ("Add 4", Nate, Dec 3). On a timed
+// routine each takes its defaults.
+export function appendExercises(draft, exerciseIds, exerciseOf) {
   let nextKey = draft.nextKey;
-  const added = exerciseIds.map((exerciseId) => ({
-    key: nextKey++,
-    stepId: null,
-    exerciseId,
-    targetWeight: null,
-    targetReps: null,
-    targetUnit: null,
-  }));
+  const added = exerciseIds.map((exerciseId) => {
+    const row = {
+      key: nextKey++,
+      stepId: null,
+      exerciseId,
+      targetWeight: null,
+      targetReps: null,
+      targetUnit: null,
+      stepMode: null,
+      durationSeconds: null,
+      restAfterSeconds: null,
+      note: null,
+    };
+    return draft.timed ? withStepDefaults(row, exerciseOf?.(exerciseId)) : row;
+  });
   return { ...draft, rows: [...draft.rows, ...added], nextKey };
 }
 
@@ -141,19 +191,29 @@ export function moveRow(draft, fromIndex, toIndex) {
 }
 
 // The create/update request. Duplicates are kept in order: the server stores one row per position.
-export function routineRequest(draft, defaultUnit) {
+// `routineType` is always sent: it is what tells the server this build sends the steps' settings,
+// which are then the whole truth like the targets (RoutineRequest#sendsStepSettings).
+export function routineRequest(draft, defaultUnit, exerciseOf) {
   return {
     name: draft.name.trim(),
     family: !!draft.family,
-    exercises: draft.rows.map((row) => ({
-      ...(row.stepId != null ? { id: row.stepId } : {}),
-      exerciseId: row.exerciseId,
-      targetWeight: row.targetWeight ?? null,
-      targetReps: row.targetReps ?? null,
-      // ⚠️ A weight with no unit is uninterpretable, and the database refuses the pairing
-      // (CK_routine_exercises_target_unit). A loaded row keeps the unit it was WRITTEN in.
-      targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? defaultUnit ?? 'lb'),
-    })),
+    routineType: draft.timed ? ROUTINE_TIMED : ROUTINE_STANDARD,
+    exercises: draft.rows.map((r) => {
+      const row = draft.timed ? withStepDefaults(r, exerciseOf?.(r.exerciseId)) : r;
+      return {
+        ...(row.stepId != null ? { id: row.stepId } : {}),
+        exerciseId: row.exerciseId,
+        targetWeight: row.targetWeight ?? null,
+        targetReps: row.targetReps ?? null,
+        // ⚠️ A weight with no unit is uninterpretable, and the database refuses the pairing
+        // (CK_routine_exercises_target_unit). A loaded row keeps the unit it was WRITTEN in.
+        targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? defaultUnit ?? 'lb'),
+        stepMode: row.stepMode ?? null,
+        durationSeconds: row.durationSeconds ?? null,
+        restAfterSeconds: row.restAfterSeconds ?? null,
+        note: row.note?.trim() ? row.note.trim() : null,
+      };
+    }),
   };
 }
 

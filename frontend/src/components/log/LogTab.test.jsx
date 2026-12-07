@@ -23,6 +23,10 @@ import { endWorkout } from '../../api/sessions';
 // RestTimerBar. ExercisePicker/ExerciseDetail/SessionSummary are mocked out since their
 // own behavior is covered elsewhere -- this test only exercises LogTab's routine card.
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({
+  // useRoutineStart (the routine prompt's Start) reads the household: one person, no early access.
+  useAuth: vi.fn(() => ({ account: null, people: [{ id: 7, name: 'Nate' }], membership: null })),
+}));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The search screen's UIContext pair (LogTab opens and closes it); closed unless a test says so.
 const SEARCH_UI = { exerciseSearchOpen: false, setExerciseSearchOpen: vi.fn(), setEndSheet: vi.fn() };

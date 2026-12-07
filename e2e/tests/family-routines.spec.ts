@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
-import { addExerciseToRoutine } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
 
 // Family routines (phase 2a): one routine shared with the household, behind a per-household early
 // access switch. FamilyRoutineTest covers every status code; what only a browser can prove is that
@@ -17,6 +17,11 @@ async function addPerson(page: Page, name: string) {
   await page.getByPlaceholder('Name', { exact: true }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.locator('.app-chrome').getByRole('button', { name, exact: true })).toBeVisible();
+}
+
+// A person's pill by name, mid-workout or not ("Resting Nate Workout in progress").
+function personPill(page: Page, name: string) {
+  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
 function routinesTab(page: Page) {
@@ -135,5 +140,44 @@ test.describe('Family routines', () => {
     await page.locator('.app-chrome').getByRole('button', { name: 'Nate', exact: true }).click();
     await routinesTab(page).click();
     await expect.poll(() => routineOrder(page)).toEqual(['Family Night', "Nate's Arms"]);
+  });
+
+  // Phase 2b: "Who's doing this?" ticks whoever did it last time, so a regular group is one tap.
+  // The offline half, and each person's own card and position, is parity-family-start.spec.ts.
+  test("last time's group is ticked the next time it starts", async ({ page, request }) => {
+    const ownerEmail = await registerHousehold(page, request, 'Nate');
+    await addPerson(page, 'Sam');
+    await addPerson(page, 'Lily');
+    await setEarlyAccess(request, ownerEmail);
+    await seedRoutine(page, request, 'Nate', 'Family Night', true);
+    await page.reload();
+    await personPill(page, 'Nate').click();
+
+    await routinesTab(page).click();
+    await page.getByRole('button', { name: 'Start routine' }).click();
+    let ask = page.getByRole('dialog', { name: "Who's doing this?" });
+    await ask.getByRole('checkbox', { name: 'Lily' }).check();
+    await ask.getByRole('button', { name: 'Start for 2' }).click();
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await personPill(page, 'Lily').click();
+    await expect(page.getByText('1 of 1')).toBeVisible();
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+    await personPill(page, 'Nate').click();
+
+    // Both sets are in: Nate's list counts the run, and a fresh look reads last time's group.
+    await routinesTab(page).click();
+    await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
+    await page.reload();
+    await routinesTab(page).click();
+    await page.getByRole('button', { name: 'Start routine' }).click();
+    ask = page.getByRole('dialog', { name: "Who's doing this?" });
+    await expect(ask.getByRole('checkbox', { name: 'Nate' })).toBeChecked();
+    await expect(ask.getByRole('checkbox', { name: 'Lily' })).toBeChecked();
+    await expect(ask.getByRole('checkbox', { name: 'Sam' })).not.toBeChecked();
+    // Both are still partway through it, and starting begins it again for them.
+    await expect(ask.getByText('Partway through this one. Starting begins it again.', { exact: true })).toHaveCount(2);
   });
 });

@@ -21,10 +21,12 @@ import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { editSession } from '../../api/sessions';
 import { localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
 import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
+import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
+import { useRoutineStart } from '../routines/useRoutineStart';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -49,7 +51,6 @@ export default function LogTab() {
     routineLoggedSteps,
     routineRun,
     editingSession,
-    startRoutine,
     jumpToRoutineIndex,
     nextExerciseInRoutine,
     endRoutine,
@@ -419,11 +420,9 @@ export default function LogTab() {
     refetchHistory();
   }
 
-  function handleStartRoutine(routine) {
-    startRoutine(routine.id, { routineName: routine.name, freshWorkout: !liveSession });
-    const first = routine.exercises[0]?.exerciseId;
-    if (first != null) openExercise(first);
-  }
+  // The routine prompt's Start: the one start every routine goes through, which asks "Who's doing
+  // this?" first for a family routine (phase 2b, routines/useRoutineStart.jsx).
+  const { startRoutine: handleStartRoutine, whoSheet } = useRoutineStart();
 
   // A routine step's exercise. Stepping replaces the exercise screen rather than adding to it, so
   // Back leaves the routine instead of walking back through its steps (the pills are how you move
@@ -805,6 +804,12 @@ export default function LogTab() {
               //
               // Null whenever no routine is running, which is most of the time.
               prescribed={activeRoutine?.exercises?.[routineIndex] ?? null}
+              // A timed routine's step also shows its time, the rest after it and its step note on the
+              // Target line (phase 3). The rest is as it is RUN: none after the last step.
+              prescribedTimed={isTimedRoutine(activeRoutine)}
+              prescribedRestSeconds={
+                activeRoutine ? restAfter(activeRoutine.exercises?.[routineIndex], routineIndex, activeRoutine.exercises?.length ?? 0) : 0
+              }
               // The run this set joins (phase 1d). The step only when the set is for the current
               // step's exercise -- an off-script set is in the run but at no step, the same rule
               // handleSetLogged applies to the pills.
@@ -855,6 +860,7 @@ export default function LogTab() {
           onSaved={handleExerciseCreated}
         />
       )}
+      {whoSheet}
     </div>
   );
 }

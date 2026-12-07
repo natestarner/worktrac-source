@@ -7,6 +7,7 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/stats/**"
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "frontend/src/components/routines/**"
+  - "frontend/src/utils/timedSteps.js"
 ---
 
 # Workout data model invariants
@@ -537,9 +538,73 @@ timed and cardio steps in routines", Phase 2.
 - **The app offers Family and Your targets only with early access** (`utils/earlyAccess.js`), so
   every other household sees exactly the builder it had.
 - **Target fields show only on a TIMED routine** (Nate, Dec 6: hidden on routines that aren't
-  timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (a step with
-  `timed: true`), used by the builder and the Routines list's Set targets; no step is timed until
-  Phase 3, so today no routine shows them. Only the FIELDS are hidden: every target still loads,
+  timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (the routine's
+  or the draft's type, `timedSteps.js#isTimedRoutine`), used by the builder and the Routines list's
+  Set targets. Only the FIELDS are hidden: every target still loads,
   rides along on save, and `PUT .../targets` and the Log screen's Target line are unchanged. A
   family routine somebody else manages therefore offers no way into the builder on a plain routine
   (its card lists the steps; Start, Copy to... and the report remain).
+
+## Runs done together (phase 2b, V141)
+
+Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
+
+- **Each person has their OWN run; a group key ties them.** Never one shared `routine_runs` row:
+  `person_id` cascades from `people` and `workout_sets.routine_run_id` is NO ACTION, so removing one
+  person would break everyone else's sets. The device mints `groupKey` once at Start
+  (`AppStateContext#startRoutineTogether`), and each person's run key separately.
+- **`groupKey` is lenient like the rest of `routineRun`** (`cleanKey`): blank or too long is
+  dropped, never a 4xx. It is stored once, at the run's open (`updatable = false`).
+- **Who took part = runs with that group key THAT HAVE A SET**, read inside the account
+  (`tallyByRoutine`'s join, `findTogetherWith`). Ticked but logged nothing is not taking part; a
+  forged or colliding key in another household names nobody. `FamilyRoutineRunTest` pins both
+  (each account check verified red).
+- **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
+  run started alone; empty if never done, and empty where members can't see each other). The app
+  ticks it, filtered to who this login can still log for.
+- **The report's `people` is the person first, then the others by name; only the person where
+  members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
+- **History is unchanged on purpose**: naming the others there would put another person's data
+  into History's fingerprint.
+- **The question shows only when all hold:** the routine is Family, the household has
+  `FAMILY_ROUTINES`, members see each other, and this login can write two or more people
+  (`useRoutineStart#asksWho`). Every other start is the one-person start it always was.
+
+## Timed routines (phase 3, V142-V143)
+
+Full narrative: `docs/architecture/data-model.md`, "Timed routines". Plan: the Claude Doc "Huddle:
+timed and cardio steps in routines", Phase 3.
+
+- **`routines.routine_type` is a TYPE (`standard` | `timed`), not a flag** like `is_family`:
+  Family is a property any routine can have, Timed is what kind of routine it is (the player and
+  its review are its own code). Default `standard`, so no existing row changed.
+- **A step's SHARED settings live on the step** (`routine_exercises`: `step_mode`
+  `countdown`/`until_done`, `duration_seconds`, `rest_after_seconds`, `note`); each person's weight
+  and reps stay in `routine_step_targets`. `StepSettings` normalizes on the way in (blank note, 0
+  rest, unknown mode -> null), and a time is kept on an Until done step so switching back loses
+  nothing. One row is one set: there is no sets count, and doing an exercise twice is two steps
+  (the builder's Duplicate, a copy with no step id).
+- **Turning Timed ON needs early access (`EarlyAccessFeature.TIMED_ROUTINES`, 409 otherwise)**;
+  turning it off never does, and a timed routine stays timed (and openable) if the household
+  loses it. Unlike Family it needs no shared visibility.
+- **`RoutineRequest.routineType` null means an older build**: the server keeps the routine's type
+  AND every kept step's settings (`RoutineService#writeStepSettings` returns at once). Never let a
+  request that sent no type write settings, or an older build saving a timed routine wipes every
+  step's time. A build that sends the type sends every step's settings, by position, and they
+  replace what was there. `TimedRoutineTest`'s OlderBuilds block (verified red).
+- **Timed off keeps the settings, hidden.** The draft and the request carry them either way, so
+  turning Timed back on loses nothing. Copy keeps the type and every step's settings.
+- **The defaults are applied by the app, at the moment a step is in a timed routine**
+  (`timedSteps.js#withStepDefaults`: cardio 5:00 Countdown, any other Time exercise 0:30 Countdown,
+  a rep exercise Until done; no rest, no note). A step with any mode keeps it. Cardio is the
+  library's names (`LIBRARY_CARDIO`, checked against the picture files) plus a household exercise
+  with the Cardio muscle: there is no cardio field.
+- **No rest after the last step**: not offered, not counted, not shown on the Log screen
+  (`timedSteps.js#restAfter`). A last step's stored rest is kept, hidden, in case it moves up.
+- **A Countdown with no time is the amber "Set time"**, and starting the routine warns once
+  (`useRoutineStart`, "Start anyway") and runs those steps as Until done. Nothing is saved.
+- **`timedSteps.js` is the one place these rules live** (the total, the summary, the Target line),
+  so the builder, the Routines list, the start and the Log screen can never disagree.
+- **The step note is a FOURTH note concept**, so it is always labelled "Step note", never just
+  "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
+  shown to everyone doing that step.

@@ -54,6 +54,24 @@ public class RoutineExercise {
     @Column(name = "target_unit", length = 2)
     private String targetUnit;
 
+    // ── Step settings (V143, phase 3) ──────────────────────────────────────────────────────────
+    //
+    // What a TIMED routine's step shares with everyone doing it; personal weight and reps live in
+    // routine_step_targets. All null on a step that has never been in a timed routine. Kept, hidden,
+    // when a routine's Timed switch goes off, and kept on a step an older app build saves without
+    // them (RoutineService#keepSteps). Set together through setSettings.
+    @Column(name = "step_mode", length = 12)
+    private String stepMode;
+
+    @Column(name = "duration_seconds")
+    private Integer durationSeconds;
+
+    @Column(name = "rest_after_seconds")
+    private Integer restAfterSeconds;
+
+    @Column(name = "note", length = 200)
+    private String note;
+
     protected RoutineExercise() {
     }
 
@@ -109,5 +127,18 @@ public class RoutineExercise {
         this.targetWeight = weight;
         this.targetReps = reps;
         this.targetUnit = weight == null ? null : unit;
+    }
+
+    public StepSettings getSettings() {
+        return new StepSettings(stepMode, durationSeconds, restAfterSeconds, note);
+    }
+
+    /** The step's shared settings, all four at once (StepSettings normalizes them). */
+    public void setSettings(StepSettings settings) {
+        StepSettings s = settings == null ? StepSettings.NONE : settings;
+        this.stepMode = s.stepMode();
+        this.durationSeconds = s.durationSeconds();
+        this.restAfterSeconds = s.restAfterSeconds();
+        this.note = s.note();
     }
 }

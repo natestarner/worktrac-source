@@ -46,7 +46,8 @@ import {
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
 import { formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
-import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
+import { formatSetSpaced } from '../../utils/formatSet';
+import { formatStepTarget } from '../../utils/timedSteps';
 import WeightRepsStepper from './WeightRepsStepper';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import CustomFieldEditorModal from '../shared/CustomFieldEditorModal';
@@ -101,6 +102,10 @@ export default function ExerciseDetail({
   // The routine exercise being followed at this position, when a routine is running -- carrying
   // whatever the trainer prescribed. Null the rest of the time.
   prescribed = null,
+  // Whether that routine is a TIMED one (phase 3): then the Target line also shows the step's time,
+  // the rest after it and its step note. `prescribedRestSeconds` is that rest, 0 for none.
+  prescribedTimed = false,
+  prescribedRestSeconds = 0,
   // The routine run this set belongs to (phase 1d), or null: { key, routineId, routineName,
   // startedAt, stepId }. Carried on the set's own durable variables, so a set queued offline still
   // opens or joins its run when it lands.
@@ -122,8 +127,15 @@ export default function ExerciseDetail({
   const muscleMap = useMuscleMap();
   const activePersonName = people.length >= 2 ? people.find((p) => p.id === personId)?.name : null;
   const activePersonFirstName = activePersonName?.split(' ')[0];
-  // Null whenever no routine is running, or the routine prescribes nothing at this position.
-  const targetLabel = formatTarget(prescribed ?? {});
+  // Null whenever no routine is running, or the routine prescribes nothing at this position. On a
+  // timed routine: "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
+  const targetLabel =
+    [
+      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds }),
+      prescribedTimed ? prescribed?.note?.trim() : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || null;
   const {
     weightDraft,
     repsDraft,

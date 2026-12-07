@@ -15,7 +15,12 @@ import java.time.Instant;
  * little as possible"). So this carries no bean validation and is not {@code @Valid} on
  * {@code LogSetRequest}: a key that is blank or too long, a routine that has since been deleted, or a
  * step that is no longer in it simply leaves the set out of the run, or at no step -- never a 400.
+ *
+ * <p>{@code groupKey} (phase 2b) is shared by the runs of everyone who started a family routine
+ * together ("Who's doing this?"); null, or absent from a build before it, for a run started alone.
+ * Like the rest, it is read only when the run is opened and never refuses the set.
  * {@code RoutineRunService.attach} is where that leniency lives.
  */
-public record LogSetRoutineRun(String key, Long routineId, String routineName, Instant startedAt, Long stepId) {
+public record LogSetRoutineRun(String key, Long routineId, String routineName, Instant startedAt, Long stepId,
+                               String groupKey) {
 }

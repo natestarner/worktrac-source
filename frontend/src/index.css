@@ -1122,6 +1122,141 @@ span.routine-step-grip {
   vertical-align: middle;
 }
 
+/* --- A timed routine's steps (phase 3) ------------------------------------------------------
+   The total under the title, a one-line summary under each step's name, the settings in its
+   details, and the rest after a step as its own slim row inside the same list item (so it moves
+   with its step). */
+.routine-builder-title--timed {
+  margin-bottom: var(--space-1);
+}
+
+.routine-builder-total {
+  margin: 0 0 var(--space-5);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* The name and its summary line, in the name's place on the row. A tap here opens the step like
+   the chevron. */
+.routine-step-heading {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-2);
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+.routine-step-heading .routine-step-name {
+  display: block;
+  margin-left: 0;
+}
+
+.routine-step-summary {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The amber cue on a Countdown with no time yet: words, not only a colour. */
+.routine-step-set-time {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* The settings need the row's whole width on a phone (a two-way toggle under the name's column
+   left ~230px at 375px), so a timed step's details start at the row's own padding. Two classes, so
+   it also wins over the locked step's indent above. */
+.routine-step-details.routine-step-details--timed {
+  padding-left: var(--space-3);
+}
+
+.routine-step-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.routine-step-setting-hint,
+.routine-step-setting-line {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.routine-step-setting-note {
+  color: var(--color-text);
+}
+
+/* A setting picked on the time sheet: label left, value right, one 44px row. */
+.routine-step-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.routine-step-setting-value {
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.routine-step-note {
+  margin: 0 0 var(--space-3);
+}
+
+.routine-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* "Rest 1:00": a slim row under its step, lined up with the name. A dense row, so 40px. */
+.routine-step-rest {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 var(--space-3) 0 calc(88px + var(--space-3));
+  border: none;
+  border-top: 1px dashed var(--color-border);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+button.routine-step-rest {
+  cursor: pointer;
+}
+
+.routine-step-row--locked ~ .routine-step-rest {
+  padding-left: calc(44px + var(--space-3));
+}
+
 .routine-step-targets {
   margin: 0 0 var(--space-3);
 }
@@ -1224,6 +1359,35 @@ span.routine-step-grip {
 /* Copy to...'s person checkboxes in the app's colour, not the browser's blue. */
 .copy-routine-person input[type='checkbox'] {
   accent-color: var(--color-accent-strong);
+}
+
+/* "Who's doing this?" (WhoIsDoingThisSheet): one tick-box row per person, a full 44px tap target. */
+.who-picker-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.who-picker-person input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--color-accent-strong);
+}
+
+.who-picker-hint {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+  color: var(--color-muted);
 }
 
 /* The Add exercises screen: the Log search's screen (.exercise-search-bar above), with the chips

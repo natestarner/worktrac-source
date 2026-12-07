@@ -8,11 +8,11 @@ import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
-import { useLiveSession } from '../../hooks/useLiveSession';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isDraftDirty, showsTargets } from './routineDraft';
+import { formatRoutineLength, isTimedRoutine } from '../../utils/timedSteps';
 import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
 import { timesDoneLabel } from '../../utils/routineRuns';
 import { formatDate } from '../../utils/datetime';
@@ -27,7 +27,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
-import { useExerciseScreen } from '../log/useExerciseScreen';
+import { useRoutineStart } from './useRoutineStart';
 
 // Routines are listed in the person's OWN order (routines.sort_order, V61/V62), which they set
 // here by dragging. It replaced created_at ASC -- oldest first -- which put the routine someone
@@ -54,15 +54,14 @@ import { useExerciseScreen } from '../log/useExerciseScreen';
 // offline, a tab switch, a reload -- is one tap from where it was.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, startRoutine, routineDraft, clearRoutineDraft } = useAppState();
-  const { openExercise } = useExerciseScreen();
+  const { activePersonId, routineDraft, clearRoutineDraft } = useAppState();
+  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
+  const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, showToast } = useUI();
   // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
   const { routines, loading, unavailable, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
-  // Whether a workout is already under way when a routine starts (AppStateContext#startRoutine).
-  const { session: liveSession } = useLiveSession(activePersonId);
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
@@ -123,14 +122,6 @@ export default function RoutinesTab() {
       title: 'Discard changes?',
       confirmLabel: 'Discard',
     });
-  }
-
-  function handleStart(routine) {
-    startRoutine(routine.id, { routineName: routine.name, freshWorkout: !liveSession });
-    // Straight to the first exercise; Back from it returns here.
-    const first = routine.exercises[0]?.exerciseId;
-    if (first != null) openExercise(first);
-    else navigate('/app/log');
   }
 
   // Had no try/catch at all: a failed delete rejected into nothing, the row stayed on screen, and
@@ -359,6 +350,7 @@ export default function RoutinesTab() {
                 </span>
                 <span style={reorderRowNameStyle}>{activeRoutine.name}</span>
                 {activeRoutine.family === true && <FamilyTag />}
+                {isTimedRoutine(activeRoutine) && <TimedTag />}
               </div>
             ) : null}
           </DragOverlay>
@@ -374,6 +366,7 @@ export default function RoutinesTab() {
                   <div className="routine-card-title">
                     <span style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</span>
                     {r.family === true && <FamilyTag />}
+                    {isTimedRoutine(r) && <TimedTag />}
                   </div>
                   {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
                       is resolved server-side in one batched lookup; null is legitimate and means a
@@ -422,7 +415,7 @@ export default function RoutinesTab() {
                     </OfflineDisabledWrap>
                   ) : (
                     familyAccess &&
-                    showsTargets(r.exercises) && (
+                    showsTargets(r) && (
                       <OfflineDisabledWrap message="Setting targets needs a connection.">
                         <ReadOnlyWrap personId={activePersonId}>
                           <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
@@ -447,6 +440,9 @@ export default function RoutinesTab() {
                 </div>
               </div>
               <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
+                {/* A timed routine's length leads the line ("About 52 min"), from the same rule as the
+                    builder's header (timedSteps.js#routineTotal). */}
+                {isTimedRoutine(r) && formatRoutineLength(r.exercises) && `${formatRoutineLength(r.exercises)} · `}
                 {r.exercises.map((e) => e.exerciseName).join(', ')}
               </div>
               {/* How often it has been done (phase 1d), and the way into its report. A read, so it
@@ -481,6 +477,7 @@ export default function RoutinesTab() {
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
+      {whoSheet}
     </div>
   );
 }
@@ -549,6 +546,7 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
       />
       <span style={reorderRowNameStyle}>{routine.name}</span>
       {routine.family === true && <FamilyTag />}
+      {isTimedRoutine(routine) && <TimedTag />}
     </div>
   );
 }
@@ -559,6 +557,11 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
 // tag can't collide with a Playwright getByRole name match.
 function FamilyTag() {
   return <span className="routine-tag">Family</span>;
+}
+
+// A timed routine (phase 3), the same way. "Timed" is in no button's accessible name here either.
+function TimedTag() {
+  return <span className="routine-tag">Timed</span>;
 }
 
 // The top-of-tab action row, --space-6 above the list like History's and PRs' controls blocks
