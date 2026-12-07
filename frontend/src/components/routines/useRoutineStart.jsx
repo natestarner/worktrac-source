@@ -1,0 +1,107 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { queryClient } from '../../lib/queryClient';
+import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useLiveSession } from '../../hooks/useLiveSession';
+import { queryKeys } from '../../api/queryKeys';
+import { isSessionEnded } from '../../lib/endedSessions';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { useExerciseScreen } from '../log/useExerciseScreen';
+import { LOG_PATH, exercisePath } from '../log/searchRoute';
+import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
+
+// The ONE start for every routine (the plan's "One start"): the Routines tab's Start routine and the
+// Log page's routine prompt both come through here. A routine starts for the person on screen, as it
+// always has, unless it is a FAMILY routine this household has early access to and this login can log
+// for two or more people: then "Who's doing this?" asks first (phase 2b), and Start starts it for
+// everyone ticked.
+//
+// Starting writes nothing to the server either way -- the device names each run -- so this is one code
+// path in every connectivity mode (parity-routine-start.spec.ts, parity-family-start.spec.ts).
+//
+// Returns `startRoutine(routine)` and `whoSheet`, the sheet to render while it asks (null otherwise).
+// `goToLogWhenEmpty`: a routine with no steps opens the Log page (the Routines tab), or stays put
+// (the Log page itself).
+export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
+  const navigate = useNavigate();
+  const { openExercise } = useExerciseScreen();
+  const { activePersonId, startRoutine: startForOne, startRoutineTogether, activeRoutinesByPerson } = useAppState();
+  const { account, people } = useAuth();
+  const { canWritePerson } = useAccountAccess();
+  const { session: liveSession } = useLiveSession(activePersonId);
+  const [asking, setAsking] = useState(null); // the family routine "Who's doing this?" is asking about
+
+  // Whether a workout is already under way for this person when the routine starts
+  // (AppStateContext#startRoutine's freshWorkout). The person on screen through useLiveSession, as
+  // before; anyone else ticked from the same cache entry with the same ended-workout suppression.
+  function hasLiveWorkout(personId) {
+    if (String(personId) === String(activePersonId)) return !!liveSession;
+    const session = queryClient.getQueryData(queryKeys.liveSession(personId));
+    return !!session && !isSessionEnded(personId, session.id);
+  }
+
+  const pickable = (people ?? []).filter((p) => canWritePerson(p.id));
+
+  function asksWho(routine) {
+    return (
+      routine.family === true &&
+      hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES) &&
+      account?.membersSeeEveryone !== false &&
+      pickable.length >= 2
+    );
+  }
+
+  function openFirstStep(routine) {
+    const first = routine.exercises?.[0]?.exerciseId;
+    if (first != null) openExercise(first);
+    else if (goToLogWhenEmpty) navigate(LOG_PATH);
+  }
+
+  function startRoutine(routine) {
+    if (asksWho(routine)) {
+      setAsking(routine);
+      return;
+    }
+    startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId) });
+    openFirstStep(routine);
+  }
+
+  function startTogether(routine, personIds) {
+    const first = routine.exercises?.[0]?.exerciseId;
+    const holdingIncluded = personIds.some((id) => String(id) === String(activePersonId));
+    startRoutineTogether(routine.id, {
+      routineName: routine.name,
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId) })),
+      firstPath: first != null ? exercisePath(first) : LOG_PATH,
+      // The person holding the device stays on screen when they are doing it too. Otherwise the first
+      // person ticked is, and AppShell's person switch opens their first step.
+      activePersonId: holdingIncluded ? activePersonId : personIds[0],
+    });
+    setAsking(null);
+    if (holdingIncluded) openFirstStep(routine);
+  }
+
+  // Last time's group, as far as this login can log for them now; the person starting it the first
+  // time (RoutineDto.lastTogether is empty), or when nobody from last time is still here.
+  function initialFor(routine) {
+    const last = (routine.lastTogether ?? []).filter((id) => pickable.some((p) => String(p.id) === String(id)));
+    if (last.length > 0) return last;
+    return pickable.some((p) => String(p.id) === String(activePersonId)) ? [activePersonId] : [pickable[0]?.id];
+  }
+
+  const whoSheet = asking ? (
+    <WhoIsDoingThisSheet
+      routine={asking}
+      people={pickable}
+      initial={initialFor(asking)}
+      busyWith={activeRoutinesByPerson}
+      activePersonId={activePersonId}
+      onStart={(ids) => startTogether(asking, ids)}
+      onClose={() => setAsking(null)}
+    />
+  ) : null;
+
+  return { startRoutine, whoSheet };
+}

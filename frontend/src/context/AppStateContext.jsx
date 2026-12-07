@@ -25,7 +25,10 @@ const PERSON_DEFAULTS = {
   // The routine step indexes a set has been logged AT. By position, not exercise id, for the same
   // reason routineIndex is: a routine can repeat an exercise. Read through utils/routineProgress.js.
   routineLoggedSteps: [],
-  // The run of the active routine (phase 1d): { key, routineId, routineName, startedAt }, or null.
+  // The run of the active routine (phase 1d): { key, routineId, routineName, startedAt, freshWorkout,
+  // groupKey }, or null. `groupKey` (phase 2b) is shared by everyone a family routine was started for
+  // together ("Who's doing this?"): each person keeps their OWN run and key, and the group key is
+  // what records who took part. Absent for a routine started alone.
   // The DEVICE names the run with `key` when the routine starts, so starting one needs no signal:
   // every live set logged in it carries the run, and the server opens the run the first time it
   // sees the key. Ending it is one queued END_ROUTINE_RUN write, sent by the provider's watcher
@@ -223,6 +226,22 @@ export function selectRestTimersByPerson(byPerson) {
   );
 }
 
+// Who is partway through which routine, keyed by personId: { routineId, routineName }. The second
+// narrow projection across people, for the same reason as the rest timers: "Who's doing this?" has
+// to say that starting a family routine for somebody ends the routine THEY are in (phase 2b), which
+// is a fact about a person who is not the one holding the device. Only those two fields; nothing
+// else about another person's slice is read.
+export function selectActiveRoutinesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .filter(([, slice]) => slice.activeRoutineId != null)
+      .map(([personId, slice]) => [
+        personId,
+        { routineId: slice.activeRoutineId, routineName: slice.routineRun?.routineName ?? null },
+      ]),
+  );
+}
+
 // Exported (alongside initialState/PERSON_DEFAULTS) so the reducer's transitions can be unit
 // tested directly without rendering a component tree.
 export { initialState, PERSON_DEFAULTS };
@@ -354,6 +373,29 @@ export function reducer(state, action) {
         routineLoggedSteps: [],
         routineRun: action.run ?? null,
       });
+    // A family routine started for several people at once (phase 2b, "Who's doing this?"). Each
+    // picked person's slice gets the routine exactly as START_ROUTINE gives the active person one,
+    // with their own run (own key, the shared group key). Everyone but the person holding the device
+    // is sent to the first step when they are switched to: their last Log screen becomes it.
+    // `activePersonId` names who is on screen afterwards (the starter, or the first picked person
+    // when the starter didn't tick themselves); AppShell's person-switch navigation then opens their
+    // lastTab, the first step.
+    case 'START_ROUTINE_TOGETHER': {
+      let next = state;
+      for (const { personId, run } of action.starts) {
+        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run };
+        const holdingDevice = action.activePersonId != null && String(personId) === String(action.activePersonId);
+        if (!holdingDevice && action.firstPath) {
+          patch.lastTab = action.firstPath;
+          patch.lastLogPath = action.firstPath;
+        }
+        next = updatePerson(next, personId, patch);
+      }
+      if (action.activePersonId != null && String(action.activePersonId) !== String(state.activePersonId)) {
+        next = { ...next, activePersonId: action.activePersonId };
+      }
+      return next;
+    }
     // A routine started by a build from before runs (phase 1d) and still active after the update:
     // give it a run now, so its remaining sets are counted. Only ever fills an empty one.
     case 'ADOPT_ROUTINE_RUN': {
@@ -600,6 +642,24 @@ export function AppStateProvider({ children }) {
           routineId,
           run: { key: newId(), routineId, routineName, startedAt: new Date().toISOString(), freshWorkout },
         }),
+      // Phase 2b: one Start for everyone ticked on "Who's doing this?". `people` is
+      // [{ personId, freshWorkout }]; each gets their own run key, all one group key, all named here
+      // on the device so it needs no connection, exactly as startRoutine. `firstPath` is the routine's
+      // first step; `activePersonId` is who is on screen afterwards.
+      startRoutineTogether: (routineId, { routineName = null, people, firstPath = null, activePersonId = null }) => {
+        const groupKey = newId();
+        const startedAt = new Date().toISOString();
+        dispatch({
+          type: 'START_ROUTINE_TOGETHER',
+          routineId,
+          firstPath,
+          activePersonId,
+          starts: people.map(({ personId, freshWorkout = false }) => ({
+            personId,
+            run: { key: newId(), routineId, routineName, startedAt, freshWorkout, groupKey },
+          })),
+        });
+      },
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),
@@ -628,10 +688,18 @@ export function AppStateProvider({ children }) {
 
   // See selectRestTimersByPerson above for why this one projection spans every person.
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
+  const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
-    () => ({ activePersonId: state.activePersonId, hydrated, restTimersByPerson, ...active, ...actions }),
-    [state.activePersonId, hydrated, restTimersByPerson, active, actions],
+    () => ({
+      activePersonId: state.activePersonId,
+      hydrated,
+      restTimersByPerson,
+      activeRoutinesByPerson,
+      ...active,
+      ...actions,
+    }),
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

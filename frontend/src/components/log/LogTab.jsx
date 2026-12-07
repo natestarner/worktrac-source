@@ -25,6 +25,7 @@ import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
+import { useRoutineStart } from '../routines/useRoutineStart';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -49,7 +50,6 @@ export default function LogTab() {
     routineLoggedSteps,
     routineRun,
     editingSession,
-    startRoutine,
     jumpToRoutineIndex,
     nextExerciseInRoutine,
     endRoutine,
@@ -419,11 +419,9 @@ export default function LogTab() {
     refetchHistory();
   }
 
-  function handleStartRoutine(routine) {
-    startRoutine(routine.id, { routineName: routine.name, freshWorkout: !liveSession });
-    const first = routine.exercises[0]?.exerciseId;
-    if (first != null) openExercise(first);
-  }
+  // The routine prompt's Start: the one start every routine goes through, which asks "Who's doing
+  // this?" first for a family routine (phase 2b, routines/useRoutineStart.jsx).
+  const { startRoutine: handleStartRoutine, whoSheet } = useRoutineStart();
 
   // A routine step's exercise. Stepping replaces the exercise screen rather than adding to it, so
   // Back leaves the routine instead of walking back through its steps (the pills are how you move
@@ -855,6 +853,7 @@ export default function LogTab() {
           onSaved={handleExerciseCreated}
         />
       )}
+      {whoSheet}
     </div>
   );
 }

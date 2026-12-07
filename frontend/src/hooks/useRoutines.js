@@ -12,9 +12,15 @@ export function useRoutines(personId) {
     enabled: !!personId,
   });
 
+  // After a routine is saved, deleted or reordered: refresh EVERY person's list this device holds,
+  // fetched now even when nobody is looking at it. A family routine is on everyone's list (phase 2a),
+  // and "Who's doing this?" (2b) starts it for people whose screens may not be opened until the
+  // signal has gone; refreshing only the person on screen left the others' cached lists without a
+  // routine just made Family, so their routine card had nothing to show offline. Routine changes
+  // are online-only and rare, and the fan-out is bounded by the lists this device holds.
   const refetch = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: queryKeys.routines(personId) }),
-    [queryClient, personId],
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.routinesForEveryone(), refetchType: 'all' }),
+    [queryClient],
   );
 
   return {

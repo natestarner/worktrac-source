@@ -212,6 +212,8 @@ describe('HelpTab family routines', () => {
     renderHelp();
     expect(screen.getByRole('heading', { name: 'Family routines (early access)' })).toBeInTheDocument();
     expect(screen.getByText(/can start it, but not change it/)).toBeInTheDocument();
+    // Phase 2b: starting one asks who is doing it.
+    expect(screen.getByText(/lists everyone\s+you can log for/)).toBeInTheDocument();
     expect(screen.queryByText(/targets/i)).not.toBeInTheDocument();
     authState.value = { client: null };
   });

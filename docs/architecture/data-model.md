@@ -527,3 +527,42 @@ Phase 3 only has to mark its steps timed.
 **What 2a does not do.** "Who's doing this?" and one run for everyone (2b), timed routines (Phase 3)
 and any AI connector change. The connector already lists family routines, read-only, because it
 reads the same routine list (accepted in the plan).
+
+## "Who's doing this?" and runs done together (phase 2b, V141)
+
+Starting a family routine asks who is doing it: everyone this login can log for, with last time's
+group ticked. Start starts it for each person ticked. Rules: `.claude/rules/workout-data-model.md`,
+"Runs done together".
+
+**Each person keeps their own run; a group key ties them.** The plan asked for "one routine run
+that records everyone who took part". A single shared `routine_runs` row was rejected:
+`routine_runs.person_id` cascades from `people` and `workout_sets.routine_run_id` is NO ACTION, so
+removing one person would have to delete or re-home a run other people's sets hang off, and the
+plan already says runs stay with their person. So the device mints one `groupKey` at Start, gives
+every picked person their own run key, and every set carries both (`LogSetRequest.routineRun`). The
+server stores the group key on each person's run (`routine_runs.group_key`, V141, with a filtered
+index). Who took part is "the runs with this group key that have a set", read within the account.
+
+**How each surface reads with several people** (Nate approved, Dec 6):
+
+| Surface | Reads |
+|---|---|
+| The run | One per person, as before. Each person ends their own on the one end sheet (2a's design), so ending never touches several people at once (#688 is not made worse) |
+| "Nth time" | Per person: a run counts for whoever logged a set in it |
+| The report's Who | The person first, then everyone who did it with them across the report's runs, by name (`RoutineRunService#who`) |
+| History's routine line | Unchanged. "with Sam" would need another person's data in History's fingerprint |
+| Preselection | `RoutineDto.lastTogether`: the people in the person's latest done run's group (just the person for a run started alone, empty for a routine never done) |
+
+**Starting writes nothing**, so the question and the start are the same in every connectivity mode
+(`parity-family-start.spec.ts`). The people come from the auth snapshot and last time's group from
+the cached Routines list. A starter who doesn't tick themselves hands the device to the first person
+ticked; everyone else not holding the device opens on the first step when they are switched to.
+
+**Where people can't see each other** nobody else is named: `lastTogether` is empty and the report
+names the person alone, even for runs done together before the practice went private. The picker
+itself is never offered there (family routines aren't either).
+
+**Saving a routine refreshes every person's held Routines list** (`useRoutines`' refetch,
+`refetchType: 'all'`), so a routine made Family is on everyone's list on this device before the
+signal goes. Without it the person not on screen kept a list without the routine, and their routine
+card had nothing to show offline.

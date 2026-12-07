@@ -8,7 +8,6 @@ import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
-import { useLiveSession } from '../../hooks/useLiveSession';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
@@ -27,7 +26,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
-import { useExerciseScreen } from '../log/useExerciseScreen';
+import { useRoutineStart } from './useRoutineStart';
 
 // Routines are listed in the person's OWN order (routines.sort_order, V61/V62), which they set
 // here by dragging. It replaced created_at ASC -- oldest first -- which put the routine someone
@@ -54,15 +53,14 @@ import { useExerciseScreen } from '../log/useExerciseScreen';
 // offline, a tab switch, a reload -- is one tap from where it was.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, startRoutine, routineDraft, clearRoutineDraft } = useAppState();
-  const { openExercise } = useExerciseScreen();
+  const { activePersonId, routineDraft, clearRoutineDraft } = useAppState();
+  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
+  const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, showToast } = useUI();
   // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
   const { routines, loading, unavailable, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
-  // Whether a workout is already under way when a routine starts (AppStateContext#startRoutine).
-  const { session: liveSession } = useLiveSession(activePersonId);
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
@@ -123,14 +121,6 @@ export default function RoutinesTab() {
       title: 'Discard changes?',
       confirmLabel: 'Discard',
     });
-  }
-
-  function handleStart(routine) {
-    startRoutine(routine.id, { routineName: routine.name, freshWorkout: !liveSession });
-    // Straight to the first exercise; Back from it returns here.
-    const first = routine.exercises[0]?.exerciseId;
-    if (first != null) openExercise(first);
-    else navigate('/app/log');
   }
 
   // Had no try/catch at all: a failed delete rejected into nothing, the row stayed on screen, and
@@ -481,6 +471,7 @@ export default function RoutinesTab() {
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
+      {whoSheet}
     </div>
   );
 }

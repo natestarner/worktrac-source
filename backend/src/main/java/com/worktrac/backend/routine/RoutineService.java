@@ -87,7 +87,9 @@ public class RoutineService {
                 : Map.of();
 
         // How often each has been done (phase 1d): one statement for the whole list, like the names.
-        Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty() ? Map.of() : routineRunService.tallies(person.getId());
+        Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty()
+                ? Map.of()
+                : routineRunService.tallies(person.getId(), access.accountId());
 
         View view = viewFor(access, person, routines);
         return routines.stream()
@@ -405,7 +407,8 @@ public class RoutineService {
     private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
                              String managedByName) {
         return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
-                view.mayWritePerson() && mayChange(view.access(), routine), managedByName);
+                view.mayWritePerson() && mayChange(view.access(), routine), managedByName,
+                view.access().membersSeeEveryone());
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:

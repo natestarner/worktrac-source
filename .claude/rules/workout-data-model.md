@@ -543,3 +543,28 @@ timed and cardio steps in routines", Phase 2.
   rides along on save, and `PUT .../targets` and the Log screen's Target line are unchanged. A
   family routine somebody else manages therefore offers no way into the builder on a plain routine
   (its card lists the steps; Start, Copy to... and the report remain).
+
+## Runs done together (phase 2b, V141)
+
+Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
+
+- **Each person has their OWN run; a group key ties them.** Never one shared `routine_runs` row:
+  `person_id` cascades from `people` and `workout_sets.routine_run_id` is NO ACTION, so removing one
+  person would break everyone else's sets. The device mints `groupKey` once at Start
+  (`AppStateContext#startRoutineTogether`), and each person's run key separately.
+- **`groupKey` is lenient like the rest of `routineRun`** (`cleanKey`): blank or too long is
+  dropped, never a 4xx. It is stored once, at the run's open (`updatable = false`).
+- **Who took part = runs with that group key THAT HAVE A SET**, read inside the account
+  (`tallyByRoutine`'s join, `findTogetherWith`). Ticked but logged nothing is not taking part; a
+  forged or colliding key in another household names nobody. `FamilyRoutineRunTest` pins both
+  (each account check verified red).
+- **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
+  run started alone; empty if never done, and empty where members can't see each other). The app
+  ticks it, filtered to who this login can still log for.
+- **The report's `people` is the person first, then the others by name; only the person where
+  members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
+- **History is unchanged on purpose**: naming the others there would put another person's data
+  into History's fingerprint.
+- **The question shows only when all hold:** the routine is Family, the household has
+  `FAMILY_ROUTINES`, members see each other, and this login can write two or more people
+  (`useRoutineStart#asksWho`). Every other start is the one-person start it always was.

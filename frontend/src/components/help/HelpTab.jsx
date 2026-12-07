@@ -535,6 +535,14 @@ export default function HelpTab() {
               their order. Everyone else sees who manages it and can start it, but not change it.
             </p>
             <p>
+              Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
+              you can log for. Whoever did it with you last time is already ticked (just you the first
+              time), so a regular group is one tap. Each person ticked gets the routine on their own Log,
+              at their own step with their own pills: switch people to log for each, and each picks up
+              where they left off. Each person ends it on their own, and it counts as a time done for
+              each person who logged a set. The routine&rsquo;s report lists who did it with you.
+            </p>
+            <p>
               Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
               you an ordinary routine of your own to change. Family routines aren&rsquo;t offered where people
               can&rsquo;t see each other&rsquo;s training. <ChipWait />
