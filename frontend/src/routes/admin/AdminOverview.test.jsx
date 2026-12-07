@@ -33,6 +33,9 @@ const overview = {
   accountsWithCheckIns: 2,
   accountsWithMoreThanOneLogin: 3,
   accountsWithoutWorkouts: 5,
+  pastDueAccounts: 2,
+  cancelingAccounts: 1,
+  compedAccounts: 3,
 };
 
 function tile(section, label) {
@@ -51,6 +54,9 @@ describe('AdminOverview', () => {
 
     expect(await screen.findByRole('region', { name: 'Totals' })).toBeInTheDocument();
     expect(tile('Totals', 'Households')).toBe('20');
+    expect(tile('Needs a look', 'Past due')).toBe('2');
+    expect(tile('Needs a look', 'Set to cancel')).toBe('1');
+    expect(tile('Needs a look', 'Comped')).toBe('3');
     expect(tile('Growth and activity', 'Logins seen · today')).toBe('4');
     expect(tile('Growth and activity', 'On iOS · 30 days')).toBe('10');
     expect(tile('Sign-in methods', 'Apple')).toBe('5 · 21%');

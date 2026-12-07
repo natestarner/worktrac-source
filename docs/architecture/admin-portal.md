@@ -56,7 +56,14 @@
     force.
   - **Overview** gained logins seen today / 7 / 30 days and per platform, the sign-in method split,
     the plan mix, and feature adoption as a share of households (made a routine, added an exercise,
-    recorded a check-in, more than one login, never logged a workout).
+    recorded a check-in, more than one login, never logged a workout). It also counts households
+    that need a look without scanning Accounts: past due, still entitled but set to end when the
+    period does, and comped. One household can be in more than one.
+  - **Accounts' Plan column** names the cadence (Monthly / Yearly) and, for Pro, the band
+    (Starter, Studio, Practice, Unlimited) plus how full it is. That count is everyone on the
+    account but the owner, the same number the household's own billing screen shows, and only
+    while Pro is the plan in force. The Billing column shows the Stripe customer id or the store
+    subscription id as text, so it can be copied into Stripe or App Store Connect.
   - **The one new record is `login_activity_days` (V112):** one row per login, per UTC day, per
     platform, written by `LoginActivityRecorder` from `JwtAuthenticationFilter`. It is a day, not a
     request log, on purpose. The privacy policy covers "Operational records: timestamps", and Nate

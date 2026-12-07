@@ -34,5 +34,11 @@ public record AdminOverviewDto(
         long accountsWithCheckIns,
         long accountsWithMoreThanOneLogin,
         /** Households that have never logged a workout. */
-        long accountsWithoutWorkouts) {
+        long accountsWithoutWorkouts,
+        /** Subscriptions Stripe or a store still calls past due. Entitlement continues while they retry. */
+        long pastDueAccounts,
+        /** Still entitled, and set to end when the current period does. */
+        long cancelingAccounts,
+        /** Holding a paid plan because an admin granted it, not because anyone is being billed. */
+        long compedAccounts) {
 }

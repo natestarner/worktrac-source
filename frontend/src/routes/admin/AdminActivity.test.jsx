@@ -52,6 +52,7 @@ describe('AdminActivity', () => {
   let showToast;
 
   beforeEach(() => {
+    localStorage.clear();
     vi.clearAllMocks();
     listRegistrationEvents.mockResolvedValue(SAMPLE_EVENTS);
     getRegistrationAlertSettings.mockResolvedValue(DEFAULT_SETTINGS);
@@ -75,6 +76,18 @@ describe('AdminActivity', () => {
     render(<AdminActivity />);
 
     expect(await screen.findByText('No registration activity yet.')).toBeInTheDocument();
+  });
+
+  it('remembers "Only show issues" on this device', async () => {
+    const first = render(<AdminActivity />);
+    await screen.findByText('REGISTER_STARTED');
+    fireEvent.click(screen.getByLabelText('Only show issues'));
+    first.unmount();
+
+    render(<AdminActivity />);
+    expect(await screen.findByText('VERIFICATION_EMAIL_FAILED')).toBeInTheDocument();
+    expect(screen.queryByText('REGISTER_STARTED')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Only show issues')).toBeChecked();
   });
 
   it('"Only show issues" hides positive events like REGISTER_STARTED', async () => {

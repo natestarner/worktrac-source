@@ -10,6 +10,7 @@ import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
 import { formatDateTime } from '../../utils/datetime';
 import AdminTable from '../../components/admin/AdminTable';
+import { loadTablePref, saveTablePref } from '../../lib/adminTablePrefs';
 import Skeleton from '../../components/shared/Skeleton';
 
 // Event types that represent "things went as expected" -- everything else (wrong code,
@@ -301,7 +302,7 @@ const testDataButtonStyle = {
 export default function AdminActivity() {
   const fetchFn = useCallback(() => listRegistrationEvents(), []);
   const { data: events, loading, error, refetch } = useAdminData(fetchFn);
-  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(() => loadTablePref('activity').onlyIssues);
 
   const rows = useMemo(() => {
     if (!events) return [];
@@ -315,7 +316,15 @@ export default function AdminActivity() {
       <TestDataCleanupButton onDeleted={refetch} />
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 12 }}>
-        <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={onlyIssues}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setOnlyIssues(next);
+            saveTablePref('activity', { onlyIssues: next });
+          }}
+        />
         Only show issues
       </label>
 
@@ -329,6 +338,8 @@ export default function AdminActivity() {
         <div style={{ color: 'var(--color-danger)', fontSize: 14 }}>{error}</div>
       ) : (
         <AdminTable
+          tableId="activity"
+          name="Activity"
           columns={COLUMNS}
           rows={rows}
           rowKey={(row) => row.id}

@@ -295,7 +295,10 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 # 84 with lib/afterSignIn.js's write (+1): storage refused for "come back to the AI app's consent
 #   page after signing in". Nothing is lost: the person lands on Log and opens the AI app's link
 #   again; signing in must never fail over a return path. (Its read falls back to Log explicitly.)
-EXPECTED_LIB_SWALLOWS=84
+# 86 with lib/adminTablePrefs.js's read and write (+2): storage refused, or a value that is not
+#   JSON, for the admin portal's per-table sort and filter. Nothing is lost: the table shows the
+#   server's order until reload, and a view preference sits on no write's path.
+EXPECTED_LIB_SWALLOWS=86
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

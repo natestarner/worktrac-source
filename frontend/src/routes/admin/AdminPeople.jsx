@@ -11,6 +11,7 @@ const COLUMNS = [
     key: 'isPrimary',
     label: 'Primary',
     render: (row) => (row.isPrimary ? 'Yes' : ''),
+    filterText: (row) => (row.isPrimary ? 'Yes' : ''),
   },
   { key: 'accountName', label: 'Household' },
   { key: 'userEmail', label: 'Household email' },
@@ -43,5 +44,14 @@ export default function AdminPeople() {
     return <div style={{ color: 'var(--color-danger)', fontSize: 14 }}>{error}</div>;
   }
 
-  return <AdminTable columns={COLUMNS} rows={people} rowKey={(row) => row.id} emptyMessage="No people yet." />;
+  return (
+    <AdminTable
+      tableId="people"
+      name="People"
+      columns={COLUMNS}
+      rows={people}
+      rowKey={(row) => row.id}
+      emptyMessage="No people yet."
+    />
+  );
 }

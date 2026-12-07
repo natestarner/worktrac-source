@@ -802,6 +802,71 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         assertEquals(before, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM server_errors", Integer.class));
     }
 
+    // The morning check: how many households are past due, set to end, or comped, without scanning
+    // the Accounts table. A Pro row also says how full its band is, the same "everyone but the
+    // owner" count the household's own billing screen uses.
+    @Test
+    @Order(21)
+    void overviewNamesHouseholdsThatNeedALookAndAProRowCountsClientsUsed() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode before = overview();
+
+        String practiceEmail = uniqueEmail("practice-full");
+        com.fasterxml.jackson.databind.JsonNode practice = RegistrationTestSupport.registerAndConfirm(
+                mockMvc, objectMapper, testCodeCache, practiceEmail, "Coach");
+        long practiceId = practice.get("account").get("id").asLong();
+        mockMvc.perform(post("/api/people")
+                        .header("Authorization", "Bearer " + practice.get("token").asText())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Client One"))))
+                .andExpect(status().isOk());
+        jdbcTemplate.update("""
+                UPDATE subscriptions
+                SET status = 'PAST_DUE', billing_plan = 'PRO', client_seats = 40,
+                    billing_interval = 'YEAR', billing_source = 'STRIPE',
+                    stripe_customer_id = 'cus_attention', comped = 0, cancel_at_period_end = 0
+                WHERE account_id = ?
+                """, practiceId);
+
+        String endingEmail = uniqueEmail("ending");
+        long endingId = RegistrationTestSupport.registerAndConfirm(
+                mockMvc, objectMapper, testCodeCache, endingEmail, "Ending").get("account").get("id").asLong();
+        jdbcTemplate.update("""
+                UPDATE subscriptions
+                SET status = 'ACTIVE', billing_plan = 'PLUS', cancel_at_period_end = 1,
+                    current_period_end = DATEADD(day, 10, SYSUTCDATETIME()), comped = 0
+                WHERE account_id = ?
+                """, endingId);
+
+        String compEmail = uniqueEmail("comp-count");
+        long compId = RegistrationTestSupport.registerAndConfirm(
+                mockMvc, objectMapper, testCodeCache, compEmail, "Comped").get("account").get("id").asLong();
+        jdbcTemplate.update("""
+                UPDATE subscriptions
+                SET comped = 1, comped_plan = 'PLUS', billing_plan = 'PLUS', status = 'FREE',
+                    cancel_at_period_end = 0
+                WHERE account_id = ?
+                """, compId);
+
+        com.fasterxml.jackson.databind.JsonNode practiceRow = findById(get("/api/admin/accounts"), "id", practiceId);
+        assertEquals(2, practiceRow.get("peopleCount").asLong());
+        assertEquals(1, practiceRow.get("clientCount").asInt(), "the owner does not spend a client seat");
+        assertEquals(40, practiceRow.get("clientSeats").asInt());
+        assertTrue(findById(get("/api/admin/accounts"), "id", endingId).get("clientCount").isNull(),
+                "a household tier has no seats to count");
+
+        com.fasterxml.jackson.databind.JsonNode after = overview();
+        assertEquals(before.get("pastDueAccounts").asLong() + 1, after.get("pastDueAccounts").asLong());
+        assertEquals(before.get("cancelingAccounts").asLong() + 1, after.get("cancelingAccounts").asLong());
+        assertEquals(before.get("compedAccounts").asLong() + 1, after.get("compedAccounts").asLong());
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode overview() throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get("/api/admin/overview")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
     @Test
     @Order(20)
     void earlyAccessIsSwitchedPerHouseholdByAnAdminOnly() throws Exception {

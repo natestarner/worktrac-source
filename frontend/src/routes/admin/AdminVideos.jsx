@@ -32,9 +32,20 @@ function Reason({ row }) {
   );
 }
 
+function reasonText(row) {
+  if (row.reason !== 'unavailable') return 'No video yet';
+  return `Hidden gone from YouTube ${row.videoId ?? ''} ${row.checkedAt ? formatDateTime(row.checkedAt) : ''}`.trim();
+}
+
 const COLUMNS = [
   { key: 'name', label: 'Exercise' },
-  { key: 'reason', label: 'Why', render: (row) => <Reason row={row} /> },
+  {
+    key: 'reason',
+    label: 'Why',
+    render: (row) => <Reason row={row} />,
+    filterText: reasonText,
+    sortValue: reasonText,
+  },
   { key: 'peopleUsing', label: 'People using it' },
 ];
 
@@ -63,6 +74,8 @@ export default function AdminVideos() {
         {data.missing.length} don&rsquo;t, most-used first.
       </p>
       <AdminTable
+        tableId="videos"
+        name="Exercises"
         columns={COLUMNS}
         rows={data.missing}
         rowKey={(row) => row.exerciseId}
