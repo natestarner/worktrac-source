@@ -116,6 +116,7 @@ public class AdminService {
         LocalDate last30 = today.minusDays(29);
         long totalAccounts = accountRepository.count();
         AdminUsageRepository.SignInTotals signIns = usageRepository.signInTotals();
+        PlanAttention attention = planAttention(totalAccounts);
 
         return new AdminOverviewDto(
                 totalAccounts,
@@ -137,28 +138,49 @@ public class AdminService {
                 signIns.apple(),
                 signIns.google(),
                 signIns.withoutPassword(),
-                accountsByPlan(totalAccounts),
+                attention.byPlan(),
                 usageRepository.routinesByAccount().size(),
                 usageRepository.customExercisesByAccount().size(),
                 usageRepository.checkInsByAccount().size(),
                 toLongMap(membershipRepository.countGroupedByAccount()).values().stream()
                         .filter(logins -> logins > 1).count(),
-                Math.max(0, totalAccounts - workoutSessionRepository.countGroupedByAccount().size()));
+                Math.max(0, totalAccounts - workoutSessionRepository.countGroupedByAccount().size()),
+                attention.pastDue(),
+                attention.canceling(),
+                attention.comped());
     }
 
     // Entitled plan per household, derived the same way listAccounts derives each row's, so the two
     // tabs cannot disagree. A household with no subscription row is FREE, as everywhere else.
-    private Map<String, Long> accountsByPlan(long totalAccounts) {
-        Map<String, Long> result = new java.util.TreeMap<>();
+    // The three "needs a look" counts come off the same pass: past due, still entitled but set to
+    // end, and comped. One household can be in more than one.
+    private PlanAttention planAttention(long totalAccounts) {
+        Map<String, Long> byPlan = new java.util.TreeMap<>();
         long withSubscription = 0;
+        long pastDue = 0;
+        long canceling = 0;
+        long comped = 0;
         for (Subscription subscription : subscriptionRepository.findAll()) {
             withSubscription++;
-            result.merge(subscriptionService.entitledPlan(subscription).name(), 1L, Long::sum);
+            BillingPlan plan = subscriptionService.entitledPlan(subscription);
+            byPlan.merge(plan.name(), 1L, Long::sum);
+            if (subscription.getStatus() == SubscriptionStatus.PAST_DUE) {
+                pastDue++;
+            }
+            if (subscription.isCancelAtPeriodEnd() && plan != BillingPlan.FREE) {
+                canceling++;
+            }
+            if (subscription.isComped() && plan != BillingPlan.FREE) {
+                comped++;
+            }
         }
         if (totalAccounts > withSubscription) {
-            result.merge(BillingPlan.FREE.name(), totalAccounts - withSubscription, Long::sum);
+            byPlan.merge(BillingPlan.FREE.name(), totalAccounts - withSubscription, Long::sum);
         }
-        return result;
+        return new PlanAttention(byPlan, pastDue, canceling, comped);
+    }
+
+    private record PlanAttention(Map<String, Long> byPlan, long pastDue, long canceling, long comped) {
     }
 
     // "Today" and "the last 30 days" are UTC calendar days, the grain login_activity_days is kept in.
@@ -226,6 +248,12 @@ public class AdminService {
                         // mirrored. A missing subscription row is grantable -- getOrCreate makes one.
                         !compGrantService.blockedByBilling(subscriptionByAccount.get(account.getId())),
                         subscriptionField(subscriptionByAccount, account, Subscription::getClientSeats, null),
+                        // Everyone but the owner, and only while Pro is the plan in force. The same
+                        // subtraction the billing screen uses, so "31 of 40" cannot mean two things.
+                        subscriptionService.entitledPlan(subscriptionByAccount.get(account.getId())) == BillingPlan.PRO
+                                ? SubscriptionService.clientsAmong(
+                                        peopleCountByAccount.getOrDefault(account.getId(), 0L))
+                                : null,
                         subscriptionField(subscriptionByAccount, account, Subscription::getStripeCustomerId, null),
                         subscriptionService.billingSource(subscriptionByAccount.get(account.getId())),
                         subscriptionField(subscriptionByAccount, account, Subscription::getStoreEnvironment, null),
