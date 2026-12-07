@@ -71,6 +71,23 @@ class SetMeasuresTest {
         return each("weightLb", c -> setMeasures.weightLb(toSet(c.get("set"))));
     }
 
+    // Phase 5's ranking predicates and active time, against the same cases formulas.test.js runs.
+    @TestFactory
+    Stream<DynamicTest> ranks() {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonNode c : cases.get("ranks")) {
+            tests.add(DynamicTest.dynamicTest("ranks: " + c.get("name").asText(), () -> {
+                WorkoutSet set = toSet(c.get("set"));
+                JsonNode expected = c.get("expected");
+                assertThat(SetMeasures.ranksOnValue(set)).isEqualTo(expected.get("onValue").asBoolean());
+                assertThat(SetMeasures.ranksOnWeight(set)).isEqualTo(expected.get("onWeight").asBoolean());
+                assertThat(SetMeasures.activeSeconds(set)).isEqualTo(expected.get("activeSeconds").asInt());
+            }));
+        }
+        assertThat(tests).isNotEmpty();
+        return tests.stream();
+    }
+
     private Stream<DynamicTest> each(String group, Function<JsonNode, BigDecimal> compute) {
         List<DynamicTest> tests = new ArrayList<>();
         for (JsonNode c : cases.get(group)) {
@@ -88,7 +105,10 @@ class SetMeasuresTest {
 
     private static WorkoutSet toSet(JsonNode set) {
         Integer duration = set.hasNonNull("durationSeconds") ? set.get("durationSeconds").asInt() : null;
-        return new WorkoutSet(null, null, null, decimal(set.get("weight")), set.get("reps").asInt(), duration,
-                set.get("unit").asText(), null, null, null);
+        WorkoutSet built = new WorkoutSet(null, null, null, decimal(set.get("weight")), set.get("reps").asInt(),
+                duration, set.get("unit").asText(), null, null, null);
+        built.recordTimedStep(set.hasNonNull("elapsedSeconds") ? set.get("elapsedSeconds").asInt() : null,
+                set.path("clockTimed").asBoolean(false), set.path("weightNotRecorded").asBoolean(false));
+        return built;
     }
 }

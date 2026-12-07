@@ -97,6 +97,42 @@ public class RoutineRunService {
                 ? ref.stepId()
                 : null;
         set.placeInRoutineRun(run.getId(), stepId);
+        run.belongToWorkout(session.getId());
+        session.nameRoutineIfUnnamed(run.getRoutineName());
+    }
+
+    /**
+     * The workout a set of this run belongs in (phase 5), or null when the run is not known yet or has
+     * none. Read before the set is placed, so it never opens anything; only the person's own run counts.
+     */
+    public Long workoutOf(Person person, LogSetRoutineRun ref) {
+        String key = cleanKey(ref == null ? null : ref.key());
+        if (key == null) {
+            return null;
+        }
+        return runRepository.findByClientKeyAndPersonId(key, person.getId())
+                .map(RoutineRun::getWorkoutSessionId)
+                .orElse(null);
+    }
+
+    /**
+     * Opens a timed routine's run when it STARTS (phase 5, POST .../sessions/live/start), tied to the
+     * workout the start opened or joined, and names that workout's routine. Like {@link #attach}, every
+     * doubt keeps the start and drops only the routine detail; a run already open (a replayed start, or
+     * a set that got there first) is only tied, never re-opened. Runs inside the caller's transaction.
+     */
+    public void openAtStart(Person person, WorkoutSession session, LogSetRoutineRun ref, Instant startedAt) {
+        String key = cleanKey(ref == null ? null : ref.key());
+        if (key == null) {
+            return;
+        }
+        RoutineRun run = runRepository.findByClientKey(key).orElse(null);
+        if (run == null) {
+            run = runRepository.saveAndFlush(open(person, key, ref, startedAt));
+        } else if (!run.getPersonId().equals(person.getId())) {
+            return;
+        }
+        run.belongToWorkout(session.getId());
         session.nameRoutineIfUnnamed(run.getRoutineName());
     }
 

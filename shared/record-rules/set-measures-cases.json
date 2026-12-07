@@ -2,7 +2,8 @@
   "about": [
     "The SET-level record measures, as data: est. 1RM (Epley), the number a set is ranked by for the est.-1RM record (comparableValue), top weight (weightLb) and the pound conversion under all of them. Run by BOTH frontend/src/utils/formulas.test.js and backend/src/test/java/com/worktrac/backend/stats/SetMeasuresTest.java, so the celebration and badges (client) cannot disagree with the PRs board, records table and Trends chart (server) about the same set.",
     "Expected values are STRINGS so each side reads them exactly: Java as BigDecimal (compared exactly), JavaScript as the nearest double (compared with ===). Both implementations compute in exact arithmetic, so there is no tolerance anywhere.",
-    "The epley ties (x.x5 before rounding) are the cases that matter: the two sides used to round them opposite ways -- 187.5 x 7 showed 231.3 in the celebration and 231.2 on the PRs board."
+    "The epley ties (x.x5 before rounding) are the cases that matter: the two sides used to round them opposite ways -- 187.5 x 7 showed 231.3 in the celebration and 231.2 on the PRs board.",
+    "ranks (phase 5): whether a set competes for the records ranked by comparableValue (onValue: est. 1RM, Longest time, and so any PR flag) and for those ranked by its load (onWeight: top weight, Heaviest load held, volume), and its active time (activeSeconds: a hold's seconds, or a timed routine's rep step's elapsedSeconds). A weight not recorded ranks for nothing; a Countdown's hold ranks on its load only. The shapes are what the server stores (WorkoutSet#recordTimedStep): clockTimed only on a hold, weightNotRecorded only at weight 0."
   ],
   "lbPerKg": "2.20462",
   "estRepCap": 12,
@@ -41,5 +42,12 @@
     { "name": "lb is the weight", "set": { "weight": 225, "reps": 1, "unit": "lb" }, "expected": "225" },
     { "name": "kg converts exactly", "set": { "weight": 32.52, "reps": 5, "unit": "kg" }, "expected": "71.6942424" },
     { "name": "a weighted hold's load counts", "set": { "weight": 25, "reps": 0, "durationSeconds": 60, "unit": "kg" }, "expected": "55.1155" }
+  ],
+  "ranks": [
+    { "name": "an ordinary set ranks on both", "set": { "weight": 185, "reps": 8, "unit": "lb" }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 0 } },
+    { "name": "a weight not recorded ranks for nothing", "set": { "weight": 0, "reps": 10, "unit": "lb", "weightNotRecorded": true, "elapsedSeconds": 45 }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 45 } },
+    { "name": "a timed rep step keeps its time as active time", "set": { "weight": 95, "reps": 12, "unit": "lb", "elapsedSeconds": 50 }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 50 } },
+    { "name": "a Countdown's hold ranks on its load only", "set": { "weight": 20, "reps": 0, "durationSeconds": 30, "unit": "lb", "clockTimed": true }, "expected": { "onValue": false, "onWeight": true, "activeSeconds": 30 } },
+    { "name": "an Until done hold ranks on both", "set": { "weight": 0, "reps": 0, "durationSeconds": 75, "unit": "lb" }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 75 } }
   ]
 }
