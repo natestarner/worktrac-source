@@ -16,13 +16,16 @@ import java.util.Optional;
  * last one it saw), and the server refuses what a household doesn't have where it matters (a Family
  * routine, {@code RoutineService}). The client's switch is chrome; the server's check is the gate.
  *
- * <p>Next to come, one constant each: Timed (phase 3), and the player with its review (phases 4 and
- * 5, released together so nobody sees half a feature).
+ * <p>Next to come: the player with its review (phases 4 and 5, released together so nobody sees half
+ * a feature).
  */
 public enum EarlyAccessFeature {
 
     /** Phase 2: the Family switch on a routine, and everyone's own targets ("Your targets"). */
-    FAMILY_ROUTINES("family_routines", false);
+    FAMILY_ROUTINES("family_routines", false),
+
+    /** Phase 3: the Timed switch on a routine, its step settings, and the targets it shows. */
+    TIMED_ROUTINES("timed_routines", false);
 
     private final String key;
     private final boolean released;

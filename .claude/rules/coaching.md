@@ -190,6 +190,7 @@ Two already exist and the person can see both:
 | a standing note on one exercise | `person_exercise.note` (V35) | "standing note" |
 | a note for one workout | `session_exercise_notes` (V36) | "Note for this session" |
 | **a dated entry about a person** | **`check_ins` (V78)** | **"Check-ins"** |
+| a shared note on one step of a routine (phase 3) | `routine_exercises.note` (V143) | "Step note" |
 
 Neither of the first two is about a person and neither is ever private. **The check-in surface never
 uses the word "note" as a label** — Playwright matches accessible names as a case-insensitive

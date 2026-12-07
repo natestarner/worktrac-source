@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { queryClient } from '../../lib/queryClient';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
+import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
 import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
@@ -17,6 +19,10 @@ import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
 // always has, unless it is a FAMILY routine this household has early access to and this login can log
 // for two or more people: then "Who's doing this?" asks first (phase 2b), and Start starts it for
 // everyone ticked.
+//
+// A TIMED routine with a Countdown step that has no time yet (the builder's amber "Set time") warns
+// once first (phase 3): those steps run as Until done. Start anyway goes on to the start above; Cancel
+// starts nothing. Nothing is saved either way.
 //
 // Starting writes nothing to the server either way -- the device names each run -- so this is one code
 // path in every connectivity mode (parity-routine-start.spec.ts, parity-family-start.spec.ts).
@@ -29,6 +35,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const { openExercise } = useExerciseScreen();
   const { activePersonId, startRoutine: startForOne, startRoutineTogether, activeRoutinesByPerson } = useAppState();
   const { account, people } = useAuth();
+  const { openConfirm } = useUI();
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
   const [asking, setAsking] = useState(null); // the family routine "Who's doing this?" is asking about
@@ -60,6 +67,23 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   }
 
   function startRoutine(routine) {
+    const untimed = isTimedRoutine(routine) ? (routine.exercises ?? []).filter(needsTime).length : 0;
+    if (untimed === 0) {
+      begin(routine);
+      return;
+    }
+    openConfirm(
+      untimed === 1 ? 'It will wait for you instead of counting down.' : 'They will wait for you instead of counting down.',
+      () => begin(routine),
+      {
+        title: untimed === 1 ? '1 step has no time set' : `${untimed} steps have no time set`,
+        confirmLabel: 'Start anyway',
+        destructive: false,
+      },
+    );
+  }
+
+  function begin(routine) {
     if (asksWho(routine)) {
       setAsking(routine);
       return;

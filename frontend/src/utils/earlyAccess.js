@@ -8,10 +8,12 @@
 
 export const EARLY_ACCESS = {
   FAMILY_ROUTINES: 'family_routines',
+  TIMED_ROUTINES: 'timed_routines',
 };
 
 const LABELS = {
   [EARLY_ACCESS.FAMILY_ROUTINES]: 'Family routines',
+  [EARLY_ACCESS.TIMED_ROUTINES]: 'Timed routines',
 };
 
 // An account from before the field existed (a snapshot written by an older build) has none: absent

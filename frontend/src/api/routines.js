@@ -15,12 +15,17 @@ export function listRoutines(personId) {
 // The targets on each entry are the PERSON's own (phase 2a): the server writes them for `personId`
 // alone, never for anybody else sharing a family routine. `family` (phase 2a) is the Family switch;
 // absent means "leave it as it is", which is what every build before it sends.
-export function createRoutine(personId, { name, exercises, family }) {
-  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises, family });
+//
+// `routineType` (phase 3) is 'standard' or 'timed', and each entry also carries the step's shared
+// settings { stepMode, durationSeconds, restAfterSeconds, note }. Sending a type is what tells the
+// server those settings are the whole truth; a build that predates them sends none, and the server
+// keeps what each step has (RoutineRequest#sendsStepSettings).
+export function createRoutine(personId, { name, exercises, family, routineType }) {
+  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises, family, routineType });
 }
 
-export function updateRoutine(personId, routineId, { name, exercises, family }) {
-  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises, family });
+export function updateRoutine(personId, routineId, { name, exercises, family, routineType }) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises, family, routineType });
 }
 
 // One person's own targets on a routine they may not change (a family routine somebody else

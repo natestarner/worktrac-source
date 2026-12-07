@@ -446,7 +446,7 @@ describe('RoutinesTab and the routine builder', () => {
 // Phase 2a: family routines are in the one list, in the server's order (each person's own), with a
 // Family tag on the row (Nate, Dec 6: no Family group); a routine somebody else manages
 // offers no Edit or Delete, and Set targets only where targets are shown: early access, on a timed
-// routine (routineDraft.js#showsTargets; `timed` stands in for Phase 3's timed steps).
+// routine (routineDraft.js#showsTargets).
 describe('RoutinesTab family routines', () => {
   const familyNight = {
     id: 12,
@@ -507,7 +507,7 @@ describe('RoutinesTab family routines', () => {
     expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
     unmount();
 
-    const timed = { ...familyNight, exercises: [{ exerciseId: 1, exerciseName: 'Bench Press', timed: true }] };
+    const timed = { ...familyNight, routineType: 'timed', exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
     useRoutines.mockReturnValue({ routines: [timed, routine, legs], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     expect(screen.getAllByRole('button', { name: 'Set targets' })).toHaveLength(1);

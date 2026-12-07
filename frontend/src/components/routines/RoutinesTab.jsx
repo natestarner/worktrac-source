@@ -12,6 +12,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isDraftDirty, showsTargets } from './routineDraft';
+import { formatRoutineLength, isTimedRoutine } from '../../utils/timedSteps';
 import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
 import { timesDoneLabel } from '../../utils/routineRuns';
 import { formatDate } from '../../utils/datetime';
@@ -349,6 +350,7 @@ export default function RoutinesTab() {
                 </span>
                 <span style={reorderRowNameStyle}>{activeRoutine.name}</span>
                 {activeRoutine.family === true && <FamilyTag />}
+                {isTimedRoutine(activeRoutine) && <TimedTag />}
               </div>
             ) : null}
           </DragOverlay>
@@ -364,6 +366,7 @@ export default function RoutinesTab() {
                   <div className="routine-card-title">
                     <span style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</span>
                     {r.family === true && <FamilyTag />}
+                    {isTimedRoutine(r) && <TimedTag />}
                   </div>
                   {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
                       is resolved server-side in one batched lookup; null is legitimate and means a
@@ -412,7 +415,7 @@ export default function RoutinesTab() {
                     </OfflineDisabledWrap>
                   ) : (
                     familyAccess &&
-                    showsTargets(r.exercises) && (
+                    showsTargets(r) && (
                       <OfflineDisabledWrap message="Setting targets needs a connection.">
                         <ReadOnlyWrap personId={activePersonId}>
                           <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
@@ -437,6 +440,9 @@ export default function RoutinesTab() {
                 </div>
               </div>
               <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
+                {/* A timed routine's length leads the line ("About 52 min"), from the same rule as the
+                    builder's header (timedSteps.js#routineTotal). */}
+                {isTimedRoutine(r) && formatRoutineLength(r.exercises) && `${formatRoutineLength(r.exercises)} · `}
                 {r.exercises.map((e) => e.exerciseName).join(', ')}
               </div>
               {/* How often it has been done (phase 1d), and the way into its report. A read, so it
@@ -540,6 +546,7 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
       />
       <span style={reorderRowNameStyle}>{routine.name}</span>
       {routine.family === true && <FamilyTag />}
+      {isTimedRoutine(routine) && <TimedTag />}
     </div>
   );
 }
@@ -550,6 +557,11 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
 // tag can't collide with a Playwright getByRole name match.
 function FamilyTag() {
   return <span className="routine-tag">Family</span>;
+}
+
+// A timed routine (phase 3), the same way. "Timed" is in no button's accessible name here either.
+function TimedTag() {
+  return <span className="routine-tag">Timed</span>;
 }
 
 // The top-of-tab action row, --space-6 above the list like History's and PRs' controls blocks

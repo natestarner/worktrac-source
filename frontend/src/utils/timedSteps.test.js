@@ -1,0 +1,153 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  COUNTDOWN,
+  LIBRARY_CARDIO,
+  UNTIL_DONE,
+  formatRoutineLength,
+  formatRoutineTotal,
+  formatStepTarget,
+  isCardio,
+  isTimedRoutine,
+  needsTime,
+  restAfter,
+  routineTotal,
+  stepDefaults,
+  stepSummary,
+  targetFieldsFor,
+  withStepDefaults,
+} from './timedSteps';
+
+const run = { name: 'Run', trackingType: 'duration', loadType: 'bodyweight' };
+const plank = { name: 'Plank', trackingType: 'duration', loadType: 'bodyweight' };
+const carry = { name: "Farmer's Carry", trackingType: 'duration', loadType: 'external' };
+const bench = { name: 'Barbell Bench Press', trackingType: 'strength', loadType: 'external' };
+
+describe('isTimedRoutine', () => {
+  it('reads a routine by its type, and a draft by its switch', () => {
+    expect(isTimedRoutine({ routineType: 'timed' })).toBe(true);
+    expect(isTimedRoutine({ routineType: 'standard' })).toBe(false);
+    expect(isTimedRoutine({ timed: true })).toBe(true);
+    // A cached routine from before phase 3 has no type: standard.
+    expect(isTimedRoutine({ exercises: [] })).toBe(false);
+    expect(isTimedRoutine(null)).toBe(false);
+  });
+});
+
+describe('cardio', () => {
+  it('knows the library cardio by name, case-insensitively, and a household exercise by its Cardio muscle', () => {
+    expect(isCardio(run)).toBe(true);
+    expect(isCardio({ name: 'treadmill WALK' })).toBe(true);
+    expect(isCardio(plank)).toBe(false);
+    expect(isCardio({ name: 'Morning Jog', primaryMuscles: ['cardio'] })).toBe(true);
+    expect(isCardio({ name: 'Morning Jog', secondaryMuscles: ['cardio'] })).toBe(true);
+    expect(isCardio(undefined)).toBe(false);
+  });
+
+  // Each name is a library exercise; a library rename would leave its entry matching nothing. Every
+  // library exercise has a picture named for it, so the pictures are the list.
+  it('names only library exercises', () => {
+    const dir = resolve(dirname(fileURLToPath(import.meta.url)), '../../public/exercise-images');
+    const keys = new Set(readdirSync(dir).map((f) => f.replace(/\.webp$/, '')));
+    const missing = LIBRARY_CARDIO.filter((name) => !keys.has(name.toLowerCase().replace(/ /g, '-')));
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('step defaults (Nate, Dec 3)', () => {
+  it('cardio 5:00 Countdown, any other Time exercise 0:30 Countdown, a rep exercise Until done', () => {
+    expect(stepDefaults(run)).toEqual({ stepMode: COUNTDOWN, durationSeconds: 300 });
+    expect(stepDefaults(plank)).toEqual({ stepMode: COUNTDOWN, durationSeconds: 30 });
+    expect(stepDefaults(bench)).toEqual({ stepMode: UNTIL_DONE, durationSeconds: null });
+  });
+
+  it('fills in only a step that has never been in a timed routine, and waits for an unknown exercise', () => {
+    expect(withStepDefaults({ exerciseId: 1 }, run)).toMatchObject({ stepMode: COUNTDOWN, durationSeconds: 300 });
+    const chosen = { exerciseId: 1, stepMode: UNTIL_DONE, durationSeconds: 45 };
+    expect(withStepDefaults(chosen, run)).toBe(chosen);
+    const cleared = { exerciseId: 1, stepMode: COUNTDOWN, durationSeconds: null };
+    expect(withStepDefaults(cleared, run)).toBe(cleared);
+    const unknown = { exerciseId: 1 };
+    expect(withStepDefaults(unknown, undefined)).toBe(unknown);
+  });
+});
+
+describe('needsTime and restAfter', () => {
+  it('only a Countdown with no time needs one', () => {
+    expect(needsTime({ stepMode: COUNTDOWN, durationSeconds: null })).toBe(true);
+    expect(needsTime({ stepMode: COUNTDOWN, durationSeconds: 0 })).toBe(true);
+    expect(needsTime({ stepMode: COUNTDOWN, durationSeconds: 30 })).toBe(false);
+    expect(needsTime({ stepMode: UNTIL_DONE, durationSeconds: null })).toBe(false);
+    expect(needsTime({})).toBe(false);
+  });
+
+  it('no rest after the last step, kept or not', () => {
+    const step = { restAfterSeconds: 60 };
+    expect(restAfter(step, 0, 3)).toBe(60);
+    expect(restAfter(step, 2, 3)).toBe(0);
+    expect(restAfter({}, 0, 3)).toBe(0);
+  });
+});
+
+describe('the routine total', () => {
+  const steps = [
+    { stepMode: COUNTDOWN, durationSeconds: 300, restAfterSeconds: 60 },
+    { stepMode: UNTIL_DONE, restAfterSeconds: 90 },
+    { stepMode: COUNTDOWN, durationSeconds: null },
+    // The last step's rest is kept but never run, so never counted.
+    { stepMode: COUNTDOWN, durationSeconds: 1800, restAfterSeconds: 600 },
+  ];
+
+  it('adds every countdown and every rest that runs, and counts the steps with no time', () => {
+    expect(routineTotal(steps)).toEqual({ seconds: 300 + 60 + 90 + 1800, untimed: 2 });
+  });
+
+  it('reads "About N min, plus K untimed steps"', () => {
+    expect(formatRoutineTotal(steps)).toBe('About 38 min, plus 2 untimed steps');
+    expect(formatRoutineTotal(steps.slice(0, 1))).toBe('About 5 min');
+    expect(formatRoutineTotal([steps[0], steps[1]])).toBe('About 6 min, plus 1 untimed step');
+    expect(formatRoutineTotal([{ stepMode: UNTIL_DONE }, { stepMode: UNTIL_DONE }])).toBe('2 untimed steps');
+    expect(formatRoutineTotal([{ stepMode: COUNTDOWN, durationSeconds: 20 }])).toBe('About 1 min');
+    expect(formatRoutineTotal([])).toBeNull();
+  });
+
+  it('the Routines tab shows the length alone, or nothing', () => {
+    expect(formatRoutineLength(steps)).toBe('About 38 min');
+    expect(formatRoutineLength([{ stepMode: UNTIL_DONE }])).toBeNull();
+  });
+});
+
+describe('targets', () => {
+  it('a rep exercise asks weight and reps, a weighted Time exercise weight only, any other Time exercise nothing', () => {
+    expect(targetFieldsFor(bench)).toEqual({ weight: true, reps: true });
+    expect(targetFieldsFor(carry)).toEqual({ weight: true, reps: false });
+    expect(targetFieldsFor(plank)).toEqual({ weight: false, reps: false });
+  });
+
+  it('a collapsed step reads its kind, its time and its targets', () => {
+    expect(stepSummary({ stepMode: COUNTDOWN, durationSeconds: 360 }, run)).toBe('6:00');
+    expect(stepSummary({ stepMode: UNTIL_DONE, targetWeight: 135, targetReps: 10, targetUnit: 'lb' }, bench)).toBe(
+      'Until done · 135 lb × 10',
+    );
+    // A Time exercise's reps are never shown; a Countdown with no time shows nothing (the amber
+    // "Set time" is drawn beside it).
+    expect(stepSummary({ stepMode: COUNTDOWN, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }, carry)).toBe('50 lb');
+  });
+});
+
+describe('the Log screen Target line', () => {
+  const step = { stepMode: COUNTDOWN, durationSeconds: 360, targetWeight: 135, targetReps: 10, targetUnit: 'lb' };
+
+  it('on a timed routine: the time, the targets, the rest after', () => {
+    expect(formatStepTarget(step, { timed: true, restSeconds: 60 })).toBe('6:00 · 135 lb × 10 · rest 1:00');
+    expect(formatStepTarget({ stepMode: UNTIL_DONE, durationSeconds: 90 }, { timed: true, restSeconds: 30 })).toBe('rest 0:30');
+    expect(formatStepTarget({ stepMode: UNTIL_DONE }, { timed: true })).toBeNull();
+  });
+
+  it('on any other routine: the targets alone, as before', () => {
+    expect(formatStepTarget(step, { restSeconds: 60 })).toBe('135 lb × 10');
+    expect(formatStepTarget(null)).toBeNull();
+  });
+});

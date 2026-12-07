@@ -218,3 +218,25 @@ describe('HelpTab family routines', () => {
     authState.value = { client: null };
   });
 });
+
+// Phase 3: timed routines, the same way.
+describe('HelpTab timed routines', () => {
+  beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
+
+  it('says nothing about timed routines without early access', () => {
+    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
+    renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Timed routines (early access)' })).not.toBeInTheDocument();
+    authState.value = { client: null };
+  });
+
+  it("explains the step settings, everyone's own targets and the Target line to a household with early access", () => {
+    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Timed routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
+    expect(screen.getByText(/never\s+anyone else.s weight/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is filled in for\s+you/)).toBeInTheDocument();
+    authState.value = { client: null };
+  });
+});

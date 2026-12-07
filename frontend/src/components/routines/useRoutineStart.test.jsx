@@ -15,6 +15,8 @@ import { queryKeys } from '../../api/queryKeys';
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+const openConfirm = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ openConfirm }) }));
 
 const FAMILY = { id: 4, name: 'Family Night', family: true, lastTogether: [], exercises: [{ exerciseId: 11 }] };
 const PLAIN = { id: 5, name: 'Push Day', family: false, lastTogether: [], exercises: [{ exerciseId: 12 }] };
@@ -166,6 +168,61 @@ describe('useRoutineStart', () => {
 
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(appState.startRoutine).toHaveBeenCalledWith(4, { routineName: 'Family Night', freshWorkout: true });
+    });
+  });
+
+  // Phase 3: a timed routine with a Countdown step that has no time warns once, and starts only on
+  // "Start anyway". Those steps then run as Until done; nothing is saved.
+  describe('a timed routine with steps that have no time', () => {
+    const TIMED = {
+      id: 6,
+      name: 'Intervals',
+      family: false,
+      routineType: 'timed',
+      lastTogether: [],
+      exercises: [
+        { exerciseId: 21, stepMode: 'countdown', durationSeconds: 60 },
+        { exerciseId: 22, stepMode: 'countdown', durationSeconds: null },
+        { exerciseId: 23, stepMode: 'until_done', durationSeconds: null },
+      ],
+    };
+
+    it('asks once, and starts only on Start anyway', () => {
+      mount();
+      act(() => start(TIMED));
+      expect(appState.startRoutine).not.toHaveBeenCalled();
+      expect(openConfirm).toHaveBeenCalledTimes(1);
+      const [message, onConfirm, options] = openConfirm.mock.calls[0];
+      expect(options).toEqual({ title: '1 step has no time set', confirmLabel: 'Start anyway', destructive: false });
+      expect(message).toBe('It will wait for you instead of counting down.');
+      act(() => onConfirm());
+      expect(appState.startRoutine).toHaveBeenCalledWith(6, { routineName: 'Intervals', freshWorkout: true });
+      expect(where.pathname).toBe('/app/log/exercise/21');
+    });
+
+    it('counts every untimed Countdown', () => {
+      mount();
+      const two = { ...TIMED, exercises: [...TIMED.exercises, { exerciseId: 24, stepMode: 'countdown' }] };
+      act(() => start(two));
+      expect(openConfirm.mock.calls[0][2].title).toBe('2 steps have no time set');
+      expect(openConfirm.mock.calls[0][0]).toBe('They will wait for you instead of counting down.');
+    });
+
+    it('starts at once when every Countdown has a time, and never asks about a routine that is not timed', () => {
+      mount();
+      act(() => start({ ...TIMED, exercises: [TIMED.exercises[0], TIMED.exercises[2]] }));
+      act(() => start({ ...TIMED, routineType: 'standard' }));
+      expect(openConfirm).not.toHaveBeenCalled();
+      expect(appState.startRoutine).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks first, then who is doing a family timed routine', () => {
+      mount();
+      act(() => start({ ...TIMED, family: true }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      act(() => openConfirm.mock.calls[0][1]());
+      expect(screen.getByRole('dialog', { name: "Who's doing this?" })).toBeInTheDocument();
+      expect(appState.startRoutine).not.toHaveBeenCalled();
     });
   });
 });

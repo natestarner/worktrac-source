@@ -197,9 +197,13 @@ export function UIProvider({ children }) {
    * `title` is the dialog's header -- the question being asked ("Delete this set?"). Every caller
    * passes one: without it the dialog is a bare paragraph under a lone X, which reads as
    * unfinished. The `message` is then only the consequence, so the two must not repeat each other.
+   *
+   * `destructive` (default true) colours the confirm button as a danger. A confirm that destroys
+   * nothing (starting a timed routine with untimed steps: "Start anyway") passes false and gets the
+   * accent instead, so red keeps meaning "this deletes something".
    */
-  const openConfirm = useCallback((message, onConfirm, { confirmLabel, title } = {}) => {
-    setConfirmDialog({ message, onConfirm, confirmLabel: confirmLabel ?? 'Delete', title });
+  const openConfirm = useCallback((message, onConfirm, { confirmLabel, title, destructive = true } = {}) => {
+    setConfirmDialog({ message, onConfirm, confirmLabel: confirmLabel ?? 'Delete', title, destructive });
   }, []);
   const closeConfirm = useCallback(() => setConfirmDialog(null), []);
   // Side effects must never live inside a setState updater function -- React (under

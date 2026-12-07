@@ -111,8 +111,13 @@ public class RoutineService {
             requireFamilyAllowed(access);
             routine.setFamily(true);
         }
+        if (Routine.TIMED.equals(request.routineType())) {
+            requireTimedAllowed(access);
+            routine.setRoutineType(Routine.TIMED);
+        }
         List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
         attachExercises(routine, exercises);
+        writeStepSettings(routine, request);
         favorite(person, exercises);
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
@@ -143,9 +148,18 @@ public class RoutineService {
             }
             routine.setFamily(request.family());
         }
+        // Null is an older build: the type stays what it is (RoutineRequest#routineType). Turning Timed
+        // on is the gated direction; keeping it, or turning it off, never is.
+        if (request.routineType() != null && !request.routineType().equals(routine.getRoutineType())) {
+            if (Routine.TIMED.equals(request.routineType())) {
+                requireTimedAllowed(access);
+            }
+            routine.setRoutineType(request.routineType());
+        }
         routine.setName(request.name().trim());
         List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
         keepSteps(routine, request.exercises(), exercises);
+        writeStepSettings(routine, request);
         favorite(person, exercises);
         routineRepository.saveAndFlush(routine);
         targets.writeFromRows(person, routine, request.exercises());
@@ -202,12 +216,19 @@ public class RoutineService {
                     : source.getName();
             // Never Family: a copy, of a family routine too, is a normal one-person routine of its own.
             Routine copy = new Routine(target, name, access.userId());
+            // A copy keeps what kind of routine it is and every step's settings (the plan: "Copying a
+            // timed routine, to yourself or anyone, keeps every step setting"). Not gated: copying
+            // turns nothing on that the original didn't already have.
+            copy.setRoutineType(source.getRoutineType());
             // The target's head, not the source's position -- a copy (or a trainer's assigned
             // program) is new to the list it arrives in, so it goes on top like any new routine.
             // Re-read per target because each one has its own numbering, and because copying to
             // the same person twice must not reuse a position.
             copy.setSortOrder(listOrder.topOf(target));
             attachExercises(copy, exercises);
+            for (int i = 0; i < copy.getExercises().size() && i < source.getExercises().size(); i++) {
+                copy.getExercises().get(i).setSettings(source.getExercises().get(i).getSettings());
+            }
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
             // somebody else and assigning a program to a client are the same act; only the
@@ -362,6 +383,27 @@ public class RoutineService {
         routine.getExercises().sort(Comparator.comparingInt(RoutineExercise::getSortOrder));
     }
 
+    /**
+     * The steps' shared settings from a create or save, by POSITION (the request's rows and the steps are
+     * in the same order once {@link #keepSteps} has run), like the targets.
+     *
+     * <p>⚠️ Only when the request carries a routine type. A request without one comes from an app build
+     * that predates timed routines and cannot express these: writing its rows' (absent) settings would
+     * wipe every time, rest and note on the routine whenever an older build renamed or reordered it. So
+     * each step it keeps keeps its settings, and a step it adds has none (the app gives it a default).
+     * This is closed PR 679's idea, made simpler by stable step ids: keepSteps already keeps each row.
+     */
+    private void writeStepSettings(Routine routine, RoutineRequest request) {
+        if (!request.sendsStepSettings()) {
+            return;
+        }
+        List<RoutineExercise> steps = routine.getExercises();
+        for (int i = 0; i < steps.size(); i++) {
+            RoutineExerciseRequest row = i < request.exercises().size() ? request.exercises().get(i) : null;
+            steps.get(i).setSettings(row == null ? StepSettings.NONE : row.settings());
+        }
+    }
+
     private void attachExercises(Routine routine, List<Exercise> exercises) {
         int order = 0;
         for (Exercise exercise : exercises) {
@@ -459,6 +501,19 @@ public class RoutineService {
      *   <li>Before release, only households switched on from the admin portal (early access).</li>
      * </ul>
      */
+    /**
+     * The server's gate for turning Timed on (phase 3): before release, only households switched on
+     * from the admin portal. 409 like Family's, for the same reason. Unlike Family it is offered where
+     * people can't see each other too: a timed routine is one person's unless it is also Family.
+     */
+    private void requireTimedAllowed(AccountAccess access) {
+        Account account = accountRepository.findById(access.accountId())
+                .orElseThrow(() -> new NotFoundException("We couldn't find that household."));
+        if (!account.hasEarlyAccess(EarlyAccessFeature.TIMED_ROUTINES)) {
+            throw new ConflictException("Timed routines aren't switched on for this household yet.");
+        }
+    }
+
     private void requireFamilyAllowed(AccountAccess access) {
         if (!access.membersSeeEveryone()) {
             throw new ConflictException("Family routines aren't available where people can't see each other's training.");

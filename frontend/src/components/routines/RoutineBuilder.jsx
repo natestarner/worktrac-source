@@ -17,6 +17,19 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
+import { formatRestTime } from '../../utils/datetime';
+import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
+import {
+  COUNTDOWN,
+  STEP_NOTE_MAX,
+  UNTIL_DONE,
+  formatRoutineTotal,
+  needsTime,
+  restAfter,
+  stepSummary,
+  targetFieldsFor,
+  withStepDefaults,
+} from '../../utils/timedSteps';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -24,13 +37,16 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
 import SectionLabel from '../shared/SectionLabel';
+import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
+import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { IconChevronDown, IconClose, IconGripVertical, IconPlus } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
   appendExercises,
   draftFromRoutine,
+  duplicateRow,
   isDraftDirty,
   isUsableDraft,
   moveRow,
@@ -38,6 +54,8 @@ import {
   routineRequest,
   setDraftFamily,
   setDraftName,
+  setDraftTimed,
+  setRowSettings,
   setRowTarget,
   showsTargets,
   targetsRequest,
@@ -75,6 +93,15 @@ import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } fr
 // feature returns, so showing them is part of what early access tries out. The switch is offered
 // only where the household can share at all: two or more people, and members who see each other
 // (never on a Pro practice with private clients, where the server refuses it).
+//
+// Phase 3, timed routines. The Timed switch sits under Family, offered to a household with early
+// access to timed routines (and kept on a routine that is already timed). On, the steps show their
+// SHARED settings (utils/timedSteps.js): a collapsed row has a one-line summary ("6:00", "Until done
+// · 135 lb × 10", or the amber "Set time"), a step with rest after it has its own "Rest 1:00" row,
+// and tapping a step opens Countdown or Until done, its time, Your targets, Rest after, a step note
+// and Duplicate. Times use the Log screen's own min:sec sheet (DurationPickerSheet), never a second
+// wheel. The page's total sits under the title. Off, the page is exactly today's routine and the
+// settings stay in the draft, hidden. Everyone's own targets show on a timed routine.
 //
 // Saving is Tier-3 (createRoutine/updateRoutine are not idempotent, so never queued), through
 // useGatedMutation. A refused or failed save keeps the page and the draft exactly as they were.
@@ -136,7 +163,7 @@ export default function RoutineBuilder() {
   // button flashing its saving state first (lower test pass, Dec 4).
   function handleSave() {
     if (!draft.editable) return saveTargets(targetsRequest(draft, account?.defaultUnit));
-    const request = routineRequest(draft, account?.defaultUnit);
+    const request = routineRequest(draft, account?.defaultUnit, exerciseOf);
     if (!request.name || request.exercises.length === 0) {
       setNameError(!request.name);
       setExercisesError(request.exercises.length === 0);
@@ -159,8 +186,9 @@ export default function RoutineBuilder() {
     {
       offlineMessage: 'Saving a routine needs a connection.',
       errorMessage: "Couldn't save that routine.",
-      // Phase 2a's refusals are written for people (Family not available here, or the routine is
-      // now somebody else's to change); the client hides both cases, so these reach only a stale page.
+      // Phase 2a's and 3's refusals are written for people (Family or Timed not available here, or the
+      // routine is now somebody else's to change); the client hides those cases, so these reach only a
+      // stale page.
       showServerMessage: true,
     },
   );
@@ -213,7 +241,7 @@ export default function RoutineBuilder() {
   }
 
   function handleAdd(exerciseIds) {
-    updateRoutineDraft((d) => appendExercises(d, exerciseIds));
+    updateRoutineDraft((d) => appendExercises(d, exerciseIds, exerciseOf));
     setExercisesError(false);
     closeAddScreen();
   }
@@ -225,6 +253,7 @@ export default function RoutineBuilder() {
   // catalog row wins: a person row (PersonExerciseDto) carries neither muscles nor `imageKey`, so
   // letting it win blanked both for every library exercise the person had favorited or logged.
   const exerciseById = new Map([...personExercises, ...catalog].map((e) => [e.id, e]));
+  const exerciseOf = (id) => exerciseById.get(id);
 
   if (!draft) {
     // Editing a routine this device doesn't have (yet): still loading, or gone.
@@ -257,8 +286,9 @@ export default function RoutineBuilder() {
   }
 
   const familyRoutines = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const timedRoutines = hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES);
   // Everyone's own targets, on a timed routine only (routineDraft.js#showsTargets).
-  const showTargets = familyRoutines && showsTargets(draft.rows);
+  const showTargets = showsTargets(draft);
   const activePerson = people?.find((p) => String(p.id) === String(activePersonId));
   const targetsLabel =
     selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
@@ -273,9 +303,14 @@ export default function RoutineBuilder() {
       targetsLabel={targetsLabel}
       // Already Family stays switchable off, wherever the household now stands.
       showFamilySwitch={draft.editable !== false && (canShare || !!draft.family)}
+      // Already Timed stays switchable off, like Family.
+      showTimedSwitch={draft.editable !== false && (timedRoutines || !!draft.timed)}
       vocab={accountVocab(account?.vocab)}
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
+      onTimed={(on) => updateRoutineDraft((d) => setDraftTimed(d, on, exerciseOf))}
+      onSettings={(key, patch) => updateRoutineDraft((d) => setRowSettings(d, key, patch))}
+      onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       exerciseById={exerciseById}
       nameInputRef={nameInputRef}
@@ -299,9 +334,13 @@ function BuilderPage({
   showTargets,
   targetsLabel,
   showFamilySwitch,
+  showTimedSwitch,
   vocab,
   defaultUnit,
   onFamily,
+  onTimed,
+  onSettings,
+  onDuplicate,
   onTarget,
   exerciseById,
   nameInputRef,
@@ -316,7 +355,14 @@ function BuilderPage({
 }) {
   const isEditing = draft.routineId != null;
   const locked = draft.editable === false;
-  const rows = draft.rows;
+  const timed = !!draft.timed;
+  // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
+  // was off, or by an older build) shows its defaults, which routineRequest also sends.
+  const rows = timed ? draft.rows.map((r) => withStepDefaults(r, exerciseById.get(r.exerciseId))) : draft.rows;
+  // The time sheet, open for one step's time or rest: { key, field }. Local: a reload closing it
+  // loses nothing (the sheet's value is a draft until Done anyway).
+  const [timeSheet, setTimeSheet] = useState(null);
+  const sheetRow = timeSheet ? rows.find((r) => r.key === timeSheet.key) : null;
   // Which rows are open. Local: a reload closing them loses nothing.
   const [expanded, setExpanded] = useState(() => new Set());
   const [activeKey, setActiveKey] = useState(null);
@@ -397,7 +443,11 @@ function BuilderPage({
   return (
     <section aria-label="Routine builder" className="routine-builder">
       <BackLink onClick={onBack}>&larr; Routines</BackLink>
-      <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
+      <h2 className={timed ? 'routine-builder-title routine-builder-title--timed' : 'routine-builder-title'}>
+        {locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}
+      </h2>
+      {/* A timed routine's length (the plan's "Total time in the header"). */}
+      {timed && rows.length > 0 && <p className="routine-builder-total">{formatRoutineTotal(rows)}</p>}
 
       {/* The routine's own settings: the name and (phase 2a) the Family switch, and Phase 3's Timed
           switch beside it -- one card, so the page never gets rebuilt. Locked, the card says who
@@ -444,6 +494,22 @@ function BuilderPage({
               </span>
             </label>
           )}
+          {showTimedSwitch && (
+            <label className="routine-builder-toggle">
+              <input
+                type="checkbox"
+                checked={timed}
+                onChange={(e) => onTimed(e.target.checked)}
+                aria-label="Timed"
+                aria-describedby="routine-timed-help"
+              />
+              <span>
+                <strong>Timed</strong>
+                <br />
+                <span id="routine-timed-help">Countdowns, rest between steps, and everyone&rsquo;s own targets.</span>
+              </span>
+            </label>
+          )}
         </Card>
       )}
 
@@ -480,6 +546,12 @@ function BuilderPage({
                   name={nameOf(row)}
                   open={expanded.has(row.key)}
                   locked={locked}
+                  timed={timed}
+                  restSeconds={timed ? restAfter(row, idx, rows.length) : 0}
+                  isLast={idx === rows.length - 1}
+                  onSettings={onSettings}
+                  onDuplicate={onDuplicate}
+                  onPickTime={(key, field) => setTimeSheet({ key, field })}
                   showTargets={showTargets}
                   targetsLabel={targetsLabel}
                   defaultUnit={defaultUnit}
@@ -522,13 +594,29 @@ function BuilderPage({
       )}
 
       {preview && <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />}
+
+      {/* The Log screen's own min:sec sheet, for a step's time or its rest (0:00 is none). */}
+      {sheetRow && (
+        <DurationPickerSheet
+          title={timeSheet.field === 'restAfterSeconds' ? 'Rest after' : 'Step time'}
+          valueSeconds={sheetRow[timeSheet.field] ?? 0}
+          onChange={(seconds) => onSettings(timeSheet.key, { [timeSheet.field]: seconds })}
+          onClose={() => setTimeSheet(null)}
+        />
+      )}
     </section>
   );
 }
 
 // One step. The grip carries the drag (setActivatorNodeRef, never the row: this is a scrolling
 // page, and a row-wide activator would fight every scroll) and the arrow keys. The chevron opens the
-// step's details, where Phase 3's step settings will go.
+// step's details: its muscles and About, and on a timed routine its settings (phase 3).
+//
+// On a timed routine the row also says what the step does in one line under its name, and a step
+// with rest after it is followed by its own "Rest 1:00" row inside the same list item, so the rest
+// moves with its step when dragged. A tap on the name or that line opens the step too (the chevron is
+// the keyboard's and the screen reader's way: one control with one name, so the row adds no second
+// button for tests or assistive tech to tell apart).
 function StepRow({
   row,
   index,
@@ -537,6 +625,12 @@ function StepRow({
   name,
   open,
   locked,
+  timed,
+  restSeconds,
+  isLast,
+  onSettings,
+  onDuplicate,
+  onPickTime,
   showTargets,
   targetsLabel,
   defaultUnit,
@@ -560,6 +654,8 @@ function StepRow({
   const detailsId = `routine-step-${row.key}`;
   const muscles = exerciseMuscles(exercise);
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
+  const summary = timed ? stepSummary(row, exercise) : '';
+  const setTime = timed && needsTime(row);
 
   function handleKeyDown(event) {
     if (event.key === 'ArrowUp') {
@@ -586,7 +682,21 @@ function StepRow({
           />
         )}
         <ExerciseThumb exercise={exercise} />
-        <span className="routine-step-name">{name}</span>
+        {timed ? (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the chevron is the keyboard's control
+          <div className="routine-step-heading" onClick={() => onToggle(row.key)}>
+            <span className="routine-step-name">{name}</span>
+            {(summary || setTime) && (
+              <span className="routine-step-summary">
+                {setTime && <span className="routine-step-set-time">Set time</span>}
+                {setTime && summary ? ' · ' : ''}
+                {summary}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="routine-step-name">{name}</span>
+        )}
         <IconButton
           icon={IconChevronDown}
           label={`Details: ${position}`}
@@ -600,46 +710,180 @@ function StepRow({
         )}
       </div>
       {open && (
-        <div id={detailsId} className="routine-step-details">
+        <div id={detailsId} className={timed ? 'routine-step-details routine-step-details--timed' : 'routine-step-details'}>
+          {timed && (
+            <StepSettings
+              row={row}
+              exercise={exercise}
+              position={position}
+              locked={locked}
+              isLast={isLast}
+              onSettings={onSettings}
+              onPickTime={onPickTime}
+            />
+          )}
           {showTargets && (
-            <StepTargets row={row} position={position} label={targetsLabel} defaultUnit={defaultUnit} onTarget={onTarget} />
+            <StepTargets
+              row={row}
+              exercise={exercise}
+              position={position}
+              label={targetsLabel}
+              defaultUnit={defaultUnit}
+              onTarget={onTarget}
+            />
+          )}
+          {timed && !locked && (
+            <StepNote row={row} position={position} onSettings={onSettings} />
           )}
           <p className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</p>
-          {exercise && (
-            <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
-              About this exercise
-            </Button>
-          )}
+          <div className="routine-step-actions">
+            {exercise && (
+              <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
+                About this exercise
+              </Button>
+            )}
+            {timed && !locked && (
+              <Button variant="ghost" size="sm" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
+                Duplicate
+              </Button>
+            )}
+          </div>
         </div>
       )}
+      {/* Rest is stored on the step and drawn as its own row (the plan: it reads like an interval app). */}
+      {restSeconds > 0 &&
+        (locked ? (
+          <p className="routine-step-rest">Rest {formatRestTime(restSeconds)}</p>
+        ) : (
+          <button
+            type="button"
+            className="routine-step-rest pressable"
+            aria-label={`Rest ${formatRestTime(restSeconds)} after ${position}`}
+            onClick={() => onPickTime(row.key, 'restAfterSeconds')}
+          >
+            Rest {formatRestTime(restSeconds)}
+          </button>
+        ))}
     </li>
   );
 }
 
-// One person's own targets for one step ("Your targets", phase 2a). The draft holds numbers; each
-// field keeps its own text so "12." can be typed on the way to "12.5". Nothing half-typed is ever
-// saved: a value that isn't a number yet leaves the draft as it was.
-function StepTargets({ row, position, label, defaultUnit, onTarget }) {
+// A timed step's shared settings: Countdown or Until done, its time and the rest after it. What
+// everyone doing the step sees, so only whoever manages the routine changes them; locked, they read
+// as text. The step note is StepNote, under the targets.
+function StepSettings({ row, exercise, position, locked, isLast, onSettings, onPickTime }) {
+  const countdown = row.stepMode === COUNTDOWN;
+  const rest = row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : 'None';
+  if (locked) {
+    return (
+      <div className="routine-step-settings">
+        <p className="routine-step-setting-line">
+          {countdown ? (row.durationSeconds > 0 ? `Countdown ${formatRestTime(row.durationSeconds)}` : 'Countdown, no time set') : 'Until done'}
+          {!isLast && row.restAfterSeconds > 0 ? ` · rest ${rest}` : ''}
+        </p>
+        {row.note && <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="routine-step-settings" role="group" aria-label={`Step settings: ${position}`}>
+      <SegmentedToggle
+        fill
+        ariaLabel={`Step kind: ${position}`}
+        value={countdown ? COUNTDOWN : UNTIL_DONE}
+        onChange={(stepMode) => onSettings(row.key, { stepMode })}
+        options={[
+          { label: 'Countdown', value: COUNTDOWN },
+          { label: 'Until done', value: UNTIL_DONE },
+        ]}
+      />
+      <p className="routine-step-setting-hint">
+        {countdown
+          ? 'Counts down and moves on by itself.'
+          : `Shows the target and waits for a tap${exercise?.trackingType === 'duration' ? ', however long it takes' : ''}.`}
+      </p>
+      {countdown && (
+        <SettingButton
+          label="Time"
+          ariaLabel={`Step time: ${position}`}
+          value={row.durationSeconds > 0 ? formatRestTime(row.durationSeconds) : 'Set time'}
+          warning={!(row.durationSeconds > 0)}
+          onClick={() => onPickTime(row.key, 'durationSeconds')}
+        />
+      )}
+      {!isLast && (
+        <SettingButton
+          label="Rest after"
+          ariaLabel={`Rest after: ${position}`}
+          value={rest}
+          onClick={() => onPickTime(row.key, 'restAfterSeconds')}
+        />
+      )}
+    </div>
+  );
+}
+
+// A setting whose value is picked on the time sheet: the label on the left, the value on the right.
+function SettingButton({ label, ariaLabel, value, warning = false, onClick }) {
+  return (
+    <button type="button" className="routine-step-setting pressable" aria-label={`${ariaLabel} ${value}`} onClick={onClick}>
+      <span>{label}</span>
+      <span className={warning ? 'routine-step-setting-value routine-step-set-time' : 'routine-step-setting-value'}>{value}</span>
+    </button>
+  );
+}
+
+// The step note (V143): one line everyone doing the step sees ("Easy pace", "Incline 6"). Not the
+// exercise note or a session note, so it is never called just "Note" (coaching.md's note table).
+function StepNote({ row, position, onSettings }) {
+  return (
+    <label className="routine-step-target routine-step-note">
+      <span>Step note</span>
+      <Input
+        value={row.note ?? ''}
+        aria-label={`Step note: ${position}`}
+        placeholder="e.g. Easy pace"
+        maxLength={STEP_NOTE_MAX}
+        autoComplete="off"
+        onChange={(e) => onSettings(row.key, { note: e.target.value === '' ? null : e.target.value })}
+      />
+    </label>
+  );
+}
+
+// One person's own targets for one step ("Your targets", phase 2a; shown on a timed routine). The
+// draft holds numbers; each field keeps its own text so "12." can be typed on the way to "12.5".
+// Nothing half-typed is ever saved: a value that isn't a number yet leaves the draft as it was.
+function StepTargets({ row, exercise, position, label, defaultUnit, onTarget }) {
   const unit = row.targetUnit ?? defaultUnit;
-  const inherited = row.targetReps == null && row.inheritedReps != null;
+  // Which fields this exercise asks for (utils/timedSteps.js#targetFieldsFor): a rep exercise both,
+  // a weighted Time exercise (a carry) the weight, any other Time exercise neither. Unknown (a
+  // catalog still loading) asks both, as before.
+  const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
+  const inherited = fields.reps && row.targetReps == null && row.inheritedReps != null;
+  if (!fields.weight && !fields.reps) return null;
   return (
     <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
       <span className="routine-builder-label">{label}</span>
       <div className="routine-step-target-fields">
-        <TargetField
-          label={`Weight (${unit})`}
-          ariaLabel={`Target weight: ${position}`}
-          value={row.targetWeight}
-          decimal
-          onCommit={(targetWeight) => onTarget(row.key, { targetWeight })}
-        />
-        <TargetField
-          label="Reps"
-          ariaLabel={`Target reps: ${position}`}
-          value={row.targetReps}
-          placeholder={inherited ? String(row.inheritedReps) : undefined}
-          onCommit={(targetReps) => onTarget(row.key, { targetReps })}
-        />
+        {fields.weight && (
+          <TargetField
+            label={isBodyweightLoad(loadTypeOf(exercise)) ? `Added (${unit})` : `Weight (${unit})`}
+            ariaLabel={`Target weight: ${position}`}
+            value={row.targetWeight}
+            decimal
+            onCommit={(targetWeight) => onTarget(row.key, { targetWeight })}
+          />
+        )}
+        {fields.reps && (
+          <TargetField
+            label="Reps"
+            ariaLabel={`Target reps: ${position}`}
+            value={row.targetReps}
+            placeholder={inherited ? String(row.inheritedReps) : undefined}
+            onCommit={(targetReps) => onTarget(row.key, { targetReps })}
+          />
+        )}
       </div>
       {inherited && <p className="routine-step-hint">Until you set your own, the routine&rsquo;s {row.inheritedReps} reps show.</p>}
     </div>
