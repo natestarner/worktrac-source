@@ -62,41 +62,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     List<User> findOwners(@Param("accountId") Long accountId);
 
-    // Admin-only test-data cleanup: every account ID reachable from a login whose email matches
-    // the e2e Playwright suite's exact pattern (see TestDataCleanupService for the full pattern
-    // string and why it's safe to match this broadly). IDs only, not full User entities -- this is
-    // the list TestDataCleanupService fans out to every other table's own bulk delete.
-    @Query("""
-            select m.account.id from AccountMembership m
-            join m.user u
-            where u.email like :pattern
-            """)
-    List<Long> findAccountIdsByEmailLike(@Param("pattern") String pattern);
-
-    /**
-     * Test-data cleanup, by email pattern rather than by account.
-     *
-     * <p>Deliberately NOT scoped to an account list any more. A member's user row can outlive the
-     * household it was invited to — the membership is deleted, the credential is not — so an
-     * account-scoped delete would leave orphaned e2e users accumulating in lower forever, and they
-     * would only surface much later as an unrelated FK failure during some other cleanup.
-     *
-     * <p>Callers must delete account_memberships first; the FK is NO ACTION by design.
-     */
-    @Modifying
-    @Query("DELETE FROM User u WHERE u.email LIKE :pattern")
-    void deleteByEmailLike(@Param("pattern") String pattern);
-
-    /**
-     * The ids {@link #deleteByEmailLike} is about to remove.
-     *
-     * <p>Needed because {@code membership_invites.invited_by_user_id} is a NO ACTION FK and a
-     * member's user row can be reaped while an invitation they SENT in another household is still
-     * outstanding. That stamp has to be cleared first, and selecting before deleting is the only
-     * way to know which ids those are.
-     */
-    @Query("SELECT u.id FROM User u WHERE u.email LIKE :pattern")
-    List<Long> findIdsByEmailLike(@Param("pattern") String pattern);
 
     /**
      * Users left with no membership at all, for deletion after a household is removed.

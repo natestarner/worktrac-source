@@ -156,7 +156,12 @@ describe('AdminActivity', () => {
   });
 
   it('previews counts and opens the confirm dialog before deleting test data', async () => {
-    previewTestData.mockResolvedValue({ accountCount: 3, registrationEventCount: 42, pendingRegistrationCount: 1 });
+    previewTestData.mockResolvedValue({
+      accountCount: 3,
+      loginCount: 4,
+      registrationEventCount: 42,
+      pendingRegistrationCount: 1,
+    });
     render(<AdminActivity />);
     await screen.findByText('REGISTER_STARTED');
 
@@ -164,10 +169,16 @@ describe('AdminActivity', () => {
 
     await waitFor(() => expect(previewTestData).toHaveBeenCalled());
     expect(openConfirm).toHaveBeenCalledWith(
-      expect.stringContaining('3 test account(s), 42 activity event(s), and 1 pending registration(s)'),
+      expect.stringContaining(
+        '3 test household(s), 4 test login(s), 42 activity event(s), and 1 pending registration(s)',
+      ),
       expect.any(Function),
       { title: 'Delete e2e test data?' },
     );
+    // Both address patterns the e2e suites use, not just the legacy one.
+    const message = openConfirm.mock.calls[0][0];
+    expect(message).toContain('huddle+…@starner.co');
+    expect(message).toContain('e2e-…@example.com');
     // Nothing deleted yet -- only confirming actually calls the delete endpoint.
     expect(deleteTestData).not.toHaveBeenCalled();
   });
@@ -191,5 +202,53 @@ describe('AdminActivity', () => {
     expect(deleteTestData).toHaveBeenCalled();
     expect(showToast).toHaveBeenCalledWith('Deleted all e2e test data.');
     await waitFor(() => expect(listRegistrationEvents).toHaveBeenCalledTimes(2));
+  });
+
+  // One press works for a bounded time, so a large backlog is cleared over several presses; the
+  // toast must say so rather than claim everything went.
+  it('says how many households are left when one press does not finish', async () => {
+    previewTestData.mockResolvedValue({ accountCount: 900, registrationEventCount: 0, pendingRegistrationCount: 0 });
+    deleteTestData.mockResolvedValue({
+      accountCount: 600,
+      registrationEventCount: 0,
+      pendingRegistrationCount: 0,
+      loginCount: 600,
+      remainingAccountCount: 300,
+      complete: false,
+    });
+    render(<AdminActivity />);
+    await screen.findByText('REGISTER_STARTED');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all e2e test data' }));
+    await waitFor(() => expect(openConfirm).toHaveBeenCalled());
+    await act(async () => {
+      await openConfirm.mock.calls[0][1]();
+    });
+
+    expect(showToast).toHaveBeenCalledWith(
+      'Deleted 600 test household(s). 300 left: press the button again to carry on.',
+      { tone: 'info', durationMs: 8000 },
+    );
+    expect(showToast).not.toHaveBeenCalledWith('Deleted all e2e test data.');
+  });
+
+  it("shows the server's reason when a cleanup is already running", async () => {
+    previewTestData.mockResolvedValue({ accountCount: 1, registrationEventCount: 0, pendingRegistrationCount: 0 });
+    deleteTestData.mockRejectedValue(
+      Object.assign(new Error('A test-data cleanup is already running. Try again in a minute.'), { status: 409 }),
+    );
+    render(<AdminActivity />);
+    await screen.findByText('REGISTER_STARTED');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all e2e test data' }));
+    await waitFor(() => expect(openConfirm).toHaveBeenCalled());
+    await act(async () => {
+      await openConfirm.mock.calls[0][1]();
+    });
+
+    expect(showToast).toHaveBeenCalledWith('A test-data cleanup is already running. Try again in a minute.', {
+      tone: 'error',
+    });
+    expect(showToast).not.toHaveBeenCalledWith('Deleted all e2e test data.');
   });
 });
