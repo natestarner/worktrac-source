@@ -700,6 +700,13 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // never trained -- for up to a minute, because offlineCacheWarm had already cached the old
   // answer. An e2e caught it; nothing about the screen looked wrong.
   client.invalidateQueries({ queryKey: ['roster'] });
+      // A set in a FAMILY run that has landed: the run is open on the server now, so each person's
+      // Routines list (RoutineDto.lastTogether, "Who's doing this?"'s ticks) changed for everyone in
+      // the group, not just this person. By prefix, since the group's people aren't on the write
+      // (plan, carried from 2b). Only once the server answered: before that nothing changed there.
+      if (data?.set?.id && vars.routineRun?.groupKey) {
+        client.invalidateQueries({ queryKey: queryKeys.routinesForEveryone() });
+      }
     },
   });
 

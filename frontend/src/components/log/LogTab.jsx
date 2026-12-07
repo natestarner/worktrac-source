@@ -36,6 +36,8 @@ import { NEW_ROUTINE_PATH } from '../routines/routineRoutes';
 import { isDraftDirty } from '../routines/routineDraft';
 import { exerciseMuscles } from '../../utils/muscles';
 import { exerciseVideo } from '../../utils/exerciseVideo';
+import { useTimedPlay } from '../../context/TimedPlayContext';
+import { viewOf } from '../../utils/timedPlay';
 
 function routineBannerDismissKey(personId) {
   return `workout-tracker-routine-banner-dismissed-${personId}`;
@@ -258,6 +260,11 @@ export default function LogTab() {
   useEffect(() => () => setExerciseSearchOpen(false), [setExerciseSearchOpen]);
 
   const activeRoutine = activeRoutineId ? routines.find((r) => r.id === activeRoutineId) : null;
+  // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
+  // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
+  // joins the run, at the step the player is on when it is for that step's exercise.
+  const timedPlay = useTimedPlay();
+  const inPlayer = timedPlay.includes(activePersonId) && timedPlay.run?.key != null && routineRun?.key != null;
   const selectedExercise = selectedExerciseId
     ? personExercises.find((e) => e.id === selectedExerciseId) || catalog.find((e) => e.id === selectedExerciseId) || null
     : null;
@@ -627,7 +634,7 @@ export default function LogTab() {
             </BackLink>
           )}
 
-          {activeRoutine && (
+          {activeRoutine && !inPlayer && (
             <Card size="dense" style={{ marginBottom: 16 }}>
               {/* "End routine" lives up here, in the one piece of chrome that's on screen for the
                   whole life of a routine (this card renders above BOTH the picker and the exercise
@@ -803,7 +810,7 @@ export default function LogTab() {
               // showing none, because it is confidently wrong.
               //
               // Null whenever no routine is running, which is most of the time.
-              prescribed={activeRoutine?.exercises?.[routineIndex] ?? null}
+              prescribed={inPlayer ? null : (activeRoutine?.exercises?.[routineIndex] ?? null)}
               // A timed routine's step also shows its time, the rest after it and its step note on the
               // Target line (phase 3). The rest is as it is RUN: none after the last step.
               prescribedTimed={isTimedRoutine(activeRoutine)}
@@ -817,8 +824,9 @@ export default function LogTab() {
                 routineRun?.key && activeRoutineId != null && !editingSession
                   ? {
                       ...routineRun,
-                      stepId:
-                        activeRoutine?.exercises?.[routineIndex]?.exerciseId === selectedExercise.id
+                      stepId: inPlayer
+                        ? playerStepIdFor(timedPlay.run, selectedExercise.id)
+                        : activeRoutine?.exercises?.[routineIndex]?.exerciseId === selectedExercise.id
                           ? (activeRoutine.exercises[routineIndex].id ?? null)
                           : null,
                     }
@@ -863,4 +871,13 @@ export default function LogTab() {
       {whoSheet}
     </div>
   );
+}
+
+// The player's step a set logged on this screen belongs to: the one under way (or, getting ready or
+// resting, the one coming) when it is for that step's exercise; otherwise none (an off-script set is
+// in the run but at no step, as on any routine).
+function playerStepIdFor(run, exerciseId) {
+  const view = viewOf(run, Date.now());
+  const step = view?.kind === 'step' ? view.step : view?.nextStep;
+  return step && String(step.exerciseId) === String(exerciseId) ? (step.stepId ?? null) : null;
 }

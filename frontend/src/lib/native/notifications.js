@@ -13,6 +13,12 @@ import { isNativeApp } from './platform';
 
 // Marks our notifications so cancelling never touches anything else the app might schedule later.
 const REST_KIND = 'rest';
+// The timed routine player's step alerts (phase 4): their own kind, so scheduling or cancelling
+// one never touches a rest alert, or the other way round.
+const STEP_KIND = 'step';
+
+// iOS keeps 64 pending local notifications per app; the rest alerts take at most one per person.
+export const MAX_STEP_ALERTS = 48;
 
 let permissionAsked = false;
 
@@ -63,7 +69,7 @@ export async function scheduleRestNotifications(items) {
   if (!isNativeApp()) return;
   try {
     const { LocalNotifications: notifications } = await plugin();
-    await cancelPending(notifications);
+    await cancelPending(notifications, REST_KIND);
     if (items.length === 0) return;
     await notifications.schedule({
       notifications: items.map((item, index) => ({
@@ -86,17 +92,57 @@ export async function scheduleRestNotifications(items) {
 export async function cancelRestNotifications() {
   if (!isNativeApp()) return;
   try {
-    await cancelPending((await plugin()).LocalNotifications);
+    await cancelPending((await plugin()).LocalNotifications, REST_KIND);
   } catch (error) {
     // A notification that still fires is about a rest the timer on screen also shows as done.
     note('failed cancelling:', error);
   }
 }
 
-async function cancelPending(notifications) {
+// The timed routine player's step alerts: one at each step change still to come while Huddle is in
+// the background (phase 4), the way "Rest's up" is. items: [{ at: epoch ms, title, body }].
+// Replaces whatever step alerts were pending, so pause, skip and +30s simply schedule again.
+// Failures lose nothing: the player is wall-clock and right the moment it is looked at.
+export async function scheduleStepAlerts(items) {
+  if (!isNativeApp()) return;
+  try {
+    const { LocalNotifications: notifications } = await plugin();
+    await cancelPending(notifications, STEP_KIND);
+    const list = items.slice(0, MAX_STEP_ALERTS);
+    if (list.length === 0) return;
+    await notifications.schedule({
+      notifications: list.map((item, index) => ({
+        id: stepAlertId(index),
+        title: item.title,
+        body: item.body,
+        schedule: { at: new Date(item.at), allowWhileIdle: true },
+        extra: { kind: STEP_KIND },
+      })),
+    });
+    note(`scheduled ${list.length} step alerts`);
+  } catch (error) {
+    note('failed scheduling step alerts:', error);
+  }
+}
+
+export async function cancelStepAlerts() {
+  if (!isNativeApp()) return;
+  try {
+    await cancelPending((await plugin()).LocalNotifications, STEP_KIND);
+  } catch (error) {
+    note('failed cancelling step alerts:', error);
+  }
+}
+
+async function cancelPending(notifications, kind) {
   const { notifications: pending } = await notifications.getPending();
-  const ours = pending.filter((n) => n.extra?.kind === REST_KIND).map((n) => ({ id: n.id }));
+  const ours = pending.filter((n) => n.extra?.kind === kind).map((n) => ({ id: n.id }));
   if (ours.length > 0) await notifications.cancel({ notifications: ours });
+}
+
+// A band of its own, below the rest alerts' 700_000_000.
+export function stepAlertId(index) {
+  return 690_000_000 + index;
 }
 
 // iOS wants a 32-bit integer id. Person ids are database ids; folding them into a fixed band keeps

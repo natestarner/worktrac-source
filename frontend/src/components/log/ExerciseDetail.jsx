@@ -3,6 +3,7 @@ import { useMutationState, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useHistory } from '../../hooks/useHistory';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
@@ -169,6 +170,7 @@ export default function ExerciseDetail({
     startHoldTimer,
     stopHoldTimer,
   } = useUI();
+  const timedPlay = useTimedPlay();
   const queryClient = useQueryClient();
   // The one Tier-3 write this screen owns (deleting the exercise itself). Everything else here is
   // durable and goes through the outbox; ConfigureExerciseModal has its own instance for the
@@ -974,7 +976,9 @@ export default function ExerciseDetail({
     // whatever exercise happens to be selected later. Both values are also persisted synchronously
     // (localStorage) so the timer survives swUpdate's silent post-deploy reload, exactly as the hold
     // timer's start does; AppShell resumes from them on mount.
-    if (!editingSessionId) {
+    // Not while this person is in a timed routine that is playing: the player owns the timing, and
+    // there is one clock on screen (the plan, Phase 4).
+    if (!editingSessionId && !(timedPlay.isPlaying && timedPlay.includes(personId))) {
       const restStartedAt = Date.now();
       const restTargetSeconds = resolveRestTargetSeconds({
         personExercise: exercise,

@@ -1,0 +1,203 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import TimedPlayer from './TimedPlayer';
+import { useTimedPlay } from '../../context/TimedPlayContext';
+import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
+import { useUI } from '../../context/UIContext';
+import { useExercises } from '../../hooks/useExercises';
+
+// The player screen (phase 4): what it draws for each moment of a run, and which control does what.
+// The run's own rules are timedPlay.test.js's; the provider's TimedPlayContext.test.jsx's.
+
+vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: vi.fn(), usePlayClock: () => Date.now() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => true }) }));
+
+const STEPS = [
+  { stepId: 1, exerciseId: 21, exerciseName: 'Row', stepMode: 'countdown', durationSeconds: 60, restAfterSeconds: 30, note: 'Easy pace', targets: { 7: { weight: 50, unit: 'lb', reps: 10 }, 8: { weight: 30, unit: 'lb', reps: 10 } } },
+  { stepId: 2, exerciseId: 22, exerciseName: 'Plank', stepMode: 'until_done', durationSeconds: null, targets: {} },
+];
+
+let play;
+const openConfirm = vi.fn();
+const endRoutineFor = vi.fn();
+
+function runAt(seg, elapsedMs, overrides = {}) {
+  const now = Date.now();
+  return {
+    v: 1,
+    key: 'g',
+    routineName: 'Intervals',
+    startedAt: now - 100_000,
+    steps: STEPS,
+    people: [{ personId: 7, runKey: 'k7', from: 0, to: null }],
+    seg,
+    segStartedAt: now - elapsedMs,
+    pausedAt: null,
+    extra: 0,
+    results: {},
+    status: 'playing',
+    endedAt: null,
+    ...overrides,
+  };
+}
+
+function setRun(run) {
+  play = {
+    ready: true,
+    run,
+    isPlaying: run?.status === 'playing',
+    inReview: run?.status === 'review',
+    done: vi.fn(),
+    skip: vi.fn(),
+    back: vi.fn(),
+    togglePause: vi.fn(),
+    addTime: vi.fn(),
+    end: vi.fn(),
+    clear: vi.fn(),
+    addPerson: vi.fn(),
+    removePerson: vi.fn(),
+  };
+  useTimedPlay.mockReturnValue(play);
+}
+
+function mount() {
+  return render(
+    <MemoryRouter initialEntries={['/app/log', '/app/play']} initialIndex={1}>
+      <Routes>
+        <Route path="/app/play" element={<TimedPlayer />} />
+        <Route path="/app/log" element={<p>Log page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }] });
+  useAppState.mockReturnValue({ endRoutineFor, startRoutine: vi.fn(), activeRoutinesByPerson: {} });
+  useUI.mockReturnValue({ openConfirm });
+  useExercises.mockReturnValue({ exercises: [] });
+});
+
+describe('TimedPlayer', () => {
+  it('counts a Countdown down, with its target and note, and what is next', () => {
+    setRun(runAt(1, 18_000));
+    mount();
+
+    expect(screen.getByRole('heading', { name: 'Row' })).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('0:42');
+    expect(screen.getByText('of 1:00')).toBeInTheDocument();
+    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText('Easy pace')).toBeInTheDocument();
+    expect(screen.getByText('Plank')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+  });
+
+  it('counts an Until done step up and waits for Done; +30s has nothing to move there', () => {
+    setRun(runAt(3, 65_000));
+    mount();
+
+    expect(screen.getByRole('timer')).toHaveTextContent('1:05');
+    expect(screen.getByText('Until done')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 30 seconds' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(play.done).toHaveBeenCalled();
+  });
+
+  it("shows each person's own target under their name in a family run", () => {
+    setRun(runAt(1, 1_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }] }));
+    mount();
+
+    expect(screen.getByText('Nate')).toBeInTheDocument();
+    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText('Max')).toBeInTheDocument();
+    expect(screen.getByText('30 lb × 10')).toBeInTheDocument();
+  });
+
+  it('pauses, skips, goes back and adds time through the run', () => {
+    setRun(runAt(1, 1_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 30 seconds' }));
+    expect(play.togglePause).toHaveBeenCalled();
+    expect(play.skip).toHaveBeenCalled();
+    expect(play.back).toHaveBeenCalled();
+    expect(play.addTime).toHaveBeenCalled();
+  });
+
+  it('asks once before ending', () => {
+    setRun(runAt(1, 1_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(play.end).not.toHaveBeenCalled();
+    const [, onConfirm, options] = openConfirm.mock.calls[0];
+    expect(options).toMatchObject({ title: 'End Intervals?', confirmLabel: 'End' });
+    onConfirm();
+    expect(play.end).toHaveBeenCalled();
+  });
+
+  it('locks to one control that has to be held', () => {
+    vi.useFakeTimers();
+    setRun(runAt(1, 1_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lock controls' }));
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'End' })).toBeNull();
+
+    const unlock = screen.getByRole('button', { name: 'Hold to unlock' });
+    fireEvent.pointerDown(unlock);
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(unlock);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+
+    fireEvent.pointerDown(unlock);
+    act(() => vi.advanceTimersByTime(900));
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('minimizes back to where it was opened from, leaving the run playing', () => {
+    setRun(runAt(1, 1_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize player' }));
+    expect(screen.getByText('Log page')).toBeInTheDocument();
+    expect(play.end).not.toHaveBeenCalled();
+  });
+
+  it('goes to the Log page when nothing is playing', () => {
+    setRun(null);
+    mount();
+    expect(screen.getByText('Log page')).toBeInTheDocument();
+  });
+
+  it("lists what happened once it is over, and Discard ends everyone's routine", () => {
+    setRun(
+      runAt(4, 0, {
+        status: 'review',
+        endedAt: Date.now(),
+        results: { 0: { 7: { seconds: 60, skipped: false } }, 1: { 7: { seconds: null, skipped: true } } },
+      }),
+    );
+    mount();
+
+    expect(screen.getByText('1:00')).toBeInTheDocument();
+    expect(screen.getByText('Skipped')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    openConfirm.mock.calls[0][1]();
+    expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
+    expect(play.clear).toHaveBeenCalled();
+  });
+});

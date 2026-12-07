@@ -15,6 +15,8 @@ import Button from '../shared/Button';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import { IconTimer } from '../shared/icons';
 import { useExerciseScreen } from '../log/useExerciseScreen';
+import { useTimedPlay } from '../../context/TimedPlayContext';
+import PlayingBar from '../timed/PlayingBar';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
 // and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
@@ -49,6 +51,13 @@ export default function SessionBar() {
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
   // this replaces used (`!editingSession && liveSession`).
   const visible = !editingSession && !!session;
+  // A timed routine playing (or waiting for its review) on this device: the bar becomes the playing
+  // bar (components/timed/PlayingBar.jsx), whoever is on screen, since the run is the device's and
+  // not one person's. Same box, same height, same reservation; the rest timer's readout goes with the
+  // session's, because the player is the one clock while it plays.
+  const { run: timedRun } = useTimedPlay();
+  const playing = !!timedRun;
+  const shown = visible || playing;
 
   // Reserve the space this bar occupies, so it can never cover the end of a tab -- above all the
   // full-width "Log set" button, the most-clicked control in the e2e suite. A fixed overlay that
@@ -64,23 +73,25 @@ export default function SessionBar() {
   // Owned here rather than in AppShell so the component that decides whether the bar is on screen
   // is the same one that reserves room for it; they cannot drift apart.
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!shown) return undefined;
     const root = document.documentElement;
     root.style.setProperty('--bottom-bar-height', 'var(--session-bar-height)');
     return () => root.style.removeProperty('--bottom-bar-height');
-  }, [visible]);
+  }, [shown]);
 
   // The screen stays on while this bar is on screen -- i.e. while the active person is mid-workout --
   // so an iPad propped against a rack doesn't lock between sets. The App Store app only (a no-op on
   // the web), and iOS releases it whenever the app goes to the background. Owned here for the same
   // reason as the reservation above: the component that decides the workout is on screen decides.
+  // A timed routine keeps it on too, on the player as much as anywhere (the plan's keep-awake): the
+  // bar is still mounted there, only hidden by the full page.
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!shown) return undefined;
     keepScreenAwake();
     return () => {
       allowScreenSleep();
     };
-  }, [visible]);
+  }, [shown]);
 
   // A sheet still asking "End this workout?" when the workout ends some other way (another device's
   // End, seen on a refetch) has nothing left to ask about. It used to live inside the bar and went
@@ -152,6 +163,15 @@ export default function SessionBar() {
       onClose={handleClosedAfterEnd}
     />
   );
+
+  if (playing) {
+    return (
+      <>
+        <PlayingBar />
+        {sheet}
+      </>
+    );
+  }
 
   if (!visible) {
     return (

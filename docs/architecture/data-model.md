@@ -600,13 +600,11 @@ muscles for search and the drawing). A Countdown whose time is cleared is the bu
 time"; starting the routine warns once ("1 step has no time set", Start anyway) and runs it as
 Until done.
 
-**The stepping stone.** Until the player, a timed routine opens in today's routine flow. The Log
-screen's Target line shows the step's time, its rest after and its step note beside the person's
-own targets ("Target 5:00 · rest 0:30 · Easy pace"). Shown, never prefilled
-(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`). A family timed routine still
-starts through "Who's doing this?". Starting writes nothing, so the warning and the start are the
-same in every connectivity mode (`parity-timed-start.spec.ts`); saving stays online-only with the
-draft kept, like every routine write.
+**The stepping stone (phase 3).** Before the player, a timed routine opened in today's routine
+flow, and the Log screen's Target line showed the step's time, its rest after and its step note
+beside the person's own targets ("Target 5:00 · rest 0:30 · Easy pace"). Shown, never prefilled
+(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`). That line stays for a timed routine
+the player is not running.
 
 **Early access.** `EarlyAccessFeature.TIMED_ROUTINES`, switched on per household like Family. The
 server refuses turning Timed on without it (409, with a sentence for people); turning it off never
@@ -614,3 +612,43 @@ needs it, and a timed routine stays timed and editable if the household loses it
 
 **What Phase 3 does not do.** The player (phase 4), its review and save (phase 5), any AI connector
 change, and builder polish beyond the plan.
+
+## The player (phase 4)
+
+`Start routine` on a timed routine (with early access) opens a full-screen player at `/app/play`
+instead of the routine flow: a 10-second get-ready, then each step and its rest, one segment after
+another. A Countdown counts down and moves on; an Until done step shows the target, counts up and
+waits for Done. Cues: beeps on the last three seconds (with a haptic), a halfway cue, and a get-ready
+cue ten seconds before work, mixed over music. Controls: Back, Pause, Skip, +30s, End (asks once) and
+a lock that has to be held to undo. A family run is ONE clock for everyone, each person's own target
+under their name; Who's in it lets someone drop out or join (a joiner has no targets in the step
+snapshot, so phase 5 falls back to their own last weight).
+
+**Why a wall clock and a device run, not a server one.** The run is a few timestamps
+(`utils/timedPlay.js`: the segment, when it started, when it paused, time added) written to
+localStorage synchronously on every change (`lib/timedPlayPersistence.js`, per account and login).
+Where it is "now" is always worked out from the clock (`catchUp`), so a reload, a kill, a locked phone
+or a JS engine frozen in the background all come back to the right step with the right time left;
+nothing counts ticks. In the App Store app each step change is also a scheduled local notification
+while Huddle is in the background (up to 48), cancelled on return. The player touches no network,
+so it runs the same with no signal (`parity-timed-start.spec.ts`,
+`parity-player-leave-reopen.spec.ts`).
+
+**Each person still has their own routine run.** Starting goes through `startRoutine` /
+`startRoutineTogether` like any routine, so the routine's end, History's routine name, "times done"
+and the report work unchanged. The device run only adds the timing.
+
+**No logging in the player (Nate, Dec 4).** It keeps a result per step and person: the seconds it
+ran, whether it was skipped (left within 5 seconds), and whether the clock timed it. Phase 5's review
+turns those into sets through the ordinary durable log path, so logging inside the player can be
+added later through the same save.
+
+**Leaving it.** Minimize returns where the player was opened from, and the session bar becomes the
+playing bar (step, time left, pause, a tray with what's next) on every page until the run is
+reviewed. The rest timer does not start for anyone in the run, and the Log page shows no routine
+card or Target line for them; a set logged there counts for the player's step.
+
+**Interrupted runs.** A phone call pauses it; the app killed comes back where the clock says; a run
+waiting on a Done or paused for an hour ends itself at the moment it went idle; End leaves each
+person's run stamped with when it ended and waiting for its review; Discard ends everyone's routine
+and forgets the run. Starting another routine while one plays asks to open the player first.

@@ -1,0 +1,57 @@
+// The routine's steps as the player runs them (phase 4): a snapshot taken at Start, so editing the
+// routine mid-run changes nothing in the run (the plan's "Routine edited mid-run"). Each step carries
+// its shared settings and every person's OWN targets.
+//
+// Each person's targets come from THEIR copy of the routine (their Routines list: RoutineDto carries
+// the requesting person's targets, routine_step_targets), never from the starter's -- a child must
+// never be handed a parent's weight (plan, Phase 2: "Targets someone hasn't set"). Those lists are
+// warmed for every person (offlineCacheWarm), so this works with no signal. A person whose list isn't
+// on the device gets no target, and the review (phase 5) falls back to their own last weight.
+
+import { queryClient } from '../../lib/queryClient';
+import { queryKeys } from '../../api/queryKeys';
+import { needsTime } from '../../utils/timedSteps';
+
+function targetOf(step) {
+  if (!step) return null;
+  const weight = step.targetWeight ?? null;
+  const reps = step.targetReps ?? null;
+  if (weight == null && reps == null) return null;
+  return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps, own: step.ownTarget !== false };
+}
+
+// `routine` is the starter's copy (the active person's list); `personIds` everyone in the run.
+// `routinesOf(personId)` reads that person's Routines list (the query cache, by default).
+export function buildPlaySteps(
+  routine,
+  personIds,
+  routinesOf = (id) => queryClient.getQueryData(queryKeys.routines(id)),
+) {
+  const copies = {};
+  for (const personId of personIds) {
+    copies[personId] = (routinesOf(personId) ?? []).find((r) => r.id === routine.id) ?? null;
+  }
+  return (routine.exercises ?? []).map((step, index) => {
+    const targets = {};
+    for (const personId of personIds) {
+      const copy = copies[personId];
+      // Matched by the step's stable id; by position only for a list from before step ids.
+      const own =
+        copy?.exercises?.find((s) => s.id != null && s.id === step.id) ??
+        (step.id == null ? copy?.exercises?.[index] : null);
+      const target = targetOf(own);
+      if (target) targets[personId] = target;
+    }
+    return {
+      stepId: step.id ?? null,
+      exerciseId: step.exerciseId,
+      exerciseName: step.exerciseName ?? null,
+      stepMode: step.stepMode ?? null,
+      // A Countdown with no time runs as Until done; the start warned about it.
+      durationSeconds: needsTime(step) ? null : (step.durationSeconds ?? null),
+      restAfterSeconds: step.restAfterSeconds ?? null,
+      note: step.note ?? null,
+      targets,
+    };
+  });
+}

@@ -165,6 +165,14 @@ bottom of the scroll.
   mid-page, so scrolling to the bottom moves it off the *top*. What the padding guarantees is that
   the **end of the document** clears the bar; a fixed bottom bar necessarily overlaps mid-document
   content at some scroll position, and asserting otherwise fails against correct code.
+- **While a timed routine plays, the bar IS the playing bar** (`components/timed/PlayingBar.jsx`,
+  phase 4): a music app's "now playing" bar in `--color-accent-strong`, rendered by SessionBar in
+  place of its own row. It keeps the `.session-bar` class, so it is the same box with the same
+  height, the same reserved space and every rule that hides the chrome; the chevron (or a swipe
+  up) opens a tray ABOVE it, over the page, which reserves nothing. Tap it to open the player;
+  its pause pauses the run. It is hidden on the player's own page (AppShell's `searching`), and it
+  shows while the run waits for its review ("Legs complete · Review"). Don't add a second fixed
+  bar for the player: one box, as above. The sheet keeps its tree position here too.
 - **"End workout" opens ONE sheet (`EndWorkoutSheet`): the question and the workout's card
   together.** Titled "End this workout?" with Cancel / End workout; after the End it either closes,
   or — only while "Who else trains with you?" is due — stays open, retitled "Workout done", with that

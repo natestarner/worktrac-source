@@ -1,6 +1,9 @@
 ---
 paths:
   - "frontend/src/components/log/**"
+  - "frontend/src/components/timed/**"
+  - "frontend/src/context/TimedPlayContext.jsx"
+  - "frontend/src/utils/timedPlay.js"
 ---
 
 # Log screen (`ExerciseDetail.jsx` and friends)
@@ -859,10 +862,46 @@ and nothing else: it never writes the weight, reps or Time fields
   `LogTab`, formatted by `timedSteps.js#formatStepTarget`, the one rule the builder uses too. The rest
   is as it is RUN (`restAfter`: none after the last step). On any other routine it is the targets
   alone, exactly as before.
-- **Until the player (phase 4) nothing counts down here.** A timed routine runs as today's routine
-  flow; the Target line is the stepping stone. Don't start a timer from it.
-- Pinned by `ExerciseDetail.test.jsx`'s "Target line" block (verified red without the note) and
-  `parity-timed-start.spec.ts`.
+- **Nothing counts down here, ever: the player does (phase 4).** With early access, starting a timed
+  routine opens the player (`components/timed/`, below) instead of today's routine flow, so this
+  line shows the step's time only where the player is not running it. Don't start a timer from it.
+- Pinned by `ExerciseDetail.test.jsx`'s "Target line" block (verified red without the note).
+
+### While the player runs someone's routine, the Log page steps aside
+
+A person in a playing timed run (`useTimedPlay().includes(personId)`, with their run key on both the
+player's run and their own `routineRun`) still has a Log page: they can open it from the playing bar's
+tabs and log off-script. Three things change there, all in `LogTab` / `ExerciseDetail`:
+
+- **No routine card, no Target line** (`inPlayer`): the player is the routine's one place. Two places
+  that each move the routine on would disagree about where it is.
+- **A set logged there carries the player's step** (`playerStepIdFor`: the step on screen, or the next
+  one when it is the same exercise), so it counts for that step exactly as a routine-card set would.
+- **The rest timer does not start** for a person in the run: the player's own rest is the rest, and a
+  second clock under the playing bar would contradict it.
+
+The player itself logs nothing (Nate, Dec 4): it keeps a result per step and person
+(`utils/timedPlay.js`, `results[seg][personId]` = seconds, skipped, clock-timed) for the review to
+save (phase 5), so in-player logging can later go through the same save path. Its rules:
+
+- **One run per device, wall clock only.** `TimedPlayContext` holds it and writes it to localStorage
+  synchronously on every change (`lib/timedPlayPersistence.js`, keyed by account and LOGIN, the same
+  reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
+  counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
+  `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that it keeps the time it
+  ran. A run waiting on a Done, or paused, for `IDLE_END_MS` ends at the moment it went idle.
+- **Starting goes through `useRoutineStart`** like any routine (`plays(routine)` = timed and early
+  access), and so through `startRoutine` / `startRoutineTogether`: each person still gets their own
+  run in their own slice, which is what the routine's end, History and the report read. A family run
+  passes `firstPath: PLAY_PATH`, so whoever is switched to opens the player, not a Log step.
+- **Ending stamps each person's run with when it ended** (`stampRoutineRunEnded`), once, and the run
+  waits for its review; Discard ends everyone's routine (`endRoutineFor`) and forgets the run.
+- **Minimized, the SessionBar becomes the playing bar** (`frontend-core.md`, "The bottom chrome").
+- Pinned by `timedPlay.test.js`, `TimedPlayContext.test.jsx`, `TimedPlayer.test.jsx`,
+  `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts` (both verified red with the
+  offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
+  service worker).
 
 ### Every routine control lives in the card, and none of them may be gated on `selectedExercise`
 

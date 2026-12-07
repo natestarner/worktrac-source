@@ -4,6 +4,7 @@ import { queryClient } from '../../lib/queryClient';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { queryKeys } from '../../api/queryKeys';
@@ -13,6 +14,7 @@ import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
 import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
+import { buildPlaySteps } from '../timed/playSteps';
 
 // The ONE start for every routine (the plan's "One start"): the Routines tab's Start routine and the
 // Log page's routine prompt both come through here. A routine starts for the person on screen, as it
@@ -24,6 +26,11 @@ import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
 // once first (phase 3): those steps run as Until done. Start anyway goes on to the start above; Cancel
 // starts nothing. Nothing is saved either way.
 //
+// A TIMED routine, for a household with early access to them, opens the player (phase 4) instead of
+// its first step, for the same people the same questions picked. While a timed routine is playing on
+// this device nothing else starts: the question offers the player instead. While one waits for its
+// review, another timed routine waits too (one review at a time); any other routine starts as usual.
+//
 // Starting writes nothing to the server either way -- the device names each run -- so this is one code
 // path in every connectivity mode (parity-routine-start.spec.ts, parity-family-start.spec.ts).
 //
@@ -33,9 +40,16 @@ import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
 export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const navigate = useNavigate();
   const { openExercise } = useExerciseScreen();
-  const { activePersonId, startRoutine: startForOne, startRoutineTogether, activeRoutinesByPerson } = useAppState();
+  const {
+    activePersonId,
+    startRoutine: startForOne,
+    startRoutineTogether,
+    activeRoutinesByPerson,
+    setRestTimer,
+  } = useAppState();
   const { account, people } = useAuth();
-  const { openConfirm } = useUI();
+  const { openConfirm, clearRestTimer } = useUI();
+  const timedPlay = useTimedPlay();
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
   const [asking, setAsking] = useState(null); // the family routine "Who's doing this?" is asking about
@@ -66,7 +80,44 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     else if (goToLogWhenEmpty) navigate(LOG_PATH);
   }
 
+  // Whether this routine runs in the player: timed, and the household has the early access.
+  function plays(routine) {
+    return isTimedRoutine(routine) && hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES);
+  }
+
+  // The player takes over for everyone in it: each person's routine is started in their own slice (as
+  // any start), and their rest timer stops, since the player is the one clock on screen.
+  function play(routine, personIds) {
+    for (const personId of personIds) {
+      clearRestTimer?.(personId);
+      setRestTimer({ personId });
+    }
+    timedPlay.start({
+      routine,
+      steps: buildPlaySteps(routine, personIds),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId) })),
+      activePersonId: personIds.some((id) => String(id) === String(activePersonId)) ? activePersonId : personIds[0],
+    });
+  }
+
   function startRoutine(routine) {
+    const name = timedPlay.run?.routineName || 'A routine';
+    if (timedPlay.isPlaying) {
+      openConfirm('End it in the player before starting another routine.', timedPlay.openPlayer, {
+        title: `${name} is still playing`,
+        confirmLabel: 'Open player',
+        destructive: false,
+      });
+      return;
+    }
+    if (timedPlay.inReview && plays(routine)) {
+      openConfirm('Save or discard it before starting another timed routine.', timedPlay.openPlayer, {
+        title: `${name} isn't saved yet`,
+        confirmLabel: 'Review it',
+        destructive: false,
+      });
+      return;
+    }
     const untimed = isTimedRoutine(routine) ? (routine.exercises ?? []).filter(needsTime).length : 0;
     if (untimed === 0) {
       begin(routine);
@@ -88,11 +139,20 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       setAsking(routine);
       return;
     }
+    if (plays(routine)) {
+      play(routine, [activePersonId]);
+      return;
+    }
     startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId) });
     openFirstStep(routine);
   }
 
   function startTogether(routine, personIds) {
+    if (plays(routine)) {
+      setAsking(null);
+      play(routine, personIds);
+      return;
+    }
     const first = routine.exercises?.[0]?.exerciseId;
     const holdingIncluded = personIds.some((id) => String(id) === String(activePersonId));
     startRoutineTogether(routine.id, {

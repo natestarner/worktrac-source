@@ -24,6 +24,9 @@ const TITLES = {
   '/app/roster': 'Clients',
   '/app/check-ins': 'Check-ins',
   '/app/contact': 'Contact us',
+  // The timed routine player (phase 4). Its visible name is the step on screen, which changes; the
+  // screen's is this.
+  '/app/play': 'Routine player',
 };
 
 // Screens that render their OWN visible <h1>, for which the shell must add nothing.

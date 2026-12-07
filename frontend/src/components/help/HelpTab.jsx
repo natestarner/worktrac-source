@@ -577,11 +577,29 @@ export default function HelpTab() {
               anyone else&rsquo;s weight.
             </p>
             <p>
-              For now a timed routine runs like any other: <T>Start routine</T> opens its first step, and the
-              Log screen&rsquo;s <strong>Target</strong> line shows the step&rsquo;s time, the rest after it and its
-              step note (&ldquo;Target 5:00 &middot; rest 0:30 &middot; Easy pace&rdquo;). Nothing is filled in for
-              you. If a Countdown has no time, starting asks once first and runs that step as Until done.
-              Saving a routine needs a connection; starting one doesn&rsquo;t. <ChipWait />
+              <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
+              each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
+              seconds and a cue at halfway; an Until done step shows your target, counts up and waits for{' '}
+              <T>Done</T>. Rest counts down between steps, and the next step (with its picture and how-to video)
+              shows underneath. <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>+30s</T> are at the bottom; the lock
+              at the top stops a pocket from tapping them (hold to unlock). A phone call pauses it. If a Countdown
+              has no time, starting asks once first and runs that step as Until done.
+            </p>
+            <p>
+              On a family routine one clock runs for everyone, with each person&rsquo;s own target under their name,
+              and <T>Who&rsquo;s in it</T> lets someone drop out or join partway.
+            </p>
+            <p>
+              Minimize the player and the routine keeps going in the bar at the bottom of every page: tap it to
+              open the player again, swipe it up (or tap the arrow) to see what&rsquo;s next, or pause from it. The
+              rest timer stays out of the way while a routine plays. If Huddle is closed or your phone locks, the
+              routine keeps time and opens where the clock says it is now; in the App Store app the phone also
+              tells you each step change. A routine left waiting for an hour ends itself.
+            </p>
+            <p>
+              Nothing is logged while it plays. <T>End</T> asks once, then shows each step&rsquo;s time, or that
+              it was skipped (a step left in its first 5 seconds counts as skipped). Saving a routine needs a
+              connection; starting and playing one don&rsquo;t. <ChipWait />
             </p>
           </>
         )}

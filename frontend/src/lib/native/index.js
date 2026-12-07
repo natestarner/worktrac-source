@@ -9,6 +9,8 @@ export {
   ensureRestNotificationPermission,
   scheduleRestNotifications,
   cancelRestNotifications,
+  scheduleStepAlerts,
+  cancelStepAlerts,
 } from './notifications';
 export { initialBillingChannel, resolveBillingChannel } from './billingChannel';
 export {

@@ -20,6 +20,7 @@ import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/l
 // Screens a person switch keeps you on rather than taking you to the new person's last tab.
 const STAY_ON_PERSON_SWITCH = ['/app/check-ins'];
 import { builderRouteFromPath } from '../components/routines/routineRoutes';
+import { isPlayPath } from '../components/timed/playRoutes';
 import Toast from '../components/shared/Toast';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import PRCelebration from '../components/shared/PRCelebration';
@@ -89,7 +90,8 @@ export default function AppShell() {
   // Log search, and hides the chrome the same way (the class below). Only the add screen did until
   // the lower test pass (Dec 4), so a phone showed a few steps under the header, person bar, tabs and
   // workout bar. "← Routines" is the way out; with no person bar a person switch can't land here.
-  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname);
+  // The timed routine player is one too (phase 4); its chevron is the way out.
+  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || isPlayPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);

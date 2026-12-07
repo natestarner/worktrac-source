@@ -73,6 +73,8 @@ import {
   allowScreenSleep,
   scheduleRestNotifications,
   cancelRestNotifications,
+  scheduleStepAlerts,
+  cancelStepAlerts,
   ensureRestNotificationPermission,
   currentStoreSubscription,
 } from './index';
@@ -361,5 +363,44 @@ describe('rest notifications', () => {
     native.on = true;
     plugins.schedule.mockRejectedValue(new Error('not permitted'));
     await expect(scheduleRestNotifications([{ personId: 1, at, name: null }])).resolves.toBeUndefined();
+  });
+});
+
+describe('step alerts (the timed routine player)', () => {
+  const at = Date.parse('2026-12-07T18:10:30Z');
+
+  it('schedule nothing on the web', async () => {
+    await scheduleStepAlerts([{ at, title: 'Plank', body: '0:30' }]);
+    await cancelStepAlerts();
+    expect(plugins.schedule).not.toHaveBeenCalled();
+    expect(plugins.getPending).not.toHaveBeenCalled();
+  });
+
+  it('in the app, replace only earlier step alerts, never a rest nudge', async () => {
+    native.on = true;
+    plugins.getPending.mockResolvedValue({
+      notifications: [
+        { id: 690000000, extra: { kind: 'step' } },
+        { id: 700000001, extra: { kind: 'rest' } },
+      ],
+    });
+    await scheduleStepAlerts([{ at, title: 'Plank', body: '0:30' }]);
+    expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 690000000 }] });
+    const [{ notifications }] = plugins.schedule.mock.calls[0];
+    expect(notifications).toEqual([
+      expect.objectContaining({ title: 'Plank', body: '0:30', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step' } }),
+    ]);
+  });
+
+  it('cancel only step alerts when the app comes back', async () => {
+    native.on = true;
+    plugins.getPending.mockResolvedValue({
+      notifications: [
+        { id: 690000003, extra: { kind: 'step' } },
+        { id: 700000002, extra: { kind: 'rest' } },
+      ],
+    });
+    await cancelStepAlerts();
+    expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 690000003 }] });
   });
 });
