@@ -9,13 +9,25 @@ export function listRoutines(personId) {
 // "no target", never "leave what was there". Anything that edits a routine must round-trip what it
 // read, not just the ids.
 //
-// Each entry: { exerciseId, targetWeight?, targetReps?, targetUnit? }.
-export function createRoutine(personId, { name, exercises }) {
-  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises });
+// Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit? }. `id` (phase 1d) is the step's own id when
+// it already exists, so a reorder keeps each step's identity; omit it for a new step.
+//
+// The targets on each entry are the PERSON's own (phase 2a): the server writes them for `personId`
+// alone, never for anybody else sharing a family routine. `family` (phase 2a) is the Family switch;
+// absent means "leave it as it is", which is what every build before it sends.
+export function createRoutine(personId, { name, exercises, family }) {
+  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises, family });
 }
 
-export function updateRoutine(personId, routineId, { name, exercises }) {
-  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises });
+export function updateRoutine(personId, routineId, { name, exercises, family }) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises, family });
+}
+
+// One person's own targets on a routine they may not change (a family routine somebody else
+// manages): [{ stepId, targetWeight, targetReps, targetUnit }]. A step left out, or sent with
+// nothing, has no targets of theirs afterwards. Tier-3 like every routine write.
+export function saveRoutineTargets(personId, routineId, targets) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}/targets`, { targets });
 }
 
 export function removeRoutine(personId, routineId) {
@@ -30,4 +42,15 @@ export function reorderRoutines(personId, routineIds) {
 
 export function copyRoutine(personId, routineId, targetPersonIds) {
   return apiClient.post(`/api/people/${personId}/routines/${routineId}/copy`, { targetPersonIds });
+}
+
+// Phase 1d: a routine run ends with one ordinary queued write. The run itself was opened on the
+// server by the first set that carried its key, so a key the server never saw is a no-op (204).
+export function endRoutineRun(personId, key, endedAt) {
+  return apiClient.put(`/api/people/${personId}/routine-runs/${encodeURIComponent(key)}/end`, { endedAt });
+}
+
+// How often a routine has been done and each step over time. An online read, cached like any query.
+export function getRoutineReport(personId, routineId) {
+  return apiClient.get(`/api/people/${personId}/routines/${routineId}/report`);
 }

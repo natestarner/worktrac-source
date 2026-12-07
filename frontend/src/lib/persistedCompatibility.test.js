@@ -40,6 +40,26 @@ const SHIPPED = {
     activePersonId: 11,
     byPerson: { 11: { lastTab: '/app/history' } },
   }),
+  // App state with a routine running, as builds before routine runs (phase 1d, Dec 2026) wrote it:
+  // no `routineRun`. The provider gives it one after hydrating (AppStateContext.routineRun.test).
+  appStateRoutineBeforeRuns: JSON.stringify({
+    version: 1,
+    activePersonId: 11,
+    byPerson: { 11: { activeRoutineId: 4, routineIndex: 1, routineLoggedSteps: [0] } },
+  }),
+  // The same, as phase 1d writes it.
+  appStateRoutineRun: JSON.stringify({
+    version: 1,
+    activePersonId: 11,
+    byPerson: {
+      11: {
+        activeRoutineId: 4,
+        routineIndex: 1,
+        routineLoggedSteps: [0],
+        routineRun: { key: 'run-1', routineId: 4, routineName: 'Push Day', startedAt: '2026-12-04T10:00:00.000Z' },
+      },
+    },
+  }),
   pendingCheckout: JSON.stringify({ sessionId: 'cs_shipped', at: Date.parse('2026-10-21T12:00:00Z') }),
   endedSessions: JSON.stringify(['901', '902']),
 };
@@ -73,6 +93,21 @@ describe('state persisted by shipped builds still reads', () => {
     for (const key of Object.keys(PERSON_DEFAULTS)) {
       expect(slice[key], `PERSON_DEFAULTS.${key}`).not.toBeUndefined();
     }
+  });
+
+  it('a routine running before routine runs, and one with its run', async () => {
+    localStorage.setItem('worktrac-appstate-3:7', SHIPPED.appStateRoutineBeforeRuns);
+    let state = reducer(initialState, { type: 'HYDRATE', ...(await loadAppState(3, 7)) });
+    expect(state.byPerson[11]).toMatchObject({ activeRoutineId: 4, routineIndex: 1, routineRun: null });
+
+    localStorage.setItem('worktrac-appstate-3:7', SHIPPED.appStateRoutineRun);
+    state = reducer(initialState, { type: 'HYDRATE', ...(await loadAppState(3, 7)) });
+    expect(state.byPerson[11].routineRun).toEqual({
+      key: 'run-1',
+      routineId: 4,
+      routineName: 'Push Day',
+      startedAt: '2026-12-04T10:00:00.000Z',
+    });
   });
 
   it('the hosted-checkout note', () => {

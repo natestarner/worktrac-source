@@ -78,6 +78,7 @@ public class SecurityConfig {
                                 // to supply -- they exist to CREATE the login a test then signs in as.
                                 "/api/auth/test/member",
                                 "/api/auth/test/member-visibility",
+                                "/api/auth/test/early-access",
                                 "/api/auth/test/pending-invite",
                                 // Test-only stand-in for Apple/Google tokens; same two gates as
                                 // the routes above (TestIdentityTokens' @Profile + the shared key).

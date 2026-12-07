@@ -1070,6 +1070,83 @@ span.routine-step-grip {
   margin-left: calc(-1 * var(--space-3));
 }
 
+/* A locked step (a family routine somebody else manages) has no grip: the details line up under
+   the name from one column further left (4 + 40 + 4 + 8). */
+.routine-step-row--locked + .routine-step-details {
+  padding-left: calc(44px + var(--space-3));
+}
+
+/* The Family switch: the same shape as the People sheet's Trusted toggle, the word plus what it means. */
+.routine-builder-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.routine-builder-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--color-accent-strong);
+}
+
+.routine-builder-toggle strong {
+  color: var(--color-text);
+}
+
+.routine-builder-managed {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+/* "Family" beside a routine's name on the Routines list and the locked builder. */
+.routine-family-mark {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  vertical-align: middle;
+}
+
+.routine-step-targets {
+  margin: 0 0 var(--space-3);
+}
+
+.routine-step-target-fields {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.routine-step-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.routine-step-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .routine-step-muscles {
   margin: 0 0 var(--space-2);
   color: var(--color-muted);
@@ -1111,6 +1188,31 @@ span.routine-step-grip {
 .routine-card-name {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The name and, on a family routine, its Family tag (phase 2a: a tag on the row, not a Family group).
+   The tag wraps under a long name rather than squeezing it. */
+.routine-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* The Family tag: People's person-tag shape, in the highlight tone People uses for Trusted. */
+.routine-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-highlight-border);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.6;
+  white-space: nowrap;
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
 }
 
 .routine-card-actions {
@@ -1202,6 +1304,88 @@ span.routine-step-grip {
   padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
+}
+
+/* A routine row's "Done 6 times · last Dec 3" and its report link (phase 1d). */
+.routine-row-runs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* A routine's new records, as quiet lines under its card on the routine's end sheet
+   (EndWorkoutSheet.jsx). */
+.routine-end-records {
+  list-style: none;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* A routine's report (RoutineReport.jsx). */
+.routine-report-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+
+.routine-report-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.routine-report-stats dt {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.routine-report-stats dd {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.routine-report-section {
+  margin-top: var(--space-5);
+}
+
+.routine-report-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.routine-report-step-name {
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-2);
+}
+
+.routine-report-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.routine-report-points li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.routine-report-muted {
+  color: var(--color-muted);
 }
 
 /* The Routines tab's "Unsaved changes" card (RoutinesTab.jsx): a routine left half-built on the
@@ -4724,6 +4908,17 @@ button.person-row {
   font-size: 14px;
   font-weight: 700;
   color: var(--color-muted);
+}
+
+/* "Push Day · 52 min" under the date (phase 1d). One line; its height is ROUTINE_LINE_PX in
+   blockHeightEstimate.js, so re-measure if it changes. */
+.history-block-routine {
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .history-edit {

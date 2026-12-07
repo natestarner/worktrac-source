@@ -105,11 +105,12 @@ test.describe('Routines', () => {
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
 
-    // Finishing mid-workout offers all three answers, over the workout's card. Ending both is the
-    // End workout tap itself: the sheet carries on as "Workout done", and the bar is gone.
+    // Finishing mid-workout offers all three answers. Ending both is the
+    // End workout tap itself. A one-person household is then asked who else trains with them on
+    // "Workout done", as after any workout, and the bar is gone.
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Cycle?' });
-    await expect(ask.getByText('2 of 3 done · 1 skipped', { exact: true })).toBeVisible();
+    await expect(ask.getByText('2 of 3 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
     await expect(ask.getByText('Your workout keeps going until you end it.', { exact: true })).toBeVisible();
     await expect(ask.getByRole('button', { name: 'End routine only' })).toBeVisible();
     await expect(ask.getByRole('button', { name: 'Back to routine' })).toBeVisible();

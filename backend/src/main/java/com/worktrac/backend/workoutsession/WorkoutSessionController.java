@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -34,11 +35,16 @@ public class WorkoutSessionController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    // `endedAt` is when End was tapped on the device. Optional: an installed build from before it
+    // existed sends no body, and is ended at the time the request arrives, as before.
+    public record EndWorkoutRequest(Instant endedAt) {
+    }
+
     @PostMapping("/api/people/{personId}/sessions/live/end")
     @RequiresPermission(personScoped = true)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void endWorkout(@PathVariable Long personId) {
-        workoutSessionService.endWorkout(currentUser.access(), personId);
+    public void endWorkout(@PathVariable Long personId, @RequestBody(required = false) EndWorkoutRequest request) {
+        workoutSessionService.endWorkout(currentUser.access(), personId, request == null ? null : request.endedAt());
     }
 
     @PostMapping("/api/people/{personId}/sessions")

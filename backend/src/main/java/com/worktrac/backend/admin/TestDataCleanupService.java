@@ -3,6 +3,7 @@ package com.worktrac.backend.admin;
 import com.worktrac.backend.aiconnect.AiConnectStore;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MembershipInviteRepository;
+import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.billing.BillingEventRepository;
 import com.worktrac.backend.billing.SubscriptionRepository;
@@ -80,6 +81,7 @@ public class TestDataCleanupService {
     private final UserRepository userRepository;
     private final AccountMembershipRepository membershipRepository;
     private final MembershipInviteRepository inviteRepository;
+    private final RoutineRepository routineRepository;
     private final PersonRepository personRepository;
     private final ExerciseRepository exerciseRepository;
     private final TagRepository tagRepository;
@@ -92,6 +94,7 @@ public class TestDataCleanupService {
 
     public TestDataCleanupService(AccountMembershipRepository membershipRepository,
                                    MembershipInviteRepository inviteRepository,
+                                   RoutineRepository routineRepository,
                                   ImportBatchCleanup importBatchCleanup, UserRepository userRepository,
                                    PersonRepository personRepository,
                                    ExerciseRepository exerciseRepository, TagRepository tagRepository,
@@ -106,6 +109,7 @@ public class TestDataCleanupService {
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
         this.inviteRepository = inviteRepository;
+        this.routineRepository = routineRepository;
         this.personRepository = personRepository;
         this.exerciseRepository = exerciseRepository;
         this.tagRepository = tagRepository;
@@ -189,6 +193,9 @@ public class TestDataCleanupService {
         EMAIL_PATTERNS.forEach(pattern -> reapableUserIds.addAll(userRepository.findIdsByEmailLike(pattern)));
         if (!reapableUserIds.isEmpty()) {
             inviteRepository.clearInvitedByForUsers(reapableUserIds);
+            // A family routine this login made in a household that ISN'T going away keeps its steps and
+            // stops naming its maker: FK_routines_created_by is NO ACTION (V138), like invited_by.
+            routineRepository.clearCreatorForUsers(reapableUserIds);
         }
         EMAIL_PATTERNS.forEach(userRepository::deleteByEmailLike);
         EMAIL_PATTERNS.forEach(registrationEventRepository::deleteByEmailLikeBulk);

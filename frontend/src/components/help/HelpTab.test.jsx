@@ -13,7 +13,8 @@ import { useUI } from '../../context/UIContext';
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The install section reads the App Store listing from /me's client config (HelpTab.native.test.jsx
 // covers both answers); nothing else on the page reaches into AuthContext.
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ client: null }) }));
+const authState = vi.hoisted(() => ({ value: { client: null } }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => authState.value }));
 
 function renderHelp() {
   return render(
@@ -190,5 +191,28 @@ describe('HelpTab', () => {
     const link = screen.getByRole('link', { name: 'Exercise data by RepDB (repdb.co)' });
     expect(link.getAttribute('href')).toBe('https://repdb.co');
     expect(link.closest('details')).toBeNull();
+  });
+});
+
+// Phase 2a: family routines are described only to a household with early access to them, so
+// everyone else's handbook (and the export the AI connector serves) is unchanged until release.
+describe('HelpTab family routines', () => {
+  beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
+
+  it('says nothing about family routines without early access', () => {
+    authState.value = { client: null, account: {} };
+    renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Family routines (early access)' })).not.toBeInTheDocument();
+  });
+
+  // Targets show only on timed routines (Nate, Dec 6), which no routine is yet: the handbook
+  // promises nothing about them.
+  it('explains Family to a household with early access, and nothing about targets', () => {
+    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Family routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByText(/can start it, but not change it/)).toBeInTheDocument();
+    expect(screen.queryByText(/targets/i)).not.toBeInTheDocument();
+    authState.value = { client: null };
   });
 });

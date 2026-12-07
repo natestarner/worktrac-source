@@ -60,6 +60,14 @@ describe('describeOutboxMutation', () => {
     expect(result).toEqual({ kind: 'endWorkout', personName: 'Nate', exerciseName: null, detail: 'ended the workout' });
   });
 
+  it('describes finishing a routine by its name', () => {
+    const result = describeOutboxMutation(
+      { mutationKey: ['endRoutineRun'], variables: { personId: 7, key: 'run-1', routineName: 'Push Day' } },
+      { peopleById, exercisesById },
+    );
+    expect(result).toEqual({ kind: 'endRoutineRun', personName: 'Nate', exerciseName: null, detail: 'finished Push Day' });
+  });
+
   it('describes favoriting and unfavoriting', () => {
     const favorited = describeOutboxMutation(
       { mutationKey: ['favorite'], variables: { personId: 7, exerciseId: 42, favorite: true } },

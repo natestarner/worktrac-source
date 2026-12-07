@@ -49,6 +49,10 @@ export const queryKeys = {
   historyForEveryone: () => ['history'],
   historyWindowForEveryone: () => ['history-window'],
   routines: (personId) => ['routines', personId],
+  // One routine's report (phase 1d): times done, who, average length, each step over time. The
+  // prefix form is what ending a run invalidates, since the run's routine may not be known then.
+  routineReport: (personId, routineId) => ['routine-report', personId, routineId],
+  routineReportsFor: (personId) => ['routine-report', personId],
   // Per person, like every other read about one person's training. What a caller SEES under
   // this key depends on who they are -- a trainer's private notes are filtered out server-side
   // for the client they are about -- so it must be reset on an auth change like everything else.

@@ -499,6 +499,8 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         Map<Class<?>, Set<String>> covered = new LinkedHashMap<>();
         covered.put(HistorySessionDto.class, Set.of(
                 "id", "startedAt", "endedAt", "manual",   // workout_sessions.row_version
+                "routineName",                             // workout_sessions.row_version (V135; no backfill,
+                                                           // so no FORMAT_VERSION bump -- see HistoryEpoch)
                 "entries"));                               // derived from the sets below
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
@@ -540,6 +542,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "UPDATE workout_sets SET created_at = DATEADD(second, 1, created_at) WHERE id = " + setId,
                 "UPDATE workout_sessions SET ended_at = DATEADD(minute, 5, ended_at) WHERE id = " + march,
                 "UPDATE workout_sessions SET manual = CASE manual WHEN 1 THEN 0 ELSE 1 END WHERE id = " + march,
+                "UPDATE workout_sessions SET routine_name = ISNULL(routine_name, N'') + N'Push' WHERE id = " + march,
                 "UPDATE session_exercise_notes SET note = note + '!' WHERE session_id = " + march,
                 "UPDATE exercises SET name = name + ' v2' WHERE id = " + custom,
         };

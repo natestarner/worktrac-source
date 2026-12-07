@@ -863,13 +863,19 @@ readout there with nothing but the pills to act on.
   control that cleared routine state was `Finish routine`, which appears on the **last** step
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
-- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03)** — the
-  end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`, rendered by
-  `SessionBar`; `LogTab#askToEndRoutine` opens it through UIContext's `endSheet`). Title
-  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), the workout's card, "Your workout
-  keeps going until you end it.", then three stacked buttons, each naming what it ENDS:
-  - **End routine & workout** = the End workout tap exactly (no second confirm); the sheet carries
-    on as "Workout done" with the card.
+- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03), and so does the
+  session bar's `End workout` while a routine runs (2026-12-06; it used to end the routine
+  silently)** — the end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`,
+  rendered by `SessionBar`; `LogTab#askToEndRoutine` and the bar open it through UIContext's
+  `endSheet`, both building the facts with `routineProgress.js#routineQuestion`, the bar through
+  `hooks/useRoutineQuestion.js` since LogTab is not mounted on other tabs). Title
+  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), "Your workout keeps going until
+  you end it.", then three stacked buttons, each naming what it ENDS. **ONE sheet** (Nate,
+  2026-12-06; a question with no card followed by a "Routine complete" screen was the version he
+  rejected): with a set in the routine it shows what was done while it asks (below), and nothing
+  follows a choice unless the workout held more than the routine:
+  - **End routine & workout** = the End workout tap exactly (no second confirm); what follows is
+    below.
   - **End routine only** = `END_ROUTINE`, which leaves the open exercise **alone**, so the person
     stays on the exercise they were on, session running, free to keep logging off-script.
   - **Back to routine** = nothing (like the X and Escape).
@@ -878,8 +884,36 @@ readout there with nothing but the pills to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
+- **A run with a set in it is reported ON the question (phase 1d; one sheet since Nate,
+  2026-12-06).** When a step has a set logged (`routine.hadSets`), the status line adds "Nth time"
+  ("2 of 3 done · 6th time"), and above the buttons sit the routine's card and any new records as
+  quiet lines, all read live while it asks, from what the device holds:
+  - **The card** is the brand card with who and the date. When the workout began with the routine
+    (`routineRun.freshWorkout`: no live session when Start was tapped, recorded by `startRoutine`'s
+    callers) the workout IS the routine: its exercises and sets, over the RUN's minutes. When it
+    began before, the steps done ("2/3 steps") and the run's minutes
+    (`sessionRecap.js#routineRecapTiles`): History doesn't say which of the workout's sets were the
+    routine's. The workout's headline shows on it only when the workout is the routine and no record
+    line is listed (they would name the same best).
+  - **Records** come from `workoutHeadline.js#workoutRecords`, the headline's own rule: every
+    exercise whose badges show a record in this workout -- top weight and session volume included,
+    and a first workout's later set that beat its first -- never a first-ever set alone. It read
+    only `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and
+    no line at the end. When the workout began before the routine, only the routine's own
+    exercises' records (`onlyExerciseIds`); the workout's card has the rest.
+  - What follows a choice:
+    - **"End routine only"**: the sheet closes; the workout carries on, and its card comes at End
+      workout.
+    - **"& workout", the workout was only the routine**: closes, and SessionBar toasts "Workout
+      saved to History." No second screen.
+    - **"& workout", the workout held more, or the routine had no set**: "Workout done" with the
+      card for the WHOLE workout, captured at the End tap, which nothing had shown. A run missing
+      `freshWorkout` (an older build's, or adopted) reads as false, so the card shows: the safe
+      side.
+    - The household question ("who else trains with you?"), when due, is asked on "Workout done",
+      as after a plain End (so a one-person household sees "Workout done" after ending both).
 - **With no workout to end, only the routine can end.** No live session (a routine started,
-  nothing logged) or a past session being edited → `canEndWorkout` false: no card, no "keeps
+  nothing logged) or a past session being edited → `canEndWorkout` false: no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the
   workout's own question, SessionBar does NOT auto-close the routine form when the session
   disappears; it just stops offering the workout.

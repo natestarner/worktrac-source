@@ -310,14 +310,18 @@ Routines are listed by `sort_order`, not `created_at`. The old ordering was **ol
 put the routine someone built first (and most likely abandoned) at the top of both the Routines tab
 and the Log picker's quick-start block, and their current program at the bottom.
 
-- **The finder is `findByPerson_IdOrderBySortOrderAscIdAsc`.** The `id` tiebreak is defensive, and
+- **The list's finder (`findListedFor`) fetches every routine's steps and their exercises in its one
+  statement**: every caller maps them, and lazily that was a SELECT per routine and per exercise.
+  `RoutineListQueryCostTest` requires the same statement count for 2 routines as for 7, and for 1
+  family routine as for 7. Add a per-routine read to the list and it fails.
+- **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
   it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
   direction as `sort_order`, so an assertion over a freshly-created list passes just as happily
   against a column stuck at 0. The only case that discriminates is **creating after a reorder** —
   that is what `RoutineControllerTest`'s ordering tests do, and the first drafts of them were
   vacuous without it.
 - **Every insert path assigns a position, and a new routine goes on TOP** (Nate, 2026-12-03; it
-  appended until then). `create` takes `min - 1`; `copy` takes the **target** person's `min - 1`,
+  appended until then). `create` takes `min - 1` over the whole list (V140's placed rows too); `copy` takes the **target** person's `min - 1`,
   not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
   through `create`. Positions therefore run negative as routines are added; that is fine, nothing
   reads them but `ORDER BY`, and reorder renumbers from 0.
@@ -329,8 +333,8 @@ and the Log picker's quick-start block, and their current program at the bottom.
   nothing to tell it apart from. Done in the service, not the client, so every caller (the app, a
   future AI tool) names it the same way.
 - **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
-  /api/people/{personId}/routines/order` requires the id set to match that person's routines
-  exactly; a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
+  /api/people/{personId}/routines/order` requires the id set to match that person's LIST exactly
+  (their routines and the family routines they see, V140); a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
   correct interpretation — the omitted routines would keep positions that now collide — and
   silently renumbering around it is worse than refusing. Terminal 4xx is right here because this is
   an online-gated write with no outbox behind it.
@@ -394,9 +398,12 @@ dialog that held the routine, the search and its results in one scrolling panel 
   belongs to clears the draft.
 - **Rows are OCCURRENCES with their own keys**, never exercise ids: a routine may repeat an
   exercise. Keys are never reused, and `nextKey` is persisted with the draft.
-- **Targets ride along unseen.** A routine's `targetWeight` / `targetReps` / `targetUnit` stay on
-  their row and go back on every save; the request is the whole truth about the routine, so
-  dropping them would wipe a trainer's numbers on a rename. There are no target fields on screen yet.
+- **Targets are the active person's OWN, and ride along on every save** (phase 2a,
+  `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
+  save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
+  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
+  routine, for a household with early access (`routineDraft.js#showsTargets`) -- see "Family
+  routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -418,3 +425,121 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Equipment is read from the exercise's name** (`utils/exerciseEquipment.js`): there is no
   equipment field. A library exercise whose name doesn't say is in its by-name list, which the
   test checks against the library's picture files.
+
+## Routine runs and stable step ids (phase 1d, V133-V136)
+
+Full narrative: `docs/architecture/data-model.md`, "Routine runs".
+
+- **A routine's steps keep their ids across an edit.** `RoutineService#keepSteps` matches each
+  requested row to an existing step by its `id` (the builder sends `RoutineExerciseDto.id` back),
+  then an id-less row (a new step, or every row from a build before ids) claims the first unclaimed
+  step of the same exercise. It used to clear and rebuild, which gave every step a new id on every
+  save. **Never go back to clear-and-rebuild**: the sets logged at a step and the report hang off
+  the id. An id that is not this routine's step, or names another exercise, is a new step, never a
+  400 (a stale draft would hit it).
+- **The DEVICE names a run** (`PERSON_DEFAULTS.routineRun.key`, minted by `startRoutine`), so
+  starting a routine needs no connection. Every live set carries `routineRun` on its durable
+  variables (`LogSetRequest.routineRun`); the server opens `routine_runs` the first time it sees the
+  key (`RoutineRunService#attach`), so a run logged offline is opened by whichever of its sets lands
+  first. Ending it is one queued `END_ROUTINE_RUN` (`PUT /routine-runs/{key}/end`), sent by ONE
+  watcher in `AppStateProvider` whenever a person's run key goes away. Don't add a second end call
+  at a call site.
+- **`routineRun` can never refuse a set.** Every problem with it (blank or long key, another
+  person's key, a step that is not the routine's, a deleted routine) keeps the set and drops only
+  the bad part. A 4xx here would discard a queued set (`resolveMeasure`'s rule). A key race is
+  answered like a set-key race (`answeringConcurrentCopies`, `UX_routine_runs_client_key`).
+- **Live sets only.** A set added to a past workout (`logSetIntoSession`) joins no run, for the
+  same reason it gets no `rest_seconds`. `workout_sets.routine_run_id` is `updatable = false`.
+- **Routine and step ids are soft references** (no FK): History outlives a deleted routine or
+  step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
+  name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
+  `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
+- **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
+  `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
+  It was the time the request arrived, so an End queued with no signal stretched History's time
+  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
+  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
+  the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
+  first set, and by any training after "End routine only". Showing the run's own length in History
+  would need the run's times in History's DTO, fingerprint and covering indexes.
+- **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
+  `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
+  (`utils/routineRuns.js#nthTimeOf`).
+- **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
+  `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
+  `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
+  the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
+  `RoutineRunFreeWindowTest`, verified red without the clamp.
+- **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
+  `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
+  covering it.
+
+## Family routines and everyone's own targets (phase 2a, V137-V139)
+
+Full narrative: `docs/architecture/data-model.md`, "Family routines". Plan: the Claude Doc "Huddle:
+timed and cardio steps in routines", Phase 2.
+
+- **`routines.is_family` shares a routine with the household; everything personal stays with its
+  person.** A family routine is on every person's list in the account, marked with a Family tag and
+  placed wherever that person put it (`RoutineRepository#findListedFor`,
+  `RoutineListOrder#listFor`; no Family group since Nate, Dec 6), but only where members see each other
+  (`AccountAccess.membersSeeEveryone`): on a Pro practice with private clients nothing is shared and
+  the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
+  for workout data. The one cross-person read is the routine itself, the same shape as a
+  household's own exercises.
+- **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
+  (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
+  Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
+  member's attempt to change steps, name, Family or delete is a **403**; reading it is fine.
+  `RoutineDto.editable` is the server's own precomputed answer, so the app never offers what it
+  would refuse (`member-access.md`). Pinned by `FamilyRoutineTest` (verified red without the check).
+- **`created_by_user_id` is NO ACTION, cleared before a login is deleted** (`AccountDeletionService`,
+  `TestDataCleanupService`: `clearCreatorForUsers`), because `assigned_by_user_id` already cascades
+  to `users` and SQL Server refuses a second cascade path. A null creator names nobody and is
+  changeable by the owner and the routine's own person.
+- **`RoutineRequest.family` is a `Boolean`: null means "leave it as it is"**, which is what every
+  build before 2a sends. Turning it ON needs early access (`EarlyAccessFeature.FAMILY_ROUTINES`)
+  and shared visibility (409 otherwise); turning it off never does. A copy is never Family.
+- **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
+  one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
+  programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
+  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
+  (no FK: the step cascades, and `people` already reaches routines another way), so
+  `PersonService.remove` deletes a removed person's targets itself.
+- **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
+  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
+  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
+  person their own.
+- **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
+  own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
+  not change the routine. Neither ever touches another person's row. A step id that isn't the
+  routine's is skipped, not refused (a stale page).
+- **Each person orders their own list, family routines included (V140).** A routine's place has
+  ONE home per list: `routines.sort_order` in its own person's list, a `routine_list_positions` row
+  (person, routine) in anyone else's. Never put a second copy of either anywhere else.
+  **`RoutineListOrder` is the only class that reads or writes a position**, like `RoutineTargets` for
+  targets; `RoutineService` keeps the guards and the DTOs and calls both.
+  - **Becoming Family writes a row on top of every other person's list** (`RoutineListOrder#placeForHousehold`, from
+    create and from update turning it on); **turning Family off deletes the routine's rows**; the
+    routine's delete cascades; `PersonService.remove` deletes the person's rows (`person_id` is a soft
+    reference, for V139's reason). A person with no row (added to the household after it was shared)
+    sees it on top, newest first, until they arrange their list.
+  - **`RoutineListOrder#topOf` is the head of the WHOLE list** (own routines and placed rows), or a new
+    routine would land below a family routine someone moved up.
+  - **Reorder takes the whole list, family routines included, and refuses anything else** (400).
+    Every build sends the whole list it shows, so a build from before family routines still matches.
+  - `FamilyRoutineTest`'s "one list, each person's own order" block pins all of it (verified red with
+    the positions ignored and with the person cleanup removed). `family-routines.spec.ts` proves it in
+    a browser.
+- **Copy names "(copy)" when the target's list already shows the source** (their own routine, or a
+  family routine they can see), and carries the target person's own targets where they had set
+  some, else the source person's view of them.
+- **The app offers Family and Your targets only with early access** (`utils/earlyAccess.js`), so
+  every other household sees exactly the builder it had.
+- **Target fields show only on a TIMED routine** (Nate, Dec 6: hidden on routines that aren't
+  timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (a step with
+  `timed: true`), used by the builder and the Routines list's Set targets; no step is timed until
+  Phase 3, so today no routine shows them. Only the FIELDS are hidden: every target still loads,
+  rides along on save, and `PUT .../targets` and the Log screen's Target line are unchanged. A
+  family routine somebody else manages therefore offers no way into the builder on a plain routine
+  (its card lists the steps; Start, Copy to... and the report remain).

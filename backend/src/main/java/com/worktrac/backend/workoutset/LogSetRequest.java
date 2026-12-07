@@ -12,6 +12,10 @@ import java.time.Instant;
 //  - clientLoggedAt records when the set actually happened, so a delayed/queued sync keeps an
 //    honest created_at (and thus an honest rest_seconds gap) rather than measuring the sync moment.
 //
+// routineRun is sent only while a routine is running (phase 1d): the run the device named when the
+// routine started, and the step the set was logged at. Optional, and deliberately NOT @Valid --
+// see LogSetRoutineRun for why nothing in it may ever refuse the set.
+//
 // durationSeconds is sent instead of a rep count for a duration-tracked exercise (a plank, a
 // loaded carry). It is NOT @NotNull-paired with reps here on purpose -- which measure a payload is
 // allowed to carry depends on the exercise, which bean validation cannot see. WorkoutSetService
@@ -24,17 +28,24 @@ public record LogSetRequest(
         @NotNull @Min(value = 0, message = "must be 0 or greater") Integer reps,
         @Min(value = 1, message = "must be 1 or greater") Integer durationSeconds,
         String idempotencyKey,
-        Instant clientLoggedAt
+        Instant clientLoggedAt,
+        LogSetRoutineRun routineRun
 ) {
+
+    // The pre-routine-run six-arg shape, kept so existing callers and tests keep compiling.
+    public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
+                          String idempotencyKey, Instant clientLoggedAt) {
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, null);
+    }
 
     // Convenience for callers/tests that don't exercise the idempotency/timestamp path.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps) {
-        this(exerciseId, weight, reps, null, null, null);
+        this(exerciseId, weight, reps, null, null, null, null);
     }
 
     // The pre-duration five-arg shape, kept so existing callers and tests keep compiling.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, String idempotencyKey,
                           Instant clientLoggedAt) {
-        this(exerciseId, weight, reps, null, idempotencyKey, clientLoggedAt);
+        this(exerciseId, weight, reps, null, idempotencyKey, clientLoggedAt, null);
     }
 }

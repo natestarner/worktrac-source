@@ -55,6 +55,13 @@ public class WorkoutSession {
     @Column(name = "import_batch_id")
     private Long importBatchId;
 
+    // The routine this workout was done from, for History's routine line (V135). Null for a workout
+    // done without one. Stamped when the first set of a routine run lands here and never changed
+    // after (a workout holding two routines names the first), so renaming or deleting the routine
+    // later leaves History as it was done.
+    @Column(name = "routine_name", length = 200)
+    private String routineName;
+
     protected WorkoutSession() {
     }
 
@@ -122,5 +129,16 @@ public class WorkoutSession {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getRoutineName() {
+        return routineName;
+    }
+
+    /** Names this workout's routine, unless it already has one: the first routine done in it wins. */
+    public void nameRoutineIfUnnamed(String name) {
+        if (routineName == null && name != null && !name.isBlank()) {
+            routineName = name;
+        }
     }
 }

@@ -806,7 +806,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
     // the Accounts table. A Pro row also says how full its band is, the same "everyone but the
     // owner" count the household's own billing screen uses.
     @Test
-    @Order(20)
+    @Order(21)
     void overviewNamesHouseholdsThatNeedALookAndAProRowCountsClientsUsed() throws Exception {
         com.fasterxml.jackson.databind.JsonNode before = overview();
 
@@ -865,5 +865,50 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
+    }
+
+    @Test
+    @Order(20)
+    void earlyAccessIsSwitchedPerHouseholdByAnAdminOnly() throws Exception {
+        String ownerEmail = uniqueEmail("early-access");
+        String ownerToken = RegistrationTestSupport
+                .registerAndConfirm(mockMvc, objectMapper, testCodeCache, ownerEmail, "Early")
+                .get("token").asText();
+        long accountId = accountIdForOwner(ownerEmail);
+        String on = objectMapper.writeValueAsString(Map.of("enabled", true));
+
+        // Not even a household's own owner may switch it on for themselves.
+        mockMvc.perform(put("/api/admin/accounts/" + accountId + "/early-access/family_routines")
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(on))
+                .andExpect(status().isForbidden());
+        // An unknown feature or household is a 404, like every other admin lookup.
+        mockMvc.perform(put("/api/admin/accounts/" + accountId + "/early-access/no_such_feature")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(on))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/admin/accounts/999999999/early-access/family_routines")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(on))
+                .andExpect(status().isNotFound());
+
+        assertFalse(earlyAccessRow(accountId).get("family_routines").asBoolean());
+        mockMvc.perform(put("/api/admin/accounts/" + accountId + "/early-access/family_routines")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(on))
+                .andExpect(status().isNoContent());
+        assertTrue(earlyAccessRow(accountId).get("family_routines").asBoolean());
+        // ...and the household's app is told, on its next /me.
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + ownerToken))
+                .andExpect(jsonPath("$.account.earlyAccess[0]").value("family_routines"));
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode earlyAccessRow(long accountId) throws Exception {
+        for (var row : objectMapper.readTree(adminAccountsJson())) {
+            if (row.get("id").asLong() == accountId) {
+                return row.get("earlyAccess");
+            }
+        }
+        throw new AssertionError("no household " + accountId);
     }
 }

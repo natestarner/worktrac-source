@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminAccounts from './AdminAccounts';
-import { listAccounts, grantComp, revokeComp } from '../../api/admin';
+import { listAccounts, grantComp, revokeComp, setEarlyAccess } from '../../api/admin';
 import { useUI } from '../../context/UIContext';
 
 vi.mock('../../api/admin', () => ({
   listAccounts: vi.fn(),
   grantComp: vi.fn(),
   revokeComp: vi.fn(),
+  setEarlyAccess: vi.fn(),
 }));
 
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
@@ -259,5 +260,32 @@ describe('AdminAccounts plan grants', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Grant plan' }));
 
     expect(await screen.findByText(/paying through Stripe/i)).toBeInTheDocument();
+  });
+});
+
+describe('AdminAccounts early access', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useUI.mockReturnValue(immediateConfirm());
+  });
+
+  it('switches an unreleased feature on for one household, then reloads the list', async () => {
+    listAccounts
+      .mockResolvedValueOnce([account({ earlyAccess: { family_routines: false } })])
+      .mockResolvedValueOnce([account({ earlyAccess: { family_routines: true } })]);
+    setEarlyAccess.mockResolvedValue(undefined);
+    render(<AdminAccounts />);
+    const box = await screen.findByRole('checkbox', { name: 'Family routines for The Starners' });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => expect(setEarlyAccess).toHaveBeenCalledWith(1, 'family_routines', true));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Family routines for The Starners' })).toBeChecked());
+  });
+
+  it('shows a dash when no feature is in early access', async () => {
+    listAccounts.mockResolvedValue([account({ earlyAccess: {} })]);
+    render(<AdminAccounts />);
+    await screen.findByText('The Starners');
+    expect(screen.queryByRole('checkbox', { name: /Family routines/ })).not.toBeInTheDocument();
   });
 });

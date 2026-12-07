@@ -1,6 +1,7 @@
 package com.worktrac.backend.admin;
 
 import com.worktrac.backend.account.Account;
+import com.worktrac.backend.account.EarlyAccessFeature;
 import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.billing.BillingPlan;
 import com.worktrac.backend.billing.CompGrantService;
@@ -33,6 +34,7 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.Optional;
@@ -264,8 +266,21 @@ public class AdminService {
                         signInsByAccount.getOrDefault(account.getId(), noSignIns).google(),
                         activityByAccount.getOrDefault(account.getId(), noActivity).lastSeen(),
                         activityByAccount.getOrDefault(account.getId(), noActivity).activeDays(),
-                        activityByAccount.getOrDefault(account.getId(), noActivity).platforms()))
+                        activityByAccount.getOrDefault(account.getId(), noActivity).platforms(),
+                        earlyAccessOf(account)))
                 .toList();
+    }
+
+    // Unreleased features only, in declaration order, each with this household's switch.
+    private static Map<String, Boolean> earlyAccessOf(Account account) {
+        Set<EarlyAccessFeature> on = account.switchedOn();
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        for (EarlyAccessFeature feature : EarlyAccessFeature.values()) {
+            if (!feature.released()) {
+                out.put(feature.key(), on.contains(feature));
+            }
+        }
+        return out;
     }
 
     // An account with no subscription row should be impossible (registration creates one, V56

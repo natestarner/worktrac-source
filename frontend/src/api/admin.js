@@ -87,3 +87,9 @@ export function grantComp(accountId, { plan, band, note }) {
 export function revokeComp(accountId) {
   return apiClient.delete(`/api/admin/accounts/${accountId}/comp`);
 }
+
+// Early access (V137): switches one unreleased feature on or off for one household, production
+// included, so a phase can be tried on one household before anyone else sees it.
+export function setEarlyAccess(accountId, feature, enabled) {
+  return apiClient.put(`/api/admin/accounts/${accountId}/early-access/${encodeURIComponent(feature)}`, { enabled });
+}

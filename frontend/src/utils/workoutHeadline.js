@@ -1,4 +1,5 @@
-import { exerciseTrend, trendsOverview, workoutExercises } from './statsFromHistory';
+import { digestedWorkouts, exerciseTrend, trendsOverview, workoutExercises } from './statsFromHistory';
+import { workoutRecordExerciseIds } from './historyPrFlags';
 import { formatDateLabel } from './datetime';
 
 // The one line of encouragement at the top of the end-workout sheet: the single best thing that is
@@ -6,15 +7,24 @@ import { formatDateLabel } from './datetime';
 //
 // ## Nothing here measures anything
 //
-// Every number is read from the fold the PRs board and Trends already use (statsFromHistory.js --
-// exerciseTrend's `isPr` and its comparable best, trendsOverview's weeks and streak), so the sheet
-// can never disagree with those screens, and there is no second implementation of a record or a
-// week to drift. This file only CHOOSES among their answers and words the choice.
+// Every number is read from folds other screens already use: a record is whatever the set's badge
+// says (historyPrFlags.js#workoutRecordExerciseIds -- the fold behind History's badges and the Log
+// rows, which shares its maths with the "New PR!" celebration), and a rise, a week or a streak is
+// the PRs board's and Trends' fold (statsFromHistory.js -- exerciseTrend's comparable best,
+// trendsOverview's weeks and streak). So the sheet can never disagree with those screens, and there
+// is no second implementation of a record or a week to drift. This file only CHOOSES among their
+// answers and words the choice.
+//
+// Records come from the badges' fold, not exerciseTrend's `isPr`, since 2a's test pass: `isPr` is
+// the comparable best only, across workouts only, so a top-weight record, a session-volume record
+// or a second set beating the first on a first workout got "New PR!" mid-workout and no line at
+// the end (Bench showed it during a routine; its end screen listed only Plank).
 //
 // ## In order, the first that is true wins
 //
-//   1. A new best today on an exercise done before (a first-ever set is a baseline, not a record --
-//      the PR celebration's rule).
+//   1. A new best today: any record its badges show -- est. 1RM (or reps, or seconds held), top
+//      weight, session volume (a first-ever set is a baseline, not a record -- the PR celebration's
+//      rule).
 //   2. An exercise done today is up on its earliest workout in History: "up 7% since Oct 3". A
 //      percentage of the exercise's own comparable best (est. 1RM loaded, reps bodyweight, seconds
 //      held), so it needs no unit and reads the same for a squat, a pull-up and a plank. Dated
@@ -56,6 +66,22 @@ function ordinal(n) {
   return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
 }
 
+// A new best today: the headline's first rule, and the routine's end sheet's record lines (one
+// per exercise, by name). The same fold, the same rule.
+function newBests(digests, workoutId) {
+  return new Set(workoutRecordExerciseIds(digestedWorkouts(digests), workoutId));
+}
+
+// `onlyExerciseIds` (a Set, or null for all) narrows it to some of the workout's exercises:
+// the routine's, on its end sheet, when the workout began before the routine did.
+export function workoutRecords(digests, { workoutId, ready, onlyExerciseIds = null }) {
+  if (!ready) return [];
+  const bests = newBests(digests, workoutId);
+  return workoutExercises(digests, workoutId)
+    .filter(({ exerciseId }) => bests.has(exerciseId) && (!onlyExerciseIds || onlyExerciseIds.has(exerciseId)))
+    .map(({ name }) => name);
+}
+
 export function workoutHeadline(digests, { workoutId, ready, zone, now, windowStart = null, hiddenSessions = 0 }) {
   if (!ready) return null;
   const exercises = workoutExercises(digests, workoutId);
@@ -72,11 +98,12 @@ export function workoutHeadline(digests, { workoutId, ready, zone, now, windowSt
   const perExercise = exercises.map(({ exerciseId, name }) => {
     const points = exerciseTrend(digests, exerciseId, trendOpts);
     const index = points.findIndex((p) => p.sessionId === workoutId);
-    return { name, points, index, today: points[index] };
+    return { exerciseId, name, points, index, today: points[index] };
   });
 
-  // 1. A new best on something done before.
-  const records = perExercise.filter((e) => e.index > 0 && e.today.isPr);
+  // 1. A new best.
+  const bests = newBests(digests, workoutId);
+  const records = perExercise.filter((e) => bests.has(e.exerciseId));
   // No "today": the card carries the date.
   if (records.length === 1) return line(`A new best on ${records[0].name}.`, records[0].name);
   if (records.length > 1) return line(`New bests on ${records.length} exercises.`, `${records.length} exercises`);

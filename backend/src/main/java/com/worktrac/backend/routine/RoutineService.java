@@ -1,5 +1,10 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.account.Account;
+import com.worktrac.backend.account.AccountRepository;
+import com.worktrac.backend.account.EarlyAccessFeature;
+import com.worktrac.backend.common.ConflictException;
+import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseRepository;
@@ -15,8 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,43 +40,61 @@ public class RoutineService {
     private final PersonExerciseService personExerciseService;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
+    private final RoutineRunService routineRunService;
+    private final RoutineTargets targets;
+    private final AccountRepository accountRepository;
+    private final RoutineListOrder listOrder;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseRepository exerciseRepository,
                            PersonService personService, PersonExerciseService personExerciseService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
-                           Clock clock) {
+                           RoutineRunService routineRunService, RoutineTargets targets,
+                           AccountRepository accountRepository, RoutineListOrder listOrder, Clock clock) {
+        this.listOrder = listOrder;
+        this.targets = targets;
+        this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
         this.exerciseRepository = exerciseRepository;
         this.personService = personService;
         this.personExerciseService = personExerciseService;
         this.quotaService = quotaService;
         this.membershipRepository = membershipRepository;
+        this.routineRunService = routineRunService;
         this.clock = clock;
     }
 
+    /**
+     * The person's Routines list, in the person's own order, family routines mixed in wherever they
+     * put them (phase 2a, Nate, Dec 6: one list, no Family group). Every step carries THIS person's
+     * targets.
+     */
     @Transactional(readOnly = true)
     public List<RoutineDto> list(AccountAccess access, Long personId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        List<Routine> routines = routineRepository.findByPerson_IdOrderBySortOrderAscIdAsc(person.getId());
+        List<Routine> routines = listOrder.listFor(access, person);
 
-        // ⚠️ ONE lookup for every assigner name, resolved BEFORE the mapping loop. Asking per
-        // routine would be an N+1 on a list a client opens constantly -- the same rule
-        // ExerciseAttributionResolver follows for the catalogue, and the reason RoutineDto.from's
-        // one-argument overload leaves the name null rather than offering to fetch it.
+        // ⚠️ ONE lookup for every assigner's and creator's name, resolved BEFORE the mapping loop. Asking
+        // per routine would be an N+1 on a list a client opens constantly -- the same rule
+        // ExerciseAttributionResolver follows for the catalogue.
         //
-        // Skipped entirely when nothing here was assigned, which is every family household.
-        Map<Long, String> nameByUserId = routines.stream().anyMatch(r -> r.getAssignedByUserId() != null)
+        // Skipped entirely when nothing here was assigned and nothing is shared, which is most
+        // households.
+        Map<Long, String> nameByUserId = routines.stream().anyMatch(r -> r.getAssignedByUserId() != null || r.isFamily())
                 ? membershipRepository.findPersonNamesByUser(access.accountId()).stream()
                         .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName,
                                 (first, second) -> first))
                 : Map.of();
 
+        // How often each has been done (phase 1d): one statement for the whole list, like the names.
+        Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty() ? Map.of() : routineRunService.tallies(person.getId());
+
+        View view = viewFor(access, person, routines);
         return routines.stream()
-                .map(routine -> RoutineDto.from(routine,
-                        routine.getAssignedByUserId() == null
-                                ? null
-                                : nameByUserId.get(routine.getAssignedByUserId())))
+                .map(routine -> toDto(routine, view,
+                        routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
+                        tallies.get(routine.getId()),
+                        routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId())))
                 .toList();
     }
 
@@ -79,59 +103,109 @@ public class RoutineService {
         Person person = personService.requireWritablePerson(personId, access);
         quotaService.requireRoutineCapacity(access.accountId(), person.getId(),
                 routineRepository.countByPerson_Id(person.getId()));
-        Routine routine = new Routine(person, request.name().trim());
-        routine.setSortOrder(firstSortOrder(person));
-        applyExercises(access.accountId(), person, routine, request.exercises());
-        return RoutineDto.from(routineRepository.save(routine));
+        Routine routine = new Routine(person, request.name().trim(), access.userId());
+        routine.setSortOrder(listOrder.topOf(person));
+        if (Boolean.TRUE.equals(request.family())) {
+            requireFamilyAllowed(access);
+            routine.setFamily(true);
+        }
+        List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
+        attachExercises(routine, exercises);
+        favorite(person, exercises);
+        // Saved first: a target names its step by id, which IDENTITY assigns on insert.
+        routineRepository.saveAndFlush(routine);
+        if (routine.isFamily()) {
+            listOrder.placeForHousehold(routine);
+        }
+        targets.writeFromRows(person, routine, request.exercises());
+        return single(access, person, routine);
     }
 
+    /**
+     * Saves a routine from this person's list: the routine itself (name, steps, Family) when this login
+     * may change it, and this person's own targets. A family routine the login may not change answers
+     * 403 (the client offers only Your targets for it: {@link #saveTargets}).
+     */
     @Transactional
     public RoutineDto update(AccountAccess access, Long personId, Long routineId, RoutineRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
-        Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
-                .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
+        Routine routine = requireVisibleRoutine(access, person, routineId);
+        requireMayChange(access, routine, true);
+        if (request.family() != null && request.family() != routine.isFamily()) {
+            if (request.family()) {
+                requireFamilyAllowed(access);
+                // Newly shared: on top of everyone else's list, like a routine they just made.
+                listOrder.placeForHousehold(routine);
+            } else {
+                listOrder.forgetPlaces(routine);
+            }
+            routine.setFamily(request.family());
+        }
         routine.setName(request.name().trim());
-        routine.getExercises().clear();
-        applyExercises(access.accountId(), person, routine, request.exercises());
-        return RoutineDto.from(routine);
+        List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
+        keepSteps(routine, request.exercises(), exercises);
+        favorite(person, exercises);
+        routineRepository.saveAndFlush(routine);
+        targets.writeFromRows(person, routine, request.exercises());
+        return single(access, person, routine);
+    }
+
+    /**
+     * "Your targets" (phase 2a): this person's own weight and reps for each step, and nothing else. What
+     * anyone who can log for the person may change on any routine in their list, family routines they
+     * don't manage included.
+     */
+    @Transactional
+    public RoutineDto saveTargets(AccountAccess access, Long personId, Long routineId, RoutineTargetsRequest request) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine routine = requireVisibleRoutine(access, person, routineId);
+        targets.writeFromRequest(person, routine, request);
+        return single(access, person, routine);
     }
 
     @Transactional
     public void delete(AccountAccess access, Long personId, Long routineId) {
         Person person = personService.requireWritablePerson(personId, access);
-        Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
-                .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
+        Routine routine = requireVisibleRoutine(access, person, routineId);
+        requireMayChange(access, routine, false);
         routineRepository.delete(routine);
     }
 
     @Transactional
     public List<RoutineDto> copy(AccountAccess access, Long personId, Long routineId, CopyRoutineRequest request) {
         Person sourcePerson = personService.requireVisiblePerson(personId, access);
-        Routine source = routineRepository.findByIdAndPerson_Id(routineId, sourcePerson.getId())
-                .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
+        Routine source = requireVisibleRoutine(access, sourcePerson, routineId);
 
         // Exercise visibility is account-scoped, not person-scoped, so resolve it once
         // and reuse the same list for every target person instead of re-validating per target.
         List<Exercise> exercises = resolveVisibleExercises(access.accountId(),
                 source.getExercises().stream().map(re -> re.getExercise().getId()).toList());
 
+        // The targets as the source person sees them (their own, or on a family routine the creator's
+        // reps), position by position: what a copy carries unless its new person has their own.
+        View sourceView = viewFor(access, sourcePerson, List.of(source));
+        List<RoutineExerciseDto> sourceSteps = steps(source, sourceView);
+
         List<RoutineDto> copies = new ArrayList<>();
         for (Long targetPersonId : request.targetPersonIds()) {
             Person target = personService.requireWritablePerson(targetPersonId, access);
-            // A copy onto the routine's OWN person is a second copy to change, so it is named apart
-            // from the original. Onto anyone else the name is kept: it is their first.
-            String name = target.getId().equals(sourcePerson.getId())
-                    ? copyName(source.getName(), routineRepository.findByPerson_IdOrderBySortOrderAscIdAsc(target.getId())
-                            .stream().map(Routine::getName).toList())
+            // A copy into a list that already shows the original -- its own person's, or anyone's when it
+            // is a Family routine -- is a second copy to change, so it is named apart from the original.
+            // Into anyone else's the name is kept: it is their first.
+            boolean alreadyListed = target.getId().equals(source.getPerson().getId())
+                    || (source.isFamily() && access.membersSeeEveryone());
+            String name = alreadyListed
+                    ? copyName(source.getName(), routineRepository.findListedFor(target.getId(), access.accountId(),
+                            access.membersSeeEveryone()).stream().map(Routine::getName).toList())
                     : source.getName();
-            Routine copy = new Routine(target, name);
+            // Never Family: a copy, of a family routine too, is a normal one-person routine of its own.
+            Routine copy = new Routine(target, name, access.userId());
             // The target's head, not the source's position -- a copy (or a trainer's assigned
             // program) is new to the list it arrives in, so it goes on top like any new routine.
             // Re-read per target because each one has its own numbering, and because copying to
             // the same person twice must not reuse a position.
-            copy.setSortOrder(firstSortOrder(target));
+            copy.setSortOrder(listOrder.topOf(target));
             attachExercises(copy, exercises);
-            copyTargets(source, copy);
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
             // somebody else and assigning a program to a client are the same act; only the
@@ -145,8 +219,10 @@ public class RoutineService {
             if (!access.isSelf(target.getId())) {
                 copy.markAssignedBy(access.userId(), clock.instant());
             }
+            routineRepository.saveAndFlush(copy);
+            targets.copyOnto(source, sourceSteps, target, copy);
 
-            copies.add(RoutineDto.from(routineRepository.save(copy)));
+            copies.add(single(access, target, copy));
             favorite(target, exercises);
         }
         return copies;
@@ -177,67 +253,14 @@ public class RoutineService {
         }
     }
 
-    // Rewrites the person's whole arrangement in one shot. The request must name every one of
-    // their routines exactly once: a partial list has no correct answer (the omitted routines
-    // would keep positions that now collide), and silently renumbering around it is worse than
-    // refusing. IllegalArgumentException is a 400, which is terminal -- correct here, since this
-    // is an online-gated write with no outbox behind it to retry.
+    // Rewrites the person's whole arrangement in one shot, family routines included
+    // (RoutineListOrder#arrange: the whole list or a 400).
     @Transactional
     public List<RoutineDto> reorder(AccountAccess access, Long personId, ReorderRoutinesRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
-        List<Routine> existing = routineRepository.findByPerson_IdOrderBySortOrderAscIdAsc(person.getId());
-
-        Map<Long, Routine> byId = new HashMap<>();
-        for (Routine routine : existing) {
-            byId.put(routine.getId(), routine);
-        }
-        Set<Long> requested = new LinkedHashSet<>(request.routineIds());
-        if (requested.size() != request.routineIds().size() || !requested.equals(byId.keySet())) {
-            throw new IllegalArgumentException("That list of routines doesn't match this person's routines.");
-        }
-
-        int position = 0;
-        List<RoutineDto> reordered = new ArrayList<>();
-        for (Long routineId : request.routineIds()) {
-            Routine routine = byId.get(routineId);
-            routine.setSortOrder(position++);
-            reordered.add(RoutineDto.from(routine));
-        }
-        return reordered;
-    }
-
-    // A new routine goes to the TOP of the person's list (Nate, 2026-12-03): the one just built is
-    // the one about to be used, and the Log picker's quick-start block shows only the first few, so
-    // at the bottom it was out of sight there until reordered. One below the current head, so
-    // positions run negative as routines are added -- harmless, since nothing reads them but
-    // ORDER BY, and reorder renumbers from 0 whenever the person arranges the list. Gaps after a
-    // delete are equally harmless.
-    private int firstSortOrder(Person person) {
-        return routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
-                .map(routine -> routine.getSortOrder() - 1)
-                .orElse(0);
-    }
-
-    private void applyExercises(Long accountId, Person person, Routine routine,
-                                List<RoutineExerciseRequest> requested) {
-        List<Exercise> exercises = resolveVisibleExercises(accountId,
-                requested.stream().map(RoutineExerciseRequest::exerciseId).toList());
-        attachExercises(routine, exercises);
-
-        // ⚠️ Applied by POSITION, matching the order resolveVisibleExercises preserved. Not by
-        // exercise id: the same exercise may legitimately appear twice in one routine (a top set
-        // and a back-off set at different numbers), and matching by id would give both the first
-        // one's target.
-        List<RoutineExercise> attached = routine.getExercises();
-        for (int i = 0; i < attached.size() && i < requested.size(); i++) {
-            RoutineExerciseRequest target = requested.get(i);
-            attached.get(i).setTarget(
-                    target.hasWeightTarget() ? target.targetWeight() : null,
-                    target.targetReps(),
-                    target.targetUnit());
-        }
-
-        favorite(person, exercises);
+        List<Routine> arranged = listOrder.arrange(access, person, request.routineIds());
+        View view = viewFor(access, person, arranged);
+        return arranged.stream().map(r -> toDto(r, view, null, null, null)).toList();
     }
 
     // An exercise placed in a routine auto-favorites for that routine's person, so it shows in
@@ -275,6 +298,68 @@ public class RoutineService {
         return resolved;
     }
 
+    /**
+     * Rewrites a routine's steps from an edit, keeping each existing step's row -- and so its id --
+     * rather than rebuilding them all (phase 1d). Sets logged at a step, the routine's report and
+     * (from phase 2) each person's targets hang off that id, so reordering, renaming or adding a step
+     * must not give the others new ones. It used to clear and rebuild by position.
+     *
+     * <p>A requested row is matched to an existing step by its {@code id}. A row with no id -- a step
+     * added in this edit, or every row from a build that predates step ids -- takes the first
+     * still-unclaimed step of the same exercise, in order, so an older build saving a routine keeps
+     * its steps' identities too. An id that is not one of this routine's steps, or names a step of a
+     * different exercise, is a new step: never a 400, which a stale draft would otherwise hit.
+     * Steps nobody claimed are removed (orphanRemoval); the sets logged at them keep their history.
+     *
+     * <p>The targets in the request are the person's own, and are written after this, by position,
+     * onto the steps it leaves ({@link RoutineTargets#writeFromRows}).
+     */
+    private void keepSteps(Routine routine, List<RoutineExerciseRequest> requested, List<Exercise> exercises) {
+        List<RoutineExercise> existing = new ArrayList<>(routine.getExercises());
+        Map<Long, RoutineExercise> unclaimedById = new HashMap<>();
+        for (RoutineExercise step : existing) {
+            unclaimedById.put(step.getId(), step);
+        }
+
+        List<RoutineExercise> ordered = new ArrayList<>();
+        // Ids first, so a row that names its step is never beaten to it by an id-less row of the same
+        // exercise earlier in the list.
+        RoutineExercise[] chosen = new RoutineExercise[requested.size()];
+        for (int i = 0; i < requested.size(); i++) {
+            Long id = requested.get(i).id();
+            RoutineExercise step = id == null ? null : unclaimedById.get(id);
+            if (step != null && step.getExercise().getId().equals(exercises.get(i).getId())) {
+                chosen[i] = step;
+                unclaimedById.remove(id);
+            }
+        }
+        for (int i = 0; i < requested.size(); i++) {
+            if (chosen[i] == null && requested.get(i).id() == null) {
+                Long exerciseId = exercises.get(i).getId();
+                for (RoutineExercise step : existing) {
+                    if (unclaimedById.containsKey(step.getId()) && step.getExercise().getId().equals(exerciseId)) {
+                        chosen[i] = step;
+                        unclaimedById.remove(step.getId());
+                        break;
+                    }
+                }
+            }
+            RoutineExercise step = chosen[i] != null ? chosen[i] : new RoutineExercise(routine, exercises.get(i), i);
+            step.setSortOrder(i);
+            ordered.add(step);
+        }
+
+        // Remove only what nobody claimed, and add only what is new: taking a kept step out of the
+        // collection and putting it back would let orphanRemoval delete it.
+        routine.getExercises().removeIf(step -> unclaimedById.containsKey(step.getId()));
+        for (RoutineExercise step : ordered) {
+            if (step.getId() == null) {
+                routine.getExercises().add(step);
+            }
+        }
+        routine.getExercises().sort(Comparator.comparingInt(RoutineExercise::getSortOrder));
+    }
+
     private void attachExercises(Routine routine, List<Exercise> exercises) {
         int order = 0;
         for (Exercise exercise : exercises) {
@@ -282,22 +367,103 @@ public class RoutineService {
         }
     }
 
+    // ── Family routines and everyone's own targets (phase 2a) ──────────────────────────────────
+
     /**
-     * Copies the source routine's prescribed targets onto a fresh copy, position by position.
-     *
-     * <p>⚠️ Matched by SORT ORDER rather than by exercise id, because the same exercise may appear
-     * twice in one routine (a top set and a back-off set, at different numbers) and matching by id
-     * would give both the first one's target.
-     *
-     * <p>Copying targets is what makes assigning a program mean anything: a template whose numbers
-     * did not travel would arrive as a bare list of exercise names.
+     * What one person's view of some routines needs, loaded up front in a fixed number of statements:
+     * their own targets, the creators' targets on family routines (where an unset target takes its
+     * reps from), and whether this login may write the person at all.
      */
-    private void copyTargets(Routine source, Routine copy) {
-        List<RoutineExercise> from = source.getExercises();
-        List<RoutineExercise> to = copy.getExercises();
-        for (int i = 0; i < to.size() && i < from.size(); i++) {
-            RoutineExercise original = from.get(i);
-            to.get(i).setTarget(original.getTargetWeight(), original.getTargetReps(), original.getTargetUnit());
+    private record View(Person person, AccountAccess access, boolean mayWritePerson,
+                        Map<Long, RoutineStepTarget> own, Map<Long, RoutineStepTarget> creators) {
+    }
+
+    private View viewFor(AccountAccess access, Person person, Collection<Routine> routines) {
+        Map<Long, RoutineStepTarget> own = new HashMap<>();
+        Map<Long, RoutineStepTarget> creators = new HashMap<>();
+        if (!routines.isEmpty()) {
+            own = targets.ownByStep(person.getId());
+            // Only needed for a family routine somebody else made, and then for the whole household in
+            // one statement rather than per routine.
+            boolean othersFamily = routines.stream()
+                    .anyMatch(r -> r.isFamily() && !RoutineListOrder.isOwn(r, person));
+            if (othersFamily) {
+                creators = targets.familyCreatorsByStep(access.accountId());
+            }
+        }
+        return new View(person, access, personService.mayWrite(person, access), own, creators);
+    }
+
+    private List<RoutineExerciseDto> steps(Routine routine, View view) {
+        boolean someoneElses = routine.isFamily() && !RoutineListOrder.isOwn(routine, view.person());
+        return routine.getExercises().stream()
+                .map(step -> RoutineExerciseDto.from(step, view.own().get(step.getId()),
+                        someoneElses ? view.creators().get(step.getId()) : null))
+                .toList();
+    }
+
+    private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
+                             String managedByName) {
+        return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
+                view.mayWritePerson() && mayChange(view.access(), routine), managedByName);
+    }
+
+    // A routine just written, as the person it was written for sees it. Names and tallies are left out:
+    // the client refetches the list after every write (RoutineDto).
+    private RoutineDto single(AccountAccess access, Person person, Routine routine) {
+        return toDto(routine, viewFor(access, person, List.of(routine)), null, null, null);
+    }
+
+    /**
+     * Whether this login may change the routine itself: its name, steps, Family switch, or delete it.
+     * A routine in a person's own list is theirs (the person guard has already decided). A Family
+     * routine is changed under the shared-resource rule, as a household's own exercises are: whoever
+     * made it, the owner and Trusted logins (EDIT_ANY_SHARED_RESOURCE) -- and whoever may write the
+     * person it belongs to, so a routine somebody made in your list stays yours to change. Everyone
+     * else changes only their own targets.
+     */
+    private boolean mayChange(AccountAccess access, Routine routine) {
+        return !routine.isFamily()
+                || access.mayEditSharedResource(routine.getCreatedByUserId())
+                || personService.mayWrite(routine.getPerson(), access);
+    }
+
+    private void requireMayChange(AccountAccess access, Routine routine, boolean saving) {
+        if (!mayChange(access, routine)) {
+            // 403, not 404: the routine is on this person's list, so "not found" would be a lie the
+            // screen contradicts (backend-core.md). The client doesn't offer what this refuses.
+            throw new ForbiddenException(saving
+                    ? "Only whoever manages this family routine can change its steps. You can change your own targets."
+                    : "Only whoever manages this family routine can delete it.");
+        }
+    }
+
+    // A routine on this person's list: their own, or a Family routine in their household where
+    // everyone can see each other. Anything else is a 404, exactly as before.
+    private Routine requireVisibleRoutine(AccountAccess access, Person person, Long routineId) {
+        return routineRepository.findVisibleTo(routineId, person.getId(), access.accountId(), access.membersSeeEveryone())
+                .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
+    }
+
+    /**
+     * The server's gate for turning Family on. The app hides the switch in both cases; this is what
+     * holds when it is reached anyway. 409, not 403: nothing about who is asking would change the
+     * answer, the household would have to.
+     *
+     * <ul>
+     *   <li>Where members can't see each other (a Pro practice), nothing is shared: the plan's
+     *       "where clients can't see each other, family routines aren't offered".</li>
+     *   <li>Before release, only households switched on from the admin portal (early access).</li>
+     * </ul>
+     */
+    private void requireFamilyAllowed(AccountAccess access) {
+        if (!access.membersSeeEveryone()) {
+            throw new ConflictException("Family routines aren't available where people can't see each other's training.");
+        }
+        Account account = accountRepository.findById(access.accountId())
+                .orElseThrow(() -> new NotFoundException("We couldn't find that household."));
+        if (!account.hasEarlyAccess(EarlyAccessFeature.FAMILY_ROUTINES)) {
+            throw new ConflictException("Family routines aren't switched on for this household yet.");
         }
     }
 }

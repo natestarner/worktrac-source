@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { grantComp, listAccounts, revokeComp } from '../../api/admin';
+import { grantComp, listAccounts, revokeComp, setEarlyAccess } from '../../api/admin';
+import { earlyAccessLabel } from '../../utils/earlyAccess';
 import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
 import { formatDate, formatDateTime } from '../../utils/datetime';
@@ -93,7 +94,7 @@ export default function AdminAccounts() {
   const { data: accounts, loading, error, refetch } = useAdminData(fetchFn);
   const [editing, setEditing] = useState(null);
 
-  const columns = buildColumns((account) => setEditing(account));
+  const columns = buildColumns((account) => setEditing(account), refetch);
 
   if (loading) {
     return (
@@ -133,7 +134,7 @@ export default function AdminAccounts() {
   );
 }
 
-function buildColumns(onEdit) {
+function buildColumns(onEdit, refetch) {
   return [
     { key: 'name', label: 'Household' },
     { key: 'primaryPersonName', label: 'Account holder' },
@@ -250,6 +251,12 @@ function buildColumns(onEdit) {
       sortValue: (row) => platformsText(row.platformsLast30),
     },
     {
+      // One checkbox per unreleased feature (AdminAccountDto.earlyAccess lists only those).
+      key: 'earlyAccess',
+      label: 'Early access',
+      render: (row) => <EarlyAccessToggles row={row} onChanged={refetch} />,
+    },
+    {
       key: 'actions',
       label: 'Plan actions',
       sortable: false,
@@ -271,6 +278,46 @@ function buildColumns(onEdit) {
       ),
     },
   ];
+}
+
+// Inline rather than a modal: a single on/off per feature, nothing to type. Same plain-async shape
+// as CompModal (the admin portal sits outside the app's gated/durable machinery by design).
+function EarlyAccessToggles({ row, onChanged }) {
+  const { showToast } = useUI();
+  const [busy, setBusy] = useState(false);
+  const features = Object.entries(row.earlyAccess ?? {});
+  if (features.length === 0) return '—';
+  const household = row.name || row.userEmail || `Household ${row.id}`;
+
+  async function toggle(feature, enabled) {
+    setBusy(true);
+    try {
+      await setEarlyAccess(row.id, feature, enabled);
+      showToast(`${earlyAccessLabel(feature)} ${enabled ? 'on' : 'off'} for ${household}.`);
+      await onChanged();
+    } catch (err) {
+      showToast(err?.message || 'That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {features.map(([feature, on]) => (
+        <label key={feature} style={{ display: 'flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap', fontSize: 13 }}>
+          <input
+            type="checkbox"
+            checked={on}
+            disabled={busy}
+            onChange={(e) => toggle(feature, e.target.checked)}
+            aria-label={`${earlyAccessLabel(feature)} for ${household}`}
+          />
+          {earlyAccessLabel(feature)}
+        </label>
+      ))}
+    </span>
+  );
 }
 
 const SOURCE_LABELS = { STRIPE: 'Stripe', APP_STORE: 'App Store', GOOGLE_PLAY: 'Google Play' };
