@@ -597,9 +597,23 @@ export default function HelpTab() {
               tells you each step change. A routine left waiting for an hour ends itself.
             </p>
             <p>
-              Nothing is logged while it plays. <T>End</T> asks once, then shows each step&rsquo;s time, or that
-              it was skipped (a step left in its first 5 seconds counts as skipped). Saving a routine needs a
-              connection; starting and playing one don&rsquo;t. <ChipWait />
+              Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
+              logged while it plays: when it ends, the player shows a <strong>review</strong>. Each step you did
+              is ticked, with the time it actually took and the weight and reps from your own targets (or your
+              last time on it); a skipped step starts unticked (a step left in its first 5 seconds counts as
+              skipped). On your own, change anything and tap <T>Save</T>. Together, <T>Log everything</T> saves
+              everyone&rsquo;s at once, and <T>Edit by person</T> lets you swipe through each person first. A set
+              you logged on the Log page during the routine shows as <strong>Saved</strong> and is never logged
+              twice.
+            </p>
+            <p>
+              Every step saves its time. A step with no weight recorded still counts as a set and a workout, but
+              not toward records or volume, and a Countdown&rsquo;s time never counts toward your longest time.
+              Saving then asks how to end the routine, like any other. <T>Not now</T> keeps the review on this
+              device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
+              it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
+              goes into the workout it was done in, never today&rsquo;s. Starting, playing and saving a routine
+              all work offline; making or changing one needs a connection. <ChipGo />
             </p>
           </>
         )}

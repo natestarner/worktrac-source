@@ -241,4 +241,15 @@ describe('HelpTab timed routines', () => {
     expect(screen.getByText(/in its first 5 seconds counts as skipped/)).toBeInTheDocument();
     authState.value = { client: null };
   });
+
+  // Phase 5: the review.
+  it('explains the review, what a saved routine counts for, and that it never lands in today', () => {
+    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
+    renderHelp();
+    expect(screen.getByText(/also starts your workout/)).toBeInTheDocument();
+    expect(screen.getByText(/and is never logged\s+twice/)).toBeInTheDocument();
+    expect(screen.getByText(/never counts toward your longest time/)).toBeInTheDocument();
+    expect(screen.getByText(/never today.s/)).toBeInTheDocument();
+    authState.value = { client: null };
+  });
 });

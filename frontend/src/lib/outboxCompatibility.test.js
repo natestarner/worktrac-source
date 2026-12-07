@@ -24,6 +24,7 @@ const EVERY_SHIPPED_DURABLE_KEY = [
   ['endWorkout'],
   ['favorite'],
   ['endRoutineRun'], // phase 1d (Dec 2026)
+  ['startWorkout'], // phase 5 (Dec 2026)
 ];
 
 describe('outbox compatibility across builds', () => {

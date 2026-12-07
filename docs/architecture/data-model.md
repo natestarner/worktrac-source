@@ -652,3 +652,53 @@ card or Target line for them; a set logged there counts for the player's step.
 waiting on a Done or paused for an hour ends itself at the moment it went idle; End leaves each
 person's run stamped with when it ended and waiting for its review; Discard ends everyone's routine
 and forgets the run. Starting another routine while one plays asks to open the player first.
+
+## Timed routines: the review and save (Phase 5)
+
+**Starting a timed routine starts the workout.** `TimedPlayContext#start` queues a `START_WORKOUT`
+for each person (`POST /people/{id}/sessions/live/start`), which opens the live workout, or joins the
+one already open, and ties the person's run to it (`routine_runs.workout_session_id`, V144). It is a
+durable write, so it works the same with no signal; the session bar's workout starts at once from the
+placeholder, like a first set's.
+
+**The review.** When the run ends the player shows a review: each person's steps, ticked if they were
+done, with the time that actually happened (the step's own seconds, or for a skipped step ticked by
+hand, its planned time) and the weight and reps from that person's own targets, else their last set on
+the exercise, else 0 for a bodyweight or timed exercise, else "not recorded". On your own the rows are
+editable and Save saves them; together, Log everything saves everyone's at once and Edit by person
+pages through each person's rows (arrows or a swipe). Not now keeps the review on the device, with a
+"Unsaved routine from 6:10 PM · Review" card on the Log page. It is never saved without the person,
+and only one waits at a time, because there is one run per device.
+
+**Saving is the ordinary durable log path.** Each ticked step is a `LOG_SET` with the step's own end
+time as `clientLoggedAt`, and the idempotency key `review-<runKey>-<step>`, so saving twice, a replay
+or a reload never doubles a set. A set already logged on the Log page during the run marked its step
+saved (`markStepSaved`), and the review shows it as Saved and never logs it again. Saving then opens
+the routine's end question ("End {routine}?") when the run is in the person's open workout; otherwise
+the routine is ended quietly with "Routine saved to History." for anyone else in the run.
+
+**Never into today's workout (Nate, Dec 7, the decision that mattered most).** A review can be saved
+days later, so "the live workout" is the wrong home for its sets. The server places each one in the
+run's own workout while the set falls within it (an ended workout is stretched to cover it), else in
+the live workout only if the set is not from before that workout began, else in a workout of its own
+at the set's time (`WorkoutSessionService#sessionForRoutineSet`). And the client never takes the
+answer as the live workout: `LOG_SET` and `START_WORKOUT` promote a session to `liveSession` only
+when it has no `endedAt` and the device has not ended it. Without that guard the ended routine
+workout would have replaced the session bar's workout on the device.
+
+**What a timed set records.** Every timed set saves its time. Three facts got columns of their own
+(V145) rather than overloading existing ones:
+
+- `elapsed_seconds`: how long a rep step took. The plan said `duration_seconds`, but that column
+  means "this set is a hold" everywhere (the Time stepper, `isHold`, ranking by seconds), so a rep
+  step stored there would have become a hold. It counts as active time (Trends' Time, the
+  consistency grid), never as a hold.
+- `clock_timed`: a Countdown chose when the hold stopped, so its time never ranks for Longest time.
+  The person didn't decide to stop; a 30-second Countdown is not a 30-second max hold.
+- `weight_not_recorded`: the weight is unknown. It is stored as 0, but 0 means bodyweight
+  everywhere else, so the flag keeps it out of every record and out of volume. It still counts as a
+  set and as a workout (Trends' Sets, the grid, times done).
+
+The rules live once per side, `SetMeasures#ranksOnValue` / `#ranksOnWeight` / `#activeSeconds` and
+`formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV import and export
+of the three is deferred (`import-export.md`).

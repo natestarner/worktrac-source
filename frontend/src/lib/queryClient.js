@@ -5,7 +5,7 @@ import { queryKeys } from '../api/queryKeys';
 import { logLiveSet, logSetIntoSession, editSet, deleteSet } from '../api/sets';
 import { addExercise, favoriteExercise, unfavoriteExercise } from '../api/exercises';
 import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
-import { endWorkout, getHistory } from '../api/sessions';
+import { endWorkout, getHistory, startWorkout } from '../api/sessions';
 import { endRoutineRun } from '../api/routines';
 import { getAuthToken } from '../api/client';
 import { OUTBOX_SCOPE_ID } from './outboxPersistence';
@@ -110,6 +110,8 @@ export const END_WORKOUT_MUTATION_KEY = ['endWorkout'];
 export const FAVORITE_MUTATION_KEY = ['favorite'];
 // Phase 1d: ends a routine run. The run was opened server-side by the first set carrying its key.
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
+// Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
+export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
 // Failure taxonomy (hardening #8) as a pure, testable predicate: a real 4xx is the server's answer
 // -> stop, since retrying it can never succeed and (in the serial outbox scope) would otherwise
@@ -309,11 +311,17 @@ export function isDeleteQueuedFor(client, setId) {
 // in progress. Session-edit creates are excluded: they log into a PAST session, not the live one.
 // Read by the End tap (EndWorkoutSheet, to mark exactly these as ended) and by
 // lib/liveSession.js (to tell a "no live workout" answer that predates them from a real one).
+// A queued START_WORKOUT (phase 5) counts as one: like a workout's first set, it is what creates the
+// live workout on the server, so until it lands the server's honest answer is "no workout"
+// (liveSession.js#fetchLiveSession keeps the placeholder), and an End tapped before it lands records
+// its tempId (markCreatesEnded) so the workout it opens is ended, not shown as live.
+const LIVE_CREATE_KEYS = new Set([LOG_SET_MUTATION_KEY[0], START_WORKOUT_MUTATION_KEY[0]]);
+
 export function pendingLiveSetCreates(client, personId) {
   return client
     .getMutationCache()
     .getAll()
-    .filter((m) => m.options.mutationKey?.[0] === LOG_SET_MUTATION_KEY[0])
+    .filter((m) => LIVE_CREATE_KEYS.has(m.options.mutationKey?.[0]))
     .filter((m) => m.state.variables?.personId === personId && m.state.variables?.mode !== 'session')
     .filter((m) => isUnsyncedWrite({ status: m.state.status, errorStatus: m.state.error?.status }))
     .map((m) => m.state.variables?.tempId)
@@ -556,6 +564,11 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       // stepId }. Live sets only -- a set added to a past workout joins no run. Absent on a set an
       // older build queued, which simply joins no run.
       if (vars.mode !== 'session' && vars.routineRun?.key) payload.routineRun = vars.routineRun;
+      // A timed routine's review (phase 5): absent on every other set, and on anything an older build
+      // queued.
+      if (vars.elapsedSeconds != null) payload.elapsedSeconds = vars.elapsedSeconds;
+      if (vars.clockTimed) payload.clockTimed = true;
+      if (vars.weightNotRecorded) payload.weightNotRecorded = true;
       return vars.mode === 'session'
         ? logSetIntoSession(vars.sessionId, payload)
         : logLiveSet(vars.personId, payload);
@@ -629,7 +642,10 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           // cancels a fetch still in flight from before the End reached the server, which the old
           // prefetch did not.
         }
-        if (vars.mode !== 'session' && !isSessionEnded(vars.personId, data.session.id)) {
+        // A set the server placed in a workout that is already OVER is never written as live: a
+        // timed routine's review saved after its workout ended (or days later) lands in the run's
+        // own workout (WorkoutSessionService#sessionForRoutineSet), which is not today's.
+        if (vars.mode !== 'session' && data.session.endedAt == null && !isSessionEnded(vars.personId, data.session.id)) {
           client.setQueryData(queryKeys.liveSession(vars.personId), data.session);
         }
         // Seed the confirmed row so the list is never empty between the write succeeding and the
@@ -929,6 +945,27 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
       client.invalidateQueries({ queryKey: queryKeys.routineReportsFor(vars.personId) });
+    },
+  }));
+
+  // Start (or join) the live workout as a timed routine starts (phase 5). Idempotent server-side: the
+  // routine run's key finds the run, and the run names its workout. Queued like every other durable
+  // write, so starting a timed routine with no signal is the same as with one. `tempId` is how an End
+  // tapped before this lands finds it (pendingLiveSetCreates / markCreatesEnded).
+  client.setMutationDefaults(START_WORKOUT_MUTATION_KEY, durable({
+    mutationFn: (vars) => startWorkout(vars.personId, { startedAt: vars.startedAt, routineRun: vars.routineRun }),
+    onSettled: (data, _e, vars) => {
+      if (data?.id != null) {
+        // The same three cases as LOG_SET's response: a workout ended before this landed is marked
+        // ended now, never written back as live; otherwise the answer is the live workout itself.
+        if (isCreateInEndedWorkout(vars.personId, vars.tempId)) markSessionEnded(vars.personId, data.id);
+        if (data.endedAt == null && !isSessionEnded(vars.personId, data.id)) client.setQueryData(queryKeys.liveSession(vars.personId), data);
+      }
+      client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
+      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+      if (data?.id != null) {
+        refreshHistory(client, vars.personId, historyScopeFor(client, vars.personId, data.id, data.startedAt ?? null));
+      }
     },
   }));
 

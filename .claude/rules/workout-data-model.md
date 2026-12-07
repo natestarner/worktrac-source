@@ -8,6 +8,8 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "frontend/src/components/routines/**"
   - "frontend/src/utils/timedSteps.js"
+  - "frontend/src/utils/timedReview.js"
+  - "frontend/src/components/timed/TimedReview.jsx"
 ---
 
 # Workout data model invariants
@@ -608,3 +610,47 @@ timed and cardio steps in routines", Phase 3.
 - **The step note is a FOURTH note concept**, so it is always labelled "Step note", never just
   "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
   shown to everyone doing that step.
+
+## Timed routines: the review and save (phase 5, V144-V146)
+
+The player logs nothing; its review turns each person's step results into sets
+(`utils/timedReview.js`, `components/timed/TimedReview.jsx`). Plan doc: "Huddle: timed and cardio
+steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
+
+- **A review's set goes into the RUN's workout, never "the live one"**
+  (`WorkoutSessionService#sessionForRoutineSet`; Nate, Dec 7: "a routine that was completed days in
+  the past shouldn't be saved to the current day's workout"). The review can sit on the device for
+  days. Order: the run's own workout (`routine_runs.workout_session_id`, V144) if the set falls
+  within AUTOCLOSE of it (an ended one is stretched to the set); else the live workout, unless the set
+  is from BEFORE it began; else a new workout at the set's time, already ended if a live one exists or
+  it is stale. Same person lock as `getOrCreateLiveSession`. A set with no run never comes here.
+  `TimedRoutineSaveTest` pins each branch. **Never "simplify" it back to the live workout.**
+- **The client must never promote that answer to the live workout.** `LOG_SET`'s and
+  `START_WORKOUT`'s `onSettled` write `liveSession` only for a session with `endedAt == null` that
+  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). The review then
+  shows the routine's end sheet only when the run is in the person's open workout
+  (`TimedReview#runInLiveWorkout`), else a "Routine saved to History." toast.
+- **Starting a timed routine starts the workout** (`POST /people/{id}/sessions/live/start`, the
+  durable `START_WORKOUT` write from `TimedPlayContext#start`): it opens or joins the live workout and
+  ties the run to it. An already open workout is joined, never replaced.
+- **Three set columns (V145), each with one meaning:**
+  | Column | Means | Records / volume |
+  |---|---|---|
+  | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
+  | `clock_timed` | a Countdown chose when the hold stopped | never ranks for Longest time (`ranksOnValue`); its load still counts |
+  | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
+  `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
+  V146 covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
+  plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
+  (`isHold`, ranking, the Time stepper), so it got its own column. CSV import/export of the three is
+  deferred (`docs/architecture/import-export.md` lists them as not round-tripped yet).
+- **Weight and reps come from each person's OWN target, then their last set on the exercise**
+  (`timedReview.js#lastSetOn`, skipping not-recorded and hold sets), else 0 for a bodyweight or timed
+  exercise, else not recorded. Never another person's target.
+- **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
+  Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
+  step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips
+  it. `clientLoggedAt` is the step's own end time, so rest and History order stay honest.
+- **One review waits at a time, on the device, and is never saved without the person.** It lives in
+  the persisted run (`timedRunV1`, status `review`, edits in `run.review`); `persistedCompatibility`
+  pins a review-state run from before edits existed.

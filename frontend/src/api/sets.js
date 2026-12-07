@@ -10,7 +10,14 @@ import { apiClient } from './client';
 // routineRun (phase 1d) names the routine run a live set was logged in -- { key, routineId,
 // routineName, startedAt, stepId } -- and is sent only when present. A past workout's sets join no
 // run, so logSetIntoSession takes none.
-export function logLiveSet(personId, { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun }) {
+//
+// A timed routine's review (phase 5) adds three facts, each sent only when set: `elapsedSeconds` (a
+// rep step's time), `clockTimed` (a Countdown's hold: the clock's time, not the person's) and
+// `weightNotRecorded` (saved with no weight to use). Older servers ignore unknown fields.
+export function logLiveSet(
+  personId,
+  { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded },
+) {
   return apiClient.post(`/api/people/${personId}/live-sets`, {
     exerciseId,
     weight,
@@ -19,6 +26,9 @@ export function logLiveSet(personId, { exerciseId, weight, reps, durationSeconds
     idempotencyKey,
     clientLoggedAt,
     ...(routineRun?.key ? { routineRun } : {}),
+    ...(elapsedSeconds != null ? { elapsedSeconds } : {}),
+    ...(clockTimed ? { clockTimed: true } : {}),
+    ...(weightNotRecorded ? { weightNotRecorded: true } : {}),
   });
 }
 

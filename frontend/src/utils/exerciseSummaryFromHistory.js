@@ -1,4 +1,4 @@
-import { comparableValue, epley, weightLb } from './formulas';
+import { comparableValue, epley, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -63,6 +63,7 @@ export function mergeBestWithLocalSets(best, sets, localSessionStartedAt) {
     const isHold = set?.durationSeconds != null;
     if (!isHold && (set?.weight == null || set?.reps == null)) continue;
     if (isHold && set?.weight == null) continue;
+    if (!ranksOnValue(set)) continue;
     const candidateComparable = comparableValue(set);
     if (mergedComparable === null || candidateComparable > mergedComparable) {
       mergedComparable = candidateComparable;
@@ -93,6 +94,8 @@ function deriveBest(history, exerciseId) {
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     for (const set of entry.sets) {
+      // A weight not recorded or a Countdown's time ranks for nothing on value (StatsService#bestSet).
+      if (!ranksOnValue(set)) continue;
       const candidateComparable = comparableValue(set);
       if (bestComparable === null || candidateComparable > bestComparable) {
         bestComparable = candidateComparable;
@@ -136,6 +139,7 @@ function deriveHeaviestWeightLb(history, exerciseId) {
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     for (const set of entry.sets) {
+      if (!ranksOnWeight(set)) continue;
       const lb = weightLb(set);
       if (heaviest === null || lb > heaviest) heaviest = lb;
     }
@@ -156,7 +160,8 @@ function deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSess
   const allSets = [];
   for (const session of history || []) {
     const entry = findEntry(session, exerciseId);
-    if (entry) allSets.push(...entry.sets);
+    // Only sets whose weight was recorded (StatsService#weighed, phase 5).
+    if (entry) allSets.push(...entry.sets.filter(ranksOnWeight));
   }
   const volumeKind = volumeKindOf(allSets);
 
@@ -173,12 +178,13 @@ function deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSess
       if (Number.isFinite(startedMs) && startedMs >= liveStartedMs) continue;
     }
     const entry = findEntry(session, exerciseId);
-    if (!entry) continue;
-    const total = sessionVolume(entry.sets, volumeKind);
+    const sets = entry?.sets.filter(ranksOnWeight) ?? [];
+    if (sets.length === 0) continue;
+    const total = sessionVolume(sets, volumeKind);
     sessionCount += 1;
     if (best === null || total >= best) {
       best = total;
-      bestSession = { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets };
+      bestSession = { sessionId: session.id, startedAt: session.startedAt, sets };
     }
   }
   return { bestSessionVolume: best, volumeKind, bestVolumeSession: sessionCount < 2 ? null : bestSession };
@@ -195,7 +201,7 @@ function deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSess
 export function mergeHeaviestWithLocalSets(heaviestLb, sets) {
   let merged = heaviestLb ?? null;
   for (const set of sets || []) {
-    if (set?.weight == null) continue;
+    if (set?.weight == null || !ranksOnWeight(set)) continue;
     const lb = weightLb(set);
     if (merged === null || lb > merged) merged = lb;
   }

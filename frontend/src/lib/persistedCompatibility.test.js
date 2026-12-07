@@ -6,6 +6,7 @@ import { isSessionEnded } from './endedSessions';
 import { flattenHistory } from './historySync';
 import { loadTimedRun } from './timedPlayPersistence';
 import { viewOf } from '../utils/timedPlay';
+import { reviewRows, reviewWrites } from '../utils/timedReview';
 import { PERSON_DEFAULTS, reducer, initialState } from '../context/AppStateContext';
 
 // What builds that are ALREADY on people's phones left on the device, frozen as literal strings.
@@ -172,5 +173,16 @@ describe('state persisted by shipped builds still reads', () => {
     const view = viewOf(run, 1765130475000 + 60_000);
     expect(view).toMatchObject({ kind: 'rest', paused: true, remainingMs: 25_000, nextStepIndex: 1 });
     expect(run.results[0][12].seconds).toBe(60);
+  });
+
+  it('a timed run from before the review (no `review` edits) opens in the review as it was', () => {
+    // Phase 5 adds run.review (the person's edits) and run.results[..][..].set; a run a phase-4 build
+    // wrote has neither, and its review must still list every step with the defaults.
+    const ended = { ...JSON.parse(SHIPPED.timedRunV1), status: 'review', endedAt: 1765130480000 };
+    localStorage.setItem('worktrac-timedplay-3:7', JSON.stringify(ended));
+    const run = loadTimedRun(3, 7);
+    const rows = reviewRows(run, 11, { exerciseOf: () => ({ trackingType: 'duration' }) });
+    expect(rows.map((r) => [r.index, r.ticked, r.saved])).toEqual([[0, true, false], [1, false, false]]);
+    expect(reviewWrites(run, 11, rows)).toHaveLength(1);
   });
 });

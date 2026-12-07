@@ -16,6 +16,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
+vi.mock('./TimedReview', () => ({ default: () => <section aria-label="Routine review" /> }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => true }) }));
 
 const STEPS = [
@@ -183,21 +184,9 @@ describe('TimedPlayer', () => {
     expect(screen.getByText('Log page')).toBeInTheDocument();
   });
 
-  it("lists what happened once it is over, and Discard ends everyone's routine", () => {
-    setRun(
-      runAt(4, 0, {
-        status: 'review',
-        endedAt: Date.now(),
-        results: { 0: { 7: { seconds: 60, skipped: false } }, 1: { 7: { seconds: null, skipped: true } } },
-      }),
-    );
+  it('shows the review once the run is over', () => {
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now() }));
     mount();
-
-    expect(screen.getByText('1:00')).toBeInTheDocument();
-    expect(screen.getByText('Skipped')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    openConfirm.mock.calls[0][1]();
-    expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
-    expect(play.clear).toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
   });
 });

@@ -578,6 +578,10 @@ export default function ExerciseDetail({
       durationSeconds: mutation.state.variables?.durationSeconds,
       unit: mutation.state.variables?.unit,
       clientLoggedAt: mutation.state.variables?.clientLoggedAt,
+      // A timed routine's review facts (phase 5), so a queued one ranks as it will once saved.
+      elapsedSeconds: mutation.state.variables?.elapsedSeconds,
+      clockTimed: mutation.state.variables?.clockTimed,
+      weightNotRecorded: mutation.state.variables?.weightNotRecorded,
     }),
   })
     // A create deleted mid-save is still pending until it lands and the DELETE_SET queued behind it
@@ -623,7 +627,12 @@ export default function ExerciseDetail({
     // set twice. Note this predicate FAILS OPEN: an id that doesn't match anything leaves the
     // pending row rendering exactly as before, so it can never make a logged set disappear.
     .filter((m) => !sessionSets.some((real) => real.id === m.tempId || real.tempId === m.tempId))
-    .map((m) => ({ id: m.tempId, optimistic: true, weight: m.weight, reps: m.reps, durationSeconds: m.durationSeconds ?? null, unit: m.unit, clientLoggedAt: m.clientLoggedAt }))
+    .map((m) => ({
+      id: m.tempId, optimistic: true, weight: m.weight, reps: m.reps, durationSeconds: m.durationSeconds ?? null, unit: m.unit, clientLoggedAt: m.clientLoggedAt,
+      ...(m.elapsedSeconds != null ? { elapsedSeconds: m.elapsedSeconds } : {}),
+      ...(m.clockTimed ? { clockTimed: true } : {}),
+      ...(m.weightNotRecorded ? { weightNotRecorded: true } : {}),
+    }))
     .sort((a, b) => new Date(a.clientLoggedAt ?? 0) - new Date(b.clientLoggedAt ?? 0));
 
   // Merged by time, not simply prepended. Usually these ARE the earliest set(s) of the session, but
@@ -1147,7 +1156,7 @@ export default function ExerciseDetail({
     // Every field the replay needs is passed as serializable variables -- nothing captured from a
     // closure -- so a mutation restored from the durable outbox after an app close can re-run
     // identically. `mode`/`sessionId` tell the registered mutationFn which endpoint to hit.
-    logSetMutation.mutate({
+    const logged = {
       mode: editingSessionId ? 'session' : 'live',
       personId,
       sessionId: editingSessionId || null,
@@ -1170,8 +1179,10 @@ export default function ExerciseDetail({
       idempotencyKey: newId(),
       clientLoggedAt: new Date().toISOString(),
       routineRun: editingSessionId ? null : routineRun,
-    });
-    onSetLogged?.();
+    };
+    logSetMutation.mutate(logged);
+    // The variables, so a timed routine's player can mark its step saved (LogTab).
+    onSetLogged?.(logged);
     return ack;
   }
 

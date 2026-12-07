@@ -19,7 +19,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { editSession } from '../../api/sessions';
-import { localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
+import { formatTime, localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
 import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
 import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
@@ -37,6 +37,7 @@ import { isDraftDirty } from '../routines/routineDraft';
 import { exerciseMuscles } from '../../utils/muscles';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
 
 function routineBannerDismissKey(personId) {
@@ -473,7 +474,16 @@ export default function LogTab() {
   // Marks the current step as logged -- but only when the set is for the current step's exercise.
   // A set logged off-script from the picker leaves routineIndex where it was, and must not be
   // credited to a step it has nothing to do with.
-  function handleSetLogged() {
+  function handleSetLogged(logged) {
+    if (inPlayer) {
+      // A set logged here while the player runs this person's routine is that step's set: the review
+      // shows it as saved and never logs it a second time (phase 5).
+      const index = playerStepIndexFor(timedPlay.run, logged?.exerciseId);
+      if (index != null && logged?.routineRun?.key) {
+        timedPlay.replace((run) => run && markStepSaved(run, index, activePersonId, { tempId: logged.tempId }));
+      }
+      return;
+    }
     if (activeRoutine?.exercises[routineIndex]?.exerciseId === selectedExercise?.id) {
       recordRoutineStepLogged(routineIndex);
     }
@@ -588,6 +598,24 @@ export default function LogTab() {
         )}
 
         <div className={editingSession ? 'past-session-frame__body' : undefined}>
+          {/* A timed routine waiting for its review (phase 5): it is never saved without the person,
+              and only one waits at a time (useRoutineStart refuses another timed start). Shown on the
+              Log page of everyone in it; Review opens the player's review. */}
+          {timedPlay.inReview && timedPlay.includes(activePersonId) && !editingSession && (
+            <Card as="section" size="dense" className="routine-draft-card" aria-label="Routine to review">
+              <div className="routine-draft-text">
+                <div className="routine-draft-label">
+                  Unsaved routine from {formatTime(new Date(timedPlay.run.startedAt).toISOString())}
+                </div>
+                <div className="routine-draft-name">{timedPlay.run.routineName ?? 'Routine'}</div>
+              </div>
+              <div className="routine-draft-actions">
+                <Button size="sm" onClick={timedPlay.openPlayer}>
+                  Review
+                </Button>
+              </div>
+            </Card>
+          )}
           {/* The "Session in progress" card used to render HERE, above everything else in the tab. It
               mounted the instant a set was logged (at onMutate, so in every connectivity mode) and cost
               ~66px in flow, shoving the primary "Log set" button down out from under the thumb that had
@@ -876,8 +904,16 @@ export default function LogTab() {
 // The player's step a set logged on this screen belongs to: the one under way (or, getting ready or
 // resting, the one coming) when it is for that step's exercise; otherwise none (an off-script set is
 // in the run but at no step, as on any routine).
-function playerStepIdFor(run, exerciseId) {
+function playerStepIndexFor(run, exerciseId) {
+  // Only while it plays: a run waiting for its review has no step on screen.
+  if (run?.status !== 'playing') return null;
   const view = viewOf(run, Date.now());
-  const step = view?.kind === 'step' ? view.step : view?.nextStep;
-  return step && String(step.exerciseId) === String(exerciseId) ? (step.stepId ?? null) : null;
+  const index = view?.kind === 'step' ? view.stepIndex : view?.nextStepIndex;
+  const step = index == null ? null : run.steps[index];
+  return step && String(step.exerciseId) === String(exerciseId) ? index : null;
+}
+
+function playerStepIdFor(run, exerciseId) {
+  const index = playerStepIndexFor(run, exerciseId);
+  return index == null ? null : (run.steps[index].stepId ?? null);
 }

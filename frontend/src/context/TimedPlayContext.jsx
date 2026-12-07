@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../api/queryKeys';
+import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
+import { isSessionEnded } from '../lib/endedSessions';
 import { useAuth } from './AuthContext';
 import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
@@ -167,6 +171,7 @@ export function TimedPlayProvider({ children }) {
   );
 
   const openPlayer = useCallback(() => navigate(PLAY_PATH), [navigate]);
+  const queryClient = useQueryClient();
 
   // Starts the player for a timed routine: everyone in `people` ([{ personId, freshWorkout }]), each
   // with their own run in their app-state slice (named here, on the device, as every routine start is)
@@ -199,6 +204,23 @@ export function TimedPlayProvider({ children }) {
           startedAt,
         });
       }
+      // Starting a timed routine starts the workout, for everyone in it (phase 5, Nate Dec 7): one
+      // queued START_WORKOUT each, which opens or joins their live workout and ties their run to it,
+      // so the review's sets are saved there however late. A placeholder live session lights the
+      // session bar at once, exactly as a workout's first set does (ExerciseDetail's onMutate), and
+      // fetchLiveSession keeps it while the start is queued. One code path in every mode.
+      for (const p of withKeys) {
+        queryClient.setQueryData(
+          queryKeys.liveSession(p.personId),
+          (prev) => (prev && !isSessionEnded(p.personId, prev.id) ? prev : { id: null, startedAt }),
+        );
+        dispatchDurableWrite(queryClient, START_WORKOUT_MUTATION_KEY, {
+          personId: p.personId,
+          tempId: `start-${p.runKey}`,
+          startedAt,
+          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
+        });
+      }
       update(() =>
         createRun({
           key: groupKey ?? withKeys[0].runKey,
@@ -211,7 +233,7 @@ export function TimedPlayProvider({ children }) {
       );
       navigate(PLAY_PATH);
     },
-    [navigate, startRoutine, startRoutineTogether, update],
+    [navigate, queryClient, startRoutine, startRoutineTogether, update],
   );
 
   const actions = useMemo(

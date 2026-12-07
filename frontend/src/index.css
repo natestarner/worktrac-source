@@ -5864,6 +5864,60 @@ button.person-row {
   flex: 1;
 }
 
+/* The review (components/timed/TimedReview.jsx, phase 5): one row per step, a tick to log it, and
+   the weight / reps under a ticked row for someone on their own. A row that won't be logged is
+   muted, never hidden: the person can still tick it. */
+.player-over-person li.review-row {
+  display: block;
+}
+
+.review-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.review-tick {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--color-accent-strong);
+}
+
+.review-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-row--off .review-name {
+  color: var(--color-muted);
+}
+
+.review-saved {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-accent-text);
+}
+
+.review-fields {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-1) calc(22px + var(--space-3));
+}
+
+.review-fields label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
 /* --- The playing bar (components/timed/PlayingBar.jsx) --------------------------------------------
    The session bar's box (.session-bar: fixed, safe area, z-index, and every rule that hides it with
    the chrome) in the accent colour: a music app's "now playing" bar. --color-accent-strong carries

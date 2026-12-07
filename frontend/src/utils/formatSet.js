@@ -33,13 +33,22 @@ function isBodyweight(set) {
   return Number(set?.weight) === 0;
 }
 
+// A timed routine's review (phase 5) adds two shapes:
+//   —×10              a weight not recorded (weightNotRecorded): the 0 stored is "unknown", not
+//                     bodyweight, so it never reads "BW"
+//   135lb×8 in 0:50   a rep step's time (elapsedSeconds), after the set
+function timeTaken(set) {
+  return set?.elapsedSeconds != null && !isHold(set) ? ` in ${formatRestTime(set.elapsedSeconds)}` : '';
+}
+
 export function formatSet(set) {
   if (isHold(set)) {
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight}${set.unit || 'lb'}×${time}` : time;
   }
-  if (isBodyweight(set)) return `BW×${set.reps}`;
-  return `${set.weight}${set.unit || 'lb'}×${set.reps}`;
+  if (set?.weightNotRecorded) return `—×${set.reps}${timeTaken(set)}`;
+  if (isBodyweight(set)) return `BW×${set.reps}${timeTaken(set)}`;
+  return `${set.weight}${set.unit || 'lb'}×${set.reps}${timeTaken(set)}`;
 }
 
 export function formatSetSpaced(set) {
@@ -47,8 +56,9 @@ export function formatSetSpaced(set) {
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight} ${set.unit || 'lb'} × ${time}` : time;
   }
-  if (isBodyweight(set)) return `BW × ${set.reps}`;
-  return `${set.weight} ${set.unit || 'lb'} × ${set.reps}`;
+  if (set?.weightNotRecorded) return `— × ${set.reps}${timeTaken(set)}`;
+  if (isBodyweight(set)) return `BW × ${set.reps}${timeTaken(set)}`;
+  return `${set.weight} ${set.unit || 'lb'} × ${set.reps}${timeTaken(set)}`;
 }
 
 // A trainer's PRESCRIBED target, as text. Lives here rather than beside the Log screen for the

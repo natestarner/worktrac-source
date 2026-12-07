@@ -1,4 +1,4 @@
-import { comparableLb, comparableValue, epley, lbE7 } from './formulas';
+import { activeSeconds, comparableLb, comparableValue, epley, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
 import { setVolumeScaled, volumeScale } from './sessionVolume';
 
 // The PRs board and Trends, derived from the History the device already holds instead of asking
@@ -116,8 +116,15 @@ export function digestSessions(sessions) {
       }
       ex.name = entry.exerciseName;
       // This exercise in this workout: one trend point's worth.
-      const point = { session, items: [], load: 0, reps: 0, hold: 0, best: null, heaviest: null, bestSetVolume: 0, bestHold: null };
+      const point = { session, items: [], allSets: 0, load: 0, reps: 0, hold: 0, best: null, heaviest: null, bestSetVolume: 0, bestHold: null };
       for (const set of entry.sets) {
+        // Every set is a set, reps and time of the workout (getOverview reads them all, phase 5)...
+        point.allSets += 1;
+        workout.sets += 1;
+        workout.reps += set.reps;
+        workout.hold += activeSeconds(set);
+        // ...but one saved with no weight to use is in no record and no volume (StatsService#weighed).
+        if (!ranksOnWeight(set)) continue;
         const it = item(set, session);
         point.items.push(it);
         point.load += it.load;
@@ -126,20 +133,21 @@ export function digestSessions(sessions) {
           point.hold += set.durationSeconds;
           if (point.bestHold == null || set.durationSeconds > point.bestHold) point.bestHold = set.durationSeconds;
         }
-        point.best = better(point.best, it, ...BY_VALUE);
+        // A Countdown's time was the clock's: it never ranks on value (bestSet), only on its load.
+        if (ranksOnValue(set)) point.best = better(point.best, it, ...BY_VALUE);
         point.heaviest = better(point.heaviest, it, ...BY_WEIGHT);
         if (it.load > point.bestSetVolume) point.bestSetVolume = it.load;
 
         ex.anyHold ||= isHold(set);
         ex.anyLoaded ||= it.loaded;
-        ex.best = better(ex.best, it, ...BY_VALUE);
+        if (ranksOnValue(set)) ex.best = better(ex.best, it, ...BY_VALUE);
         ex.heaviest = better(ex.heaviest, it, ...BY_WEIGHT);
         ex.bestSetVolume = better(ex.bestSetVolume, it, ...BY_SET_VOLUME);
         // Bodyweight sets never take the est.-1RM record: a rep count would outrank pounds.
         if (it.loaded) ex.bestEst1rm = better(ex.bestEst1rm, { ...it, est: toE7(comparableLb(set.weight, set.reps, set.unit)) }, ...BY_EST1RM);
         ex.mostReps = better(ex.mostReps, it, ...BY_REPS);
         if (isHold(set)) {
-          ex.longestHold = better(ex.longestHold, it, ...BY_HOLD);
+          if (ranksOnValue(set)) ex.longestHold = better(ex.longestHold, it, ...BY_HOLD);
           ex.heaviestLoadHeld = better(ex.heaviestLoadHeld, it, ...BY_LOAD_HELD);
           ex.totalHold += set.durationSeconds;
         }
@@ -147,13 +155,12 @@ export function digestSessions(sessions) {
         ex.totalReps += set.reps;
         ex.totalLoad += it.load;
         workout.load += it.load;
-        workout.sets += 1;
-        workout.reps += set.reps;
-        workout.hold += set.durationSeconds ?? 0;
       }
-      ex.bestSession.load = larger(ex.bestSession.load, point, (p) => p.load);
-      ex.bestSession.reps = larger(ex.bestSession.reps, point, (p) => p.reps);
-      ex.bestSession.seconds = larger(ex.bestSession.seconds, point, (p) => p.hold);
+      if (point.items.length > 0) {
+        ex.bestSession.load = larger(ex.bestSession.load, point, (p) => p.load);
+        ex.bestSession.reps = larger(ex.bestSession.reps, point, (p) => p.reps);
+        ex.bestSession.seconds = larger(ex.bestSession.seconds, point, (p) => p.hold);
+      }
       ex.sessions.push(point);
     }
     if (workout.sets > 0) workouts.push(workout);
@@ -384,6 +391,8 @@ export function prBoard(digests) {
   const rows = [];
   for (const id of ids) {
     const ex = combineExercise(digests, id);
+    // Nothing that ranks on value (only Countdown holds, or no weight recorded) is no row (getPrList).
+    if (ex.best == null) continue;
     const volumeSession = ex.bestSession[ex.kind];
     const noVolumeMeasure = ex.bodyweightOnly || ex.durationTracked;
     rows.push({
@@ -416,7 +425,8 @@ const recordEntry = (valueScaled, scale, it, zone) => ({
 
 export function exerciseRecords(digests, exerciseId, { zone }) {
   const ex = combineExercise(digests, exerciseId);
-  if (!ex) {
+  // No set with a recorded weight (phase 5) is no records, as on the server.
+  if (!ex || ex.totalSets === 0) {
     return {
       bestEst1rm: null, heaviestWeight: null, bestSetVolume: null, bestSessionVolume: null, mostReps: null,
       longestHold: null, heaviestLoadHeld: null, totalSets: 0, totalReps: 0, totalHoldSeconds: 0,
@@ -465,6 +475,8 @@ export function exerciseTrend(digests, exerciseId, { weeks, zone, now, windowSta
   const points = [];
   for (const list of ex.sessionLists) {
     for (const point of list) {
+      // A workout with no set that ranks on value has no best to plot (phase 5).
+      if (point.best == null) continue;
       const day = localDay(point.session.startedAt, zone);
       if (day < rangeStart) {
         runningBest = Math.max(runningBest, point.best.value);

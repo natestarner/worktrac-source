@@ -1,3 +1,4 @@
+import { ranksOnWeight } from './formulas';
 import { SET_MEASURE_VALUE } from './prDetection';
 import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
@@ -148,6 +149,9 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
       // sessionVolume.js#crossesSessionVolume requires of its prior best. The FIRST session of an
       // exercise seeds the running best without taking a mark (takesSessionVolumeRecord's
       // first-workout rule), so a brand-new exercise's entry is not badged for being the only one.
+      // An entry with no set whose weight was recorded is not one of the exercise's workouts for the
+      // volume record (StatsService#weighed): it neither takes the mark nor seeds the running best.
+      if (!(entry.sets || []).some(ranksOnWeight)) continue;
       const volume = sessionVolume(entry.sets, volumeKinds.get(entry.exerciseId));
       const priorVolume = runningSessionVolume.get(entry.exerciseId);
       const sessionTaken = [];

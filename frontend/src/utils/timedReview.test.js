@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { editRow, lastSetOn, markStepSaved, reviewRows, reviewWrites, rowSet, savedSummary } from './timedReview';
+import { catchUp, createRun, done, REVIEW } from './timedPlay';
+
+const T0 = Date.parse('2026-12-07T18:00:00.000Z');
+
+const EXERCISES = {
+  1: { id: 1, name: 'Plank', trackingType: 'duration', loadType: 'bodyweight' },
+  2: { id: 2, name: 'Goblet Squat', trackingType: 'strength', loadType: 'external' },
+  3: { id: 3, name: 'Push-up', trackingType: 'strength', loadType: 'bodyweight' },
+  4: { id: 4, name: 'Curl', trackingType: 'strength', loadType: 'external' },
+};
+const exerciseOf = (id) => EXERCISES[id] ?? null;
+
+function steps() {
+  return [
+    { stepId: 11, exerciseId: 1, exerciseName: 'Plank', stepMode: 'countdown', durationSeconds: 30, targets: {} },
+    {
+      stepId: 12, exerciseId: 2, exerciseName: 'Goblet Squat', stepMode: 'until_done', durationSeconds: null,
+      targets: { 7: { weight: 50, unit: 'lb', reps: 12, own: true } },
+    },
+    { stepId: 13, exerciseId: 3, exerciseName: 'Push-up', stepMode: 'until_done', durationSeconds: null, targets: {} },
+    { stepId: 14, exerciseId: 4, exerciseName: 'Curl', stepMode: 'until_done', durationSeconds: null, targets: {} },
+  ];
+}
+
+// A run that has reached its review, with results set by hand (timedPlay's own tests cover how a run
+// produces them).
+function reviewed(results, people = [{ personId: 7, runKey: 'rk7', groupKey: null, startedAt: '2026-12-07T18:00:00.000Z' }]) {
+  const run = createRun({ key: 'run', routineId: 5, routineName: 'Core', steps: steps(), people, now: T0 });
+  return { ...run, status: REVIEW, endedAt: T0 + 600_000, results };
+}
+
+const did = (seconds, endedAt, extra = {}) => ({ seconds, skipped: false, endedAt, clockTimed: false, ...extra });
+
+describe('reviewRows', () => {
+  it('takes the time from what happened and weight/reps from the person', () => {
+    const run = reviewed({
+      0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },
+      1: { 7: did(52, T0 + 100_000) },
+      2: { 7: did(20, T0 + 130_000) },
+      3: { 7: did(25, T0 + 160_000) },
+    });
+    const history = [{ entries: [{ exerciseId: 4, sets: [{ weight: 25, reps: 10, unit: 'lb' }, { weight: 30, reps: 8, unit: 'lb' }] }] }];
+    const [plank, squat, pushup, curl] = reviewRows(run, 7, { exerciseOf, history, defaultUnit: 'lb' });
+
+    expect(plank).toMatchObject({ timed: true, seconds: 30, clockTimed: true, weight: 0, reps: 0, ticked: true });
+    expect(squat).toMatchObject({ timed: false, seconds: 52, weight: 50, reps: 12, ticked: true });
+    // No target: a bodyweight exercise's weight is 0, its reps unknown.
+    expect(pushup).toMatchObject({ weight: 0, reps: null });
+    // No target: the last set on it, from History.
+    expect(curl).toMatchObject({ weight: 30, reps: 8 });
+  });
+
+  it('a skipped step, or one never reached, starts unticked', () => {
+    const run = reviewed({ 0: { 7: { seconds: 2, skipped: true, endedAt: T0 + 12_000 } } });
+    const rows = reviewRows(run, 7, { exerciseOf });
+    expect(rows.map((r) => r.ticked)).toEqual([false, false, false, false]);
+    expect(rows.every((r) => r.skipped)).toBe(true);
+  });
+
+  it('an external-load exercise with no target and no history has its weight not recorded', () => {
+    const run = reviewed({ 3: { 7: did(25, T0 + 160_000) } });
+    const curl = reviewRows(run, 7, { exerciseOf })[3];
+    expect(curl.weight).toBeNull();
+    expect(rowSet(curl)).toMatchObject({ weight: 0, weightNotRecorded: true, elapsedSeconds: 25 });
+  });
+
+  it('a set already logged during the run shows as saved and saves nothing more', () => {
+    const run = reviewed({ 1: { 7: did(52, T0 + 100_000, { set: { tempId: 'optimistic-x' } }) } });
+    const squat = reviewRows(run, 7, { exerciseOf })[1];
+    expect(squat.saved).toBe(true);
+    expect(rowSet(squat)).toBeNull();
+  });
+
+  it("the person's edits win, and survive on the run", () => {
+    let run = reviewed({ 1: { 7: did(52, T0 + 100_000) } });
+    run = editRow(run, 7, 1, { weight: 55 });
+    run = editRow(run, 7, 1, { reps: 10 });
+    run = editRow(run, 7, 0, { ticked: true });
+    const rows = reviewRows(run, 7, { exerciseOf });
+    expect(rows[1]).toMatchObject({ weight: 55, reps: 10, ticked: true });
+    expect(rows[0].ticked).toBe(true);
+    expect(JSON.parse(JSON.stringify(run)).review[7][1]).toEqual({ weight: 55, reps: 10 });
+  });
+
+  it('a kg household converts a last set logged in pounds', () => {
+    const run = reviewed({ 3: { 7: did(25, T0) } });
+    const history = [{ entries: [{ exerciseId: 4, sets: [{ weight: 22.05, reps: 8, unit: 'lb' }] }] }];
+    const curl = reviewRows(run, 7, { exerciseOf, history, defaultUnit: 'kg' })[3];
+    expect(curl.unit).toBe('kg');
+    expect(curl.weight).toBeCloseTo(10, 1);
+  });
+});
+
+describe('lastSetOn', () => {
+  it('reads the newest workout first and skips sets with no weight recorded', () => {
+    const history = [
+      { entries: [{ exerciseId: 4, sets: [{ weight: 0, reps: 10, unit: 'lb', weightNotRecorded: true }] }] },
+      { entries: [{ exerciseId: 4, sets: [{ weight: 20, reps: 12, unit: 'lb' }] }] },
+    ];
+    expect(lastSetOn(history, 4)).toMatchObject({ weight: 20, reps: 12 });
+    expect(lastSetOn(history, 99)).toBeNull();
+  });
+});
+
+describe('rowSet', () => {
+  it('a Countdown hold keeps its time and is clock-timed; a rep step keeps its time taken', () => {
+    const run = reviewed({ 0: { 7: did(30, T0, { clockTimed: true }) }, 1: { 7: did(52, T0) } });
+    const [plank, squat] = reviewRows(run, 7, { exerciseOf });
+    expect(rowSet(plank)).toEqual({
+      exerciseId: 1, exerciseName: 'Plank', unit: 'lb', weight: 0, reps: 0, durationSeconds: 30, clockTimed: true,
+    });
+    expect(rowSet(squat)).toEqual({
+      exerciseId: 2, exerciseName: 'Goblet Squat', unit: 'lb', weight: 50, reps: 12, durationSeconds: null, elapsedSeconds: 52,
+    });
+  });
+
+  it('a skipped hold ticked by hand takes its step time, never under a second', () => {
+    const run = editRow(reviewed({}), 7, 0, { ticked: true });
+    expect(rowSet(reviewRows(run, 7, { exerciseOf })[0])).toMatchObject({ durationSeconds: 30 });
+    expect(rowSet({ ...reviewRows(run, 7, { exerciseOf })[0], fallbackSeconds: null, seconds: 0.2 })).toMatchObject({ durationSeconds: 1 });
+  });
+});
+
+describe('reviewWrites', () => {
+  it('one live set per ticked step, at the time it ended, keyed so a second save never doubles', () => {
+    const run = reviewed({
+      0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },
+      1: { 7: did(52, T0 + 100_000) },
+      2: { 7: { seconds: 1, skipped: true, endedAt: T0 + 101_000 } },
+    });
+    const writes = reviewWrites(run, 7, reviewRows(run, 7, { exerciseOf }));
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toMatchObject({
+      mode: 'live', personId: 7, sessionId: null, exerciseId: 1, durationSeconds: 30, clockTimed: true,
+      tempId: 'optimistic-review-rk7-0', idempotencyKey: 'review-rk7-0',
+      clientLoggedAt: new Date(T0 + 40_000).toISOString(),
+      routineRun: { key: 'rk7', routineId: 5, routineName: 'Core', startedAt: '2026-12-07T18:00:00.000Z', groupKey: null, stepId: 11 },
+    });
+    expect(writes[1]).toMatchObject({ exerciseId: 2, elapsedSeconds: 52, idempotencyKey: 'review-rk7-1' });
+  });
+
+  it("each person's writes are their own", () => {
+    const people = [
+      { personId: 7, runKey: 'rk7', groupKey: 'g', startedAt: '2026-12-07T18:00:00.000Z' },
+      { personId: 8, runKey: 'rk8', groupKey: 'g', startedAt: '2026-12-07T18:00:00.000Z' },
+    ];
+    const run = reviewed({ 1: { 7: did(52, T0), 8: did(61, T0) } }, people);
+    const eights = reviewWrites(run, 8, reviewRows(run, 8, { exerciseOf }));
+    expect(eights).toHaveLength(1);
+    expect(eights[0]).toMatchObject({ personId: 8, elapsedSeconds: 61, idempotencyKey: 'review-rk8-1', routineRun: { key: 'rk8', groupKey: 'g' } });
+    // Person 8 has no target of their own on the squat: weight not recorded, reps unknown.
+    expect(eights[0]).toMatchObject({ weight: 0, weightNotRecorded: true, reps: 0 });
+  });
+
+  it('nobody outside the run gets anything', () => {
+    const run = reviewed({ 1: { 7: did(52, T0) } });
+    expect(reviewWrites(run, 99, [])).toEqual([]);
+  });
+});
+
+describe('markStepSaved', () => {
+  it('marks a step saved for one person, and the review then skips it', () => {
+    const run = markStepSaved(reviewed({ 1: { 7: did(52, T0) } }), 1, 7, { tempId: 'optimistic-a' });
+    expect(run.results[1][7]).toMatchObject({ seconds: 52, set: { tempId: 'optimistic-a' } });
+    const squat = reviewRows(run, 7, { exerciseOf })[1];
+    expect(squat.saved).toBe(true);
+    expect(reviewWrites(run, 7, [squat])).toEqual([]);
+  });
+
+  it('a mark on a step not yet left survives the step being left', () => {
+    let run = createRun({
+      key: 'run', routineId: 5, routineName: 'Core', steps: steps(),
+      people: [{ personId: 7, runKey: 'rk7', groupKey: null, startedAt: '2026-12-07T18:00:00.000Z' }], now: T0,
+    });
+    // Into the Plank countdown (step 0, after the get-ready), marked, then left with Done.
+    run = markStepSaved(catchUp(run, T0 + 20_000), 0, 7, { tempId: 'optimistic-b' });
+    run = done(run, T0 + 25_000);
+    expect(run.results[0][7]).toMatchObject({ skipped: false, set: { tempId: 'optimistic-b' } });
+  });
+});
+
+describe('savedSummary', () => {
+  it('counts ticked and already saved as done', () => {
+    expect(savedSummary([{ ticked: true }, { saved: true, ticked: false }, { ticked: false }])).toEqual({ done: 2, total: 3, skipped: 1 });
+  });
+});

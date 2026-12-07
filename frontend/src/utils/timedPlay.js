@@ -140,7 +140,7 @@ function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTi
       endedAt,
       // A Countdown's time is set by the clock, so it never counts toward Longest time (phase 5).
       clockTimed,
-      // Filled when logging inside the player arrives: the set saved early for this step and person.
+      // A set logged on the Log page during the run for this step and person (timedReview.js#markStepSaved).
       set: forStep[personId]?.set ?? null,
     };
   }

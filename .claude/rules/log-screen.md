@@ -898,8 +898,22 @@ save (phase 5), so in-player logging can later go through the same save path. It
 - **Ending stamps each person's run with when it ended** (`stampRoutineRunEnded`), once, and the run
   waits for its review; Discard ends everyone's routine (`endRoutineFor`) and forgets the run.
 - **Minimized, the SessionBar becomes the playing bar** (`frontend-core.md`, "The bottom chrome").
+- **Ended, the player IS the review (phase 5, `TimedReview.jsx`).** Rows from
+  `timedReview.js#reviewRows`; edits go into the persisted run (`play.replace` + `editRow`), so a
+  reload keeps them. Save dispatches one durable `LOG_SET` per ticked step (`reviewWrites`), then the
+  routine's end question for the active person if the run is in their OPEN workout
+  (`runInLiveWorkout`), else `endRoutineFor` + "Routine saved to History." Data rules:
+  `workout-data-model.md`, "Timed routines: the review and save".
+- **A set logged on the Log page during the run marks the player's step saved**
+  (`LogTab#handleSetLogged` → `markStepSaved` with the set's tempId, through `playerStepIndexFor`,
+  only while the run is `playing`). That mark is what keeps the review from logging it twice; don't
+  route it through `recordRoutineStepLogged`, which is the routine CARD's progress.
+- **The Log page says a review is waiting**: a "Routine to review" card ("Unsaved routine from 6:10
+  PM", Review opens the player), for anyone in the run, never while a past session is being edited.
+  While the review waits the bottom bar stays the playing bar, so there is no End workout there: the
+  review is the way out (Save or Discard).
 - Pinned by `timedPlay.test.js`, `TimedPlayContext.test.jsx`, `TimedPlayer.test.jsx`,
-  `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts` (both verified red with the
+  `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts` (all verified red with
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
 

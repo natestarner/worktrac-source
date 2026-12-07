@@ -12,14 +12,14 @@ import { newId } from '../../utils/id';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { resultsFor, SEGMENT, viewOf } from '../../utils/timedPlay';
-import { formatRestTime } from '../../utils/datetime';
+import { SEGMENT, viewOf } from '../../utils/timedPlay';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
+import TimedReview from './TimedReview';
 import {
   IconChevronDown,
   IconLock,
@@ -52,7 +52,7 @@ export default function TimedPlayer() {
   if (!play.ready) return null;
   // Nothing on this device to play (a link, a run already saved): the Log page.
   if (!play.run) return <Navigate to={LOG_PATH} replace />;
-  return play.run.status === 'review' ? <RunOver /> : <Playing />;
+  return play.run.status === 'review' ? <TimedReview /> : <Playing />;
 }
 
 function usePeopleNames() {
@@ -331,58 +331,5 @@ function PeopleSheet({ onClose }) {
       </ul>
       <p className="player-people-hint">Joining counts from the step on screen. Dropping out keeps the steps done.</p>
     </Modal>
-  );
-}
-
-// The run is over and waits for its review. Phase 5 makes this the review (each person's steps, then
-// Save); until then it says what happened and offers the two ways to leave it.
-function RunOver() {
-  const play = useTimedPlay();
-  const { run } = play;
-  const names = usePeopleNames();
-  const goBack = useGoBack();
-  const { endRoutineFor } = useAppState();
-  const { openConfirm } = useUI();
-
-  function discard() {
-    openConfirm('Nothing from this routine will be saved.', () => {
-      for (const p of run.people) endRoutineFor(p.personId, p.runKey);
-      play.clear();
-    }, { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true });
-  }
-
-  return (
-    <section className="player player--over" aria-label="Routine player">
-      <div className="player-top">
-        <IconButton icon={IconChevronDown} label="Minimize player" onClick={goBack} size={22} />
-        <div className="player-heading">
-          <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <span className="player-step-count">Complete</span>
-        </div>
-      </div>
-      {run.people.map((person) => (
-        <div key={person.personId} className="player-over-person">
-          {run.people.length > 1 && <h2>{names[String(person.personId)] ?? 'Someone'}</h2>}
-          <ul>
-            {resultsFor(run, person.personId).map(({ index, step, result }) => (
-              <li key={index}>
-                <span>{step.exerciseName}</span>
-                <span className="player-over-result">
-                  {result && !result.skipped ? formatRestTime(result.seconds) : 'Skipped'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      <div className="player-over-actions">
-        <Button variant="secondary" onClick={goBack}>
-          Not now
-        </Button>
-        <Button variant="danger" onClick={discard}>
-          Discard
-        </Button>
-      </div>
-    </section>
   );
 }

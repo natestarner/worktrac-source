@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TimedPlayProvider, useTimedPlay } from './TimedPlayContext';
 import { useAuth } from './AuthContext';
@@ -7,6 +8,8 @@ import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
 import { cancelStepAlerts, scheduleStepAlerts } from '../lib/native';
 import { playCue } from '../lib/cues';
+import { dispatchDurableWrite } from '../lib/queryClient';
+import { queryKeys } from '../api/queryKeys';
 import { GET_READY_SECONDS, IDLE_END_MS, REVIEW } from '../utils/timedPlay';
 
 // The timed routine player's one run on this device (phase 4): started for everyone in it, written
@@ -32,6 +35,7 @@ vi.mock('../lib/cues', () => ({
   },
 }));
 vi.mock('../lib/haptics', () => ({ tryHaptic: vi.fn() }));
+vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
 
 const ROUTINE = { id: 6, name: 'Intervals' };
 const STEPS = [
@@ -41,6 +45,7 @@ const STEPS = [
 
 let appState;
 let play;
+let client;
 const where = { pathname: null };
 
 function Probe() {
@@ -50,14 +55,17 @@ function Probe() {
 }
 
 function mount() {
+  client = new QueryClient();
   return render(
-    <MemoryRouter initialEntries={['/app/routines']}>
-      <TimedPlayProvider>
-        <Routes>
-          <Route path="*" element={<Probe />} />
-        </Routes>
-      </TimedPlayProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/app/routines']}>
+        <TimedPlayProvider>
+          <Routes>
+            <Route path="*" element={<Probe />} />
+          </Routes>
+        </TimedPlayProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -129,6 +137,39 @@ describe('TimedPlayProvider', () => {
     expect(play.run.people.map((p) => p.runKey)).toEqual(options.people.map((p) => p.key));
   });
 
+  // Phase 5 (Nate, Dec 7): starting a timed routine starts the workout too, for everyone in it, as a
+  // queued durable write each; the session bar lights at once from a placeholder, as on a first set.
+  it('starts the workout for everyone in the run, queued, with the session bar lit at once', () => {
+    mount();
+    client.setQueryData(queryKeys.liveSession(8), { id: 55, startedAt: '2026-12-07T17:30:00.000Z' });
+    act(() =>
+      play.start({
+        routine: ROUTINE,
+        steps: STEPS,
+        people: [
+          { personId: 7, freshWorkout: true },
+          { personId: 8, freshWorkout: false },
+        ],
+        activePersonId: 7,
+      }),
+    );
+
+    const calls = dispatchDurableWrite.mock.calls.filter(([, key]) => key[0] === 'startWorkout');
+    expect(calls.map(([, , vars]) => vars.personId)).toEqual([7, 8]);
+    const groupKey = play.run.key;
+    for (const [i, [c, , vars]] of calls.entries()) {
+      expect(c).toBe(client);
+      expect(vars).toMatchObject({
+        startedAt: '2026-12-07T18:00:00.000Z',
+        tempId: `start-${play.run.people[i].runKey}`,
+        routineRun: { key: play.run.people[i].runKey, routineId: 6, routineName: 'Intervals', groupKey },
+      });
+    }
+    expect(client.getQueryData(queryKeys.liveSession(7))).toEqual({ id: null, startedAt: '2026-12-07T18:00:00.000Z' });
+    // An open workout is joined, never replaced by a placeholder.
+    expect(client.getQueryData(queryKeys.liveSession(8)).id).toBe(55);
+  });
+
   it('comes back after a reload where the wall clock says it is, not where it was left', () => {
     mount();
     startOne();
@@ -139,11 +180,13 @@ describe('TimedPlayProvider', () => {
     vi.setSystemTime(new Date(Date.parse('2026-12-07T18:00:00Z') + (GET_READY_SECONDS + 60 + 10) * 1000));
     saveTimedRun(42, 3, saved);
     const view = render(
-      <MemoryRouter>
-        <TimedPlayProvider>
-          <Probe />
-        </TimedPlayProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <TimedPlayProvider>
+            <Probe />
+          </TimedPlayProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     act(() => vi.advanceTimersByTime(300));
 
