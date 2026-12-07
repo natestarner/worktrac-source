@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
 import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
+import { waitForOutboxDrain } from './support/offline';
 
 // Family routines (phase 2a): one routine shared with the household, behind a per-household early
 // access switch. FamilyRoutineTest covers every status code; what only a browser can prove is that
@@ -167,7 +168,10 @@ test.describe('Family routines', () => {
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
     await personPill(page, 'Nate').click();
 
-    // Both sets are in: Nate's list counts the run, and a fresh look reads last time's group.
+    // Both sets are in: Nate's list counts the run, and a fresh look reads last time's group. Lily's
+    // set must reach the server before the reload, or the reloaded list is read without her run (on
+    // lower a write takes ~800ms, and her set queues behind Nate's).
+    await waitForOutboxDrain(page);
     await routinesTab(page).click();
     await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
     await page.reload();
