@@ -1,6 +1,7 @@
 package com.worktrac.backend.membership;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -121,7 +122,13 @@ public interface AccountMembershipRepository extends JpaRepository<AccountMember
 
     void deleteByAccount_Id(Long accountId);
 
-    void deleteByAccount_IdIn(List<Long> accountIds);
+    // Test-data cleanup: ONE statement for a whole batch of households. Deliberately not the derived
+    // deleteByAccount_IdIn it replaced, which Spring Data implements by loading every membership and
+    // removing them one at a time -- the shape TestDataCleanupService exists to avoid. Being a bulk
+    // statement it also runs at once, so the people delete after it needs no flush in between.
+    @Modifying
+    @Query("DELETE FROM AccountMembership m WHERE m.account.id IN :accountIds")
+    void deleteByAccountIdIn(@Param("accountIds") List<Long> accountIds);
 
     // Admin-only: [accountId, count] pairs across ALL accounts, for the admin portal's per-household
     // logins count. Same shape and same reasoning as PersonRepository.countGroupedByAccount --

@@ -1,10 +1,18 @@
 package com.worktrac.backend.admin;
 
-// Counts of what matches the e2e test-data pattern right now -- returned both by the preview
-// endpoint (nothing deleted yet) and by the delete endpoint itself (what was just deleted), so
-// the admin portal can show the same shape before and after confirming.
+// What the e2e test-data cleanup matches -- returned by the preview endpoint (what a delete WOULD
+// remove) and by the delete endpoint (what this call DID remove), so the admin portal shows the same
+// shape before and after confirming.
+//
+// A delete is bounded in time (TestDataCleanupService.MANUAL_BUDGET), so on a large backlog one call
+// removes only part of it: remainingAccountCount says how many test households are still there, and
+// complete says whether there is anything left at all. Both are additive fields; an older portal
+// bundle reads the first three exactly as before.
 public record AdminTestDataPreviewDto(
         long accountCount,
         long registrationEventCount,
-        long pendingRegistrationCount) {
+        long pendingRegistrationCount,
+        long loginCount,
+        long remainingAccountCount,
+        boolean complete) {
 }

@@ -155,7 +155,7 @@ turns it on for everyone.
   `AdminAuthorizationTest#earlyAccessIsSwitchedPerHouseholdByAnAdminOnly` pins the gate (an
   owner cannot switch their own household), the 404s and the round trip to `/me`.
 
-## Test-data cleanup (`TestDataCleanupService`)
+## Test-data cleanup (`TestDataCleanupService`, `TestDataRetention`)
 
 - **The real safety net is `TestDataAdminController`'s `@Profile({"local", "lower"})`** — these
   routes don't exist as beans outside local/lower, so this can never run in production regardless
@@ -169,9 +169,31 @@ turns it on for everyone.
 - **Genuine bulk SQL deletes, not a per-account loop.** Spring Data's derived
   `deleteByAccount_Id`/`deleteByEmailLike` load and remove entities one at a time; once lower had
   hundreds of e2e accounts that exceeded the frontend timeout, and the client timing out does not
-  cancel the still-running backend transaction. Use `deleteByAccountIdIn` /
-  `deleteByEmailLikeBulk` / `deleteAllByIdInBatch`. Order still matters for FK reasons.
-  See `docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md`.
+  cancel the still-running backend transaction. Use `@Modifying` JPQL deletes
+  (`deleteByAccountIdIn`) / `deleteAllByIdInBatch` / native `DELETE TOP(n)`. Order still matters
+  for FK reasons. See `docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md`.
+- **⚠️ A household is test data only when its OWNER's email matches** (`TEST_OWNER_EXISTS`). A test
+  login can be a MEMBER of a real household (the member-login specs invite one); matching any role
+  deletes the real household. `TestDataCleanupSweepTest#aTestLoginInvitedIntoARealHouseholdNeverTakesThatHouseholdWithIt`
+  is red without the condition.
+- **⚠️ Never bind a list of every matching id.** Lower held ~170,000 test households on 2026-12-06;
+  SQL Server refuses more than 2,100 parameters. Batches of `ACCOUNT_BATCH` (200), one transaction
+  each, ids from `SELECT TOP(n)`, and every run time-bounded (40s for the button, which then replies
+  `complete: false` + `remainingAccountCount`; 4 min for the sweep). `#moreTestHouseholdsThanOneStatementCanNameAreAllDeleted`
+  (2,150 households) is red with the batch above 2,100.
+- **⚠️ A new table or column that can hold a household's, person's or login's rows fails
+  `#everyTableThatCanHoldTestDataIsAccountedFor`** until it is added to that test's `HANDLED` map
+  with how the cleanup handles it (cascade, explicit delete, `REAPABLE` guard, or why it can stay).
+  It reads `sys.foreign_keys` and `sys.columns`, so nothing can be missed by forgetting to look.
+  If it needs an explicit delete, add it to `deleteHouseholds`/`deleteLogins` in FK order.
+- **A test login is deleted only when nothing still points at it** (`REAPABLE`), and a paying
+  Stripe sandbox subscription is cancelled through `StripeSubscriptionCanceller`'s after-commit
+  outbox, like an ordinary account deletion.
+- **`TestDataRetention` is `@Profile("lower")` ONLY** (`TestDataAdminControllerProfileTest`). It
+  deletes test data older than **14 days** (Nate's call: a long-running test must keep its data),
+  every 30 minutes because lower scales to zero, on its OWN thread because the scheduler's one
+  thread also runs the ~2s access-invalidation replay, resting between batches as long as each
+  took. Don't move it to a nightly cron, onto the scheduler thread, or into production.
 - **Preview before delete** — `GET /api/admin/test-data/preview` returns the same DTO the `DELETE`
   does, so the confirm dialog shows exactly what's about to go. Deliberate choice over a plain
   "are you sure?".

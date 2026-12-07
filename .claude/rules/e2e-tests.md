@@ -566,5 +566,8 @@ the re-seed that write triggers has fired before the next call types anything. *
 ## Cleanup
 
 A global teardown (`tests/support/globalTeardown.ts`) calls `DELETE /api/admin/test-data` after
-every **local** run. It's deliberately a no-op against any non-`localhost` `baseURL`, and never
-fails the run — cleanup is hygiene, not a correctness gate.
+every **local** run, calling again while the reply says `complete: false` (one call works for at
+most ~40s). It's deliberately a no-op against any non-`localhost` `baseURL`, and never fails the
+run — cleanup is hygiene, not a correctness gate. Lower cleans itself instead: `TestDataRetention`
+deletes test data older than **14 days**, so a household a lower run (or the barrage) needs for
+longer than that will not be there (`admin-portal.md`).

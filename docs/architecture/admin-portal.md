@@ -228,10 +228,8 @@
     harmless to the app itself, but each bounce still counted against the sending domain's ACS
     reputation, and volume only grows as deploys get more frequent. A genuine user would need to
     both own `huddle@starner.co` and choose to register with this exact synthetic local part, so
-    `TestDataCleanupService.CURRENT_EMAIL_PATTERN` (`huddle+%@starner.co` —
-    `findAccountIdsByEmailLike`/`countByEmailLike` on `UserRepository`,
-    `RegistrationEventRepository`, `PendingRegistrationRepository`) still can never accidentally
-    match a genuine user's account. Deliberately broader than just the `huddle+e2e-` prefix
+    `TestDataCleanupService.CURRENT_EMAIL_PATTERN` (`huddle+%@starner.co`) still can never
+    accidentally match a genuine user's account. Deliberately broader than just the `huddle+e2e-` prefix
     (see below) so it also catches `live-email-canary.spec.ts`'s `huddle+livewiretest-...`
     address. `LEGACY_EMAIL_PATTERN` (`e2e-%@example.com`) is retained alongside it so any
     pre-2026-08-02 backlog already sitting in a database can still be cleaned up. **The e2e
@@ -274,15 +272,61 @@
     path). The frontend's `deleteTestData()` call also carries its own longer `timeoutMs`
     (60s vs. the shared 15s default, via `apiClient.delete`'s new options parameter in
     `client.js`) as a second line of defense.
+  - **Rewritten 2026-12-06, when lower held ~170,000 test households.** The admin portal's
+    Overview took 63s to answer and every load pinned lower's Basic database at 100% CPU for about
+    two minutes, so the portal timed out; and the 2026-08-01 bulk delete could no longer clear it.
+    It bound every matching account id into one `IN (...)`, and SQL Server refuses a statement with
+    more than 2,100 parameters; `account_memberships` still went through a derived (row-at-a-time)
+    delete; and all of it was one transaction. The current shape:
+    - **A household is test data only when its OWNER's email is a test address.** The old query
+      took every account any matching login belonged to, so a test login invited into a real
+      household (the member-login specs do exactly that) would have taken the real household with
+      it. `TestDataCleanupSweepTest#aTestLoginInvitedIntoARealHouseholdNeverTakesThatHouseholdWithIt`
+      fails if the `account_role = 'OWNER'` condition is dropped.
+    - **Batches of `ACCOUNT_BATCH` (200) households, each in its own transaction**, ids chosen by a
+      `SELECT TOP(200)` so no statement names more than 200. Each committed batch stays done, so an
+      interrupted run loses nothing and the next one carries on.
+      `#moreTestHouseholdsThanOneStatementCanNameAreAllDeleted` seeds 2,150 households and fails with
+      the 2,100-parameter error if the batch is raised above that.
+    - **Time-bounded.** A press of the button works for `MANUAL_BUDGET` (40s, inside the client's
+      60s), then replies with `complete: false` and `remainingAccountCount`; the toast says how many
+      are left and to press again. A second press while a sweep is running is a 409.
+    - **Then logins, then the email-keyed tables.** A test login whose household is gone is deleted
+      only when nothing still points at it (`REAPABLE`: no membership, AI connection, Contact Us
+      message, or exercise/tag/import it created), so a test login that is still a member somewhere
+      stays. `registration_events`, `pending_registrations`, `password_reset_codes` and `test_codes`
+      are cleared by email in `DELETE TOP(5000)` chunks. The last two were never cleaned before.
+    - **No loose threads, checked against the schema itself.**
+      `TestDataCleanupSweepTest#everyTableThatCanHoldTestDataIsAccountedFor` reads every foreign key
+      and every unconstrained `*account_id` / `*person_id` / `*user_id` / email column from
+      `sys.foreign_keys` and `sys.columns`, and fails when one is not in its `HANDLED` list (with how
+      the cleanup deals with it) — so a new table that can hold a household's rows fails the build
+      until the cleanup is taught about it. `#aFullyUsedTestHouseholdLeavesNoRowBehindAnywhere` fills
+      a household through the API (sets, a routine, tags, a custom field, a check-in, a member
+      login, a password reset, a Contact Us message) and then scans every such column for a leftover.
+    - **A paying Stripe sandbox subscription is cancelled**, through the same after-commit outbox
+      as an ordinary account deletion (`StripeSubscriptionCanceller.pendingCancellations` /
+      `scheduleCancellation`), so lower's Stripe sandbox stops billing households that no longer
+      exist. A lapsed one is left alone.
+  - **Lower also sweeps itself: `TestDataRetention`, `@Profile("lower")` only.** Every 30 minutes
+    (`fixedDelay`, ShedLocked) it deletes test data **older than 14 days** — two weeks so a
+    long-running test (the barrage, a household seeded for a manual test pass) never loses its data
+    mid-run; Nate's call. Every 30 minutes rather than at a fixed hour because lower scales to zero,
+    and a job only fires while a replica is up. It runs on its own thread, because Spring's scheduler
+    has one thread shared with the every-2s access-invalidation replay, and it rests between batches
+    for as long as each took, for at most 4 minutes a run, so lower's small database is never pinned
+    while e2e runs against it. Locally nothing sweeps: e2e's global teardown cleans up after itself.
+    About two weeks of test data therefore always remains on lower (~16,000 households at
+    December 2026's ~1,100 a day), which the portal has to be able to show.
   - **The real safety net is `TestDataAdminController`'s `@Profile({"local", "lower"})`** —
     identical two-layer defense to the e2e test-support endpoint (`TestSupportController`): these
     routes don't exist as Spring beans at all outside local/lower, so this can never run in
     production even by mistake, regardless of what the UI does or doesn't hide. Still gated by
     the existing `/api/admin/** → hasRole('ADMIN')` rule in `SecurityConfig` on top of that.
   - **Preview before delete, not just a generic confirm.** `GET
-    /api/admin/test-data/preview` returns the same `AdminTestDataPreviewDto` (account count,
-    registration-event count, pending-registration count) that the `DELETE` call itself
-    returns, so the Activity tab's button shows the admin exactly what's about to go inside the
+    /api/admin/test-data/preview` returns the same `AdminTestDataPreviewDto` (household,
+    registration-event, pending-registration and login counts; the `DELETE` adds how many
+    households are left and whether it finished) that the `DELETE` call itself returns, so the Activity tab's button shows the admin exactly what's about to go inside the
     shared global `ConfirmDialog` before they commit — a deliberate, discussed choice over a
     plain "are you sure?".
 

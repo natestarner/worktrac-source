@@ -225,13 +225,19 @@ function AlertSettingsPanel() {
   );
 }
 
-// Wipes every account/activity-event/pending-registration matching the e2e suite's own email
-// pattern, to clear the noise those runs leave behind. Shows a preview count before the shared
-// global ConfirmDialog (see CLAUDE.md's Frontend State Notes on that being one of the few
+// Wipes every household, login, activity event and pending registration the e2e suites made (a
+// household counts only when its OWNER's email is a test address -- TestDataCleanupService), to
+// clear the noise those runs leave behind. Shows a preview count before the shared global
+// ConfirmDialog (see CLAUDE.md's Frontend State Notes on that being one of the few
 // genuinely-global, one-shot UI pieces) so the admin sees exactly what's about to go, not just a
 // generic "are you sure". Only rendered at all when the backend route actually exists (see
 // TestDataAdminController) -- a 404 there just leaves this button silently absent rather than
 // erroring, since it can never be reached in production anyway.
+//
+// One press works for a bounded time (~40s, inside deleteTestData's 60s timeout) and commits each
+// batch as it goes, so a big backlog takes several presses: the reply's `complete` says whether
+// anything is left, and the toast says how much. A 409 means lower's own two-week sweep
+// (TestDataRetention) is mid-run; its message is shown as is.
 function TestDataCleanupButton({ onDeleted }) {
   const { openConfirm, showToast } = useUI();
   const [checking, setChecking] = useState(false);
@@ -241,14 +247,29 @@ function TestDataCleanupButton({ onDeleted }) {
     try {
       const preview = await previewTestData();
       const message =
-        `This deletes ${preview.accountCount} test account(s), ${preview.registrationEventCount} ` +
-        `activity event(s), and ${preview.pendingRegistrationCount} pending registration(s) ` +
-        `matching e2e-*@example.com. This cannot be undone.`;
+        `This deletes ${preview.accountCount} test household(s), ${preview.loginCount ?? 0} test ` +
+        `login(s), ${preview.registrationEventCount} activity event(s), and ` +
+        `${preview.pendingRegistrationCount} pending registration(s) made by the e2e suites ` +
+        `(huddle+…@starner.co and e2e-…@example.com). This cannot be undone.`;
       openConfirm(
         message,
         async () => {
-          await deleteTestData();
-          showToast('Deleted all e2e test data.');
+          let result;
+          try {
+            result = await deleteTestData();
+          } catch (err) {
+            showToast(err?.message || "Couldn't delete the test data. Try again.", { tone: 'error' });
+            return;
+          }
+          if (result?.complete === false) {
+            showToast(
+              `Deleted ${result.accountCount} test household(s). ${result.remainingAccountCount} ` +
+                'left: press the button again to carry on.',
+              { tone: 'info', durationMs: 8000 },
+            );
+          } else {
+            showToast('Deleted all e2e test data.');
+          }
           onDeleted();
         },
         { title: 'Delete e2e test data?' },
