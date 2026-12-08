@@ -83,7 +83,16 @@ test.describe('registration arriving from a marketing plan CTA', () => {
     // it, so on a phone-height viewport "visible" is true for a card sitting well below the fold --
     // it would pass without the scroll and guard nothing. Only the real browser can answer this;
     // jsdom computes no layout, so the unit test can assert the scroll CALL but never its effect.
-    await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeInViewport();
+    //
+    // Asserted on the card's own label, "Training clients?", because that is what the screen
+    // scrolls to (BillingTab's pro-upgrade-anchor, block: 'start'), NOT on "Subscribe to Pro" at
+    // the card's bottom. The button only fits below the label while the card is short: the
+    // 2026-12-05 Check-ins line (#683) made it one item taller and the button fell below an
+    // iPhone 15's fold, failing every WebKit nightly attempt with the scroll working perfectly.
+    // How far down the button lands depends on the card's copy; the label landing at the top
+    // does not.
+    await expect(page.getByText('Training clients?', { exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeVisible();
 
     // The jump is a one-shot: it must not be left in the URL to replay on a reload or a shared link.
     await expect(page).not.toHaveURL(/intent=/);
