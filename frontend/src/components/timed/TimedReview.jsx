@@ -9,10 +9,13 @@ import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
+import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
 import { flattenHistory } from '../../lib/historySync';
 import { queryKeys } from '../../api/queryKeys';
 import { editRow, needsReps, reviewRows, reviewWrites, rowSet, savedSummary } from '../../utils/timedReview';
 import { formatSetSpaced } from '../../utils/formatSet';
+import { formatRestTime } from '../../utils/datetime';
+import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -58,7 +61,9 @@ function runInLiveWorkout(queryClient, person) {
 
 function rowText(row) {
   if (row.saved && row.skipped) return '';
-  if (row.skipped && !row.ticked) return 'Skipped';
+  // One word for any step that will not be saved, done or not (Duet run, Dec 8: an unticked timed
+  // row showed its time while an unticked rep row said Skipped).
+  if (!row.ticked) return 'Skipped';
   if (needsReps(row)) return 'Add reps';
   const set = rowSet({ ...row, ticked: true, saved: false });
   return set ? formatSetSpaced(set) : 'Skipped';
@@ -72,8 +77,8 @@ export default function TimedReview() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { account } = useAuth();
-  const { endRoutineFor, activePersonId } = useAppState();
-  const { openConfirm, setEndSheet, showToast } = useUI();
+  const { endRoutineFor, activePersonId, setRestTimer } = useAppState();
+  const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
   const { exercises } = useExercises();
   const [editing, setEditing] = useState(null); // index into run.people while paging, else null
   // Set by a Save that found reps missing: the fields say so from then on, and the first one takes
@@ -116,7 +121,19 @@ export default function TimedReview() {
 
   function discard() {
     openConfirm('Nothing from this routine will be saved.', () => {
-      for (const p of run.people) endRoutineFor(p.personId, p.runKey);
+      for (const p of run.people) {
+        endRoutineFor(p.personId, p.runKey);
+        // The workout this routine opened goes with it while nothing is in it (Duet run, Dec 8:
+        // everyone was left with "Session in progress · Nothing logged"). One that was already
+        // under way, or holds a set logged by hand, is left running.
+        if (p.freshWorkout && !liveWorkoutHasSets(p.personId, queryClient)) {
+          endWorkoutNow(
+            p.personId,
+            { clearRestTimer, clearAppRestTimer: () => setRestTimer({ personId: p.personId }) },
+            queryClient,
+          );
+        }
+      }
       play.clear();
     }, { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true });
   }
@@ -293,6 +310,8 @@ function repsFieldId(personId, index) {
 
 function ReviewRow({ personId, row, exercise, editable, onChange, askedForReps }) {
   const id = `review-${personId}-${row.index}`;
+  // Only whether this row's time sheet is open: nothing to keep across a person switch.
+  const [timeOpen, setTimeOpen] = useState(false);
   const counted = row.saved || row.ticked;
   const missing = needsReps(row);
   return (
@@ -316,6 +335,16 @@ function ReviewRow({ personId, row, exercise, editable, onChange, askedForReps }
       </div>
       {editable && !row.saved && row.ticked && (
         <div className="review-fields">
+          {row.timed && (
+            // A hold's time can be lowered (or raised): a Countdown left as it is counts as held for
+            // all of it, records included (SetMeasures#ranksOnValue).
+            <label htmlFor={`${id}-time`}>
+              Time
+              <Button id={`${id}-time`} variant="secondary" onClick={() => setTimeOpen(true)}>
+                {formatRestTime(rowSet({ ...row, saved: false })?.durationSeconds ?? 0)}
+              </Button>
+            </label>
+          )}
           <label htmlFor={`${id}-weight`}>
             {row.timed ? `Added (${row.unit})` : `Weight (${row.unit})`}
             <Input
@@ -344,6 +373,14 @@ function ReviewRow({ personId, row, exercise, editable, onChange, askedForReps }
             </label>
           )}
         </div>
+      )}
+      {timeOpen && (
+        <DurationPickerSheet
+          title="Time"
+          valueSeconds={rowSet({ ...row, saved: false })?.durationSeconds ?? 0}
+          onChange={(seconds) => onChange(personId, row.index, { seconds: seconds || null })}
+          onClose={() => setTimeOpen(false)}
+        />
       )}
     </li>
   );

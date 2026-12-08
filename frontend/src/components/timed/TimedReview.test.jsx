@@ -9,6 +9,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { dispatchDurableWrite } from '../../lib/queryClient';
+import { endWorkoutNow } from '../../lib/endWorkout';
 import { queryKeys } from '../../api/queryKeys';
 import { markSessionEnded } from '../../lib/endedSessions';
 
@@ -21,6 +22,9 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'] }));
+// Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
+let mockHasSets = false;
+vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: vi.fn(), liveWorkoutHasSets: vi.fn(() => mockHasSets) }));
 
 const T0 = Date.parse('2026-12-07T18:00:00.000Z');
 const STARTED = '2026-12-07T18:00:00.000Z';
@@ -101,7 +105,8 @@ describe('TimedReview, on your own', () => {
   it('lists each step as it will be saved, a skipped one unticked', () => {
     setRun([person(7)], results);
     mount();
-    expect(screen.getByText('1:00')).toBeInTheDocument();
+    // The Plank's result, and its Time field (a Countdown's time can be lowered before saving).
+    expect(screen.getAllByText('1:00')).toHaveLength(2);
     expect(screen.getByText('50 lb × 12 in 0:45')).toBeInTheDocument();
     expect(screen.getByText('Skipped')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Log Plank' })).not.toBeChecked();
@@ -195,6 +200,24 @@ describe('TimedReview, on your own', () => {
     expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
     expect(play.clear).toHaveBeenCalled();
     expect(dispatchDurableWrite).not.toHaveBeenCalled();
+    expect(endWorkoutNow).not.toHaveBeenCalled();
+  });
+
+  it('Discard also ends the workout the routine opened, only while nothing is in it', () => {
+    setRun([{ ...person(7), freshWorkout: true }], results);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard this routine' }));
+    openConfirm.mock.calls[0][1]();
+    expect(endWorkoutNow).toHaveBeenCalledWith(7, expect.any(Object), expect.anything());
+
+    vi.mocked(endWorkoutNow).mockClear();
+    mockHasSets = true;
+    try {
+      openConfirm.mock.calls[0][1]();
+      expect(endWorkoutNow).not.toHaveBeenCalled();
+    } finally {
+      mockHasSets = false;
+    }
   });
 });
 

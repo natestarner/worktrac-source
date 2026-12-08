@@ -64,7 +64,9 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
     const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? lastReps?.reps ?? null);
     // A step the person did not do has no time of its own; ticked anyway, a Countdown keeps its set
     // time and anything else its own measure alone.
-    const seconds = did ? result.seconds : null;
+    // An edited time wins (the review's Time field: a Countdown left running past the hold, Nate,
+    // Dec 8); 0:00 on its wheel is null, which falls back to the step's set time below.
+    const seconds = edit.seconds !== undefined ? edit.seconds : did ? result.seconds : null;
     return {
       index,
       stepId: step.stepId ?? null,

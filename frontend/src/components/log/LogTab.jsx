@@ -277,7 +277,16 @@ export default function LogTab() {
     ? personExercises.find((e) => e.id === selectedExerciseId) || catalog.find((e) => e.id === selectedExerciseId) || null
     : null;
   const serverSessionEntries = activeSessionId ? history.find((s) => s.id === activeSessionId)?.entries ?? [] : [];
-  const sessionEntries = useSessionEntries({ personId: activePersonId, serverEntries: serverSessionEntries, exercises: catalog });
+  // The live workout's entries leave out sets still queued from a workout already ended (liveOnly):
+  // offline neither workout has a server id, so the next one counted them -- a routine started again
+  // came up with every step ticked and the last workout's sets in it (Duet run, Dec 8). A past
+  // workout being edited keeps everything, as before.
+  const sessionEntries = useSessionEntries({
+    personId: activePersonId,
+    serverEntries: serverSessionEntries,
+    exercises: catalog,
+    liveOnly: !editingSession,
+  });
 
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged

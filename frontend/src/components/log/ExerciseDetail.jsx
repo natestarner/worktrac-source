@@ -23,7 +23,7 @@ import {
   isUnsyncedWrite,
 } from '../../lib/queryClient';
 import { deleteQueuedSet } from '../../lib/offlineSetEdits';
-import { isSessionEnded } from '../../lib/endedSessions';
+import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
 import { comparableValue, computePrefillDraft, convertWeight, epley } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
@@ -586,7 +586,10 @@ export default function ExerciseDetail({
   })
     // A create deleted mid-save is still pending until it lands and the DELETE_SET queued behind it
     // runs (offlineSetEdits.js's deleteQueuedSet) -- the row is gone as far as the person is concerned.
-    .filter((m) => m.tempId && isUnsyncedWrite(m) && !isDeleteQueuedFor(queryClient, m.tempId));
+    .filter((m) => m.tempId && isUnsyncedWrite(m) && !isDeleteQueuedFor(queryClient, m.tempId))
+    // A set still queued from a workout already ended is that workout's, not this one's: offline,
+    // neither has a server id, so without this the next workout listed it (Duet run, Dec 8).
+    .filter((m) => editingSessionId || !isCreateInEndedWorkout(personId, m.tempId));
 
   // "Saving..." is reserved for a write's very first attempt while it's genuinely in flight.
   // Once it's paused (offline), already failed at least once and is retrying, or sitting in a

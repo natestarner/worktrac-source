@@ -365,11 +365,11 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
     // ── records ──────────────────────────────────────────────────────────────────────────────
 
     @Nested
-    @DisplayName("Records skip a Countdown's time and a weight not recorded")
+    @DisplayName("Records count a Countdown's time and skip a weight not recorded")
     class Records {
 
         @Test
-        @DisplayName("a Countdown hold is never Longest time, but its load is Heaviest load held")
+        @DisplayName("a Countdown hold ranks like any hold: Longest time and Heaviest load held")
         void countdownHold() throws Exception {
             Map<String, Object> chosen = set(plank, 0, 0, now.minusSeconds(120));
             chosen.put("durationSeconds", 40);
@@ -378,10 +378,10 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
             clock.put("durationSeconds", 90);
             clock.put("clockTimed", true);
             JsonNode saved = log(clock);
-            assertThat(saved.get("isPR").asBoolean()).as("a Countdown's time is never a PR").isFalse();
+            assertThat(saved.get("isPR").asBoolean()).as("a Countdown's time is a PR like any hold").isTrue();
 
             JsonNode records = fetch("/api/people/" + personId + "/exercises/" + plank + "/records?zone=UTC");
-            assertThat(records.get("longestHold").get("durationSeconds").asInt()).isEqualTo(40);
+            assertThat(records.get("longestHold").get("durationSeconds").asInt()).isEqualTo(90);
             assertThat(records.get("heaviestLoadHeld").get("durationSeconds").asInt()).isEqualTo(90);
             assertThat(records.get("totalHoldSeconds").asInt()).isEqualTo(130);
         }

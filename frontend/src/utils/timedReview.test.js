@@ -93,6 +93,16 @@ describe('reviewRows', () => {
   });
 });
 
+describe('an edited time', () => {
+  it("wins over the Countdown's, and 0:00 (null) falls back to the step's set time", () => {
+    const run = reviewed({ 0: { 7: did(30, T0, { clockTimed: true }) } });
+    const lowered = reviewRows(editRow(run, 7, 0, { seconds: 22 }), 7, { exerciseOf })[0];
+    expect(rowSet(lowered).durationSeconds).toBe(22);
+    const cleared = reviewRows(editRow(run, 7, 0, { seconds: null }), 7, { exerciseOf })[0];
+    expect(rowSet(cleared).durationSeconds).toBe(30);
+  });
+});
+
 describe('lastSetOn', () => {
   it('reads the newest workout first and skips sets with no weight recorded', () => {
     const history = [
