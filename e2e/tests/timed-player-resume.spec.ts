@@ -43,11 +43,11 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await player.getByRole('button', { name: 'End', exact: true }).click();
   await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
   const reviewed = page.getByRole('region', { name: 'Routine review' });
-  await expect(reviewed.getByText(/^Complete/)).toBeVisible();
+  await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(reviewed.getByText(/^Complete/)).toBeVisible();
+  await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
   // The Run keeps the time it ran; the Plank was never reached.
-  const results = reviewed.locator('.player-over-person li');
-  await expect(results.filter({ hasText: 'Run' }).locator('.player-over-result')).toHaveText(/^0:(0[5-9]|1\d)$/);
-  await expect(results.filter({ hasText: 'Plank' }).locator('.player-over-result')).toHaveText('Skipped');
+  const results = reviewed.locator('.review-row');
+  await expect(results.filter({ hasText: 'Run' }).locator('.review-result')).toHaveText(/^0:(0[5-9]|1\d)$/);
+  await expect(results.filter({ hasText: 'Plank' }).locator('.review-result')).toHaveText('Skipped');
 });

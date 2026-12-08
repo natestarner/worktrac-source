@@ -17,7 +17,8 @@ import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
-import { IconChevronDown, IconChevronLeft, IconChevronRight } from '../shared/icons';
+import ExerciseThumb from '../shared/ExerciseThumb';
+import { IconChevronLeft, IconChevronRight, IconMinimize } from '../shared/icons';
 
 // The review of a timed routine (phase 5): each person's steps, ready to save as sets. The rows and
 // what they save are utils/timedReview.js; this draws them and saves.
@@ -107,15 +108,21 @@ export default function TimedReview() {
 
   function save() {
     let you = null;
+    // Everyone else whose workout this run is part of: the end sheet's "End routine & everyone's
+    // workout" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
+    // a newer one, is left alone -- their review's sets go to History either way.
+    const alsoEnds = [];
     for (const person of run.people) {
       const rows = rowsByPerson[person.personId];
       for (const vars of reviewWrites(run, person.personId, rows)) {
         dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
       }
       const isYou = String(person.personId) === String(activePersonId);
-      if (isYou && runInLiveWorkout(queryClient, person)) {
+      const live = runInLiveWorkout(queryClient, person);
+      if (isYou && live) {
         you = { person, rows };
       } else {
+        if (live) alsoEnds.push(person.personId);
         endRoutineFor(person.personId, person.runKey);
       }
     }
@@ -126,6 +133,7 @@ export default function TimedReview() {
       const { done, total, skipped } = savedSummary(you.rows);
       setEndSheet({
         personId: you.person.personId,
+        alsoEnds,
         ended: false,
         routine: {
           name: run.routineName ?? 'Routine',
@@ -148,6 +156,7 @@ export default function TimedReview() {
         index={index}
         nameOf={nameOf}
         rowsByPerson={rowsByPerson}
+        byId={byId}
         onChange={change}
         onMove={(next) => setEditing(Math.max(0, Math.min(run.people.length - 1, next)))}
         onDone={() => setEditing(null)}
@@ -155,59 +164,78 @@ export default function TimedReview() {
     );
   }
 
+  const doneCount = (rows) => rows.filter((r) => r.saved || r.ticked).length;
+
   return (
-    <section className="player player--over" aria-label="Routine review">
-      <div className="player-top">
-        <IconButton icon={IconChevronDown} label="Minimize player" onClick={goBack} size={22} />
+    <section className="player player--review" aria-label="Routine review">
+      <header className="player-top">
+        <div className="player-top-side" />
         <div className="player-heading">
-          <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <span className="player-step-count">Complete · review and save</span>
+          <span className="player-routine-name">{run.routineName ?? 'Routine'} complete</span>
+          <span className="player-step-count">Review and save</span>
         </div>
+        <div className="player-top-side player-top-side--end">
+          <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />
+        </div>
+      </header>
+
+      <div className="review-body">
+        <p className="review-intro">
+          {alone
+            ? 'Check what you did, then save it to your workout.'
+            : 'Each person\u2019s steps, as they did them. Log everything, or edit someone first.'}
+        </p>
+        {run.people.map((person) => {
+          const rows = rowsByPerson[person.personId];
+          return (
+            <div key={person.personId} className="review-card">
+              <div className="review-card-head">
+                <h2>{alone ? 'Your steps' : nameOf(person.personId)}</h2>
+                <span>
+                  {doneCount(rows)} of {rows.length} done
+                </span>
+              </div>
+              <ReviewList personId={person.personId} rows={rows} editable={alone} onChange={change} byId={byId} />
+            </div>
+          );
+        })}
       </div>
-      {run.people.map((person) => (
-        <div key={person.personId} className="player-over-person">
-          {!alone && <h2>{nameOf(person.personId)}</h2>}
-          <ReviewList
-            personId={person.personId}
-            rows={rowsByPerson[person.personId]}
-            editable={alone}
-            onChange={change}
-          />
-        </div>
-      ))}
-      <div className="player-over-actions">
+
+      <footer className="review-actions">
         {alone ? (
-          <Button variant="primary" onClick={save}>
+          <Button variant="primary" size="lg" onClick={save}>
             Save
           </Button>
         ) : (
-          <>
-            <Button variant="secondary" onClick={() => setEditing(0)}>
+          <div className="review-actions-row">
+            <Button variant="secondary" size="lg" onClick={() => setEditing(0)}>
               Edit by person
             </Button>
-            <Button variant="primary" onClick={save}>
+            <Button variant="primary" size="lg" onClick={save}>
               Log everything
             </Button>
-          </>
+          </div>
         )}
-      </div>
-      <div className="player-over-actions">
-        <Button variant="secondary" onClick={goBack}>
-          Not now
+        <Button variant="ghost" size="sm" onClick={discard} className="review-discard">
+          Discard this routine
         </Button>
-        <Button variant="danger" onClick={discard}>
-          Discard
-        </Button>
-      </div>
+      </footer>
     </section>
   );
 }
 
-function ReviewList({ personId, rows, editable, onChange }) {
+function ReviewList({ personId, rows, editable, onChange, byId }) {
   return (
     <ul className="review-list">
       {rows.map((row) => (
-        <ReviewRow key={row.index} personId={personId} row={row} editable={editable} onChange={onChange} />
+        <ReviewRow
+          key={row.index}
+          personId={personId}
+          row={row}
+          exercise={byId.get(String(row.exerciseId)) ?? { id: row.exerciseId }}
+          editable={editable}
+          onChange={onChange}
+        />
       ))}
     </ul>
   );
@@ -219,7 +247,7 @@ function numberOrNull(value) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-function ReviewRow({ personId, row, editable, onChange }) {
+function ReviewRow({ personId, row, exercise, editable, onChange }) {
   const id = `review-${personId}-${row.index}`;
   const counted = row.saved || row.ticked;
   return (
@@ -237,8 +265,9 @@ function ReviewRow({ personId, row, editable, onChange }) {
             onChange={(e) => onChange(personId, row.index, { ticked: e.target.checked })}
           />
         ) : null}
+        <ExerciseThumb exercise={exercise} />
         <span className="review-name">{row.exerciseName}</span>
-        <span className="player-over-result">{rowText(row)}</span>
+        <span className="review-result">{rowText(row)}</span>
       </div>
       {editable && !row.saved && row.ticked && (
         <div className="review-fields">
@@ -273,7 +302,7 @@ function ReviewRow({ personId, row, editable, onChange }) {
   );
 }
 
-function PersonPager({ run, index, nameOf, rowsByPerson, onChange, onMove, onDone }) {
+function PersonPager({ run, index, nameOf, rowsByPerson, byId, onChange, onMove, onDone }) {
   const person = run.people[index];
   const touchX = useRef(null);
   const total = run.people.length;
@@ -292,34 +321,46 @@ function PersonPager({ run, index, nameOf, rowsByPerson, onChange, onMove, onDon
 
   return (
     <section
-      className="player player--over"
+      className="player player--review"
       aria-label="Edit by person"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      <div className="player-top review-pager-top">
-        <IconButton icon={IconChevronLeft} label="Previous person" onClick={() => onMove(index - 1)} disabled={index === 0} />
+      <div className="player-top">
+        <div className="player-top-side">
+          <IconButton icon={IconChevronLeft} label="Previous person" onClick={() => onMove(index - 1)} disabled={index === 0} />
+        </div>
         <div className="player-heading">
           <span className="player-routine-name">{nameOf(person.personId)}</span>
           <span className="player-step-count">
             {index + 1} of {total}
           </span>
         </div>
-        <IconButton
-          icon={IconChevronRight}
-          label="Next person"
-          onClick={() => onMove(index + 1)}
-          disabled={index === total - 1}
-        />
+        <div className="player-top-side player-top-side--end">
+          <IconButton
+            icon={IconChevronRight}
+            label="Next person"
+            onClick={() => onMove(index + 1)}
+            disabled={index === total - 1}
+          />
+        </div>
       </div>
-      <div className="player-over-person">
-        <ReviewList personId={person.personId} rows={rowsByPerson[person.personId]} editable onChange={onChange} />
+      <div className="review-body">
+        <div className="review-card">
+          <ReviewList
+            personId={person.personId}
+            rows={rowsByPerson[person.personId]}
+            editable
+            onChange={onChange}
+            byId={byId}
+          />
+        </div>
       </div>
-      <div className="player-over-actions">
-        <Button variant="primary" onClick={onDone}>
-          Done
+      <footer className="review-actions">
+        <Button variant="primary" size="lg" onClick={onDone}>
+          Done editing
         </Button>
-      </div>
+      </footer>
     </section>
   );
 }

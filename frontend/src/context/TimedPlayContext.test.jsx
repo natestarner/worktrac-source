@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TimedPlayProvider, useTimedPlay } from './TimedPlayContext';
@@ -46,10 +46,12 @@ const STEPS = [
 let appState;
 let play;
 let client;
+let nav;
 const where = { pathname: null };
 
 function Probe() {
   play = useTimedPlay();
+  nav = useNavigate();
   where.pathname = useLocation().pathname;
   return null;
 }
@@ -249,6 +251,25 @@ describe('TimedPlayProvider', () => {
     mount();
     startOne();
     expect(loadTimedRun(42, 4)).toBeNull();
+  });
+
+  // Nate, Dec 7: minimized is the device's. Leaving the player minimizes it for everyone in the run
+  // (AppShell's person switch reads it), opening it un-minimizes it, and it survives a reload.
+  it('minimizes the player for the whole device when it is left, and keeps that through a reload', () => {
+    const { unmount } = mount();
+    startOne();
+    expect(play.minimized).toBe(false);
+
+    act(() => nav('/app/log'));
+    expect(play.minimized).toBe(true);
+    expect(loadTimedRun(42, 3).minimized).toBe(true);
+
+    unmount();
+    mount();
+    expect(play.minimized).toBe(true);
+    act(() => nav('/app/play'));
+    expect(play.minimized).toBe(false);
+    expect(loadTimedRun(42, 3).minimized).toBe(false);
   });
 
   it('forgets the run on clear', () => {

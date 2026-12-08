@@ -921,6 +921,16 @@ request that fails after that has nothing left to retry from. Asking the display
 last write of a drain unguarded while `AuthContext`'s own comment claimed the warning made the
 discard "a confirmed choice, not silent data loss".
 
+**The display predicate also ignores a write that is only waiting its turn** (#688,
+`queuedForDisplay`, shared by `useOutboxCount` and `useOutboxItems`). TanStack marks a write queued
+behind another in the one serial scope `isPaused`, the same flag as a write paused by no network, so
+any two durable writes sent together online (ending a routine and its workout; starting a timed
+routine, which starts each person's workout) flashed "1 change waiting to sync" and then "All caught
+up." While a healthy first attempt is in flight, the paused writes behind it count 0; with nothing in
+flight (offline, pinned) or anything struggling (an error, a failed attempt), they count as before.
+Mutation state only, never `useOnlineStatus`. The cost: under lie-fi the followers show up to the 15s
+abort later.
+
 **Any new destructive or irreversible action gates on the safety predicate, never the display
 one.** The two are pinned side by side in `useOutboxCount.test.jsx` precisely so the divergence
 reads as deliberate rather than as an inconsistency to unify.

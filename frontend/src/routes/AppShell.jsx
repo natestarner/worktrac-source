@@ -20,7 +20,8 @@ import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/l
 // Screens a person switch keeps you on rather than taking you to the new person's last tab.
 const STAY_ON_PERSON_SWITCH = ['/app/check-ins'];
 import { builderRouteFromPath } from '../components/routines/routineRoutes';
-import { isPlayPath } from '../components/timed/playRoutes';
+import { isPlayPath, pathOnSwitch } from '../components/timed/playRoutes';
+import { useTimedPlay } from '../context/TimedPlayContext';
 import Toast from '../components/shared/Toast';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import PRCelebration from '../components/shared/PRCelebration';
@@ -45,6 +46,7 @@ export default function AppShell() {
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
   const { selfPersonId, isPaused } = useAccountAccess();
+  const play = useTimedPlay();
   // "Rest's up" while the app is in the background -- the App Store app only; a no-op on the web.
   useRestNotifications();
   // App Store purchases, renewals and Ask to Buy approvals that arrive with no purchase screen open,
@@ -222,7 +224,7 @@ export default function AppShell() {
       if (STAY_ON_PERSON_SWITCH.includes(location.pathname)) {
         setLastTab(location.pathname);
       } else {
-        navigate(lastTab);
+        navigate(pathOnSwitch(play, activePersonId, lastTab, lastLogPath));
       }
     }
     prevPersonIdRef.current = activePersonId;

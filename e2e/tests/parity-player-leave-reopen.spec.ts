@@ -80,12 +80,12 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
     const reviewed = page.getByRole('region', { name: 'Routine review' });
-    await expect(reviewed.getByText(/^Complete/)).toBeVisible();
-    await reviewed.getByRole('button', { name: 'Not now' }).click();
+    await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
+    await reviewed.getByRole('button', { name: 'Minimize player' }).click();
     await expect(playingBar(page).getByText(`${NAME} complete`, { exact: true })).toBeVisible();
     // Discarded, nothing is left of it.
     await playingBar(page).getByRole('button', { name: 'Review' }).click();
-    await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: 'Discard' }).click();
+    await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: 'Discard this routine' }).click();
     await page.getByRole('dialog', { name: 'Discard this routine?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(page).toHaveURL(/\/app\/log$/);
     await expect(playingBar(page)).toHaveCount(0);

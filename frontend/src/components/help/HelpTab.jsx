@@ -579,18 +579,21 @@ export default function HelpTab() {
             <p>
               <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
               each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
-              seconds and a cue at halfway; an Until done step shows your target, counts up and waits for{' '}
-              <T>Done</T>. Rest counts down between steps, and the next step (with its picture and how-to video)
-              shows underneath. <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>+30s</T> are at the bottom; the lock
-              at the top stops a pocket from tapping them (hold to unlock). A phone call pauses it. If a Countdown
-              has no time, starting asks once first and runs that step as Until done.
+              seconds and a cue at halfway; an Until done step counts up until you tap{' '}
+              <T>Done, continue to</T> (the next step, by name). Each step shows its picture, its how-to video and
+              your target. Rest counts down between steps, and the bar under the clock names what&rsquo;s next:
+              tap it to go there now. <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the
+              bottom; <T>Lock</T> stops a pocket from tapping anything while the timer keeps going (hold to
+              unlock). A phone call pauses it. If a Countdown has no time, starting asks once first and runs that
+              step as Until done.
             </p>
             <p>
               On a family routine one clock runs for everyone, with each person&rsquo;s own target under their name,
-              and <T>Who&rsquo;s in it</T> lets someone drop out or join partway.
+              and <T>Who&rsquo;s working out</T> lets someone drop out or join partway. Minimizing the player
+              minimizes it for everyone doing the routine on this phone or iPad.
             </p>
             <p>
-              Minimize the player and the routine keeps going in the bar at the bottom of every page: tap it to
+              Minimize the player (top right) and the routine keeps going in the bar at the bottom of every page: tap it to
               open the player again, swipe it up (or tap the arrow) to see what&rsquo;s next, or pause from it. The
               rest timer stays out of the way while a routine plays. If Huddle is closed or your phone locks, the
               routine keeps time and opens where the clock says it is now; in the App Store app the phone also
@@ -609,8 +612,8 @@ export default function HelpTab() {
             <p>
               Every step saves its time. A step with no weight recorded still counts as a set and a workout, but
               not toward records or volume, and a Countdown&rsquo;s time never counts toward your longest time.
-              Saving then asks how to end the routine, like any other. <T>Not now</T> keeps the review on this
-              device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
+              Saving then asks how to end the routine, like any other; on a family routine, ending the workout
+              ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
               it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
               goes into the workout it was done in, never today&rsquo;s. Starting, playing and saving a routine
               all work offline; making or changing one needs a connection. <ChipGo />

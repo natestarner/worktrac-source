@@ -48,9 +48,9 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
 
-    // Ended before the step began: it waits, unticked. "Not now" leaves it on the device.
+    // Ended before the step began: it waits, unticked. Minimizing leaves it on the device.
     await expect(review(page).getByRole('checkbox', { name: 'Log Plank' })).not.toBeChecked();
-    await review(page).getByRole('button', { name: 'Not now' }).click();
+    await review(page).getByRole('button', { name: 'Minimize player' }).click();
     await openTab(page, 'Log', /\/app\/log$/);
     const banner = page.getByRole('region', { name: 'Routine to review' });
     await expect(banner.getByText(/^Unsaved routine from /)).toBeVisible();
@@ -58,7 +58,7 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
 
     await review(page).getByRole('checkbox', { name: 'Log Plank' }).check();
     // Never reached, so ticked by hand it takes its step's time.
-    await expect(review(page).locator('.player-over-result')).toHaveText(/^\d+:\d\d$/);
+    await expect(review(page).locator('.review-result')).toHaveText(/^\d+:\d\d$/);
     await review(page).getByRole('button', { name: 'Save', exact: true }).click();
   },
 

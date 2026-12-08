@@ -156,6 +156,7 @@ export default function SessionBar() {
       personId={endSheet.personId}
       sessionId={session?.id ?? null}
       routine={endSheet.routine}
+      alsoEnds={endSheet.alsoEnds}
       canEndWorkout={visible || !!endSheet.ended}
       onCancel={() => setEndSheet(null)}
       onEndRoutineOnly={handleEndRoutineOnly}

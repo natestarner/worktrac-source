@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
 import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
@@ -30,7 +30,7 @@ import {
   stepAlertsFrom,
   viewOf,
 } from '../utils/timedPlay';
-import { PLAY_PATH } from '../components/timed/playRoutes';
+import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 
 // The timed routine player's ONE run on this device (phase 4): what is playing, kept through a
 // reload, an app iOS killed, and a phone locked for the whole routine. utils/timedPlay.js is its
@@ -157,6 +157,21 @@ export function TimedPlayProvider({ children }) {
     [update],
   );
 
+  // Minimized is the DEVICE's, not a person's (Nate, Dec 7): one run, one screen, so leaving the
+  // player minimizes it for everyone on this device doing the routine, and opening it opens it for
+  // them all. AppShell's person switch reads it, so switching to someone else in the run keeps the
+  // player as it was rather than reopening it from that person's last tab. Kept on the run (and so
+  // persisted with it): a reload while minimized stays minimized. Set on a CHANGE of screen only, so a
+  // reload or the run's first load never decides it.
+  const location = useLocation();
+  const onPlayer = isPlayPath(location.pathname);
+  const wasOnPlayerRef = useRef(onPlayer);
+  useEffect(() => {
+    if (wasOnPlayerRef.current === onPlayer) return;
+    wasOnPlayerRef.current = onPlayer;
+    update((current) => (current && !!current.minimized === onPlayer ? { ...current, minimized: !onPlayer } : current));
+  }, [onPlayer, update]);
+
   // A run that is over has nothing to say in the background.
   useEffect(() => {
     if (run?.status !== PLAYING) cancelStepAlerts();
@@ -264,6 +279,8 @@ export function TimedPlayProvider({ children }) {
       ready: scopeKey != null && state.scopeKey === scopeKey,
       isPlaying: run?.status === PLAYING,
       inReview: run?.status === REVIEW,
+      // The player is minimized on this device (above).
+      minimized: !!run?.minimized,
       // Whether a person is in this device's run (playing or waiting for review).
       includes: (personId) => personId != null && ids.has(String(personId)),
       start,
@@ -282,6 +299,7 @@ const NOTHING = {
   ready: true,
   isPlaying: false,
   inReview: false,
+  minimized: false,
   includes: () => false,
   start: () => {},
   openPlayer: () => {},

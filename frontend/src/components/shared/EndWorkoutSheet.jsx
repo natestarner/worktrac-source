@@ -174,13 +174,13 @@ function RoutineRecords({ records }) {
   );
 }
 
-function RoutineActions({ personId, canEndWorkout, onEndBoth, onEndRoutineOnly, onBack }) {
+function RoutineActions({ personId, canEndWorkout, everyone, onEndBoth, onEndRoutineOnly, onBack }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
       {canEndWorkout && (
         <ReadOnlyWrap personId={personId}>
           <Button variant="primary" size="lg" onClick={onEndBoth}>
-            End routine &amp; workout
+            {everyone ? 'End routine & everyone’s workout' : 'End routine & workout'}
           </Button>
         </ReadOnlyWrap>
       )}
@@ -194,10 +194,19 @@ function RoutineActions({ personId, canEndWorkout, onEndBoth, onEndRoutineOnly, 
   );
 }
 
+// "Nate, Jess and Sam".
+function listNames(ids, people) {
+  const names = ids.map((id) => people?.find((p) => String(p.id) === String(id))?.name ?? 'Someone');
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 export default function EndWorkoutSheet({
   personId,
   sessionId,
   routine = null,
+  // Everyone else whose workout ends with this one: a family timed routine's review (Nate, Dec 7:
+  // one device, one family, one End). Each gets exactly the End below; only `personId`'s card shows.
+  alsoEnds = [],
   canEndWorkout = true,
   onCancel,
   onEndRoutineOnly,
@@ -297,6 +306,26 @@ export default function EndWorkoutSheet({
   function handleEnd() {
     // Captured first, while the workout is still live in every cache it is read from.
     const captured = { tiles, headline };
+    for (const id of [personId, ...alsoEnds]) endWorkoutOf(id);
+    // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
+    tryHaptic('complete');
+    // Counted here, at the tap, so a reload with the sheet open cannot lose it; the App Store
+    // rating ask itself waits until the sheet closes (SessionBar). On the schedule in
+    // lib/reviewPrompt.js (3rd workout, then every 5th); a no-op on the web.
+    const reviewDue = noteWorkoutEnded({ setCount });
+    const hadSets = !!captured.tiles;
+    // "Workout done" follows (the table at the top) when the workout's card has not been on screen,
+    // or when the household question is due, which is asked there.
+    const shownWorkout = routine ? routineShowedWorkout : true;
+    const staysOpen = hadSets && (!shownWorkout || askForPerson);
+    // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
+    onEnded({ hadSets, staysOpen });
+    if (staysOpen) setDone({ ...captured, reviewDue });
+    else onClose({ reviewDue });
+  }
+
+  // One person's End, the same for the person on screen and anyone ending with them.
+  function endWorkoutOf(personId) {
     // Record the ended id SYNCHRONOUSLY before touching the query cache. The cache clear below only
     // reaches disk on the persister's next throttled tick, so a silent service-worker reload can
     // restore this finished session and -- because it carries a real id -- have it treated as live.
@@ -320,21 +349,6 @@ export default function EndWorkoutSheet({
     // The tap's time travels with the write, so the workout ends when it was ended, not when the
     // queued end reaches the server.
     enqueueOutboxWrite(END_WORKOUT_MUTATION_KEY, { personId, endedAt: new Date().toISOString() });
-    // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
-    tryHaptic('complete');
-    // Counted here, at the tap, so a reload with the sheet open cannot lose it; the App Store
-    // rating ask itself waits until the sheet closes (SessionBar). On the schedule in
-    // lib/reviewPrompt.js (3rd workout, then every 5th); a no-op on the web.
-    const reviewDue = noteWorkoutEnded({ setCount });
-    const hadSets = !!captured.tiles;
-    // "Workout done" follows (the table at the top) when the workout's card has not been on screen,
-    // or when the household question is due, which is asked there.
-    const shownWorkout = routine ? routineShowedWorkout : true;
-    const staysOpen = hadSets && (!shownWorkout || askForPerson);
-    // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
-    onEnded({ hadSets, staysOpen });
-    if (staysOpen) setDone({ ...captured, reviewDue });
-    else onClose({ reviewDue });
   }
 
   // Every way out after the End.
@@ -397,12 +411,15 @@ export default function EndWorkoutSheet({
         <>
           {canEndWorkout && (
             <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
-              Your workout keeps going until you end it.
+              {alsoEnds.length > 0
+                ? `The workouts for ${listNames([personId, ...alsoEnds], people)} keep going until you end them.`
+                : 'Your workout keeps going until you end it.'}
             </p>
           )}
           <RoutineActions
             personId={personId}
             canEndWorkout={canEndWorkout}
+            everyone={alsoEnds.length > 0}
             onEndBoth={handleEnd}
             onEndRoutineOnly={onEndRoutineOnly}
             onBack={onCancel}

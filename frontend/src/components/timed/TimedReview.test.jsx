@@ -168,7 +168,7 @@ describe('TimedReview, on your own', () => {
   it('Discard ends the routine and saves nothing', () => {
     setRun([person(7)], results);
     mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard this routine' }));
     openConfirm.mock.calls[0][1]();
     expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
     expect(play.clear).toHaveBeenCalled();
@@ -199,7 +199,19 @@ describe('TimedReview, together', () => {
     // Max's routine ends now; Nate (on this device) gets Routine complete.
     expect(endRoutineFor).toHaveBeenCalledWith(8, 'k8');
     expect(endRoutineFor).not.toHaveBeenCalledWith(7, 'k7');
-    expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7 }));
+    // Nate, Dec 7: the routine's End ends everyone's workout on this device, Max's with Nate's.
+    // Max has no live workout cached here, so there is nothing of his to end.
+    expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [] }));
+  });
+
+  it("offers to end everyone's workout whose workout this run is part of", () => {
+    client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+    client.setQueryData(queryKeys.liveSession(8), { id: 41, startedAt: STARTED, endedAt: null });
+    setRun([person(7), person(8)], results);
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log everything' }));
+    expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [8] }));
   });
 
   it('Edit by person pages through people, by arrow and by swipe', () => {
@@ -221,7 +233,7 @@ describe('TimedReview, together', () => {
     fireEvent.change(screen.getByLabelText('Reps'), { target: { value: '8' } });
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { reps: 8 } } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done editing' }));
     expect(screen.getByRole('button', { name: 'Log everything' })).toBeInTheDocument();
   });
 });

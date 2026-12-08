@@ -454,3 +454,14 @@ export const IconUsers = (props) => (
     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
   </Icon>
 );
+
+// The timed player's minimize (Lucide "minimize-2"): arrows drawing in, the usual "make this smaller,
+// it keeps going" glyph, top right where a full-screen player's close sits.
+export const IconMinimize = (props) => (
+  <Icon {...props}>
+    <polyline points="4 14 10 14 10 20" />
+    <polyline points="20 10 14 10 14 4" />
+    <line x1="14" x2="21" y1="10" y2="3" />
+    <line x1="3" x2="10" y1="21" y2="14" />
+  </Icon>
+);
