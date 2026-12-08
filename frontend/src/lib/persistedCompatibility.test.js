@@ -4,6 +4,9 @@ import { loadAppState } from './appStatePersistence';
 import { readPendingCheckout } from './pendingCheckout';
 import { isSessionEnded } from './endedSessions';
 import { flattenHistory } from './historySync';
+import { loadTimedRun } from './timedPlayPersistence';
+import { viewOf } from '../utils/timedPlay';
+import { reviewRows, reviewWrites } from '../utils/timedReview';
 import { PERSON_DEFAULTS, reducer, initialState } from '../context/AppStateContext';
 
 // What builds that are ALREADY on people's phones left on the device, frozen as literal strings.
@@ -62,6 +65,31 @@ const SHIPPED = {
   }),
   pendingCheckout: JSON.stringify({ sessionId: 'cs_shipped', at: Date.parse('2026-10-21T12:00:00Z') }),
   endedSessions: JSON.stringify(['901', '902']),
+  // The timed routine player's run (phase 4, version 1), a family run part-way through: Nate and Max,
+  // the first step done, resting. Frozen as the first build to write it does.
+  timedRunV1: JSON.stringify({
+    v: 1,
+    key: 'group-1',
+    routineId: 4,
+    routineName: 'Intervals',
+    startedAt: 1765130400000,
+    steps: [
+      { stepId: 41, exerciseId: 21, exerciseName: 'Row', stepMode: 'countdown', durationSeconds: 60, restAfterSeconds: 30, note: null, targets: { 11: { weight: 50, unit: 'lb', reps: 10, own: true } } },
+      { stepId: 42, exerciseId: 22, exerciseName: 'Plank', stepMode: 'until_done', durationSeconds: null, restAfterSeconds: null, note: 'Hold', targets: {} },
+    ],
+    people: [
+      { personId: 11, runKey: 'run-11', groupKey: 'group-1', startedAt: '2026-12-07T18:00:00.000Z', freshWorkout: true, from: 0, to: null },
+      { personId: 12, runKey: 'run-12', groupKey: 'group-1', startedAt: '2026-12-07T18:00:00.000Z', freshWorkout: false, from: 0, to: null },
+    ],
+    seg: 2,
+    segStartedAt: 1765130470000,
+    pausedAt: 1765130475000,
+    extra: 0,
+    results: { 0: { 11: { seconds: 60, skipped: false, endedAt: 1765130470000, clockTimed: true, set: null }, 12: { seconds: 60, skipped: false, endedAt: 1765130470000, clockTimed: true, set: null } } },
+    status: 'playing',
+    endedAt: null,
+    lastActionAt: 1765130475000,
+  }),
 };
 
 beforeEach(() => localStorage.clear());
@@ -136,5 +164,25 @@ describe('state persisted by shipped builds still reads', () => {
         fullSyncedAt: 0,
       }).map((s) => s.id),
     ).toEqual([2, 1]);
+  });
+
+  it("the timed routine player's run", () => {
+    localStorage.setItem('worktrac-timedplay-3:7', SHIPPED.timedRunV1);
+    const run = loadTimedRun(3, 7);
+    expect(run).not.toBeNull();
+    const view = viewOf(run, 1765130475000 + 60_000);
+    expect(view).toMatchObject({ kind: 'rest', paused: true, remainingMs: 25_000, nextStepIndex: 1 });
+    expect(run.results[0][12].seconds).toBe(60);
+  });
+
+  it('a timed run from before the review (no `review` edits) opens in the review as it was', () => {
+    // Phase 5 adds run.review (the person's edits) and run.results[..][..].set; a run a phase-4 build
+    // wrote has neither, and its review must still list every step with the defaults.
+    const ended = { ...JSON.parse(SHIPPED.timedRunV1), status: 'review', endedAt: 1765130480000 };
+    localStorage.setItem('worktrac-timedplay-3:7', JSON.stringify(ended));
+    const run = loadTimedRun(3, 7);
+    const rows = reviewRows(run, 11, { exerciseOf: () => ({ trackingType: 'duration' }) });
+    expect(rows.map((r) => [r.index, r.ticked, r.saved])).toEqual([[0, true, false], [1, false, false]]);
+    expect(reviewWrites(run, 11, rows)).toHaveLength(1);
   });
 });

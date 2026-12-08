@@ -1,13 +1,13 @@
 import { useRef, useSyncExternalStore } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
-import { OUTBOX_SCOPE_ID } from '../lib/outboxPersistence';
+import { queuedForDisplay } from './useOutboxCount';
 import { byEnqueueOrder } from '../lib/outboxSequence';
 import { describeOutboxMutation } from '../lib/outboxDescribe';
 import { isDeadWrite } from '../lib/queryClient';
 import { useAuth } from '../context/AuthContext';
 import { useExercises } from './useExercises';
 
-// Same predicate as useOutboxCount's countQueuedWrites -- every currently queued/struggling
+// Same predicate as useOutboxCount's countQueuedWrites (queuedForDisplay, shared) -- every currently queued/struggling
 // (paused, errored, or already-retried) outbox-scoped write, but here mapped into human-readable
 // detail for OutboxModal rather than just counted. Sorted by `byEnqueueOrder` (the same immutable,
 // app-assigned key restoreOutbox/flushOutbox reconstruct replay order with -- see
@@ -16,15 +16,7 @@ import { useExercises } from './useExercises';
 // make the list visibly reorder (e.g. a dependency sinking below the writes that depend on it)
 // even though the underlying replay order was still correct.
 function readQueuedMutations(queryClient) {
-  return queryClient
-    .getMutationCache()
-    .getAll()
-    .filter((m) => {
-      if (m.options.scope?.id !== OUTBOX_SCOPE_ID) return false;
-      const { isPaused, status, failureCount } = m.state;
-      return isPaused || status === 'error' || failureCount > 0;
-    })
-    .sort(byEnqueueOrder);
+  return queuedForDisplay(queryClient.getMutationCache().getAll()).sort(byEnqueueOrder);
 }
 
 export function useOutboxItems() {

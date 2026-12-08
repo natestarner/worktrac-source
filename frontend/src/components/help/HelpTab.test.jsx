@@ -230,13 +230,26 @@ describe('HelpTab timed routines', () => {
     authState.value = { client: null };
   });
 
-  it("explains the step settings, everyone's own targets and the Target line to a household with early access", () => {
+  it("explains the step settings, everyone's own targets and the player to a household with early access", () => {
     authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
     renderHelp();
     expect(screen.getByRole('heading', { name: 'Timed routines (early access)' })).toBeInTheDocument();
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
     expect(screen.getByText(/never\s+anyone else.s weight/)).toBeInTheDocument();
-    expect(screen.getByText(/Nothing is filled in for\s+you/)).toBeInTheDocument();
+    expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps going in the bar at the bottom of every page/)).toBeInTheDocument();
+    expect(screen.getByText(/in its first 5 seconds counts as skipped/)).toBeInTheDocument();
+    authState.value = { client: null };
+  });
+
+  // Phase 5: the review.
+  it('explains the review, what a saved routine counts for, and that it never lands in today', () => {
+    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
+    renderHelp();
+    expect(screen.getByText(/also starts your workout/)).toBeInTheDocument();
+    expect(screen.getByText(/and is never logged\s+twice/)).toBeInTheDocument();
+    expect(screen.getByText(/never counts toward your longest time/)).toBeInTheDocument();
+    expect(screen.getByText(/never today.s/)).toBeInTheDocument();
     authState.value = { client: null };
   });
 });

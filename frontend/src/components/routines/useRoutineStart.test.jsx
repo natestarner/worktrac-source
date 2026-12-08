@@ -16,7 +16,11 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 const openConfirm = vi.fn();
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ openConfirm }) }));
+const clearRestTimer = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ openConfirm, clearRestTimer }) }));
+// The timed routine player (phase 4). Nothing playing unless a test says so.
+let timedPlay;
+vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: () => timedPlay }));
 
 const FAMILY = { id: 4, name: 'Family Night', family: true, lastTogether: [], exercises: [{ exerciseId: 11 }] };
 const PLAIN = { id: 5, name: 'Push Day', family: false, lastTogether: [], exercises: [{ exerciseId: 12 }] };
@@ -60,7 +64,9 @@ beforeEach(() => {
     startRoutineTogether: vi.fn(),
     activeRoutinesByPerson: {},
     setLastLogPath: vi.fn(),
+    setRestTimer: vi.fn(),
   };
+  timedPlay = { run: null, isPlaying: false, inReview: false, start: vi.fn(), openPlayer: vi.fn() };
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue(OWNER);
   useLiveSession.mockReturnValue({ session: null });
@@ -223,6 +229,94 @@ describe('useRoutineStart', () => {
       act(() => openConfirm.mock.calls[0][1]());
       expect(screen.getByRole('dialog', { name: "Who's doing this?" })).toBeInTheDocument();
       expect(appState.startRoutine).not.toHaveBeenCalled();
+    });
+  });
+
+  // Phase 4: a timed routine opens the player, for the household with early access to it; and while a
+  // timed routine plays (or waits for its review) on this device, the start offers the player.
+  describe('the timed routine player', () => {
+    const TIMED = {
+      id: 6,
+      name: 'Intervals',
+      family: false,
+      routineType: 'timed',
+      lastTogether: [],
+      exercises: [
+        { id: 61, exerciseId: 21, exerciseName: 'Row', stepMode: 'countdown', durationSeconds: 60, targetWeight: 50, targetReps: 10, targetUnit: 'lb' },
+        { id: 62, exerciseId: 22, exerciseName: 'Plank', stepMode: 'until_done', durationSeconds: null },
+      ],
+    };
+    const WITH_TIMED = { ...OWNER, account: { ...OWNER.account, earlyAccess: ['family_routines', 'timed_routines'] } };
+
+    it('opens the player instead of the first step, with each step as it is now and the rest timer stopped', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      queryClient.setQueryData(queryKeys.routines(7), [TIMED]);
+      mount();
+
+      act(() => start(TIMED));
+
+      expect(appState.startRoutine).not.toHaveBeenCalled();
+      expect(where.pathname).toBe('/app/routines');
+      expect(timedPlay.start).toHaveBeenCalledTimes(1);
+      const [{ routine, steps, people, activePersonId }] = timedPlay.start.mock.calls[0];
+      expect(routine).toBe(TIMED);
+      expect(people).toEqual([{ personId: 7, freshWorkout: true }]);
+      expect(activePersonId).toBe(7);
+      expect(steps.map((s) => [s.stepId, s.durationSeconds])).toEqual([
+        [61, 60],
+        [62, null],
+      ]);
+      expect(steps[0].targets[7]).toEqual({ weight: 50, unit: 'lb', reps: 10, own: true });
+      expect(clearRestTimer).toHaveBeenCalledWith(7);
+      expect(appState.setRestTimer).toHaveBeenCalledWith({ personId: 7 });
+    });
+
+    it('starts a timed routine as before for a household without the early access', () => {
+      mount();
+      act(() => start(TIMED));
+      expect(timedPlay.start).not.toHaveBeenCalled();
+      expect(appState.startRoutine).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays a family timed routine for everyone ticked', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      mount();
+
+      act(() => start({ ...TIMED, family: true }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Max' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Start for 2' }));
+
+      expect(appState.startRoutineTogether).not.toHaveBeenCalled();
+      const [{ people }] = timedPlay.start.mock.calls[0];
+      expect(people.map((p) => p.personId)).toEqual([7, 8]);
+      expect(screen.queryByRole('dialog', { name: "Who's doing this?" })).toBeNull();
+    });
+
+    it('offers the player instead of starting anything while one plays', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      timedPlay = { ...timedPlay, run: { routineName: 'Legs' }, isPlaying: true };
+      mount();
+
+      act(() => start(PLAIN));
+
+      expect(appState.startRoutine).not.toHaveBeenCalled();
+      const [, onConfirm, options] = openConfirm.mock.calls[0];
+      expect(options).toMatchObject({ title: 'Legs is still playing', confirmLabel: 'Open player' });
+      onConfirm();
+      expect(timedPlay.openPlayer).toHaveBeenCalled();
+    });
+
+    it('holds another timed routine while a review waits, but not a routine that is not timed', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      timedPlay = { ...timedPlay, run: { routineName: 'Legs' }, inReview: true };
+      mount();
+
+      act(() => start(TIMED));
+      expect(openConfirm.mock.calls[0][2]).toMatchObject({ title: "Legs isn't saved yet", confirmLabel: 'Review it' });
+      expect(timedPlay.start).not.toHaveBeenCalled();
+
+      act(() => start(PLAIN));
+      expect(appState.startRoutine).toHaveBeenCalledWith(5, { routineName: 'Push Day', freshWorkout: true });
     });
   });
 });

@@ -600,13 +600,11 @@ muscles for search and the drawing). A Countdown whose time is cleared is the bu
 time"; starting the routine warns once ("1 step has no time set", Start anyway) and runs it as
 Until done.
 
-**The stepping stone.** Until the player, a timed routine opens in today's routine flow. The Log
-screen's Target line shows the step's time, its rest after and its step note beside the person's
-own targets ("Target 5:00 · rest 0:30 · Easy pace"). Shown, never prefilled
-(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`). A family timed routine still
-starts through "Who's doing this?". Starting writes nothing, so the warning and the start are the
-same in every connectivity mode (`parity-timed-start.spec.ts`); saving stays online-only with the
-draft kept, like every routine write.
+**The stepping stone (phase 3).** Before the player, a timed routine opened in today's routine
+flow, and the Log screen's Target line showed the step's time, its rest after and its step note
+beside the person's own targets ("Target 5:00 · rest 0:30 · Easy pace"). Shown, never prefilled
+(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`). That line stays for a timed routine
+the player is not running.
 
 **Early access.** `EarlyAccessFeature.TIMED_ROUTINES`, switched on per household like Family. The
 server refuses turning Timed on without it (409, with a sentence for people); turning it off never
@@ -614,3 +612,93 @@ needs it, and a timed routine stays timed and editable if the household loses it
 
 **What Phase 3 does not do.** The player (phase 4), its review and save (phase 5), any AI connector
 change, and builder polish beyond the plan.
+
+## The player (phase 4)
+
+`Start routine` on a timed routine (with early access) opens a full-screen player at `/app/play`
+instead of the routine flow: a 10-second get-ready, then each step and its rest, one segment after
+another. A Countdown counts down and moves on; an Until done step shows the target, counts up and
+waits for Done. Cues: beeps on the last three seconds (with a haptic), a halfway cue, and a get-ready
+cue ten seconds before work, mixed over music. Controls: Back, Pause, Skip, +30s, End (asks once) and
+a lock that has to be held to undo. A family run is ONE clock for everyone, each person's own target
+under their name; Who's in it lets someone drop out or join (a joiner has no targets in the step
+snapshot, so phase 5 falls back to their own last weight).
+
+**Why a wall clock and a device run, not a server one.** The run is a few timestamps
+(`utils/timedPlay.js`: the segment, when it started, when it paused, time added) written to
+localStorage synchronously on every change (`lib/timedPlayPersistence.js`, per account and login).
+Where it is "now" is always worked out from the clock (`catchUp`), so a reload, a kill, a locked phone
+or a JS engine frozen in the background all come back to the right step with the right time left;
+nothing counts ticks. In the App Store app each step change is also a scheduled local notification
+while Huddle is in the background (up to 48), cancelled on return. The player touches no network,
+so it runs the same with no signal (`parity-timed-start.spec.ts`,
+`parity-player-leave-reopen.spec.ts`).
+
+**Each person still has their own routine run.** Starting goes through `startRoutine` /
+`startRoutineTogether` like any routine, so the routine's end, History's routine name, "times done"
+and the report work unchanged. The device run only adds the timing.
+
+**No logging in the player (Nate, Dec 4).** It keeps a result per step and person: the seconds it
+ran, whether it was skipped (left within 5 seconds), and whether the clock timed it. Phase 5's review
+turns those into sets through the ordinary durable log path, so logging inside the player can be
+added later through the same save.
+
+**Leaving it.** Minimize returns where the player was opened from, and the session bar becomes the
+playing bar (step, time left, pause, a tray with what's next) on every page until the run is
+reviewed. The rest timer does not start for anyone in the run, and the Log page shows no routine
+card or Target line for them; a set logged there counts for the player's step.
+
+**Interrupted runs.** A phone call pauses it; the app killed comes back where the clock says; a run
+waiting on a Done or paused for an hour ends itself at the moment it went idle; End leaves each
+person's run stamped with when it ended and waiting for its review; Discard ends everyone's routine
+and forgets the run. Starting another routine while one plays asks to open the player first.
+
+## Timed routines: the review and save (Phase 5)
+
+**Starting a timed routine starts the workout.** `TimedPlayContext#start` queues a `START_WORKOUT`
+for each person (`POST /people/{id}/sessions/live/start`), which opens the live workout, or joins the
+one already open, and ties the person's run to it (`routine_runs.workout_session_id`, V144). It is a
+durable write, so it works the same with no signal; the session bar's workout starts at once from the
+placeholder, like a first set's.
+
+**The review.** When the run ends the player shows a review: each person's steps, ticked if they were
+done, with the time that actually happened (the step's own seconds, or for a skipped step ticked by
+hand, its planned time) and the weight and reps from that person's own targets, else their last set on
+the exercise, else 0 for a bodyweight or timed exercise, else "not recorded". On your own the rows are
+editable and Save saves them; together, Log everything saves everyone's at once and Edit by person
+pages through each person's rows (arrows or a swipe). Not now keeps the review on the device, with a
+"Unsaved routine from 6:10 PM · Review" card on the Log page. It is never saved without the person,
+and only one waits at a time, because there is one run per device.
+
+**Saving is the ordinary durable log path.** Each ticked step is a `LOG_SET` with the step's own end
+time as `clientLoggedAt`, and the idempotency key `review-<runKey>-<step>`, so saving twice, a replay
+or a reload never doubles a set. A set already logged on the Log page during the run marked its step
+saved (`markStepSaved`), and the review shows it as Saved and never logs it again. Saving then opens
+the routine's end question ("End {routine}?") when the run is in the person's open workout; otherwise
+the routine is ended quietly with "Routine saved to History." for anyone else in the run.
+
+**Never into today's workout (Nate, Dec 7, the decision that mattered most).** A review can be saved
+days later, so "the live workout" is the wrong home for its sets. The server places each one in the
+run's own workout while the set falls within it (an ended workout is stretched to cover it), else in
+the live workout only if the set is not from before that workout began, else in a workout of its own
+at the set's time (`WorkoutSessionService#sessionForRoutineSet`). And the client never takes the
+answer as the live workout: `LOG_SET` and `START_WORKOUT` promote a session to `liveSession` only
+when it has no `endedAt` and the device has not ended it. Without that guard the ended routine
+workout would have replaced the session bar's workout on the device.
+
+**What a timed set records.** Every timed set saves its time. Three facts got columns of their own
+(V145) rather than overloading existing ones:
+
+- `elapsed_seconds`: how long a rep step took. The plan said `duration_seconds`, but that column
+  means "this set is a hold" everywhere (the Time stepper, `isHold`, ranking by seconds), so a rep
+  step stored there would have become a hold. It counts as active time (Trends' Time, the
+  consistency grid), never as a hold.
+- `clock_timed`: a Countdown chose when the hold stopped, so its time never ranks for Longest time.
+  The person didn't decide to stop; a 30-second Countdown is not a 30-second max hold.
+- `weight_not_recorded`: the weight is unknown. It is stored as 0, but 0 means bodyweight
+  everywhere else, so the flag keeps it out of every record and out of volume. It still counts as a
+  set and as a workout (Trends' Sets, the grid, times done).
+
+The rules live once per side, `SetMeasures#ranksOnValue` / `#ranksOnWeight` / `#activeSeconds` and
+`formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV import and export
+of the three is deferred (`import-export.md`).

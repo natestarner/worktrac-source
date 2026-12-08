@@ -25,6 +25,8 @@ import BillingDonePage from './routes/BillingDonePage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AdminRoute from './routes/AdminRoute';
 import AppShell from './routes/AppShell';
+import { TimedPlayProvider } from './context/TimedPlayContext';
+import TimedPlayer from './components/timed/TimedPlayer';
 import ServiceWorkerUpdater from './components/shared/ServiceWorkerUpdater';
 import AppLinkRouter from './components/shared/AppLinkRouter';
 import FocusedFieldKeeper from './components/shared/FocusedFieldKeeper';
@@ -174,7 +176,16 @@ export default function App() {
             <Route path="/checkout-complete" element={<CheckoutCompletePage />} />
             <Route path="/billing-done" element={<BillingDonePage />} />
             <Route element={<ProtectedRoute />}>
-              <Route path="/app" element={<AppShell />}>
+              {/* The timed routine player's run is the shell's: inside the router (it navigates) and
+                  around every tab, since the playing bar and the Log screen both read it. */}
+              <Route
+                path="/app"
+                element={
+                  <TimedPlayProvider>
+                    <AppShell />
+                  </TimedPlayProvider>
+                }
+              >
                 <Route index element={<Navigate to="log" replace />} />
                 <Route path="log" element={<LogTab />} />
                 {/* The Log tab's exercise search screen. The SAME element as `log`, so switching
@@ -194,6 +205,7 @@ export default function App() {
                 <Route path="routines/:routineId/edit" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/report" element={<RoutineReport />} />
+                <Route path="play" element={<TimedPlayer />} />
                 <Route path="trends" element={<TrendsTab />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 <Route path="profile" element={<ProfileTab />} />

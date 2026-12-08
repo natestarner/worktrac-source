@@ -366,13 +366,35 @@ export function reducer(state, action) {
         restStartedAt: action.startedAt ?? null,
         restTargetSeconds: action.startedAt ? (action.targetSeconds ?? null) : null,
       });
+    // For the active person, or (the timed routine player, phase 4) the one person named.
     case 'START_ROUTINE':
-      return updateActive(state, {
+      return updatePerson(state, action.personId ?? state.activePersonId, {
         activeRoutineId: action.routineId,
         routineIndex: 0,
         routineLoggedSteps: [],
         routineRun: action.run ?? null,
       });
+    // The timed routine player (phase 4) records WHEN a person's run ended -- the moment the routine
+    // finished or End was tapped -- on the run itself, while it is still running here. The run-ending
+    // watcher then sends that time, however much later the review is saved and the run cleared. Only
+    // ever onto the run it names.
+    case 'STAMP_ROUTINE_RUN_ENDED': {
+      const slice = state.byPerson[action.personId];
+      if (!slice?.routineRun || slice.routineRun.key !== action.key || slice.routineRun.endedAt) return state;
+      return updatePerson(state, action.personId, { routineRun: { ...slice.routineRun, endedAt: action.endedAt } });
+    }
+    // Ends one named person's routine, whoever is on screen (the player's review ends everyone's).
+    // Only the run it names: a person who has since started something else keeps it.
+    case 'END_ROUTINE_FOR': {
+      const slice = state.byPerson[action.personId];
+      if (!slice?.routineRun || slice.routineRun.key !== action.key) return state;
+      return updatePerson(state, action.personId, {
+        activeRoutineId: null,
+        routineIndex: 0,
+        routineLoggedSteps: [],
+        routineRun: null,
+      });
+    }
     // A family routine started for several people at once (phase 2b, "Who's doing this?"). Each
     // picked person's slice gets the routine exactly as START_ROUTINE gives the active person one,
     // with their own run (own key, the shared group key). Everyone but the person holding the device
@@ -385,9 +407,11 @@ export function reducer(state, action) {
       for (const { personId, run } of action.starts) {
         const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run };
         const holdingDevice = action.activePersonId != null && String(personId) === String(action.activePersonId);
+        // The first step's screen, or the timed player's (which is not a Log screen, so the Log tab's
+        // own place is left alone).
         if (!holdingDevice && action.firstPath) {
           patch.lastTab = action.firstPath;
-          patch.lastLogPath = action.firstPath;
+          if (isLogScreenPath(action.firstPath)) patch.lastLogPath = action.firstPath;
         }
         next = updatePerson(next, personId, patch);
       }
@@ -588,7 +612,9 @@ export function AppStateProvider({ children }) {
         personId: Number(id),
         key: run.key,
         routineName: run.routineName ?? null,
-        endedAt: new Date().toISOString(),
+        // A run the timed routine player stamped ends when the routine did, not when its review was
+        // saved (STAMP_ROUTINE_RUN_ENDED).
+        endedAt: run.endedAt ?? new Date().toISOString(),
       });
     }
   }, [state.byPerson, status, hydrated, scopeKey]);
@@ -636,30 +662,53 @@ export function AppStateProvider({ children }) {
       // after it (EndWorkoutSheet). Recorded at the tap, from what the caller's live session says.
       // A run without it (restored from an older build, or adopted) reads as false, which only
       // ever shows the card: the safe side.
-      startRoutine: (routineId, { routineName = null, freshWorkout = false } = {}) =>
+      // The timed routine player (phase 4) names the run itself (`key`, `startedAt`) so its own record
+      // of the run carries the same key, and may name the person (`personId`); otherwise both are
+      // minted here, for the active person, as always.
+      // A `groupKey` puts the run in a family run's group (someone joining it in the player).
+      startRoutine: (
+        routineId,
+        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null } = {},
+      ) =>
         dispatch({
           type: 'START_ROUTINE',
           routineId,
-          run: { key: newId(), routineId, routineName, startedAt: new Date().toISOString(), freshWorkout },
+          personId,
+          run: {
+            key: key ?? newId(),
+            routineId,
+            routineName,
+            startedAt: startedAt ?? new Date().toISOString(),
+            freshWorkout,
+            ...(groupKey ? { groupKey } : {}),
+          },
         }),
       // Phase 2b: one Start for everyone ticked on "Who's doing this?". `people` is
       // [{ personId, freshWorkout }]; each gets their own run key, all one group key, all named here
       // on the device so it needs no connection, exactly as startRoutine. `firstPath` is the routine's
       // first step; `activePersonId` is who is on screen afterwards.
-      startRoutineTogether: (routineId, { routineName = null, people, firstPath = null, activePersonId = null }) => {
-        const groupKey = newId();
-        const startedAt = new Date().toISOString();
+      // The timed routine player passes its own `groupKey`, `startedAt` and each person's `key`, as
+      // startRoutine above.
+      startRoutineTogether: (
+        routineId,
+        { routineName = null, people, firstPath = null, activePersonId = null, groupKey = null, startedAt = null },
+      ) => {
+        const group = groupKey ?? newId();
+        const at = startedAt ?? new Date().toISOString();
         dispatch({
           type: 'START_ROUTINE_TOGETHER',
           routineId,
           firstPath,
           activePersonId,
-          starts: people.map(({ personId, freshWorkout = false }) => ({
+          starts: people.map(({ personId, freshWorkout = false, key = null }) => ({
             personId,
-            run: { key: newId(), routineId, routineName, startedAt, freshWorkout, groupKey },
+            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group },
           })),
         });
       },
+      stampRoutineRunEnded: (personId, key, endedAt) =>
+        dispatch({ type: 'STAMP_ROUTINE_RUN_ENDED', personId, key, endedAt }),
+      endRoutineFor: (personId, key) => dispatch({ type: 'END_ROUTINE_FOR', personId, key }),
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell from './AppShell';
+import { pathOnSwitch } from '../components/timed/playRoutes';
 import { useAuth } from '../context/AuthContext';
 import { useAppState } from '../context/AppStateContext';
 import { useUI } from '../context/UIContext';
@@ -774,5 +775,29 @@ describe('AppShell relaunch onto the last Log screen', () => {
     navigate('/app/log');
     await new Promise((r) => setTimeout(r, 0));
     expect(where.pathname).toBe('/app/log');
+  });
+});
+
+// The timed player's open/minimized state is the device's (Nate, Dec 7): a person switch follows it
+// rather than the new person's last tab.
+describe('pathOnSwitch', () => {
+  const playFor = ({ inRun = [], minimized = false }) => ({
+    includes: (id) => inRun.includes(id),
+    minimized,
+  });
+
+  it('opens the player for someone in the run while it is open, whatever tab they last left', () => {
+    expect(pathOnSwitch(playFor({ inRun: [8] }), 8, '/app/history', '/app/log')).toBe('/app/play');
+  });
+
+  it('keeps the player minimized for someone in the run: their last Log screen, not the player', () => {
+    const play = playFor({ inRun: [8], minimized: true });
+    expect(pathOnSwitch(play, 8, '/app/play', '/app/log/exercise/5')).toBe('/app/log/exercise/5');
+    expect(pathOnSwitch(play, 8, '/app/history', '/app/log')).toBe('/app/history');
+  });
+
+  it('never lands someone outside the run on the player', () => {
+    expect(pathOnSwitch(playFor({ inRun: [7] }), 8, '/app/play', null)).toBe('/app/log');
+    expect(pathOnSwitch(playFor({ inRun: [7] }), 8, '/app/trends', '/app/log')).toBe('/app/trends');
   });
 });

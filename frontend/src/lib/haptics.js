@@ -45,6 +45,9 @@ const PATTERNS = {
   celebrate: [18, 60, 30],
   // One soft tap: an acknowledgement, not a fanfare. Used for ending a workout.
   complete: [24],
+  // One firm tap: "change". The timed routine player's step changes (phase 4), felt through a pocket
+  // or over music, where a beep may not be heard.
+  cue: [40],
 };
 
 function prefersReducedMotion() {

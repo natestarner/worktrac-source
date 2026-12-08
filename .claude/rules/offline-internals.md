@@ -291,6 +291,17 @@ whole outage when degraded. tempIds, never the tap's time: `clientLoggedAt` is t
 and a clock correction between the tap and the next set would misfile a new workout.
 `docs/incidents/2026-09-23-end-workout-mid-save-resurrected.md`.
 
+**A timed routine's `START_WORKOUT` is a live create too (phase 5).** It opens the workout before
+any set, so `pendingLiveSetCreates` counts it (`LIVE_CREATE_KEYS`): an End tapped before it lands
+records its tempId, and `fetchLiveSession` keeps the placeholder while it is queued. Any new write
+that opens a live workout joins that set, or both bugs above come back for it.
+
+**A server answer naming an ENDED workout is never promoted to live** — `LOG_SET` and
+`START_WORKOUT` both check `endedAt == null` as well as `isSessionEnded`. A timed routine's review can
+be saved days later and the server files its sets in the run's own, finished workout; promoting that
+answer replaced today's workout on the device (or opened one when none was) for as long as the cache
+held it. `reviewSave.test.js` pins both guards (red without each).
+
 **That same branch must FETCH history, not just invalidate it.** A session marked ended there never
 becomes live on the device, and `LogTab` fetches history only while one is (`fetch:
 !!activeSessionId`), so an invalidation reaches nothing that acts on it. History then never learns

@@ -111,6 +111,61 @@ public class WorkoutSessionService {
         return workoutSessionRepository.save(new WorkoutSession(person, startedAt, false));
     }
 
+    /**
+     * Where a set saved into a routine run lands (phase 5), and where a timed routine's start opens or
+     * joins its workout. Nate, Dec 7: "a routine that was completed days in the past shouldn't be saved
+     * to the current day's workout." A timed routine's sets are saved from its review, which may sit on
+     * the device for days, so "the live workout" is the wrong answer for them:
+     *
+     * <ol>
+     *   <li>The run's own workout ({@code runSessionId}, V144), whenever the set falls within it -- before
+     *       it went stale. An ended workout is stretched to the set's time; a live one counts the set
+     *       as activity. This is the ordinary case: the start opened the workout, every set follows it.</li>
+     *   <li>Otherwise the live workout, unless the set happened BEFORE that workout began: then it was
+     *       done in an earlier workout of its own, which is opened at the set's time, already ended
+     *       unless it is still recent enough to be live.</li>
+     *   <li>Otherwise a new workout at the set's time, as {@link #getOrCreateLiveSession} always did.</li>
+     * </ol>
+     *
+     * Runs under the same person lock as {@link #getOrCreateLiveSession}, so one person never ends up
+     * with two open workouts. A set with no run never comes here.
+     */
+    @Transactional
+    public WorkoutSession sessionForRoutineSet(Person person, Long runSessionId, Instant at) {
+        workoutSessionRepository.lockPersonForLiveSession(person.getId());
+        Instant now = Instant.now(clock);
+        Instant loggedAt = at == null || at.isAfter(now) ? now : at;
+        if (runSessionId != null) {
+            WorkoutSession own = workoutSessionRepository.findByIdAndPerson_Id(runSessionId, person.getId()).orElse(null);
+            if (own != null) {
+                if (own.getEndedAt() == null) {
+                    getLiveSession(person); // closes it here if it went stale, as any read would
+                }
+                Instant last = own.getEndedAt() != null ? own.getEndedAt() : own.getLastActivityAt();
+                if (!loggedAt.isAfter(last.plus(AUTOCLOSE))) {
+                    if (own.getEndedAt() == null) {
+                        own.setLastActivityAt(now);
+                    } else if (loggedAt.isAfter(own.getEndedAt())) {
+                        own.setEndedAt(loggedAt);
+                    }
+                    return own;
+                }
+            }
+        }
+        Optional<WorkoutSession> live = getLiveSession(person);
+        if (live.isPresent() && !loggedAt.isBefore(live.get().getStartedAt())) {
+            live.get().setLastActivityAt(now);
+            return live.get();
+        }
+        // No live workout, or one that began after this set was done (it belongs to an earlier one).
+        WorkoutSession earlier = new WorkoutSession(person, loggedAt, false);
+        boolean stale = Duration.between(loggedAt, now).compareTo(AUTOCLOSE) > 0;
+        if (live.isPresent() || stale) {
+            earlier.setEndedAt(loggedAt);
+        }
+        return workoutSessionRepository.save(earlier);
+    }
+
     @Transactional(readOnly = true)
     public Optional<WorkoutSessionDto> getLiveSessionDto(AccountAccess access, Long personId) {
         Person person = personService.requireVisiblePerson(personId, access);

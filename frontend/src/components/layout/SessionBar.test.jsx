@@ -32,6 +32,12 @@ vi.mock('../../hooks/useAccountAccess', () => ({
   useAccountAccess: () => ({ canWritePerson: () => true, isMember: false, isOwner: true, selfPersonId: null, visiblePeople: [] }),
 }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+// The timed routine player's run (phase 4). None unless a test plays one.
+let mockTimedPlay = null;
+vi.mock('../../context/TimedPlayContext', () => ({
+  useTimedPlay: () => mockTimedPlay ?? { run: null, isPlaying: false, inReview: false },
+  usePlayClock: () => Date.now(),
+}));
 // Mocked like useLiveSession above: the recap's own assembly (history + catalog + pending writes)
 // is covered by useSessionRecap's sources, and its wording by utils/sessionRecap.test.js. What
 // matters here is that whatever it reports reaches the sheet and the toast.
@@ -111,6 +117,7 @@ beforeEach(() => {
   workoutRecords.mockReturnValue([]);
   // The household ask's "It's just me" answer is remembered per account on the device.
   localStorage.clear();
+  mockTimedPlay = null;
 });
 
 afterEach(() => {
@@ -843,5 +850,82 @@ describe('SessionBar end routine', () => {
     expect(screen.getByRole('dialog', { name: 'End Push Day?' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End routine & workout' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
+  });
+});
+
+// Phase 4 (Nate, Dec 7): while a timed routine plays, the session bar becomes the playing bar -- the
+// same fixed box, same reservation -- whoever is on screen, with no rest readout and no End workout.
+describe('the playing bar', () => {
+  const STEPS = [
+    { stepId: 1, exerciseId: 21, exerciseName: 'Row', stepMode: 'countdown', durationSeconds: 60, targets: { 7: { weight: 50, unit: 'lb', reps: 10 } } },
+    { stepId: 2, exerciseId: 22, exerciseName: 'Plank', stepMode: 'until_done', durationSeconds: null, targets: {} },
+  ];
+  function playing(overrides = {}) {
+    const now = Date.now();
+    return {
+      run: {
+        v: 1,
+        key: 'g',
+        routineName: 'Intervals',
+        steps: STEPS,
+        people: [{ personId: 7, runKey: 'k', from: 0, to: null }],
+        seg: 1,
+        segStartedAt: now - 18_000,
+        pausedAt: null,
+        extra: 0,
+        results: {},
+        status: 'playing',
+        endedAt: null,
+        ...overrides,
+      },
+      isPlaying: overrides.status !== 'review',
+      inReview: overrides.status === 'review',
+      openPlayer: vi.fn(),
+      togglePause: vi.fn(),
+      end: vi.fn(),
+    };
+  }
+
+  it('shows the step and its time left in place of the session, and opens the player on a tap', () => {
+    mockTimedPlay = playing();
+    useUI.mockImplementation(function useMockUI() {
+      const [endSheet, setEndSheet] = useState(null);
+      return { endSheet, setEndSheet, ...baseUI({ restTimers: restTimer({ elapsed: 30 }) }) };
+    });
+    render(<SessionBar />);
+
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    expect(within(bar).getByText('Row')).toBeInTheDocument();
+    expect(within(bar).getByText('0:42 left · Intervals')).toBeInTheDocument();
+    expect(screen.queryByText(/Session in progress/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
+    expect(restReadout()).not.toBeInTheDocument();
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('var(--session-bar-height)');
+
+    fireEvent.click(within(bar).getByRole('button', { name: /Open player/ }));
+    expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
+    fireEvent.click(within(bar).getByRole('button', { name: 'Pause' }));
+    expect(mockTimedPlay.togglePause).toHaveBeenCalled();
+  });
+
+  it('shows even with no live workout, and opens a tray with the targets and End', () => {
+    mockTimedPlay = playing();
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    render(<SessionBar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByText('Step 1 of 2', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Up next: Plank')).toBeInTheDocument();
+    expect(screen.getByText('Target: 50 lb × 10')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says a finished run waits for its review', () => {
+    mockTimedPlay = playing({ status: 'review', endedAt: Date.parse('2026-12-07T18:20:00') });
+    render(<SessionBar />);
+
+    expect(screen.getByText('Intervals complete')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
   });
 });

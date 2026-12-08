@@ -5560,3 +5560,732 @@ button.person-row {
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
+
+/* --- The timed routine player (phase 4: components/timed/TimedPlayer.jsx) ---------------------------
+   A full page (AppShell hides the chrome on the play route, as for the Log search). One column,
+   thumb-first: the clock in the middle, the controls at the bottom where a thumb is. */
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 560px;
+  margin: 0 auto;
+  /* Exactly one screen, never taller (Nate, Dec 7: a portrait phone must not scroll): the visible
+     viewport (dvh, so Safari's toolbars are allowed for) less the status bar and the shell's bottom
+     padding on a full page (.app-shell--searching). Everything flexes into it; only the ring and its
+     clock shrink. */
+  height: calc(100dvh - var(--safe-top) - var(--space-6) - env(safe-area-inset-bottom));
+  min-height: 480px;
+  padding-top: var(--space-2);
+}
+
+/* End on the left, the routine in the middle, who's working out and minimize on the right: the sides
+   are equal so the title stays centred whichever buttons show. */
+.player-top {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 88px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.player-top-side {
+  display: flex;
+  align-items: center;
+}
+
+.player-top-side--end {
+  justify-content: flex-end;
+}
+
+.player-end {
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--color-danger);
+}
+
+.player-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.player-routine-name {
+  max-width: 100%;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-step-count {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.player-routine-bar {
+  flex: none;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.player-routine-fill {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width var(--dur-base) linear;
+}
+
+.player-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+/* What is on now: the step's picture beside its name (Nate, Dec 7), or "Get ready" / "Rest" over
+   what comes next. */
+.player-now {
+  flex: none;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+.player-now .exercise-thumb {
+  width: 52px;
+  height: 52px;
+}
+
+.player-now-name {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.player-now-name--phase {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: var(--text-2xl);
+}
+
+.player-stage--rest .player-now-name--phase,
+.player-stage--ready .player-now-name--phase {
+  color: var(--color-muted);
+}
+
+.player-now-video {
+  gap: var(--space-1);
+}
+
+/* The ring takes whatever height is left, as a square: a tall phone gets a big clock, a short one
+   (or a family's four target lines) a smaller one, and nothing ever scrolls. */
+.player-ring-wrap {
+  flex: 1 1 0;
+  min-height: 120px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.player-ring {
+  position: relative;
+  height: min(100cqh, 100cqw, 300px);
+  aspect-ratio: 1;
+}
+
+.player-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.player-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.player-ring-track {
+  stroke: var(--color-border);
+}
+
+/* The ring empties as the time runs out. Rest and the get-ready are drawn muted so they never read
+   as the work. */
+.player-ring-fill {
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 250ms linear;
+}
+
+.player-stage--rest .player-ring-fill,
+.player-stage--ready .player-ring-fill {
+  stroke: var(--color-muted);
+}
+
+.player--paused .player-ring-fill {
+  opacity: 0.45;
+}
+
+.player-clock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The one size above the type scale: the clock is read from across a room, so it grows with the
+   ring (cqmin of .player-ring-wrap) from the hero token up to a cap that still fits "59:59". */
+.player-clock-time {
+  font-size: clamp(var(--text-3xl), 22cqmin, 76px);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.player-clock-caption {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.player--paused .player-clock-caption {
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Each person's own weight and reps for the step, as a compact card: names left, targets right. */
+.player-targets {
+  flex: none;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  width: min(100%, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+}
+
+.player-targets li {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.player-targets li:has(.player-target-who) {
+  justify-content: space-between;
+}
+
+.player-target-who {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-target-value {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.player-note {
+  flex: none;
+  margin: 0;
+  max-width: 100%;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* What comes next, as the button that goes there. Primary (filled) when it is the step's Done. */
+.player-next {
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  font: inherit;
+  box-shadow: var(--shadow-1), var(--elevation-hairline);
+}
+
+.player-next .exercise-thumb,
+.player-next-finish {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-sm);
+}
+
+.player-next-finish {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-subtle-bg);
+  color: var(--color-accent-text);
+}
+
+.player-next > svg {
+  color: var(--color-muted);
+}
+
+.player-next--primary {
+  background: var(--color-accent-strong);
+  border-color: transparent;
+  color: var(--color-accent-contrast);
+}
+
+.player-next--primary .player-next-label,
+.player-next--primary > svg {
+  color: inherit;
+  opacity: 0.9;
+}
+
+.player-next--primary .player-next-finish {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit;
+}
+
+.player-next--static {
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.player-next-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.player-next-label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+}
+
+.player-next-name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lock · Back · Pause · Skip · Add time: each a glyph over a word, the pause in the middle. */
+.player-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+.player-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: var(--space-1) 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.player-control-glyph {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-control-caption {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.player-control:disabled {
+  opacity: 0.35;
+}
+
+.player-pause {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-3), var(--elevation-hairline);
+}
+
+.player-controls--locked {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.player-locked-note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+/* Holding it fills it, so the hold reads as progress rather than as nothing happening. */
+.player-unlock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  background-image: linear-gradient(var(--color-accent), var(--color-accent));
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.player-unlock--holding {
+  background-size: 100% 100%;
+  transition: background-size 800ms linear;
+}
+
+.player-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.player-people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.player-people-hint {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/* The review (components/timed/TimedReview.jsx, phase 5): the player's own screen and header, a
+   list that scrolls between them, and the save at the bottom where a thumb is. One card per person;
+   one row per step, its picture, a tick to log it, and the weight / reps under a ticked row for
+   someone on their own. A row that won't be logged is muted, never hidden: it can still be ticked. */
+.player--review {
+  gap: var(--space-4);
+}
+
+.review-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.review-intro {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.review-card {
+  flex: none;
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1), var(--elevation-hairline);
+}
+
+.review-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.review-card-head h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.review-card-head span {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.review-row {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.review-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.review-row .exercise-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.review-tick {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--color-accent-strong);
+}
+
+.review-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.review-result {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A rep step with no reps known: in words, and in the warning text colour, until someone types them. */
+.review-result--needs {
+  color: var(--color-warning-text);
+  font-weight: var(--weight-semibold);
+}
+
+.review-row--off .review-name,
+.review-row--off .exercise-thumb {
+  opacity: 0.55;
+}
+
+.review-saved {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-accent-text);
+}
+
+.review-fields {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-1) calc(22px + 40px + 2 * var(--space-3));
+}
+
+.review-fields label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.review-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.review-actions-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.review-actions-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
+.review-discard {
+  align-self: center;
+  color: var(--color-danger);
+}
+
+/* --- The playing bar (components/timed/PlayingBar.jsx) --------------------------------------------
+   The session bar's box (.session-bar: fixed, safe area, z-index, and every rule that hides it with
+   the chrome) in the accent colour: a music app's "now playing" bar. --color-accent-strong carries
+   the contrast colour at 4.80:1 in both themes. The same height as the session bar, so nothing moves
+   when it takes over; the tray opens ABOVE it, over the page like a sheet, and leaves the reserved
+   space alone. */
+.playing-bar {
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+  border-top-color: transparent;
+}
+
+.playing-bar-progress {
+  position: absolute;
+  bottom: calc(var(--session-bar-height) + env(safe-area-inset-bottom));
+  left: 0;
+  height: 3px;
+  background: var(--color-accent-contrast);
+  opacity: 0.85;
+  transition: width 250ms linear;
+  pointer-events: none;
+}
+
+.playing-bar-row {
+  max-width: 840px;
+  margin: 0 auto;
+  height: var(--session-bar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+}
+
+.playing-bar .playing-bar-icon {
+  color: inherit;
+}
+
+.playing-bar-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 0 var(--space-1);
+  line-height: 1.2;
+}
+
+.playing-bar-title,
+.playing-bar-detail {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playing-bar-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.playing-bar-detail {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.playing-bar-tray {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.playing-bar-tray-line {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.playing-bar-tray-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* On the accent ground the primary becomes the inverse (surface fill, accent text), so it is never
+   accent on accent. */
+.playing-bar-tray-actions .btn-primary {
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-routine-fill,
+  .player-ring-fill,
+  .playing-bar-progress {
+    transition: none;
+  }
+}

@@ -20,6 +20,8 @@ import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/l
 // Screens a person switch keeps you on rather than taking you to the new person's last tab.
 const STAY_ON_PERSON_SWITCH = ['/app/check-ins'];
 import { builderRouteFromPath } from '../components/routines/routineRoutes';
+import { isPlayPath, pathOnSwitch } from '../components/timed/playRoutes';
+import { useTimedPlay } from '../context/TimedPlayContext';
 import Toast from '../components/shared/Toast';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import PRCelebration from '../components/shared/PRCelebration';
@@ -44,6 +46,7 @@ export default function AppShell() {
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
   const { selfPersonId, isPaused } = useAccountAccess();
+  const play = useTimedPlay();
   // "Rest's up" while the app is in the background -- the App Store app only; a no-op on the web.
   useRestNotifications();
   // App Store purchases, renewals and Ask to Buy approvals that arrive with no purchase screen open,
@@ -89,7 +92,8 @@ export default function AppShell() {
   // Log search, and hides the chrome the same way (the class below). Only the add screen did until
   // the lower test pass (Dec 4), so a phone showed a few steps under the header, person bar, tabs and
   // workout bar. "← Routines" is the way out; with no person bar a person switch can't land here.
-  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname);
+  // The timed routine player is one too (phase 4); its chevron is the way out.
+  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || isPlayPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);
@@ -220,7 +224,7 @@ export default function AppShell() {
       if (STAY_ON_PERSON_SWITCH.includes(location.pathname)) {
         setLastTab(location.pathname);
       } else {
-        navigate(lastTab);
+        navigate(pathOnSwitch(play, activePersonId, lastTab, lastLogPath));
       }
     }
     prevPersonIdRef.current = activePersonId;

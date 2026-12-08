@@ -110,3 +110,15 @@ describe('formatTarget', () => {
     expect(formatTarget({ targetWeight: 0, targetReps: 10, targetUnit: 'lb' })).toBe('0 lb × 10');
   });
 });
+
+describe('timed routine sets (phase 5)', () => {
+  it('a weight not recorded reads as unknown, never as bodyweight', () => {
+    expect(formatSet({ weight: 0, reps: 10, unit: 'lb', weightNotRecorded: true })).toBe('—×10');
+    expect(formatSetSpaced({ weight: 0, reps: 10, unit: 'lb', weightNotRecorded: true })).toBe('— × 10');
+  });
+
+  it("a rep step's time follows the set", () => {
+    expect(formatSet({ weight: 135, reps: 8, unit: 'lb', elapsedSeconds: 50 })).toBe('135lb×8 in 0:50');
+    expect(formatSetSpaced({ weight: 0, reps: 12, unit: 'lb', elapsedSeconds: 75 })).toBe('BW × 12 in 1:15');
+  });
+});

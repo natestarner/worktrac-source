@@ -1,0 +1,93 @@
+import { expect, type Page } from '@playwright/test';
+import { registerHousehold, setEarlyAccess } from './support/auth';
+import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { forEachConnectivityMode } from './support/parity';
+
+// Leaving the timed routine player and coming back (phase 4). Minimizing never stops the run: the
+// session bar becomes the playing bar (Nate, Dec 7) on every tab, its chevron opens a tray with what
+// is next, its pause pauses the run, and a tap on it opens the player where the run is. Nothing here
+// touches the network, so it is the same with no signal as online.
+
+const NAME = 'Zorp Circuit';
+
+async function openTab(page: Page, name: string, url: RegExp) {
+  await expect(async () => {
+    await page.getByLabel('Sections').getByRole('link', { name }).click();
+    await expect(page).toHaveURL(url, { timeout: 2000 });
+  }).toPass({ timeout: 15000 });
+}
+
+function playingBar(page: Page) {
+  return page.getByRole('region', { name: 'Routine playing' });
+}
+
+forEachConnectivityMode<void>('the player minimizes to the playing bar and reopens where the run is, in every mode', {
+  async setup(page, request) {
+    const email = await registerHousehold(page, request, 'Petra');
+    await setEarlyAccess(request, email, 'timed_routines');
+    await page.reload();
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    const builder = routineBuilder(page);
+    await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
+    await addExercisesToRoutine(page, ['Run', 'Plank']);
+    await builder.getByRole('checkbox', { name: 'Timed' }).check();
+    await builder.getByRole('button', { name: 'Save routine' }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+  },
+
+  async navigate(page) {
+    await openTab(page, 'Routines', /\/app\/routines$/);
+    await expect(page.getByText(NAME, { exact: true })).toBeVisible();
+  },
+
+  async act(page) {
+    await page.getByRole('button', { name: 'Start routine' }).click();
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+    await player.getByRole('button', { name: 'Minimize player' }).click();
+  },
+
+  // Mode-independent: this IS the parity claim.
+  async assert(page) {
+    // Back where it was started from, with the run in the bar.
+    await expect(page).toHaveURL(/\/app\/routines$/);
+    const bar = playingBar(page);
+    await expect(bar).toBeVisible();
+    await expect(bar.getByText(`· ${NAME}`, { exact: false })).toBeVisible();
+
+    // It stays on every tab.
+    await openTab(page, 'History', /\/app\/history$/);
+    await expect(playingBar(page)).toBeVisible();
+
+    // The tray: the step count, what is next.
+    await playingBar(page).getByRole('button', { name: 'Show more' }).click();
+    await expect(playingBar(page).getByText(/Step 1 of 2/)).toBeVisible();
+    await playingBar(page).getByRole('button', { name: 'Show less' }).click();
+
+    // Pause from the bar; the player opens paused, on the same step.
+    await playingBar(page).getByRole('button', { name: 'Pause' }).click();
+    await expect(playingBar(page).getByText(/^Paused · /)).toBeVisible();
+    await playingBar(page).getByRole('button', { name: /Open player$/ }).click();
+    await expect(page).toHaveURL(/\/app\/play$/);
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await expect(player.getByText('Paused', { exact: true })).toBeVisible();
+    await expect(player.getByRole('button', { name: 'Resume' })).toBeVisible();
+    // The bar is not drawn over the player.
+    await expect(playingBar(page)).toBeHidden();
+
+    // End asks once, and the run waits for its review; the bar says so.
+    await player.getByRole('button', { name: 'End', exact: true }).click();
+    await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
+    const reviewed = page.getByRole('region', { name: 'Routine review' });
+    await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
+    await reviewed.getByRole('button', { name: 'Minimize player' }).click();
+    await expect(playingBar(page).getByText(`${NAME} complete`, { exact: true })).toBeVisible();
+    // Discarded, nothing is left of it.
+    await playingBar(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: 'Discard this routine' }).click();
+    await page.getByRole('dialog', { name: 'Discard this routine?' }).getByRole('button', { name: 'Discard' }).click();
+    await expect(page).toHaveURL(/\/app\/log$/);
+    await expect(playingBar(page)).toHaveCount(0);
+  },
+});

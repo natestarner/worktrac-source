@@ -59,6 +59,12 @@ public class RoutineRun {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // The workout this run belongs to (phase 5, V144): every set saved into the run goes there, so a
+    // review saved days later never lands in that day's workout. A soft reference, set once -- by
+    // the timed start, or by the run's first set -- and never moved.
+    @Column(name = "workout_session_id")
+    private Long workoutSessionId;
+
     protected RoutineRun() {
     }
 
@@ -109,6 +115,17 @@ public class RoutineRun {
 
     public Instant getEndedAt() {
         return endedAt;
+    }
+
+    public Long getWorkoutSessionId() {
+        return workoutSessionId;
+    }
+
+    /** Ties the run to its workout, the first time only. */
+    public void belongToWorkout(Long sessionId) {
+        if (workoutSessionId == null) {
+            workoutSessionId = sessionId;
+        }
     }
 
     /** The first end wins: a replayed or repeated end never moves it. */

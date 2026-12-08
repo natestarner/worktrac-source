@@ -3,11 +3,11 @@ import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
-// Starting a TIMED routine (phase 3, the stepping stone before the player): it opens in today's
-// routine flow, and the Log screen's Target line carries the step's time, the rest after it and its
-// step note. A step left as a Countdown with no time warns once first ("Start anyway"). Starting
-// writes nothing to the server, so the warning, the start and the Target line are the same with no
-// signal as online.
+// Starting a TIMED routine opens the player (phase 4; phase 3 opened today's routine flow with the
+// step's time on the Target line). A step left as a Countdown with no time warns once first ("Start
+// anyway"). The player gets ready for 10 seconds, then counts the first step down by the wall clock,
+// with its note. Starting writes nothing to the server and the player touches no network, so the
+// warning, the start and the clock are the same with no signal as online.
 //
 // The routine is built online in setup: saving a routine is gated.
 
@@ -32,7 +32,7 @@ async function pickTime(page: Page, button: string, title: string, digits: strin
   await expect(sheet).toBeHidden();
 }
 
-forEachConnectivityMode<void>('a timed routine starts with its time on the Target line, in every mode', {
+forEachConnectivityMode<void>('a timed routine opens the player and counts its first step, in every mode', {
   async setup(page, request) {
     const email = await registerHousehold(page, request, 'Odile');
     await setEarlyAccess(request, email, 'timed_routines');
@@ -73,11 +73,20 @@ forEachConnectivityMode<void>('a timed routine starts with its time on the Targe
 
   // Mode-independent: this IS the parity claim.
   async assert(page) {
-    await expect(page.getByText('1 of 2')).toBeVisible();
-    await expect(page.getByText('5:00 · rest 0:30 · Easy pace', { exact: true })).toBeVisible();
-    // Shown, never prefilled (docs/incidents/2026-08-12): the Time field is not the step's 5:00.
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
-    await expect(time).toBeVisible();
-    await expect(time).not.toHaveValue('5:00');
+    await expect(page).toHaveURL(/\/app\/play$/);
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+    await expect(player.getByText('Step 1 of 2', { exact: true })).toBeVisible();
+    await expect(player.locator('.player-next-name')).toHaveText('Run');
+    // The get-ready runs out by itself (10 seconds) and the Run counts down from 5:00, with its note.
+    await expect(player.getByRole('heading', { name: 'Run' })).toBeVisible({ timeout: 15_000 });
+    await expect(player.getByText('of 5:00', { exact: true })).toBeVisible();
+    await expect(player.getByText('Easy pace', { exact: true })).toBeVisible();
+    await expect(player.getByRole('timer')).toHaveText(/^4:5\d$/);
+    // The bench press, a Countdown with no time, comes next and will wait for Done.
+    await expect(player.locator('.player-next-name')).toHaveText('Barbell Bench Press');
+    // Minimized, the run keeps going in the bar (and the tab bar is back for the History check).
+    await player.getByRole('button', { name: 'Minimize player' }).click();
+    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run', { exact: true })).toBeVisible();
   },
 });

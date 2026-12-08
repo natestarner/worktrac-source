@@ -692,3 +692,50 @@ describe('routineDraft', () => {
     expect(active(restored).repsDraft).toBe(5);
   });
 });
+
+// The timed routine player (phase 4) starts, stamps and ends each person's run by name, whoever is on
+// screen: the run is the device's, not the active person's.
+describe('the timed routine player', () => {
+  const run = (key) => ({ key, routineId: 7, routineName: 'Intervals', startedAt: '2026-12-07T18:00:00.000Z', freshWorkout: true });
+
+  it("starts a routine in the named person's slice, not the active one's", () => {
+    const state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, personId: 2, run: run('k2') });
+    expect(state.byPerson[2].activeRoutineId).toBe(7);
+    expect(state.byPerson[2].routineRun.key).toBe('k2');
+    expect(active(state).activeRoutineId).toBeNull();
+  });
+
+  it('stamps when the run ended, once, and only on the run it names', () => {
+    let state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, run: run('k1') });
+    state = reducer(state, { type: 'STAMP_ROUTINE_RUN_ENDED', personId: 1, key: 'other', endedAt: 'x' });
+    expect(active(state).routineRun.endedAt).toBeUndefined();
+    state = reducer(state, { type: 'STAMP_ROUTINE_RUN_ENDED', personId: 1, key: 'k1', endedAt: '2026-12-07T18:20:00.000Z' });
+    state = reducer(state, { type: 'STAMP_ROUTINE_RUN_ENDED', personId: 1, key: 'k1', endedAt: '2026-12-07T19:00:00.000Z' });
+    expect(active(state).routineRun.endedAt).toBe('2026-12-07T18:20:00.000Z');
+  });
+
+  it("ends one person's routine by its run, leaving one they started since alone", () => {
+    let state = reducer(withPerson(1), { type: 'START_ROUTINE', routineId: 7, personId: 2, run: run('k2') });
+    state = reducer(state, { type: 'END_ROUTINE_FOR', personId: 2, key: 'stale' });
+    expect(state.byPerson[2].activeRoutineId).toBe(7);
+    state = reducer(state, { type: 'END_ROUTINE_FOR', personId: 2, key: 'k2' });
+    expect(state.byPerson[2].activeRoutineId).toBeNull();
+    expect(state.byPerson[2].routineRun).toBeNull();
+  });
+
+  it("sends a family run's other people to the player without touching their Log tab's place", () => {
+    const state = reducer(withPerson(1), {
+      type: 'START_ROUTINE_TOGETHER',
+      routineId: 7,
+      firstPath: '/app/play',
+      activePersonId: 1,
+      starts: [
+        { personId: 1, run: run('k1') },
+        { personId: 2, run: run('k2') },
+      ],
+    });
+    expect(state.byPerson[2].lastTab).toBe('/app/play');
+    expect(state.byPerson[2].lastLogPath).toBe('/app/log');
+    expect(active(state).lastTab).not.toBe('/app/play');
+  });
+});

@@ -1,0 +1,338 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../api/queryKeys';
+import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
+import { isSessionEnded } from '../lib/endedSessions';
+import { useAuth } from './AuthContext';
+import { useAppState } from './AppStateContext';
+import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
+import { onInterrupted, playCue, primeCues } from '../lib/cues';
+import { tryHaptic } from '../lib/haptics';
+import { cancelStepAlerts, ensureRestNotificationPermission, scheduleStepAlerts } from '../lib/native';
+import { newId } from '../utils/id';
+import {
+  PLAYING,
+  REVIEW,
+  addPerson as addPersonTo,
+  addTime as addTimeTo,
+  back as backIn,
+  catchUp,
+  createRun,
+  cueBetween,
+  done as doneIn,
+  end as endIn,
+  endIfIdle,
+  pause as pauseIn,
+  removePerson as removePersonFrom,
+  resume as resumeIn,
+  skip as skipIn,
+  stepAlertsFrom,
+  viewOf,
+} from '../utils/timedPlay';
+import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
+
+// The timed routine player's ONE run on this device (phase 4): what is playing, kept through a
+// reload, an app iOS killed, and a phone locked for the whole routine. utils/timedPlay.js is its
+// rules (pure, wall-clock); this provider holds the run, persists it on every change
+// (lib/timedPlayPersistence.js, synchronous), and does what the run needs from the device:
+//
+//   - moves the run on as Countdowns and rests run out, and ends one left idle ("Forgot to end it")
+//   - plays the cues: 3-2-1 beeps, a beep and a haptic at each change, a halfway beep
+//   - asks the device to say each step change while Huddle is in the background (the App Store app;
+//     a no-op on the web), cancelled when it comes back, the way "Rest's up" is
+//   - pauses itself when a phone call or Siri takes the audio while the player is on screen
+//
+// One code path in every connectivity mode: nothing here touches the network. Starting records each
+// person's run in their app-state slice the way any routine start does (the device names it), and the
+// player's results live only on the device until the review saves them (phase 5).
+//
+// The clock that DRAWS the player (a quarter-second tick) is not in this context's value: only the
+// player and the playing bar re-render that often (`usePlayClock`), never the Log screen beneath.
+
+const TimedPlayContext = createContext(null);
+
+const TICK_MS = 250;
+
+export function TimedPlayProvider({ children }) {
+  const { status, account, user } = useAuth();
+  const { startRoutine, startRoutineTogether, stampRoutineRunEnded } = useAppState();
+  const navigate = useNavigate();
+  const accountId = account?.id ?? null;
+  const userId = user?.id ?? null;
+  const scopeKey = accountId == null ? null : `${accountId}:${userId ?? ''}`;
+
+  const [state, setState] = useState({ scopeKey: undefined, run: null });
+  const run = state.scopeKey === scopeKey ? state.run : null;
+  const runRef = useRef(run);
+  runRef.current = run;
+
+  // Load this login's run once its identity is known; a login change loads that login's.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    setState({ scopeKey, run: loadTimedRun(accountId, userId) });
+  }, [status, accountId, userId, scopeKey]);
+
+  // Every change, written before anything else can happen.
+  const update = useCallback(
+    (fn) => {
+      setState((current) => {
+        if (current.scopeKey !== scopeKey) return current;
+        const next = fn(current.run);
+        if (next === current.run) return current;
+        saveTimedRun(accountId, userId, next);
+        return { scopeKey, run: next };
+      });
+    },
+    [accountId, userId, scopeKey],
+  );
+
+  // When a run goes over to its review, each person's run is stamped with that moment, so the run's
+  // end reaches the server as when it actually ended, however much later it is saved (AppStateContext's
+  // run-ending watcher sends it).
+  const stampedRef = useRef(null);
+  useEffect(() => {
+    if (!run || run.status !== REVIEW || run.endedAt == null) return;
+    if (stampedRef.current === run.key) return;
+    stampedRef.current = run.key;
+    const endedAt = new Date(run.endedAt).toISOString();
+    for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, endedAt);
+  }, [run, stampRoutineRunEnded]);
+
+  // The heartbeat: moves the run on, ends an idle one, and plays the cues. Only while something plays.
+  const playing = run?.status === PLAYING;
+  const lastTickRef = useRef({ at: 0, view: null });
+  useEffect(() => {
+    if (!playing) {
+      lastTickRef.current = { at: 0, view: null };
+      return undefined;
+    }
+    const tick = () => {
+      const now = Date.now();
+      const current = runRef.current;
+      if (!current) return;
+      const next = endIfIdle(catchUp(current, now), now);
+      if (next !== current) update(() => next);
+      const view = viewOf(next, now);
+      const last = lastTickRef.current;
+      const cue = cueBetween(last.view, view, last.at ? now - last.at : Infinity);
+      lastTickRef.current = { at: now, view };
+      if (cue && document.visibilityState === 'visible') {
+        playCue(cue);
+        if (cue === 'go') tryHaptic('cue');
+      }
+    };
+    tick();
+    const id = setInterval(tick, TICK_MS);
+    return () => clearInterval(id);
+  }, [playing, update]);
+
+  // Step alerts while Huddle is in the background; cancelled when it is looked at again. Scheduled from
+  // the run as it is at that moment, so a pause, skip or +30s before leaving is already in them.
+  // Not a connectivity branch: local notifications need no network (useRestNotifications).
+  useEffect(() => {
+    const onVisibility = () => {
+      const current = runRef.current;
+      if (document.visibilityState === 'hidden') {
+        if (current?.status !== PLAYING) return;
+        const names = Object.fromEntries(current.steps.map((s) => [s.exerciseId, s.exerciseName]));
+        scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null));
+      } else {
+        cancelStepAlerts();
+        lastTickRef.current = { at: 0, view: null };
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // A phone call or Siri while the player is on screen pauses it (the plan's "Phone call or Siri").
+  // Locking the phone is not an interruption (lib/cues.js) and keeps the clock running.
+  useEffect(
+    () =>
+      onInterrupted(() => {
+        if (document.visibilityState !== 'visible') return;
+        update((current) => (current?.status === PLAYING ? pauseIn(current, Date.now()) : current));
+      }),
+    [update],
+  );
+
+  // Minimized is the DEVICE's, not a person's (Nate, Dec 7): one run, one screen, so leaving the
+  // player minimizes it for everyone on this device doing the routine, and opening it opens it for
+  // them all. AppShell's person switch reads it, so switching to someone else in the run keeps the
+  // player as it was rather than reopening it from that person's last tab. Kept on the run (and so
+  // persisted with it): a reload while minimized stays minimized. Set on a CHANGE of screen only, so a
+  // reload or the run's first load never decides it.
+  const location = useLocation();
+  const onPlayer = isPlayPath(location.pathname);
+  const wasOnPlayerRef = useRef(onPlayer);
+  useEffect(() => {
+    if (wasOnPlayerRef.current === onPlayer) return;
+    wasOnPlayerRef.current = onPlayer;
+    update((current) => (current && !!current.minimized === onPlayer ? { ...current, minimized: !onPlayer } : current));
+  }, [onPlayer, update]);
+
+  // A run that is over has nothing to say in the background.
+  useEffect(() => {
+    if (run?.status !== PLAYING) cancelStepAlerts();
+  }, [run?.status]);
+
+  const act = useCallback(
+    (fn) => {
+      primeCues();
+      update((current) => (current ? fn(current, Date.now()) : current));
+    },
+    [update],
+  );
+
+  const openPlayer = useCallback(() => navigate(PLAY_PATH), [navigate]);
+  const queryClient = useQueryClient();
+
+  // Starts the player for a timed routine: everyone in `people` ([{ personId, freshWorkout }]), each
+  // with their own run in their app-state slice (named here, on the device, as every routine start is)
+  // and one group key when there is more than one. `steps` is buildPlaySteps' snapshot.
+  const start = useCallback(
+    ({ routine, steps, people, activePersonId }) => {
+      primeCues();
+      ensureRestNotificationPermission();
+      const now = Date.now();
+      const startedAt = new Date(now).toISOString();
+      const together = people.length > 1;
+      const groupKey = together ? newId() : null;
+      const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt }));
+      if (together) {
+        startRoutineTogether(routine.id, {
+          routineName: routine.name,
+          groupKey,
+          people: withKeys.map((p) => ({ personId: p.personId, freshWorkout: p.freshWorkout, key: p.runKey })),
+          activePersonId,
+          startedAt,
+          // Anyone not holding the device opens on the player when switched to.
+          firstPath: PLAY_PATH,
+        });
+      } else {
+        startRoutine(routine.id, {
+          routineName: routine.name,
+          freshWorkout: withKeys[0].freshWorkout,
+          key: withKeys[0].runKey,
+          personId: withKeys[0].personId,
+          startedAt,
+        });
+      }
+      // Starting a timed routine starts the workout, for everyone in it (phase 5, Nate Dec 7): one
+      // queued START_WORKOUT each, which opens or joins their live workout and ties their run to it,
+      // so the review's sets are saved there however late. A placeholder live session lights the
+      // session bar at once, exactly as a workout's first set does (ExerciseDetail's onMutate), and
+      // fetchLiveSession keeps it while the start is queued. One code path in every mode.
+      for (const p of withKeys) {
+        queryClient.setQueryData(
+          queryKeys.liveSession(p.personId),
+          (prev) => (prev && !isSessionEnded(p.personId, prev.id) ? prev : { id: null, startedAt }),
+        );
+        dispatchDurableWrite(queryClient, START_WORKOUT_MUTATION_KEY, {
+          personId: p.personId,
+          tempId: `start-${p.runKey}`,
+          startedAt,
+          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
+        });
+      }
+      update(() =>
+        createRun({
+          key: groupKey ?? withKeys[0].runKey,
+          routineId: routine.id,
+          routineName: routine.name,
+          steps,
+          people: withKeys,
+          now,
+        }),
+      );
+      navigate(PLAY_PATH);
+    },
+    [navigate, queryClient, startRoutine, startRoutineTogether, update],
+  );
+
+  const actions = useMemo(
+    () => ({
+      pause: () => act(pauseIn),
+      resume: () => act(resumeIn),
+      togglePause: () => act((r, now) => (r.pausedAt == null ? pauseIn(r, now) : resumeIn(r, now))),
+      skip: () => act(skipIn),
+      done: () => act(doneIn),
+      back: () => act(backIn),
+      addTime: () => act((r, now) => addTimeTo(r, now)),
+      end: () => act(endIn),
+      addPerson: (person) => act((r, now) => addPersonTo(r, person, now)),
+      removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
+      // Replaces the run wholesale: the review's edits and saves (phase 5).
+      replace: (fn) => update(fn),
+      // Forgets the run: after its review is saved or discarded.
+      clear: () => update(() => null),
+    }),
+    [act, update],
+  );
+
+  const value = useMemo(() => {
+    const ids = new Set((run?.people ?? []).map((p) => String(p.personId)));
+    return {
+      run,
+      // This login's run has been read from the device (a screen that needs a run waits for it).
+      ready: scopeKey != null && state.scopeKey === scopeKey,
+      isPlaying: run?.status === PLAYING,
+      inReview: run?.status === REVIEW,
+      // The player is minimized on this device (above).
+      minimized: !!run?.minimized,
+      // Whether a person is in this device's run (playing or waiting for review).
+      includes: (personId) => personId != null && ids.has(String(personId)),
+      start,
+      openPlayer,
+      ...actions,
+    };
+  }, [run, scopeKey, state.scopeKey, start, openPlayer, actions]);
+
+  return <TimedPlayContext.Provider value={value}>{children}</TimedPlayContext.Provider>;
+}
+
+// The run and its controls. Outside the provider (a test rendering one component, a screen outside
+// the app shell) it reads as "nothing playing", so a caller never has to guard for it.
+const NOTHING = {
+  run: null,
+  ready: true,
+  isPlaying: false,
+  inReview: false,
+  minimized: false,
+  includes: () => false,
+  start: () => {},
+  openPlayer: () => {},
+  pause: () => {},
+  resume: () => {},
+  togglePause: () => {},
+  skip: () => {},
+  done: () => {},
+  back: () => {},
+  addTime: () => {},
+  end: () => {},
+  addPerson: () => {},
+  removePerson: () => {},
+  replace: () => {},
+  clear: () => {},
+};
+
+export function useTimedPlay() {
+  return useContext(TimedPlayContext) ?? NOTHING;
+}
+
+// The time, for drawing the player: re-renders its caller every quarter second while the run plays,
+// and once a second otherwise (a paused clock still shows how long it has been paused for nothing,
+// but the review's banner time and the bar stay right). The run itself moves on in the provider.
+export function usePlayClock(active = true) {
+  const { run } = useTimedPlay();
+  const [now, setNow] = useState(() => Date.now());
+  const fast = active && run?.status === PLAYING && run.pausedAt == null;
+  useEffect(() => {
+    if (!active || !run) return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), fast ? TICK_MS : 1000);
+    return () => clearInterval(id);
+  }, [active, fast, run]);
+  return now;
+}

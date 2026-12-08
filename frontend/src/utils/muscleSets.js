@@ -57,7 +57,7 @@ export function muscleSets(digests, catalog, { weeks, zone, now }) {
       let sets = 0;
       for (const point of ex.sessions) {
         const day = dayOf(point.session, zone);
-        if (day != null && day >= rangeStart && day <= today) sets += point.items.length;
+        if (day != null && day >= rangeStart && day <= today) sets += point.allSets ?? point.items.length;
       }
       if (sets === 0) continue;
       totalSets += sets;

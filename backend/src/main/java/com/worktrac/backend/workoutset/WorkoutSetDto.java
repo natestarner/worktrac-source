@@ -7,12 +7,18 @@ import java.time.Instant;
 // exercise in the session -- see WorkoutSet.java for the full rule.
 //
 // durationSeconds is null for a strength set and populated (with reps 0) for a hold.
+//
+// elapsedSeconds, clockTimed and weightNotRecorded (phase 5) are new fields, so a build that predates
+// them ignores them: it never sees a rep set's time as a hold, and shows an unrecorded weight as 0.
+// clockTimed/weightNotRecorded are null (absent) unless true.
 public record WorkoutSetDto(Long id, Long sessionId, Long exerciseId, BigDecimal weight, int reps,
-                             Integer durationSeconds, String unit, Instant createdAt, Integer restSeconds) {
+                             Integer durationSeconds, String unit, Instant createdAt, Integer restSeconds,
+                             Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded) {
 
     public static WorkoutSetDto from(WorkoutSet set) {
         return new WorkoutSetDto(set.getId(), set.getSession().getId(), set.getExercise().getId(),
                 set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit(), set.getCreatedAt(),
-                set.getRestSeconds());
+                set.getRestSeconds(), set.getElapsedSeconds(), set.isClockTimed() ? Boolean.TRUE : null,
+                set.isWeightNotRecorded() ? Boolean.TRUE : null);
     }
 }

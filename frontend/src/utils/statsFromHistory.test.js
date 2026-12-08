@@ -147,3 +147,56 @@ describe('historyDigests', () => {
     expect(prBoard(historyDigests(null))).toEqual([]);
   });
 });
+
+// Phase 5's timed-routine facts (the shared "ranks" cases, applied to the fold). The oracle's random
+// Histories never carry these flags, so these pin the folds the server's TimedRoutineSaveTest pins.
+describe('timed routine sets', () => {
+  const workout = (id, startedAt, exerciseId, sets) => ({
+    id, startedAt, entries: [{ exerciseId, exerciseName: `Zorp ${exerciseId}`, sets }],
+  });
+  const zone = 'UTC';
+  const now = new Date('2026-12-07T18:00:00Z');
+
+  it("a Countdown's hold is not Longest time, but its load is Heaviest load held", () => {
+    const history = [
+      workout(2, '2026-12-06T10:00:00Z', 9, [{ weight: 20, reps: 0, unit: 'lb', durationSeconds: 90, clockTimed: true }]),
+      workout(1, '2026-12-05T10:00:00Z', 9, [{ weight: 0, reps: 0, unit: 'lb', durationSeconds: 45 }]),
+    ];
+    const records = exerciseRecords([digestSessions(history)], 9, { zone });
+    expect(records.longestHold.valueLb).toBe(45);
+    expect(records.heaviestLoadHeld.valueLb).toBe(20);
+    expect(prBoard([digestSessions(history)])[0].best.durationSeconds).toBe(45);
+  });
+
+  it('an exercise of nothing but Countdown holds has no PRs row and no trend points', () => {
+    const history = [workout(1, '2026-12-05T10:00:00Z', 9, [{ weight: 0, reps: 0, unit: 'lb', durationSeconds: 30, clockTimed: true }])];
+    expect(prBoard([digestSessions(history)])).toEqual([]);
+    expect(exerciseTrend([digestSessions(history)], 9, { weeks: 4, zone, now })).toEqual([]);
+  });
+
+  it('a weight not recorded is in no record or volume, but counts as a set, reps and time', () => {
+    const history = [
+      workout(2, '2026-12-06T10:00:00Z', 7, [{ weight: 0, reps: 30, unit: 'lb', weightNotRecorded: true, elapsedSeconds: 50 }]),
+      workout(1, '2026-12-05T10:00:00Z', 7, [{ weight: 100, reps: 5, unit: 'lb' }]),
+    ];
+    const digests = [digestSessions(history)];
+    const records = exerciseRecords(digests, 7, { zone });
+    expect(records.totalSets).toBe(1);
+    expect(records.mostReps.valueLb).toBe(5);
+    expect(records.bodyweightOnly).toBe(false);
+    expect(exerciseTrend(digests, 7, { weeks: 4, zone, now }).map((p) => p.sessionId)).toEqual([1]);
+    const overview = trendsOverview(digests, { weeks: 4, zone, now });
+    const week = overview.weeks.find((w) => w.totalSets > 0);
+    expect(week.totalSets).toBe(2);
+    expect(week.totalReps).toBe(35);
+    expect(week.totalHoldSeconds).toBe(50);
+    expect(week.totalVolumeLb).toBe(500);
+  });
+
+  it('an exercise with only unknown weights has no PRs row and empty records', () => {
+    const history = [workout(1, '2026-12-05T10:00:00Z', 7, [{ weight: 0, reps: 12, unit: 'lb', weightNotRecorded: true }])];
+    const digests = [digestSessions(history)];
+    expect(prBoard(digests)).toEqual([]);
+    expect(exerciseRecords(digests, 7, { zone }).totalSets).toBe(0);
+  });
+});

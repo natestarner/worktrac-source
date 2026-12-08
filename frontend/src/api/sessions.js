@@ -12,6 +12,15 @@ export function endWorkout(personId, endedAt) {
   return apiClient.post(`/api/people/${personId}/sessions/live/end`, endedAt ? { endedAt } : undefined);
 }
 
+// Start the live workout now (phase 5: a timed routine starting). Opens one, or joins the workout
+// already open, and ties the routine run to it so its sets are saved there even if the review is
+// saved days later (WorkoutSessionService#sessionForRoutineSet). Idempotent: a replay finds the run
+// and returns the same workout. `startedAt` is the tap, so a start queued with no signal opens the
+// workout at the time it began.
+export function startWorkout(personId, { startedAt, routineRun }) {
+  return apiClient.post(`/api/people/${personId}/sessions/live/start`, { startedAt, routineRun });
+}
+
 export function createPastSession(personId, startedAt) {
   return apiClient.post(`/api/people/${personId}/sessions`, { startedAt });
 }

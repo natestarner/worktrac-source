@@ -25,7 +25,7 @@ vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false) 
 // A two-person household, so the End closes the sheet at once (nothing to ask): these tests are
 // about what the End tap records. SessionBar.test.jsx covers the sheet's two states.
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ people: [{ id: 7 }, { id: 8 }], account: { id: 1 } }) }));
-vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ isMember: false }) }));
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ isMember: false, canWritePerson: () => true }) }));
 
 const PERSON = 7;
 
@@ -121,5 +121,52 @@ describe('EndWorkoutSheet', () => {
 
     expect(onEnded).toHaveBeenCalledWith({ hadSets: false, staysOpen: false });
     expect(onClose).toHaveBeenCalledWith({ reviewDue: false });
+  });
+});
+
+// A family timed routine's review (Nate, Dec 7): one End for everyone on the device. Each person in
+// `alsoEnds` gets exactly the End the person on screen gets.
+describe("EndWorkoutSheet: ending everyone's workout", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    queryClient.clear();
+    onlineManager.setOnline(true);
+  });
+  afterEach(() => {
+    queryClient.clear();
+    localStorage.clear();
+  });
+
+  it("ends the workout of everyone named with the person on screen's", () => {
+    queryClient.setQueryData(queryKeys.liveSession(PERSON), { id: 55, startedAt: '2026-12-07T10:00:00Z' });
+    queryClient.setQueryData(queryKeys.liveSession(8), { id: 56, startedAt: '2026-12-07T10:00:00Z' });
+    const onEnded = vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EndWorkoutSheet
+          personId={PERSON}
+          sessionId={55}
+          routine={{ name: 'Fam', status: '3 of 3 done', doneCount: 3, total: 3, hadSets: true }}
+          alsoEnds={[8]}
+          onCancel={() => {}}
+          onEndRoutineOnly={() => {}}
+          onEnded={onEnded}
+          onClose={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'End routine & everyone’s workout' }));
+
+    expect(isSessionEnded(PERSON, 55)).toBe(true);
+    expect(isSessionEnded(8, 56)).toBe(true);
+    expect(queryClient.getQueryData(queryKeys.liveSession(8))).toBeNull();
+    const ends = queryClient
+      .getMutationCache()
+      .getAll()
+      .filter((m) => m.options.mutationKey?.[0] === 'endWorkout')
+      .map((m) => m.state.variables.personId);
+    expect(ends.sort()).toEqual([7, 8]);
+    expect(onEnded).toHaveBeenCalledTimes(1);
   });
 });
