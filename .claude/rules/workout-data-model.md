@@ -640,13 +640,18 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   | Column | Means | Records / volume |
   |---|---|---|
   | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
-  | `clock_timed` | a Countdown chose when the hold stopped | never ranks for Longest time (`ranksOnValue`); its load still counts |
+  | `clock_timed` | a Countdown chose when the hold stopped | ranks like any hold (Nate, Dec 8: the review's Time field lets it be lowered, so one left alone was held for all of it) |
   | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
   `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
   V146 covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
   plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
   (`isHold`, ranking, the Time stepper), so it got its own column. CSV import/export of the three is
   deferred (`docs/architecture/import-export.md` lists them as not round-tripped yet).
+- **Discard ends the workout the routine opened (`freshWorkout`) while nothing is in it**
+  (`lib/endWorkout.js#liveWorkoutHasSets`: queued, in History, or seeded on the Log), through the
+  same `endWorkoutNow` the end sheet uses. Anything it can't rule out counts as a set.
+- **The player and review hide the status banners** (`AppShell`, the play route): the page is sized
+  to exactly one screen, and banners above it pushed the controls below the fold.
 - **Weight and reps come from each person's OWN target, then their last set on the exercise**
   (`timedReview.js#lastSetOn`, skipping hold sets; a not-recorded set still gives its reps, never its
   weight), else 0 for a bodyweight or timed exercise, else not recorded. Never another person's

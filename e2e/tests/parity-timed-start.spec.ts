@@ -55,7 +55,7 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
 
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
-    await expect(page.getByText('About 6 min · Run, Barbell Bench Press', { exact: true })).toBeVisible();
+    await expect(page.getByText('About 6 min + 1 untimed · Run, Barbell Bench Press', { exact: true })).toBeVisible();
   },
 
   async navigate(page) {

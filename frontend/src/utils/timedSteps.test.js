@@ -113,8 +113,9 @@ describe('the routine total', () => {
     expect(formatRoutineTotal([])).toBeNull();
   });
 
-  it('the Routines tab shows the length alone, or nothing', () => {
-    expect(formatRoutineLength(steps)).toBe('About 38 min');
+  it('the Routines tab shows the length and the untimed steps, or nothing', () => {
+    expect(formatRoutineLength(steps)).toBe('About 38 min + 2 untimed');
+    expect(formatRoutineLength(steps.slice(0, 1))).toBe('About 5 min');
     expect(formatRoutineLength([{ stepMode: UNTIL_DONE }])).toBeNull();
   });
 });
