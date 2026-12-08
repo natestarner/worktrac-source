@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -63,7 +64,9 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        now = Instant.now();
+        // Microseconds: SQL Server's DATETIME2 keeps 100ns steps, and Linux's clock (CI) has nanoseconds
+        // a round trip would round away (Windows' clock never shows it).
+        now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         String email = "timed-save-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, "Nate");
         token = registered.get("token").asText();
