@@ -266,7 +266,7 @@ describe('useRoutineStart', () => {
         [61, 60],
         [62, null],
       ]);
-      expect(steps[0].targets[7]).toEqual({ weight: 50, unit: 'lb', reps: 10, own: true });
+      expect(steps[0].targets[7]).toEqual({ weight: 50, unit: 'lb', reps: 10 });
       expect(clearRestTimer).toHaveBeenCalledWith(7);
       expect(appState.setRestTimer).toHaveBeenCalledWith({ personId: 7 });
     });

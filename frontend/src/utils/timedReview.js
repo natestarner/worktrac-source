@@ -22,11 +22,14 @@ import { resultsFor } from './timedPlay';
 // unsaved review keeps them until it is saved or discarded.
 
 // The latest set a person logged on an exercise, from their History (newest first) -- for the
-// weight and reps a step falls back to when they have no target.
-export function lastSetOn(history, exerciseId) {
+// weight and reps a step falls back to when they have no target. A set saved with its weight not
+// recorded still knows its reps, so `forReps` keeps it (Duet run, Dec 8: a routine's second run
+// asked again for the reps its first run saved); its 0 is never a weight to offer.
+export function lastSetOn(history, exerciseId, { forReps = false } = {}) {
   for (const session of history ?? []) {
     const entry = session.entries?.find((e) => String(e.exerciseId) === String(exerciseId));
-    const sets = entry?.sets?.filter((s) => !s.weightNotRecorded && s.durationSeconds == null) ?? [];
+    const sets =
+      entry?.sets?.filter((s) => (forReps || !s.weightNotRecorded) && s.durationSeconds == null) ?? [];
     if (sets.length > 0) return sets[sets.length - 1];
   }
   return null;
@@ -42,6 +45,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
     const did = result != null && !result.skipped;
     const target = step.targets?.[personId] ?? null;
     const last = timed ? null : lastSetOn(history, step.exerciseId);
+    const lastReps = timed ? null : lastSetOn(history, step.exerciseId, { forReps: true });
     const edit = edits[index] ?? {};
 
     let weight = null;
@@ -57,7 +61,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
     }
     if (edit.weight !== undefined) weight = edit.weight;
 
-    const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? last?.reps ?? null);
+    const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? lastReps?.reps ?? null);
     // A step the person did not do has no time of its own; ticked anyway, a Countdown keeps its set
     // time and anything else its own measure alone.
     const seconds = did ? result.seconds : null;

@@ -16,6 +16,7 @@ import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { editSession } from '../../api/sessions';
@@ -44,9 +45,14 @@ function routineBannerDismissKey(personId) {
   return `workout-tracker-routine-banner-dismissed-${personId}`;
 }
 
+// One stable empty list: the picker memoizes nothing on it, but a fresh [] per render is the shape
+// frontend-core.md warns about.
+const NO_ROUTINES = Object.freeze([]);
+
 export default function LogTab() {
   const navigate = useNavigate();
   const { setEndSheet } = useUI();
+  const { canWritePerson } = useAccountAccess();
   const {
     activePersonId,
     activeRoutineId,
@@ -81,6 +87,7 @@ export default function LogTab() {
     isFetching: routinesFetching,
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
+  const canWriteActive = canWritePerson(activePersonId);
   // Which exercise is open is the URL (/app/log/exercise/<id>); every open, switch and close goes
   // through this hook, so Back is the browser's own (useExerciseScreen.js).
   const { exerciseId: selectedExerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise } =
@@ -797,7 +804,10 @@ export default function LogTab() {
               // Favorites list would be showing on the next person's screen.
               key={activePersonId}
               personExercises={personExercises}
-              routines={routines}
+              // Starting a routine is the front door to a write for this person, so a login that may
+              // only look at them is offered none -- as on Routines, where Start is ReadOnlyWrapped
+              // (Duet run, Dec 8: a member started a sibling's routine that could log nothing).
+              routines={canWriteActive ? routines : NO_ROUTINES}
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
               unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
               loading={personExercisesLoading}

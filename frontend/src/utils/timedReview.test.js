@@ -17,7 +17,7 @@ function steps() {
     { stepId: 11, exerciseId: 1, exerciseName: 'Plank', stepMode: 'countdown', durationSeconds: 30, targets: {} },
     {
       stepId: 12, exerciseId: 2, exerciseName: 'Goblet Squat', stepMode: 'until_done', durationSeconds: null,
-      targets: { 7: { weight: 50, unit: 'lb', reps: 12, own: true } },
+      targets: { 7: { weight: 50, unit: 'lb', reps: 12 } },
     },
     { stepId: 13, exerciseId: 3, exerciseName: 'Push-up', stepMode: 'until_done', durationSeconds: null, targets: {} },
     { stepId: 14, exerciseId: 4, exerciseName: 'Curl', stepMode: 'until_done', durationSeconds: null, targets: {} },
@@ -101,6 +101,8 @@ describe('lastSetOn', () => {
     ];
     expect(lastSetOn(history, 4)).toMatchObject({ weight: 20, reps: 12 });
     expect(lastSetOn(history, 99)).toBeNull();
+    // Reps survive a weight not recorded: a routine's second run offers its first run's reps.
+    expect(lastSetOn(history, 4, { forReps: true })).toMatchObject({ reps: 10, weightNotRecorded: true });
   });
 });
 

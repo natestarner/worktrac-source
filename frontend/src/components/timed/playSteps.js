@@ -12,12 +12,16 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { needsTime } from '../../utils/timedSteps';
 
+// The creator's reps a family routine hands someone with no targets of their own (`ownTarget: false`,
+// shown in the builder as a hint: routineDraft.js) are not that person's target: the player shows
+// nothing for them and the review falls back to their own last time, never someone else's reps
+// (Duet run, Dec 8: Max was shown, then saved, Nate's 10 reps and earned a PR for them).
 function targetOf(step) {
-  if (!step) return null;
+  if (!step || step.ownTarget === false) return null;
   const weight = step.targetWeight ?? null;
   const reps = step.targetReps ?? null;
   if (weight == null && reps == null) return null;
-  return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps, own: step.ownTarget !== false };
+  return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps };
 }
 
 // `routine` is the starter's copy (the active person's list); `personIds` everyone in the run.

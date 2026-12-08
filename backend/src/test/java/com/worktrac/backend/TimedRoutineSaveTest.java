@@ -265,6 +265,26 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
         }
 
         @Test
+        @DisplayName("a set carrying the run's key but done long after its workout is outside the run, and names nothing")
+        void lateSetOutsideRun() throws Exception {
+            String key = UUID.randomUUID().toString();
+            Instant monday = now.minus(Duration.ofDays(3));
+            long mondayWorkout = start(run(key, monday), monday).get("id").asLong();
+            // A hand-logged set this morning, while the run's review still waits on the device.
+            Map<String, Object> late = set(bench, 135, 9, now.minusSeconds(60));
+            late.put("routineRun", run(key, monday));
+            JsonNode saved = log(late);
+            long today = saved.get("session").get("id").asLong();
+
+            assertThat(today).isNotEqualTo(mondayWorkout);
+            assertThat(jdbcTemplate.queryForObject("SELECT routine_name FROM workout_sessions WHERE id = ?",
+                    String.class, today)).as("this morning's workout keeps no routine name").isNull();
+            assertThat(jdbcTemplate.queryForObject("SELECT routine_run_id FROM workout_sets WHERE id = ?",
+                    Long.class, saved.get("set").get("id").asLong())).as("not in the run").isNull();
+            assertThat(runSession(key)).isEqualTo(mondayWorkout);
+        }
+
+        @Test
         @DisplayName("a set with no run still joins the live workout, as it always did")
         void plainSetUnchanged() throws Exception {
             long today = log(set(bench, 100, 5, now.minusSeconds(60))).get("session").get("id").asLong();
