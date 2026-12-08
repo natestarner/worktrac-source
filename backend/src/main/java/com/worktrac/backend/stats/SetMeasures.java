@@ -26,13 +26,13 @@ public class SetMeasures {
         this.unitConverter = unitConverter;
     }
 
-    // Whether a set competes for the records ranked by comparableValue (est. 1RM; Longest time for a
-    // hold) -- and so whether it can be a PR at all. Phase 5: a set whose weight was not recorded
-    // ranks for nothing (its 0 means "unknown", not bodyweight), and a hold whose time a Countdown set
-    // ranks for nothing on time, since the clock chose when to stop. Mirrored by formulas.js
-    // #ranksOnValue and pinned by the shared set-measure cases.
+    // Whether a set competes for the records ranked by comparableValue (est. 1RM, Longest time). A
+    // weight not recorded ranks for nothing (its 0 means "unknown", not bodyweight). A Countdown's hold
+    // DOES rank on its time (Nate, Dec 8: the review lets the time be lowered, so one left as it is
+    // was held for the whole countdown). Mirrored by formulas.js#ranksOnValue and pinned by the shared
+    // set-measure cases.
     public static boolean ranksOnValue(WorkoutSet set) {
-        return !set.isWeightNotRecorded() && !set.isClockTimed();
+        return !set.isWeightNotRecorded();
     }
 
     // Whether a set competes for the records ranked by its load (top weight, Heaviest load held,

@@ -92,6 +92,14 @@ public class RoutineRunService {
             // or confused key: keep the set, outside any run.
             return;
         }
+        if (run.getWorkoutSessionId() != null && !run.getWorkoutSessionId().equals(session.getId())) {
+            // The run already belongs to another workout, and this set landed elsewhere: done too long
+            // after that workout for sessionForRoutineSet to put it there. It is not part of the run
+            // (Duet run, Dec 8: a set logged by hand the next morning, while the run's review still
+            // waited, carried its key and renamed that morning's workout after the routine). Keep the
+            // set, outside any run, and leave this workout's name alone.
+            return;
+        }
         Long stepId = ref.stepId() != null && run.getRoutineId() != null
                 && stepRepository.existsByIdAndRoutine_Id(ref.stepId(), run.getRoutineId())
                 ? ref.stepId()

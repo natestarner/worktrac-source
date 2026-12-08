@@ -305,10 +305,18 @@ export default function AppShell() {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <OfflineBanner />
-      <ConnectionTroubleBanner />
-      <UpdateAppBanner />
-      <OfflineRecoveryPrompt />
+      {/* Not on the timed player and its review, a full page sized to exactly one screen: banners
+          above it pushed its controls and the review's Save below the fold (Duet run, Dec 8). It is
+          the route, not connectivity, and nothing is hidden for long: they are back the moment the
+          player is minimized or closed, and the player itself logs nothing. */}
+      {!isPlayPath(location.pathname) && (
+        <>
+          <OfflineBanner />
+          <ConnectionTroubleBanner />
+          <UpdateAppBanner />
+          <OfflineRecoveryPrompt />
+        </>
+      )}
       {/* Only what is doing real work stays on screen. All three bars used to travel together as
           one sticky unit, which cost 218px portrait / 178px landscape of permanent chrome -- on an
           iPhone held sideways mid-set that is ~46% of the viewport spent on navigation. So:

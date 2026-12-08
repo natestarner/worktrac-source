@@ -42,7 +42,7 @@ describe('workoutHeadline', () => {
 
   it('names the starting point for the first workout ever', () => {
     expect(headline([today([BENCH(100)])])).toBe(
-      'Your first workout is in. Everything from here is measured against today.',
+      'Your first workout. Everything from here is measured against today.',
     );
   });
 

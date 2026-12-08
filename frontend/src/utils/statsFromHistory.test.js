@@ -157,21 +157,20 @@ describe('timed routine sets', () => {
   const zone = 'UTC';
   const now = new Date('2026-12-07T18:00:00Z');
 
-  it("a Countdown's hold is not Longest time, but its load is Heaviest load held", () => {
+  it("a Countdown's hold ranks like any hold (Nate, Dec 8)", () => {
     const history = [
       workout(2, '2026-12-06T10:00:00Z', 9, [{ weight: 20, reps: 0, unit: 'lb', durationSeconds: 90, clockTimed: true }]),
       workout(1, '2026-12-05T10:00:00Z', 9, [{ weight: 0, reps: 0, unit: 'lb', durationSeconds: 45 }]),
     ];
     const records = exerciseRecords([digestSessions(history)], 9, { zone });
-    expect(records.longestHold.valueLb).toBe(45);
+    expect(records.longestHold.valueLb).toBe(90);
     expect(records.heaviestLoadHeld.valueLb).toBe(20);
-    expect(prBoard([digestSessions(history)])[0].best.durationSeconds).toBe(45);
+    expect(prBoard([digestSessions(history)])[0].best.durationSeconds).toBe(90);
   });
 
-  it('an exercise of nothing but Countdown holds has no PRs row and no trend points', () => {
+  it('an exercise of nothing but Countdown holds has a PRs row', () => {
     const history = [workout(1, '2026-12-05T10:00:00Z', 9, [{ weight: 0, reps: 0, unit: 'lb', durationSeconds: 30, clockTimed: true }])];
-    expect(prBoard([digestSessions(history)])).toEqual([]);
-    expect(exerciseTrend([digestSessions(history)], 9, { weeks: 4, zone, now })).toEqual([]);
+    expect(prBoard([digestSessions(history)])[0].best.durationSeconds).toBe(30);
   });
 
   it('a weight not recorded is in no record or volume, but counts as a set, reps and time', () => {

@@ -91,7 +91,8 @@ export function workoutHeadline(digests, { workoutId, ready, zone, now, windowSt
 
   const workoutCount = digests.reduce((n, digest) => n + digest.workouts.length, 0);
   if (workoutCount === 1 && hiddenSessions === 0) {
-    return line('Your first workout is in. Everything from here is measured against today.', 'Everything from here');
+    // Not "is in": ending only a routine leaves the workout running (Duet run, Dec 8).
+    return line('Your first workout. Everything from here is measured against today.', 'Everything from here');
   }
 
   const trendOpts = { weeks: ALL_WEEKS, zone, now, windowStart };

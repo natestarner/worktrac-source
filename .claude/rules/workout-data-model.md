@@ -625,6 +625,9 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   is from BEFORE it began; else a new workout at the set's time, already ended if a live one exists or
   it is stale. Same person lock as `getOrCreateLiveSession`. A set with no run never comes here.
   `TimedRoutineSaveTest` pins each branch. **Never "simplify" it back to the live workout.**
+  A set that carries the run's key but lands OUTSIDE the run's workout (past AUTOCLOSE of it: a hand
+  set logged the next morning while the review still waits) is kept outside the run and names
+  nothing (`RoutineRunService#attach`; Duet run, Dec 8: it renamed that morning's workout).
 - **The client must never promote that answer to the live workout.** `LOG_SET`'s and
   `START_WORKOUT`'s `onSettled` write `liveSession` only for a session with `endedAt == null` that
   `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). The review then
@@ -637,16 +640,24 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   | Column | Means | Records / volume |
   |---|---|---|
   | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
-  | `clock_timed` | a Countdown chose when the hold stopped | never ranks for Longest time (`ranksOnValue`); its load still counts |
+  | `clock_timed` | a Countdown chose when the hold stopped | ranks like any hold (Nate, Dec 8: the review's Time field lets it be lowered, so one left alone was held for all of it) |
   | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
   `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
   V146 covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
   plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
   (`isHold`, ranking, the Time stepper), so it got its own column. CSV import/export of the three is
   deferred (`docs/architecture/import-export.md` lists them as not round-tripped yet).
+- **Discard ends the workout the routine opened (`freshWorkout`) while nothing is in it**
+  (`lib/endWorkout.js#liveWorkoutHasSets`: queued, in History, or seeded on the Log), through the
+  same `endWorkoutNow` the end sheet uses. Anything it can't rule out counts as a set.
+- **The player and review hide the status banners** (`AppShell`, the play route): the page is sized
+  to exactly one screen, and banners above it pushed the controls below the fold.
 - **Weight and reps come from each person's OWN target, then their last set on the exercise**
-  (`timedReview.js#lastSetOn`, skipping not-recorded and hold sets), else 0 for a bodyweight or timed
-  exercise, else not recorded. Never another person's target.
+  (`timedReview.js#lastSetOn`, skipping hold sets; a not-recorded set still gives its reps, never its
+  weight), else 0 for a bodyweight or timed exercise, else not recorded. Never another person's
+  target, and never the creator's reps a family routine hands someone with none (`ownTarget: false`):
+  `playSteps.js` drops those, so the player shows nothing for that person (Duet run, Dec 8: Max was
+  saved Nate's 10 reps and earned a PR for them).
 - **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
   Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
   step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips

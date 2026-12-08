@@ -17,7 +17,7 @@ function steps() {
     { stepId: 11, exerciseId: 1, exerciseName: 'Plank', stepMode: 'countdown', durationSeconds: 30, targets: {} },
     {
       stepId: 12, exerciseId: 2, exerciseName: 'Goblet Squat', stepMode: 'until_done', durationSeconds: null,
-      targets: { 7: { weight: 50, unit: 'lb', reps: 12, own: true } },
+      targets: { 7: { weight: 50, unit: 'lb', reps: 12 } },
     },
     { stepId: 13, exerciseId: 3, exerciseName: 'Push-up', stepMode: 'until_done', durationSeconds: null, targets: {} },
     { stepId: 14, exerciseId: 4, exerciseName: 'Curl', stepMode: 'until_done', durationSeconds: null, targets: {} },
@@ -93,6 +93,16 @@ describe('reviewRows', () => {
   });
 });
 
+describe('an edited time', () => {
+  it("wins over the Countdown's, and 0:00 (null) falls back to the step's set time", () => {
+    const run = reviewed({ 0: { 7: did(30, T0, { clockTimed: true }) } });
+    const lowered = reviewRows(editRow(run, 7, 0, { seconds: 22 }), 7, { exerciseOf })[0];
+    expect(rowSet(lowered).durationSeconds).toBe(22);
+    const cleared = reviewRows(editRow(run, 7, 0, { seconds: null }), 7, { exerciseOf })[0];
+    expect(rowSet(cleared).durationSeconds).toBe(30);
+  });
+});
+
 describe('lastSetOn', () => {
   it('reads the newest workout first and skips sets with no weight recorded', () => {
     const history = [
@@ -101,6 +111,8 @@ describe('lastSetOn', () => {
     ];
     expect(lastSetOn(history, 4)).toMatchObject({ weight: 20, reps: 12 });
     expect(lastSetOn(history, 99)).toBeNull();
+    // Reps survive a weight not recorded: a routine's second run offers its first run's reps.
+    expect(lastSetOn(history, 4, { forReps: true })).toMatchObject({ reps: 10, weightNotRecorded: true });
   });
 });
 

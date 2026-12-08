@@ -124,10 +124,14 @@ export function formatRoutineTotal(steps) {
   return untimed > 0 ? `${about}, plus ${untimedText}` : about;
 }
 
-// The routine's length alone, for the Routines tab ("About 52 min"), or null when nothing is timed.
+// The routine's length for the Routines tab ("About 52 min", "About 52 min + 2 untimed"), or null
+// when nothing is timed. Untimed steps are said, as the builder and the player say them (Duet run,
+// Dec 8: the card alone left them out).
 export function formatRoutineLength(steps) {
-  const { seconds } = routineTotal(steps);
-  return seconds > 0 ? `About ${Math.max(1, Math.round(seconds / 60))} min` : null;
+  const { seconds, untimed } = routineTotal(steps);
+  if (seconds <= 0) return null;
+  const about = `About ${Math.max(1, Math.round(seconds / 60))} min`;
+  return untimed > 0 ? `${about} + ${untimed} untimed` : about;
 }
 
 // Which of Your targets a step asks for: a rep exercise weight and reps; a Time exercise that takes a

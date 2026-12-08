@@ -42,6 +42,9 @@ vi.mock('../../api/exercises', () => ({
   listPersonExercises: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// An owner unless a test says otherwise (a member looking at someone else).
+let mockCanWrite = true;
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
@@ -332,6 +335,18 @@ describe('LogTab routine nav button placement', () => {
     render(logRoutesFor());
     fireEvent.click(screen.getByRole('button', { name: 'mock-start Push Day' }));
     expect(appState.startRoutine).toHaveBeenLastCalledWith(9, { routineName: 'Push Day', freshWorkout: true });
+  });
+
+  it('offers no routine to start for a person this login may only look at', () => {
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null }));
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    mockCanWrite = false;
+    try {
+      render(logRoutesFor());
+      expect(screen.queryByRole('button', { name: 'mock-start Push Day' })).toBeNull();
+    } finally {
+      mockCanWrite = true;
+    }
   });
 
   describe('ending a routine early', () => {

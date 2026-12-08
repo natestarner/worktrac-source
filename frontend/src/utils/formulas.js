@@ -149,10 +149,11 @@ export function comparableValue(set) {
 
 // Whether a set competes for the records ranked by comparableValue (est. 1RM, Longest time, and so
 // any PR flag that reads it). A weight not recorded (a timed routine's step saved by someone with
-// no weight to use, phase 5) knows only its reps; a Countdown's hold ran for the time the routine
-// set, not the person. Mirrors SetMeasures.java#ranksOnValue, pinned by the shared "ranks" cases.
+// no weight to use, phase 5) knows only its reps. A Countdown's hold DOES rank on its time (Nate,
+// Dec 8: the review lets the time be lowered, so one left as it is was held for the whole
+// countdown). Mirrors SetMeasures.java#ranksOnValue, pinned by the shared "ranks" cases.
 export function ranksOnValue(set) {
-  return set != null && !set.weightNotRecorded && !set.clockTimed;
+  return set != null && !set.weightNotRecorded;
 }
 
 // Whether a set competes for the records ranked by its LOAD (top weight, Heaviest load held) and
