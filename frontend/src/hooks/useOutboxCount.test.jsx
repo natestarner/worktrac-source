@@ -67,6 +67,32 @@ describe('getQueuedWriteCount', () => {
     await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalled());
     expect(getQueuedWriteCount(client)).toBe(0);
   });
+
+  // #688: two writes sent together online. The second waits its turn in the serial scope, which
+  // TanStack reports as isPaused -- it is next in line, not stuck, so the banner must not show.
+  it('does not count a write waiting its turn behind a healthy first attempt in flight', async () => {
+    const client = newClient();
+    logLiveSet.mockReturnValue(new Promise(() => {}));
+    dispatchLogSet(client);
+    dispatchLogSet(client);
+    await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalledTimes(1));
+    const states = client.getMutationCache().getAll().map((m) => m.state.isPaused);
+    expect(states).toEqual([false, true]); // the follower really is "paused" -- the trap this guards
+    expect(getQueuedWriteCount(client)).toBe(0);
+    expect(getUnsyncedWriteCount(client)).toBe(2);
+  });
+
+  // Once anything struggles, everything waiting counts again, as it always did: the errored write,
+  // and the one queued behind the write now in flight (which itself stays uncounted).
+  it('counts the writes waiting their turn once any outbox write has failed', async () => {
+    const client = newClient();
+    logLiveSet.mockRejectedValueOnce({ status: 500 }).mockReturnValue(new Promise(() => {}));
+    dispatchLogSet(client);
+    dispatchLogSet(client);
+    dispatchLogSet(client);
+    await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalledTimes(2));
+    expect(getQueuedWriteCount(client)).toBe(2);
+  });
 });
 
 // The SAFETY counterpart. Every case below is the same scenario as one above -- the point is

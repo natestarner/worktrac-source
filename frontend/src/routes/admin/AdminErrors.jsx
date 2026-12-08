@@ -21,7 +21,12 @@ function Endpoint({ row }) {
 
 const GROUP_COLUMNS = [
   { key: 'kind', label: 'Kind', render: (row) => <AdminPill>{KIND_LABELS[row.kind] ?? row.kind}</AdminPill> },
-  { key: 'route', label: 'Endpoint', render: (row) => <Endpoint row={row} /> },
+  {
+    key: 'route',
+    label: 'Endpoint',
+    render: (row) => <Endpoint row={row} />,
+    filterText: (row) => row.method ?? '',
+  },
   {
     key: 'exceptionClass',
     label: 'Error',
@@ -37,7 +42,12 @@ const GROUP_COLUMNS = [
 const RECENT_COLUMNS = [
   { key: 'occurredAt', label: 'When', render: (row) => formatDateTime(row.occurredAt) },
   { key: 'status', label: 'Status' },
-  { key: 'route', label: 'Endpoint', render: (row) => <Endpoint row={row} /> },
+  {
+    key: 'route',
+    label: 'Endpoint',
+    render: (row) => <Endpoint row={row} />,
+    filterText: (row) => row.method ?? '',
+  },
   { key: 'userEmail', label: 'Login', render: (row) => row.userEmail || '—' },
   { key: 'clientBuild', label: 'App build', render: (row) => row.clientBuild || '—' },
   // Paste into the "one person's request trail" query in docs/azure-read-only-access.md.
@@ -82,6 +92,8 @@ export default function AdminErrors() {
 
       <AdminSection title="By endpoint" note="The same error from the same endpoint, counted together, newest first.">
         <AdminTable
+          tableId="errors-by-endpoint"
+          name="Errors by endpoint"
           columns={GROUP_COLUMNS}
           rows={data.groups}
           rowKey={(row) => `${row.kind}|${row.method}|${row.route}|${row.exceptionClass}`}
@@ -94,6 +106,8 @@ export default function AdminErrors() {
         note="One by one. The correlation id finds the request's full trail, stack trace included, in the container logs."
       >
         <AdminTable
+          tableId="errors-recent"
+          name="Recent errors"
           columns={RECENT_COLUMNS}
           rows={data.recent}
           rowKey={(row) => row.id}

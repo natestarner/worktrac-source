@@ -23,6 +23,19 @@ Full narrative: `docs/architecture/trends.md`.
 | est. 1RM, and the number a set ranks by | `formulas.js#epley` / `#comparableValue` | `EpleyCalculator` / `SetMeasures#comparableValue` | `shared/record-rules/set-measures-cases.json` |
 | top weight, and pounds generally | `formulas.js#weightLb` / `#toLb` | `SetMeasures#weightLb` / `UnitConverter` | same file |
 | session volume | `sessionVolume.js` | `SessionVolume` | `shared/record-rules/session-volume-cases.json` |
+| does a set rank at all (phase 5) | `formulas.js#ranksOnValue` / `#ranksOnWeight` | `SetMeasures#ranksOnValue` / `#ranksOnWeight` | `set-measures-cases.json` |
+| active time (Trends' Time, the grid's minutes) | `formulas.js#activeSeconds` | `SetMeasures#activeSeconds` | same file |
+
+- **A timed routine's set can rank for less (phase 5, V145).** A **weight not recorded** ranks for
+  nothing and adds no volume: its stored 0 means "unknown", never bodyweight. A **Countdown's** hold
+  (`clockTimed`) never ranks for Longest time (the clock chose when to stop) but its load still
+  counts. Both are still sets and workouts (Sets, the grid, times done). Every record reader asks
+  `ranksOnValue` / `ranksOnWeight` first: `statsFromHistory.js`, `historyPrFlags.js`,
+  `prDetection.js`, `exerciseSummaryFromHistory.js`, `sessionVolume.js` and `StatsService`. A new
+  record reader that skips them crowns a Countdown or an unknown weight. Counts of sets do NOT skip
+  them: the muscle map reads a digest point's `allSets`, not its ranked `items`.
+- **Active time is a hold's seconds or a rep step's `elapsedSeconds`**, never rest and never how
+  long a workout was open.
 
 - **Nothing else re-derives these.** No inline `toLb(set.weight)`, no local copy of the weight-0 /
   hold branches (`prMeasures.js#est1rmEntry` had one), no `weight × reps` outside `SessionVolume` /

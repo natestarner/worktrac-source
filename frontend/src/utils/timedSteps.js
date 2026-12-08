@@ -1,0 +1,174 @@
+// A timed routine's steps (phase 3 of the timed and family routines plan): the rules every screen
+// that shows one reads, so the builder, the Routines tab, the start and the Log screen's Target line
+// can never disagree. Pure functions over a step (a builder draft row or a RoutineDto step) and its
+// exercise (a catalog row).
+//
+// A step's SHARED settings live on the step (routine_exercises, V143): stepMode ('countdown' |
+// 'until_done'), durationSeconds, restAfterSeconds, note. Each person's weight and reps are theirs
+// (routine_step_targets). They mean something only on a routine whose type is 'timed'; on a standard
+// routine they are kept, hidden, for when Timed goes back on.
+
+import { formatRestTime } from './datetime';
+import { formatTarget } from './formatSet';
+import { LOAD_EXTERNAL, loadTypeOf } from './exerciseLoad';
+
+export const COUNTDOWN = 'countdown';
+export const UNTIL_DONE = 'until_done';
+
+export const ROUTINE_TIMED = 'timed';
+export const ROUTINE_STANDARD = 'standard';
+
+// The step note's limit: routine_exercises.note is NVARCHAR(200) and RoutineExerciseRequest says so.
+export const STEP_NOTE_MAX = 200;
+
+// The longest time the app's min:sec wheel can set (DurationWheel), and the column's CHECK.
+export const STEP_SECONDS_MAX = 3599;
+
+// Whether a routine (a RoutineDto, or the builder's draft) is a timed one. Absent (a cache from before
+// phase 3) is standard.
+export function isTimedRoutine(routine) {
+  return routine?.routineType === ROUTINE_TIMED || routine?.timed === true;
+}
+
+// The library's cardio, by name: there is no "cardio" field, and these keep their real muscles for
+// search and the drawing (V129), so the muscle list can't say. The 12 from V128 plus the two older
+// cardio-style rows (V93's Jump Rope and Battle Ropes). A household's own exercise counts when its
+// muscles include Cardio. timedSteps.test.js checks every name here is a library exercise.
+export const LIBRARY_CARDIO = [
+  'Air Bike',
+  'Battle Rope Double Slam',
+  'Battle Ropes',
+  'Bike Ride',
+  'Elliptical',
+  'Jump Rope',
+  'Rowing Machine',
+  'Run',
+  'SkiErg',
+  'Stair Climber',
+  'Stationary Bike',
+  'Treadmill Run',
+  'Treadmill Walk',
+  'Walk',
+];
+const CARDIO_NAMES = new Set(LIBRARY_CARDIO.map((n) => n.toLowerCase()));
+
+export function isCardio(exercise) {
+  if (!exercise) return false;
+  if (CARDIO_NAMES.has(String(exercise.name ?? '').toLowerCase())) return true;
+  return [...(exercise.primaryMuscles ?? []), ...(exercise.secondaryMuscles ?? [])].includes('cardio');
+}
+
+export function isTimeExercise(exercise) {
+  return exercise?.trackingType === 'duration';
+}
+
+// What a step starts as the moment it is in a timed routine (Nate, Dec 3): cardio a 5:00 Countdown,
+// any other Time exercise a 0:30 Countdown, a rep exercise Until done. No rest and no note.
+export function stepDefaults(exercise) {
+  if (isTimeExercise(exercise)) {
+    return { stepMode: COUNTDOWN, durationSeconds: isCardio(exercise) ? 300 : 30 };
+  }
+  return { stepMode: UNTIL_DONE, durationSeconds: null };
+}
+
+// A step that has never been in a timed routine (no mode yet) gets its defaults; one that has keeps
+// what it has. The exercise may be unknown for a moment (a catalog still loading): then nothing is
+// filled in, and the next call does it.
+export function withStepDefaults(step, exercise) {
+  if (step.stepMode === COUNTDOWN || step.stepMode === UNTIL_DONE || !exercise) return step;
+  return { ...step, ...stepDefaults(exercise) };
+}
+
+// A Countdown step with no time is the builder's amber "Set time"; starting anyway runs it as Until
+// done.
+export function needsTime(step) {
+  return step?.stepMode === COUNTDOWN && !(step.durationSeconds > 0);
+}
+
+function countsDown(step) {
+  return step?.stepMode === COUNTDOWN && step.durationSeconds > 0;
+}
+
+// The rest after a step, in seconds, as it is RUN: none after the last step (the routine ends there),
+// and none when unset. A last step's rest is kept, hidden, in case it moves up again.
+export function restAfter(step, index, count) {
+  if (index >= count - 1) return 0;
+  return step?.restAfterSeconds > 0 ? step.restAfterSeconds : 0;
+}
+
+// The header's total: every countdown and every rest, and how many steps have no time to add
+// (Until done, or a Countdown with no time yet).
+export function routineTotal(steps) {
+  const list = steps ?? [];
+  let seconds = 0;
+  let untimed = 0;
+  list.forEach((step, i) => {
+    if (countsDown(step)) seconds += step.durationSeconds;
+    else untimed += 1;
+    seconds += restAfter(step, i, list.length);
+  });
+  return { seconds, untimed };
+}
+
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+// "About 52 min, plus 2 untimed steps" (the plan's wording). Under a minute reads as "About 1 min":
+// it is an estimate, never a countdown.
+export function formatRoutineTotal(steps) {
+  const { seconds, untimed } = routineTotal(steps);
+  const untimedText = plural(untimed, 'untimed step', 'untimed steps');
+  if (seconds === 0) return untimed === 0 ? null : untimedText.replace(/^./, (c) => c.toUpperCase());
+  const about = `About ${Math.max(1, Math.round(seconds / 60))} min`;
+  return untimed > 0 ? `${about}, plus ${untimedText}` : about;
+}
+
+// The routine's length alone, for the Routines tab ("About 52 min"), or null when nothing is timed.
+export function formatRoutineLength(steps) {
+  const { seconds } = routineTotal(steps);
+  return seconds > 0 ? `About ${Math.max(1, Math.round(seconds / 60))} min` : null;
+}
+
+// Which of Your targets a step asks for: a rep exercise weight and reps; a Time exercise that takes a
+// weight (a farmer's carry) weight only; any other Time exercise none.
+export function targetFieldsFor(exercise) {
+  if (!isTimeExercise(exercise)) return { weight: true, reps: true };
+  return { weight: loadTypeOf(exercise) === LOAD_EXTERNAL, reps: false };
+}
+
+// The person's targets as text ("135 lb × 10"), or null. A Time exercise's reps are never shown.
+function targetText(step, exercise) {
+  const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
+  return formatTarget({
+    targetWeight: fields.weight ? step.targetWeight : null,
+    targetUnit: step.targetUnit,
+    targetReps: fields.reps ? step.targetReps : null,
+  });
+}
+
+// A collapsed step's one-line summary in the builder: "6:00", "Until done · 135 lb × 10". The amber
+// "Set time" and the rest row are drawn apart from it.
+export function stepSummary(step, exercise) {
+  const parts = [];
+  if (step.stepMode === UNTIL_DONE) parts.push('Until done');
+  else if (countsDown(step)) parts.push(formatRestTime(step.durationSeconds));
+  const target = targetText(step, exercise);
+  if (target) parts.push(target);
+  return parts.join(' · ');
+}
+
+// The Log screen's Target line for a step of the routine being followed: what it shows after
+// "Target". On a timed routine the countdown's time, the person's own targets and the rest after it
+// ("6:00 · rest 1:00", "135 lb × 10 · rest 1:30"); on any other routine the targets alone, as before.
+// Null when there is nothing to show. Shown, NEVER prefilled (docs/incidents/2026-08-12).
+export function formatStepTarget(step, { timed = false, restSeconds = 0 } = {}) {
+  if (!step) return null;
+  if (!timed) return formatTarget(step);
+  const parts = [];
+  if (countsDown(step)) parts.push(formatRestTime(step.durationSeconds));
+  const target = formatTarget(step);
+  if (target) parts.push(target);
+  if (restSeconds > 0) parts.push(`rest ${formatRestTime(restSeconds)}`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}

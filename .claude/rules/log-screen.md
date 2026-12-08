@@ -1,6 +1,9 @@
 ---
 paths:
   - "frontend/src/components/log/**"
+  - "frontend/src/components/timed/**"
+  - "frontend/src/context/TimedPlayContext.jsx"
+  - "frontend/src/utils/timedPlay.js"
 ---
 
 # Log screen (`ExerciseDetail.jsx` and friends)
@@ -847,6 +850,73 @@ earlier exercise as complete.
   icon, not colour alone. Use `aria-label` rather than an `sr-only` span: browsers differ on
   whitespace around a visually hidden span, and e2e selects pills by exact name.
 
+### The Target line: what the routine prescribes here, shown and NEVER prefilled
+
+`ExerciseDetail`'s Target line reads the routine step at `routineIndex` (`prescribed`, from
+`LogTab`; by position, never by exercise id, since a routine may repeat an exercise). It is text
+and nothing else: it never writes the weight, reps or Time fields
+(`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`).
+
+- **On a TIMED routine (phase 3) it also carries the step's time, the rest after it and the step
+  note** ("Target 5:00 · rest 0:30 · Easy pace"): `prescribedTimed` / `prescribedRestSeconds` from
+  `LogTab`, formatted by `timedSteps.js#formatStepTarget`, the one rule the builder uses too. The rest
+  is as it is RUN (`restAfter`: none after the last step). On any other routine it is the targets
+  alone, exactly as before.
+- **Nothing counts down here, ever: the player does (phase 4).** With early access, starting a timed
+  routine opens the player (`components/timed/`, below) instead of today's routine flow, so this
+  line shows the step's time only where the player is not running it. Don't start a timer from it.
+- Pinned by `ExerciseDetail.test.jsx`'s "Target line" block (verified red without the note).
+
+### While the player runs someone's routine, the Log page steps aside
+
+A person in a playing timed run (`useTimedPlay().includes(personId)`, with their run key on both the
+player's run and their own `routineRun`) still has a Log page: they can open it from the playing bar's
+tabs and log off-script. Three things change there, all in `LogTab` / `ExerciseDetail`:
+
+- **No routine card, no Target line** (`inPlayer`): the player is the routine's one place. Two places
+  that each move the routine on would disagree about where it is.
+- **A set logged there carries the player's step** (`playerStepIdFor`: the step on screen, or the next
+  one when it is the same exercise), so it counts for that step exactly as a routine-card set would.
+- **The rest timer does not start** for a person in the run: the player's own rest is the rest, and a
+  second clock under the playing bar would contradict it.
+
+The player itself logs nothing (Nate, Dec 4): it keeps a result per step and person
+(`utils/timedPlay.js`, `results[seg][personId]` = seconds, skipped, clock-timed) for the review to
+save (phase 5), so in-player logging can later go through the same save path. Its rules:
+
+- **One run per device, wall clock only.** `TimedPlayContext` holds it and writes it to localStorage
+  synchronously on every change (`lib/timedPlayPersistence.js`, keyed by account and LOGIN, the same
+  reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
+  counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
+  `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that it keeps the time it
+  ran. A run waiting on a Done, or paused, for `IDLE_END_MS` ends at the moment it went idle.
+- **Starting goes through `useRoutineStart`** like any routine (`plays(routine)` = timed and early
+  access), and so through `startRoutine` / `startRoutineTogether`: each person still gets their own
+  run in their own slice, which is what the routine's end, History and the report read. A family run
+  passes `firstPath: PLAY_PATH`, so whoever is switched to opens the player, not a Log step.
+- **Ending stamps each person's run with when it ended** (`stampRoutineRunEnded`), once, and the run
+  waits for its review; Discard ends everyone's routine (`endRoutineFor`) and forgets the run.
+- **Minimized, the SessionBar becomes the playing bar** (`frontend-core.md`, "The bottom chrome").
+- **Ended, the player IS the review (phase 5, `TimedReview.jsx`).** Rows from
+  `timedReview.js#reviewRows`; edits go into the persisted run (`play.replace` + `editRow`), so a
+  reload keeps them. Save dispatches one durable `LOG_SET` per ticked step (`reviewWrites`), then the
+  routine's end question for the active person if the run is in their OPEN workout
+  (`runInLiveWorkout`), else `endRoutineFor` + "Routine saved to History." Data rules:
+  `workout-data-model.md`, "Timed routines: the review and save".
+- **A set logged on the Log page during the run marks the player's step saved**
+  (`LogTab#handleSetLogged` → `markStepSaved` with the set's tempId, through `playerStepIndexFor`,
+  only while the run is `playing`). That mark is what keeps the review from logging it twice; don't
+  route it through `recordRoutineStepLogged`, which is the routine CARD's progress.
+- **The Log page says a review is waiting**: a "Routine to review" card ("Unsaved routine from 6:10
+  PM", Review opens the player), for anyone in the run, never while a past session is being edited.
+  While the review waits the bottom bar stays the playing bar, so there is no End workout there: the
+  review is the way out (Save or Discard).
+- Pinned by `timedPlay.test.js`, `TimedPlayContext.test.jsx`, `TimedPlayer.test.jsx`,
+  `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts` (all verified red with
+  offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
+  service worker).
+
 ### Every routine control lives in the card, and none of them may be gated on `selectedExercise`
 
 `LogTab`'s routine card renders above **both** the picker and the exercise screen, which makes it
@@ -863,13 +933,19 @@ readout there with nothing but the pills to act on.
   control that cleared routine state was `Finish routine`, which appears on the **last** step
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
-- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03)** — the
-  end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`, rendered by
-  `SessionBar`; `LogTab#askToEndRoutine` opens it through UIContext's `endSheet`). Title
-  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), the workout's card, "Your workout
-  keeps going until you end it.", then three stacked buttons, each naming what it ENDS:
-  - **End routine & workout** = the End workout tap exactly (no second confirm); the sheet carries
-    on as "Workout done" with the card.
+- **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03), and so does the
+  session bar's `End workout` while a routine runs (2026-12-06; it used to end the routine
+  silently)** — the end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`,
+  rendered by `SessionBar`; `LogTab#askToEndRoutine` and the bar open it through UIContext's
+  `endSheet`, both building the facts with `routineProgress.js#routineQuestion`, the bar through
+  `hooks/useRoutineQuestion.js` since LogTab is not mounted on other tabs). Title
+  "End {routine}?", a status line ("2 of 3 done · 1 skipped"), "Your workout keeps going until
+  you end it.", then three stacked buttons, each naming what it ENDS. **ONE sheet** (Nate,
+  2026-12-06; a question with no card followed by a "Routine complete" screen was the version he
+  rejected): with a set in the routine it shows what was done while it asks (below), and nothing
+  follows a choice unless the workout held more than the routine:
+  - **End routine & workout** = the End workout tap exactly (no second confirm); what follows is
+    below.
   - **End routine only** = `END_ROUTINE`, which leaves the open exercise **alone**, so the person
     stays on the exercise they were on, session running, free to keep logging off-script.
   - **Back to routine** = nothing (like the X and Escape).
@@ -878,14 +954,36 @@ readout there with nothing but the pills to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
-- **A run with a set in it ends on Routine complete (phase 1d).** Either "End routine" choice,
-  when a step has a set logged (`routine.hadSets`), keeps the sheet open as "{name} complete": the
-  run's time, who, "Nth time" and any new records as quiet lines, captured at the tap like the card
-  (records from `workoutHeadline.js#workoutRecords`, the headline's own rule). Its Done closes it:
-  after "End routine only" with nothing more, after "& workout" as the End's close
-  (`handleClosedAfterEnd`). With no set in the routine it closes as before.
+- **A run with a set in it is reported ON the question (phase 1d; one sheet since Nate,
+  2026-12-06).** When a step has a set logged (`routine.hadSets`), the status line adds "Nth time"
+  ("2 of 3 done · 6th time"), and above the buttons sit the routine's card and any new records as
+  quiet lines, all read live while it asks, from what the device holds:
+  - **The card** is the brand card with who and the date. When the workout began with the routine
+    (`routineRun.freshWorkout`: no live session when Start was tapped, recorded by `startRoutine`'s
+    callers) the workout IS the routine: its exercises and sets, over the RUN's minutes. When it
+    began before, the steps done ("2/3 steps") and the run's minutes
+    (`sessionRecap.js#routineRecapTiles`): History doesn't say which of the workout's sets were the
+    routine's. The workout's headline shows on it only when the workout is the routine and no record
+    line is listed (they would name the same best).
+  - **Records** come from `workoutHeadline.js#workoutRecords`, the headline's own rule: every
+    exercise whose badges show a record in this workout -- top weight and session volume included,
+    and a first workout's later set that beat its first -- never a first-ever set alone. It read
+    only `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and
+    no line at the end. When the workout began before the routine, only the routine's own
+    exercises' records (`onlyExerciseIds`); the workout's card has the rest.
+  - What follows a choice:
+    - **"End routine only"**: the sheet closes; the workout carries on, and its card comes at End
+      workout.
+    - **"& workout", the workout was only the routine**: closes, and SessionBar toasts "Workout
+      saved to History." No second screen.
+    - **"& workout", the workout held more, or the routine had no set**: "Workout done" with the
+      card for the WHOLE workout, captured at the End tap, which nothing had shown. A run missing
+      `freshWorkout` (an older build's, or adopted) reads as false, so the card shows: the safe
+      side.
+    - The household question ("who else trains with you?"), when due, is asked on "Workout done",
+      as after a plain End (so a one-person household sees "Workout done" after ending both).
 - **With no workout to end, only the routine can end.** No live session (a routine started,
-  nothing logged) or a past session being edited → `canEndWorkout` false: no card, no "keeps
+  nothing logged) or a past session being edited → `canEndWorkout` false: no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the
   workout's own question, SessionBar does NOT auto-close the routine form when the session
   disappears; it just stops offering the workout.

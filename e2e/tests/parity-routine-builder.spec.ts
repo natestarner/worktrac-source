@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { registerHousehold } from './support/auth';
+import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -66,5 +66,73 @@ forEachConnectivityMode<void>('building a routine works the same in every mode, 
     ).toBeVisible();
     // Saved means nothing is left to continue.
     await expect(page.getByRole('button', { name: `Continue: ${NAME}` })).toHaveCount(0);
+  },
+});
+
+// A TIMED routine (phase 3): each step's settings, Duplicate and the total are the same draft, so they
+// too work in every mode and are saved once connected. Opened online in `setup` for the same reason
+// as above, with early access to timed routines turned on first.
+const TIMED_NAME = 'Zorp Intervals';
+
+async function expectTimedSteps(page: Page) {
+  const builder = routineBuilder(page);
+  await expect(builder.getByRole('button', { name: 'Reorder: Run (1 of 3)' })).toBeVisible();
+  await expect(builder.getByRole('button', { name: 'Reorder: Run (2 of 3)' })).toBeVisible();
+  await expect(builder.getByRole('button', { name: 'Reorder: Plank (3 of 3)' })).toBeVisible();
+  // Two 5:00 runs and a 0:30 plank (the defaults), no rest: 10:30.
+  await expect(builder.getByText('About 11 min', { exact: true })).toBeVisible();
+}
+
+forEachConnectivityMode<void>('building a timed routine works the same in every mode, and it saves once connected', {
+  async setup(page, request) {
+    const email = await registerHousehold(page, request, 'Odile');
+    await setEarlyAccess(request, email, 'timed_routines');
+    await page.reload();
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: 'New routine' }).click();
+    await routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)').fill(TIMED_NAME);
+    await addExercisesToRoutine(page, ['Run']);
+    await routineBuilder(page).getByRole('checkbox', { name: 'Timed' }).check();
+    await page.goBack();
+    await expect(page.getByRole('region', { name: 'Unsaved routine' })).toBeVisible();
+  },
+
+  async navigate(page) {
+    if (await routineBuilder(page).isVisible()) return;
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: `Continue: ${TIMED_NAME}` }).click();
+    await expect(routineBuilder(page)).toBeVisible();
+  },
+
+  async act(page) {
+    const builder = routineBuilder(page);
+    await builder.getByRole('button', { name: 'Details: Run (1 of 1)' }).click();
+    await builder.getByLabel('Step note: Run (1 of 1)').fill('Easy pace');
+    await builder.getByRole('button', { name: 'Duplicate: Run (1 of 1)' }).click();
+    await addExercisesToRoutine(page, ['Plank']);
+  },
+
+  async assert(page) {
+    await expectTimedSteps(page);
+    // Which steps are open is the page's own state, so the trip to the add screen closed them.
+    await routineBuilder(page).getByRole('button', { name: 'Details: Run (1 of 3)' }).click();
+    await expect(routineBuilder(page).getByLabel('Step note: Run (1 of 3)')).toHaveValue('Easy pace');
+  },
+
+  async afterReconnect(page) {
+    await page.reload();
+    await expectTimedSteps(page);
+    await routineBuilder(page).getByRole('button', { name: 'Save routine' }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+    await expect(page.getByText(TIMED_NAME, { exact: true })).toBeVisible();
+    await expect(page.getByText('Timed', { exact: true })).toBeVisible();
+    await expect(page.getByText('About 11 min · Run, Run, Plank', { exact: true })).toBeVisible();
+    // The copy carries the step note too: open the saved routine and read it back.
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await routineBuilder(page).getByRole('button', { name: 'Details: Run (2 of 3)' }).click();
+    await expect(routineBuilder(page).getByLabel('Step note: Run (2 of 3)')).toHaveValue('Easy pace');
+    // Back to the list: the builder hides the tab bar the closing History check uses.
+    await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
   },
 });

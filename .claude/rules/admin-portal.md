@@ -25,7 +25,7 @@ Reconciled in exactly two places: `AuthService.login` (promotes **and** demotes,
 `AdminBootstrap` (an `ApplicationRunner` — promotes only, at startup).
 `RegistrationService.confirmEmail`'s auto-login deliberately does **not** reconcile.
 
-## Read-only, with exactly three sanctioned exceptions
+## Read-only, with exactly four sanctioned exceptions
 
 `/api/admin/**` is gated at the route level (`SecurityConfig` → `hasRole("ADMIN")`), not
 per-method. `AdminController`/`AdminService` are the one place in the app that deliberately reads
@@ -34,11 +34,13 @@ across every account instead of scoping to `CurrentUser.accountId()`.
 Admin DTOs must **never** include `password_hash`, `pending_registrations.code_hash`, or any
 hashed value — curate every field added to them.
 
-The three exceptions (any new admin action touching app data needs the same explicit sign-off):
+The four exceptions (any new admin action touching app data needs the same explicit sign-off):
 
 1. `PUT /api/admin/registration-alert-settings` — alerting *configuration*, not app data.
 2. `DELETE /api/admin/test-data` — see below.
 3. `POST` / `DELETE /api/admin/accounts/{id}/comp` — granting a household a paid plan. See below.
+4. `PUT /api/admin/accounts/{id}/early-access/{feature}` — switching an unreleased feature on for
+   one household (V137). Signed off in the timed and family routines plan ("Early access"). See below.
 
 **Keep a new admin route on `AdminController`.** Both admin controllers are on
 `HandlerPermissionCoverageTest`'s exempt list by class name, so a route on a *new* class fails the
@@ -130,7 +132,30 @@ Reasoning and the reversal it represents: `docs/architecture/billing.md`. Invari
 - `COMPED_EMAILS` and `CompBootstrap` are **retired**. `CompGrantService` is the only production
   writer of `comped` / `comped_plan`.
 
-## Test-data cleanup (`TestDataCleanupService`)
+## Early access (`EarlyAccessService`) — exception #4
+
+A switch per household that turns an unreleased feature on for that household alone, production
+included, so a phase can be tried on one household before anyone else sees it. Releasing a feature
+turns it on for everyone.
+
+- **The keys are `EarlyAccessFeature`, stored comma-separated in `accounts.early_access`** (V137).
+  Releasing one is flipping its `released` flag in the enum, not a migration; a key the build does
+  not know (a newer build wrote it, or it was retired) is skipped on read, never a throw, because
+  the column is read on every `/me`.
+- **`EarlyAccessService.set` is the ONE writer**, and the profile-gated e2e route
+  (`POST /api/auth/test/early-access`) goes through it too, so a spec exercises exactly the
+  portal's write. The actor is `CurrentUser`'s email (logged), never the request body.
+- **`AdminAccountDto.earlyAccess` lists only UNRELEASED features**; `AccountDto.earlyAccess` (the
+  app's, on `/me`) lists every feature the household has, released ones included, so the app's
+  answer rides in the auth snapshot and holds offline (`frontend/src/utils/earlyAccess.js`).
+- **The app only hides; the server refuses.** Every feature behind a switch is refused server-side
+  for a household without it (family routines: a 409 in `RoutineService#requireFamilyAllowed`).
+  A stale snapshot can at worst offer a control whose save says why it was refused.
+- An unknown feature or household is a 404, like every other admin lookup.
+  `AdminAuthorizationTest#earlyAccessIsSwitchedPerHouseholdByAnAdminOnly` pins the gate (an
+  owner cannot switch their own household), the 404s and the round trip to `/me`.
+
+## Test-data cleanup (`TestDataCleanupService`, `TestDataRetention`)
 
 - **The real safety net is `TestDataAdminController`'s `@Profile({"local", "lower"})`** — these
   routes don't exist as beans outside local/lower, so this can never run in production regardless
@@ -144,9 +169,31 @@ Reasoning and the reversal it represents: `docs/architecture/billing.md`. Invari
 - **Genuine bulk SQL deletes, not a per-account loop.** Spring Data's derived
   `deleteByAccount_Id`/`deleteByEmailLike` load and remove entities one at a time; once lower had
   hundreds of e2e accounts that exceeded the frontend timeout, and the client timing out does not
-  cancel the still-running backend transaction. Use `deleteByAccountIdIn` /
-  `deleteByEmailLikeBulk` / `deleteAllByIdInBatch`. Order still matters for FK reasons.
-  See `docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md`.
+  cancel the still-running backend transaction. Use `@Modifying` JPQL deletes
+  (`deleteByAccountIdIn`) / `deleteAllByIdInBatch` / native `DELETE TOP(n)`. Order still matters
+  for FK reasons. See `docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md`.
+- **⚠️ A household is test data only when its OWNER's email matches** (`TEST_OWNER_EXISTS`). A test
+  login can be a MEMBER of a real household (the member-login specs invite one); matching any role
+  deletes the real household. `TestDataCleanupSweepTest#aTestLoginInvitedIntoARealHouseholdNeverTakesThatHouseholdWithIt`
+  is red without the condition.
+- **⚠️ Never bind a list of every matching id.** Lower held ~170,000 test households on 2026-12-06;
+  SQL Server refuses more than 2,100 parameters. Batches of `ACCOUNT_BATCH` (200), one transaction
+  each, ids from `SELECT TOP(n)`, and every run time-bounded (40s for the button, which then replies
+  `complete: false` + `remainingAccountCount`; 4 min for the sweep). `#moreTestHouseholdsThanOneStatementCanNameAreAllDeleted`
+  (2,150 households) is red with the batch above 2,100.
+- **⚠️ A new table or column that can hold a household's, person's or login's rows fails
+  `#everyTableThatCanHoldTestDataIsAccountedFor`** until it is added to that test's `HANDLED` map
+  with how the cleanup handles it (cascade, explicit delete, `REAPABLE` guard, or why it can stay).
+  It reads `sys.foreign_keys` and `sys.columns`, so nothing can be missed by forgetting to look.
+  If it needs an explicit delete, add it to `deleteHouseholds`/`deleteLogins` in FK order.
+- **A test login is deleted only when nothing still points at it** (`REAPABLE`), and a paying
+  Stripe sandbox subscription is cancelled through `StripeSubscriptionCanceller`'s after-commit
+  outbox, like an ordinary account deletion.
+- **`TestDataRetention` is `@Profile("lower")` ONLY** (`TestDataAdminControllerProfileTest`). It
+  deletes test data older than **14 days** (Nate's call: a long-running test must keep its data),
+  every 30 minutes because lower scales to zero, on its OWN thread because the scheduler's one
+  thread also runs the ~2s access-invalidation replay, resting between batches as long as each
+  took. Don't move it to a nightly cron, onto the scheduler thread, or into production.
 - **Preview before delete** — `GET /api/admin/test-data/preview` returns the same DTO the `DELETE`
   does, so the confirm dialog shows exactly what's about to go. Deliberate choice over a plain
   "are you sure?".

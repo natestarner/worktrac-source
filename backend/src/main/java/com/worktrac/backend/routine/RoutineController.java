@@ -45,6 +45,16 @@ public class RoutineController {
         return routineService.update(currentUser.access(), personId, routineId, request);
     }
 
+    // "Your targets" (phase 2a): this person's own weight and reps for each step, and nothing else --
+    // what can still be changed on a family routine somebody else manages. Online-only like every
+    // routine write (no idempotency to replay; the builder keeps its draft on a failure).
+    @PutMapping("/api/people/{personId}/routines/{routineId}/targets")
+    @RequiresPermission(personScoped = true)
+    public RoutineDto saveTargets(@PathVariable Long personId, @PathVariable Long routineId,
+                                  @Valid @RequestBody RoutineTargetsRequest request) {
+        return routineService.saveTargets(currentUser.access(), personId, routineId, request);
+    }
+
     // Its own endpoint rather than an overload of update: RoutineRequest carries name +
     // exerciseIds, so reordering through it would rewrite every routine's exercise membership
     // to do the work of moving one row.

@@ -1,0 +1,464 @@
+// The timed routine player's run (phase 4 of the timed and family routines plan): what is playing,
+// where it is, and what happened at each step, as PURE functions of the run and the time. The
+// provider (context/TimedPlayContext.jsx) holds one run, persists it, and calls these; the player,
+// the playing bar and the step alerts only ever read `viewOf`.
+//
+// ## Wall-clock, never counted
+//
+// Nothing here counts seconds. The run records WHEN its current segment started (`segStartedAt`, an
+// epoch ms) and, while paused, when the pause began. Everything on screen is computed from those and
+// `now`, so a phone that was locked for ten minutes, an app iOS killed and relaunched, or a reload
+// after a deploy is right the moment it is looked at again: `catchUp` walks forward through every
+// Countdown and rest that ran out meanwhile, each one ending at the time it actually ran out. This is
+// how the rest timer and the hold timer already work (UIContext, AppStateContext's holdStartedAt).
+//
+// ## Segments
+//
+// A run is a list of segments built once from the routine's steps at Start (`segmentsOf`): a 10-second
+// get-ready, then each step, each followed by its rest when it has one (never after the last step;
+// timedSteps.js#restAfter). A Countdown step with a time counts down and moves on by itself; an Until
+// done step -- and a Countdown with no time, which starting anyway runs as Until done (phase 3) --
+// counts up and waits for Done.
+//
+// ## Results, per step and person
+//
+// The player logs nothing (decided Dec 4). It keeps, for each step and each person present, what
+// happened: the time taken and whether it was skipped. The review (phase 5) turns those into sets.
+// Logging inside the player later fills a result's `set` early and saves it through that same path.
+//
+// A family run has ONE clock, so everyone present at a step shares its time. Who was present is each
+// person's `from`/`to` segment: someone added mid-run is there from the segment they joined at (the
+// step on screen included); someone removed is gone from the segment they left at (the step on screen
+// included), so their review covers only the steps they were there for.
+
+import { COUNTDOWN, needsTime, restAfter } from './timedSteps';
+
+export const PLAY_VERSION = 1;
+
+// The get-ready before the first step (the plan's "10-second get-ready").
+export const GET_READY_SECONDS = 10;
+
+// Back within this much of a step's start goes to the step before; later, it restarts the step. The
+// music-player convention, so a double tap of Back walks back two steps.
+export const BACK_RESTART_MS = 3000;
+
+// A step left by Skip (or End) before this much of it was done counts as skipped -- unticked in the
+// review. After it, as done for the time it actually ran ("a step stopped at 4:10 isn't logged as
+// 6:00"). Five seconds is long enough that a tap on the wrong button is not a set, and short enough
+// that any real attempt at a step is kept.
+export const SKIP_FLOOR_MS = 5000;
+
+// A Countdown step this long or longer gets a halfway cue.
+export const HALFWAY_MIN_SECONDS = 60;
+
+// Paused, or waiting on an Until done step, with nothing tapped for this long ends the run by itself
+// ("Forgot to end it"), at the moment it went idle, and the review waits behind the Log tab banner.
+export const IDLE_END_MS = 60 * 60 * 1000;
+
+// How much +30s adds.
+export const ADD_TIME_SECONDS = 30;
+
+const READY = 'ready';
+const STEP = 'step';
+const REST = 'rest';
+
+export const PLAYING = 'playing';
+export const REVIEW = 'review';
+
+// The segments of a routine's steps. A step's `seconds` is null when it waits for a tap.
+export function segmentsOf(steps) {
+  const list = steps ?? [];
+  const segments = [{ kind: READY, step: 0, seconds: GET_READY_SECONDS }];
+  list.forEach((step, index) => {
+    const timed = step.stepMode === COUNTDOWN && !needsTime(step) && step.durationSeconds > 0;
+    segments.push({ kind: STEP, step: index, seconds: timed ? step.durationSeconds : null });
+    const rest = restAfter(step, index, list.length);
+    if (rest > 0) segments.push({ kind: REST, step: index, seconds: rest });
+  });
+  return segments;
+}
+
+// A new run, starting now with the get-ready. `steps` is the routine's steps as they are at Start,
+// each with every person's targets (`targets: { [personId]: { weight, unit, reps } }`): the player
+// keeps running the version it started with when the routine is edited mid-run. `people` is
+// [{ personId, runKey, groupKey, freshWorkout }]: each person's own run (AppStateContext names them).
+export function createRun({ key, routineId, routineName, steps, people, now }) {
+  return {
+    v: PLAY_VERSION,
+    key,
+    routineId,
+    routineName: routineName ?? null,
+    startedAt: now,
+    steps: steps ?? [],
+    people: (people ?? []).map((p) => ({ ...p, from: 0, to: null })),
+    seg: 0,
+    segStartedAt: now,
+    pausedAt: null,
+    extra: 0,
+    results: {},
+    status: PLAYING,
+    endedAt: null,
+    lastActionAt: now,
+  };
+}
+
+function segmentList(run) {
+  return segmentsOf(run.steps);
+}
+
+function present(person, segIndex) {
+  return person.from <= segIndex && (person.to == null || segIndex < person.to);
+}
+
+// Who is in the run at a segment (everyone present there), as person ids.
+export function presentAt(run, segIndex) {
+  return run.people.filter((p) => present(p, segIndex)).map((p) => p.personId);
+}
+
+// Who is in the run now: everyone not removed.
+export function currentPeople(run) {
+  return run.people.filter((p) => p.to == null).map((p) => p.personId);
+}
+
+function elapsedMs(run, now) {
+  const at = run.pausedAt ?? now;
+  return Math.max(0, at - run.segStartedAt);
+}
+
+function totalMs(segment, run) {
+  return segment.seconds == null ? null : (segment.seconds + (run.extra ?? 0)) * 1000;
+}
+
+// Records what happened at the step segment being left, for everyone present at it.
+function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTimed }) {
+  if (segment.kind !== STEP) return run.results;
+  const forStep = { ...(run.results[segment.step] ?? {}) };
+  for (const personId of presentAt(run, segIndex)) {
+    forStep[personId] = {
+      seconds: skipped ? null : Math.max(1, Math.round(seconds)),
+      skipped,
+      endedAt,
+      // A Countdown's time is set by the clock, so it never counts toward Longest time (phase 5).
+      clockTimed,
+      // A set logged on the Log page during the run for this step and person (timedReview.js#markStepSaved).
+      set: forStep[personId]?.set ?? null,
+    };
+  }
+  return { ...run.results, [segment.step]: forStep };
+}
+
+// Moves to the segment after the current one, which starts at `startAt`; past the last, the run is
+// over and waits for its review.
+function moveOn(run, startAt, results) {
+  const segments = segmentList(run);
+  const next = run.seg + 1;
+  if (next >= segments.length) {
+    return { ...run, results, status: REVIEW, endedAt: startAt, pausedAt: null, extra: 0 };
+  }
+  return {
+    ...run,
+    results,
+    seg: next,
+    segStartedAt: startAt,
+    // A segment entered while paused starts paused, at the start.
+    pausedAt: run.pausedAt == null ? null : startAt,
+    extra: 0,
+  };
+}
+
+// Walks forward through every timed segment that ran out by `now`, each ending at the moment it ran
+// out. Returns the same run when nothing changed, so a ticker can call it every frame.
+export function catchUp(run, now) {
+  if (!run || run.status !== PLAYING || run.pausedAt != null) return run;
+  let current = run;
+  const segments = segmentList(run);
+  // Bounded by the segment count: every pass either moves on or stops.
+  for (let guard = 0; guard <= segments.length; guard += 1) {
+    if (current.status !== PLAYING) return current;
+    const segment = segments[current.seg];
+    const total = totalMs(segment, current);
+    if (total == null || now - current.segStartedAt < total) return current;
+    const endAt = current.segStartedAt + total;
+    const results = recordStep(current, current.seg, segment, {
+      seconds: total / 1000,
+      skipped: false,
+      endedAt: endAt,
+      clockTimed: true,
+    });
+    current = moveOn(current, endAt, results);
+  }
+  return current;
+}
+
+function touched(run, now) {
+  return { ...run, lastActionAt: now };
+}
+
+// Leaves the current segment early (Skip, Done, End). A step done for at least SKIP_FLOOR_MS keeps the
+// time it ran; less is a skip. A Countdown's time stays the clock's.
+function leaveCurrent(run, now, { done = false } = {}) {
+  const segments = segmentList(run);
+  const segment = segments[run.seg];
+  const ran = elapsedMs(run, now);
+  const skipped = !done && ran < SKIP_FLOOR_MS;
+  return recordStep(run, run.seg, segment, {
+    seconds: ran / 1000,
+    skipped,
+    endedAt: now,
+    clockTimed: segment.seconds != null,
+  });
+}
+
+export function pause(run, now) {
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING || caught.pausedAt != null) return caught;
+  return touched({ ...caught, pausedAt: now }, now);
+}
+
+export function resume(run, now) {
+  if (run.status !== PLAYING || run.pausedAt == null) return run;
+  return touched({ ...run, segStartedAt: run.segStartedAt + (now - run.pausedAt), pausedAt: null }, now);
+}
+
+export function skip(run, now) {
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING) return caught;
+  const results = leaveCurrent(caught, now);
+  return touched(moveOn(caught, now, results), now);
+}
+
+// Done on an Until done step: the time it took counts, however short.
+export function done(run, now) {
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING) return caught;
+  const segment = segmentList(caught)[caught.seg];
+  if (segment.kind !== STEP) return caught;
+  const results = leaveCurrent(caught, now, { done: true });
+  return touched(moveOn(caught, now, results), now);
+}
+
+// Back: restarts the segment once it is BACK_RESTART_MS in; before that, goes to the step before (its
+// result is forgotten, since it is being done again). From the first step, it restarts that step.
+export function back(run, now) {
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING) return caught;
+  const segments = segmentList(caught);
+  const restart = (seg) => {
+    const results = { ...caught.results };
+    if (segments[seg].kind === STEP) delete results[segments[seg].step];
+    return {
+      ...caught,
+      results,
+      seg,
+      segStartedAt: now,
+      pausedAt: caught.pausedAt == null ? null : now,
+      extra: 0,
+    };
+  };
+  if (elapsedMs(caught, now) >= BACK_RESTART_MS || caught.seg === 0) return touched(restart(caught.seg), now);
+  let target = caught.seg - 1;
+  while (target > 0 && segments[target].kind !== STEP) target -= 1;
+  if (target <= 0) return touched(restart(caught.seg), now);
+  return touched(restart(target), now);
+}
+
+// +30 seconds on a Countdown or a rest (an Until done step has no end to move).
+export function addTime(run, now, seconds = ADD_TIME_SECONDS) {
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING) return caught;
+  const segment = segmentList(caught)[caught.seg];
+  if (segment.seconds == null) return caught;
+  return touched({ ...caught, extra: (caught.extra ?? 0) + seconds }, now);
+}
+
+// End: the step on screen is kept if it was really under way (as Skip keeps it), and every step not
+// reached has no result, which the review shows unticked.
+export function end(run, now) {
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING) return caught;
+  const results = leaveCurrent(caught, now);
+  return { ...caught, results, status: REVIEW, endedAt: now, pausedAt: null, extra: 0, lastActionAt: now };
+}
+
+// When the run went idle, or null while it is not: paused, or waiting on an Until done step, measured
+// from the later of that and the last tap.
+export function idleSince(run) {
+  if (!run || run.status !== PLAYING) return null;
+  const segment = segmentList(run)[run.seg];
+  let since = null;
+  if (run.pausedAt != null) since = run.pausedAt;
+  else if (segment.seconds == null) since = run.segStartedAt;
+  if (since == null) return null;
+  return Math.max(since, run.lastActionAt ?? since);
+}
+
+// "Forgot to end it": a run idle for IDLE_END_MS ends at the moment it went idle. The step it was
+// waiting on is left unticked: nobody tapped Done, so how long it took is not known.
+export function endIfIdle(run, now) {
+  const caught = catchUp(run, now);
+  const since = idleSince(caught);
+  if (since == null || now - since < IDLE_END_MS) return caught;
+  return { ...caught, status: REVIEW, endedAt: since, pausedAt: null, extra: 0 };
+}
+
+// Someone joins mid-run: they are there from the segment on screen (and so for the step on screen).
+// Someone who was removed and comes back is there again from now.
+export function addPerson(run, person, now) {
+  const existing = run.people.find((p) => String(p.personId) === String(person.personId));
+  if (existing && existing.to == null) return run;
+  const others = run.people.filter((p) => String(p.personId) !== String(person.personId));
+  const entry = existing
+    ? { ...existing, from: run.seg, to: null }
+    : { ...person, from: run.seg, to: null };
+  return touched({ ...run, people: [...others, entry] }, now);
+}
+
+// Someone drops out: gone from the segment on screen. The last person can't be removed -- End ends a
+// run nobody is doing.
+export function removePerson(run, personId, now) {
+  const stillIn = currentPeople(run);
+  if (stillIn.length <= 1 || !stillIn.some((id) => String(id) === String(personId))) return run;
+  const people = run.people.map((p) =>
+    String(p.personId) === String(personId) ? { ...p, to: Math.max(p.from, run.seg) } : p,
+  );
+  return touched({ ...run, people }, now);
+}
+
+// Each step's result for one person, in order, over the steps they were there for:
+// [{ index, step, result }] where result is null for a step reached but not left (never: the run is
+// over by the review) or not reached at all.
+export function resultsFor(run, personId) {
+  const person = run.people.find((p) => String(p.personId) === String(personId));
+  if (!person) return [];
+  const segments = segmentList(run);
+  const rows = [];
+  segments.forEach((segment, segIndex) => {
+    if (segment.kind !== STEP || !present(person, segIndex)) return;
+    rows.push({ index: segment.step, step: run.steps[segment.step], result: run.results[segment.step]?.[personId] ?? null });
+  });
+  return rows;
+}
+
+// Everything the screen shows, at `now`. `remainingMs` and `progress` are null on a step that waits
+// for a tap; `routineLeftMs` is every Countdown and rest still to come plus what is left of this one,
+// and `untimedLeft` how many steps from here (this one included) have no time to add.
+export function viewOf(run, now) {
+  if (!run) return null;
+  const segments = segmentList(run);
+  const segment = segments[Math.min(run.seg, segments.length - 1)];
+  const elapsed = elapsedMs(run, now);
+  const total = totalMs(segment, run);
+  const remaining = total == null ? null : Math.max(0, total - elapsed);
+  let routineLeftMs = remaining ?? 0;
+  let untimedLeft = segment.kind === STEP && segment.seconds == null ? 1 : 0;
+  for (let i = run.seg + 1; i < segments.length; i += 1) {
+    if (segments[i].seconds == null) untimedLeft += 1;
+    else routineLeftMs += segments[i].seconds * 1000;
+  }
+  // What comes after this one, as a STEP: the get-ready's is the first step; a step's or a rest's is
+  // the next step.
+  const nextStepIndex = segment.kind === READY ? 0 : segment.step + 1;
+  return {
+    status: run.status,
+    kind: segment.kind,
+    segIndex: run.seg,
+    segmentCount: segments.length,
+    stepIndex: segment.step,
+    step: run.steps[segment.step] ?? null,
+    stepCount: run.steps.length,
+    nextStep: segment.kind === READY ? (run.steps[0] ?? null) : (run.steps[nextStepIndex] ?? null),
+    nextStepIndex: segment.kind === READY ? 0 : nextStepIndex,
+    waits: total == null,
+    elapsedMs: elapsed,
+    totalMs: total,
+    remainingMs: remaining,
+    progress: total == null ? null : Math.min(1, total === 0 ? 1 : elapsed / total),
+    routineLeftMs,
+    untimedLeft,
+    paused: run.pausedAt != null,
+    people: currentPeople(run),
+  };
+}
+
+// The cue a tick should play going from `before` to `after` (two views a moment apart), or null:
+//   'go'   -- a new segment started (a higher beep and a haptic)
+//   'tick' -- 3, 2 or 1 seconds left of a timed segment
+//   'half' -- halfway through a Countdown step of HALFWAY_MIN_SECONDS or more
+// Only between two views close in time: catching up after the phone was locked must not fire a burst
+// of stale beeps (the step alerts already said it). The caller passes `gapMs`.
+export const CUE_MAX_GAP_MS = 1500;
+
+export function cueBetween(before, after, gapMs) {
+  if (!before || !after || gapMs > CUE_MAX_GAP_MS || after.status !== PLAYING || after.paused) return null;
+  if (after.segIndex !== before.segIndex) return 'go';
+  if (after.remainingMs == null || before.remainingMs == null) return null;
+  const secondsBefore = Math.ceil(before.remainingMs / 1000);
+  const secondsAfter = Math.ceil(after.remainingMs / 1000);
+  if (secondsAfter !== secondsBefore && secondsAfter >= 1 && secondsAfter <= 3) return 'tick';
+  if (after.kind === STEP && after.totalMs >= HALFWAY_MIN_SECONDS * 1000) {
+    const half = after.totalMs / 2;
+    if (before.elapsedMs < half && after.elapsedMs >= half) return 'half';
+  }
+  return null;
+}
+
+// The step alerts to schedule on the device, from now: one per segment change still to come, until a
+// step that waits for a tap (nobody knows when Done will be tapped) or the end. Nothing while paused
+// or over. [{ at: epoch ms, title, body }]. iOS keeps up to 64 pending; the caller caps it.
+export function stepAlertsFrom(run, now, nameOf = () => null) {
+  if (!run || run.status !== PLAYING || run.pausedAt != null) return [];
+  const caught = catchUp(run, now);
+  if (caught.status !== PLAYING) return [];
+  const segments = segmentList(caught);
+  const alerts = [];
+  let at = caught.segStartedAt;
+  let extra = caught.extra ?? 0;
+  for (let i = caught.seg; i < segments.length; i += 1) {
+    const segment = segments[i];
+    if (segment.seconds == null) break;
+    at += (segment.seconds + extra) * 1000;
+    extra = 0;
+    const next = segments[i + 1];
+    if (!next) {
+      alerts.push({ at, title: `${caught.routineName ?? 'Routine'} complete`, body: 'Open Huddle to review and save it.' });
+      break;
+    }
+    if (next.kind === REST) {
+      alerts.push({ at, title: `Rest ${formatClock(next.seconds)}`, body: upNextBody(caught, next.step + 1, nameOf) });
+    } else {
+      const name = nameOf(caught.steps[next.step]?.exerciseId) ?? 'Next step';
+      alerts.push({ at, title: name, body: next.seconds == null ? 'Tap Done when you finish.' : formatClock(next.seconds) });
+    }
+  }
+  return alerts.filter((alert) => alert.at > now);
+}
+
+function upNextBody(run, stepIndex, nameOf) {
+  const step = run.steps[stepIndex];
+  if (!step) return 'Last rest.';
+  const name = nameOf(step.exerciseId);
+  return name ? `Up next: ${name}` : 'Up next.';
+}
+
+// m:ss, for alerts (the screen uses datetime.js#formatRestTime, which this mirrors).
+export function formatClock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// A persisted run from an unknown shape (a newer build's, or a damaged one) reads as none, never as a
+// half-understood run: one that can't be played or reviewed would be worse than none.
+export function isUsableRun(run) {
+  return (
+    !!run &&
+    run.v === PLAY_VERSION &&
+    Array.isArray(run.steps) &&
+    Array.isArray(run.people) &&
+    run.people.length > 0 &&
+    typeof run.seg === 'number' &&
+    typeof run.segStartedAt === 'number' &&
+    (run.status === PLAYING || run.status === REVIEW)
+  );
+}
+
+export const SEGMENT = { READY, STEP, REST };

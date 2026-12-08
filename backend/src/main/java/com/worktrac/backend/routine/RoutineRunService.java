@@ -87,8 +87,9 @@ public class RoutineRunService {
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, loggedAt));
         } else if (!run.getPersonId().equals(person.getId())) {
-            // Another person's run. A device names a run per person, so this is a forged or confused
-            // key -- keep the set, outside any run. (Family runs, phase 2, widen exactly this check.)
+            // Another person's run. A device names a run per person -- people who start a family routine
+            // together each get their own run, tied by its group key (phase 2b) -- so this is a forged
+            // or confused key: keep the set, outside any run.
             return;
         }
         Long stepId = ref.stepId() != null && run.getRoutineId() != null
@@ -96,15 +97,53 @@ public class RoutineRunService {
                 ? ref.stepId()
                 : null;
         set.placeInRoutineRun(run.getId(), stepId);
+        run.belongToWorkout(session.getId());
+        session.nameRoutineIfUnnamed(run.getRoutineName());
+    }
+
+    /**
+     * The workout a set of this run belongs in (phase 5), or null when the run is not known yet or has
+     * none. Read before the set is placed, so it never opens anything; only the person's own run counts.
+     */
+    public Long workoutOf(Person person, LogSetRoutineRun ref) {
+        String key = cleanKey(ref == null ? null : ref.key());
+        if (key == null) {
+            return null;
+        }
+        return runRepository.findByClientKeyAndPersonId(key, person.getId())
+                .map(RoutineRun::getWorkoutSessionId)
+                .orElse(null);
+    }
+
+    /**
+     * Opens a timed routine's run when it STARTS (phase 5, POST .../sessions/live/start), tied to the
+     * workout the start opened or joined, and names that workout's routine. Like {@link #attach}, every
+     * doubt keeps the start and drops only the routine detail; a run already open (a replayed start, or
+     * a set that got there first) is only tied, never re-opened. Runs inside the caller's transaction.
+     */
+    public void openAtStart(Person person, WorkoutSession session, LogSetRoutineRun ref, Instant startedAt) {
+        String key = cleanKey(ref == null ? null : ref.key());
+        if (key == null) {
+            return;
+        }
+        RoutineRun run = runRepository.findByClientKey(key).orElse(null);
+        if (run == null) {
+            run = runRepository.saveAndFlush(open(person, key, ref, startedAt));
+        } else if (!run.getPersonId().equals(person.getId())) {
+            return;
+        }
+        run.belongToWorkout(session.getId());
         session.nameRoutineIfUnnamed(run.getRoutineName());
     }
 
     private RoutineRun open(Person person, String key, LogSetRoutineRun ref, Instant loggedAt) {
-        // Only the person's own routine is recorded; a routine since deleted (or never theirs) leaves
-        // the run naming no routine, but still named for History.
+        // Only a routine on the person's list is recorded -- their own, or a Family routine of their
+        // household (phase 2a); a routine since deleted (or never theirs) leaves the run naming no
+        // routine, but still named for History.
         Routine routine = ref.routineId() == null
                 ? null
-                : routineRepository.findByIdAndPerson_Id(ref.routineId(), person.getId()).orElse(null);
+                : routineRepository.findVisibleTo(ref.routineId(), person.getId(), person.getAccount().getId(), true)
+                        .orElse(null);
         String name = cleanName(ref.routineName());
         if (name == null) {
             name = routine != null ? routine.getName() : "Routine";
@@ -112,7 +151,8 @@ public class RoutineRunService {
         // The device's start, unless it is missing or after the set itself (a skewed clock): a run
         // cannot start after its own first set.
         Instant startedAt = ref.startedAt() == null || ref.startedAt().isAfter(loggedAt) ? loggedAt : ref.startedAt();
-        return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt);
+        return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt,
+                cleanKey(ref.groupKey()));
     }
 
     /**
@@ -134,8 +174,12 @@ public class RoutineRunService {
         });
     }
 
-    /** What the Routines list shows about each routine's runs. */
-    public record Tally(int timesDone, Instant lastDoneAt, String lastRunKey) {
+    /**
+     * What the Routines list shows about each routine's runs. {@code lastTogether} (phase 2b) is who
+     * did the latest run together, the person included: the people "Who's doing this?" ticks next
+     * time. Empty when that run was started alone.
+     */
+    public record Tally(int timesDone, Instant lastDoneAt, String lastRunKey, List<Long> lastTogether) {
     }
 
     /**
@@ -143,11 +187,16 @@ public class RoutineRunService {
      * clamped to the Free-tier window: see {@link #report} for why the count is the person's whole
      * history.
      */
-    public Map<Long, Tally> tallies(Long personId) {
+    public Map<Long, Tally> tallies(Long personId, Long accountId) {
         Map<Long, Tally> out = new HashMap<>();
-        for (Object[] row : runRepository.tallyByRoutine(personId)) {
-            out.put(((Number) row[0]).longValue(),
-                    new Tally(((Number) row[1]).intValue(), utcInstant(row[2]), (String) row[3]));
+        Map<Long, List<Long>> together = new HashMap<>();
+        for (Object[] row : runRepository.tallyByRoutine(personId, accountId)) {
+            Long routineId = ((Number) row[0]).longValue();
+            List<Long> people = together.computeIfAbsent(routineId, id -> new ArrayList<>());
+            if (row[4] != null) {
+                people.add(((Number) row[4]).longValue());
+            }
+            out.putIfAbsent(routineId, new Tally(((Number) row[1]).intValue(), utcInstant(row[2]), (String) row[3], people));
         }
         return out;
     }
@@ -155,7 +204,10 @@ public class RoutineRunService {
     @Transactional(readOnly = true)
     public RoutineReportDto report(AccountAccess access, Long personId, Long routineId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        Routine routine = routineRepository.findByIdAndPerson_Id(routineId, person.getId())
+        // The person's own routine, or a Family routine on their list (phase 2a): either way the report
+        // is THIS person's runs of it.
+        Routine routine = routineRepository.findVisibleTo(routineId, person.getId(), access.accountId(),
+                        access.membersSeeEveryone())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
 
         List<RoutineRun> runs = runRepository.findDoneRuns(person.getId(), routine.getId());
@@ -218,11 +270,32 @@ public class RoutineRunService {
                 routine.getName(),
                 runs.size(),
                 runs.isEmpty() ? null : runs.get(runs.size() - 1).getStartedAt(),
-                runs.isEmpty() ? List.of() : List.of(person.getName()),
+                runs.isEmpty() ? List.of() : who(access, person, routine, floor),
                 measured == 0 ? null : Math.round((double) measuredTotal / measured),
                 allRuns.subList(Math.max(0, allRuns.size() - RoutineReportDto.RECENT_RUNS), allRuns.size()),
                 steps);
     }
+
+    // The report's "Who": this person, then everyone who did one of the runs shown with them (phase
+    // 2b), by name. Only this person where household members don't see each other (a Pro practice's
+    // private clients), whatever was recorded before it became one.
+    private List<String> who(AccountAccess access, Person person, Routine routine, Instant floor) {
+        List<String> names = new ArrayList<>();
+        names.add(person.getName());
+        if (!access.membersSeeEveryone()) {
+            return names;
+        }
+        for (Person other : runRepository.findTogetherWith(person.getId(), routine.getId(), access.accountId(),
+                floor == null ? NO_FLOOR : floor)) {
+            if (!other.getId().equals(person.getId())) {
+                names.add(other.getName());
+            }
+        }
+        return names;
+    }
+
+    // Before any run: the floor for a household that sees its whole history.
+    private static final Instant NO_FLOOR = Instant.parse("1900-01-01T00:00:00Z");
 
     // How long a run took: its start to its end, or -- never ended (the workout was ended from the
     // session bar, or the app was closed) -- to its last set. Null when there is nothing to measure.

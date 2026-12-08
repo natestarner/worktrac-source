@@ -4,6 +4,7 @@ import com.worktrac.backend.aiconnect.AiConnectStore;
 import com.worktrac.backend.membership.AccountAccessService;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MembershipInviteRepository;
+import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.billing.BillingEventRepository;
 import com.worktrac.backend.billing.StripeSubscriptionCanceller;
 import com.worktrac.backend.billing.SubscriptionRepository;
@@ -55,6 +56,7 @@ public class AccountDeletionService {
     private final UserRepository userRepository;
     private final AccountMembershipRepository membershipRepository;
     private final MembershipInviteRepository inviteRepository;
+    private final RoutineRepository routineRepository;
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final AccountAccessService accountAccessService;
@@ -66,6 +68,7 @@ public class AccountDeletionService {
 
     public AccountDeletionService(AccountMembershipRepository membershipRepository,
                                    MembershipInviteRepository inviteRepository,
+                                   RoutineRepository routineRepository,
                                    StripeSubscriptionCanceller stripeSubscriptionCanceller,
                                    SubscriptionRepository subscriptionRepository,
                                    BillingEventRepository billingEventRepository,
@@ -89,6 +92,7 @@ public class AccountDeletionService {
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
         this.inviteRepository = inviteRepository;
+        this.routineRepository = routineRepository;
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;
         this.accountAccessService = accountAccessService;
@@ -248,6 +252,9 @@ public class AccountDeletionService {
         // unrelated account deletion.
         if (!memberUserIds.isEmpty()) {
             inviteRepository.clearInvitedByForUsers(memberUserIds);
+            // A family routine this login made in a household that ISN'T going away keeps its steps and
+            // stops naming its maker: FK_routines_created_by is NO ACTION (V138), like invited_by.
+            routineRepository.clearCreatorForUsers(memberUserIds);
         }
         for (Long memberUserId : memberUserIds) {
             if (membershipRepository.countByUser_Id(memberUserId) == 0) {

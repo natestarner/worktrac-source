@@ -101,6 +101,22 @@ public class WorkoutSet {
     @Column(name = "routine_step_id", updatable = false)
     private Long routineStepId;
 
+    // What a timed routine's review saves beside the measure (phase 5, V145); all three null on every
+    // other set. elapsedSeconds is how long a REP step took -- never on a hold, whose time is
+    // durationSeconds, and kept out of durationSeconds because every build reads a set carrying that
+    // as a hold. clockTimed marks a hold whose time a Countdown set, so it ranks for nothing on time
+    // (SetMeasures#ranksOnValue). weightNotRecorded marks a set saved with no weight to use: its 0 is
+    // "unknown", not bodyweight, so it ranks for nothing and adds no volume. The first two are facts
+    // about how the set was done and never change; an edit that gives the set a weight clears the third.
+    @Column(name = "elapsed_seconds", updatable = false)
+    private Integer elapsedSeconds;
+
+    @Column(name = "clock_timed", updatable = false)
+    private Boolean clockTimed;
+
+    @Column(name = "weight_not_recorded")
+    private Boolean weightNotRecorded;
+
     protected WorkoutSet() {
     }
 
@@ -202,6 +218,36 @@ public class WorkoutSet {
 
     public Long getRoutineStepId() {
         return routineStepId;
+    }
+
+    public Integer getElapsedSeconds() {
+        return elapsedSeconds;
+    }
+
+    public boolean isClockTimed() {
+        return Boolean.TRUE.equals(clockTimed);
+    }
+
+    public boolean isWeightNotRecorded() {
+        return Boolean.TRUE.equals(weightNotRecorded);
+    }
+
+    /**
+     * Records how a timed routine's step was done, before insert (phase 5). Normalized so the row can
+     * only say what is true of its measure: an elapsed time only on a rep set, clock-timed only on a
+     * hold, and "not recorded" only where the weight is 0. Anything else is dropped, never refused.
+     */
+    public void recordTimedStep(Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded) {
+        boolean hold = durationSeconds != null;
+        this.elapsedSeconds = !hold && elapsedSeconds != null && elapsedSeconds >= 1 ? elapsedSeconds : null;
+        this.clockTimed = hold && Boolean.TRUE.equals(clockTimed) ? Boolean.TRUE : null;
+        this.weightNotRecorded = Boolean.TRUE.equals(weightNotRecorded) && weight != null
+                && weight.signum() == 0 ? Boolean.TRUE : null;
+    }
+
+    /** An edit gave the set a weight, so it is no longer "not recorded". */
+    public void weightRecorded() {
+        this.weightNotRecorded = null;
     }
 
     /** Places this not-yet-saved set in a routine run, at a step or (null) at none. */

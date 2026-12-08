@@ -1,8 +1,25 @@
 package com.worktrac.backend.stats;
 
+import com.worktrac.backend.workoutset.WorkoutSet;
+
 import java.math.BigDecimal;
 
 // durationSeconds is non-null (and reps 0) for a set of a duration-tracked exercise -- see
 // WorkoutSet. Consumers format on that, never on reps == 0, which is also a legal strength value.
-public record SetSummaryDto(BigDecimal weight, int reps, Integer durationSeconds, String unit) {
+//
+// elapsedSeconds, clockTimed and weightNotRecorded (phase 5) say how a timed routine's step was done
+// (WorkoutSet#recordTimedStep): null unless set, so every other set reads exactly as before and a build
+// that predates them ignores them. They are History content, covered by the set's row_version.
+public record SetSummaryDto(BigDecimal weight, int reps, Integer durationSeconds, String unit,
+                            Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded) {
+
+    public SetSummaryDto(BigDecimal weight, int reps, Integer durationSeconds, String unit) {
+        this(weight, reps, durationSeconds, unit, null, null, null);
+    }
+
+    public static SetSummaryDto of(WorkoutSet set) {
+        return new SetSummaryDto(set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit(),
+                set.getElapsedSeconds(), set.isClockTimed() ? Boolean.TRUE : null,
+                set.isWeightNotRecorded() ? Boolean.TRUE : null);
+    }
 }

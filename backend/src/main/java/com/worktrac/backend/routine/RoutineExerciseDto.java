@@ -9,24 +9,62 @@ import java.math.BigDecimal;
  * reorders and renames, so sets logged at a step, the routine's report and (later) each person's
  * targets stay with it. A client that edits the routine sends it back ({@code RoutineExerciseRequest}).
  *
- * <p>⚠️ All three target fields are null together or set together — see
+ * <p>The targets are the requesting PERSON's (phase 2a, {@code routine_step_targets}), not the step's:
+ * one routine, opened from two people's lists, shows each their own. {@code ownTarget} says whether
+ * they are the person's own or (on a family routine) the creator's reps standing in.
+ *
+ * <p>⚠️ A weight and its unit are null together or set together — see
  * {@code RoutineExercise.setTarget} and {@code CK_routine_exercises_target_unit}. A consumer must
  * treat a null {@code targetWeight} as "no target at all" rather than as "zero", and must never
  * render a weight without its unit.
+ *
+ * <p>{@code stepMode}, {@code durationSeconds}, {@code restAfterSeconds} and {@code note} (phase 3, V143)
+ * are the step's SHARED settings, the same for everyone: Countdown or Until done, its time, the rest
+ * after it, and the step note. They mean something only on a timed routine ({@code RoutineDto.routineType});
+ * on a standard one they are kept, hidden, for when Timed is turned back on. All null on a step that has
+ * never been in a timed routine, and the app then fills in a default.
  *
  * <p><b>A prescription, not a limit.</b> Nothing validates a logged set against these numbers, and
  * nothing should: a client who lifts more than prescribed has had a good day, not made a mistake.
  */
 public record RoutineExerciseDto(Long exerciseId, String exerciseName,
-                                 BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id) {
+                                 BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id,
+                                 boolean ownTarget,
+                                 String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note) {
 
-    public static RoutineExerciseDto from(RoutineExercise routineExercise) {
+    /**
+     * The step with the targets of the person whose list it is in (phase 2a): their own when they have
+     * set some ({@code ownTarget} true); on a family routine they haven't, the creator's REPS and never
+     * the creator's weight (the plan's "Targets someone hasn't set"); otherwise none. A build from
+     * before phase 2 reads these three fields as it always did, so its Log screen shows each person
+     * their own target.
+     *
+     * @param own     the person's own targets for this step, or null
+     * @param creator on a family routine opened by someone else, the routine's own person's targets
+     *                for this step, or null
+     */
+    public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, RoutineStepTarget creator) {
+        BigDecimal weight = null;
+        Integer reps = null;
+        String unit = null;
+        if (own != null && !own.isEmpty()) {
+            weight = own.getTargetWeight();
+            reps = own.getTargetReps();
+            unit = own.getTargetUnit();
+        } else if (creator != null) {
+            reps = creator.getTargetReps();
+        }
         return new RoutineExerciseDto(
-                routineExercise.getExercise().getId(),
-                routineExercise.getExercise().getName(),
-                routineExercise.getTargetWeight(),
-                routineExercise.getTargetReps(),
-                routineExercise.getTargetUnit(),
-                routineExercise.getId());
+                step.getExercise().getId(),
+                step.getExercise().getName(),
+                weight,
+                reps,
+                unit,
+                step.getId(),
+                own != null && !own.isEmpty(),
+                step.getSettings().stepMode(),
+                step.getSettings().durationSeconds(),
+                step.getSettings().restAfterSeconds(),
+                step.getSettings().note());
     }
 }

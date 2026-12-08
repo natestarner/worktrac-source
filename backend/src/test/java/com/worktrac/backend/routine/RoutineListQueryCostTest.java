@@ -1,0 +1,162 @@
+package com.worktrac.backend.routine;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worktrac.backend.email.EmailService;
+import com.worktrac.backend.support.AbstractIntegrationTest;
+import com.worktrac.backend.support.RegistrationTestSupport;
+import com.worktrac.backend.user.TestCodeCache;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// The Routines list must cost the same number of statements however many routines a person has,
+// and however many family routines their household shares. Every routine's steps and every step's
+// exercise are read to build the list; loaded lazily that was one SELECT per routine and one per
+// exercise (backend-core.md, "A list that reads a lazy collection ... loads it in the list's own
+// queries"), on a list the app opens constantly. RoutineRepository#findListedFor fetches them in its
+// one statement. Same shape as PersonExerciseQueryCostTest.
+@AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class RoutineListQueryCostTest extends AbstractIntegrationTest {
+
+    private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
+    private static final int FEW = 2;
+    private static final int MANY = 7;
+
+    @DynamicPropertySource
+    static void datasource(DynamicPropertyRegistry registry) {
+        registerDatasource(registry, RoutineListQueryCostTest.class);
+        // Off by default: without it every count below is 0 and the test passes against anything.
+        registry.add("spring.jpa.properties.hibernate.generate_statistics", () -> "true");
+    }
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private TestCodeCache testCodeCache;
+    @Autowired private EntityManagerFactory entityManagerFactory;
+
+    @MockitoBean private EmailService emailService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private String token;
+    private String ownerEmail;
+    private long natePersonId;
+    private long fewPersonId;
+    private long manyPersonId;
+    private List<Long> exerciseIds;
+
+    @BeforeAll
+    void setUp() throws Exception {
+        ownerEmail = "routine-cost-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        JsonNode registration = RegistrationTestSupport.registerAndConfirm(
+                mockMvc, objectMapper, testCodeCache, ownerEmail, "Nate");
+        token = registration.get("token").asText();
+        natePersonId = registration.get("person").get("id").asLong();
+        fewPersonId = addPerson("Sam");
+        manyPersonId = addPerson("Lily");
+
+        JsonNode catalog = json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer())));
+        exerciseIds = new ArrayList<>();
+        for (int i = 0; i < 3 * MANY; i++) {
+            exerciseIds.add(catalog.get(i).get("id").asLong());
+        }
+        // Each routine has three steps of exercises no other routine uses, so a per-routine or a
+        // per-exercise load would both show as a difference.
+        for (int i = 0; i < FEW; i++) {
+            createRoutine(fewPersonId, "Few " + i, i, false);
+        }
+        for (int i = 0; i < MANY; i++) {
+            createRoutine(manyPersonId, "Many " + i, i, false);
+        }
+    }
+
+    @Test
+    void theRoutinesListCostsTheSameForFewAndManyRoutines() throws Exception {
+        assertEquals(MANY, json(mockMvc.perform(get(listUrl(manyPersonId)).header("Authorization", bearer()))).size());
+
+        long few = statementsFor(listUrl(fewPersonId));
+        long many = statementsFor(listUrl(manyPersonId));
+        assertTrue(few > 0, "statistics are on, so a list prepares some statements");
+        assertEquals(few, many, "Routines list: " + FEW + " routines prepared " + few
+                + " statements, " + MANY + " prepared " + many);
+    }
+
+    @Test
+    void familyRoutinesInTheListAddNoStatementPerRoutine() throws Exception {
+        mockMvc.perform(post("/api/auth/test/early-access").header("X-E2E-Test-Key", TEST_KEY)
+                        .param("email", ownerEmail).param("feature", "family_routines").param("enabled", "true"))
+                .andExpect(status().isNoContent());
+        // Sam's list with one of Nate's family routines in it, then with several.
+        createRoutine(natePersonId, "Family 0", 0, true);
+        long one = statementsFor(listUrl(fewPersonId));
+        for (int i = 1; i < MANY; i++) {
+            createRoutine(natePersonId, "Family " + i, i, true);
+        }
+        assertEquals(FEW + MANY, json(mockMvc.perform(get(listUrl(fewPersonId)).header("Authorization", bearer()))).size());
+        long several = statementsFor(listUrl(fewPersonId));
+        assertEquals(one, several, "Routines list: 1 family routine prepared " + one
+                + " statements, " + MANY + " prepared " + several);
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+    private long addPerson(String name) throws Exception {
+        return json(mockMvc.perform(post("/api/people").header("Authorization", bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("name", name))))).get("id").asLong();
+    }
+
+    private void createRoutine(long personId, String name, int index, boolean family) throws Exception {
+        List<Map<String, Object>> steps = new ArrayList<>();
+        for (int k = 0; k < 3; k++) {
+            steps.add(Map.of("exerciseId", exerciseIds.get(3 * index + k)));
+        }
+        mockMvc.perform(post("/api/people/" + personId + "/routines").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", steps, "family", family))))
+                .andExpect(status().isOk());
+    }
+
+    private static String listUrl(long personId) {
+        return "/api/people/" + personId + "/routines";
+    }
+
+    private long statementsFor(String url) throws Exception {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        MvcResult result = mockMvc.perform(get(url).header("Authorization", bearer())).andReturn();
+        assertEquals(200, result.getResponse().getStatus(), url + " -> " + result.getResponse().getStatus());
+        return statistics.getPrepareStatementCount();
+    }
+
+    private String bearer() {
+        return "Bearer " + token;
+    }
+
+    private JsonNode json(org.springframework.test.web.servlet.ResultActions actions) throws Exception {
+        return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString());
+    }
+}

@@ -75,11 +75,37 @@ class TestDataAdminControllerProfileTest {
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.billing.SubscriptionRepository.class));
         context.registerBean(com.worktrac.backend.membership.MembershipInviteRepository.class,
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.membership.MembershipInviteRepository.class));
+        context.registerBean(com.worktrac.backend.routine.RoutineRepository.class,
+                () -> org.mockito.Mockito.mock(com.worktrac.backend.routine.RoutineRepository.class));
         context.registerBean(com.worktrac.backend.billing.BillingEventRepository.class,
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.billing.BillingEventRepository.class));
         context.registerBean(com.worktrac.backend.aiconnect.AiConnectStore.class,
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.aiconnect.AiConnectStore.class));
         context.registerBean(com.worktrac.backend.membership.AccountMembershipRepository.class,
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.membership.AccountMembershipRepository.class));
+        context.registerBean(org.springframework.jdbc.core.JdbcTemplate.class,
+                () -> org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class));
+        context.registerBean(org.springframework.transaction.PlatformTransactionManager.class,
+                () -> org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
+        context.registerBean(com.worktrac.backend.billing.StripeSubscriptionCanceller.class,
+                () -> org.mockito.Mockito.mock(com.worktrac.backend.billing.StripeSubscriptionCanceller.class));
+        context.registerBean(java.time.Clock.class, java.time.Clock::systemUTC);
+    }
+
+    // The two-week sweep (TestDataRetention) is LOWER ONLY: locally e2e's global teardown cleans up
+    // after every run, and production must never have a bean that deletes households on a timer.
+    @Test
+    void retentionSweepExistsOnlyUnderLowerProfile() {
+        for (String profile : new String[] {"local", "lower", "production"}) {
+            try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+                context.getEnvironment().setActiveProfiles(profile);
+                context.register(TestDataRetention.class, TestDataCleanupService.class);
+                registerMockRepositories(context);
+                context.refresh();
+
+                assertEquals(profile.equals("lower") ? 1 : 0,
+                        context.getBeanNamesForType(TestDataRetention.class).length, profile);
+            }
+        }
     }
 }

@@ -1,9 +1,11 @@
 package com.worktrac.backend.routine;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
@@ -33,7 +35,22 @@ public record RoutineExerciseRequest(
         // step added in this edit. Optional and never validated: an id that is not one of this
         // routine's steps is simply a new step (RoutineService.update), and a build that predates
         // step ids sends none at all.
-        Long id) {
+        Long id,
+        // The step's shared settings (phase 3, V143): what a TIMED routine's step does. Read only when
+        // the request carries a routineType (RoutineRequest#sendsStepSettings): a request without one
+        // comes from a build that predates them, and the server keeps what each kept step has. The
+        // bounds are the app's min:sec wheel and the column (NVARCHAR(200)).
+        @Pattern(regexp = "countdown|until_done", message = "must be countdown or until_done") String stepMode,
+        @Min(value = 1, message = "must be 1 second or more")
+        @Max(value = 3599, message = "must be 59:59 or less") Integer durationSeconds,
+        @Min(value = 0, message = "must be 0 or more")
+        @Max(value = 3599, message = "must be 59:59 or less") Integer restAfterSeconds,
+        @Size(max = 200, message = "must be 200 characters or fewer") String note) {
+
+    /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
+    public StepSettings settings() {
+        return new StepSettings(stepMode, durationSeconds, restAfterSeconds, note);
+    }
 
     /** True when this carries a weight the client can actually render. */
     public boolean hasWeightTarget() {

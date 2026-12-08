@@ -11,15 +11,31 @@ import { isUnsyncedWrite } from '../lib/queryClient';
 // brand-new online first attempt (pending, not paused, failureCount 0), so a normal fast successful
 // log-set doesn't flash the banner for the ~100ms it's in flight. That write is still fully durable
 // either way (see outboxPersistence.js) -- this filter only affects what's SHOWN, not what's safe.
+//
+// Nor a write that is only WAITING ITS TURN behind a healthy write in flight (#688). Every durable
+// write shares one serial scope, and TanStack marks a write queued behind another `isPaused` -- the
+// same flag a write paused by no network carries (`!retryer.canStart()`). So any two writes sent
+// together online (ending a routine and its workout; starting a timed routine, which starts each
+// person's workout) flashed "Syncing... 1 change waiting" and then "All caught up." Online, the
+// head is in flight on its first attempt, so the ones behind it are just next in line: 0. Offline
+// or pinned nothing is in flight (the head is paused too), so they all count as before; and once
+// anything struggles (an error, a failed attempt) everything counts as before.
+//
+// Mutation state only, never useOnlineStatus: not a connectivity branch. Under lie-fi the head's
+// first attempt can sit up to the 15s abort before its failureCount rises, so the ones behind it
+// show that much later than they used to; the head itself never showed sooner.
+export function queuedForDisplay(mutations) {
+  const outbox = mutations.filter((m) => m.options.scope?.id === OUTBOX_SCOPE_ID);
+  const struggling = ({ state }) => state.status === 'error' || state.failureCount > 0;
+  const anyStruggling = outbox.some(struggling);
+  const headInFlight =
+    !anyStruggling &&
+    outbox.some(({ state }) => state.status === 'pending' && !state.isPaused && state.failureCount === 0);
+  return outbox.filter((m) => struggling(m) || (m.state.isPaused && !headInFlight));
+}
+
 function countQueuedWrites(queryClient) {
-  return queryClient
-    .getMutationCache()
-    .getAll()
-    .filter((m) => {
-      if (m.options.scope?.id !== OUTBOX_SCOPE_ID) return false;
-      const { isPaused, status, failureCount } = m.state;
-      return isPaused || status === 'error' || failureCount > 0;
-    }).length;
+  return queuedForDisplay(queryClient.getMutationCache().getAll()).length;
 }
 
 export function useOutboxCount() {

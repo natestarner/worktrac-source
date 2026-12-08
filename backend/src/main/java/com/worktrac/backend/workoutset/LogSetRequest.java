@@ -16,6 +16,11 @@ import java.time.Instant;
 // routine started, and the step the set was logged at. Optional, and deliberately NOT @Valid --
 // see LogSetRoutineRun for why nothing in it may ever refuse the set.
 //
+// elapsedSeconds, clockTimed and weightNotRecorded (phase 5) are sent only by a timed routine's
+// review: how long a rep step took, that a Countdown set a hold's time, and that the person had no
+// weight to use. Optional, with NO bean validation for the same reason as routineRun: WorkoutSet
+// #recordTimedStep drops whatever does not fit the set's measure instead of refusing the set.
+//
 // durationSeconds is sent instead of a rep count for a duration-tracked exercise (a plank, a
 // loaded carry). It is NOT @NotNull-paired with reps here on purpose -- which measure a payload is
 // allowed to carry depends on the exercise, which bean validation cannot see. WorkoutSetService
@@ -29,8 +34,17 @@ public record LogSetRequest(
         @Min(value = 1, message = "must be 1 or greater") Integer durationSeconds,
         String idempotencyKey,
         Instant clientLoggedAt,
-        LogSetRoutineRun routineRun
+        LogSetRoutineRun routineRun,
+        Integer elapsedSeconds,
+        Boolean clockTimed,
+        Boolean weightNotRecorded
 ) {
+
+    // The pre-phase-5 seven-arg shape (no timed-step fields), kept so existing callers and tests compile.
+    public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
+                          String idempotencyKey, Instant clientLoggedAt, LogSetRoutineRun routineRun) {
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, null, null, null);
+    }
 
     // The pre-routine-run six-arg shape, kept so existing callers and tests keep compiling.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,

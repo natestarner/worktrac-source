@@ -134,6 +134,10 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       reps: vars.reps,
       durationSeconds: vars.durationSeconds ?? null,
       unit: vars.unit,
+      // A timed routine's review facts (phase 5): the folds rank on them (formulas.js#ranksOnValue).
+      ...(vars.elapsedSeconds != null ? { elapsedSeconds: vars.elapsedSeconds } : {}),
+      ...(vars.clockTimed ? { clockTimed: true } : {}),
+      ...(vars.weightNotRecorded ? { weightNotRecorded: true } : {}),
       optimistic: true,
     });
   }

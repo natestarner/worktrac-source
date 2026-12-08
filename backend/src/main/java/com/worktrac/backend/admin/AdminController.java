@@ -1,5 +1,6 @@
 package com.worktrac.backend.admin;
 
+import com.worktrac.backend.account.EarlyAccessService;
 import com.worktrac.backend.billing.CompGrantService;
 import com.worktrac.backend.exercise.ExerciseVideoRepository;
 import com.worktrac.backend.security.CurrentUser;
@@ -44,11 +45,14 @@ public class AdminController {
     private final ExerciseVideoRepository exerciseVideoRepository;
     private final AdminObservabilityRepository observabilityRepository;
     private final Clock clock;
+    private final EarlyAccessService earlyAccessService;
 
     public AdminController(AdminService adminService, HealthEndpoint healthEndpoint,
                             CompGrantService compGrantService, CurrentUser currentUser,
                             ExerciseVideoRepository exerciseVideoRepository,
-                            AdminObservabilityRepository observabilityRepository, Clock clock) {
+                            AdminObservabilityRepository observabilityRepository, Clock clock,
+                            EarlyAccessService earlyAccessService) {
+        this.earlyAccessService = earlyAccessService;
         this.observabilityRepository = observabilityRepository;
         this.adminService = adminService;
         this.healthEndpoint = healthEndpoint;
@@ -177,6 +181,18 @@ public class AdminController {
     @DeleteMapping("/accounts/{accountId}/comp")
     public ResponseEntity<Void> revokeComp(@PathVariable Long accountId) {
         compGrantService.revoke(accountId, currentUser.get().email());
+        return ResponseEntity.noContent().build();
+    }
+
+    // SANCTIONED WRITE EXCEPTION #4 -- a household's early-access switches (V137). Signed off in the
+    // timed and family routines plan (Nate, 2026-12-04: "a switch per household, set from the admin
+    // portal ... production included"). It changes only which unreleased features a household sees,
+    // never any of its data. The acting admin comes from the security context, as for a comp, and is
+    // logged by EarlyAccessService. 204, and the Accounts tab refetches.
+    @PutMapping("/accounts/{accountId}/early-access/{feature}")
+    public ResponseEntity<Void> setEarlyAccess(@PathVariable Long accountId, @PathVariable String feature,
+                                               @RequestBody AdminEarlyAccessRequest request) {
+        earlyAccessService.set(accountId, feature, request.enabled(), currentUser.get().email());
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,6 +1,6 @@
 // Words for routine runs (phase 1d): how often a routine has been done, how long a run took, and
 // which time this one is. Pure, so the Routines list, the report, History's routine line and the
-// Routine complete screen all say it the same way.
+// routine's end sheet all say it the same way.
 
 // "Done once", "Done 6 times". Nothing for a routine never done: an empty line says that.
 export function timesDoneLabel(timesDone) {

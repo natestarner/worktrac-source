@@ -147,6 +147,27 @@ export function comparableValue(set) {
   return comparableLb(set.weight, set.reps, set.unit);
 }
 
+// Whether a set competes for the records ranked by comparableValue (est. 1RM, Longest time, and so
+// any PR flag that reads it). A weight not recorded (a timed routine's step saved by someone with
+// no weight to use, phase 5) knows only its reps; a Countdown's hold ran for the time the routine
+// set, not the person. Mirrors SetMeasures.java#ranksOnValue, pinned by the shared "ranks" cases.
+export function ranksOnValue(set) {
+  return set != null && !set.weightNotRecorded && !set.clockTimed;
+}
+
+// Whether a set competes for the records ranked by its LOAD (top weight, Heaviest load held) and
+// counts toward volume. A Countdown's load is real; an unrecorded weight is not. Mirrors
+// SetMeasures.java#ranksOnWeight.
+export function ranksOnWeight(set) {
+  return set != null && !set.weightNotRecorded;
+}
+
+// Seconds of work a set records: a hold's duration, or the time a timed routine's rep step took
+// (elapsedSeconds). What Active time sums. Mirrors SetMeasures.java#activeSeconds.
+export function activeSeconds(set) {
+  return Number(set?.durationSeconds ?? set?.elapsedSeconds ?? 0) || 0;
+}
+
 // ⚠️ `isPrSet` used to live here: a +-0.5 TIE against the all-time best, answering "is this my
 // best" for the Log screen's PR pill. It is gone, deliberately, and should not come back.
 //

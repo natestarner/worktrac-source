@@ -7,7 +7,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 // Cancels a household's Stripe subscription when the household is deleted, so an erased account
 // stops being charged. Its own small component rather than a method on AccountDeletionService,
@@ -92,6 +95,30 @@ public class StripeSubscriptionCanceller implements OutboxHandlerProvider {
                 .map(Subscription::getStripeSubscriptionId)
                 .filter(id -> !id.isBlank())
                 .orElse(null);
+    }
+
+    /**
+     * {@link #pendingCancellation} for a batch of households at once (test-data cleanup), as
+     * accountId -> Stripe subscription id, with one difference: only subscriptions still PAYING are
+     * returned. A household deleting itself is asked nothing and loses nothing by a redundant cancel;
+     * a sweep over thousands of old test households would turn every already-cancelled sandbox
+     * subscription into a failed cancel and a "cancel it by hand" audit row about nothing.
+     * MUST be called while the subscriptions rows still exist.
+     */
+    public Map<Long, String> pendingCancellations(Collection<Long> accountIds) {
+        if (!stripeService.isConfigured() || accountIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> pending = new HashMap<>();
+        for (Subscription subscription : subscriptionRepository.findByAccountIdIn(accountIds)) {
+            BillingSource source = subscriptionService.billingSource(subscription);
+            String id = subscription.getStripeSubscriptionId();
+            if ((source == null || source == BillingSource.STRIPE) && id != null && !id.isBlank()
+                    && subscriptionService.isPaying(subscription)) {
+                pending.put(subscription.getAccount().getId(), id);
+            }
+        }
+        return pending;
     }
 
     // Null id => nothing to do, so callers need no branch of their own.

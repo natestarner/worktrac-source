@@ -7,6 +7,9 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/stats/**"
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "frontend/src/components/routines/**"
+  - "frontend/src/utils/timedSteps.js"
+  - "frontend/src/utils/timedReview.js"
+  - "frontend/src/components/timed/TimedReview.jsx"
 ---
 
 # Workout data model invariants
@@ -310,14 +313,18 @@ Routines are listed by `sort_order`, not `created_at`. The old ordering was **ol
 put the routine someone built first (and most likely abandoned) at the top of both the Routines tab
 and the Log picker's quick-start block, and their current program at the bottom.
 
-- **The finder is `findByPerson_IdOrderBySortOrderAscIdAsc`.** The `id` tiebreak is defensive, and
+- **The list's finder (`findListedFor`) fetches every routine's steps and their exercises in its one
+  statement**: every caller maps them, and lazily that was a SELECT per routine and per exercise.
+  `RoutineListQueryCostTest` requires the same statement count for 2 routines as for 7, and for 1
+  family routine as for 7. Add a per-routine read to the list and it fails.
+- **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
   it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
   direction as `sort_order`, so an assertion over a freshly-created list passes just as happily
   against a column stuck at 0. The only case that discriminates is **creating after a reorder** —
   that is what `RoutineControllerTest`'s ordering tests do, and the first drafts of them were
   vacuous without it.
 - **Every insert path assigns a position, and a new routine goes on TOP** (Nate, 2026-12-03; it
-  appended until then). `create` takes `min - 1`; `copy` takes the **target** person's `min - 1`,
+  appended until then). `create` takes `min - 1` over the whole list (V140's placed rows too); `copy` takes the **target** person's `min - 1`,
   not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
   through `create`. Positions therefore run negative as routines are added; that is fine, nothing
   reads them but `ORDER BY`, and reorder renumbers from 0.
@@ -329,8 +336,8 @@ and the Log picker's quick-start block, and their current program at the bottom.
   nothing to tell it apart from. Done in the service, not the client, so every caller (the app, a
   future AI tool) names it the same way.
 - **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
-  /api/people/{personId}/routines/order` requires the id set to match that person's routines
-  exactly; a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
+  /api/people/{personId}/routines/order` requires the id set to match that person's LIST exactly
+  (their routines and the family routines they see, V140); a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
   correct interpretation — the omitted routines would keep positions that now collide — and
   silently renumbering around it is worse than refusing. Terminal 4xx is right here because this is
   an online-gated write with no outbox behind it.
@@ -394,9 +401,12 @@ dialog that held the routine, the search and its results in one scrolling panel 
   belongs to clears the draft.
 - **Rows are OCCURRENCES with their own keys**, never exercise ids: a routine may repeat an
   exercise. Keys are never reused, and `nextKey` is persisted with the draft.
-- **Targets ride along unseen.** A routine's `targetWeight` / `targetReps` / `targetUnit` stay on
-  their row and go back on every save; the request is the whole truth about the routine, so
-  dropping them would wipe a trainer's numbers on a rename. There are no target fields on screen yet.
+- **Targets are the active person's OWN, and ride along on every save** (phase 2a,
+  `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
+  save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
+  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
+  routine, for a household with early access (`routineDraft.js#showsTargets`) -- see "Family
+  routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -447,14 +457,200 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
   name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
   `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
+- **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
+  `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
+  It was the time the request arrived, so an End queued with no signal stretched History's time
+  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
+  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
+  the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
+  first set, and by any training after "End routine only". Showing the run's own length in History
+  would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
-  `timesDone` + `lastRunKey` tell Routine complete whether this run is already counted
+  `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
 - **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
   `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
   `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
-  Routine complete's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
+  the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
   `RoutineRunFreeWindowTest`, verified red without the clamp.
 - **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
   `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
   covering it.
+
+## Family routines and everyone's own targets (phase 2a, V137-V139)
+
+Full narrative: `docs/architecture/data-model.md`, "Family routines". Plan: the Claude Doc "Huddle:
+timed and cardio steps in routines", Phase 2.
+
+- **`routines.is_family` shares a routine with the household; everything personal stays with its
+  person.** A family routine is on every person's list in the account, marked with a Family tag and
+  placed wherever that person put it (`RoutineRepository#findListedFor`,
+  `RoutineListOrder#listFor`; no Family group since Nate, Dec 6), but only where members see each other
+  (`AccountAccess.membersSeeEveryone`): on a Pro practice with private clients nothing is shared and
+  the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
+  for workout data. The one cross-person read is the routine itself, the same shape as a
+  household's own exercises.
+- **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
+  (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
+  Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
+  member's attempt to change steps, name, Family or delete is a **403**; reading it is fine.
+  `RoutineDto.editable` is the server's own precomputed answer, so the app never offers what it
+  would refuse (`member-access.md`). Pinned by `FamilyRoutineTest` (verified red without the check).
+- **`created_by_user_id` is NO ACTION, cleared before a login is deleted** (`AccountDeletionService`,
+  `TestDataCleanupService`: `clearCreatorForUsers`), because `assigned_by_user_id` already cascades
+  to `users` and SQL Server refuses a second cascade path. A null creator names nobody and is
+  changeable by the owner and the routine's own person.
+- **`RoutineRequest.family` is a `Boolean`: null means "leave it as it is"**, which is what every
+  build before 2a sends. Turning it ON needs early access (`EarlyAccessFeature.FAMILY_ROUTINES`)
+  and shared visibility (409 otherwise); turning it off never does. A copy is never Family.
+- **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
+  one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
+  programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
+  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
+  (no FK: the step cascades, and `people` already reaches routines another way), so
+  `PersonService.remove` deletes a removed person's targets itself.
+- **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
+  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
+  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
+  person their own.
+- **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
+  own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
+  not change the routine. Neither ever touches another person's row. A step id that isn't the
+  routine's is skipped, not refused (a stale page).
+- **Each person orders their own list, family routines included (V140).** A routine's place has
+  ONE home per list: `routines.sort_order` in its own person's list, a `routine_list_positions` row
+  (person, routine) in anyone else's. Never put a second copy of either anywhere else.
+  **`RoutineListOrder` is the only class that reads or writes a position**, like `RoutineTargets` for
+  targets; `RoutineService` keeps the guards and the DTOs and calls both.
+  - **Becoming Family writes a row on top of every other person's list** (`RoutineListOrder#placeForHousehold`, from
+    create and from update turning it on); **turning Family off deletes the routine's rows**; the
+    routine's delete cascades; `PersonService.remove` deletes the person's rows (`person_id` is a soft
+    reference, for V139's reason). A person with no row (added to the household after it was shared)
+    sees it on top, newest first, until they arrange their list.
+  - **`RoutineListOrder#topOf` is the head of the WHOLE list** (own routines and placed rows), or a new
+    routine would land below a family routine someone moved up.
+  - **Reorder takes the whole list, family routines included, and refuses anything else** (400).
+    Every build sends the whole list it shows, so a build from before family routines still matches.
+  - `FamilyRoutineTest`'s "one list, each person's own order" block pins all of it (verified red with
+    the positions ignored and with the person cleanup removed). `family-routines.spec.ts` proves it in
+    a browser.
+- **Copy names "(copy)" when the target's list already shows the source** (their own routine, or a
+  family routine they can see), and carries the target person's own targets where they had set
+  some, else the source person's view of them.
+- **The app offers Family and Your targets only with early access** (`utils/earlyAccess.js`), so
+  every other household sees exactly the builder it had.
+- **Target fields show only on a TIMED routine** (Nate, Dec 6: hidden on routines that aren't
+  timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (the routine's
+  or the draft's type, `timedSteps.js#isTimedRoutine`), used by the builder and the Routines list's
+  Set targets. Only the FIELDS are hidden: every target still loads,
+  rides along on save, and `PUT .../targets` and the Log screen's Target line are unchanged. A
+  family routine somebody else manages therefore offers no way into the builder on a plain routine
+  (its card lists the steps; Start, Copy to... and the report remain).
+
+## Runs done together (phase 2b, V141)
+
+Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
+
+- **Each person has their OWN run; a group key ties them.** Never one shared `routine_runs` row:
+  `person_id` cascades from `people` and `workout_sets.routine_run_id` is NO ACTION, so removing one
+  person would break everyone else's sets. The device mints `groupKey` once at Start
+  (`AppStateContext#startRoutineTogether`), and each person's run key separately.
+- **`groupKey` is lenient like the rest of `routineRun`** (`cleanKey`): blank or too long is
+  dropped, never a 4xx. It is stored once, at the run's open (`updatable = false`).
+- **Who took part = runs with that group key THAT HAVE A SET**, read inside the account
+  (`tallyByRoutine`'s join, `findTogetherWith`). Ticked but logged nothing is not taking part; a
+  forged or colliding key in another household names nobody. `FamilyRoutineRunTest` pins both
+  (each account check verified red).
+- **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
+  run started alone; empty if never done, and empty where members can't see each other). The app
+  ticks it, filtered to who this login can still log for.
+- **The report's `people` is the person first, then the others by name; only the person where
+  members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
+- **History is unchanged on purpose**: naming the others there would put another person's data
+  into History's fingerprint.
+- **The question shows only when all hold:** the routine is Family, the household has
+  `FAMILY_ROUTINES`, members see each other, and this login can write two or more people
+  (`useRoutineStart#asksWho`). Every other start is the one-person start it always was.
+
+## Timed routines (phase 3, V142-V143)
+
+Full narrative: `docs/architecture/data-model.md`, "Timed routines". Plan: the Claude Doc "Huddle:
+timed and cardio steps in routines", Phase 3.
+
+- **`routines.routine_type` is a TYPE (`standard` | `timed`), not a flag** like `is_family`:
+  Family is a property any routine can have, Timed is what kind of routine it is (the player and
+  its review are its own code). Default `standard`, so no existing row changed.
+- **A step's SHARED settings live on the step** (`routine_exercises`: `step_mode`
+  `countdown`/`until_done`, `duration_seconds`, `rest_after_seconds`, `note`); each person's weight
+  and reps stay in `routine_step_targets`. `StepSettings` normalizes on the way in (blank note, 0
+  rest, unknown mode -> null), and a time is kept on an Until done step so switching back loses
+  nothing. One row is one set: there is no sets count, and doing an exercise twice is two steps
+  (the builder's Duplicate, a copy with no step id).
+- **Turning Timed ON needs early access (`EarlyAccessFeature.TIMED_ROUTINES`, 409 otherwise)**;
+  turning it off never does, and a timed routine stays timed (and openable) if the household
+  loses it. Unlike Family it needs no shared visibility.
+- **`RoutineRequest.routineType` null means an older build**: the server keeps the routine's type
+  AND every kept step's settings (`RoutineService#writeStepSettings` returns at once). Never let a
+  request that sent no type write settings, or an older build saving a timed routine wipes every
+  step's time. A build that sends the type sends every step's settings, by position, and they
+  replace what was there. `TimedRoutineTest`'s OlderBuilds block (verified red).
+- **Timed off keeps the settings, hidden.** The draft and the request carry them either way, so
+  turning Timed back on loses nothing. Copy keeps the type and every step's settings.
+- **The defaults are applied by the app, at the moment a step is in a timed routine**
+  (`timedSteps.js#withStepDefaults`: cardio 5:00 Countdown, any other Time exercise 0:30 Countdown,
+  a rep exercise Until done; no rest, no note). A step with any mode keeps it. Cardio is the
+  library's names (`LIBRARY_CARDIO`, checked against the picture files) plus a household exercise
+  with the Cardio muscle: there is no cardio field.
+- **No rest after the last step**: not offered, not counted, not shown on the Log screen
+  (`timedSteps.js#restAfter`). A last step's stored rest is kept, hidden, in case it moves up.
+- **A Countdown with no time is the amber "Set time"**, and starting the routine warns once
+  (`useRoutineStart`, "Start anyway") and runs those steps as Until done. Nothing is saved.
+- **`timedSteps.js` is the one place these rules live** (the total, the summary, the Target line),
+  so the builder, the Routines list, the start and the Log screen can never disagree.
+- **The step note is a FOURTH note concept**, so it is always labelled "Step note", never just
+  "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
+  shown to everyone doing that step.
+
+## Timed routines: the review and save (phase 5, V144-V146)
+
+The player logs nothing; its review turns each person's step results into sets
+(`utils/timedReview.js`, `components/timed/TimedReview.jsx`). Plan doc: "Huddle: timed and cardio
+steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
+
+- **A review's set goes into the RUN's workout, never "the live one"**
+  (`WorkoutSessionService#sessionForRoutineSet`; Nate, Dec 7: "a routine that was completed days in
+  the past shouldn't be saved to the current day's workout"). The review can sit on the device for
+  days. Order: the run's own workout (`routine_runs.workout_session_id`, V144) if the set falls
+  within AUTOCLOSE of it (an ended one is stretched to the set); else the live workout, unless the set
+  is from BEFORE it began; else a new workout at the set's time, already ended if a live one exists or
+  it is stale. Same person lock as `getOrCreateLiveSession`. A set with no run never comes here.
+  `TimedRoutineSaveTest` pins each branch. **Never "simplify" it back to the live workout.**
+- **The client must never promote that answer to the live workout.** `LOG_SET`'s and
+  `START_WORKOUT`'s `onSettled` write `liveSession` only for a session with `endedAt == null` that
+  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). The review then
+  shows the routine's end sheet only when the run is in the person's open workout
+  (`TimedReview#runInLiveWorkout`), else a "Routine saved to History." toast.
+- **Starting a timed routine starts the workout** (`POST /people/{id}/sessions/live/start`, the
+  durable `START_WORKOUT` write from `TimedPlayContext#start`): it opens or joins the live workout and
+  ties the run to it. An already open workout is joined, never replaced.
+- **Three set columns (V145), each with one meaning:**
+  | Column | Means | Records / volume |
+  |---|---|---|
+  | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
+  | `clock_timed` | a Countdown chose when the hold stopped | never ranks for Longest time (`ranksOnValue`); its load still counts |
+  | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
+  `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
+  V146 covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
+  plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
+  (`isHold`, ranking, the Time stepper), so it got its own column. CSV import/export of the three is
+  deferred (`docs/architecture/import-export.md` lists them as not round-tripped yet).
+- **Weight and reps come from each person's OWN target, then their last set on the exercise**
+  (`timedReview.js#lastSetOn`, skipping not-recorded and hold sets), else 0 for a bodyweight or timed
+  exercise, else not recorded. Never another person's target.
+- **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
+  Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
+  step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips
+  it. `clientLoggedAt` is the step's own end time, so rest and History order stay honest.
+- **One review waits at a time, on the device, and is never saved without the person.** It lives in
+  the persisted run (`timedRunV1`, status `review`, edits in `run.review`); `persistedCompatibility`
+  pins a review-state run from before edits existed.

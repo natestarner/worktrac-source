@@ -82,6 +82,9 @@ public class StatsService {
 
         LastSessionDto lastSession = buildLastSession(all, exerciseId, excludeSessionId).orElse(null);
         BestDto best = bestSet(all).map(this::toBestDto).orElse(null);
+        // Every record and volume below reads only sets whose weight was recorded (phase 5): "Last
+        // time" above shows what was done, but an unknown weight ranks for nothing and adds no volume.
+        all = weighed(all);
 
         // ⚠️ Deliberately asymmetric exclusion -- see ExerciseSummaryDto's header for the full
         // reasoning. heaviestWeightLb is all-time INCLUDING today (a set PR beats everything
@@ -190,7 +193,7 @@ public class StatsService {
         return all.stream()
                 .filter(s -> s.getSession().getId().equals(sessionId))
                 .sorted(Comparator.comparing(WorkoutSet::getCreatedAt))
-                .map(s -> new SetSummaryDto(s.getWeight(), s.getReps(), s.getDurationSeconds(), s.getUnit()))
+                .map(SetSummaryDto::of)
                 .toList();
     }
 
@@ -209,12 +212,14 @@ public class StatsService {
         Instant floor = subscriptionService.historyFloor(access.accountId());
 
         Map<Long, List<WorkoutSet>> byExercise = new LinkedHashMap<>();
-        for (WorkoutSet s : all) {
+        for (WorkoutSet s : weighed(all)) {
             if (!SubscriptionService.isVisible(floor, s.getSession().getStartedAt())) continue;
             byExercise.computeIfAbsent(s.getExercise().getId(), k -> new java.util.ArrayList<>()).add(s);
         }
 
         return byExercise.values().stream()
+                // An exercise whose every set ranks for nothing (only Countdown holds) has no record.
+                .filter(sets -> bestSet(sets).isPresent())
                 .map(sets -> {
                     Exercise exercise = sets.get(0).getExercise();
                     WorkoutSet best = bestSet(sets).orElseThrow();
@@ -359,6 +364,14 @@ public class StatsService {
                 breakdown(sessionSets), sessionSets.size());
     }
 
+    // The sets records and volume read (phase 5): all but those saved with no weight to use, whose 0 is
+    // "unknown", not bodyweight. They still count as sets, reps, time and workouts (getOverview).
+    private static List<WorkoutSet> weighed(List<WorkoutSet> sets) {
+        return sets.stream().allMatch(SetMeasures::ranksOnWeight)
+                ? sets
+                : sets.stream().filter(SetMeasures::ranksOnWeight).toList();
+    }
+
     // THE tie rule for a record that names one set: the higher value, then the heavier load, then
     // the earlier set -- `sets` arrive chronologically (workout start, then as logged), so "first
     // wins" is "the earlier workout keeps it". 185x9 and 195x7 both estimate 240.5; the 195 holds
@@ -369,6 +382,9 @@ public class StatsService {
         WorkoutSet best = null;
         BigDecimal bestComparable = null;
         for (WorkoutSet s : sets) {
+            if (!SetMeasures.ranksOnValue(s)) {
+                continue;
+            }
             BigDecimal comparable = setMeasures.comparableValue(s);
             if (bestComparable == null
                     || isBetter(comparable, setMeasures.weightLb(s), bestComparable, setMeasures.weightLb(best))) {
@@ -467,7 +483,7 @@ public class StatsService {
             sessionVolumeLb.merge(sessionId, sessionVolume.loadVolumeLb(s), BigDecimal::add);
             sessionSetCount.merge(sessionId, 1, Integer::sum);
             sessionRepCount.merge(sessionId, s.getReps(), Integer::sum);
-            sessionHoldSeconds.merge(sessionId, s.getDurationSeconds() == null ? 0 : s.getDurationSeconds(), Integer::sum);
+            sessionHoldSeconds.merge(sessionId, SetMeasures.activeSeconds(s), Integer::sum);
         }
 
         Map<LocalDate, Integer> workoutCountByWeek = new LinkedHashMap<>();
@@ -579,7 +595,8 @@ public class StatsService {
             if (floorDate.isAfter(rangeStart)) rangeStart = floorDate;
         }
 
-        List<WorkoutSet> all = workoutSetRepository.loadExerciseChronologically(person.getId(), exerciseId);
+        // Only sets whose weight was recorded (phase 5): the chart plots records and volume.
+        List<WorkoutSet> all = weighed(workoutSetRepository.loadExerciseChronologically(person.getId(), exerciseId));
         // Decided over the VISIBLE sets, like getExerciseRecords' and getPrList's, so the chart's
         // "Volume" line is in the same unit as the records table under it and the board's row.
         // (Falls back to every set only in the sliver where the window's DATE admits a session its
@@ -595,6 +612,9 @@ public class StatsService {
         for (WorkoutSet s : all) {
             LocalDate date = LocalDate.ofInstant(s.getSession().getStartedAt(), zoneId);
             if (date.isBefore(rangeStart)) {
+                if (!SetMeasures.ranksOnValue(s)) {
+                    continue;
+                }
                 BigDecimal estLb = setMeasures.comparableValue(s);
                 if (estLb.compareTo(runningBestLb) > 0) {
                     runningBestLb = estLb;
@@ -611,7 +631,11 @@ public class StatsService {
         List<ExerciseTrendPointDto> points = new ArrayList<>();
         for (Map.Entry<Long, List<WorkoutSet>> entry : orderedSessions) {
             List<WorkoutSet> sessionSets = entry.getValue();
-            WorkoutSet best = bestSet(sessionSets).orElseThrow();
+            // A workout of nothing but Countdown holds has no best to plot (phase 5).
+            WorkoutSet best = bestSet(sessionSets).orElse(null);
+            if (best == null) {
+                continue;
+            }
             BigDecimal weightLb = setMeasures.weightLb(best);
             BigDecimal est1rmLb = setMeasures.comparableValue(best);
             boolean isPr = est1rmLb.compareTo(runningBestLb) > 0;
@@ -671,8 +695,8 @@ public class StatsService {
     public ExerciseRecordsDto getExerciseRecords(AccountAccess access, Long personId, Long exerciseId, String zone) {
         Person person = personService.requireVisiblePerson(personId, access);
         ZoneId zoneId = resolveZone(zone);
-        List<WorkoutSet> all = visibleTo(access.accountId(),
-                workoutSetRepository.loadExerciseChronologically(person.getId(), exerciseId));
+        List<WorkoutSet> all = weighed(visibleTo(access.accountId(),
+                workoutSetRepository.loadExerciseChronologically(person.getId(), exerciseId)));
         if (all.isEmpty()) {
             return new ExerciseRecordsDto(null, null, null, null, null, null, null, 0, 0, 0,
                     BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP), false, false, null);
@@ -731,8 +755,10 @@ public class StatsService {
             // without inventing a load-adjusted score for it -- see comparableValue.
             if (s.getDurationSeconds() != null) {
                 totalHoldSeconds += s.getDurationSeconds();
-                if (longestHold == null || isBetter(BigDecimal.valueOf(s.getDurationSeconds()), weightLb,
-                        BigDecimal.valueOf(longestHold.getDurationSeconds()), setMeasures.weightLb(longestHold))) {
+                // A Countdown's time was the clock's, so it is never Longest time (phase 5); its
+                // load still counts toward Heaviest load held.
+                if (SetMeasures.ranksOnValue(s) && (longestHold == null || isBetter(BigDecimal.valueOf(s.getDurationSeconds()), weightLb,
+                        BigDecimal.valueOf(longestHold.getDurationSeconds()), setMeasures.weightLb(longestHold)))) {
                     longestHold = s;
                 }
                 if (heaviestLoadHeld == null || isBetter(weightLb, BigDecimal.valueOf(s.getDurationSeconds()),

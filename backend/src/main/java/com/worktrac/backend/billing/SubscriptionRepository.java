@@ -3,14 +3,21 @@ package com.worktrac.backend.billing;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, Long> {
 
     Optional<Subscription> findByAccountId(Long accountId);
+
+    // Test-data cleanup: a batch of households' rows in one statement (StripeSubscriptionCanceller's
+    // pendingCancellations), rather than one findByAccountId per household.
+    @Query("SELECT s FROM Subscription s WHERE s.account.id IN :accountIds")
+    List<Subscription> findByAccountIdIn(@Param("accountIds") Collection<Long> accountIds);
 
     // The webhook's fallback attribution route when a Stripe payload carries no metadata.accountId
     // (Portal-initiated changes do not always round-trip it). Unique by V56's filtered index.

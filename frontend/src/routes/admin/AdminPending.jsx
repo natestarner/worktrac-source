@@ -47,6 +47,7 @@ const COLUMNS = [
         {row.expired ? ' (expired)' : ''}
       </span>
     ),
+    filterText: (row) => (row.expired ? 'expired' : ''),
   },
 ];
 
@@ -70,6 +71,8 @@ export default function AdminPending() {
 
   return (
     <AdminTable
+      tableId="pending"
+      name="Pending registrations"
       columns={COLUMNS}
       rows={pending}
       rowKey={(row) => row.id}

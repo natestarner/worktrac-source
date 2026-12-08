@@ -39,16 +39,4 @@ public interface RegistrationEventRepository extends JpaRepository<RegistrationE
     boolean existsByEmailAndEventTypeInAndCreatedAtGreaterThanEqual(String email,
                                                                      Collection<RegistrationEventType> eventTypes,
                                                                      Instant since);
-
-    // Admin-only test-data cleanup (see TestDataCleanupService). Not tied to account_id (this
-    // table has no such column -- events persist even after the account they describe is
-    // deleted), so this is the only way to clean these rows up alongside the accounts.
-    long countByEmailLike(String pattern);
-
-    // Genuine single-statement bulk delete -- see PersonRepository.deleteByAccountIdIn's comment
-    // for why TestDataCleanupService needs this instead of a derived deleteByEmailLike (which
-    // Spring Data JPA would implement by loading and removing every matching row one at a time).
-    @Modifying
-    @Query("DELETE FROM RegistrationEvent e WHERE e.email LIKE :pattern")
-    void deleteByEmailLikeBulk(@Param("pattern") String pattern);
 }

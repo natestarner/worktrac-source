@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routineProgress } from './routineProgress';
+import { progressOfRun, routineProgress, routineQuestion } from './routineProgress';
 
 // A B C D E, one exercise each.
 const fiveSteps = [10, 20, 30, 40, 50].map((exerciseId) => ({ exerciseId }));
@@ -89,5 +89,38 @@ describe('routineProgress', () => {
       // Forward only: a deliberately skipped step behind you must not stop you finishing.
       expect(routineProgress(fiveSteps, 2, [3, 4], new Set([40, 50])).nextIndex).toBeNull();
     });
+  });
+});
+
+// The routine question's facts, shared by the routine card's Finish / End routine and the session
+// bar's End workout during a routine.
+describe('progressOfRun', () => {
+  it('credits an exercise only when its session entry holds a set, like routineProgress over those ids', () => {
+    const routine = { exercises: [{ exerciseId: 1 }, { exerciseId: 2 }, { exerciseId: 3 }] };
+    const entries = [
+      { exerciseId: 1, sets: [{ id: 'a' }] },
+      { exerciseId: 2, sets: [] },
+    ];
+    expect(progressOfRun(routine, 1, [], entries)).toEqual(routineProgress(routine.exercises, 1, [], new Set([1])));
+  });
+});
+
+describe('routineQuestion', () => {
+  const routine = { name: 'Push Day', exercises: fiveSteps };
+
+  it("counts the pills' skipped steps on an early end", () => {
+    // On C with A done and B passed over; D and E are still ahead.
+    const progress = routineProgress(fiveSteps, 2, [0], new Set([10]));
+    expect(routineQuestion(routine, progress)).toEqual({ name: 'Push Day', status: '1 of 5 done · 1 skipped', doneCount: 1, total: 5, hadSets: true });
+  });
+
+  it('counts every step not done when nothing is left ahead (Finish)', () => {
+    const progress = routineProgress(fiveSteps, 4, [0, 4], new Set([10, 50]));
+    expect(routineQuestion(routine, progress).status).toBe('2 of 5 done · 3 skipped');
+  });
+
+  it('has no sets when no step is done', () => {
+    const progress = routineProgress(fiveSteps, 0, [], new Set());
+    expect(routineQuestion(routine, progress)).toEqual({ name: 'Push Day', status: '0 of 5 done', doneCount: 0, total: 5, hadSets: false });
   });
 });

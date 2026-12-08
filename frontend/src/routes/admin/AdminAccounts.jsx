@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
-import { grantComp, listAccounts, revokeComp } from '../../api/admin';
+import { grantComp, listAccounts, revokeComp, setEarlyAccess } from '../../api/admin';
+import { earlyAccessLabel } from '../../utils/earlyAccess';
 import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
 import { formatDate, formatDateTime } from '../../utils/datetime';
 import AdminTable from '../../components/admin/AdminTable';
+import { householdSignInText, platformsText } from '../../components/admin/adminLabels';
 import { HouseholdSignIns, LastSeen, Platforms } from '../../components/admin/AdminUsage';
 import Modal from '../../components/shared/Modal';
 import Skeleton from '../../components/shared/Skeleton';
@@ -45,12 +47,54 @@ function currentBand(row) {
   return match ? match.value : 'UNLIMITED';
 }
 
+const INTERVAL_LABELS = { MONTH: 'Monthly', YEAR: 'Yearly' };
+
+// The short band name ("Practice"), from the same seat ceiling the grant form uses. A Pro row
+// with no ceiling is Unlimited. An unfamiliar ceiling has no name; the occupancy line carries
+// the number, so it is never presented as Unlimited.
+function bandName(row) {
+  if (row.plan !== 'PRO') return '';
+  if (row.clientSeats == null) return 'Unlimited';
+  const match = CLIENT_BANDS.find((band) => band.seats === row.clientSeats);
+  return match ? match.label.split(' — ')[0] : '';
+}
+
+// "31 of 40", or "12 clients" when the band has no ceiling. Null until the server says Pro.
+function occupancy(row) {
+  if (row.plan !== 'PRO' || row.clientCount == null) return '';
+  if (row.clientSeats == null) {
+    return row.clientCount === 1 ? '1 client' : `${row.clientCount} clients`;
+  }
+  return `${row.clientCount} of ${row.clientSeats}`;
+}
+
+// "Practice · 31 of 40 · Yearly", "Monthly", or nothing. A comp has no interval of its own, so
+// the line names the band and the seats and leaves the cadence off until a subscription has one.
+function planDetail(row) {
+  const parts = [];
+  const band = bandName(row);
+  if (band) parts.push(band);
+  const used = occupancy(row);
+  if (used) parts.push(used);
+  else if (row.plan === 'PRO' && row.clientSeats != null && !band) parts.push(`${row.clientSeats} clients`);
+  const interval = INTERVAL_LABELS[row.billingInterval];
+  if (interval) parts.push(interval);
+  return parts.join(' · ');
+}
+
+const detailLineStyle = {
+  display: 'block',
+  marginTop: 4,
+  fontSize: 12,
+  color: 'var(--color-muted)',
+};
+
 export default function AdminAccounts() {
   const fetchFn = useCallback(() => listAccounts(), []);
   const { data: accounts, loading, error, refetch } = useAdminData(fetchFn);
   const [editing, setEditing] = useState(null);
 
-  const columns = buildColumns((account) => setEditing(account));
+  const columns = buildColumns((account) => setEditing(account), refetch);
 
   if (loading) {
     return (
@@ -68,7 +112,14 @@ export default function AdminAccounts() {
 
   return (
     <>
-      <AdminTable columns={columns} rows={accounts} rowKey={(row) => row.id} emptyMessage="No households yet." />
+      <AdminTable
+        tableId="accounts"
+        name="Households"
+        columns={columns}
+        rows={accounts}
+        rowKey={(row) => row.id}
+        emptyMessage="No households yet."
+      />
       {editing ? (
         <CompModal
           account={editing}
@@ -83,7 +134,7 @@ export default function AdminAccounts() {
   );
 }
 
-function buildColumns(onEdit) {
+function buildColumns(onEdit, refetch) {
   return [
     { key: 'name', label: 'Household' },
     { key: 'primaryPersonName', label: 'Account holder' },
@@ -113,22 +164,28 @@ function buildColumns(onEdit) {
       // would hide exactly the state worth noticing during support.
       key: 'plan',
       label: 'Plan',
-      render: (row) => (
-        <span
-          style={{
-            fontSize: 12,
-            fontWeight: 700,
-            padding: '2px 8px',
-            borderRadius: 6,
-            background: isPaidPlan(row.plan) ? 'var(--color-highlight-bg)' : 'var(--color-subtle-bg)',
-            color: isPaidPlan(row.plan) ? 'var(--color-highlight-text)' : 'var(--color-muted)',
-          }}
-          title={compTooltip(row)}
-        >
-          {row.plan}
-          {row.comped ? ' (comp)' : ''}
-        </span>
-      ),
+      render: (row) => {
+        const detail = planDetail(row);
+        return (
+          <span title={compTooltip(row)}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: 6,
+                background: isPaidPlan(row.plan) ? 'var(--color-highlight-bg)' : 'var(--color-subtle-bg)',
+                color: isPaidPlan(row.plan) ? 'var(--color-highlight-text)' : 'var(--color-muted)',
+              }}
+            >
+              {row.plan}
+              {row.comped ? ' (comp)' : ''}
+            </span>
+            {detail ? <span style={detailLineStyle}>{detail}</span> : null}
+          </span>
+        );
+      },
+      filterText: (row) => [planDetail(row), row.comped ? 'comp' : '', row.compNote || ''].filter(Boolean).join(' '),
     },
     {
       key: 'subscriptionStatus',
@@ -142,13 +199,20 @@ function buildColumns(onEdit) {
         // A sandbox App Store subscription on production is App Review or TestFlight, never a
         // customer, and expires by itself.
         const source = sourceLabel(row);
+        const reference = billingReference(row);
         return (
-          <span title={row.storeSubscriptionId ? `Store subscription ${row.storeSubscriptionId}` : undefined}>
+          <span>
             {`${row.subscriptionStatus}${suffix}`}
-            {source && <span style={{ display: 'block', fontSize: 12, color: 'var(--color-muted)' }}>{source}</span>}
+            {source && <span style={detailLineStyle}>{source}</span>}
+            {reference && (
+              <span title={reference.label} style={{ ...detailLineStyle, userSelect: 'all', wordBreak: 'break-all' }}>
+                {reference.id}
+              </span>
+            )}
           </span>
         );
       },
+      filterText: billingSearchText,
     },
     { key: 'peopleCount', label: 'People' },
     // A raw count, not a yes/no. Does this household use member logins is the question, but a
@@ -156,7 +220,13 @@ function buildColumns(onEdit) {
     // flag flattens them.
     { key: 'loginCount', label: 'Logins' },
     // How many of those logins can use each method; one login can count under several.
-    { key: 'signIns', label: 'Sign-in', render: (row) => <HouseholdSignIns row={row} /> },
+    {
+      key: 'signIns',
+      label: 'Sign-in',
+      render: (row) => <HouseholdSignIns row={row} />,
+      filterText: householdSignInText,
+      sortValue: householdSignInText,
+    },
     { key: 'defaultUnit', label: 'Unit' },
     { key: 'sessionCount', label: 'Sessions' },
     { key: 'setCount', label: 'Sets' },
@@ -171,11 +241,26 @@ function buildColumns(onEdit) {
       key: 'lastSeenOn',
       label: 'Last seen',
       render: (row) => <LastSeen lastSeenOn={row.lastSeenOn} activeDaysLast30={row.activeDaysLast30} />,
+      filterText: (row) => (row.lastSeenOn == null ? '' : `${row.activeDaysLast30} of last 30 days`),
     },
-    { key: 'platformsLast30', label: 'Used on', render: (row) => <Platforms platforms={row.platformsLast30} /> },
+    {
+      key: 'platformsLast30',
+      label: 'Used on',
+      render: (row) => <Platforms platforms={row.platformsLast30} />,
+      filterText: (row) => platformsText(row.platformsLast30),
+      sortValue: (row) => platformsText(row.platformsLast30),
+    },
+    {
+      // One checkbox per unreleased feature (AdminAccountDto.earlyAccess lists only those).
+      key: 'earlyAccess',
+      label: 'Early access',
+      render: (row) => <EarlyAccessToggles row={row} onChanged={refetch} />,
+    },
     {
       key: 'actions',
       label: 'Plan actions',
+      sortable: false,
+      filter: false,
       // A control the server would refuse must not be offered (.claude/rules/member-access.md).
       // `compGrantable` is the SERVER's answer to "would a grant succeed here", not a rule
       // re-derived on the client -- so a household paying through Stripe gets a disabled button
@@ -195,7 +280,70 @@ function buildColumns(onEdit) {
   ];
 }
 
+// Inline rather than a modal: a single on/off per feature, nothing to type. Same plain-async shape
+// as CompModal (the admin portal sits outside the app's gated/durable machinery by design).
+function EarlyAccessToggles({ row, onChanged }) {
+  const { showToast } = useUI();
+  const [busy, setBusy] = useState(false);
+  const features = Object.entries(row.earlyAccess ?? {});
+  if (features.length === 0) return '—';
+  const household = row.name || row.userEmail || `Household ${row.id}`;
+
+  async function toggle(feature, enabled) {
+    setBusy(true);
+    try {
+      await setEarlyAccess(row.id, feature, enabled);
+      showToast(`${earlyAccessLabel(feature)} ${enabled ? 'on' : 'off'} for ${household}.`);
+      await onChanged();
+    } catch (err) {
+      showToast(err?.message || 'That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {features.map(([feature, on]) => (
+        <label key={feature} style={{ display: 'flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap', fontSize: 13 }}>
+          <input
+            type="checkbox"
+            checked={on}
+            disabled={busy}
+            onChange={(e) => toggle(feature, e.target.checked)}
+            aria-label={`${earlyAccessLabel(feature)} for ${household}`}
+          />
+          {earlyAccessLabel(feature)}
+        </label>
+      ))}
+    </span>
+  );
+}
+
 const SOURCE_LABELS = { STRIPE: 'Stripe', APP_STORE: 'App Store', GOOGLE_PLAY: 'Google Play' };
+
+// The words the billing cell adds around the status itself: "renews Mar 1, 2027", "Stripe".
+function billingSearchText(row) {
+  if (row.subscriptionStatus === 'FREE') return '';
+  const suffix = row.currentPeriodEnd
+    ? `${row.cancelAtPeriodEnd ? 'ends' : 'renews'} ${formatDate(row.currentPeriodEnd)}`
+    : '';
+  return `${suffix} ${sourceLabel(row) ?? ''} ${billingReference(row)?.id ?? ''}`.trim();
+}
+
+// The id support pastes into Stripe or the store. Shown on the billing line, and searched.
+function billingReference(row) {
+  if (row.billingSource === 'STRIPE' && row.stripeCustomerId) {
+    return { id: row.stripeCustomerId, label: 'Stripe customer' };
+  }
+  if (row.billingSource === 'APP_STORE' && row.storeSubscriptionId) {
+    return { id: row.storeSubscriptionId, label: 'App Store subscription' };
+  }
+  if (row.billingSource === 'GOOGLE_PLAY' && row.storeSubscriptionId) {
+    return { id: row.storeSubscriptionId, label: 'Google Play subscription' };
+  }
+  return null;
+}
 
 // "App Store (sandbox)", "Stripe", or nothing for a household nothing has ever billed.
 function sourceLabel(row) {

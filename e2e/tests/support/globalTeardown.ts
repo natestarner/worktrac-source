@@ -4,13 +4,14 @@ import { fetchPendingCode } from './auth';
 // Wipes every trace of e2e test data after a LOCAL run, via the existing admin "Delete all
 // e2e test data" endpoint (DELETE /api/admin/test-data -- see CLAUDE.md's Admin Portal Notes
 // / TestDataCleanupService), so repeated local runs don't accumulate huddle+e2e-... accounts
-// indefinitely. Deployed environments (lower) still rely on a manual admin-portal click --
-// see the localhost guard below for why this deliberately never runs there.
+// indefinitely. Lower cleans up after itself instead: TestDataRetention deletes test data older
+// than two weeks -- see the localhost guard below for why this deliberately never runs there.
 //
 // Never throws: cleanup is a hygiene nicety, not a correctness gate for the actual e2e run,
 // so any failure here is logged and swallowed rather than failing the whole suite.
 const ADMIN_EMAIL = (process.env.ADMIN_EMAILS?.split(',')[0]?.trim()) || 'nate+huddleadmin@starner.co';
 const ADMIN_PASSWORD = 'password123';
+const MAX_CLEANUP_CALLS = 10;
 
 export default async function globalTeardown(config: FullConfig): Promise<void> {
   const baseURL = config.projects[0]?.use?.baseURL as string | undefined;
@@ -37,14 +38,23 @@ export default async function globalTeardown(config: FullConfig): Promise<void> 
       return;
     }
 
-    const del = await api.delete('/api/admin/test-data', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (del.ok()) {
-      console.log('[globalTeardown] Cleaned up e2e test data:', await del.json());
-    } else {
-      console.warn(`[globalTeardown] test-data cleanup returned ${del.status()}`);
+    // One call works for at most ~40s and replies `complete: false` when there is more (a local
+    // database that has missed several teardowns), so call again until it finishes -- bounded, so
+    // a cleanup that somehow never completes cannot hold the run open.
+    for (let attempt = 1; attempt <= MAX_CLEANUP_CALLS; attempt++) {
+      const del = await api.delete('/api/admin/test-data', {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60_000,
+      });
+      if (!del.ok()) {
+        console.warn(`[globalTeardown] test-data cleanup returned ${del.status()}`);
+        return;
+      }
+      const result = await del.json();
+      console.log('[globalTeardown] Cleaned up e2e test data:', result);
+      if (result.complete !== false) return;
     }
+    console.warn(`[globalTeardown] test-data cleanup still incomplete after ${MAX_CLEANUP_CALLS} calls.`);
   } catch (err) {
     console.warn('[globalTeardown] e2e test-data cleanup failed (non-fatal):', err);
   } finally {

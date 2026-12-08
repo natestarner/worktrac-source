@@ -4,6 +4,7 @@ import { tryForceUpdate } from '../../lib/swUpdate';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
+import { useRoutineQuestion } from '../../hooks/useRoutineQuestion';
 import { allowScreenSleep, keepScreenAwake } from '../../lib/native';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
@@ -14,6 +15,8 @@ import Button from '../shared/Button';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import { IconTimer } from '../shared/icons';
 import { useExerciseScreen } from '../log/useExerciseScreen';
+import { useTimedPlay } from '../../context/TimedPlayContext';
+import PlayingBar from '../timed/PlayingBar';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
 // and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
@@ -40,11 +43,21 @@ export default function SessionBar() {
   // and everything after it still handled, here.
   const { restTimers, showToast, endSheet, setEndSheet } = useUI();
   const [restEnabled] = useRestTimerPreference(activePersonId);
+  // While a routine runs, End workout asks the routine's question, so ending a routine always looks
+  // the same however it is reached (Nate, 2026-12-06). It used to end the routine silently.
+  const routineQuestion = useRoutineQuestion(activePersonId);
 
   // Editing a past session is an editor, not a live session -- and its own date/time card stays in
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
   // this replaces used (`!editingSession && liveSession`).
   const visible = !editingSession && !!session;
+  // A timed routine playing (or waiting for its review) on this device: the bar becomes the playing
+  // bar (components/timed/PlayingBar.jsx), whoever is on screen, since the run is the device's and
+  // not one person's. Same box, same height, same reservation; the rest timer's readout goes with the
+  // session's, because the player is the one clock while it plays.
+  const { run: timedRun } = useTimedPlay();
+  const playing = !!timedRun;
+  const shown = visible || playing;
 
   // Reserve the space this bar occupies, so it can never cover the end of a tab -- above all the
   // full-width "Log set" button, the most-clicked control in the e2e suite. A fixed overlay that
@@ -60,23 +73,25 @@ export default function SessionBar() {
   // Owned here rather than in AppShell so the component that decides whether the bar is on screen
   // is the same one that reserves room for it; they cannot drift apart.
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!shown) return undefined;
     const root = document.documentElement;
     root.style.setProperty('--bottom-bar-height', 'var(--session-bar-height)');
     return () => root.style.removeProperty('--bottom-bar-height');
-  }, [visible]);
+  }, [shown]);
 
   // The screen stays on while this bar is on screen -- i.e. while the active person is mid-workout --
   // so an iPad propped against a rack doesn't lock between sets. The App Store app only (a no-op on
   // the web), and iOS releases it whenever the app goes to the background. Owned here for the same
   // reason as the reservation above: the component that decides the workout is on screen decides.
+  // A timed routine keeps it on too, on the player as much as anywhere (the plan's keep-awake): the
+  // bar is still mounted there, only hidden by the full page.
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!shown) return undefined;
     keepScreenAwake();
     return () => {
       allowScreenSleep();
     };
-  }, [visible]);
+  }, [shown]);
 
   // A sheet still asking "End this workout?" when the workout ends some other way (another device's
   // End, seen on a refetch) has nothing left to ask about. It used to live inside the bar and went
@@ -130,9 +145,9 @@ export default function SessionBar() {
   // child, bar or no bar), so the bar going under it can never remount the sheet and drop its state.
   // "End routine only": the routine card goes, the workout carries on, and the person stays exactly
   // where they are -- END_ROUTINE leaves the open exercise alone (log-screen.md).
-  // With a run to report the sheet stays open as Routine complete (phase 1d), and its Done closes it.
-  function handleEndRoutineOnly({ staysOpen = false } = {}) {
-    if (!staysOpen) setEndSheet(null);
+  // The routine's sheet has already shown what was done, so it closes: one sheet (Nate, 2026-12-06).
+  function handleEndRoutineOnly() {
+    setEndSheet(null);
     endRoutine();
   }
 
@@ -141,6 +156,7 @@ export default function SessionBar() {
       personId={endSheet.personId}
       sessionId={session?.id ?? null}
       routine={endSheet.routine}
+      alsoEnds={endSheet.alsoEnds}
       canEndWorkout={visible || !!endSheet.ended}
       onCancel={() => setEndSheet(null)}
       onEndRoutineOnly={handleEndRoutineOnly}
@@ -148,6 +164,15 @@ export default function SessionBar() {
       onClose={handleClosedAfterEnd}
     />
   );
+
+  if (playing) {
+    return (
+      <>
+        <PlayingBar />
+        {sheet}
+      </>
+    );
+  }
 
   if (!visible) {
     return (
@@ -218,7 +243,7 @@ export default function SessionBar() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setEndSheet({ personId: activePersonId, ended: false })}
+              onClick={() => setEndSheet({ personId: activePersonId, ended: false, routine: routineQuestion })}
               style={{ color: 'var(--color-muted)', flexShrink: 0 }}
             >
               End workout

@@ -416,3 +416,52 @@ export const IconCopy = (props) => (
     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
   </Icon>
 );
+
+// The timed routine player's controls (phase 4): Lucide "pause", "skip-forward", "skip-back",
+// "chevron-up" (the playing bar's "show more") and "users" (who is in the run).
+export const IconPause = (props) => (
+  <Icon {...props}>
+    <rect x="14" y="3" width="5" height="18" rx="1" />
+    <rect x="5" y="3" width="5" height="18" rx="1" />
+  </Icon>
+);
+
+export const IconSkipForward = (props) => (
+  <Icon {...props}>
+    <path d="M21 4v16" />
+    <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" />
+  </Icon>
+);
+
+export const IconSkipBack = (props) => (
+  <Icon {...props}>
+    <path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-2.971 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" />
+    <path d="M3 20V4" />
+  </Icon>
+);
+
+export const IconChevronUp = (props) => (
+  <Icon {...props}>
+    <path d="m18 15-6-6-6 6" />
+  </Icon>
+);
+
+export const IconUsers = (props) => (
+  <Icon {...props}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Icon>
+);
+
+// The timed player's minimize (Lucide "minimize-2"): arrows drawing in, the usual "make this smaller,
+// it keeps going" glyph, top right where a full-screen player's close sits.
+export const IconMinimize = (props) => (
+  <Icon {...props}>
+    <polyline points="4 14 10 14 10 20" />
+    <polyline points="20 10 14 10 14 4" />
+    <line x1="14" x2="21" y1="10" y2="3" />
+    <line x1="3" x2="10" y1="21" y2="14" />
+  </Icon>
+);

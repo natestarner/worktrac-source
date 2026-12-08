@@ -1,4 +1,4 @@
-import { convertWeight, lbE7 } from './formulas';
+import { convertWeight, lbE7, ranksOnWeight } from './formulas';
 import { formatRestTime } from './datetime';
 import { formatWhole } from './formatSet';
 
@@ -39,8 +39,10 @@ function isUnloaded(set) {
 }
 
 // The kind of a set list, or null for an empty one (nothing logged yet has no measure).
+// A set saved with no weight to use (a timed routine's step, phase 5) is in no volume and decides no
+// kind: StatsService#weighed drops it before SessionVolume sees it, so both functions here do too.
 export function volumeKindOf(sets) {
-  const list = (sets || []).filter(Boolean);
+  const list = (sets || []).filter((set) => set && ranksOnWeight(set));
   if (list.length === 0) return null;
   if (list.some(isHold)) return 'seconds';
   return list.every(isUnloaded) ? 'reps' : 'load';
@@ -98,7 +100,7 @@ export function setVolume(set, kind) {
 // unrounded, and a repeat of that exact workout must TIE it here, not beat it by a rounding hair.
 export function sessionVolume(sets, kind = volumeKindOf(sets)) {
   let total = 0;
-  for (const set of sets || []) total += setVolumeScaled(set, kind);
+  for (const set of sets || []) if (ranksOnWeight(set)) total += setVolumeScaled(set, kind);
   return volumeIsWeight(kind) ? total / LOAD_SCALE : total;
 }
 

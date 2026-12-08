@@ -57,9 +57,20 @@ describe('routine runs in app state', () => {
       routineId: 4,
       routineName: 'Push Day',
       startedAt: expect.any(String),
+      freshWorkout: false,
     });
     expect(api.routineRun.key.length).toBeGreaterThan(8);
     expect(endsQueued()).toEqual([]);
+  });
+
+  // Whether a workout was already under way decides whether ending both shows the workout's card
+  // after the routine's end sheet (EndWorkoutSheet). Unsaid reads as false: the card shows.
+  it('remembers whether the routine started the workout', async () => {
+    await mount();
+
+    act(() => api.startRoutine(4, { routineName: 'Push Day', freshWorkout: true }));
+
+    expect(api.routineRun.freshWorkout).toBe(true);
   });
 
   it('queues the end once when the routine ends', async () => {
@@ -134,5 +145,100 @@ describe('routine runs in app state', () => {
 
     act(() => api.endRoutine());
     expect(endsQueued().map((v) => v.key)).toEqual([key]);
+  });
+});
+
+// Phase 2b: "Who's doing this?" starts a family routine for everyone ticked. Each person gets their
+// OWN run (their own key, card, position and pills), all tied by one group key, all named on the
+// device like any other start.
+describe('starting a family routine together', () => {
+  const TWO = { ...AUTHED, people: [{ id: 7 }, { id: 8 }, { id: 9 }] };
+
+  it('gives each person their own run, tied by one group key', async () => {
+    useAuth.mockReturnValue(TWO);
+    await mount({ 7: {}, 8: {}, 9: {} });
+
+    act(() =>
+      api.startRoutineTogether(4, {
+        routineName: 'Family Night',
+        people: [
+          { personId: 7, freshWorkout: true },
+          { personId: 8, freshWorkout: false },
+        ],
+        firstPath: '/app/log/exercise/11',
+        activePersonId: 7,
+      }),
+    );
+
+    const mine = api.routineRun;
+    expect(api.activePersonId).toBe(7);
+    expect(mine).toMatchObject({ routineId: 4, routineName: 'Family Night', freshWorkout: true });
+    expect(mine.groupKey).toEqual(expect.any(String));
+    expect(api.activeRoutineId).toBe(4);
+    expect(api.routineIndex).toBe(0);
+
+    act(() => api.selectPerson(8));
+    expect(api.routineRun).toMatchObject({ routineId: 4, freshWorkout: false, groupKey: mine.groupKey });
+    expect(api.routineRun.key).not.toBe(mine.key);
+    expect(api.routineRun.startedAt).toBe(mine.startedAt);
+    // Nobody else holds the device: their own screen opens on the first step when it's their turn.
+    expect(api.lastTab).toBe('/app/log/exercise/11');
+    expect(api.lastLogPath).toBe('/app/log/exercise/11');
+
+    act(() => api.selectPerson(9));
+    expect(api.routineRun).toBeNull();
+    expect(api.activeRoutinesByPerson).toEqual({
+      7: { routineId: 4, routineName: 'Family Night' },
+      8: { routineId: 4, routineName: 'Family Night' },
+    });
+    expect(endsQueued()).toEqual([]);
+  });
+
+  it('moves the device to the first person ticked when the starter is not doing it', async () => {
+    useAuth.mockReturnValue(TWO);
+    await mount({ 7: {}, 8: {}, 9: {} });
+
+    act(() =>
+      api.startRoutineTogether(4, {
+        routineName: 'Family Night',
+        people: [{ personId: 8 }, { personId: 9 }],
+        firstPath: '/app/log/exercise/11',
+        activePersonId: 8,
+      }),
+    );
+
+    expect(api.activePersonId).toBe(8);
+    expect(api.routineRun).toMatchObject({ routineId: 4, freshWorkout: false });
+    act(() => api.selectPerson(7));
+    expect(api.routineRun).toBeNull();
+    expect(api.activeRoutineId).toBeNull();
+  });
+
+  it("ends whatever routine a person was in when the group start replaces it, and only theirs", async () => {
+    useAuth.mockReturnValue(TWO);
+    const run8 = { key: 'k-8', routineId: 2, routineName: 'Legs', startedAt: '2026-12-06T10:00:00Z' };
+    const run9 = { key: 'k-9', routineId: 3, routineName: 'Arms', startedAt: '2026-12-06T10:00:00Z' };
+    await mount({ 7: {}, 8: { activeRoutineId: 2, routineRun: run8 }, 9: { activeRoutineId: 3, routineRun: run9 } });
+
+    act(() =>
+      api.startRoutineTogether(4, {
+        routineName: 'Family Night',
+        people: [{ personId: 7 }, { personId: 8 }],
+        activePersonId: 7,
+      }),
+    );
+
+    expect(endsQueued()).toEqual([{ personId: 8, key: 'k-8', routineName: 'Legs', endedAt: expect.any(String) }]);
+    expect(api.activeRoutinesByPerson[9]).toEqual({ routineId: 3, routineName: 'Arms' });
+  });
+
+  // A run from before 2b has no group key: it hydrates and ends exactly as before.
+  it('keeps a run persisted before group keys working', async () => {
+    const run = { key: 'k-1', routineId: 4, routineName: 'Push Day', startedAt: '2026-12-04T10:00:00Z' };
+    await mount({ 7: { activeRoutineId: 4, routineRun: run } });
+
+    expect(api.routineRun).toEqual(run);
+    act(() => api.endRoutine());
+    expect(endsQueued().map((v) => v.key)).toEqual(['k-1']);
   });
 });

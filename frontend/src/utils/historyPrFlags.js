@@ -1,3 +1,4 @@
+import { ranksOnWeight } from './formulas';
 import { SET_MEASURE_VALUE } from './prDetection';
 import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
@@ -148,6 +149,9 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
       // sessionVolume.js#crossesSessionVolume requires of its prior best. The FIRST session of an
       // exercise seeds the running best without taking a mark (takesSessionVolumeRecord's
       // first-workout rule), so a brand-new exercise's entry is not badged for being the only one.
+      // An entry with no set whose weight was recorded is not one of the exercise's workouts for the
+      // volume record (StatsService#weighed): it neither takes the mark nor seeds the running best.
+      if (!(entry.sets || []).some(ranksOnWeight)) continue;
       const volume = sessionVolume(entry.sets, volumeKinds.get(entry.exerciseId));
       const priorVolume = runningSessionVolume.get(entry.exerciseId);
       const sessionTaken = [];
@@ -164,6 +168,39 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   }
 
   return { setMarks, sessionMarks };
+}
+
+// The exercises that took a record in one workout, by id -- what its badges show, read off the
+// same fold, so a line that says "a new best on Bench" can never disagree with the "New PR!" the
+// set got or the badge History draws on it. The end-of-workout card's headline and the Routine
+// complete screen ask this (workoutHeadline.js).
+//
+// One exception, the celebration's own: the very first set of an exercise EVER takes every record
+// at once (nothing is before it), which is a baseline -- the quiet "First Bench" card -- not a
+// best. So a workout that is an exercise's first counts only from its second set on, and only if
+// that set beat the first. Session volume never marks a first workout already
+// (takesSessionVolumeRecord).
+//
+// `sessionId` is the workout's id, or null for the live copy of one with no id yet (the key the
+// fold files it under). Free's window applies exactly as it does to the badges.
+export function workoutRecordExerciseIds(history, sessionId) {
+  const sessions = [...(history || [])].sort((a, b) => startedAtOrder(a) - startedAtOrder(b));
+  const target = sessions.find((s) => s.id === sessionId);
+  if (!target) return [];
+  const { setMarks, sessionMarks } = buildHistoryPrFlags(sessions);
+  const doneBefore = new Set();
+  for (const session of sessions) {
+    if (session === target) break;
+    for (const entry of session.entries || []) if (entry.sets?.length) doneBefore.add(entry.exerciseId);
+  }
+  const ids = [];
+  for (const entry of target.entries || []) {
+    const key = historyPrFlagKey(sessionId, entry.exerciseId);
+    const firstEver = !doneBefore.has(entry.exerciseId);
+    const setRecord = (setMarks.get(key) || []).some((taken, i) => taken.length > 0 && !(firstEver && i === 0));
+    if (setRecord || sessionMarks.has(key)) ids.push(entry.exerciseId);
+  }
+  return ids;
 }
 
 export function historyPrFlagKey(sessionId, exerciseId) {

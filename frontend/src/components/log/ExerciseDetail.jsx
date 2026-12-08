@@ -3,6 +3,7 @@ import { useMutationState, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useHistory } from '../../hooks/useHistory';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
@@ -46,7 +47,8 @@ import {
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
 import { formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
-import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
+import { formatSetSpaced } from '../../utils/formatSet';
+import { formatStepTarget } from '../../utils/timedSteps';
 import WeightRepsStepper from './WeightRepsStepper';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import CustomFieldEditorModal from '../shared/CustomFieldEditorModal';
@@ -101,6 +103,10 @@ export default function ExerciseDetail({
   // The routine exercise being followed at this position, when a routine is running -- carrying
   // whatever the trainer prescribed. Null the rest of the time.
   prescribed = null,
+  // Whether that routine is a TIMED one (phase 3): then the Target line also shows the step's time,
+  // the rest after it and its step note. `prescribedRestSeconds` is that rest, 0 for none.
+  prescribedTimed = false,
+  prescribedRestSeconds = 0,
   // The routine run this set belongs to (phase 1d), or null: { key, routineId, routineName,
   // startedAt, stepId }. Carried on the set's own durable variables, so a set queued offline still
   // opens or joins its run when it lands.
@@ -122,8 +128,15 @@ export default function ExerciseDetail({
   const muscleMap = useMuscleMap();
   const activePersonName = people.length >= 2 ? people.find((p) => p.id === personId)?.name : null;
   const activePersonFirstName = activePersonName?.split(' ')[0];
-  // Null whenever no routine is running, or the routine prescribes nothing at this position.
-  const targetLabel = formatTarget(prescribed ?? {});
+  // Null whenever no routine is running, or the routine prescribes nothing at this position. On a
+  // timed routine: "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
+  const targetLabel =
+    [
+      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds }),
+      prescribedTimed ? prescribed?.note?.trim() : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || null;
   const {
     weightDraft,
     repsDraft,
@@ -157,6 +170,7 @@ export default function ExerciseDetail({
     startHoldTimer,
     stopHoldTimer,
   } = useUI();
+  const timedPlay = useTimedPlay();
   const queryClient = useQueryClient();
   // The one Tier-3 write this screen owns (deleting the exercise itself). Everything else here is
   // durable and goes through the outbox; ConfigureExerciseModal has its own instance for the
@@ -564,6 +578,10 @@ export default function ExerciseDetail({
       durationSeconds: mutation.state.variables?.durationSeconds,
       unit: mutation.state.variables?.unit,
       clientLoggedAt: mutation.state.variables?.clientLoggedAt,
+      // A timed routine's review facts (phase 5), so a queued one ranks as it will once saved.
+      elapsedSeconds: mutation.state.variables?.elapsedSeconds,
+      clockTimed: mutation.state.variables?.clockTimed,
+      weightNotRecorded: mutation.state.variables?.weightNotRecorded,
     }),
   })
     // A create deleted mid-save is still pending until it lands and the DELETE_SET queued behind it
@@ -609,7 +627,12 @@ export default function ExerciseDetail({
     // set twice. Note this predicate FAILS OPEN: an id that doesn't match anything leaves the
     // pending row rendering exactly as before, so it can never make a logged set disappear.
     .filter((m) => !sessionSets.some((real) => real.id === m.tempId || real.tempId === m.tempId))
-    .map((m) => ({ id: m.tempId, optimistic: true, weight: m.weight, reps: m.reps, durationSeconds: m.durationSeconds ?? null, unit: m.unit, clientLoggedAt: m.clientLoggedAt }))
+    .map((m) => ({
+      id: m.tempId, optimistic: true, weight: m.weight, reps: m.reps, durationSeconds: m.durationSeconds ?? null, unit: m.unit, clientLoggedAt: m.clientLoggedAt,
+      ...(m.elapsedSeconds != null ? { elapsedSeconds: m.elapsedSeconds } : {}),
+      ...(m.clockTimed ? { clockTimed: true } : {}),
+      ...(m.weightNotRecorded ? { weightNotRecorded: true } : {}),
+    }))
     .sort((a, b) => new Date(a.clientLoggedAt ?? 0) - new Date(b.clientLoggedAt ?? 0));
 
   // Merged by time, not simply prepended. Usually these ARE the earliest set(s) of the session, but
@@ -962,7 +985,9 @@ export default function ExerciseDetail({
     // whatever exercise happens to be selected later. Both values are also persisted synchronously
     // (localStorage) so the timer survives swUpdate's silent post-deploy reload, exactly as the hold
     // timer's start does; AppShell resumes from them on mount.
-    if (!editingSessionId) {
+    // Not while this person is in a timed routine that is playing: the player owns the timing, and
+    // there is one clock on screen (the plan, Phase 4).
+    if (!editingSessionId && !(timedPlay.isPlaying && timedPlay.includes(personId))) {
       const restStartedAt = Date.now();
       const restTargetSeconds = resolveRestTargetSeconds({
         personExercise: exercise,
@@ -1131,7 +1156,7 @@ export default function ExerciseDetail({
     // Every field the replay needs is passed as serializable variables -- nothing captured from a
     // closure -- so a mutation restored from the durable outbox after an app close can re-run
     // identically. `mode`/`sessionId` tell the registered mutationFn which endpoint to hit.
-    logSetMutation.mutate({
+    const logged = {
       mode: editingSessionId ? 'session' : 'live',
       personId,
       sessionId: editingSessionId || null,
@@ -1154,8 +1179,10 @@ export default function ExerciseDetail({
       idempotencyKey: newId(),
       clientLoggedAt: new Date().toISOString(),
       routineRun: editingSessionId ? null : routineRun,
-    });
-    onSetLogged?.();
+    };
+    logSetMutation.mutate(logged);
+    // The variables, so a timed routine's player can mark its step saved (LogTab).
+    onSetLogged?.(logged);
     return ack;
   }
 

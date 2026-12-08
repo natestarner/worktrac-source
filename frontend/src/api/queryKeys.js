@@ -49,6 +49,9 @@ export const queryKeys = {
   historyForEveryone: () => ['history'],
   historyWindowForEveryone: () => ['history-window'],
   routines: (personId) => ['routines', personId],
+  // Every person's list at once: a family routine is on everyone's list, so saving, deleting or
+  // reordering a routine refreshes all of them (useRoutines' refetch).
+  routinesForEveryone: () => ['routines'],
   // One routine's report (phase 1d): times done, who, average length, each step over time. The
   // prefix form is what ending a run invalidates, since the run's routine may not be known then.
   routineReport: (personId, routineId) => ['routine-report', personId, routineId],

@@ -165,6 +165,14 @@ bottom of the scroll.
   mid-page, so scrolling to the bottom moves it off the *top*. What the padding guarantees is that
   the **end of the document** clears the bar; a fixed bottom bar necessarily overlaps mid-document
   content at some scroll position, and asserting otherwise fails against correct code.
+- **While a timed routine plays, the bar IS the playing bar** (`components/timed/PlayingBar.jsx`,
+  phase 4): a music app's "now playing" bar in `--color-accent-strong`, rendered by SessionBar in
+  place of its own row. It keeps the `.session-bar` class, so it is the same box with the same
+  height, the same reserved space and every rule that hides the chrome; the chevron (or a swipe
+  up) opens a tray ABOVE it, over the page, which reserves nothing. Tap it to open the player;
+  its pause pauses the run. It is hidden on the player's own page (AppShell's `searching`), and it
+  shows while the run waits for its review ("Legs complete · Review"). Don't add a second fixed
+  bar for the player: one box, as above. The sheet keeps its tree position here too.
 - **"End workout" opens ONE sheet (`EndWorkoutSheet`): the question and the workout's card
   together.** Titled "End this workout?" with Cancel / End workout; after the End it either closes,
   or — only while "Who else trains with you?" is due — stays open, retitled "Workout done", with that
@@ -173,7 +181,10 @@ bottom of the scroll.
   is UIContext's `endSheet` (`{ personId, ended, routine }`), not SessionBar's own, because the
   routine card's Finish/End routine opens the SAME sheet in its routine form (`routine` set:
   "End {name}?", three choices; `log-screen.md` has the rules). SessionBar still renders it and
-  handles everything after it. Four rules:
+  handles everything after it. The routine form is ONE sheet: it shows the routine's card while it
+  asks, and the workout's card follows a choice only when that card has not been shown (ending both
+  on a workout that was only the routine closes at once with "Workout saved to History.";
+  `log-screen.md` has the table). Four rules:
   - **The card is live while asking and CAPTURED at the End tap, never recounted after.** The End
     nulls the live session, so a recount reports an empty workout; the "Workout done" state renders
     only the captured copy. A workout with no sets gets no card, and the plain toast after the End.
@@ -193,9 +204,10 @@ bottom of the scroll.
     finished workout's queued sets leave the live fold and History does not have them yet, so a
     headline computed after it misses the workout in every degraded mode -- verified: computed in
     the old post-End sheet, `parity-session-recap`'s "names a new best" failed lie-fi, hard-offline
-    and pinned-offline and passed online. It only CHOOSES among the fold's answers
-    (`exerciseTrend`, `trendsOverview`); never give it arithmetic of its own, or it can disagree
-    with the PRs board and Trends.
+    and pinned-offline and passed online. It only CHOOSES among the folds' answers
+    (`exerciseTrend`, `trendsOverview`; and a "new best" is whatever the set's badge says,
+    `historyPrFlags.js#workoutRecordExerciseIds`, so it matches the "New PR!" the set got); never
+    give it arithmetic of its own, or it can disagree with the PRs board, Trends and the badges.
 
 ### Modals: `Modal` never closes on a backdrop tap
 
@@ -351,6 +363,15 @@ yes, it needs one of the three above — not a plain `useState` in a shared prov
 
 Exceptions that are genuinely global one-shot notifications: toasts, the destructive-action
 confirm dialog, the PR celebration overlay.
+
+**One action writes several people's slices: `START_ROUTINE_TOGETHER`** ("Who's doing this?",
+phase 2b). Each person ticked gets their own run, position and pills in their own slice; nothing is
+shared between slices but the run's `groupKey`. Anyone not holding the device gets `lastTab` /
+`lastLogPath` set to the routine's first step, so AppShell's person switch opens it. A run it
+replaces is ended by the ONE `END_ROUTINE_RUN` watcher, per person, like any other. Every start of
+a routine goes through `components/routines/useRoutineStart.jsx` (the Routines tab and the Log
+page's prompt); don't add a third. `activeRoutinesByPerson` is the cross-person projection the
+question reads ("In Legs now. Starting ends it."), the same shape as `restTimersByPerson`.
 
 ### Adding a field to `PERSON_DEFAULTS` is a persisted-schema change
 
@@ -899,6 +920,16 @@ guard asks, because `logout()` clears both the in-memory outbox and its persiste
 request that fails after that has nothing left to retry from. Asking the display predicate left the
 last write of a drain unguarded while `AuthContext`'s own comment claimed the warning made the
 discard "a confirmed choice, not silent data loss".
+
+**The display predicate also ignores a write that is only waiting its turn** (#688,
+`queuedForDisplay`, shared by `useOutboxCount` and `useOutboxItems`). TanStack marks a write queued
+behind another in the one serial scope `isPaused`, the same flag as a write paused by no network, so
+any two durable writes sent together online (ending a routine and its workout; starting a timed
+routine, which starts each person's workout) flashed "1 change waiting to sync" and then "All caught
+up." While a healthy first attempt is in flight, the paused writes behind it count 0; with nothing in
+flight (offline, pinned) or anything struggling (an error, a failed attempt), they count as before.
+Mutation state only, never `useOnlineStatus`. The cost: under lie-fi the followers show up to the 15s
+abort later.
 
 **Any new destructive or irreversible action gates on the safety predicate, never the display
 one.** The two are pinned side by side in `useOutboxCount.test.jsx` precisely so the divergence

@@ -1,0 +1,120 @@
+import { useId, useState } from 'react';
+import Modal from '../shared/Modal';
+import Button from '../shared/Button';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+
+// "Who's doing this?" (phase 2b of the timed and family routines plan): the question a FAMILY
+// routine asks when it starts. One row per person this login can log for, each a tick box; whoever
+// did the routine last time with the person starting it is ticked (just the starter the first time),
+// so a regular group is one tap. Start starts it for everyone ticked, each with their own routine
+// card, position and pills (AppStateContext's START_ROUTINE_TOGETHER). The X and Escape start
+// nothing.
+//
+// Starting writes nothing to the server, so the sheet is the same in every connectivity mode: the
+// people come from the auth snapshot, last time's group from the cached Routines list.
+//
+// A person already partway through a routine is said so under their name, because starting this for
+// them ends that one (its run is ended by AppStateProvider's watcher, like any routine replaced).
+//
+// The same compact/regular split as the routine's end sheet: a bottom sheet on a phone, a dialog
+// wider up.
+const SHEET_MAX_WIDTH = 420;
+const DIALOG_WIDTH = 380;
+
+/**
+ * @param routine      the family routine being started
+ * @param people       the people this login can log for, in household order
+ * @param initial      the person ids ticked to begin with
+ * @param busyWith     { [personId]: { routineId, routineName } } -- who is partway through a routine
+ * @param activePersonId the person holding the device
+ * @param onStart      called with the ticked ids, in household order
+ * @param onClose      closes without starting
+ */
+export default function WhoIsDoingThisSheet({ routine, people, initial, busyWith, activePersonId, onStart, onClose }) {
+  const compact = useMediaQuery('(max-width: 599px)');
+  const [ticked, setTicked] = useState(() => new Set(initial.map(String)));
+  const hintIdBase = useId();
+
+  function toggle(personId) {
+    setTicked((current) => {
+      const next = new Set(current);
+      const key = String(personId);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  const chosen = people.filter((p) => ticked.has(String(p.id)));
+  const label = startLabel(chosen, activePersonId);
+
+  return (
+    <Modal
+      title="Who's doing this?"
+      onClose={onClose}
+      align={compact ? 'bottom' : 'center'}
+      width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
+    >
+      <p style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+        {routine.name} starts for everyone ticked. Each person logs their own sets.
+      </p>
+      <div
+        role="group"
+        aria-label="People doing this routine"
+        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}
+      >
+        {people.map((p) => {
+          const hint = busyHint(busyWith?.[p.id] ?? busyWith?.[String(p.id)], routine);
+          const hintId = `${hintIdBase}-${p.id}`;
+          return (
+            <label key={p.id} className="who-picker-person pressable">
+              {/* Named by the person alone, so the hint under a name never changes what its box is called. */}
+              <input
+                type="checkbox"
+                checked={ticked.has(String(p.id))}
+                onChange={() => toggle(p.id)}
+                aria-label={p.name}
+                aria-describedby={hint ? hintId : undefined}
+              />
+              <span>
+                {p.name}
+                {hint && (
+                  <span id={hintId} className="who-picker-hint">
+                    {hint}
+                  </span>
+                )}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {/* Disabled with nobody ticked, rather than an error after the tap (CopyRoutineModal's reason). */}
+      <Button
+        variant="primary"
+        size="lg"
+        fullWidth
+        disabled={chosen.length === 0}
+        onClick={() => onStart(chosen.map((p) => p.id))}
+      >
+        {label}
+      </Button>
+    </Modal>
+  );
+}
+
+// "Start" for the person holding the device alone, "Start for Max" for one other person,
+// "Start for 3" for a group.
+export function startLabel(chosen, activePersonId) {
+  if (chosen.length === 0) return 'Start';
+  if (chosen.length === 1) {
+    return String(chosen[0].id) === String(activePersonId) ? 'Start' : `Start for ${chosen[0].name}`;
+  }
+  return `Start for ${chosen.length}`;
+}
+
+// What starting this does to a person already partway through a routine, or null.
+export function busyHint(busy, routine) {
+  if (!busy) return null;
+  if (String(busy.routineId) === String(routine.id)) return 'Partway through this one. Starting begins it again.';
+  return busy.routineName ? `In ${busy.routineName} now. Starting ends it.` : 'In a routine now. Starting ends it.';
+}

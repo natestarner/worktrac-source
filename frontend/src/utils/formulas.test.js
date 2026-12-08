@@ -7,6 +7,9 @@ import {
   convertWeight,
   epley,
   EST_1RM_REP_CAP,
+  ranksOnValue,
+  ranksOnWeight,
+  activeSeconds,
   toLb,
   weightLb,
 } from './formulas';
@@ -32,6 +35,13 @@ describe('the shared set-measure rules', () => {
   }
   for (const c of shared.weightLb) {
     it(`weightLb: ${c.name}`, () => expect(weightLb(c.set)).toBe(Number(c.expected)));
+  }
+  for (const c of shared.ranks) {
+    it(`ranks: ${c.name}`, () => {
+      expect(ranksOnValue(c.set)).toBe(c.expected.onValue);
+      expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
+      expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
+    });
   }
 });
 

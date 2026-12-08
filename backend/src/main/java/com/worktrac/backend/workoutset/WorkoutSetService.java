@@ -99,7 +99,12 @@ public class WorkoutSetService {
         // auto-created right here (the first set of a brand-new workout) is stamped with when the
         // workout actually started, not whenever this replay happened to reach the server.
         Instant loggedAt = request.clientLoggedAt() != null ? request.clientLoggedAt() : clock.instant();
-        WorkoutSession session = workoutSessionService.getOrCreateLiveSession(person, loggedAt);
+        // A set saved into a routine run follows the run's workout (phase 5): a timed routine's review
+        // can be saved days later, and must never land in that day's workout.
+        WorkoutSession session = request.routineRun() == null
+                ? workoutSessionService.getOrCreateLiveSession(person, loggedAt)
+                : workoutSessionService.sessionForRoutineSet(person,
+                        routineRunService.workoutOf(person, request.routineRun()), loggedAt);
         // rest_seconds is the gap from the prior set to THIS time, so it stays honest either way
         // (no separate "null on replay" special-case needed).
         Integer restSeconds = computeRestSeconds(session, exercise, loggedAt);
@@ -107,7 +112,27 @@ public class WorkoutSetService {
         // Only a LIVE set joins a routine run: a set added to a past workout (below) was not done in
         // one, whatever the device was running at the time.
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), restSeconds, loggedAt, request.idempotencyKey(), request.routineRun());
+                account.getDefaultUnit(), restSeconds, loggedAt, request.idempotencyKey(), request.routineRun(),
+                request);
+    }
+
+    /**
+     * Starts the person's workout when a timed routine starts (phase 5), and opens the routine's run
+     * tied to it: a durable write (START_WORKOUT), so it is as lenient as a live set. A workout already
+     * open is joined; a start that arrives after a later workout began (queued offline) opens its own,
+     * earlier one (WorkoutSessionService#sessionForRoutineSet). A replayed start finds its run already
+     * tied and returns that workout. Nothing here refuses but the person guard.
+     */
+    public WorkoutSessionDto startWorkout(AccountAccess access, Long personId, StartWorkoutRequest request) {
+        return writeTransaction.execute(status -> {
+            Person person = personService.requireWritablePerson(personId, access);
+            LogSetRoutineRun ref = request == null ? null : request.routineRun();
+            Instant at = request == null || request.startedAt() == null ? clock.instant() : request.startedAt();
+            WorkoutSession session = workoutSessionService.sessionForRoutineSet(person,
+                    routineRunService.workoutOf(person, ref), at);
+            routineRunService.openAtStart(person, session, ref, at);
+            return WorkoutSessionDto.from(session);
+        });
     }
 
     // Logs directly into an explicit session (retroactive session, or "editing a past
@@ -143,7 +168,7 @@ public class WorkoutSetService {
         Instant loggedAt = request.clientLoggedAt() != null ? request.clientLoggedAt() : clock.instant();
         Measure measure = resolveMeasure(exercise, request.reps(), request.durationSeconds());
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey(), null);
+                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey(), null, null);
     }
 
     // Runs one set write in its own transaction, and answers a copy that lost the race with the set
@@ -278,19 +303,26 @@ public class WorkoutSetService {
 
     private LogSetResultDto insertSetAndDetectPr(Person person, WorkoutSession session, Exercise exercise,
                                                   BigDecimal weight, Measure measure, String unit, Integer restSeconds,
-                                                  Instant createdAt, String clientKey, LogSetRoutineRun routineRun) {
+                                                  Instant createdAt, String clientKey, LogSetRoutineRun routineRun,
+                                                  LogSetRequest timed) {
         Optional<BigDecimal> prevBestComparable = statsService.getBestComparableValue(person.getId(), exercise.getId());
 
         WorkoutSet unsaved = new WorkoutSet(session, person, exercise, weight, measure.reps(), measure.durationSeconds(),
                 unit, restSeconds, createdAt, clientKey);
+        if (timed != null) {
+            // What a timed routine's review says about the step (phase 5). Normalized, never refused.
+            unsaved.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded());
+        }
         if (routineRun != null) {
             routineRunService.attach(person, session, unsaved, routineRun, createdAt);
         }
         WorkoutSet set = workoutSetRepository.save(unsaved);
 
-        BigDecimal newComparable = setMeasures.comparableValue(weight, measure.reps(), measure.durationSeconds(), unit);
-        boolean isPR = prevBestComparable.isEmpty() || newComparable.compareTo(prevBestComparable.get()) > 0;
-        var best = statsService.getBest(person.getId(), exercise.getId()).orElseThrow();
+        // A set that ranks for nothing (a Countdown's time, a weight not recorded) is never a PR, and may
+        // leave the exercise with no best at all -- null, never a throw (a 500 would retry for ever).
+        boolean isPR = SetMeasures.ranksOnValue(set) && (prevBestComparable.isEmpty()
+                || setMeasures.comparableValue(set).compareTo(prevBestComparable.get()) > 0);
+        var best = statsService.getBest(person.getId(), exercise.getId()).orElse(null);
 
         return new LogSetResultDto(WorkoutSetDto.from(set), WorkoutSessionDto.from(session), isPR, best);
     }
@@ -321,6 +353,9 @@ public class WorkoutSetService {
         // write that can sit in the outbox just as long, so a rejection here loses it just as
         // permanently. restSeconds is deliberately untouched: it records what actually happened.
         Measure measure = resolveMeasure(set.getExercise(), request.reps(), request.durationSeconds());
+        if (request.weight() != null && request.weight().signum() > 0) {
+            set.weightRecorded();
+        }
         set.setWeight(request.weight());
         set.setReps(measure.reps());
         set.setDurationSeconds(measure.durationSeconds());

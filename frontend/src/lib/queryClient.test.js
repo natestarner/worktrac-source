@@ -1034,6 +1034,29 @@ describe('logSet onSettled reconciles from the response (first-set flash)', () =
     });
   }
 
+  // A set in a family run changes "Who's doing this?"'s ticks for everyone in the group (plan, carried
+  // from 2b): every person's Routines list is refreshed once it lands, and only then.
+  it("refreshes everyone's Routines when a set in a family run lands", async () => {
+    for (const id of [PERSON, 99]) client.setQueryData(queryKeys.routines(id), []);
+    logLiveSet.mockResolvedValue({ isPR: false, best: null, session: SESSION, set: SET });
+
+    await dispatch({ routineRun: { key: 'r1', routineId: 3, groupKey: 'g1' } });
+
+    expect(client.getQueryState(queryKeys.routines(PERSON)).isInvalidated).toBe(true);
+    expect(client.getQueryState(queryKeys.routines(99)).isInvalidated).toBe(true);
+  });
+
+  it("leaves the Routines alone for a set outside a family run, or one that didn't land", async () => {
+    client.setQueryData(queryKeys.routines(99), []);
+    logLiveSet.mockResolvedValue({ isPR: false, best: null, session: SESSION, set: SET });
+    await dispatch({ routineRun: { key: 'r1', routineId: 3 } });
+    expect(client.getQueryState(queryKeys.routines(99)).isInvalidated).toBe(false);
+
+    logLiveSet.mockRejectedValue(Object.assign(new Error('nope'), { status: 400 }));
+    await dispatch({ routineRun: { key: 'r1', routineId: 3, groupKey: 'g1' } }).catch(() => {});
+    expect(client.getQueryState(queryKeys.routines(99)).isInvalidated).toBe(false);
+  });
+
   it('promotes the real session from the response, so contextSessionId needs no round trip', async () => {
     logLiveSet.mockResolvedValue({ isPR: false, best: null, session: SESSION, set: SET });
 

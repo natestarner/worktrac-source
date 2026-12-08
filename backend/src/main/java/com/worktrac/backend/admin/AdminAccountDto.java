@@ -7,6 +7,7 @@ import com.worktrac.backend.billing.SubscriptionStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 // `stripeCustomerId` is included deliberately. Admin DTOs must never carry a hashed or secret value
 // (see .claude/rules/admin-portal.md), and a Stripe customer id is neither -- it is the support
@@ -82,6 +83,12 @@ public record AdminAccountDto(
          * have traced back to this screen.
          */
         Integer clientSeats,
+        /**
+         * How many of those seats are in use: everyone on the account but the owner. Null unless the
+         * entitled plan is Pro, the only tier with seats to count against. The same number the
+         * household's own billing screen shows ({@code SubscriptionService.clientsAmong}).
+         */
+        Integer clientCount,
         String stripeCustomerId,
         /**
          * Who bills this household: STRIPE, APP_STORE or GOOGLE_PLAY, or null when nothing ever has.
@@ -115,5 +122,12 @@ public record AdminAccountDto(
         /** Distinct days in the last 30 on which any of its logins used Huddle. */
         long activeDaysLast30,
         /** Platforms its logins used in the last 30 days: IOS, ANDROID, WEB, OTHER. */
-        List<String> platformsLast30) {
+        List<String> platformsLast30,
+        /**
+         * Every unreleased early-access feature (V137), by key, and whether it is switched on for this
+         * household. The Accounts tab draws one switch per entry, so a feature added to
+         * {@code EarlyAccessFeature} appears there with no client change. Released features are left
+         * out: they are on for everyone and there is nothing to switch.
+         */
+        Map<String, Boolean> earlyAccess) {
 }

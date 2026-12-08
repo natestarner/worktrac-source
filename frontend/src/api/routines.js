@@ -11,12 +11,28 @@ export function listRoutines(personId) {
 //
 // Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit? }. `id` (phase 1d) is the step's own id when
 // it already exists, so a reorder keeps each step's identity; omit it for a new step.
-export function createRoutine(personId, { name, exercises }) {
-  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises });
+//
+// The targets on each entry are the PERSON's own (phase 2a): the server writes them for `personId`
+// alone, never for anybody else sharing a family routine. `family` (phase 2a) is the Family switch;
+// absent means "leave it as it is", which is what every build before it sends.
+//
+// `routineType` (phase 3) is 'standard' or 'timed', and each entry also carries the step's shared
+// settings { stepMode, durationSeconds, restAfterSeconds, note }. Sending a type is what tells the
+// server those settings are the whole truth; a build that predates them sends none, and the server
+// keeps what each step has (RoutineRequest#sendsStepSettings).
+export function createRoutine(personId, { name, exercises, family, routineType }) {
+  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises, family, routineType });
 }
 
-export function updateRoutine(personId, routineId, { name, exercises }) {
-  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises });
+export function updateRoutine(personId, routineId, { name, exercises, family, routineType }) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises, family, routineType });
+}
+
+// One person's own targets on a routine they may not change (a family routine somebody else
+// manages): [{ stepId, targetWeight, targetReps, targetUnit }]. A step left out, or sent with
+// nothing, has no targets of theirs afterwards. Tier-3 like every routine write.
+export function saveRoutineTargets(personId, routineId, targets) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}/targets`, { targets });
 }
 
 export function removeRoutine(personId, routineId) {

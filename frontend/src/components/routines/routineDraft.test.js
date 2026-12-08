@@ -7,7 +7,11 @@ import {
   moveRow,
   removeRow,
   routineRequest,
+  setDraftFamily,
   setDraftName,
+  setRowTarget,
+  showsTargets,
+  targetsRequest,
 } from './routineDraft';
 
 const routine = {
@@ -19,6 +23,8 @@ const routine = {
     { id: 33, exerciseId: 1 },
   ],
 };
+
+const NO_SETTINGS = { stepMode: null, durationSeconds: null, restAfterSeconds: null, note: null };
 
 describe('routineDraft', () => {
   it('starts a new routine empty and clean', () => {
@@ -79,10 +85,12 @@ describe('routineDraft', () => {
     const request = routineRequest(setDraftName(draftFromRoutine(routine), '  Push Day  '), 'lb');
     expect(request).toEqual({
       name: 'Push Day',
+      family: false,
+      routineType: 'standard',
       exercises: [
-        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg' },
-        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null },
-        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null },
+        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg', ...NO_SETTINGS },
+        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS },
+        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS },
       ],
     });
   });
@@ -116,5 +124,84 @@ describe('routineDraft', () => {
     expect(isUsableDraft({ name: 'x', rows: 'no', nextKey: 1 })).toBe(false);
     expect(isUsableDraft({ name: 'x', rows: [{ key: 1 }], nextKey: 2 })).toBe(false);
     expect(isUsableDraft({ name: 'x', rows: [], nextKey: NaN })).toBe(false);
+  });
+
+  // Phase 2a: family routines and everyone's own targets.
+  describe('family and own targets', () => {
+    const family = {
+      id: 9,
+      name: 'Family Night',
+      family: true,
+      editable: false,
+      managedByName: 'Nate',
+      exercises: [
+        // Nobody's own yet: the server sent the creator's reps, never the weight.
+        { id: 41, exerciseId: 1, targetWeight: null, targetReps: 10, targetUnit: null, ownTarget: false },
+        { id: 42, exerciseId: 2, targetWeight: 40, targetReps: 8, targetUnit: 'lb', ownTarget: true },
+      ],
+    };
+
+    it('keeps the creator reps as a hint, never as the person own target', () => {
+      const draft = draftFromRoutine(family);
+      expect(draft).toMatchObject({ family: true, editable: false, managedByName: 'Nate' });
+      expect(draft.rows[0]).toMatchObject({ targetReps: null, inheritedReps: 10 });
+      expect(draft.rows[1]).toMatchObject({ targetWeight: 40, targetReps: 8, inheritedReps: null });
+      expect(targetsRequest(draft, 'lb')).toEqual([
+        { stepId: 41, targetWeight: null, targetReps: null, targetUnit: null },
+        { stepId: 42, targetWeight: 40, targetReps: 8, targetUnit: 'lb' },
+      ]);
+    });
+
+    it('a routine cached before 2a reads as an ordinary one this login may change', () => {
+      const draft = draftFromRoutine(routine);
+      expect(draft).toMatchObject({ family: false, editable: true, managedByName: null });
+      expect(draft.rows[0]).toMatchObject({ targetWeight: 135, inheritedReps: null });
+    });
+
+    it('is dirty when Family is switched, and clean again when switched back', () => {
+      const draft = draftFromRoutine(routine);
+      expect(isDraftDirty(setDraftFamily(draft, true))).toBe(true);
+      expect(routineRequest(setDraftFamily(draft, true), 'lb').family).toBe(true);
+      expect(isDraftDirty(setDraftFamily(setDraftFamily(draft, true), false))).toBe(false);
+    });
+
+    it('a target typed in takes the default unit, and clearing the weight clears its unit', () => {
+      const draft = draftFromRoutine(family);
+      const typed = setRowTarget(draft, draft.rows[0].key, { targetWeight: 25 }, 'kg');
+      expect(typed.rows[0]).toMatchObject({ targetWeight: 25, targetUnit: 'kg', targetReps: null });
+      expect(isDraftDirty(typed)).toBe(true);
+      const cleared = setRowTarget(typed, draft.rows[0].key, { targetWeight: null }, 'kg');
+      expect(cleared.rows[0]).toMatchObject({ targetWeight: null, targetUnit: null });
+      expect(isDraftDirty(cleared)).toBe(false);
+    });
+
+    it('a weight keeps the unit it was written in', () => {
+      const draft = draftFromRoutine(routine);
+      const next = setRowTarget(draft, draft.rows[0].key, { targetWeight: 140 }, 'lb');
+      expect(next.rows[0].targetUnit).toBe('kg');
+    });
+  });
+});
+
+// Everyone's own targets show only on a timed routine (Nate, Dec 6). The targets themselves keep
+// loading and saving on any routine.
+describe('showsTargets', () => {
+  it('only a timed routine shows targets', () => {
+    expect(showsTargets({ routineType: 'standard', exercises: [{ exerciseId: 1 }] })).toBe(false);
+    expect(showsTargets({ routineType: 'timed', exercises: [{ exerciseId: 1 }] })).toBe(true);
+    expect(showsTargets({ exercises: [] })).toBe(false);
+    expect(showsTargets(undefined)).toBe(false);
+  });
+
+  it('reads a loaded routine and its draft the same way, and keeps the targets either way', () => {
+    const routine = { id: 4, name: 'Plain', exercises: [{ id: 1, exerciseId: 1, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }] };
+    const draft = draftFromRoutine(routine);
+    expect(showsTargets(routine)).toBe(false);
+    expect(showsTargets(draft)).toBe(false);
+    expect(draft.rows[0]).toMatchObject({ targetWeight: 50, targetReps: 8, targetUnit: 'lb' });
+
+    const timed = { ...routine, routineType: 'timed' };
+    expect(showsTargets(timed)).toBe(true);
+    expect(showsTargets(draftFromRoutine(timed))).toBe(true);
   });
 });

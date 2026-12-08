@@ -12,8 +12,12 @@ export function nativeHaptic(pattern) {
       pattern === 'celebrate'
         ? // A personal record: the system "success" pattern, the same two-beat shape as the web's.
           Haptics.notification({ type: NotificationType.Success })
-        : // Finishing a workout: one soft tap, an acknowledgement rather than a fanfare.
-          Haptics.impact({ style: ImpactStyle.Light })
+        : pattern === 'cue'
+          ? // A timed routine's step change (phase 4): firmer than an acknowledgement, so it is felt
+            // mid-exercise.
+            Haptics.impact({ style: ImpactStyle.Heavy })
+          : // Finishing a workout: one soft tap, an acknowledgement rather than a fanfare.
+            Haptics.impact({ style: ImpactStyle.Light })
     )
     // A haptic is decoration; it may never be the reason a celebration or an End failed. The
     // person loses nothing perceptible beyond a missing tick, and there is no one to report to.

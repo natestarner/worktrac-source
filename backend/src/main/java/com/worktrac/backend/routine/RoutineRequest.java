@@ -3,6 +3,7 @@ package com.worktrac.backend.routine;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -13,6 +14,10 @@ import java.util.List;
  * <p>{@code exercises} is ordered: it defines both which exercises belong to the routine and the
  * order stepping through it walks them in.
  *
+ * <p>The targets on each row are the targets of the PERSON in the path (phase 2a,
+ * {@code routine_step_targets}): saving a routine from Max's list writes Max's own targets and
+ * nobody else's.
+ *
  * <p>⚠️ It was {@code List<Long> exerciseIds} until targets existed. {@code update} rebuilds the
  * routine from this request, so a shape that could not carry a target would have wiped every target
  * on a routine whenever it was renamed or reordered. <b>This request is the whole truth: a client
@@ -21,7 +26,22 @@ import java.util.List;
 public record RoutineRequest(
         @NotBlank @Size(max = 200, message = "must be 200 characters or fewer") String name,
         @NotEmpty @Size(max = 100, message = "cannot hold more than 100 exercises")
-        List<@Valid RoutineExerciseRequest> exercises) {
+        List<@Valid RoutineExerciseRequest> exercises,
+        // The Family switch (phase 2a). Null means "leave it as it is", which is what every build from
+        // before family routines sends: an older build saving a routine never turns Family off (the
+        // plan's "the server keeps ... what it doesn't send"). A new routine with null is not Family.
+        Boolean family,
+        // What kind of routine (phase 3): "standard" or "timed". Null is what every build from before
+        // timed routines sends, and means "an older build": the server keeps the routine's type AND the
+        // step settings of every step it keeps (the plan's "Older app builds", the idea from closed PR
+        // 679). A new routine with null is standard. A request WITH a type is the whole truth about the
+        // steps' settings, like it is about their targets.
+        @Pattern(regexp = "standard|timed", message = "must be standard or timed") String routineType) {
+
+    /** Whether the rows' step settings are to be written: only a build that knows about them sends a type. */
+    public boolean sendsStepSettings() {
+        return routineType != null;
+    }
 
     /** The ids alone, in order — what exercise resolution and favouriting need. */
     public List<Long> exerciseIds() {

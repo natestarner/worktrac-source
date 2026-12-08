@@ -62,12 +62,14 @@ export function previewTestData() {
   return apiClient.get('/api/admin/test-data/preview');
 }
 
-// A longer-than-default timeout, not the shared 15s: even after TestDataCleanupService's bulk-
-// delete rewrite, this can still touch every e2e account lower has accumulated across repeated
-// deploys' e2e runs in one request. The default 15s previously fired before the (then
-// one-account-at-a-time) delete finished, and the client timing out never canceled the backend's
-// still-running transaction -- the delete kept running to completion or failure with nobody able
-// to see the outcome. 60s gives real headroom without masking a genuine hang forever.
+// A longer-than-default timeout, not the shared 15s. The server stops itself after ~40s
+// (TestDataCleanupService.MANUAL_BUDGET), committing each batch of households as it goes, and
+// replies with `complete: false` and how many are left when there is more -- so one press never
+// outlives this timeout, and a backlog is cleared by pressing again. (The default 15s once fired
+// before a single-transaction delete finished, and the client timing out never cancels the
+// backend's work, so nobody could see the outcome; lower's two-week sweep now keeps the backlog
+// small anyway.) The 20s between the budget and this timeout covers a cold lower and the last
+// batch in flight.
 export function deleteTestData() {
   return apiClient.delete('/api/admin/test-data', undefined, { timeoutMs: 60000 });
 }
@@ -86,4 +88,10 @@ export function grantComp(accountId, { plan, band, note }) {
 
 export function revokeComp(accountId) {
   return apiClient.delete(`/api/admin/accounts/${accountId}/comp`);
+}
+
+// Early access (V137): switches one unreleased feature on or off for one household, production
+// included, so a phase can be tried on one household before anyone else sees it.
+export function setEarlyAccess(accountId, feature, enabled) {
+  return apiClient.put(`/api/admin/accounts/${accountId}/early-access/${encodeURIComponent(feature)}`, { enabled });
 }

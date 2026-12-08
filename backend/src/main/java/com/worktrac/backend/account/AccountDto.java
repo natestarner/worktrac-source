@@ -2,6 +2,8 @@ package com.worktrac.backend.account;
 
 import com.worktrac.backend.billing.BillingPlan;
 
+import java.util.List;
+
 // `plan` is the DERIVED entitlement (SubscriptionService.isPlus), not raw Stripe status -- the app
 // shell should ask "is this household Plus", never "is this household past_due". It reaches the
 // client through MeResponse/AuthResponse and is persisted in the frontend's auth snapshot, which is
@@ -20,11 +22,16 @@ import com.worktrac.backend.billing.BillingPlan;
 // from the row rather than from anything the client holds.
 // `muscleMapEnabled` is the account-wide switch for the shaded body diagrams. It rides here, in the
 // auth snapshot, so the Log screen and Trends draw the right thing on a cold offline boot.
+// `earlyAccess` names the unreleased features this household has (EarlyAccessFeature keys, released
+// ones included), so the app shows what is switched on -- offline too, from the auth snapshot. Chrome
+// like the rest: the server's own gates read the account row, never anything the client sends. An
+// older snapshot without the field reads as none (frontend utils/earlyAccess.js).
 public record AccountDto(Long id, String name, String defaultUnit, BillingPlan plan, AccountVocab vocab,
-                         boolean membersSeeEveryone, boolean muscleMapEnabled) {
+                         boolean membersSeeEveryone, boolean muscleMapEnabled, List<String> earlyAccess) {
 
     public static AccountDto from(Account account, BillingPlan plan) {
         return new AccountDto(account.getId(), account.getName(), account.getDefaultUnit(), plan,
-                AccountVocab.forPlan(plan), account.isMembersSeeEveryone(), account.isMuscleMapEnabled());
+                AccountVocab.forPlan(plan), account.isMembersSeeEveryone(), account.isMuscleMapEnabled(),
+                account.earlyAccess().stream().map(EarlyAccessFeature::key).toList());
     }
 }

@@ -191,6 +191,55 @@ describe('ExerciseDetail tour anchors', () => {
   });
 });
 
+// The Target line: what the routine being followed prescribes at this position. Shown, never
+// prefilled (docs/incidents/2026-08-12). On a timed routine (phase 3) it also carries the step's time,
+// the rest after it and the step note.
+describe('ExerciseDetail Target line', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [] });
+    useAppState.mockReturnValue(typedDraft({ weight: '', reps: '' }));
+    useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    listSessionSets.mockResolvedValue([]);
+    getSessionExerciseNote.mockResolvedValue(null);
+  });
+
+  const step = { exerciseId: exercise.id, targetWeight: 135, targetReps: 10, targetUnit: 'lb', stepMode: 'countdown', durationSeconds: 360, note: 'Easy pace' };
+
+  function targetLine() {
+    return screen.getByText('Target').parentElement;
+  }
+
+  it('on a standard routine shows the targets alone, as before', () => {
+    renderExerciseDetail({ prescribed: step, prescribedRestSeconds: 60 });
+    expect(targetLine()).toHaveTextContent(/^Target135 lb × 10$/);
+  });
+
+  it('on a timed routine shows the time, the targets, the rest after and the step note', () => {
+    renderExerciseDetail({ prescribed: step, prescribedTimed: true, prescribedRestSeconds: 60 });
+    expect(targetLine()).toHaveTextContent(/^Target6:00 · 135 lb × 10 · rest 1:00 · Easy pace$/);
+  });
+
+  it('an Until done step with no targets shows only its note, and no Countdown time', () => {
+    renderExerciseDetail({
+      prescribed: { exerciseId: exercise.id, stepMode: 'until_done', durationSeconds: 90, note: 'Slow down' },
+      prescribedTimed: true,
+    });
+    expect(targetLine()).toHaveTextContent(/^TargetSlow down$/);
+  });
+
+  it('never prefills the steppers from it', () => {
+    renderExerciseDetail({ prescribed: step, prescribedTimed: true, prescribedRestSeconds: 60 });
+    expect(useAppState().setDraft).not.toHaveBeenCalled();
+  });
+
+  it('shows no Target line with nothing to show', () => {
+    renderExerciseDetail({ prescribed: { exerciseId: exercise.id, stepMode: 'until_done' }, prescribedTimed: true });
+    expect(screen.queryByText('Target')).toBeNull();
+  });
+});
+
 // The celebration payload is now decided AT DISPATCH, from bests the client already holds -- not
 // from the log-set response. That is what makes it fire in every connectivity mode; see
 // prDetection.js. These tests therefore stub getExerciseSummary (the prior bests) rather than

@@ -12,6 +12,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { reorderRoutines } from '../../api/routines';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
@@ -22,6 +23,8 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// Whether a workout is under way when a routine starts (the run's freshWorkout).
+vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
 vi.mock('../../api/routines', () => ({ removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
 
 const routine = {
@@ -48,6 +51,23 @@ describe('RoutinesTab offline', () => {
     });
   });
   afterEach(() => onlineManager.setOnline(true));
+
+  // Ending both later shows the workout's card after the routine's end sheet only when the workout held
+  // more than the routine, which is decided here, at Start (EndWorkoutSheet).
+  it('starts a routine saying whether a workout was already under way', () => {
+    const startRoutine = vi.fn();
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine });
+    useLiveSession.mockReturnValue({ session: null });
+    const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start routine' }));
+    expect(startRoutine).toHaveBeenLastCalledWith(1, { routineName: 'Push day', freshWorkout: true });
+    unmount();
+
+    useLiveSession.mockReturnValue({ session: { id: 55, startedAt: '2026-07-22T15:00:00Z' } });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Start routine' }));
+    expect(startRoutine).toHaveBeenLastCalledWith(1, { routineName: 'Push day', freshWorkout: false });
+  });
 
   it('leaves New/Edit/Copy/Delete enabled and hides the offline notice while online', () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
@@ -420,5 +440,102 @@ describe('RoutinesTab and the routine builder', () => {
   it('offers Copy to… with only one person in the household', () => {
     renderTab();
     expect(screen.getAllByRole('button', { name: 'Copy to…' })).toHaveLength(2);
+  });
+});
+
+// Phase 2a: family routines are in the one list, in the server's order (each person's own), with a
+// Family tag on the row (Nate, Dec 6: no Family group); a routine somebody else manages
+// offers no Edit or Delete, and Set targets only where targets are shown: early access, on a timed
+// routine (routineDraft.js#showsTargets).
+describe('RoutinesTab family routines', () => {
+  const familyNight = {
+    id: 12,
+    name: 'Family Night',
+    family: true,
+    editable: false,
+    managedByName: 'Nate',
+    exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }],
+  };
+  const legs = { id: 2, name: 'Legs', exercises: [{ exerciseId: 2, exerciseName: 'Squat' }] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAuth.mockReturnValue({
+      account: { earlyAccess: ['family_routines'] },
+      people: [{ id: 7, name: 'Sam' }, { id: 5, name: 'Nate' }],
+      membership: { accountRole: 'MEMBER', personId: 7 },
+    });
+    useUI.mockReturnValue({ openConfirm: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    useRoutines.mockReturnValue({
+      routines: [familyNight, routine, legs],
+      loading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      updatedAt: 1,
+    });
+  });
+
+  it('lists everything in the server order, marking the family routine with a tag and no group headers', () => {
+    useRoutines.mockReturnValue({
+      routines: [routine, familyNight, legs],
+      loading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      updatedAt: 1,
+    });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    const text = document.body.textContent;
+    expect(text.indexOf('Push day')).toBeLessThan(text.indexOf('Family Night'));
+    expect(text.indexOf('Family Night')).toBeLessThan(text.indexOf('Legs'));
+    // One tag, on the family routine's card, and no group labels.
+    const tags = screen.getAllByText('Family', { exact: true });
+    expect(tags).toHaveLength(1);
+    expect(tags[0].closest('.routine-card-title')).toHaveTextContent('Family Night');
+    expect(screen.queryByText('Your routines')).not.toBeInTheDocument();
+    expect(document.querySelector('.routines-group-label')).toBeNull();
+    expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
+  });
+
+  it('a routine somebody else manages offers no Edit or Delete, and no Set targets unless timed', () => {
+    const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    unmount();
+
+    const timed = { ...familyNight, routineType: 'timed', exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
+    useRoutines.mockReturnValue({ routines: [timed, routine, legs], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.getAllByRole('button', { name: 'Set targets' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+  });
+
+  it('without early access a locked routine offers nothing to change', () => {
+    useAuth.mockReturnValue({ account: {}, people: [{ id: 7, name: 'Sam' }], membership: { personId: 7 } });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+  });
+
+  it('reordering arranges the whole list, family routines included, and keeps their tag', async () => {
+    reorderRoutines.mockResolvedValue([]);
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder routines' }));
+    const grips = screen.getAllByRole('button', { name: /^Reorder: / });
+    expect(grips.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Reorder: Family Night (1 of 3)',
+      'Reorder: Push day (2 of 3)',
+      'Reorder: Legs (3 of 3)',
+    ]);
+    expect(screen.getByText('Family', { exact: true })).toBeInTheDocument();
+    // A family routine somebody else manages moves like any other: the place is this person's own.
+    fireEvent.keyDown(grips[0], { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Family Night (2 of 3)' }), { key: 'ArrowDown' });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Done' })));
+    expect(reorderRoutines).toHaveBeenCalledWith(7, [1, 2, 12]);
   });
 });

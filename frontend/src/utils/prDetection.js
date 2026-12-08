@@ -1,4 +1,4 @@
-import { comparableValue, weightLb } from './formulas';
+import { comparableValue, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
 import { formatSetSpaced } from './formatSet';
 import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exerciseMetrics';
 
@@ -48,9 +48,12 @@ import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exercise
 // byte-identical copy with a comment on each saying it mirrored the other, which is a rule two
 // files have to keep by hand. The two functions stay separate -- they differ in what "prior best"
 // means -- but the MATHS is one table. See .claude/rules/log-screen.md.
+// A set that does not rank on a measure (a weight not recorded, a Countdown's time: formulas.js
+// ranksOnValue / ranksOnWeight, phase 5) has no value on it -- null, which every caller already
+// reads as "takes nothing".
 export const SET_MEASURE_VALUE = {
-  est1rm: (set) => comparableValue(set),
-  heaviest: (set) => weightLb(set),
+  est1rm: (set) => (ranksOnValue(set) ? comparableValue(set) : null),
+  heaviest: (set) => (ranksOnWeight(set) ? weightLb(set) : null),
 };
 
 // Which set-level records this set takes, given the bests BEFORE it.

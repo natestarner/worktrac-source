@@ -36,6 +36,15 @@ export default function AdminOverview() {
       ],
     },
     {
+      title: 'Needs a look',
+      note: 'A household can be in more than one of these.',
+      tiles: [
+        { label: 'Past due', value: overview.pastDueAccounts ?? 0 },
+        { label: 'Set to cancel', value: overview.cancelingAccounts ?? 0 },
+        { label: 'Comped', value: overview.compedAccounts ?? 0 },
+      ],
+    },
+    {
       title: 'Growth and activity',
       tiles: [
         { label: 'Signups · last 7 days', value: overview.signupsLast7Days },

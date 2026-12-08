@@ -295,7 +295,15 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 # 84 with lib/afterSignIn.js's write (+1): storage refused for "come back to the AI app's consent
 #   page after signing in". Nothing is lost: the person lands on Log and opens the AI app's link
 #   again; signing in must never fail over a return path. (Its read falls back to Log explicitly.)
-EXPECTED_LIB_SWALLOWS=84
+# 86 with lib/adminTablePrefs.js's read and write (+2): storage refused, or a value that is not
+#   JSON, for the admin portal's per-table sort and filter. Nothing is lost: the table shows the
+#   server's order until reload, and a view preference sits on no write's path.
+# 92 with lib/cues.js (+4) and lib/timedPlayPersistence.js (+2), the timed routine player: Web Audio
+#   missing, a resume refused before a tap, or a beep that fails to schedule (a missed beep, never a
+#   missed step: the run is moved by the wall clock), and the audio session type older WebKit
+#   lacks; storage refused or a damaged stored run (it plays on in memory and only a reload loses
+#   it; a damaged one reads as none). None of it sits on a write's path.
+EXPECTED_LIB_SWALLOWS=92
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

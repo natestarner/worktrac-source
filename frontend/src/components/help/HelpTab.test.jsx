@@ -13,7 +13,8 @@ import { useUI } from '../../context/UIContext';
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The install section reads the App Store listing from /me's client config (HelpTab.native.test.jsx
 // covers both answers); nothing else on the page reaches into AuthContext.
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ client: null }) }));
+const authState = vi.hoisted(() => ({ value: { client: null } }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => authState.value }));
 
 function renderHelp() {
   return render(
@@ -190,5 +191,65 @@ describe('HelpTab', () => {
     const link = screen.getByRole('link', { name: 'Exercise data by RepDB (repdb.co)' });
     expect(link.getAttribute('href')).toBe('https://repdb.co');
     expect(link.closest('details')).toBeNull();
+  });
+});
+
+// Phase 2a: family routines are described only to a household with early access to them, so
+// everyone else's handbook (and the export the AI connector serves) is unchanged until release.
+describe('HelpTab family routines', () => {
+  beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
+
+  it('says nothing about family routines without early access', () => {
+    authState.value = { client: null, account: {} };
+    renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Family routines (early access)' })).not.toBeInTheDocument();
+  });
+
+  // Targets show only on timed routines (Nate, Dec 6), which no routine is yet: the handbook
+  // promises nothing about them.
+  it('explains Family to a household with early access, and nothing about targets', () => {
+    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Family routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByText(/can start it, but not change it/)).toBeInTheDocument();
+    // Phase 2b: starting one asks who is doing it.
+    expect(screen.getByText(/lists everyone\s+you can log for/)).toBeInTheDocument();
+    expect(screen.queryByText(/targets/i)).not.toBeInTheDocument();
+    authState.value = { client: null };
+  });
+});
+
+// Phase 3: timed routines, the same way.
+describe('HelpTab timed routines', () => {
+  beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
+
+  it('says nothing about timed routines without early access', () => {
+    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
+    renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Timed routines (early access)' })).not.toBeInTheDocument();
+    authState.value = { client: null };
+  });
+
+  it("explains the step settings, everyone's own targets and the player to a household with early access", () => {
+    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Timed routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
+    expect(screen.getByText(/never\s+anyone else.s weight/)).toBeInTheDocument();
+    expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps going in the bar at the bottom of every page/)).toBeInTheDocument();
+    expect(screen.getByText(/in its first 5 seconds counts as skipped/)).toBeInTheDocument();
+    authState.value = { client: null };
+  });
+
+  // Phase 5: the review.
+  it('explains the review, what a saved routine counts for, and that it never lands in today', () => {
+    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
+    renderHelp();
+    expect(screen.getByText(/also starts your workout/)).toBeInTheDocument();
+    expect(screen.getByText(/and is never logged\s+twice/)).toBeInTheDocument();
+    expect(screen.getByText(/never counts toward your longest time/)).toBeInTheDocument();
+    expect(screen.getByText(/never today.s/)).toBeInTheDocument();
+    authState.value = { client: null };
   });
 });

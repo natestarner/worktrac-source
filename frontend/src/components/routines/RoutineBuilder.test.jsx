@@ -9,7 +9,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
-import { createRoutine, updateRoutine } from '../../api/routines';
+import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
 
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
@@ -53,7 +53,7 @@ vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
-vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn() }));
+vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn(), saveRoutineTargets: vi.fn() }));
 // The gate itself is useGatedMutation's own test; here a save just runs, and a failure is swallowed
 // the way the real one swallows it (after its toast).
 vi.mock('../../hooks/useGatedMutation', () => ({
@@ -472,5 +472,278 @@ describe('RoutineBuilder: adding exercises', () => {
     useExercises.mockReturnValue({ exercises: [], loading: false, unavailable: true, refetch: vi.fn() });
     renderAt('/app/routines/new/add');
     expect(screen.getByText(/needs a connection the first time/)).toBeInTheDocument();
+  });
+});
+
+// Phase 2a: the Family switch, the locked page for a family routine somebody else manages, and
+// everyone's own targets. All of it only for a household with early access to family routines, and
+// the targets only on a timed routine (routineDraft.js#showsTargets): Family Night is one.
+describe('RoutineBuilder: family routines', () => {
+  const household = [
+    { id: 7, name: 'Sam' },
+    { id: 5, name: 'Nate' },
+  ];
+  const familyNight = {
+    id: 12,
+    name: 'Family Night',
+    family: true,
+    editable: false,
+    managedByName: 'Nate',
+    routineType: 'timed',
+    exercises: [
+      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false },
+      { id: 52, exerciseId: 3, exerciseName: 'Dumbbell Curl', targetWeight: 20, targetReps: 12, targetUnit: 'lb', ownTarget: true },
+    ],
+  };
+
+  function withEarlyAccess(extra = {}) {
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', earlyAccess: ['family_routines'], ...extra },
+      people: household,
+      membership: { accountRole: 'MEMBER', personId: 7 },
+    });
+  }
+
+  beforeEach(() => {
+    saveRoutineTargets.mockResolvedValue([]);
+    useRoutines.mockReturnValue({ routines: [push, familyNight], loading: false, refetch: vi.fn() });
+  });
+
+  it('offers nothing new to a household without early access', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: household });
+    renderAt('/app/routines/9/edit');
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+  });
+
+  it('the Family switch is saved with the routine', async () => {
+    withEarlyAccess();
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Family' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    expect(updateRoutine.mock.calls[0][2].family).toBe(true);
+  });
+
+  it('no Family switch with one person, or where people cannot see each other', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] }, people: [household[0]] });
+    const { unmount } = renderAt('/app/routines/new');
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    unmount();
+    __routineStore.reset();
+    withEarlyAccess({ membersSeeEveryone: false });
+    renderAt('/app/routines/new');
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+  });
+
+  it('opens a family routine somebody else manages locked, saying who manages it', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    expect(within(builder()).getByRole('heading', { name: 'Family Night' })).toBeInTheDocument();
+    expect(screen.getByText(/Nate manages this routine\./)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    expect(stepNames()).toEqual([]);
+    expect(screen.queryByRole('button', { name: /^Remove: / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add exercises/ })).not.toBeInTheDocument();
+  });
+
+  // Targets are for timed routines (Nate, Dec 6): on a plain one, locked or not, the fields never
+  // show, and a locked one has nothing to save.
+  it('shows no targets on a routine that is not timed, and a locked one offers no Save', () => {
+    withEarlyAccess();
+    const plain = { ...familyNight, routineType: 'standard' };
+    useRoutines.mockReturnValue({ routines: [push, plain], loading: false, refetch: vi.fn() });
+    const { unmount } = renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+    unmount();
+    __routineStore.reset();
+    renderAt('/app/routines/12/edit');
+    expect(screen.getByText('Nate manages this routine.', { exact: false })).not.toHaveTextContent(/targets/);
+    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  it('saves only the person own targets, and the creator reps are a hint, never saved', async () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    const group = screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (1 of 2)' });
+    expect(within(group).getByText(/the routine’s 10 reps show/)).toBeInTheDocument();
+    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).toHaveAttribute('placeholder', '10');
+    fireEvent.change(within(group).getByLabelText('Target weight: Barbell Bench Press (1 of 2)'), { target: { value: '42.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
+    expect(updateRoutine).not.toHaveBeenCalled();
+    expect(saveRoutineTargets).toHaveBeenCalledWith(7, 12, [
+      { stepId: 51, targetWeight: 42.5, targetReps: null, targetUnit: 'lb' },
+      { stepId: 52, targetWeight: 20, targetReps: 12, targetUnit: 'lb' },
+    ]);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Targets saved'));
+  });
+
+  it('half-typed numbers are never saved', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
+    const reps = screen.getByLabelText('Target reps: Dumbbell Curl (2 of 2)');
+    fireEvent.change(reps, { target: { value: '0' } });
+    expect(reps).toHaveValue('0');
+    expect(__routineStore.draft().rows[1].targetReps).toBe(12);
+    fireEvent.change(reps, { target: { value: '' } });
+    expect(__routineStore.draft().rows[1].targetReps).toBeNull();
+  });
+
+  it('names whose targets they are when logging for somebody else', () => {
+    withEarlyAccess();
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] },
+      people: household,
+      membership: { accountRole: 'OWNER', personId: 5 },
+    });
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.getByRole('group', { name: "Sam's targets: Barbell Bench Press (1 of 2)" })).toBeInTheDocument();
+  });
+});
+
+// Phase 3: the Timed switch, each step's settings, Duplicate, the amber "Set time", the rest row and
+// the total. Only for a household with early access to timed routines.
+describe('RoutineBuilder: timed routines', () => {
+  const timedCatalog = [
+    ...catalog,
+    { id: 5, name: 'Run', trackingType: 'duration', loadType: 'bodyweight', primaryMuscles: ['quads'], secondaryMuscles: [] },
+    { id: 6, name: 'Plank', trackingType: 'duration', loadType: 'bodyweight', primaryMuscles: ['abs'], secondaryMuscles: [] },
+  ];
+  const intervals = {
+    id: 20,
+    name: 'Intervals',
+    routineType: 'timed',
+    exercises: [
+      { id: 61, exerciseId: 5, exerciseName: 'Run', stepMode: 'countdown', durationSeconds: 360, restAfterSeconds: 60, note: 'Easy pace' },
+      { id: 62, exerciseId: 1, exerciseName: 'Barbell Bench Press', stepMode: 'until_done', restAfterSeconds: 90, targetWeight: 135, targetReps: 10, targetUnit: 'lb' },
+      { id: 63, exerciseId: 6, exerciseName: 'Plank', stepMode: 'countdown', durationSeconds: null, restAfterSeconds: 30 },
+    ],
+  };
+
+  function withTimedAccess() {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['timed_routines'] } });
+  }
+
+  beforeEach(() => {
+    useExercises.mockReturnValue({ exercises: timedCatalog, loading: false, unavailable: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue({ routines: [push, intervals], loading: false, refetch: vi.fn() });
+  });
+
+  const openStep = (position) => fireEvent.click(screen.getByRole('button', { name: `Details: ${position}` }));
+  const savedRequest = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    return updateRoutine.mock.calls[0][2];
+  };
+
+  it('offers no Timed switch without early access', () => {
+    renderAt('/app/routines/9/edit');
+    expect(screen.queryByRole('checkbox', { name: 'Timed' })).not.toBeInTheDocument();
+  });
+
+  it('turning Timed on gives every step its default, and saves a timed routine', async () => {
+    withTimedAccess();
+    useRoutines.mockReturnValue({
+      routines: [{ ...push, exercises: [...push.exercises, { exerciseId: 5 }, { exerciseId: 6 }] }],
+      loading: false,
+      refetch: vi.fn(),
+    });
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    // Cardio 5:00, any other Time exercise 0:30, a rep exercise Until done; no rest.
+    expect(screen.getByText('About 6 min, plus 2 untimed steps')).toBeInTheDocument();
+    const request = await savedRequest();
+    expect(request.routineType).toBe('timed');
+    expect(request.exercises.map(({ stepMode, durationSeconds, restAfterSeconds }) => [stepMode, durationSeconds, restAfterSeconds])).toEqual([
+      ['until_done', null, null],
+      ['until_done', null, null],
+      ['countdown', 300, null],
+      ['countdown', 30, null],
+    ]);
+    // The targets ride along as before.
+    expect(request.exercises[0]).toMatchObject({ targetWeight: 185, targetReps: 5, targetUnit: 'kg' });
+  });
+
+  it('opens a timed routine with its summaries, its rest rows and its total', () => {
+    withTimedAccess();
+    renderAt('/app/routines/20/edit');
+    expect(screen.getByRole('checkbox', { name: 'Timed' })).toBeChecked();
+    expect(screen.getByText('About 9 min, plus 2 untimed steps')).toBeInTheDocument();
+    expect(screen.getByText('6:00')).toBeInTheDocument();
+    expect(screen.getByText('Until done · 135 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText('Set time')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rest 1:00 after Run (1 of 3)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rest 1:30 after Barbell Bench Press (2 of 3)' })).toBeInTheDocument();
+    // The last step's rest is kept but never run, so never drawn.
+    expect(screen.queryByRole('button', { name: /^Rest 0:30 after/ })).not.toBeInTheDocument();
+  });
+
+  it('changes a step kind, its time, its rest and its note, and saves them', async () => {
+    withTimedAccess();
+    renderAt('/app/routines/20/edit');
+    openStep('Plank (3 of 3)');
+    const group = screen.getByRole('group', { name: 'Step settings: Plank (3 of 3)' });
+    // The last step offers no rest after.
+    expect(within(group).queryByRole('button', { name: /^Rest after/ })).not.toBeInTheDocument();
+    fireEvent.click(within(group).getByRole('button', { name: 'Step time: Plank (3 of 3) Set time' }));
+    const sheet = screen.getByRole('dialog', { name: 'Step time' });
+    fireEvent.keyDown(within(sheet).getByRole('listbox', { name: 'Seconds' }), { key: '4' });
+    fireEvent.keyDown(within(sheet).getByRole('listbox', { name: 'Seconds' }), { key: '5' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(within(group).getByRole('button', { name: 'Step time: Plank (3 of 3) 0:45' })).toBeInTheDocument();
+    expect(screen.queryByText('Set time')).not.toBeInTheDocument();
+
+    openStep('Barbell Bench Press (2 of 3)');
+    const bench = screen.getByRole('group', { name: 'Step settings: Barbell Bench Press (2 of 3)' });
+    fireEvent.click(within(bench).getByRole('button', { name: 'Countdown' }));
+    // A Countdown with no time yet: the amber cue, and Set time on the step's time.
+    expect(within(bench).getByRole('button', { name: 'Step time: Barbell Bench Press (2 of 3) Set time' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Step note: Barbell Bench Press (2 of 3)'), { target: { value: '  Pause at the bottom ' } });
+
+    const request = await savedRequest();
+    expect(request.exercises[2]).toMatchObject({ stepMode: 'countdown', durationSeconds: 45, restAfterSeconds: 30 });
+    expect(request.exercises[1]).toMatchObject({ stepMode: 'countdown', durationSeconds: null, note: 'Pause at the bottom' });
+  });
+
+  it('Duplicate puts an exact copy of the step right below it, as a new step', async () => {
+    withTimedAccess();
+    renderAt('/app/routines/20/edit');
+    openStep('Run (1 of 3)');
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate: Run (1 of 3)' }));
+    expect(stepNames()).toEqual(['Run', 'Run', 'Barbell Bench Press', 'Plank']);
+    const request = await savedRequest();
+    const { id, ...original } = request.exercises[0];
+    expect(id).toBe(61);
+    expect(request.exercises[1]).toEqual(original);
+    expect(original).toMatchObject({ exerciseId: 5, stepMode: 'countdown', durationSeconds: 360, restAfterSeconds: 60, note: 'Easy pace' });
+  });
+
+  it('turning Timed off hides the settings and keeps them', async () => {
+    withTimedAccess();
+    renderAt('/app/routines/20/edit');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    expect(screen.queryByText(/untimed steps/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Rest 1:00 after/ })).not.toBeInTheDocument();
+    openStep('Run (1 of 3)');
+    expect(screen.queryByRole('group', { name: /^Step settings/ })).not.toBeInTheDocument();
+    const request = await savedRequest();
+    expect(request.routineType).toBe('standard');
+    expect(request.exercises[0]).toMatchObject({ stepMode: 'countdown', durationSeconds: 360, restAfterSeconds: 60, note: 'Easy pace' });
+  });
+
+  // A household that has lost early access still sees a timed routine as one, and may turn it off;
+  // the server refuses only turning it ON.
+  it('keeps a timed routine timed without early access, with the switch to turn it off', () => {
+    renderAt('/app/routines/20/edit');
+    expect(screen.getByText('About 9 min, plus 2 untimed steps')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Timed' })).toBeChecked();
   });
 });

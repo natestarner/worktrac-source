@@ -26,6 +26,32 @@ public class SetMeasures {
         this.unitConverter = unitConverter;
     }
 
+    // Whether a set competes for the records ranked by comparableValue (est. 1RM; Longest time for a
+    // hold) -- and so whether it can be a PR at all. Phase 5: a set whose weight was not recorded
+    // ranks for nothing (its 0 means "unknown", not bodyweight), and a hold whose time a Countdown set
+    // ranks for nothing on time, since the clock chose when to stop. Mirrored by formulas.js
+    // #ranksOnValue and pinned by the shared set-measure cases.
+    public static boolean ranksOnValue(WorkoutSet set) {
+        return !set.isWeightNotRecorded() && !set.isClockTimed();
+    }
+
+    // Whether a set competes for the records ranked by its load (top weight, Heaviest load held,
+    // best set volume) and adds to volume. A Countdown's load still counts; an unknown weight never
+    // does. Mirrored by formulas.js#ranksOnWeight.
+    public static boolean ranksOnWeight(WorkoutSet set) {
+        return !set.isWeightNotRecorded();
+    }
+
+    // A set's active time (Trends' Time, the consistency grid's minutes): a hold's seconds, or the time
+    // a timed routine's rep step took (phase 5, elapsedSeconds). Never rest, never how long a workout
+    // was open. Mirrored by formulas.js#activeSeconds.
+    public static int activeSeconds(WorkoutSet set) {
+        if (set.getDurationSeconds() != null) {
+            return set.getDurationSeconds();
+        }
+        return set.getElapsedSeconds() == null ? 0 : set.getElapsedSeconds();
+    }
+
     // Top weight: the load on the bar, in pounds so a kg set and an lb set rank together. Weight 0
     // is a bodyweight set, which is why the top-weight record never fires for one (0 is not a
     // record). Also the load half of every weight x reps figure (SessionVolume#loadVolumeLb).

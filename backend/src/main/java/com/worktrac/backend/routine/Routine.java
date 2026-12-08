@@ -66,6 +66,34 @@ public class Routine {
     @Column(name = "assigned_at")
     private Instant assignedAt;
 
+    // ── Family routines (V138, phase 2a) ───────────────────────────────────────────────────────
+    //
+    // `family`: shared with the whole household, on everyone's Routines tab. Off for every routine
+    // until someone turns it on, and a routine with it off behaves exactly as before. A property of
+    // the routine, not a kind of routine, so later kinds (Timed) get it for nothing.
+    //
+    // `createdByUserId`: the LOGIN that made it, set once at construction and never transferred, like
+    // exercises.created_by_user_id. A family routine's steps are changed under the shared-resource
+    // rule (AccountAccess.mayEditSharedResource): its creator, the owner and Trusted logins. Null
+    // fails closed for members (V138 explains when it is null).
+    @Column(name = "is_family", nullable = false)
+    private boolean family;
+
+    @Column(name = "created_by_user_id", updatable = false)
+    private Long createdByUserId;
+
+    // ── Timed routines (V142, phase 3) ────────────────────────────────────────────────────────
+    //
+    // What kind of routine this is: STANDARD (every routine until phase 3, and every one built
+    // without the Timed switch) or TIMED, whose steps carry their own settings (RoutineExercise's
+    // step settings) and whose page shows everyone's own targets. Turning a routine Timed is gated
+    // on early access (RoutineService). Turning it back keeps every step setting, hidden.
+    @Column(name = "routine_type", nullable = false, length = 10)
+    private String routineType = STANDARD;
+
+    public static final String STANDARD = "standard";
+    public static final String TIMED = "timed";
+
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
@@ -73,9 +101,10 @@ public class Routine {
     protected Routine() {
     }
 
-    public Routine(Person person, String name) {
+    public Routine(Person person, String name, Long createdByUserId) {
         this.person = person;
         this.name = name;
+        this.createdByUserId = createdByUserId;
     }
 
     @PrePersist
@@ -111,6 +140,31 @@ public class Routine {
 
     public void setSortOrder(int sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public boolean isFamily() {
+        return family;
+    }
+
+    public void setFamily(boolean family) {
+        this.family = family;
+    }
+
+    public String getRoutineType() {
+        return routineType;
+    }
+
+    public boolean isTimed() {
+        return TIMED.equals(routineType);
+    }
+
+    /** {@link #STANDARD} or {@link #TIMED}; anything else is refused before it gets here (RoutineRequest). */
+    public void setRoutineType(String routineType) {
+        this.routineType = TIMED.equals(routineType) ? TIMED : STANDARD;
+    }
+
+    public Long getCreatedByUserId() {
+        return createdByUserId;
     }
 
     public List<RoutineExercise> getExercises() {

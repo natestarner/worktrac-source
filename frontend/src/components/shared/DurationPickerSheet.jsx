@@ -36,7 +36,9 @@ const SHEET_MAX_WIDTH = 420;
 //
 // The backend floor is untouched by this: durationSeconds is @Min(1), and null is not 0 -- a
 // blank field logs the same default a blank weight or a blank rep count does.
-export default function DurationPickerSheet({ valueSeconds, onChange, onClose }) {
+// `title` names what is being set: "Set duration" on the Log screen, and the routine builder's step
+// time and rest (phase 3 of the timed routines plan), which reuse this sheet rather than a second wheel.
+export default function DurationPickerSheet({ valueSeconds, onChange, onClose, title = 'Set duration' }) {
   const [draft, setDraft] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
 
   function handleDone() {
@@ -45,7 +47,7 @@ export default function DurationPickerSheet({ valueSeconds, onChange, onClose })
   }
 
   return (
-    <Modal align="bottom" width={SHEET_MAX_WIDTH} title="Set duration" onClose={onClose}>
+    <Modal align="bottom" width={SHEET_MAX_WIDTH} title={title} onClose={onClose}>
       <DurationWheel valueSeconds={draft} onChange={setDraft} />
       {/* THERE IS NO CANCEL, unlike the thirteen modals that carry a Cancel/submit pair. The
           header's X is already that button -- same callback, same meaning, a thumb-width away on

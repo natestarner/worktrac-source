@@ -5,11 +5,14 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
+import { useAuth } from '../../context/AuthContext';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
-import { isDraftDirty } from './routineDraft';
+import { isDraftDirty, showsTargets } from './routineDraft';
+import { formatRoutineLength, isTimedRoutine } from '../../utils/timedSteps';
 import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
 import { timesDoneLabel } from '../../utils/routineRuns';
 import { formatDate } from '../../utils/datetime';
@@ -24,12 +27,16 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
-import { useExerciseScreen } from '../log/useExerciseScreen';
+import { useRoutineStart } from './useRoutineStart';
 
 // Routines are listed in the person's OWN order (routines.sort_order, V61/V62), which they set
 // here by dragging. It replaced created_at ASC -- oldest first -- which put the routine someone
 // built first at the top of this list and of the Log picker's quick-start block, and their
 // current program at the bottom.
+//
+// Family routines (phase 2a) are in the same list, marked with a Family tag, wherever this person
+// put them: each person's place for a family routine somebody else made is kept on the server
+// (routine_list_positions, V140), so arranging your list moves nothing in anyone else's.
 //
 // Reordering is a MODE rather than always-visible grip handles. Two reasons, and both matter:
 // a row already carries Copy to… / Edit / Delete / Start routine, and a fifth control on a phone
@@ -47,8 +54,9 @@ import { useExerciseScreen } from '../log/useExerciseScreen';
 // offline, a tab switch, a reload -- is one tap from where it was.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, startRoutine, routineDraft, clearRoutineDraft } = useAppState();
-  const { openExercise } = useExerciseScreen();
+  const { activePersonId, routineDraft, clearRoutineDraft } = useAppState();
+  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
+  const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, showToast } = useUI();
   // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
@@ -66,6 +74,13 @@ export default function RoutinesTab() {
   const { run } = useGatedMutation();
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
 
+  const { account } = useAuth();
+  const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+
+  // One list, in this person's own order, family routines wherever they put them (phase 2a, Nate,
+  // Dec 6: a Family tag on the row rather than a Family group). The server keeps each person's place
+  // for a family routine somebody else made (routine_list_positions, V140), so reordering arranges
+  // the whole list and moves nothing for anyone else.
   const reordering = draftOrder !== null;
   const rows = reordering ? draftOrder : routines;
   const unsaved = isDraftDirty(routineDraft) ? routineDraft : null;
@@ -107,14 +122,6 @@ export default function RoutinesTab() {
       title: 'Discard changes?',
       confirmLabel: 'Discard',
     });
-  }
-
-  function handleStart(routine) {
-    startRoutine(routine.id, { routineName: routine.name });
-    // Straight to the first exercise; Back from it returns here.
-    const first = routine.exercises[0]?.exerciseId;
-    if (first != null) openExercise(first);
-    else navigate('/app/log');
   }
 
   // Had no try/catch at all: a failed delete rejected into nothing, the row stayed on screen, and
@@ -342,6 +349,8 @@ export default function RoutinesTab() {
                   <IconGripVertical />
                 </span>
                 <span style={reorderRowNameStyle}>{activeRoutine.name}</span>
+                {activeRoutine.family === true && <FamilyTag />}
+                {isTimedRoutine(activeRoutine) && <TimedTag />}
               </div>
             ) : null}
           </DragOverlay>
@@ -354,16 +363,26 @@ export default function RoutinesTab() {
             <Card key={r.id}>
               <div className="routine-card-head">
                 <div className="routine-card-name">
-                  <div style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</div>
+                  <div className="routine-card-title">
+                    <span style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</span>
+                    {r.family === true && <FamilyTag />}
+                    {isTimedRoutine(r) && <TimedTag />}
+                  </div>
                   {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
                       is resolved server-side in one batched lookup; null is legitimate and means a
                       self-made routine OR an assigner whose login has since been removed, so it
                       renders as naming nobody rather than printing "null".
                       Without this a client has a program in their list with no idea who wrote it,
                       which is the difference between being coached and being handed a checklist. */}
-                  {r.assignedByName && (
+                  {r.assignedByName && !r.family && (
                     <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
                       From {r.assignedByName}
+                    </div>
+                  )}
+                  {/* A family routine names who manages it (RoutineDto.managedByName; null names nobody). */}
+                  {r.family && r.managedByName && (
+                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
+                      Managed by {r.managedByName}
                     </div>
                   )}
                 </div>
@@ -380,26 +399,50 @@ export default function RoutinesTab() {
                       Copy to&hellip;
                     </button>
                   </OfflineDisabledWrap>
-                  <OfflineDisabledWrap message="Editing a routine needs a connection.">
-                    <ReadOnlyWrap personId={activePersonId}>
-                      <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
-                        Edit
-                      </button>
-                    </ReadOnlyWrap>
-                  </OfflineDisabledWrap>
-                  <OfflineDisabledWrap message="Deleting a routine needs a connection.">
-                    <ReadOnlyWrap personId={activePersonId}>
-                      <button
-                        onClick={() => openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(r), { title: `Delete "${r.name}"?` })}
-                        style={deleteLinkStyle}
-                      >
-                        Delete
-                      </button>
-                    </ReadOnlyWrap>
-                  </OfflineDisabledWrap>
+                  {/* RoutineDto.editable is the server's own answer to "may this login change it" (a
+                      family routine somebody else manages answers no; absent, from an older cache,
+                      reads as yes and the server still refuses). Not editable: on a timed routine the person
+                      may still set their own targets (routineDraft.js#showsTargets); otherwise the
+                      card's step names, Start, Copy to... and the report are all there is, and
+                      Delete is never offered. */}
+                  {r.editable !== false ? (
+                    <OfflineDisabledWrap message="Editing a routine needs a connection.">
+                      <ReadOnlyWrap personId={activePersonId}>
+                        <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
+                          Edit
+                        </button>
+                      </ReadOnlyWrap>
+                    </OfflineDisabledWrap>
+                  ) : (
+                    familyAccess &&
+                    showsTargets(r) && (
+                      <OfflineDisabledWrap message="Setting targets needs a connection.">
+                        <ReadOnlyWrap personId={activePersonId}>
+                          <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
+                            Set targets
+                          </button>
+                        </ReadOnlyWrap>
+                      </OfflineDisabledWrap>
+                    )
+                  )}
+                  {r.editable !== false && (
+                    <OfflineDisabledWrap message="Deleting a routine needs a connection.">
+                      <ReadOnlyWrap personId={activePersonId}>
+                        <button
+                          onClick={() => openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(r), { title: `Delete "${r.name}"?` })}
+                          style={deleteLinkStyle}
+                        >
+                          Delete
+                        </button>
+                      </ReadOnlyWrap>
+                    </OfflineDisabledWrap>
+                  )}
                 </div>
               </div>
               <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
+                {/* A timed routine's length leads the line ("About 52 min"), from the same rule as the
+                    builder's header (timedSteps.js#routineTotal). */}
+                {isTimedRoutine(r) && formatRoutineLength(r.exercises) && `${formatRoutineLength(r.exercises)} · `}
                 {r.exercises.map((e) => e.exerciseName).join(', ')}
               </div>
               {/* How often it has been done (phase 1d), and the way into its report. A read, so it
@@ -434,6 +477,7 @@ export default function RoutinesTab() {
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
+      {whoSheet}
     </div>
   );
 }
@@ -501,8 +545,23 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
         style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
       />
       <span style={reorderRowNameStyle}>{routine.name}</span>
+      {routine.family === true && <FamilyTag />}
+      {isTimedRoutine(routine) && <TimedTag />}
     </div>
   );
+}
+
+// Marks a family routine in the list, on the card and on its reorder row (Nate, Dec 6: "denote the
+// family routines in that list"). Text, not only a colour or icon, so it is read out and never
+// relies on colour alone. The word "Family" is in no button's accessible name on this tab, so the
+// tag can't collide with a Playwright getByRole name match.
+function FamilyTag() {
+  return <span className="routine-tag">Family</span>;
+}
+
+// A timed routine (phase 3), the same way. "Timed" is in no button's accessible name here either.
+function TimedTag() {
+  return <span className="routine-tag">Timed</span>;
 }
 
 // The top-of-tab action row, --space-6 above the list like History's and PRs' controls blocks
