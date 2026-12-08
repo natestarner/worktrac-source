@@ -612,7 +612,8 @@ export default function HelpTab() {
             </p>
             <p>
               Every step saves its time. A step with no weight recorded still counts as a set and a workout, but
-              not toward records or volume, and a Countdown&rsquo;s time never counts toward your longest time.
+              not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
+              as it is counts as held for all of it, longest time included.
               Saving then asks how to end the routine, like any other; on a family routine, ending the workout
               ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
               it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later

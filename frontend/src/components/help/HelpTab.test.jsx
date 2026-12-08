@@ -248,7 +248,7 @@ describe('HelpTab timed routines', () => {
     renderHelp();
     expect(screen.getByText(/also starts your workout/)).toBeInTheDocument();
     expect(screen.getByText(/and is never logged\s+twice/)).toBeInTheDocument();
-    expect(screen.getByText(/never counts toward your longest time/)).toBeInTheDocument();
+    expect(screen.getByText(/counts as held for all of it, longest time included/)).toBeInTheDocument();
     expect(screen.getByText(/never today.s/)).toBeInTheDocument();
     authState.value = { client: null };
   });
