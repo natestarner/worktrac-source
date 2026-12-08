@@ -230,10 +230,10 @@ function Playing() {
           >
             {view.paused ? <IconPlay size={30} /> : <IconPause size={30} />}
           </button>
-          <PlayerControl icon={IconSkipForward} label="Skip" caption="Skip" onClick={play.skip} />
+          <PlayerControl icon={IconSkipForward} label="Skip step" caption="Skip" onClick={play.skip} />
           <PlayerControl
             text="+30"
-            label="Add 30 seconds"
+            label="Add time, 30 seconds"
             caption="Add time"
             onClick={play.addTime}
             disabled={view.waits}

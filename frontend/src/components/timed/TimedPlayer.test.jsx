@@ -109,7 +109,7 @@ describe('TimedPlayer', () => {
 
     expect(screen.getByRole('timer')).toHaveTextContent('1:05');
     expect(screen.getByText('Until done')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add 30 seconds' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add time, 30 seconds' })).toBeDisabled();
     // The Done names what it finishes: here the last step, so the routine.
     fireEvent.click(screen.getByRole('button', { name: 'Done Finish routine' }));
     expect(play.done).toHaveBeenCalled();
@@ -175,9 +175,9 @@ describe('TimedPlayer', () => {
     mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip step' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add 30 seconds' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add time, 30 seconds' }));
     expect(play.togglePause).toHaveBeenCalled();
     expect(play.skip).toHaveBeenCalled();
     expect(play.back).toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe('TimedPlayer', () => {
     mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lock controls' }));
-    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'End' })).toBeNull();
 
     const unlock = screen.getByRole('button', { name: 'Hold to unlock' });
@@ -210,11 +210,11 @@ describe('TimedPlayer', () => {
     act(() => vi.advanceTimersByTime(300));
     fireEvent.pointerUp(unlock);
     act(() => vi.advanceTimersByTime(1000));
-    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
 
     fireEvent.pointerDown(unlock);
     act(() => vi.advanceTimersByTime(900));
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Skip step' })).toBeInTheDocument();
     vi.useRealTimers();
   });
 

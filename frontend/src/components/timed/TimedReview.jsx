@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -11,7 +11,7 @@ import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClien
 import { isSessionEnded } from '../../lib/endedSessions';
 import { flattenHistory } from '../../lib/historySync';
 import { queryKeys } from '../../api/queryKeys';
-import { editRow, reviewRows, reviewWrites, rowSet, savedSummary } from '../../utils/timedReview';
+import { editRow, needsReps, reviewRows, reviewWrites, rowSet, savedSummary } from '../../utils/timedReview';
 import { formatSetSpaced } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -30,6 +30,10 @@ import { IconChevronLeft, IconChevronRight, IconMinimize } from '../shared/icons
 // Several people: "Log everything" saves everyone's list as it stands; "Edit by person" pages through
 // them (swipe, or the arrows) to change weight, reps and which steps count. Someone on their own sees
 // their list, editable, and one Save.
+//
+// A rep step nobody has reps for (no target, never logged before) says "Add reps", and Save / Log
+// everything goes to the first such field instead of saving: the app never makes reps up, and 0 would
+// record a failed set (utils/timedReview.js#needsReps). Unticking the step is the other way past it.
 
 const SWIPE_PX = 50;
 
@@ -55,6 +59,7 @@ function runInLiveWorkout(queryClient, person) {
 function rowText(row) {
   if (row.saved && row.skipped) return '';
   if (row.skipped && !row.ticked) return 'Skipped';
+  if (needsReps(row)) return 'Add reps';
   const set = rowSet({ ...row, ticked: true, saved: false });
   return set ? formatSetSpaced(set) : 'Skipped';
 }
@@ -71,6 +76,16 @@ export default function TimedReview() {
   const { openConfirm, setEndSheet, showToast } = useUI();
   const { exercises } = useExercises();
   const [editing, setEditing] = useState(null); // index into run.people while paging, else null
+  // Set by a Save that found reps missing: the fields say so from then on, and the first one takes
+  // the focus once it is on screen (after the pager opens, for a family).
+  const [askedForReps, setAskedForReps] = useState(false);
+  const [focusId, setFocusId] = useState(null);
+
+  useEffect(() => {
+    if (!focusId) return;
+    document.getElementById(focusId)?.focus();
+    setFocusId(null);
+  }, [focusId, editing]);
 
   const defaultUnit = account?.defaultUnit || 'lb';
   const byId = useMemo(() => {
@@ -106,7 +121,23 @@ export default function TimedReview() {
     }, { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true });
   }
 
+  // Every row still waiting for reps, in the order the review shows them.
+  const missingReps = run.people.flatMap((p) =>
+    rowsByPerson[p.personId].filter(needsReps).map((row) => ({ personId: p.personId, row })),
+  );
+
+  function askForReps() {
+    const first = missingReps[0];
+    setAskedForReps(true);
+    if (!alone) setEditing(run.people.findIndex((p) => String(p.personId) === String(first.personId)));
+    setFocusId(repsFieldId(first.personId, first.row.index));
+  }
+
   function save() {
+    if (missingReps.length > 0) {
+      askForReps();
+      return;
+    }
     let you = null;
     // Everyone else whose workout this run is part of: the end sheet's "End routine & everyone's
     // workout" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
@@ -160,6 +191,7 @@ export default function TimedReview() {
         onChange={change}
         onMove={(next) => setEditing(Math.max(0, Math.min(run.people.length - 1, next)))}
         onDone={() => setEditing(null)}
+        askedForReps={askedForReps}
       />
     );
   }
@@ -195,7 +227,14 @@ export default function TimedReview() {
                   {doneCount(rows)} of {rows.length} done
                 </span>
               </div>
-              <ReviewList personId={person.personId} rows={rows} editable={alone} onChange={change} byId={byId} />
+              <ReviewList
+                personId={person.personId}
+                rows={rows}
+                editable={alone}
+                onChange={change}
+                byId={byId}
+                askedForReps={askedForReps}
+              />
             </div>
           );
         })}
@@ -224,7 +263,7 @@ export default function TimedReview() {
   );
 }
 
-function ReviewList({ personId, rows, editable, onChange, byId }) {
+function ReviewList({ personId, rows, editable, onChange, byId, askedForReps = false }) {
   return (
     <ul className="review-list">
       {rows.map((row) => (
@@ -235,6 +274,7 @@ function ReviewList({ personId, rows, editable, onChange, byId }) {
           exercise={byId.get(String(row.exerciseId)) ?? { id: row.exerciseId }}
           editable={editable}
           onChange={onChange}
+          askedForReps={askedForReps}
         />
       ))}
     </ul>
@@ -247,9 +287,14 @@ function numberOrNull(value) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-function ReviewRow({ personId, row, exercise, editable, onChange }) {
+function repsFieldId(personId, index) {
+  return `review-${personId}-${index}-reps`;
+}
+
+function ReviewRow({ personId, row, exercise, editable, onChange, askedForReps }) {
   const id = `review-${personId}-${row.index}`;
   const counted = row.saved || row.ticked;
+  const missing = needsReps(row);
   return (
     <li className={`review-row${counted ? '' : ' review-row--off'}`}>
       <div className="review-row-main">
@@ -267,7 +312,7 @@ function ReviewRow({ personId, row, exercise, editable, onChange }) {
         ) : null}
         <ExerciseThumb exercise={exercise} />
         <span className="review-name">{row.exerciseName}</span>
-        <span className="review-result">{rowText(row)}</span>
+        <span className={`review-result${missing ? ' review-result--needs' : ''}`}>{rowText(row)}</span>
       </div>
       {editable && !row.saved && row.ticked && (
         <div className="review-fields">
@@ -287,10 +332,12 @@ function ReviewRow({ personId, row, exercise, editable, onChange }) {
             <label htmlFor={`${id}-reps`}>
               Reps
               <Input
-                id={`${id}-reps`}
+                id={repsFieldId(personId, row.index)}
                 type="number"
                 inputMode="numeric"
                 min="0"
+                invalid={askedForReps && missing}
+                error={askedForReps && missing ? 'Add reps, or untick this step.' : undefined}
                 value={row.reps ?? ''}
                 onChange={(e) => onChange(personId, row.index, { reps: numberOrNull(e.target.value) })}
               />
@@ -302,7 +349,7 @@ function ReviewRow({ personId, row, exercise, editable, onChange }) {
   );
 }
 
-function PersonPager({ run, index, nameOf, rowsByPerson, byId, onChange, onMove, onDone }) {
+function PersonPager({ run, index, nameOf, rowsByPerson, byId, onChange, onMove, onDone, askedForReps }) {
   const person = run.people[index];
   const touchX = useRef(null);
   const total = run.people.length;
@@ -353,6 +400,7 @@ function PersonPager({ run, index, nameOf, rowsByPerson, byId, onChange, onMove,
             editable
             onChange={onChange}
             byId={byId}
+            askedForReps={askedForReps}
           />
         </div>
       </div>

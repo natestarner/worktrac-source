@@ -63,7 +63,11 @@ function setRun(people, results) {
 const did = (seconds, at, extra = {}) => ({ seconds, skipped: false, endedAt: T0 + at, clockTimed: false, ...extra });
 
 function mount() {
-  return render(
+  return render(tree());
+}
+
+function tree() {
+  return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/app/log', '/app/play']} initialIndex={1}>
         <Routes>
@@ -71,7 +75,7 @@ function mount() {
           <Route path="/app/log" element={<p>Log page</p>} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -103,6 +107,24 @@ describe('TimedReview, on your own', () => {
     expect(screen.getByRole('checkbox', { name: 'Log Plank' })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Log Row' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Log everything' })).toBeNull();
+  });
+
+  it('Save goes to a missing reps field instead of saving, and saves once it is typed', () => {
+    setRun([person(7)], results);
+    play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: {} } : s)) };
+    const view = mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(dispatchDurableWrite).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Reps/)).toHaveFocus();
+    expect(screen.getByText('Add reps, or untick this step.')).toBeInTheDocument();
+
+    // Typed (the edit lands on the run), the same Save saves it.
+    play.run = { ...play.run, review: { 7: { 1: { reps: 11 } } } };
+    useTimedPlay.mockReturnValue({ ...play });
+    view.rerender(tree());
+    expect(screen.queryByText('Add reps, or untick this step.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({ reps: 11, weightNotRecorded: true });
   });
 
   it('Save logs the ticked steps at their own times and opens Routine complete', () => {
@@ -212,6 +234,27 @@ describe('TimedReview, together', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Log everything' }));
     expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [8] }));
+  });
+
+  it("asks for reps nobody knows instead of saving them as 0, starting at that person's page", () => {
+    const missing = STEPS.map((step) =>
+      step.stepId === 2 ? { ...step, targets: { 7: step.targets[7] } } : step,
+    );
+    setRun([person(7), person(8)], results);
+    play.run = { ...play.run, steps: missing };
+    mount();
+    // Max has no target and has never done it: his row says so before anything is pressed.
+    expect(screen.getByText('Add reps')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log everything' }));
+    expect(dispatchDurableWrite).not.toHaveBeenCalled();
+    expect(play.clear).not.toHaveBeenCalled();
+    const pager = screen.getByRole('region', { name: 'Edit by person' });
+    expect(within(pager).getByText('Max')).toBeInTheDocument();
+    const reps = within(pager).getByLabelText(/Reps/);
+    expect(reps).toHaveFocus();
+    expect(reps).toHaveAttribute('aria-invalid', 'true');
+    expect(within(pager).getByText('Add reps, or untick this step.')).toBeInTheDocument();
   });
 
   it('Edit by person pages through people, by arrow and by swipe', () => {

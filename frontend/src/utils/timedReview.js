@@ -10,7 +10,10 @@ import { resultsFor } from './timedPlay';
 //   weight   the person's own target, else their last weight on that exercise, else -- for a
 //            bodyweight exercise -- 0, else NOT RECORDED (saved as 0 with weightNotRecorded, so it
 //            counts as a set and a workout and ranks for nothing: formulas.js#ranksOnWeight)
-//   reps     the person's own target, else their last reps, else 0
+//   reps     the person's own target, else their last reps, else NOT KNOWN: the review asks for them
+//            (needsReps) and saves nothing until they are typed or the step is unticked. Never 0,
+//            which is a real value -- a failed set (formatSet.js) -- and would also put a weight
+//            lifted zero times on the records.
 //   ticked   every step the person did; a skipped step (or one they were not there for) starts
 //            unticked
 //
@@ -78,11 +81,17 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
   });
 }
 
-// What a row saves, or null when it saves nothing (unticked, or already saved during the run).
+// A rep step the person did, with no reps anyone knows: the review asks for them before it saves.
+export function needsReps(row) {
+  return !row.timed && row.ticked && !row.saved && row.reps == null;
+}
+
+// What a row saves, or null when it saves nothing (unticked, already saved during the run, or its
+// reps not known yet -- needsReps).
 // A hold with no time of its own (a skipped step ticked) takes its step's set time, or 30 seconds;
 // the server refuses a hold under 1 second, and a 4xx would discard the queued set.
 export function rowSet(row) {
-  if (!row.ticked || row.saved) return null;
+  if (!row.ticked || row.saved || needsReps(row)) return null;
   const known = row.weight != null && Number.isFinite(Number(row.weight));
   const set = {
     exerciseId: row.exerciseId,

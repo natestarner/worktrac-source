@@ -7,6 +7,10 @@ import { forEachConnectivityMode } from './support/parity';
 // and Save is the ordinary durable log path: one queued set per ticked step, at the time its step
 // ended, then Routine complete -- the routine's end question. Nothing in it asks the network, so it
 // is the same with no signal as online, and the set reaches History once the outbox drains.
+//
+// The bench press has no target and Petra has never done it, so the review asks for its reps instead
+// of saving 0 (a failed set, and a record from a weight lifted zero times): Save goes to the field,
+// and the typed reps are what History shows.
 
 const NAME = 'Zorp Review';
 
@@ -30,7 +34,7 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await page.getByRole('button', { name: 'New routine' }).click();
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
-    await addExercisesToRoutine(page, ['Plank']);
+    await addExercisesToRoutine(page, ['Plank', 'Barbell Bench Press']);
     await builder.getByRole('checkbox', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
@@ -57,8 +61,18 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await banner.getByRole('button', { name: 'Review' }).click();
 
     await review(page).getByRole('checkbox', { name: 'Log Plank' }).check();
-    // Never reached, so ticked by hand it takes its step's time.
-    await expect(review(page).locator('.review-result')).toHaveText(/^\d+:\d\d$/);
+    await review(page).getByRole('checkbox', { name: 'Log Barbell Bench Press' }).check();
+    const row = (name: string) => review(page).getByRole('listitem').filter({ hasText: name });
+    // Never reached, so ticked by hand the hold takes its step's time.
+    await expect(row('Plank').locator('.review-result')).toHaveText(/^\d+:\d\d$/);
+    await expect(row('Barbell Bench Press').locator('.review-result')).toHaveText('Add reps');
+
+    // Save asks for the reps rather than making them up.
+    await review(page).getByRole('button', { name: 'Save', exact: true }).click();
+    const reps = row('Barbell Bench Press').getByLabel('Reps');
+    await expect(reps).toBeFocused();
+    await expect(row('Barbell Bench Press').getByText('Add reps, or untick this step.', { exact: true })).toBeVisible();
+    await reps.fill('8');
     await review(page).getByRole('button', { name: 'Save', exact: true }).click();
   },
 
@@ -66,7 +80,7 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
   async assert(page) {
     await expect(page).toHaveURL(/\/app\/log$/);
     const done = page.getByRole('dialog', { name: `End ${NAME}?` });
-    await expect(done.getByText(/^1 of 1 done/)).toBeVisible();
+    await expect(done.getByText(/^2 of 2 done/)).toBeVisible();
     await done.getByRole('button', { name: 'End routine & workout' }).click();
     // A household of one is asked who else trains (EndWorkoutSheet): the workout's card was shown.
     const workoutDone = page.getByRole('dialog', { name: 'Workout done' });
@@ -81,5 +95,7 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.getByText(NAME, { exact: false }).first()).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Plank', { exact: true }).first()).toBeVisible();
+    // The reps typed in, and no weight recorded: never "0 lb × 0".
+    await expect(page.getByText('—×8', { exact: true })).toBeVisible();
   },
 });

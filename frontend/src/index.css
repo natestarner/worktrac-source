@@ -5756,8 +5756,10 @@ button.person-row {
   justify-content: center;
 }
 
+/* The one size above the type scale: the clock is read from across a room, so it grows with the
+   ring (cqmin of .player-ring-wrap) from the hero token up to a cap that still fits "59:59". */
 .player-clock-time {
-  font-size: clamp(36px, 22cqmin, 76px);
+  font-size: clamp(var(--text-3xl), 22cqmin, 76px);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -6120,6 +6122,12 @@ button.person-row {
   color: var(--color-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* A rep step with no reps known: in words, and in the warning text colour, until someone types them. */
+.review-result--needs {
+  color: var(--color-warning-text);
+  font-weight: var(--weight-semibold);
 }
 
 .review-row--off .review-name,

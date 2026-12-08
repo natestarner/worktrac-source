@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editRow, lastSetOn, markStepSaved, reviewRows, reviewWrites, rowSet, savedSummary } from './timedReview';
+import { editRow, lastSetOn, markStepSaved, needsReps, reviewRows, reviewWrites, rowSet, savedSummary } from './timedReview';
 import { catchUp, createRun, done, REVIEW } from './timedPlay';
 
 const T0 = Date.parse('2026-12-07T18:00:00.000Z');
@@ -60,10 +60,10 @@ describe('reviewRows', () => {
   });
 
   it('an external-load exercise with no target and no history has its weight not recorded', () => {
-    const run = reviewed({ 3: { 7: did(25, T0 + 160_000) } });
+    const run = editRow(reviewed({ 3: { 7: did(25, T0 + 160_000) } }), 7, 3, { reps: 10 });
     const curl = reviewRows(run, 7, { exerciseOf })[3];
     expect(curl.weight).toBeNull();
-    expect(rowSet(curl)).toMatchObject({ weight: 0, weightNotRecorded: true, elapsedSeconds: 25 });
+    expect(rowSet(curl)).toMatchObject({ weight: 0, weightNotRecorded: true, reps: 10, elapsedSeconds: 25 });
   });
 
   it('a set already logged during the run shows as saved and saves nothing more', () => {
@@ -146,12 +146,41 @@ describe('reviewWrites', () => {
       { personId: 7, runKey: 'rk7', groupKey: 'g', startedAt: '2026-12-07T18:00:00.000Z' },
       { personId: 8, runKey: 'rk8', groupKey: 'g', startedAt: '2026-12-07T18:00:00.000Z' },
     ];
-    const run = reviewed({ 1: { 7: did(52, T0), 8: did(61, T0) } }, people);
+    // Person 8 has no target of their own on the squat, so the review asked for their reps.
+    const run = editRow(reviewed({ 1: { 7: did(52, T0), 8: did(61, T0) } }, people), 8, 1, { reps: 9 });
     const eights = reviewWrites(run, 8, reviewRows(run, 8, { exerciseOf }));
     expect(eights).toHaveLength(1);
     expect(eights[0]).toMatchObject({ personId: 8, elapsedSeconds: 61, idempotencyKey: 'review-rk8-1', routineRun: { key: 'rk8', groupKey: 'g' } });
-    // Person 8 has no target of their own on the squat: weight not recorded, reps unknown.
-    expect(eights[0]).toMatchObject({ weight: 0, weightNotRecorded: true, reps: 0 });
+    // No weight of their own and none logged before: weight not recorded.
+    expect(eights[0]).toMatchObject({ weight: 0, weightNotRecorded: true, reps: 9 });
+  });
+
+  it('never saves reps nobody knows as 0, which reads as a failed set', () => {
+    const run = reviewed({ 2: { 7: did(40, T0) } });
+    const rows = reviewRows(run, 7, { exerciseOf });
+    const pushup = rows[2];
+    expect(pushup).toMatchObject({ reps: null, ticked: true });
+    expect(needsReps(pushup)).toBe(true);
+    expect(rowSet(pushup)).toBeNull();
+    expect(reviewWrites(run, 7, rows)).toEqual([]);
+
+    // Typed in, or the step unticked, it no longer needs them.
+    const typed = reviewRows(editRow(run, 7, 2, { reps: 15 }), 7, { exerciseOf })[2];
+    expect(needsReps(typed)).toBe(false);
+    expect(rowSet(typed)).toMatchObject({ weight: 0, reps: 15, elapsedSeconds: 40 });
+    expect(needsReps(reviewRows(editRow(run, 7, 2, { ticked: false }), 7, { exerciseOf })[2])).toBe(false);
+  });
+
+  it('a typed 0 is a real failed set and saves', () => {
+    const run = editRow(reviewed({ 2: { 7: did(40, T0) } }), 7, 2, { reps: 0 });
+    const row = reviewRows(run, 7, { exerciseOf })[2];
+    expect(needsReps(row)).toBe(false);
+    expect(rowSet(row)).toMatchObject({ reps: 0 });
+  });
+
+  it('a hold never needs reps', () => {
+    const run = reviewed({ 0: { 7: did(30, T0, { clockTimed: true }) } });
+    expect(needsReps(reviewRows(run, 7, { exerciseOf })[0])).toBe(false);
   });
 
   it('nobody outside the run gets anything', () => {

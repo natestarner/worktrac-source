@@ -604,7 +604,8 @@ export default function HelpTab() {
               logged while it plays: when it ends, the player shows a <strong>review</strong>. Each step you did
               is ticked, with the time it actually took and the weight and reps from your own targets (or your
               last time on it); a skipped step starts unticked (a step left in its first 5 seconds counts as
-              skipped). On your own, change anything and tap <T>Save</T>. Together, <T>Log everything</T> saves
+              skipped). A step with no reps to go on says <strong>Add reps</strong>, and saving takes you to it:
+              type them in, or untick the step. On your own, change anything and tap <T>Save</T>. Together, <T>Log everything</T> saves
               everyone&rsquo;s at once, and <T>Edit by person</T> lets you swipe through each person first. A set
               you logged on the Log page during the routine shows as <strong>Saved</strong> and is never logged
               twice.
