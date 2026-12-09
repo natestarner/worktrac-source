@@ -457,14 +457,17 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
   name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
   `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
-- **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
-  `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
-  It was the time the request arrived, so an End queued with no signal stretched History's time
-  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
-  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
-  the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
-  first set, and by any training after "End routine only". Showing the run's own length in History
-  would need the run's times in History's DTO, fingerprint and covering indexes.
+- **Ending a workout records the last set's logged time** (`workout_sets.created_at`, the phone's
+  clock), not the End tap and not `last_activity_at` — that column is the server clock when the
+  set was saved, so an offline replay moves it. The 8-hour auto-close records the same time. A
+  workout with no sets keeps the device's tap (`endedAt` on `POST /sessions/live/end`, between the
+  start and now; no body is now, for older builds). Ending a **run** still keeps the run's own
+  time: a timed run's is the moment the player finished, stamped before the review is saved. A set
+  that still belongs to an ended workout moves that workout's end to the latest set, so a review
+  saved after End does not leave the tap standing. History's routine line is still the WORKOUT's
+  length and the routine's end sheet / the report the RUN's: they differ by the gap between Start
+  routine and the first set, and by any training after "End routine only". Showing the run's own
+  length in History would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).

@@ -31,9 +31,10 @@ these are the parts a future change can break without any test obviously pointin
     The server auto-closes a stale session lazily (on the next live-session READ for that person)
     and `/history` returns `endedAt` as stored, so a forgotten workout can read "in progress" for
     weeks. Uncapped, it dotted every one of those days.
-  - `endedAt` on a workout ended by tapping End is the **tap**, not the last set, so ending one
-    just after midnight files it under that day too. Accepted: fixing it needs per-set timestamps
-    `HistoryEntryDto` doesn't carry.
+  - A finished workout's `endedAt` is its last set's logged time, so tapping End just after
+    midnight does not file it under that day unless a set was logged then. A workout with no sets
+    keeps the tap. `HistoryEntryDto` still carries no per-set timestamps; the server writes the
+    end onto the session.
 - **The calendar dots and the search share that one rule.** `HistoryTab` counts a workout on every
   day of its span. If the two ever diverge, the calendar dots a day whose search comes back empty
   (or the reverse). Change `sessionDaySpan`, never one consumer.

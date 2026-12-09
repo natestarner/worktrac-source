@@ -286,7 +286,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         Snapshot after = snap();
         assertChangedExactly(before, after, JUNE);
         assertTrue(after.content().get(JUNE).contains("\"endedAt\":\"2026-06-15T12:00:00Z\""),
-                "the stale workout is now ended at its last activity");
+                "the stale workout is now ended at its last set");
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.MutableClock;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
+import com.worktrac.backend.workoutsession.WorkoutSessionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -63,6 +64,9 @@ class WorkoutSessionAutocloseTest extends AbstractIntegrationTest {
     private MutableClock clock;
 
     @Autowired
+    private WorkoutSessionRepository sessions;
+
+    @Autowired
     private TestCodeCache testCodeCache;
 
     // EmailService's real constructor builds a live Azure EmailClient from
@@ -90,11 +94,19 @@ class WorkoutSessionAutocloseTest extends AbstractIntegrationTest {
     }
 
     private JsonNode logLiveSet(double weight, int reps) throws Exception {
-        String body = objectMapper.writeValueAsString(Map.of("exerciseId", exerciseId, "weight", weight, "reps", reps));
+        return logLiveSet(weight, reps, null);
+    }
+
+    private JsonNode logLiveSet(double weight, int reps, Instant clientLoggedAt) throws Exception {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("exerciseId", exerciseId);
+        fields.put("weight", weight);
+        fields.put("reps", reps);
+        if (clientLoggedAt != null) fields.put("clientLoggedAt", clientLoggedAt.toString());
         String response = mockMvc.perform(post("/api/people/" + personId + "/live-sets")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(objectMapper.writeValueAsString(fields)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response);
@@ -124,14 +136,32 @@ class WorkoutSessionAutocloseTest extends AbstractIntegrationTest {
         assertEquals(secondSessionId, newest.get("id").asLong());
         assertTrue(newest.get("endedAt").isNull(), "the new session is still live");
         assertEquals(firstSessionId, stale.get("id").asLong());
-        // A stale session is closed with endedAt == its last activity (its only set's time),
-        // not "now" -- confirms it wasn't silently extended by the second set's arrival.
+        // A stale session is closed at its only set's logged time, which is also its start --
+        // not "now". Confirms the second set's arrival did not extend it.
         assertEquals(stale.get("startedAt").asText(), stale.get("endedAt").asText());
     }
-    // ── Ending a workout keeps the time End was tapped (2a's test pass) ──────────────────────
-    // It was the time the request ARRIVED, so an end queued with no signal (or slowed by a cold
-    // start) stretched the workout in History. The device sends its tap time; the server keeps it
-    // between the workout's start and now, the way a routine run's end is kept.
+
+    // The set was logged on the phone four minutes in, and saved on the server half an hour
+    // later. last_activity_at is that save. The close has to follow the set.
+    @Test
+    void aStaleSessionClosesAtItsLastSetRatherThanWhenThatSetWasSaved() throws Exception {
+        JsonNode first = logLiveSet(135, 8);
+        long sessionId = first.get("session").get("id").asLong();
+        Instant started = Instant.parse(first.get("session").get("startedAt").asText());
+        clock.advance(Duration.ofMinutes(30));
+        Instant secondAt = started.plus(Duration.ofMinutes(4));
+        logLiveSet(140, 6, secondAt);
+
+        clock.advance(Duration.ofHours(8).plusMinutes(1));
+        logLiveSet(145, 5);
+
+        assertSameInstant(secondAt, endedAtOf(sessionId));
+    }
+
+    // ── Ending a workout stops at the last set ───────────────────────────────────────────────
+    // The device still sends the tap. With sets logged, that tap is not the workout's end: an
+    // End queued with no signal, or tapped long after the last set, must not stretch History.
+    // A workout with no sets keeps the tap, between the start and now.
 
     private void end(String body) throws Exception {
         var request = post("/api/people/" + personId + "/sessions/live/end").header("Authorization", "Bearer " + token);
@@ -154,43 +184,116 @@ class WorkoutSessionAutocloseTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void anEndThatLandsLateKeepsTheTimeEndWasTapped() throws Exception {
+    void anEndThatLandsLateStopsAtTheLastSet() throws Exception {
         JsonNode first = logLiveSet(135, 8);
         long sessionId = first.get("session").get("id").asLong();
         Instant started = Instant.parse(first.get("session").get("startedAt").asText());
-        Instant tapped = started.truncatedTo(ChronoUnit.SECONDS).plus(Duration.ofMinutes(2));
+        clock.advance(Duration.ofMinutes(30));
+        Instant secondAt = started.plus(Duration.ofMinutes(4));
+        logLiveSet(140, 6, secondAt);
 
-        // The queued end reaches the server half an hour after the tap.
+        Instant tapped = clock.instant();
         clock.advance(Duration.ofMinutes(30));
         end("{\"endedAt\":\"" + tapped + "\"}");
 
-        assertSameInstant(tapped, endedAtOf(sessionId));
+        assertSameInstant(secondAt, endedAtOf(sessionId));
     }
 
+    // The phone's clock was ahead of the server's. The set is stored as sent; the workout
+    // cannot end in the future.
     @Test
-    void anEndTimeOutsideTheWorkoutIsKeptInsideIt() throws Exception {
+    void aSetTimestampedInTheFutureDoesNotEndTheWorkoutThere() throws Exception {
         JsonNode first = logLiveSet(135, 8);
         long sessionId = first.get("session").get("id").asLong();
-        Instant started = Instant.parse(first.get("session").get("startedAt").asText());
-        end("{\"endedAt\":\"" + started.minus(Duration.ofHours(1)) + "\"}");
-        assertSameInstant(started, endedAtOf(sessionId));
-
-        JsonNode second = logLiveSet(140, 8);
-        long secondId = second.get("session").get("id").asLong();
         clock.advance(Duration.ofMinutes(5));
         Instant now = clock.instant();
-        end("{\"endedAt\":\"" + now.plus(Duration.ofDays(1)) + "\"}");
-        assertSameInstant(now, endedAtOf(secondId));
-    }
-
-    // An installed build from before the field existed sends no body: ended when it arrives.
-    @Test
-    void anEndWithNoTimeEndsNow() throws Exception {
-        JsonNode first = logLiveSet(135, 8);
-        long sessionId = first.get("session").get("id").asLong();
-        clock.advance(Duration.ofMinutes(7));
-        Instant now = clock.instant();
+        logLiveSet(140, 6, now.plus(Duration.ofDays(1)));
         end(null);
         assertSameInstant(now, endedAtOf(sessionId));
+    }
+
+    // No sets: the tap is all there is. Still kept between the start and now, and an older
+    // build that sends no time ends as the request arrives.
+    @Test
+    void anEndWithNoSetsKeepsTheTapInsideTheWorkout() throws Exception {
+        long sessionId = startEmpty(clock.instant());
+        clock.advance(Duration.ofMinutes(5));
+        Instant tapped = storedStart(sessionId).plus(Duration.ofMinutes(2));
+        end("{\"endedAt\":\"" + tapped + "\"}");
+        assertSameInstant(tapped, storedEnd(sessionId));
+
+        long early = startEmpty(clock.instant());
+        Instant earlyStart = storedStart(early);
+        end("{\"endedAt\":\"" + earlyStart.minus(Duration.ofHours(1)) + "\"}");
+        assertSameInstant(earlyStart, storedEnd(early));
+
+        long late = startEmpty(clock.instant());
+        clock.advance(Duration.ofMinutes(1));
+        Instant now = clock.instant();
+        end("{\"endedAt\":\"" + now.plus(Duration.ofDays(1)) + "\"}");
+        assertSameInstant(now, storedEnd(late));
+
+        long bare = startEmpty(clock.instant());
+        clock.advance(Duration.ofMinutes(3));
+        Instant arrived = clock.instant();
+        end(null);
+        assertSameInstant(arrived, storedEnd(bare));
+    }
+
+    // End from the session bar, then the timed routine's review saves. The sets belong to the
+    // workout that already closed, and they are earlier than the tap, so the tap has to move.
+    @Test
+    void aRoutineSavedAfterEndPullsTheCloseBackToItsLastSet() throws Exception {
+        Instant started = clock.instant();
+        String key = "run-" + UUID.randomUUID();
+        Map<String, Object> run = Map.of("key", key, "routineName", "Push Day", "startedAt", started.toString());
+        mockMvc.perform(post("/api/people/" + personId + "/sessions/live/start")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("startedAt", started.toString(), "routineRun", run))))
+                .andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(20));
+        end("{\"endedAt\":\"" + clock.instant() + "\"}");
+
+        Instant later = started.plus(Duration.ofMinutes(9));
+        long sessionId = logRoutineSet(run, started.plus(Duration.ofMinutes(5))).get("session").get("id").asLong();
+        logRoutineSet(run, later);
+
+        assertSameInstant(later, endedAtOf(sessionId));
+    }
+
+    private long startEmpty(Instant at) throws Exception {
+        String response = mockMvc.perform(post("/api/people/" + personId + "/sessions/live/start")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startedAt\":\"" + at + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("id").asLong();
+    }
+
+    private JsonNode logRoutineSet(Map<String, Object> run, Instant at) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("exerciseId", exerciseId);
+        body.put("weight", 100);
+        body.put("reps", 8);
+        body.put("clientLoggedAt", at.toString());
+        body.put("routineRun", run);
+        String response = mockMvc.perform(post("/api/people/" + personId + "/live-sets")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private Instant storedStart(long sessionId) {
+        return sessions.findById(sessionId).orElseThrow().getStartedAt();
+    }
+
+    private Instant storedEnd(long sessionId) {
+        return sessions.findById(sessionId).orElseThrow().getEndedAt();
     }
 }
