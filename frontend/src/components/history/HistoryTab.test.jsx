@@ -672,9 +672,10 @@ describe('HistoryTab and the Free-tier window', () => {
   });
 });
 
-// The legend explains three glyphs, which is worth its space only once there is something on
+// The legend explains the record glyphs, which is worth its space only once there is something on
 // screen wearing one. With one record colour (see index.css's --color-record-*) the glyph is the
 // ENTIRE distinction between record types, which is what makes a key for them earn a row at all.
+// Longest time is listed even though it is not its own score: a hold's badge is a clock.
 describe('HistoryTab record legend', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -700,16 +701,38 @@ describe('HistoryTab record legend', () => {
     useHistory.mockReturnValue(withSets([{ weight: 135, reps: 8, unit: 'lb' }]));
     renderHistoryTab();
 
-    expect(await screen.findByRole('note')).toBeInTheDocument();
+    const key = await screen.findByRole('note');
+    expect(key).toHaveAccessibleName(/a clock is a longest time record/);
+    expect(key).toHaveTextContent('Longest time');
+    // The clock sits in the key itself, beside the words. A loaded set's own badge stays a trophy.
+    expect(key.querySelector('circle')).toBeInTheDocument();
+    expect(screen.getByTitle(/Personal record/).querySelector('circle')).not.toBeInTheDocument();
     // The same "?" as every other one: it opens the record-badge sheet in place, and the sheet links
     // on to the handbook (it was a link straight to the handbook until 2026-11-20).
     fireEvent.click(screen.getByRole('button', { name: 'How records work' }));
     const sheet = screen.getByRole('dialog', { name: 'Record badges' });
     expect(sheet).toHaveTextContent('beat your previous best');
+    expect(sheet).toHaveTextContent('the Est. 1RM record for a hold');
+    // Each shape sits on the sentence it explains. The clock is the longest-time paragraph's;
+    // the estimated-1RM paragraph keeps the trophy.
+    const longest = within(sheet).getByText(/the Est\. 1RM record for a hold/).closest('p');
+    expect(longest.querySelector('circle')).toBeInTheDocument();
+    const estimated = within(sheet).getByText(/an estimated 1RM/).closest('p');
+    expect(estimated.querySelector('circle')).not.toBeInTheDocument();
+    expect(estimated.querySelector('svg')).toBeInTheDocument();
+    expect(within(sheet).getByText(/beat your previous best/).closest('p').querySelector('svg')).not.toBeInTheDocument();
     expect(within(sheet).getByRole('link', { name: 'More about History in the Help page' })).toHaveAttribute(
       'href',
       '/app/help#history',
     );
+  });
+
+  it('badges a hold with a clock, not the estimated-1RM trophy', async () => {
+    useHistory.mockReturnValue(withSets([{ weight: 0, reps: 0, durationSeconds: 45, unit: 'lb' }]));
+    renderHistoryTab();
+
+    const pill = await screen.findByTitle('Personal record: longest time');
+    expect(pill.querySelector('circle')).toBeInTheDocument();
   });
 
   // ⚠️ Only the EARLIER session's set takes the records; the later one merely ties it and takes

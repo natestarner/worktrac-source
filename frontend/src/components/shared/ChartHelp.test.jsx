@@ -44,6 +44,23 @@ describe('ChartHelp', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('draws a mark beside the sentence it explains, and leaves the other paragraphs plain', () => {
+    renderHelp({
+      help: {
+        ...help,
+        lines: [
+          'One dot per session.',
+          { text: 'A clock is a longest time.', mark: { type: 'est1rm', set: { durationSeconds: 1 } } },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'What the test chart shows' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Test chart' });
+    expect(within(dialog).getByText('A clock is a longest time.').closest('p').querySelector('circle')).toBeInTheDocument();
+    expect(within(dialog).getByText('One dot per session.').closest('p').querySelector('svg')).not.toBeInTheDocument();
+  });
+
   it('opens a dialog titled for the chart, with every line', () => {
     renderHelp();
     fireEvent.click(screen.getByRole('button', { name: 'What the test chart shows' }));

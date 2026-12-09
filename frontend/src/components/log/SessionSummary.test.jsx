@@ -292,6 +292,29 @@ describe('SessionSummary', () => {
       expect(screen.getByTitle('Personal record: top weight, est. 1rm')).toBeInTheDocument();
     });
 
+    it('draws a clock on a longest-time record in the session list', () => {
+      const entries = [
+        {
+          exerciseId: 2,
+          exerciseName: 'Plank',
+          sets: [{ id: 7, weight: 0, reps: 0, durationSeconds: 60, unit: 'lb' }],
+        },
+      ];
+      renderWithQuery(
+        <SessionSummary
+          entries={entries}
+          prFlags={flagsFor(entries)}
+          loading={false}
+          sessionId={101}
+          onSelectExercise={onSelectExercise}
+          onChanged={onChanged}
+        />,
+      );
+
+      const pill = screen.getByTitle('Personal record: longest time');
+      expect(pill.querySelector('circle')).toBeInTheDocument();
+    });
+
     it('leaves a set that beat nothing unbadged', () => {
       const history = [
         {

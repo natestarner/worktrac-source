@@ -85,6 +85,29 @@ test.describe('endurance exercises', () => {
     await expect(page.getByText('Est. 1RM')).toHaveCount(0);
   });
 
+  // The trophy is the History key's estimated 1RM. A hold ranks on seconds through that same
+  // record, so the badge is a clock on the set, in Session exercises, and in the key itself.
+  test('a longest-time record uses a clock everywhere the badge is drawn', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Clio');
+    await pickExercise(page, 'Wall Sit');
+    await logHoldAt(page, 50);
+
+    const onTheSet = setRows(page).getByLabel(/personal record: longest time/i);
+    await expect(onTheSet.locator('circle')).toBeVisible();
+
+    // The section link stays on this exercise (its URL is the open one). "← Log" is the
+    // session list, which is where Session exercises is drawn.
+    await page.getByRole('button', { name: '← Log' }).click();
+    await expect(page.locator('.session-exercises').getByLabel(/personal record: longest time/i).locator('circle')).toBeVisible();
+
+    await page.getByRole('link', { name: 'History' }).click();
+    await expect(page.getByRole('note', { name: /clock is a longest time record/i })).toBeVisible();
+    // The name is on the pill itself, so getByLabel from inside the pill finds nothing.
+    const historyPill = page.locator('.set-pill--record');
+    await expect(historyPill).toHaveAccessibleName(/personal record: longest time/i);
+    await expect(historyPill.locator('circle')).toBeVisible();
+  });
+
   test('a rep-tracked exercise is completely unchanged', async ({ page, request }) => {
     await registerHousehold(page, request, 'Bram');
 

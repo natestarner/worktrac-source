@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import IconButton from './IconButton';
 import Modal from './Modal';
+import PrBadge from './PrBadge';
 import { IconHelp } from './icons';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
@@ -33,9 +34,12 @@ const COMPACT = '(max-width: 599px)';
 //
 // `help` is { label, title, lines[], more? }. `label` is the button's accessible name (the labels on
 // one screen must not contain one another: Playwright matches names as substrings -- chartHelp.js).
-// `lines` are paragraphs. `more`, optional, is { label, to }: a link to the handbook section that
-// says the rest, for an explanation too long to live in a sheet. The copy is data rather than
-// children so it can sit beside the definition it describes and be unit tested without a render.
+// A line is a paragraph string, or { text, mark? } when a glyph belongs beside that sentence
+// (History's record sheet: the clock sits on the longest-time paragraph, not in a list above it).
+// `mark` is { type, set? }, the same pair PrBadge already takes. `more`, optional, is { label, to }:
+// a link to the handbook section that says the rest, for an explanation too long to live in a sheet.
+// The copy is data rather than children so it can sit beside the definition it describes and be
+// unit tested without a render.
 //
 // The dialog is mounted only while open: its copy repeats phrases other specs on these screens
 // select by, and an always-mounted (hidden) copy would collide with them.
@@ -59,11 +63,19 @@ export default function ChartHelp({ help }) {
           initialFocus="dialog"
         >
           <div style={bodyStyle}>
-            {help.lines.map((line) => (
-              <p key={line} style={lineStyle}>
-                {line}
-              </p>
-            ))}
+            {help.lines.map((line) => {
+              const item = typeof line === 'string' ? { text: line } : line;
+              return (
+                <p key={item.text} style={item.mark ? markedLineStyle : lineStyle}>
+                  {item.mark && (
+                    <span style={markIconStyle}>
+                      <PrBadge type={item.mark.type} set={item.mark.set} size={16} />
+                    </span>
+                  )}
+                  <span style={item.mark ? markedTextStyle : undefined}>{item.text}</span>
+                </p>
+              );
+            })}
             {help.more && (
               <Link to={help.more.to} onClick={close} className="pressable" style={moreStyle}>
                 {help.more.label}
@@ -101,7 +113,26 @@ const bodyStyle = { display: 'flex', flexDirection: 'column', gap: 'var(--space-
 
 // Body copy in a dialog, not caption text in a tooltip: --text-sm at a comfortable line height,
 // in --color-muted like every other explanatory paragraph (never --color-faint).
-const lineStyle = { margin: 0, fontSize: 'var(--text-sm)', lineHeight: 1.55, color: 'var(--color-muted)' };
+const LINE_HEIGHT = 1.55;
+const lineStyle = { margin: 0, fontSize: 'var(--text-sm)', lineHeight: LINE_HEIGHT, color: 'var(--color-muted)' };
+
+// The glyph leads the sentence it explains, centered on the first line, and the words wrap
+// beside it rather than under it.
+const markedLineStyle = {
+  ...lineStyle,
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 'var(--space-2)',
+};
+
+const markIconStyle = {
+  display: 'flex',
+  flexShrink: 0,
+  alignItems: 'center',
+  height: `${LINE_HEIGHT}em`,
+};
+
+const markedTextStyle = { minWidth: 0 };
 
 const moreStyle = {
   alignSelf: 'flex-start',

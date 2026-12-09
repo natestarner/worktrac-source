@@ -75,11 +75,34 @@ describe('chart help copy', () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
-  // est. 1RM is a rep count at weight 0 and seconds for a hold, so calling the PR measure
-  // "estimated 1RM" flat out is wrong for pull-ups and planks. Name all three cases or name none.
+  // est. 1RM is a rep count at weight 0 and the longest hold for a Time exercise, so calling the
+  // PR measure "estimated 1RM" flat out is wrong for pull-ups and planks. Name all three cases or
+  // name none. "Longest time" is the name the row caption and the History key already use.
   it('never presents the PR ranking as estimated 1RM alone', () => {
     expect(prRecordHelp('est1rm').lines[1]).toMatch(/rep count/);
-    expect(prRecordHelp('est1rm').lines[1]).toMatch(/seconds/);
+    expect(prRecordHelp('est1rm').lines[1]).toMatch(/longest time/);
+  });
+
+  // The grey-row sentence and the set list used to be copied onto every sheet. On Est. 1RM that
+  // said a Time exercise had no reps and would go grey, which is the longest-time row.
+  it('only mentions a grey row on the records that actually skip exercises', () => {
+    for (const measure of ['est1rm', 'sessionVolume']) {
+      expect(prRecordHelp(measure).lines.join(' ')).not.toMatch(/in grey/);
+    }
+    for (const measure of ['heaviest', 'bestSetVolume', 'totalReps']) {
+      expect(prRecordHelp(measure).lines.join(' ')).toMatch(/in grey/);
+    }
+  });
+
+  it('explains the set list only on the two session totals', () => {
+    for (const measure of ['sessionVolume', 'totalReps']) {
+      expect(prRecordHelp(measure).lines.join(' ')).toMatch(/3×155lb×8/);
+    }
+    expect(prRecordHelp('sessionVolume').lines.join(' ')).toMatch(/A hold shows the time/);
+    expect(prRecordHelp('totalReps').lines.join(' ')).not.toMatch(/A hold shows the time/);
+    for (const measure of ['est1rm', 'heaviest', 'bestSetVolume']) {
+      expect(prRecordHelp(measure).lines.join(' ')).not.toMatch(/3×155lb×8/);
+    }
   });
 
   it('falls back rather than throwing on a record it does not recognize', () => {
