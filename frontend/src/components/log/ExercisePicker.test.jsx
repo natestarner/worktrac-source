@@ -42,6 +42,14 @@ function routines(count) {
   return Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Routine ${i + 1}`, exercises: [] }));
 }
 
+const STARTER_CATALOG = [
+  { id: 1, name: 'Push-up', isGlobal: true, imageKey: 'push-up', primaryMuscles: ['chest'], trackingType: 'strength' },
+  { id: 2, name: 'Pull-up', isGlobal: true, imageKey: 'pull-up', primaryMuscles: ['lats'], trackingType: 'strength' },
+  { id: 3, name: 'Air Squat', isGlobal: true, imageKey: 'air-squat', primaryMuscles: ['quads', 'glutes'], trackingType: 'strength' },
+  { id: 4, name: 'Plank', isGlobal: true, imageKey: 'plank', primaryMuscles: ['abs'], trackingType: 'duration' },
+  { id: 5, name: 'Barbell Bench Press', isGlobal: true, imageKey: 'barbell-bench-press', primaryMuscles: ['chest'], trackingType: 'strength' },
+];
+
 describe('ExercisePicker empty state', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -52,7 +60,7 @@ describe('ExercisePicker empty state', () => {
     vi.clearAllMocks();
   });
 
-  it('shows the favorites-focused empty copy when the person has no exercises', () => {
+  it('shows the favorites-focused empty copy when the library has not arrived', () => {
     renderPicker({ personExercises: [] });
 
     expect(
@@ -60,12 +68,52 @@ describe('ExercisePicker empty state', () => {
         "Let's find your first exercise"
       )
     ).toBeInTheDocument();
+    expect(screen.queryByText('Or start with')).not.toBeInTheDocument();
   });
 
-  it('hides the empty copy once the person has at least one exercise', () => {
-    renderPicker({ personExercises: [{ id: 1, name: 'Bench Press', isFavorite: true }] });
+  it('offers the starter rows, with their pictures, while the person has no list', () => {
+    const onSelectExercise = vi.fn();
+    renderPicker({ personExercises: [], catalog: STARTER_CATALOG, onSelectExercise });
 
+    expect(screen.getByText('Or start with')).toBeInTheDocument();
     expect(screen.queryByText(/Let's find your first exercise/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Favorites')).not.toBeInTheDocument();
+    expect(screen.queryByText('Previously Logged')).not.toBeInTheDocument();
+
+    const names = ['Push-up', 'Pull-up', 'Air Squat', 'Plank', 'Barbell Bench Press'];
+    const buttons = names.map((name) => screen.getByRole('button', { name, exact: true }));
+    for (let i = 1; i < buttons.length; i++) {
+      // eslint-disable-next-line no-bitwise
+      expect(buttons[i - 1].compareDocumentPosition(buttons[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+
+    const pushUp = buttons[0];
+    expect(pushUp.querySelector('[data-thumb="image"] img').getAttribute('src')).toMatch(/exercise-images\/push-up\.webp$/);
+    expect(pushUp).toHaveTextContent('Chest');
+    expect(screen.getByRole('button', { name: 'Plank', exact: true })).toHaveTextContent('Time');
+
+    fireEvent.click(pushUp);
+    expect(onSelectExercise).toHaveBeenCalledTimes(1);
+    expect(onSelectExercise).toHaveBeenCalledWith(1);
+  });
+
+  it('keeps the starter heading while the catalog is still loading', () => {
+    renderPicker({ personExercises: [], catalog: [], catalogLoading: true });
+
+    expect(screen.getByText('Or start with')).toBeInTheDocument();
+    expect(screen.queryByText(/Let's find your first exercise/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Push-up' })).not.toBeInTheDocument();
+  });
+
+  it('hides the starters once the person has at least one exercise', () => {
+    renderPicker({
+      personExercises: [{ id: 1, name: 'Bench Press', isFavorite: true }],
+      catalog: STARTER_CATALOG,
+    });
+
+    expect(screen.queryByText('Or start with')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Let's find your first exercise/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Push-up', exact: true })).not.toBeInTheDocument();
     expect(screen.getByText('Bench Press')).toBeInTheDocument();
   });
 });

@@ -820,6 +820,8 @@ export default function LogTab() {
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
               unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
               loading={personExercisesLoading}
+              catalog={catalog}
+              catalogLoading={catalogLoading}
               onSelectExercise={(id) => openExercise(id)}
               onAddExercise={(term) => setAddExerciseName((term || '').trim())}
               onOpenSearch={openSearch}

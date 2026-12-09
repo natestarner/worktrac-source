@@ -8,11 +8,10 @@ test.describe('Log workout', () => {
   test('register, log a set, see PR celebration, browse all tabs', { tag: '@critical' }, async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
 
-    // A fresh person's picker is empty -- search the catalog to pick an exercise.
+    // A fresh person's picker offers a few pictured starters, and search still reaches the rest.
     await expect(searchTrigger(page)).toBeVisible();
-    await expect(
-      page.getByText("Let's find your first exercise")
-    ).toBeVisible();
+    await expect(page.getByText('Or start with')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Push-up', exact: true })).toBeVisible();
     await pickExercise(page, 'Barbell Bench Press');
     await expect(logSetButton(page)).toBeVisible();
 
