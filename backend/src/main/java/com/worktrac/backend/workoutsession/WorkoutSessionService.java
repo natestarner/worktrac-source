@@ -6,6 +6,7 @@ import com.worktrac.backend.common.ServiceUnavailableException;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -33,20 +34,24 @@ public class WorkoutSessionService {
 
     // A session is treated as over if its last logged set was more than 8 hours ago --
     // measured from last_activity_at, not started_at, so a long-running live session
-    // doesn't get incorrectly auto-closed mid-workout.
+    // doesn't get incorrectly auto-closed mid-workout. The time RECORDED is the last set's
+    // own logged time (closeTime), not this clock and not the moment the close is noticed.
     static final Duration AUTOCLOSE = Duration.ofHours(8);
 
     private final WorkoutSessionRepository workoutSessionRepository;
+    private final WorkoutSetRepository workoutSetRepository;
     private final HistoryMonths historyMonths;
     private final HistoryFingerprints historyFingerprints;
     private final PersonService personService;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
 
-    public WorkoutSessionService(WorkoutSessionRepository workoutSessionRepository, HistoryMonths historyMonths,
+    public WorkoutSessionService(WorkoutSessionRepository workoutSessionRepository,
+                                  WorkoutSetRepository workoutSetRepository, HistoryMonths historyMonths,
                                   HistoryFingerprints historyFingerprints, PersonService personService,
                                   SubscriptionService subscriptionService, Clock clock) {
         this.workoutSessionRepository = workoutSessionRepository;
+        this.workoutSetRepository = workoutSetRepository;
         this.historyMonths = historyMonths;
         this.historyFingerprints = historyFingerprints;
         this.personService = personService;
@@ -65,7 +70,7 @@ public class WorkoutSessionService {
         }
         WorkoutSession session = active.get();
         if (Duration.between(session.getLastActivityAt(), Instant.now(clock)).compareTo(AUTOCLOSE) > 0) {
-            session.setEndedAt(session.getLastActivityAt());
+            session.setEndedAt(closeTime(session, null, session.getLastActivityAt()));
             return Optional.empty();
         }
         return Optional.of(session);
@@ -119,7 +124,8 @@ public class WorkoutSessionService {
      *
      * <ol>
      *   <li>The run's own workout ({@code runSessionId}, V144), whenever the set falls within it -- before
-     *       it went stale. An ended workout is stretched to the set's time; a live one counts the set
+     *       it went stale. An ended workout's end becomes the latest set's time, this set included,
+     *       so a review saved after End does not leave the tap standing; a live one counts the set
      *       as activity. This is the ordinary case: the start opened the workout, every set follows it.</li>
      *   <li>Otherwise the live workout, unless the set happened BEFORE that workout began: then it was
      *       done in an earlier workout of its own, which is opened at the set's time, already ended
@@ -145,8 +151,8 @@ public class WorkoutSessionService {
                 if (!loggedAt.isAfter(last.plus(AUTOCLOSE))) {
                     if (own.getEndedAt() == null) {
                         own.setLastActivityAt(now);
-                    } else if (loggedAt.isAfter(own.getEndedAt())) {
-                        own.setEndedAt(loggedAt);
+                    } else {
+                        own.setEndedAt(closeTime(own, loggedAt, null));
                     }
                     return own;
                 }
@@ -173,21 +179,39 @@ public class WorkoutSessionService {
     }
 
     /**
-     * Ends the live workout at the time End was tapped on the device, kept between the workout's
-     * start and now -- the way a routine run's end is (RoutineRunService#end). It was the time the
-     * request ARRIVED, so a workout ended with no signal ran in History until the device came back
-     * (hours, for an End queued in a basement), and even online the length grew by the round trip:
-     * History's routine line said "2 min" for a run Routine complete called "1 min" (2a's test pass).
-     * No time (an older build) is now, as before.
+     * Ends the live workout at its last set's logged time. The gap between that set and the tap,
+     * or between the set and an End that sat queued with no signal, is not part of the workout.
+     * A workout with no sets keeps the device's tap, between the start and now, the way a routine
+     * run's end does ({@link com.worktrac.backend.routine.RoutineRunService#end}). No time (an older
+     * build) is now, as before. The run's own end is untouched: History's routine line is this
+     * workout's length, and the report is the run's.
      */
     @Transactional
     public void endWorkout(AccountAccess access, Long personId, Instant endedAt) {
         Person person = personService.requireWritablePerson(personId, access);
-        getLiveSession(person).ifPresent(session -> {
-            Instant now = Instant.now(clock);
-            Instant at = endedAt == null || endedAt.isAfter(now) ? now : endedAt;
-            session.setEndedAt(at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at);
-        });
+        getLiveSession(person).ifPresent(session -> session.setEndedAt(closeTime(session, null, endedAt)));
+    }
+
+    // The moment a workout is over. The latest set's own logged time wins: that is the phone's
+    // clock, stored on the set, so a replay cannot move it. `pending` is a set about to be saved
+    // into an ended workout (its row is not visible to the query yet). `last_activity_at` is the
+    // wrong stand-in -- it is the server clock when a set was saved, and an offline replay moves
+    // it to the moment the queue drained. No sets at all: `fallback`, the End tap, or last
+    // activity when the 8-hour window is what closed it. Never later than now, never earlier
+    // than the workout started.
+    private Instant closeTime(WorkoutSession session, Instant pending, Instant fallback) {
+        Instant now = Instant.now(clock);
+        Instant latest = workoutSetRepository.latestCreatedAt(session.getId(), session.getPerson().getId());
+        Instant at = pending;
+        if (latest != null && (at == null || latest.isAfter(at))) {
+            at = latest;
+        }
+        if (at == null) {
+            at = fallback == null || fallback.isAfter(now) ? now : fallback;
+        } else if (at.isAfter(now)) {
+            at = now;
+        }
+        return at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at;
     }
 
     @Transactional

@@ -35,8 +35,9 @@ public class WorkoutSessionController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    // `endedAt` is when End was tapped on the device. Optional: an installed build from before it
-    // existed sends no body, and is ended at the time the request arrives, as before.
+    // `endedAt` is when End was tapped. A workout that already has sets ignores it and closes at
+    // the last set's logged time; one with none keeps the tap. Optional: an installed build from
+    // before the field existed sends no body, and a set-less workout then ends as the request arrives.
     public record EndWorkoutRequest(Instant endedAt) {
     }
 

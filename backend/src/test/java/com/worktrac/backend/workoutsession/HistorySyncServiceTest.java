@@ -7,6 +7,7 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -49,8 +50,8 @@ class HistorySyncServiceTest {
         Person person = mock(Person.class);
         when(person.getId()).thenReturn(PERSON);
         when(personService.requireVisiblePerson(PERSON, ACCESS)).thenReturn(person);
-        service = new WorkoutSessionService(mock(WorkoutSessionRepository.class), historyMonths,
-                historyFingerprints, personService, subscriptionService, Clock.systemUTC());
+        service = new WorkoutSessionService(mock(WorkoutSessionRepository.class), mock(WorkoutSetRepository.class),
+                historyMonths, historyFingerprints, personService, subscriptionService, Clock.systemUTC());
     }
 
     @Test

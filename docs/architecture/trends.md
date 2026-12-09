@@ -313,9 +313,9 @@ Scoped out on 2026-08-07, listed so the reasoning isn't re-derived:
 
 - **Body-weight tracking** — small table, large unlock (bodyweight trend, relative strength, and
   making pull-ups count toward volume instead of contributing zero).
-- **Workout duration** — the data exists but is not trustworthy: `ended_at` is set to `started_at`
-  for `manual` sessions and to `last_activity_at` for stale-closed ones. Charting it honestly means
-  filtering both cases and saying so.
+- **Workout duration** — still not charted. A live workout ends at its last set's logged time, but
+  a workout logged into the past keeps `ended_at` equal to `started_at`, and deleting or retiming
+  the last set does not move the end. Charting it honestly means leaving those out and saying so.
 - **RPE**, **strength standards / DOTS** (needs age + sex), **rest-time trends** (`rest_seconds` is
   NULL by design for first sets and non-live logging, so it's too sparse to trend).
 - **A cross-person household view.** Genuinely the most differentiated thing this app could ship —

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -116,6 +117,14 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     List<com.worktrac.backend.exercise.Exercise> findDistinctExercisesByPerson(@Param("personId") Long personId);
 
     List<WorkoutSet> findBySession_Id(Long sessionId);
+
+    // The latest set's own logged time, for closing the workout it belongs to. One aggregate:
+    // the session is already known, and loading its sets would drag every column along for a
+    // single instant. `person_id` is said on purpose -- the session's person is the same one,
+    // and without it SQL Server cannot seek this person's sets (see the loads above).
+    @Query("SELECT MAX(ws.createdAt) FROM WorkoutSet ws "
+            + "WHERE ws.session.id = :sessionId AND ws.person.id = :personId")
+    Instant latestCreatedAt(@Param("sessionId") Long sessionId, @Param("personId") Long personId);
 
     List<WorkoutSet> findBySession_IdAndExercise_IdOrderByCreatedAtAsc(Long sessionId, Long exerciseId);
 
