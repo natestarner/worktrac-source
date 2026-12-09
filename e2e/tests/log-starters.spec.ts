@@ -12,6 +12,16 @@ test('opening a starter exercise does not add it, and logging one replaces the l
   await expect(page.getByText('Or start with')).toBeVisible();
   await expect(pushUp.locator('img')).toHaveAttribute('src', /push-up\.webp$/);
 
+  // The info button is search's preview: muscles and the how-to, without choosing the exercise.
+  // Its name must not contain the exercise's (ExerciseSearchResults.jsx), so it is found on the row.
+  await pushUp.locator('xpath=..').getByRole('button', { name: 'Preview exercise' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Push-up' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText('Chest', { exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Log set' })).toHaveCount(0);
+
   await pushUp.click();
   await expect(logSetButton(page)).toBeVisible();
   await page.getByRole('button', { name: '← Log' }).click();

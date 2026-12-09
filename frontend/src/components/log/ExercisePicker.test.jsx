@@ -1,6 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ExercisePicker from './ExercisePicker';
+// The preview sheet has its own tests; here it only has to open, the same stand-in search uses.
+vi.mock('../exercise/ExercisePreview', () => ({
+  ExercisePreviewSheet: ({ exerciseName }) => <div role="dialog" aria-label={`Preview ${exerciseName}`} />,
+}));
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 
@@ -95,6 +99,17 @@ describe('ExercisePicker empty state', () => {
     fireEvent.click(pushUp);
     expect(onSelectExercise).toHaveBeenCalledTimes(1);
     expect(onSelectExercise).toHaveBeenCalledWith(1);
+  });
+
+  it('the info button previews a starter without choosing it', () => {
+    const onSelectExercise = vi.fn();
+    renderPicker({ personExercises: [], catalog: STARTER_CATALOG, onSelectExercise });
+
+    const row = screen.getByRole('button', { name: 'Push-up', exact: true }).parentElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Preview exercise' }));
+
+    expect(screen.getByRole('dialog', { name: 'Preview Push-up' })).toBeInTheDocument();
+    expect(onSelectExercise).not.toHaveBeenCalled();
   });
 
   it('keeps the starter heading while the catalog is still loading', () => {

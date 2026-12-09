@@ -4,6 +4,7 @@ import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
 import EmptyState from '../shared/EmptyState';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
+import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { IconChevronDown, IconDumbbell } from '../shared/icons';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
@@ -21,10 +22,11 @@ const ROUTINE_PREVIEW_COUNT = 4;
 // pills here are plain (tap to open).
 //
 // A person with nothing on that list yet gets "Or start with" instead of an empty message: five
-// library exercises as the same pictured rows search uses, so the first tap is a movement they
-// recognize. Opening one does not add it. Logging a set (or favoriting) puts it on their list,
-// and this block goes away. The rows come from whatever catalog is already cached, so offline
-// they show when the library is on the device and the old empty copy remains when it is not.
+// library exercises as the same rows search uses, picture and preview button included, so the
+// first tap is a movement they recognize. The preview shows muscles and the how-to video without
+// choosing the exercise. Opening the row does not add it. Logging a set (or favoriting) puts it
+// on their list, and this block goes away. The rows come from whatever catalog is already cached,
+// so offline they show when the library is on the device and the old empty copy remains when it is not.
 //
 // Every list here is BOUNDED but never REORDERED, and the split matters. A picker list is read
 // two ways: recognition ("get me to what's next") and retrieval ("where is Bulgarian Split
@@ -58,6 +60,9 @@ export default function ExercisePicker({
   // search screen is up, so an expanded list is still expanded after Cancel.
   const [showAllRoutines, setShowAllRoutines] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+  // "Preview exercise" on a starter, the same sheet search opens. Local: LogTab remounts this
+  // picker on a person switch, and a preview never outlives the list it came from.
+  const [preview, setPreview] = useState(null);
 
   // Default view: favorites first, then everything else the person has logged.
   const favorites = personExercises.filter((e) => e.isFavorite);
@@ -182,7 +187,13 @@ export default function ExercisePicker({
               ))}
             </div>
           ) : (
-            <ExerciseSearchResults results={starters} term="" onSelect={onSelectExercise} emptyMessage="" />
+            <ExerciseSearchResults
+              results={starters}
+              term=""
+              onSelect={onSelectExercise}
+              onPreview={(ex) => setPreview({ id: ex.id, name: ex.name })}
+              emptyMessage=""
+            />
           )}
         </div>
       )}
@@ -202,6 +213,10 @@ export default function ExercisePicker({
         <Button onClick={() => onAddExercise('')} data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE} fullWidth>
           + Add your own exercise
         </Button>
+      )}
+
+      {preview && (
+        <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />
       )}
     </div>
   );
