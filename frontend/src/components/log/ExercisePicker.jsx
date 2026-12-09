@@ -3,9 +3,12 @@ import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
 import EmptyState from '../shared/EmptyState';
+import ExerciseSearchResults from '../shared/ExerciseSearchResults';
+import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { IconChevronDown, IconDumbbell } from '../shared/icons';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { starterExercises } from './starterExercises';
 
 // How many routines the quick-start block offers before it collapses. Routines are full-width
 // rows sitting ABOVE the search field, so this is the number that decides whether the rest of
@@ -13,10 +16,17 @@ import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 const ROUTINE_PREVIEW_COUNT = 4;
 
 // The Log picker. By default it shows only this person's list -- the exercises they've
-// favorited or logged a set for -- split into two headings: "Favorites" and "Other Previously
+// favorited or logged a set for -- split into two headings: "Favorites" and "Previously
 // Logged". The full catalog is behind the search, which is its own screen (ExerciseSearchScreen,
 // opened from the field below). Favoriting itself happens on the exercise detail screen, so the
 // pills here are plain (tap to open).
+//
+// A person with nothing on that list yet gets "Or start with" instead of an empty message: five
+// library exercises as the same rows search uses, picture and preview button included, so the
+// first tap is a movement they recognize. The preview shows muscles and the how-to video without
+// choosing the exercise. Opening the row does not add it. Logging a set (or favoriting) puts it
+// on their list, and this block goes away. The rows come from whatever catalog is already cached,
+// so offline they show when the library is on the device and the old empty copy remains when it is not.
 //
 // Every list here is BOUNDED but never REORDERED, and the split matters. A picker list is read
 // two ways: recognition ("get me to what's next") and retrieval ("where is Bulgarian Split
@@ -39,6 +49,8 @@ export default function ExercisePicker({
   onOpenSearch,
   hasActiveRoutine,
   unsavedRoutineId = null,
+  catalog = [],
+  catalogLoading = false,
 }) {
   // Plain local state, not AppStateContext: LogTab mounts this component with
   // key={activePersonId}, so a person switch remounts it and these reset -- the same isolation
@@ -48,6 +60,9 @@ export default function ExercisePicker({
   // search screen is up, so an expanded list is still expanded after Cancel.
   const [showAllRoutines, setShowAllRoutines] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+  // "Preview exercise" on a starter, the same sheet search opens. Local: LogTab remounts this
+  // picker on a person switch, and a preview never outlives the list it came from.
+  const [preview, setPreview] = useState(null);
 
   // Default view: favorites first, then everything else the person has logged.
   const favorites = personExercises.filter((e) => e.isFavorite);
@@ -60,6 +75,11 @@ export default function ExercisePicker({
 
   const showRoutineQuickStart = !hasActiveRoutine && routines.length > 0;
   const hasList = personExercises.length > 0;
+  // Resolved even while the catalog is still loading, so a cached library paints the rows on
+  // the first frame instead of a skeleton that then swaps. An empty answer plus catalogLoading
+  // is the only "we don't know yet" state.
+  const starters = hasList ? [] : starterExercises(catalog);
+  const startersPending = !hasList && catalogLoading && starters.length === 0;
   const routinesOverflow = routines.length > ROUTINE_PREVIEW_COUNT;
   const visibleRoutines = showAllRoutines ? routines : routines.slice(0, ROUTINE_PREVIEW_COUNT);
 
@@ -141,33 +161,62 @@ export default function ExercisePicker({
 
       {/* Default view: Favorites + Previously Logged. Searching never replaces it: the results are
           a screen of their own, so this is exactly what is here when Cancel comes back. */}
-      {!loading &&
-        (!hasList ? (
-          // The first screen a brand-new person ever sees. No action button here on purpose -- the
-          // search field is directly above and "+ Add your own exercise" directly below, so a third
-          // control would just be a duplicate of one of them.
-          <EmptyState
-            icon={IconDumbbell}
-            title="Let's find your first exercise"
-            body="Search the library above, or add your own at the bottom."
+      {!loading && hasList &&
+        groups.map((group) => (
+          <ChipGroup
+            key={group.id}
+            group={group}
+            expanded={expandedGroups.has(group.id)}
+            onToggle={() => toggleGroup(group.id)}
+            onSelectExercise={onSelectExercise}
           />
-        ) : (
-          groups.map((group) => (
-            <ChipGroup
-              key={group.id}
-              group={group}
-              expanded={expandedGroups.has(group.id)}
-              onToggle={() => toggleGroup(group.id)}
-              onSelectExercise={onSelectExercise}
-            />
-          ))
         ))}
+
+      {/* Nothing favorited or logged yet. The pictured rows are the same component search uses,
+          so the first thing a new person taps looks like what they will see when they search.
+          The card's own bottom margin is this block's gap before "+ Add your own exercise". */}
+      {!loading && !hasList && (starters.length > 0 || startersPending) && (
+        <div>
+          <SectionLabel style={sectionLabelSpacing}>Or start with</SectionLabel>
+          {startersPending ? (
+            // 56px is .exercise-thumb, so the placeholders are the rows that replace them.
+            // --radius-md is that tile's corner.
+            <div style={{ ...sectionSpacing, display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} height={56} radius="var(--radius-md)" />
+              ))}
+            </div>
+          ) : (
+            <ExerciseSearchResults
+              results={starters}
+              term=""
+              onSelect={onSelectExercise}
+              onPreview={(ex) => setPreview({ id: ex.id, name: ex.name })}
+              emptyMessage=""
+            />
+          )}
+        </div>
+      )}
+
+      {/* The library never arrived (offline, and this device has no cached catalog). Search is
+          still above and "+ Add your own exercise" is still below. */}
+      {!loading && !hasList && starters.length === 0 && !startersPending && (
+        <EmptyState
+          icon={IconDumbbell}
+          title="Let's find your first exercise"
+          body="Search the library above, or add your own at the bottom."
+        />
+      )}
 
       {/* The Button primitive's secondary, like the top-of-tab actions on History and Routines. */}
       {!loading && (
         <Button onClick={() => onAddExercise('')} data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE} fullWidth>
           + Add your own exercise
         </Button>
+      )}
+
+      {preview && (
+        <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />
       )}
     </div>
   );

@@ -267,6 +267,11 @@ export default function HelpTab() {
           <li><strong>Previously Logged:</strong> everything else you&rsquo;ve actually done.</li>
         </ul>
         <p>
+          Before you&rsquo;ve starred or logged anything, that spot says <T>Or start with</T> and offers a
+          few common exercises, each with its picture. Tap one to open it. Logging a set is what puts it
+          on your list.
+        </p>
+        <p>
           The search box reaches the full library. Tapping it opens search full screen, listing every
           exercise A to Z before you type anything, so you can browse. Typing narrows the list, and
           search is forgiving about word order, so &ldquo;barbell squat&rdquo; finds{' '}
