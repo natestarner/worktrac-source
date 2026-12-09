@@ -69,6 +69,33 @@ describe('PRCelebration', () => {
     expect(screen.queryByText('Bodyweight')).not.toBeInTheDocument();
   });
 
+  it('draws a clock beside Longest time, and a trophy for a loaded estimate', () => {
+    useUI.mockReturnValue({
+      celebration: celebrate('Plank', [
+        {
+          type: 'est1rm',
+          label: 'Longest time',
+          valueText: '1:00',
+          caption: 'Bodyweight',
+          set: { durationSeconds: 60, weight: 0, reps: 0 },
+        },
+      ]),
+      dismissCelebration: vi.fn(),
+    });
+    const hold = render(<PRCelebration />);
+    expect(hold.container.querySelector('circle')).toBeInTheDocument();
+    hold.unmount();
+
+    useUI.mockReturnValue({
+      celebration: celebrate('Bench Press', [
+        { type: 'est1rm', label: 'Est. 1RM', valueText: '208 lb', caption: '185 lb × 5', set: { weight: 185, reps: 5 } },
+      ]),
+      dismissCelebration: vi.fn(),
+    });
+    const loaded = render(<PRCelebration />);
+    expect(loaded.container.querySelector('circle')).not.toBeInTheDocument();
+  });
+
   // The other half: an unweighted hold IS a bodyweight hold, so that caption stays correct there.
   // Only the weighted case was ever wrong.
   it('still says bodyweight for a hold with no weight on it', () => {

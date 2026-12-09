@@ -1,5 +1,5 @@
-import { IconTrophy, IconChevronsUp, IconLayers } from './icons';
-import { prSpec } from '../trends/exerciseMetrics';
+import { IconTrophy, IconChevronsUp, IconLayers, IconClock } from './icons';
+import { prSpec, SET_PR_TYPES, SESSION_PR_TYPES } from '../trends/exerciseMetrics';
 
 // The one badge for "this took a record", used by History's set pills, History's exercise entry
 // headers and the celebration overlay. One component so a top-weight record cannot look like one
@@ -17,7 +17,9 @@ import { prSpec } from '../trends/exerciseMetrics';
 //
 // So: don't reintroduce a per-type tint. If two record types need to be told apart, that is a
 // glyph problem or a label problem. The acceptance test is unchanged -- view History in greyscale
-// and confirm the three types are still tellable apart.
+// and confirm the types are still tellable apart. A hold's record is still the est.-1RM measure
+// (seconds), drawn with the clock rather than the trophy, so greyscale can tell it from an
+// estimated 1RM. That clock is not a fourth celebrated measure.
 //
 // ## Naming
 //
@@ -32,11 +34,48 @@ const GLYPHS = {
   sessionVolume: IconLayers,
 };
 
+// The words for a hold's record. The legend, the "?" sheet and the badge all read this, so one
+// of them cannot say "Longest hold" while another says "Longest time".
+export const LONGEST_TIME_BADGE_LABEL = 'Longest time';
+
 // Falls back to the est.-1RM glyph rather than throwing, the same rule metricSpec exists for: a
 // persisted UI slice or a restored cache can name a measure this build does not know.
-export function prBadgeGlyph(type) {
+//
+// A hold stays type `est1rm` -- that is the measure comparableValue already ranks in seconds.
+// The clock is only how that record is drawn. Without `set`, the trophy stands, which is also
+// what a bodyweight rep record uses.
+export function prBadgeGlyph(type, set) {
+  if (type === 'est1rm' && set?.durationSeconds != null) return IconClock;
   return GLYPHS[type] || IconTrophy;
 }
+
+// History's key. Longest time is inserted beside Est. 1RM because it is that measure on a hold,
+// not a separate score. The one-second set exists only to pick the clock; nothing renders it.
+export function recordLegendEntries() {
+  const entries = SET_PR_TYPES.map((type) => ({
+    key: type,
+    type,
+    label: prSpec(type)?.badgeLabel,
+  }));
+  const estAt = entries.findIndex((entry) => entry.key === 'est1rm');
+  entries.splice(estAt + 1, 0, {
+    key: 'longestTime',
+    type: 'est1rm',
+    label: LONGEST_TIME_BADGE_LABEL,
+    set: { durationSeconds: 1 },
+  });
+  for (const type of SESSION_PR_TYPES) {
+    entries.push({ key: type, type, label: prSpec(type)?.badgeLabel });
+  }
+  return entries;
+}
+
+// The key's accessible name. The row of glyphs is aria-hidden (Playwright matches names as
+// substrings, and a visible "Top weight" in the key would inflate every record count), so this
+// sentence is what a screen reader hears. It has to name the clock or the key still says the
+// trophy is the only single-effort record.
+export const RECORD_LEGEND_LABEL =
+  'What the record badges mean: a double chevron is a top weight record, a trophy is an estimated 1RM record, a clock is a longest time record, and stacked layers is a session volume record.';
 
 // ⚠️ What to CALL the est.-1RM record for a given set, which is not always "Est. 1RM".
 //
@@ -48,7 +87,7 @@ export function prBadgeGlyph(type) {
 // name. They must agree: the same record cannot be "Longest time" in the overlay and "est. 1rm"
 // on the History row it produced.
 export function est1rmLabelForSet(set) {
-  if (set?.durationSeconds != null) return 'Longest time';
+  if (set?.durationSeconds != null) return LONGEST_TIME_BADGE_LABEL;
   if (Number(set?.weight) === 0) return 'Most reps';
   return 'Est. 1RM';
 }
@@ -99,8 +138,8 @@ export function prEntryBadgeTitle(type) {
 // -- History's and Session-exercises' entry-header badges. It defaults to `showLabel` so every
 // pre-existing caller (a transparent glyph inside a set pill already carrying the tint, or the
 // overlay's icon+word badge) is unchanged.
-export default function PrBadge({ type, size = 12, showLabel = false, pill = showLabel, label }) {
-  const Glyph = prBadgeGlyph(type);
+export default function PrBadge({ type, size = 12, showLabel = false, pill = showLabel, label, set }) {
+  const Glyph = prBadgeGlyph(type, set);
   const spec = prSpec(type);
   const text = label ?? spec?.badgeLabel;
   return (

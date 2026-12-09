@@ -70,7 +70,6 @@ import {
   IconPlay,
   IconPlayOff,
   IconTrash,
-  IconTrophy,
 } from '../shared/icons';
 import Skeleton from '../shared/Skeleton';
 import SetPillRow from '../shared/SetPillRow';
@@ -1123,6 +1122,8 @@ export default function ExerciseDetail({
               : setText;
           return {
             type,
+            // The overlay picks the clock from this set. The type stays est1rm.
+            set: loggedSet,
             // ⚠️ Not "Est. 1RM" in all three cases -- see est1rmLabelForSet. Shared with
             // History's badge so the same record cannot be named two different things on the two
             // screens it appears on.
@@ -1294,7 +1295,7 @@ export default function ExerciseDetail({
     const article = /^[AEIOU]/.test(recordName) ? 'an' : 'a';
     const current = comparableValue(draftSet);
     if (Number.isFinite(current) && current > bestComparable) {
-      return { arrived: true, text: `This would be ${article} ${recordName} PR` };
+      return { arrived: true, text: `This would be ${article} ${recordName} PR`, set: draftSet };
     }
     if (isDuration) {
       const seconds = durationValue;
@@ -1711,7 +1712,7 @@ export default function ExerciseDetail({
                     same event the row below is about to show -- same icon, same tint. While still
                     counting down it stays text-only; a record glyph over a set you have not done
                     yet would be claiming something untrue. */}
-                {prHint.arrived && <IconTrophy size={14} />}
+                {prHint.arrived && <PrBadge type="est1rm" set={prHint.set} size={14} />}
                 {prHint.text}
               </div>
             )}
@@ -1833,7 +1834,7 @@ export default function ExerciseDetail({
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}
                           >
                             {prTypes.map((type) => (
-                              <PrBadge key={type} type={type} size={14} />
+                              <PrBadge key={type} type={type} size={14} set={set} />
                             ))}
                           </span>
                         )}

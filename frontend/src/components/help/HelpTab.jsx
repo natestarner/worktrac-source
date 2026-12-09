@@ -728,11 +728,12 @@ export default function HelpTab() {
         <p>
           Workouts are listed newest first, each with its date, its time (or a start&ndash;end range),
           every exercise and every set. Personal records are badged where they happened, and the
-          badge says which kind: a trophy for your best single effort, a double chevron for a top
-          weight. On a bodyweight exercise the trophy means most reps, and on a Time exercise it means
-          longest time &mdash; the badge names whichever it is. A whole-workout record sits next to the
+          badge says which kind: a trophy for an estimated 1RM, a clock for the longest time on a
+          Time exercise, a double chevron for a top weight. The clock is that same Est. 1RM record
+          for a hold. On a bodyweight exercise the trophy means most reps. A whole-workout record sits next to the
           exercise name rather than on one set, because no single set is the answer to
-          &ldquo;most volume&rdquo;. A small key above the list repeats what each shape means. See{' '}
+          &ldquo;most volume&rdquo;. A key above the list names each shape on one line, and ? says
+          the rest. See{' '}
           <a href="#prs">PRs</a> for what each one means.
         </p>
         <p>
@@ -826,9 +827,10 @@ export default function HelpTab() {
           rows={Object.values(EXERCISE_METRICS).map((m) => [m.label, m.recordMeaning])}
         />
         <p>
-          A <strong>dash</strong> means the record doesn&rsquo;t apply to that exercise: a pull-up has
-          no top weight, a plank has no reps. Those rows drop to the bottom when you sort by the
-          record, and stay in place under the other two sorts.
+          Some of these do not apply to every exercise. Top weight skips a pull-up and an unweighted
+          hold. Best set skips those, and every Time exercise. Reps skips a Time exercise. The row
+          then shows that exercise&rsquo;s best effort in grey, and says why underneath. Those rows
+          drop to the bottom when you sort by the record, and stay in place under the other two sorts.
         </p>
         <p>
           <T>Sort</T> orders the board: <strong>Most recent</strong> (the default: what got better
@@ -845,7 +847,7 @@ export default function HelpTab() {
               <strong>A bodyweight exercise</strong> has no weight to estimate from, so it&rsquo;s
               ranked by reps. That&rsquo;s why those rows show a rep count rather than a weight.
             </li>
-            <li><strong>A Time exercise</strong> is ranked by seconds.</li>
+            <li><strong>A Time exercise</strong> is ranked by its longest time.</li>
           </ul>
           <p>
             When two sets tie, the one with more weight on it holds the record. If they match exactly,
@@ -862,7 +864,7 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Est. 1RM</strong> &mdash; your best single effort. On a bodyweight exercise this
-            is your rep count, and on a Time exercise it&rsquo;s your time.
+            is your rep count, and on a Time exercise it&rsquo;s your longest time.
           </li>
           <li>
             <strong>Top weight</strong> &mdash; the heaviest you&rsquo;ve ever loaded this exercise.

@@ -102,6 +102,22 @@ describe('SetPillRow', () => {
       expect(screen.getByTitle(/Personal record/)).toHaveAccessibleName('1:00, personal record: longest time');
     });
 
+    // The trophy is what the History key defines as an estimated 1RM. A hold ranks on seconds
+    // through that same measure, so the shape has to change or the key is wrong about the badge.
+    it('draws a clock on a hold record and a trophy on a loaded one', () => {
+      const { container, rerender } = render(
+        <SetPillRow
+          sets={[{ id: 1, weight: 0, reps: 0, durationSeconds: 60, unit: 'lb' }]}
+          prMarks={[['est1rm']]}
+        />,
+      );
+      expect(container.querySelector('circle')).toBeInTheDocument();
+      rerender(
+        <SetPillRow sets={[{ id: 1, weight: 155, reps: 5, unit: 'lb' }]} prMarks={[['est1rm']]} />,
+      );
+      expect(container.querySelector('circle')).not.toBeInTheDocument();
+    });
+
     // A weighted hold takes the top-weight record too -- reps are 0 so volume cannot fire, but the
     // load is real. Both names have to be right in the same label.
     it('names both records on a weighted hold', () => {
@@ -114,6 +130,10 @@ describe('SetPillRow', () => {
       expect(screen.getByTitle(/Personal record/)).toHaveAccessibleName(
         '25lb×1:00, personal record: top weight, longest time',
       );
+      // Top weight stays the chevrons; the time record is the clock, not a second trophy.
+      const pill = screen.getByTitle(/Personal record/);
+      expect(pill.querySelectorAll('svg')).toHaveLength(2);
+      expect(pill.querySelector('circle')).toBeInTheDocument();
     });
 
     // Greyscale is the acceptance test for this feature, so the glyphs have to be per-type and

@@ -14,6 +14,8 @@ paths:
   - "frontend/src/components/timed/**"
   - "frontend/src/utils/formulas.js"
   - "frontend/src/utils/prSort.js"
+  - "frontend/src/utils/statsFromHistory.js"
+  - "frontend/src/components/prs/**"
   - "frontend/src/utils/sessionVolume.js"
   - "shared/record-rules/**"
   - "frontend/src/utils/restTarget.js"
@@ -81,7 +83,8 @@ that isn't one.
 | **what volume counts** — weight × reps, total reps on a bodyweight exercise, total time on a hold — and that an exercise's first workout sets the volume baseline rather than a record | `utils/sessionVolume.js`, `stats/SessionVolume.java`, `shared/record-rules/session-volume-cases.json` |
 | **that PR detection happens on the device, so it works with no signal** | moving detection back to the server's `isPR`, or gating it on `useOnlineStatus` |
 | History badges name WHICH record fell, and a session total badges the entry rather than a set | `utils/historyPrFlags.js`, `components/shared/PrBadge.jsx`, `SetPillRow.jsx` |
-| **every record is marked the same way everywhere** — same glyph, same single colour, same rule — on History, on the Log screen's set rows and in "Session exercises" | `utils/historyPrFlags.js`, `PrBadge.jsx`, `index.css`'s `--color-record-*` |
+| **on the PRs board, Top weight skips a bodyweight exercise and an unweighted hold, Best set skips those and every Time exercise, and Reps skips a Time exercise** — the row then shows that exercise's best effort in grey. Est. 1RM and Volume apply to every exercise (a hold's Est. 1RM row is its longest time; its Volume is its total time) | `utils/statsFromHistory.js` (`prBoard`), `prs/prMeasures.js`, `trends/exerciseMetrics.js` (`recordMeaning`), `trends/chartHelp.js` (`prRecordHelp`), `HelpTab.jsx` (PRs) |
+| **every record is marked the same way everywhere** — same glyph, same single colour, same rule — on History, on the Log screen's set rows and in "Session exercises". A clock is longest time, and that clock is the Est. 1RM record for a hold (the PRs board keeps it under Est. 1RM, captioned Longest time, rather than offering it as its own record). The trophy is an estimated 1RM, and on a bodyweight exercise that same trophy is most reps. History's key names each shape on one line, including on a phone | `utils/historyPrFlags.js`, `PrBadge.jsx`, `index.css`'s `.record-legend`, `HelpTab.jsx` (History), `historyHelp.js` |
 | **a record marks the set that BEAT your previous best**, so repeating your best does not mark it again | `historyPrFlags.js` (the retired `formulas.js#isPrSet` tie rule — see `log-screen.md`) |
 | **when two sets tie, the heavier one holds the record; an exact repeat leaves it with the earlier workout** (and a vest only decides which of two equal holds is named) | `StatsService#bestSet` / `isBetter` and the chronological set loads, `utils/statsFromHistory.js` |
 | History's date search: **a workout that ran past midnight counts on both days, and its heading shows both dates** | `utils/exerciseFilter.js#sessionDaySpan`, `HistoryTab.jsx#sessionHeaderLabel` |

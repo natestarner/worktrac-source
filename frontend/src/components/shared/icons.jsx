@@ -309,7 +309,7 @@ export const IconDumbbell = (props) => (
   </Icon>
 );
 
-// The three PR-type glyphs.
+// The PR-type glyphs.
 //
 // est. 1RM used to share IconStarFilled with the favourite toggle -- same shape, same weight, and
 // on the Log screen the two sit close enough together that they read as one control doing two
@@ -322,6 +322,16 @@ export const IconTrophy = (props) => (
     <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
     <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
     <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+  </Icon>
+);
+
+// Longest time: Lucide's "clock". A hold ranks on seconds through the same record as an estimated
+// 1RM, but the trophy is what the History key defines as that estimate, so a time record needs
+// its own shape. Not IconTimer -- that stopwatch is the rest readout in the session bar.
+export const IconClock = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
   </Icon>
 );
 

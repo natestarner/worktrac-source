@@ -14,7 +14,6 @@ import { formatDateLabel, formatTime, toLocalDateStr } from '../../utils/datetim
 import { buildHistoryPrFlags, historyPrFlagKey } from '../../utils/historyPrFlags';
 import { collectTagVocabulary, filterHistorySessions, sessionDaySpan, sessionMatchesDateRange } from '../../utils/exerciseFilter';
 import { eachDay, formatDateRangeLabel, normalizeRange, startOfMonth, todayStr } from '../../utils/dateRange';
-import { prSpec, SET_PR_TYPES, SESSION_PR_TYPES } from '../trends/exerciseMetrics';
 import PastSessionModal from './PastSessionModal';
 import PullToRefresh from './PullToRefresh';
 import { jumpAndSettle } from '../../lib/jumpAndSettle';
@@ -35,7 +34,7 @@ import EmptyState from '../shared/EmptyState';
 import HistoryWindowNotice from '../shared/HistoryWindowNotice';
 import { windowLabel } from '../shared/historyWindowCopy';
 import SetPillRow from '../shared/SetPillRow';
-import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
+import PrBadge, { prBadgeLabel, prEntryBadgeTitle, recordLegendEntries, RECORD_LEGEND_LABEL } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import { IconCalendar, IconChevronRight, IconDownload, IconInfo, IconNote, IconPlus, IconScroll, IconTrendingUp } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -233,7 +232,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   // The two need different empty states: "nothing on that day" versus "nothing on that day matches".
   const dateHasNoWorkouts = !!filter.dateRange && !history.some((s) => sessionMatchesDateRange(s, filter.dateRange));
 
-  // Whether anything CURRENTLY ON SCREEN is badged. The legend explains three glyphs; a key to
+  // Whether anything CURRENTLY ON SCREEN is badged. The legend explains the record glyphs; a key to
   // marks that aren't there explains nothing and costs a row of vertical space on every visit.
   //
   // Derived from `filteredSessions`, not from all of `history`, so the legend can never claim to
@@ -748,50 +747,36 @@ const SessionBlock = memo(function SessionBlock({
   );
 });
 
-// What the three record glyphs mean. There is now exactly ONE record colour (see index.css's
+// What the record glyphs mean. There is now exactly ONE record colour (see index.css's
 // --color-record-* block), so the glyph is the entire distinction -- which makes a key for them
 // worth its space in a way it would not have been when each type also had its own tint.
+// Longest time is the est.-1RM record drawn as a clock; the key lists it beside Est. 1RM.
 //
 // Shown only when something on screen is actually badged (hasAnyRecordMark). A legend for marks
 // that aren't there explains nothing and costs a row on every visit.
 //
 // ⚠️ These labels repeat the badges' own words, and Playwright matches an accessible name as a
-// SUBSTRING -- so the whole strip is one `aria-hidden` block with a single `aria-label` on the
-// wrapper. Without that, every `getByTitle(/Personal record/)` / `getByLabel` count on this tab
-// would gain three matches that are not records, only a description of them. The information is
-// not lost to a screen reader: each badge in the list below carries its own full accessible name.
+// SUBSTRING -- so the names are aria-hidden, with a single `aria-label` on the wrapper. Without
+// that, every `getByTitle(/Personal record/)` / `getByLabel` count on this tab would gain matches
+// that are not records, only a description of them. The information is not lost to a screen
+// reader: each badge in the list below carries its own full accessible name, and this note's
+// label says what each shape is.
+//
+// On a phone the same names share the width of the column instead of wrapping or collapsing
+// to a button (see .record-legend in index.css). The ? still opens the longer explanation.
 function RecordLegend() {
   return (
-    <div
-      role="note"
-      aria-label="What the record badges mean: a trophy is an estimated 1RM record, a double chevron is a top weight record, and stacked layers is a session volume record."
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        // Hugs its content rather than spanning the row, on a subtle fill: a key to the badges,
-        // set apart from the session headers below. As bare muted text it was the same colour and
-        // weight as those headers and read as the first line of the list.
-        alignSelf: 'flex-start',
-        gap: 'var(--space-1) var(--space-4)',
-        padding: 'var(--space-1) var(--space-1) var(--space-1) var(--space-3)',
-        background: 'var(--color-subtle-bg)',
-        borderRadius: 'var(--radius-md)',
-        fontSize: 'var(--text-xs)',
-        color: 'var(--color-muted)',
-      }}
-    >
-      {SET_PR_TYPES.concat(SESSION_PR_TYPES).map((type) => (
-        <span key={type} aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}>
-          <PrBadge type={type} size={13} />
-          {prSpec(type)?.badgeLabel}
-        </span>
-      ))}
-      {/* The app's one "?" (ChartHelp), opening the same sheet every other "?" opens. It was a
-          link that left History for the handbook until 2026-11-20; the sheet now carries the short
-          answer and links on to the handbook for the rest. Its accessible name is still the former
-          link's text, "How records work" (RECORD_BADGES_HELP.label). It sits OUTSIDE the
-          aria-hidden spans above, so it stays reachable inside this role="note" key. */}
+    <div role="note" aria-label={RECORD_LEGEND_LABEL} className="record-legend">
+      <div className="record-legend__items" aria-hidden="true">
+        {recordLegendEntries().map((entry) => (
+          <span key={entry.key} className="record-legend__item">
+            <PrBadge type={entry.type} set={entry.set} size={13} />
+            {entry.label}
+          </span>
+        ))}
+      </div>
+      {/* The app's one "?" (ChartHelp). It sits outside the aria-hidden names, so it stays
+          reachable. Its accessible name is "How records work" (RECORD_BADGES_HELP.label). */}
       <ChartHelp help={RECORD_BADGES_HELP} />
     </div>
   );
