@@ -304,6 +304,9 @@
      .app-shell, which is why the value is set on the root element rather than
      scoped to a class on the shell. */
   --session-bar-height: 52px;
+  /* The mini player (timed routines): taller, with the named-parts bar over its row. */
+  --playing-bar-height: 90px;
+  --playing-bar-height-single: 72px;
   --bottom-bar-height: 0px;
 
   /* --- Top chrome clearance ----------------------------------------------
@@ -6427,35 +6430,698 @@ button.person-row {
    the contrast colour at 4.80:1 in both themes. The same height as the session bar, so nothing moves
    when it takes over; the tray opens ABOVE it, over the page like a sheet, and leaves the reserved
    space alone. */
-.playing-bar {
-  background: var(--color-accent-strong);
-  color: var(--color-accent-contrast);
-  border-top-color: transparent;
+/* ---- The player hand-off (Dec 10): named-parts bar, precision ring, lanes, routine list, finish --- */
+
+/* The progress bar is a button: tapping it opens the whole routine (to read, never to jump). Under
+   it, the time so far | the "Routine" pill | what is left, the pill centred by a 1fr auto 1fr grid. */
+.player-progress {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
 }
 
-.playing-bar-progress {
-  position: absolute;
-  bottom: calc(var(--session-bar-height) + env(safe-area-inset-bottom));
-  left: 0;
-  height: 3px;
-  background: var(--color-accent-contrast);
-  opacity: 0.85;
+.player-progress-line {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-progress-left {
+  justify-self: end;
+}
+
+.player-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.parts-bar {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.parts-bar-part {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.parts-bar-track {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.parts-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: inherit;
   transition: width 250ms linear;
-  pointer-events: none;
+}
+
+.parts-bar-label {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.parts-bar-part--current .parts-bar-label {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+.parts-bar--small .parts-bar-track {
+  height: 4px;
+}
+
+/* What is on now: picture + name (two lines at most) + the note as a pill. */
+.player-now-thumb {
+  display: inline-flex;
+  flex: none;
+}
+
+.player-now-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: left;
+}
+
+.player-now-text .player-now-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.player-note-pill {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+/* The precision ring: ticks, a gradient arc that is what is left, a head dot with a halo. It is
+   drawn from 12 o'clock by its own transforms, so the old whole-svg rotation is undone. */
+.player-ring svg {
+  transform: none;
+  overflow: visible;
+}
+
+.player-ring .ring-tick {
+  stroke: var(--color-border);
+  stroke-width: 1.2;
+}
+
+.player-ring .ring-tick--major {
+  stroke: var(--color-faint);
+  stroke-width: 1.6;
+}
+
+.player-ring .ring-stop-a {
+  stop-color: var(--color-accent);
+}
+
+.player-ring .ring-stop-b {
+  stop-color: var(--color-accent-strong);
+}
+
+.player-ring .player-ring-track {
+  stroke-width: 8;
+}
+
+.player-ring .player-ring-fill {
+  stroke: url(#player-ring-gradient);
+  stroke-width: 8;
+}
+
+.player-ring-head {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+  transition: transform 250ms linear;
+}
+
+.player-ring-dot {
+  fill: var(--color-surface);
+  stroke: var(--color-accent-strong);
+  stroke-width: 3;
+}
+
+.player-ring-halo {
+  fill: var(--color-accent);
+  opacity: 0.18;
+  stroke: none;
+}
+
+.player-stage--rest .ring-stop-a,
+.player-stage--ready .ring-stop-a {
+  stop-color: var(--color-faint);
+}
+
+.player-stage--rest .ring-stop-b,
+.player-stage--ready .ring-stop-b {
+  stop-color: var(--color-muted);
+}
+
+.player-stage--rest .player-ring-dot,
+.player-stage--ready .player-ring-dot {
+  stroke: var(--color-muted);
+}
+
+.player-stage--rest .player-ring-halo,
+.player-stage--ready .player-ring-halo {
+  fill: var(--color-muted);
+}
+
+/* A new segment: the arc sweeps back to full. */
+.player-ring--sweep .player-ring-fill {
+  transition: stroke-dashoffset 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.player-ring--sweep .player-ring-head {
+  transition: transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.player--paused .player-ring-head {
+  opacity: 0.45;
+}
+
+/* Until done: no ring, the count-up scaled up, the instruction under it, a dot per person. */
+.player-counter {
+  flex: 1 1 0;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.player-counter .player-clock-time {
+  font-size: clamp(var(--text-3xl), 18vw, 88px);
+}
+
+.player-checkin-dots {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.player-checkin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--person-color);
+}
+
+.player-checkin-dot--on {
+  background: var(--person-color);
+}
+
+/* One lane per person (two columns from 4 people). */
+.player-lanes {
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.player-lanes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  text-align: left;
+}
+
+.player-lane-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.player-lanes--grid .player-lane-list {
+  grid-template-columns: 1fr 1fr;
+}
+
+.player-lane {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.player-lane--done {
+  border-color: var(--color-success);
+}
+
+.player-lane-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.player-lane-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.player-lane-who {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-lane-value {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-lane-check {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-lane-check--on {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: #fff;
+}
+
+.player--many .player-ring {
+  height: min(100cqh, 100cqw, 200px);
+}
+
+.player--many .player-lane {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+}
+
+.player--many .player-lane-value {
+  font-size: var(--text-base);
+}
+
+.player-next-thumb {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The whole routine, in a sheet. */
+.plan-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.plan-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-muted);
+}
+
+.plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+.plan-row--current {
+  background: var(--color-highlight-bg);
+  box-shadow: inset 0 0 0 1px var(--color-highlight-border);
+}
+
+.plan-row--past .plan-name {
+  color: var(--color-muted);
+}
+
+.plan-thumb {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+
+.plan-thumb .exercise-thumb {
+  width: 40px;
+  height: 40px;
+}
+
+.plan-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plan-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plan-name {
+  font-weight: var(--weight-semibold);
+}
+
+.plan-note {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.plan-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.plan-tags:empty {
+  display: none;
+}
+
+.plan-tag {
+  font-size: var(--text-2xs);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--person-color);
+  color: var(--color-text);
+}
+
+.plan-time {
+  flex: none;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+.plan-row--current .plan-time {
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.plan-rest {
+  margin: 0;
+  padding-left: calc(40px + var(--space-3) + var(--space-2));
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/* The finish. */
+.player-finish {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-3);
+}
+
+.finish-mark {
+  position: relative;
+  width: 140px;
+  height: 140px;
+}
+
+.finish-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.finish-ring {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 290;
+  stroke-dashoffset: 290;
+  animation: finish-draw 700ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.finish-check {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: finish-draw 400ms ease-out 600ms forwards;
+}
+
+.finish-halo {
+  fill: var(--color-success-bg);
+  transform-origin: 50% 50%;
+  transform-box: fill-box;
+  animation: finish-halo 900ms ease-out 400ms backwards;
+}
+
+.finish-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: var(--radius-full);
+  opacity: 0;
+  animation: finish-burst 900ms ease-out 700ms forwards;
+}
+
+@keyframes finish-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes finish-halo {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes finish-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-90px);
+  }
+}
+
+.finish-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.finish-sub {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.finish-stats {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.finish-stats div {
+  display: flex;
+  flex-direction: column;
+}
+
+.finish-stats dt {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.finish-stats dd {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.finish-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.finish-people li {
+  position: relative;
+}
+
+.finish-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+
+.finish-review {
+  margin-top: var(--space-3);
+  min-width: 220px;
+}
+
+/* ---- The mini player: the session bar's place, surface coloured, a handle on top. ---------------- */
+.playing-bar {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-top: 1px solid var(--color-border);
+}
+
+.playing-bar-handle {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.playing-bar-handle span {
+  width: 36px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.playing-bar-parts {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 0 var(--space-3) 2px;
 }
 
 .playing-bar-row {
   max-width: 840px;
   margin: 0 auto;
-  height: var(--session-bar-height);
+  height: 52px;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
 }
 
-.playing-bar .playing-bar-icon {
-  color: inherit;
+.playing-bar-thumb {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: inline-flex;
+}
+
+.playing-bar-thumb .exercise-thumb,
+.playing-bar-thumb .player-next-finish {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.playing-bar-thumb--next .exercise-thumb {
+  opacity: 0.45;
+}
+
+/* The one place text is under 11pt is this tag, and it is 10pt (the hand-off's floor). */
+.playing-bar-next-tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-size: 10px;
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+  text-align: center;
+  background: var(--color-dark);
+  color: var(--color-toast-text);
 }
 
 .playing-bar-main {
@@ -6470,8 +7136,8 @@ button.person-row {
   background: transparent;
   color: inherit;
   text-align: left;
-  padding: 0 var(--space-1);
-  line-height: 1.2;
+  padding: 0;
+  line-height: 1.25;
 }
 
 .playing-bar-title,
@@ -6489,7 +7155,45 @@ button.person-row {
 
 .playing-bar-detail {
   font-size: var(--text-xs);
+  color: var(--color-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.playing-bar-time {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.playing-bar-time-value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.playing-bar-time-note {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+
+.playing-bar-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-subtle-bg);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.playing-bar-action {
+  flex: none;
+  min-height: 44px;
 }
 
 .playing-bar-tray {
@@ -6498,7 +7202,8 @@ button.person-row {
   padding: var(--space-3) var(--space-4) var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .playing-bar-tray-line {
@@ -6507,17 +7212,58 @@ button.person-row {
   font-variant-numeric: tabular-nums;
 }
 
+.playing-bar-tray-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.playing-bar-tray-people li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.playing-bar-tray-who {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-muted);
+}
+
+.playing-bar-tray-target {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
 .playing-bar-tray-actions {
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  margin-top: var(--space-1);
 }
 
-/* On the accent ground the primary becomes the inverse (surface fill, accent text), so it is never
-   accent on accent. */
-.playing-bar-tray-actions .btn-primary {
-  background: var(--color-surface);
-  color: var(--color-accent-text);
+@media (prefers-reduced-motion: reduce) {
+  .parts-bar-fill,
+  .player-ring-head,
+  .player-ring--sweep .player-ring-fill,
+  .player-ring--sweep .player-ring-head {
+    transition: none;
+  }
+
+  .finish-ring,
+  .finish-check,
+  .finish-halo,
+  .finish-burst {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .finish-burst {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

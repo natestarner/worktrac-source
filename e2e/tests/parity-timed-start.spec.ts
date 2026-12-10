@@ -82,7 +82,8 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     const player = page.getByRole('region', { name: 'Routine player' });
     await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
     await expect(player.getByText('Step 1 of 2', { exact: true })).toBeVisible();
-    await expect(player.locator('.player-next-name')).toHaveText('Run');
+    // The next step carries its note (the player hand-off), and the get-ready shows its target lane.
+    await expect(player.locator('.player-next-name')).toHaveText('Run, easy pace');
     // The get-ready runs out by itself (10 seconds) and the Run counts down from 5:00, with its note.
     await expect(player.getByRole('heading', { name: 'Run' })).toBeVisible({ timeout: 15_000 });
     await expect(player.getByText('of 5:00', { exact: true })).toBeVisible();
@@ -92,6 +93,6 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     await expect(player.locator('.player-next-name')).toHaveText('Barbell Bench Press');
     // Minimized, the run keeps going in the bar (and the tab bar is back for the History check).
     await player.getByRole('button', { name: 'Minimize player' }).click();
-    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run, easy pace', { exact: true })).toBeVisible();
   },
 });

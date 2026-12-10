@@ -63,6 +63,9 @@ function setRun(run) {
     clear: vi.fn(),
     addPerson: vi.fn(),
     removePerson: vi.fn(),
+    toggleCheck: vi.fn(),
+    checkAll: vi.fn(),
+    celebrated: vi.fn(),
   };
   useTimedPlay.mockReturnValue(play);
 }
@@ -108,7 +111,7 @@ describe('TimedPlayer', () => {
     mount();
 
     expect(screen.getByRole('timer')).toHaveTextContent('1:05');
-    expect(screen.getByText('Until done')).toBeInTheDocument();
+    expect(screen.getByText('Tap Done below when you finish')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add time, 30 seconds' })).toBeDisabled();
     // The Done names what it finishes: here the last step, so the routine.
     fireEvent.click(screen.getByRole('button', { name: 'Done Finish routine' }));
@@ -121,35 +124,93 @@ describe('TimedPlayer', () => {
     setRun(runAt(1, 5_000, { steps }));
     mount();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Done, continue to Row' }));
+    // The next step's note rides on its name (the player hand-off).
+    fireEvent.click(screen.getByRole('button', { name: 'Done, continue to Row, easy pace' }));
     expect(play.done).toHaveBeenCalled();
   });
 
-  // Nate, Dec 7: the get-ready has no targets; a step's are shown on the step itself.
-  it('shows no targets while getting ready, and starts the first step from the next bar', () => {
+  // The player hand-off (Nate, Dec 10, replacing Dec 7's "no targets on the get-ready"): getting ready
+  // and resting, each lane shows the NEXT step's target.
+  it('shows the first step\'s targets while getting ready, and starts it from the next bar', () => {
     setRun(runAt(0, 2_000));
     mount();
 
     expect(screen.getByRole('heading', { name: 'Get ready' })).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Targets' })).toBeNull();
-    expect(screen.queryByText('50 lb × 10')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Start now Row' }));
+    expect(screen.getByText('Up first: Row')).toBeInTheDocument();
+    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start now Row, easy pace' }));
     expect(play.skip).toHaveBeenCalled();
   });
 
-  it('leaves out anyone with no target, and shows no list when nobody has one', () => {
+  it('lists everyone, with a dash for anyone with no target', () => {
     const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
     const steps = [{ ...STEPS[0], targets: { 7: { weight: 50, unit: 'lb', reps: 10 } } }, STEPS[1]];
     setRun(runAt(1, 1_000, { people, steps }));
+    mount();
+    const lanes = screen.getByRole('list', { name: 'Targets' });
+    expect(lanes).toHaveTextContent('Nate50 lb × 10');
+    expect(lanes).toHaveTextContent('Max\u2013');
+  });
+
+  it('shows the step length in every lane when nobody has a target on a timed step', () => {
+    setRun(runAt(1, 1_000, { steps: [{ ...STEPS[0], targets: {} }, STEPS[1]] }));
+    mount();
+    expect(screen.getByRole('list', { name: 'Targets' })).toHaveTextContent('Target1:00');
+  });
+
+  it('checks each person in on a family Until done step, and continues once everyone is done', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    setRun(runAt(3, 5_000, { people, checks: [7] }));
     const { unmount } = mount();
-    expect(screen.getByText('Nate')).toBeInTheDocument();
-    expect(screen.queryByText('Max')).toBeNull();
-    expect(screen.queryByText(/no target/i)).toBeNull();
+    expect(screen.getByText('1 of 2 done')).toBeInTheDocument();
+    expect(screen.getByText('Tap your check when you finish')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark Nate done' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Max done' }));
+    expect(play.toggleCheck).toHaveBeenCalledWith(8);
+    fireEvent.click(screen.getByRole('button', { name: 'All done' }));
+    expect(play.checkAll).toHaveBeenCalled();
+    // Not everyone yet: the next bar still moves on, quietly.
+    expect(screen.getByRole('button', { name: 'Continue to Finish routine' })).toBeInTheDocument();
     unmount();
 
-    setRun(runAt(3, 1_000, { people }));
+    setRun(runAt(3, 5_000, { people, checks: [7, 8] }));
     mount();
-    expect(screen.queryByRole('list', { name: 'Targets' })).toBeNull();
+    expect(screen.getByText('Everyone\u2019s done')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Everyone\u2019s done, continue to Finish routine' }));
+    expect(play.done).toHaveBeenCalled();
+  });
+
+  it('names the round, waits on a round rest for Start, and shows the routine once with its repeats', () => {
+    const steps = [
+      { ...STEPS[0], section: 'main', round: 1, restAfterSeconds: 0 },
+      { ...STEPS[0], section: 'main', round: 2, restAfterSeconds: 0 },
+    ];
+    // Segments: get-ready, round 1's Row, the rest before round 2 (until ready), round 2's Row.
+    setRun(runAt(2, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
+    mount();
+    expect(screen.getByRole('heading', { name: 'Rest before round 2' })).toBeInTheDocument();
+    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 1')).toBeInTheDocument();
+    expect(screen.getByText('Tap Start when you\u2019re ready')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Round 2: Row, easy pace' }));
+    expect(play.skip).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Intervals' });
+    expect(sheet).toHaveTextContent('Workout \u00b7 repeats 2 times');
+  });
+
+  it('celebrates a run that reached its end before the review, never one that was ended', () => {
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true }));
+    const { unmount } = mount();
+    expect(screen.getByRole('heading', { name: 'Nice work, Nate' })).toBeInTheDocument();
+    expect(screen.getByText('Intervals complete')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review and save' }));
+    expect(play.celebrated).toHaveBeenCalled();
+    unmount();
+
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, celebrated: true }));
+    mount();
+    expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
   });
 
   it("asks who's working out from the people button in a family run", () => {

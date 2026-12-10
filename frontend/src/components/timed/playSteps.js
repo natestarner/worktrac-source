@@ -10,7 +10,7 @@
 
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
-import { needsTime } from '../../utils/timedSteps';
+import { MAIN, needsTime, roundsOf, sectionOf, sectionRank } from '../../utils/timedSteps';
 
 // The creator's reps a family routine hands someone with no targets of their own (`ownTarget: false`,
 // shown in the builder as a hint: routineDraft.js) are not that person's target: the player shows
@@ -35,7 +35,7 @@ export function buildPlaySteps(
   for (const personId of personIds) {
     copies[personId] = (routinesOf(personId) ?? []).find((r) => r.id === routine.id) ?? null;
   }
-  return (routine.exercises ?? []).map((step, index) => {
+  const built = (routine.exercises ?? []).map((step, index) => {
     const targets = {};
     for (const personId of personIds) {
       const copy = copies[personId];
@@ -55,7 +55,24 @@ export function buildPlaySteps(
       durationSeconds: needsTime(step) ? null : (step.durationSeconds ?? null),
       restAfterSeconds: step.restAfterSeconds ?? null,
       note: step.note ?? null,
+      section: sectionOf(step),
+      // The step's place in the routine, the same in every round.
+      baseIndex: index,
       targets,
     };
   });
+  // Rounds and sections (the player hand-off): the warm-up once, the workout once per round, the
+  // cool-down once, each step played its own time with its own result. Every round uses the step's
+  // targets (a different target each round was left out, Nate, Dec 10).
+  const ordered = built
+    .map((step, i) => [step, i])
+    .sort((a, b) => sectionRank(a[0].section) - sectionRank(b[0].section) || a[1] - b[1])
+    .map(([step]) => step);
+  const rounds = roundsOf(routine);
+  const out = [];
+  for (const step of ordered.filter((s) => sectionRank(s.section) === 0)) out.push({ ...step, round: null });
+  const main = ordered.filter((s) => s.section === MAIN);
+  for (let round = 1; round <= rounds; round += 1) for (const step of main) out.push({ ...step, round });
+  for (const step of ordered.filter((s) => sectionRank(s.section) === 2)) out.push({ ...step, round: null });
+  return out;
 }

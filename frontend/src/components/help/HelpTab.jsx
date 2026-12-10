@@ -588,24 +588,36 @@ export default function HelpTab() {
               <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
               each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
               seconds and a cue at halfway; an Until done step counts up until you tap{' '}
-              <T>Done, continue to</T> (the next step, by name). Each step shows its picture, its how-to video and
-              your target. Rest counts down between steps, and the bar under the clock names what&rsquo;s next:
-              tap it to go there now. <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the
-              bottom; <T>Lock</T> stops a pocket from tapping anything while the timer keeps going (hold to
-              unlock). A phone call pauses it. If a Countdown has no time, starting asks once first and runs that
-              step as Until done.
+              <T>Done, continue to</T> (the next step, by name). Each step shows its picture, its note, its how-to
+              video and your target; getting ready and resting, you see the next step&rsquo;s target. Rest counts
+              down between steps, and the bar under the clock names what&rsquo;s next: tap it to go there now.{' '}
+              <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the bottom; <T>Lock</T>{' '}
+              stops a pocket from tapping anything while the timer keeps going (hold to unlock). A phone call
+              pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
             </p>
             <p>
-              On a family routine one clock runs for everyone, with each person&rsquo;s own target under their name,
-              and <T>Who&rsquo;s working out</T> lets someone drop out or join partway. Minimizing the player
-              minimizes it for everyone doing the routine on this phone or iPad.
+              The bar at the top shows the warm-up, each round and the cool-down, filling as you go, with your
+              time so far and what&rsquo;s left. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
+              <T>Skip</T> or <T>Back</T> to move. Between rounds you rest for the routine&rsquo;s time, or, set to Until
+              ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
+              <T>Review and save</T>.
             </p>
             <p>
-              Minimize the player (top right) and the routine keeps going in the bar at the bottom of every page: tap it to
-              open the player again, swipe it up (or tap the arrow) to see what&rsquo;s next, or pause from it. The
-              rest timer stays out of the way while a routine plays. If Huddle is closed or your phone locks, the
-              routine keeps time and opens where the clock says it is now; in the App Store app the phone also
-              tells you each step change. A routine left waiting for an hour ends itself.
+              On a family routine one clock runs for everyone, with a line for each person and their own target
+              (a dash if they have none). On an Until done step each person taps their own check when they finish
+              (or <T>All done</T> for everyone); a check only marks you done and saves nothing.{' '}
+              <T>Continue to</T> moves everyone on whenever you&rsquo;re ready. <T>Who&rsquo;s working out</T> lets
+              someone drop out or join partway. Minimizing the player minimizes it for everyone doing the routine
+              on this phone or iPad.
+            </p>
+            <p>
+              Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
+              page: tap it to open the player again, or swipe it up (or tap the handle) to see what&rsquo;s next,
+              the targets and the checks. Its button does what the moment needs: pause, <T>Done</T>,{' '}
+              <T>Start</T> after a rest between rounds, or the checks so far on a family step. The rest timer stays
+              out of the way while a routine plays. If Huddle is closed or your phone locks, the routine keeps
+              time and opens where the clock says it is now; in the App Store app the phone also tells you each
+              step change. A routine left waiting for an hour ends itself.
             </p>
             <p>
               Starting a timed routine also starts your workout (or joins the one you have open). Nothing is

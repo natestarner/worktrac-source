@@ -1,26 +1,28 @@
 import { useRef, useState } from 'react';
 import { useUI } from '../../context/UIContext';
-import { useAuth } from '../../context/AuthContext';
 import { usePlayClock, useTimedPlay } from '../../context/TimedPlayContext';
+import { useExercises } from '../../hooks/useExercises';
 import { SEGMENT, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
-import IconButton from '../shared/IconButton';
-import { IconChevronDown, IconChevronUp, IconPause, IconPlay } from '../shared/icons';
-import { barDetail, nowTitle, routineLeftText, stepCountText, targetText } from './playText';
+import ExerciseThumb from '../shared/ExerciseThumb';
+import { IconCheck, IconPause, IconPlay } from '../shared/icons';
+import { allChecked, clockText, metaText, nowTitle, placeText, routineLeftText, stepLine, targetText } from './playText';
+import { usePlayPeople } from './playPeople';
+import PartsBar from './PartsBar';
 
-// The playing bar (phase 4; Nate, Dec 7: "reuse the existing session workout banner"): what the
-// session bar shows while a timed routine plays and the player is not on screen. The music app's "now
-// playing" bar: the same fixed box and height as the session bar, in the accent colour so it reads as
-// something running, with the step and its clock, a pause button, and a tap anywhere else to open the
-// player. The chevron (or a swipe up) opens a tray above it with what is next, the routine's time
-// left and the targets; a swipe down or the chevron closes it.
+// The mini player (phase 4, reworked from the player hand-off, Dec 10): what the session bar shows
+// while a timed routine plays and the player is not on screen. One row in the session bar's place, in
+// the surface colour with a top border: the named-parts bar across the top, the step's picture (the
+// next one, faded under "Next", while resting), its name and note, where the run is, the big time,
+// and ONE button for what the moment needs (Pause/Play, Done, "1 of 3", Next, Start, Review). A tap
+// anywhere else opens the player; the handle (or a swipe up) opens a tray above it with the rest.
 //
 // It REPLACES the session bar's contents rather than stacking a second bar (frontend-core.md: one
-// fixed box), and the rest timer's readout with it: the player is the one clock while it plays. End
-// workout is the player's End, then the review.
+// fixed box), and the rest timer's readout with it: the player is the one clock while it plays. It is
+// taller than the session bar, and SessionBar reserves its height (`playingBarHeight`).
 //
-// Waiting for its review, it says so ("Legs complete · Review") and opens the review.
+// Waiting for its review, it says so ("Legs complete", "Ended 4:12 PM · not saved yet", Review).
 
 const SWIPE_PX = 24;
 
@@ -29,7 +31,8 @@ export default function PlayingBar() {
   const { run } = play;
   const now = usePlayClock();
   const { openConfirm } = useUI();
-  const { people } = useAuth();
+  const { exercises } = useExercises();
+  const personOf = usePlayPeople();
   const [open, setOpen] = useState(false);
   const swipeFrom = useRef(null);
   const view = viewOf(run, now);
@@ -55,19 +58,40 @@ export default function PlayingBar() {
     });
   }
 
-  const progress = inReview ? 1 : (view.progress ?? 0);
-  const title = inReview ? `${run.routineName ?? 'Routine'} complete` : nowTitle(view);
+  const onStep = view.kind === SEGMENT.STEP;
+  const together = view.people.length > 1;
+  const shownStep = onStep ? view.step : view.nextStep;
+  const row = shownStep ? (exercises.find((e) => String(e.id) === String(shownStep.exerciseId)) ?? { id: shownStep.exerciseId }) : null;
+  const title = inReview ? `${run.routineName ?? 'Routine'} complete` : onStep ? stepLine(view.step) : nowTitle(view);
+  const place = placeText(view);
+  const nextName = view.nextStep?.exerciseName;
   const detail = inReview
     ? `Ended ${formatTime(new Date(run.endedAt).toISOString())} · not saved yet`
-    : `${barDetail(view)} · ${run.routineName ?? 'Routine'}`;
-  const nameOf = (id) => people?.find((p) => String(p.id) === String(id))?.name ?? 'Someone';
-  const shownStep = view.kind === SEGMENT.STEP ? view.step : view.nextStep;
+    : [place, nextName ? `Next: ${nextName}` : 'Next: Finish'].filter(Boolean).join(' · ');
+  const timeNote = view.paused ? 'Paused' : view.waits ? 'so far' : 'left';
+  const checking = onStep && view.waits && together;
+  const checked = new Set(view.checks.map(String));
+
+  // The one button.
+  let action;
+  if (inReview) action = <Button variant="secondary" size="sm" onClick={play.openPlayer} className="playing-bar-action">Review</Button>;
+  else if (view.paused) action = <IconAction label="Resume" icon={IconPlay} onClick={play.togglePause} />;
+  else if (view.waits && view.kind === SEGMENT.REST) action = <Button variant="primary" size="sm" onClick={play.skip} className="playing-bar-action">Start</Button>;
+  else if (onStep && view.waits && !together) action = <Button variant="primary" size="sm" onClick={play.done} className="playing-bar-action">Done</Button>;
+  else if (checking && allChecked(view)) action = <Button variant="primary" size="sm" onClick={play.done} className="playing-bar-action">Next</Button>;
+  else if (checking)
+    action = (
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)} className="playing-bar-action" aria-label={`${view.checks.length} of ${view.people.length} done. Show checks`}>
+        {view.checks.length} of {view.people.length}
+      </Button>
+    );
+  else action = <IconAction label="Pause" icon={IconPause} onClick={play.togglePause} />;
 
   return (
     <div
       // `session-bar` is the box (fixed, safe-area, z-index) and every rule that hides it with the
       // chrome; `playing-bar` is what differs.
-      className={`session-bar playing-bar${open ? ' playing-bar--open' : ''}`}
+      className={`session-bar playing-bar${open ? ' playing-bar--open' : ''}${view.parts.length > 1 ? '' : ' playing-bar--single'}`}
       role="region"
       aria-label="Routine playing"
       onPointerDown={onPointerDown}
@@ -76,22 +100,38 @@ export default function PlayingBar() {
       {open && !inReview && (
         <div className="playing-bar-tray" id="playing-bar-tray">
           <p className="playing-bar-tray-line">
-            <strong>{stepCountText(view)}</strong> · {routineLeftText(view)}
+            <strong>{metaText(view)}</strong> · {routineLeftText(view)}
           </p>
-          {view.nextStep && view.kind === SEGMENT.STEP && (
-            <p className="playing-bar-tray-line">Up next: {view.nextStep.exerciseName}</p>
+          {view.nextStep && <p className="playing-bar-tray-line">Up next: {stepLine(view.nextStep)}</p>}
+          {shownStep && (
+            <ul className="playing-bar-tray-people">
+              {view.people.map((id) => {
+                const person = personOf(id);
+                const target = targetText(shownStep.targets?.[id]) ?? '–';
+                const isChecked = checked.has(String(id));
+                return (
+                  <li key={id}>
+                    <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
+                      {person.initial}
+                    </span>
+                    <span className="playing-bar-tray-who">{together ? person.name : 'Target'}</span>
+                    <span className="playing-bar-tray-target">{target}</span>
+                    {checking && (
+                      <button
+                        type="button"
+                        className={`player-lane-check pressable${isChecked ? ' player-lane-check--on' : ''}`}
+                        aria-label={`Mark ${person.name} done`}
+                        aria-pressed={isChecked}
+                        onClick={() => play.toggleCheck(id)}
+                      >
+                        <IconCheck size={18} />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          {shownStep &&
-            view.people.map((personId) => {
-              const target = targetText(shownStep.targets?.[personId]);
-              if (!target) return null;
-              return (
-                <p key={personId} className="playing-bar-tray-line">
-                  {view.people.length > 1 ? `${nameOf(personId)}: ` : 'Target: '}
-                  {target}
-                </p>
-              );
-            })}
           <div className="playing-bar-tray-actions">
             <Button variant="secondary" size="sm" onClick={askToEnd}>
               End routine
@@ -102,36 +142,59 @@ export default function PlayingBar() {
           </div>
         </div>
       )}
-      <div className="playing-bar-progress" style={{ width: `${progress * 100}%` }} aria-hidden="true" />
+      {!inReview && (
+        <button
+          type="button"
+          className="playing-bar-handle"
+          aria-label={open ? 'Show less' : 'Show more'}
+          aria-expanded={open}
+          aria-controls={open ? 'playing-bar-tray' : undefined}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span aria-hidden="true" />
+        </button>
+      )}
+      {!inReview && view.parts.length > 0 && (
+        <div className="playing-bar-parts">
+          <PartsBar view={view} small />
+        </div>
+      )}
       <div className="playing-bar-row">
-        {!inReview && (
-          <IconButton
-            icon={open ? IconChevronDown : IconChevronUp}
-            label={open ? 'Show less' : 'Show more'}
-            aria-expanded={open}
-            aria-controls={open ? 'playing-bar-tray' : undefined}
-            onClick={() => setOpen((v) => !v)}
-            className="playing-bar-icon"
-          />
-        )}
-        <button type="button" className="playing-bar-main" onClick={play.openPlayer} aria-label={`${title}, ${detail}. Open player`}>
+        <span className={`playing-bar-thumb${!onStep && !inReview ? ' playing-bar-thumb--next' : ''}`} aria-hidden="true">
+          {row && !inReview ? (
+            <ExerciseThumb exercise={row} />
+          ) : (
+            <span className="player-next-finish">
+              <IconCheck size={20} />
+            </span>
+          )}
+          {!onStep && !inReview && row && <span className="playing-bar-next-tag">Next</span>}
+        </span>
+        <button
+          type="button"
+          className="playing-bar-main"
+          onClick={play.openPlayer}
+          aria-label={`${title}, ${detail}${inReview ? '' : `, ${clockText(view)} ${timeNote}`}. Open player`}
+        >
           <span className="playing-bar-title">{title}</span>
           <span className="playing-bar-detail">{detail}</span>
         </button>
-        {inReview ? (
-          <Button variant="secondary" size="sm" onClick={play.openPlayer} className="playing-bar-review">
-            Review
-          </Button>
-        ) : (
-          <IconButton
-            icon={view.paused ? IconPlay : IconPause}
-            label={view.paused ? 'Resume' : 'Pause'}
-            onClick={play.togglePause}
-            className="playing-bar-icon"
-            size={22}
-          />
+        {!inReview && (
+          <span className="playing-bar-time" aria-hidden="true">
+            <span className="playing-bar-time-value">{clockText(view)}</span>
+            <span className="playing-bar-time-note">{timeNote}</span>
+          </span>
         )}
+        {action}
       </div>
     </div>
+  );
+}
+
+function IconAction({ label, icon: Icon, onClick }) {
+  return (
+    <button type="button" className="playing-bar-icon pressable" aria-label={label} onClick={onClick}>
+      <Icon size={22} />
+    </button>
   );
 }

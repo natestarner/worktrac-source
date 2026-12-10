@@ -13,4 +13,28 @@ describe('buildPlaySteps', () => {
     const [step] = buildPlaySteps(ROUTINE, [7, 8], (id) => lists[id]);
     expect(step.targets).toEqual({ 7: { weight: 135, unit: 'lb', reps: 10 } });
   });
+
+  // The player hand-off: the warm-up once, the workout once per round, the cool-down once.
+  it('lays the routine out in play order, the workout repeated for each round', () => {
+    const routine = {
+      id: 9,
+      rounds: 2,
+      exercises: [
+        { id: 1, exerciseId: 1, exerciseName: 'Squat', stepMode: 'until_done', section: 'main' },
+        { id: 2, exerciseId: 2, exerciseName: 'Stretch', stepMode: 'countdown', durationSeconds: 30, section: 'cooldown' },
+        { id: 3, exerciseId: 3, exerciseName: 'Jacks', stepMode: 'countdown', durationSeconds: 30, section: 'warmup' },
+        { id: 4, exerciseId: 4, exerciseName: 'Row', stepMode: 'until_done', section: 'main' },
+      ],
+    };
+    const steps = buildPlaySteps(routine, [7], () => []);
+    expect(steps.map((st) => `${st.exerciseName}:${st.round ?? '-'}`)).toEqual([
+      'Jacks:-',
+      'Squat:1',
+      'Row:1',
+      'Squat:2',
+      'Row:2',
+      'Stretch:-',
+    ]);
+    expect(steps[3].baseIndex).toBe(0);
+  });
 });

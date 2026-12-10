@@ -237,7 +237,7 @@ describe('HelpTab timed routines', () => {
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
     expect(screen.getByText(/never\s+anyone else.s weight/)).toBeInTheDocument();
     expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
-    expect(screen.getByText(/keeps going in the bar at the bottom of every page/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps going in the mini player at the bottom of every page/)).toBeInTheDocument();
     expect(screen.getByText(/in its first 5 seconds counts as skipped/)).toBeInTheDocument();
     authState.value = { client: null };
   });

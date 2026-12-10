@@ -10,6 +10,7 @@ import {
   addTime,
   back,
   catchUp,
+  checkAll,
   createRun,
   cueBetween,
   done,
@@ -23,6 +24,7 @@ import {
   segmentsOf,
   skip,
   stepAlertsFrom,
+  toggleCheck,
   viewOf,
 } from './timedPlay';
 
@@ -261,5 +263,67 @@ describe('isUsableRun', () => {
     expect(isUsableRun({ ...run(), v: 99 })).toBe(false);
     expect(isUsableRun(null)).toBe(false);
     expect(isUsableRun({ ...run(), people: [] })).toBe(false);
+  });
+});
+
+// Rounds, sections and check-ins (the player hand-off).
+describe('rounds and check-ins', () => {
+  const ROUNDS = [
+    { stepId: 1, exerciseId: 10, stepMode: 'countdown', durationSeconds: 20, restAfterSeconds: 0, section: 'warmup', round: null },
+    { stepId: 2, exerciseId: 20, stepMode: 'countdown', durationSeconds: 30, restAfterSeconds: 10, section: 'main', round: 1 },
+    { stepId: 3, exerciseId: 30, stepMode: 'until_done', durationSeconds: null, restAfterSeconds: 10, section: 'main', round: 1 },
+    { stepId: 2, exerciseId: 20, stepMode: 'countdown', durationSeconds: 30, restAfterSeconds: 10, section: 'main', round: 2 },
+    { stepId: 3, exerciseId: 30, stepMode: 'until_done', durationSeconds: null, restAfterSeconds: 10, section: 'main', round: 2 },
+    { stepId: 4, exerciseId: 40, stepMode: 'countdown', durationSeconds: 40, restAfterSeconds: 0, section: 'cooldown', round: null },
+  ];
+
+  it('rests between rounds instead of after the round\'s last step, and never between sections', () => {
+    const segs = segmentsOf(ROUNDS, { seconds: 60 });
+    expect(segs.map((sg) => (sg.kind === 'rest' ? `rest${sg.roundRest ? '-round' : ''}:${sg.seconds}` : sg.kind))).toEqual([
+      'ready',
+      'step', // warm-up, no rest into the workout
+      'step',
+      'rest:10',
+      'step', // round 1's last step: the round rest, not its own
+      'rest-round:60',
+      'step',
+      'rest:10',
+      'step', // round 2's last step, then straight into the cool-down
+      'step',
+    ]);
+    expect(segmentsOf(ROUNDS, { seconds: null, untilReady: true }).find((sg) => sg.roundRest).seconds).toBeNull();
+  });
+
+  it('names the parts and counts the step within its part', () => {
+    const r = createRun({ key: 'g', routineId: 1, routineName: 'C', steps: ROUNDS, people: [{ personId: 1, runKey: 'r1' }], now: T0, rounds: 2, roundRest: { seconds: 60 } });
+    const at = { ...r, seg: 6, segStartedAt: T0 }; // round 2's first step
+    const view = viewOf(at, T0 + s(15));
+    expect(view.parts.map((p) => p.key)).toEqual(['warmup', 'round-1', 'round-2', 'cooldown']);
+    expect(view.partIndex).toBe(2);
+    expect(view.round).toBe(2);
+    expect(view.stepInPart).toBe(1);
+    expect(view.stepsInPart).toBe(2);
+    expect(view.parts[1].fill).toBe(1);
+    expect(view.parts[3].fill).toBe(0);
+  });
+
+  it('keeps check-ins on a step that waits, and clears them when the run moves on', () => {
+    const people = [{ personId: 1, runKey: 'r1' }, { personId: 2, runKey: 'r2' }];
+    const r = { ...createRun({ key: 'g', routineId: 1, routineName: 'C', steps: ROUNDS, people, now: T0, rounds: 2 }), seg: 4, segStartedAt: T0 };
+    let next = toggleCheck(r, 2, T0 + s(5));
+    expect(viewOf(next, T0 + s(6)).checks).toEqual([2]);
+    next = toggleCheck(next, 2, T0 + s(7));
+    expect(viewOf(next, T0 + s(8)).checks).toEqual([]);
+    next = checkAll(next, T0 + s(9));
+    expect(viewOf(next, T0 + s(9)).checks).toEqual([1, 2]);
+    // Checking in saves nothing and moves nothing: Done does.
+    expect(next.seg).toBe(4);
+    expect(done(next, T0 + s(10)).checks).toEqual([]);
+  });
+
+  it('marks a run that reached its end as finished, and one that was ended as not', () => {
+    const r = { ...run(), seg: segmentsOf(STEPS).length - 1, segStartedAt: T0 };
+    expect(skip(r, T0 + s(10)).finished).toBe(true);
+    expect(end(run(), T0 + s(10)).finished).toBeFalsy();
   });
 });
