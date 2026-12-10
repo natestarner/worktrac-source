@@ -178,6 +178,16 @@ export const IconClose = (props) => (
   </Icon>
 );
 
+// The routine builder's "Repeats 3 times" (two arrows chasing each other round).
+export const IconRepeat = (props) => (
+  <Icon {...props}>
+    <path d="m17 2 4 4-4 4" />
+    <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+    <path d="m7 22-4-4 4-4" />
+    <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+  </Icon>
+);
+
 export const IconPlus = (props) => (
   <Icon {...props}>
     <path d="M5 12h14" />

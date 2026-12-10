@@ -86,6 +86,7 @@ test.describe('Family routines', () => {
     // Targets show only on a timed routine, and none is yet.
     await page.getByRole('button', { name: `Details: ${BENCH} (1 of 1)` }).click();
     await expect(page.getByRole('group', { name: /targets/ })).toHaveCount(0);
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save routine' }).click();
 
     // The owner's list: the routine, marked with a Family tag (no Family group).

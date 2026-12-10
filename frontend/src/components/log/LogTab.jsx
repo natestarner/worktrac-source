@@ -862,7 +862,14 @@ export default function LogTab() {
               // Target line (phase 3). The rest is as it is RUN: none after the last step.
               prescribedTimed={isTimedRoutine(activeRoutine)}
               prescribedRestSeconds={
-                activeRoutine ? restAfter(activeRoutine.exercises?.[routineIndex], routineIndex, activeRoutine.exercises?.length ?? 0) : 0
+                activeRoutine
+                  ? restAfter(
+                      activeRoutine.exercises?.[routineIndex],
+                      routineIndex,
+                      activeRoutine.exercises?.length ?? 0,
+                      activeRoutine.exercises?.[routineIndex + 1],
+                    )
+                  : 0
               }
               // The run this set joins (phase 1d). The step only when the set is for the current
               // step's exercise -- an off-script set is in the run but at no step, the same rule

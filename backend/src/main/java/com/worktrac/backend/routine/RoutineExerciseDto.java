@@ -30,7 +30,8 @@ import java.math.BigDecimal;
 public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id,
                                  boolean ownTarget,
-                                 String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note) {
+                                 String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note,
+                                 String section) {
 
     /**
      * The step with the targets of the person whose list it is in (phase 2a): their own when they have
@@ -65,6 +66,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 step.getSettings().stepMode(),
                 step.getSettings().durationSeconds(),
                 step.getSettings().restAfterSeconds(),
-                step.getSettings().note());
+                step.getSettings().note(),
+                step.getSection());
     }
 }

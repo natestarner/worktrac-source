@@ -1,3 +1,5 @@
+import SegmentedToggle from '../shared/SegmentedToggle';
+import { COOLDOWN, MAIN, SECTIONS, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
 import { useDeferredValue, useMemo, useState } from 'react';
 import SectionLabel from '../shared/SectionLabel';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
@@ -32,12 +34,15 @@ import { useHistory } from '../../hooks/useHistory';
 // - Muscle / Equipment: a second row picks a muscle group or a kind of equipment
 //   (utils/exerciseEquipment.js reads that from the name).
 // Typing searches within whatever the chip shows, ranked as the Log's search ranks.
-export default function RoutineExercisePicker({ personId, routineName = '', catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
+export default function RoutineExercisePicker({ personId, routineName = '', showSections = false, rounds = 1, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
   const [chip, setChip] = useState(null);
   const [muscleGroup, setMuscleGroup] = useState(null);
   const [equipment, setEquipment] = useState(null);
   const [selected, setSelected] = useState([]);
+  // Which section the ticked exercises go into (the builder hand-off). The screen's own state: it
+  // always opens on Workout (Nate's pick), so nothing remembers it.
+  const [section, setSection] = useState(MAIN);
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
   // History is already on the device for anyone who has logged here (offlineCacheWarm). Not
@@ -114,6 +119,18 @@ export default function RoutineExercisePicker({ personId, routineName = '', cata
       <div className="exercise-search-bar routine-picker-bar">
         {/* Says which routine these go into (lower test pass, Dec 4: the screen named nothing). */}
         <h2 className="routine-picker-title">{routineName.trim() ? `Add to ${routineName.trim()}` : 'Add to new routine'}</h2>
+        {showSections && (
+          <div className="routine-picker-sections">
+            <SegmentedToggle
+              fill
+              ariaLabel="Add to section"
+              value={section}
+              onChange={setSection}
+              options={SECTIONS.map((value) => ({ label: SECTION_NAMES[value], value }))}
+            />
+            <p className="routine-picker-section-hint">{sectionHint(section, rounds)}</p>
+          </div>
+        )}
         <div className="routine-picker-field">
           <SearchInput
             value={term}
@@ -223,8 +240,13 @@ export default function RoutineExercisePicker({ personId, routineName = '', cata
           where they go; the visible "Add 3" is Nate's wording. */}
       {selected.length > 0 && (
         <div className="routine-picker-footer">
-          <Button variant="primary" fullWidth onClick={() => onAdd(selected)} aria-label={`Add ${selected.length} to the routine`}>
-            Add {selected.length}
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => onAdd(selected, section)}
+            aria-label={section === MAIN ? `Add ${selected.length} to the routine` : `Add ${selected.length} to the ${SECTION_NAMES[section].toLowerCase()}`}
+          >
+            {section === MAIN ? `Add ${selected.length}` : `Add ${selected.length} to ${SECTION_NAMES[section].toLowerCase()}`}
           </Button>
         </div>
       )}
@@ -262,3 +284,10 @@ function headingFor(searching, chip) {
 
 const sectionLabelSpacing = { marginBottom: 'var(--space-2)' };
 const sectionSpacing = { marginBottom: 'var(--space-5)' };
+
+// The hint under the section buttons: what that section does when the routine plays.
+function sectionHint(section, rounds) {
+  if (section === WARMUP) return 'Plays once, before the workout';
+  if (section === COOLDOWN) return 'Plays once, after the workout';
+  return rounds > 1 ? `Repeats with the workout, ${rounds} rounds` : 'The main part of the routine';
+}

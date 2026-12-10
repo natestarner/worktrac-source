@@ -20,12 +20,20 @@ export function listRoutines(personId) {
 // settings { stepMode, durationSeconds, restAfterSeconds, note }. Sending a type is what tells the
 // server those settings are the whole truth; a build that predates them sends none, and the server
 // keeps what each step has (RoutineRequest#sendsStepSettings).
-export function createRoutine(personId, { name, exercises, family, routineType }) {
-  return apiClient.post(`/api/people/${personId}/routines`, { name, exercises, family, routineType });
+//
+// `rounds`, `roundRestSeconds` and `roundRestUntilReady` (V147) are the Workout's repeats and the
+// rest between them, and each entry carries its `section`; a build that predates them sends none,
+// and the server keeps what the routine has.
+export function createRoutine(personId, request) {
+  return apiClient.post(`/api/people/${personId}/routines`, routineBody(request));
 }
 
-export function updateRoutine(personId, routineId, { name, exercises, family, routineType }) {
-  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, { name, exercises, family, routineType });
+export function updateRoutine(personId, routineId, request) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}`, routineBody(request));
+}
+
+function routineBody({ name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady }) {
+  return { name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady };
 }
 
 // One person's own targets on a routine they may not change (a family routine somebody else

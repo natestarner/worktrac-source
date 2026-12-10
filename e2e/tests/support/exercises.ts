@@ -56,9 +56,11 @@ export function routinePicker(page: Page) {
 
 // Adds exercises to the routine on the builder page, in this order, in ONE trip to the add screen:
 // search each name, tick it, then "Add N". Starts and ends on the builder.
-export async function addExercisesToRoutine(page: Page, names: string[]) {
+// `section` picks Warm-up or Cool-down first (a timed routine with early access offers the choice).
+export async function addExercisesToRoutine(page: Page, names: string[], section?: 'Warm-up' | 'Cool-down') {
   await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
   const picker = routinePicker(page);
+  if (section) await picker.getByRole('group', { name: 'Add to section' }).getByRole('button', { name: section }).click();
   const field = picker.getByPlaceholder('Search all exercises');
   for (const name of names) {
     await field.fill(name);
@@ -66,7 +68,8 @@ export async function addExercisesToRoutine(page: Page, names: string[]) {
     await result.click();
     await expect(result).toHaveAttribute('aria-pressed', 'true');
   }
-  await picker.getByRole('button', { name: `Add ${names.length} to the routine` }).click();
+  const where = section ? `the ${section.toLowerCase()}` : 'the routine';
+  await picker.getByRole('button', { name: `Add ${names.length} to ${where}` }).click();
   await expect(routineBuilder(page)).toBeVisible();
 }
 

@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendExercises,
+  copyRestToSection,
   draftFromRoutine,
   isDraftDirty,
   isUsableDraft,
   moveRow,
+  moveRowByOne,
   removeRow,
+  restoreRow,
   routineRequest,
   setDraftFamily,
   setDraftName,
+  setDraftRoundRest,
+  setDraftRounds,
   setRowTarget,
   showsTargets,
   targetsRequest,
@@ -87,10 +92,13 @@ describe('routineDraft', () => {
       name: 'Push Day',
       family: false,
       routineType: 'standard',
+      rounds: 1,
+      roundRestSeconds: 0,
+      roundRestUntilReady: false,
       exercises: [
-        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg', ...NO_SETTINGS },
-        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS },
-        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS },
+        { id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'kg', ...NO_SETTINGS, section: 'main' },
+        { id: 32, exerciseId: 2, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS, section: 'main' },
+        { id: 33, exerciseId: 1, targetWeight: null, targetReps: null, targetUnit: null, ...NO_SETTINGS, section: 'main' },
       ],
     });
   });
@@ -203,5 +211,74 @@ describe('showsTargets', () => {
     const timed = { ...routine, routineType: 'timed' };
     expect(showsTargets(timed)).toBe(true);
     expect(showsTargets(draftFromRoutine(timed))).toBe(true);
+  });
+});
+
+// Rounds and sections (the builder hand-off, Dec 2026).
+describe('routineDraft: rounds and sections', () => {
+  const sectioned = () =>
+    draftFromRoutine({
+      id: 1,
+      name: 'Circuit',
+      rounds: 3,
+      roundRestSeconds: 60,
+      exercises: [
+        { exerciseId: 2, section: 'main', restAfterSeconds: 10 },
+        { exerciseId: 1, section: 'warmup' },
+        { exerciseId: 3, section: 'main' },
+        { exerciseId: 4, section: 'cooldown' },
+      ],
+    });
+  const layout = (d) => d.rows.map((r) => [r.exerciseId, r.section]);
+
+  it('loads the steps in section order, a step with no section in the Workout', () => {
+    expect(layout(sectioned())).toEqual([[1, 'warmup'], [2, 'main'], [3, 'main'], [4, 'cooldown']]);
+    expect(draftFromRoutine({ id: 2, name: 'Old', exercises: [{ exerciseId: 1 }] }).rows[0].section).toBe('main');
+  });
+
+  it('keeps rounds between 1 and 10, and counts a change as unsaved', () => {
+    expect(setDraftRounds(sectioned(), 0).rounds).toBe(1);
+    expect(setDraftRounds(sectioned(), 14).rounds).toBe(10);
+    expect(isDraftDirty(setDraftRounds(sectioned(), 4))).toBe(true);
+    expect(isDraftDirty(setDraftRounds(sectioned(), 3))).toBe(false);
+  });
+
+  it('keeps the round rest time when Until ready is switched on, and picking a time clears it', () => {
+    const ready = setDraftRoundRest(sectioned(), { untilReady: true });
+    expect(ready).toMatchObject({ roundRestSeconds: 60, roundRestUntilReady: true });
+    expect(setDraftRoundRest(ready, { seconds: 90, untilReady: false })).toMatchObject({ roundRestSeconds: 90, roundRestUntilReady: false });
+  });
+
+  it('adds to the section asked for, at that section’s end', () => {
+    const d = appendExercises(sectioned(), [9], undefined, 'warmup');
+    expect(layout(d)).toEqual([[1, 'warmup'], [9, 'warmup'], [2, 'main'], [3, 'main'], [4, 'cooldown']]);
+  });
+
+  it('crosses a heading with one arrow press, changing only the section', () => {
+    const d = moveRowByOne(sectioned(), 1, -1);
+    expect(layout(d)).toEqual([[1, 'warmup'], [2, 'warmup'], [3, 'main'], [4, 'cooldown']]);
+    expect(layout(moveRowByOne(d, 1, -1))).toEqual([[2, 'warmup'], [1, 'warmup'], [3, 'main'], [4, 'cooldown']]);
+  });
+
+  it('a dragged step joins the section of the step it was dropped on', () => {
+    expect(layout(moveRow(sectioned(), 0, 3))).toEqual([[2, 'main'], [3, 'main'], [4, 'cooldown'], [1, 'cooldown']]);
+  });
+
+  it('copies one step’s rest to every step in its own section only', () => {
+    const d = sectioned();
+    const rests = copyRestToSection(d, d.rows[1].key).rows.map((r) => r.restAfterSeconds ?? null);
+    expect(rests).toEqual([null, 10, 10, null]);
+  });
+
+  it('Undo puts a removed step back where it was', () => {
+    const d = sectioned();
+    const row = d.rows[2];
+    expect(restoreRow(removeRow(d, row.key), row, 2).rows).toEqual(d.rows);
+  });
+
+  it('sends the rounds, the round rest and each step’s section', () => {
+    const request = routineRequest(setDraftRoundRest(sectioned(), { untilReady: true }), 'lb');
+    expect(request).toMatchObject({ rounds: 3, roundRestSeconds: 60, roundRestUntilReady: true });
+    expect(request.exercises.map((e) => e.section)).toEqual(['warmup', 'main', 'main', 'cooldown']);
   });
 });

@@ -21,11 +21,17 @@ import { formatRestTime } from '../../utils/datetime';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
 import {
   COUNTDOWN,
+  MAIN,
+  ROUNDS_MAX,
+  SECTIONS,
+  SECTION_NAMES,
   STEP_NOTE_MAX,
   UNTIL_DONE,
-  formatRoutineTotal,
+  hasSections,
   needsTime,
-  restAfter,
+  roundsOf,
+  routineTotalLines,
+  sectionOf,
   stepSummary,
   targetFieldsFor,
   withStepDefaults,
@@ -40,20 +46,26 @@ import SectionLabel from '../shared/SectionLabel';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
-import { IconChevronDown, IconClose, IconGripVertical, IconPlus } from '../shared/icons';
+import Modal from '../shared/Modal';
+import { IconChevronRight, IconGripVertical, IconMinus, IconPlus, IconRepeat } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
   appendExercises,
+  copyRestToSection,
   draftFromRoutine,
   duplicateRow,
   isDraftDirty,
   isUsableDraft,
   moveRow,
+  moveRowByOne,
   removeRow,
+  restoreRow,
   routineRequest,
   setDraftFamily,
   setDraftName,
+  setDraftRoundRest,
+  setDraftRounds,
   setDraftTimed,
   setRowSettings,
   setRowTarget,
@@ -240,10 +252,22 @@ export default function RoutineBuilder() {
     else navigate(builderPath(routineId), { replace: true });
   }
 
-  function handleAdd(exerciseIds) {
-    updateRoutineDraft((d) => appendExercises(d, exerciseIds, exerciseOf));
+  function handleAdd(exerciseIds, section) {
+    updateRoutineDraft((d) => appendExercises(d, exerciseIds, exerciseOf, section));
     setExercisesError(false);
     closeAddScreen();
+  }
+
+  // Remove is in the step editor, undone from its toast (the hand-off): the row goes back where it was.
+  function handleRemove(key, name) {
+    const index = draft.rows.findIndex((r) => r.key === key);
+    if (index === -1) return;
+    const row = draft.rows[index];
+    updateRoutineDraft((d) => removeRow(d, key));
+    showToast(`Removed ${name}`, {
+      durationMs: 6000,
+      action: { label: 'Undo', onClick: () => updateRoutineDraft((d) => restoreRow(d, row, index)) },
+    });
   }
 
   if (!route) return null;
@@ -273,6 +297,8 @@ export default function RoutineBuilder() {
       <RoutineExercisePicker
         personId={activePersonId}
         routineName={draft.name}
+        showSections={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft)}
+        rounds={roundsOf(draft)}
         catalog={catalog}
         loading={catalogLoading}
         unavailable={catalogUnavailable}
@@ -305,11 +331,17 @@ export default function RoutineBuilder() {
       showFamilySwitch={draft.editable !== false && (canShare || !!draft.family)}
       // Already Timed stays switchable off, like Family.
       showTimedSwitch={draft.editable !== false && (timedRoutines || !!draft.timed)}
+      // Rounds ride on the timed-routines early access (the hand-off: no new flag), and stay on a
+      // routine that already has rounds or sections.
+      showRounds={draft.editable !== false && (timedRoutines || hasSections(draft))}
       vocab={accountVocab(account?.vocab)}
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
       onTimed={(on) => updateRoutineDraft((d) => setDraftTimed(d, on, exerciseOf))}
+      onRounds={(n) => updateRoutineDraft((d) => setDraftRounds(d, n))}
+      onRoundRest={(patch) => updateRoutineDraft((d) => setDraftRoundRest(d, patch))}
       onSettings={(key, patch) => updateRoutineDraft((d) => setRowSettings(d, key, patch))}
+      onCopyRest={(key) => updateRoutineDraft((d) => copyRestToSection(d, key))}
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       exerciseById={exerciseById}
@@ -321,7 +353,8 @@ export default function RoutineBuilder() {
         if (nameError) setNameError(false);
       }}
       onMove={(from, to) => updateRoutineDraft((d) => moveRow(d, from, to))}
-      onRemove={(key) => updateRoutineDraft((d) => removeRow(d, key))}
+      onMoveByOne={(index, dir) => updateRoutineDraft((d) => moveRowByOne(d, index, dir))}
+      onRemove={handleRemove}
       onAddExercises={openAddScreen}
       onBack={handleBack}
       onSave={handleSave}
@@ -329,17 +362,27 @@ export default function RoutineBuilder() {
   );
 }
 
+// The builder (the routine builder hand-off, Dec 2026). Laid out like the review screen: a compact
+// list (no card per step), one container per section with its heading above it, and on a routine
+// that repeats, the Workout container gets the accent border, a "Repeats 3 times" strip and the rest
+// between rounds at its foot. A plain routine (one round, no warm-up or cool-down) is one container
+// under "Exercises", as before. Tapping a step opens its editor, a bottom sheet. Save and the total
+// sit in a bar at the bottom of the page.
 function BuilderPage({
   draft,
   showTargets,
   targetsLabel,
   showFamilySwitch,
   showTimedSwitch,
+  showRounds,
   vocab,
   defaultUnit,
   onFamily,
   onTimed,
+  onRounds,
+  onRoundRest,
   onSettings,
+  onCopyRest,
   onDuplicate,
   onTarget,
   exerciseById,
@@ -348,6 +391,7 @@ function BuilderPage({
   exercisesError,
   onName,
   onMove,
+  onMoveByOne,
   onRemove,
   onAddExercises,
   onBack,
@@ -356,22 +400,21 @@ function BuilderPage({
   const isEditing = draft.routineId != null;
   const locked = draft.editable === false;
   const timed = !!draft.timed;
+  const rounds = roundsOf(draft);
   // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
   // was off, or by an older build) shows its defaults, which routineRequest also sends.
   const rows = timed ? draft.rows.map((r) => withStepDefaults(r, exerciseById.get(r.exerciseId))) : draft.rows;
-  // The time sheet, open for one step's time or rest: { key, field }. Local: a reload closing it
-  // loses nothing (the sheet's value is a draft until Done anyway).
+  const structured = hasSections(draft, rows);
+  // The time sheet, open for one step's time or rest, or the rest between rounds: { key, field } or
+  // { round: true }. Local: a reload closing it loses nothing.
   const [timeSheet, setTimeSheet] = useState(null);
-  const sheetRow = timeSheet ? rows.find((r) => r.key === timeSheet.key) : null;
-  // Which rows are open. Local: a reload closing them loses nothing.
-  const [expanded, setExpanded] = useState(() => new Set());
+  const sheetRow = timeSheet?.key != null ? rows.find((r) => r.key === timeSheet.key) : null;
+  // The step open in the editor sheet. Local, like the time sheet.
+  const [editingKey, setEditingKey] = useState(null);
   const [activeKey, setActiveKey] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
   const [preview, setPreview] = useState(null);
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
-  const listRef = useRef(null);
-  const addButtonRef = useRef(null);
-  const focusAfterRemove = useRef(null);
 
   const nameOf = (row) => exerciseById.get(row.exerciseId)?.name ?? 'Exercise';
   const nameOfKey = (key) => {
@@ -379,7 +422,7 @@ function BuilderPage({
     return row ? nameOf(row) : 'Exercise';
   };
   // dnd-kit's own announcements name its ids ("Draggable item 4 was dropped over droppable area 4").
-  // A drop is announced by announceMove below, in words, so the library says only the pick-up and a
+  // A drop is announced by announce below, in words, so the library says only the pick-up and a
   // cancel, by name.
   const accessibility = {
     ...dndAccessibility,
@@ -391,27 +434,17 @@ function BuilderPage({
     },
   };
 
-  // After a remove, its button is gone and focus would fall to <body>: focus the row that took its
-  // place (or the one before it), and "+ Add exercises" once the list is empty -- never a text field,
-  // which would raise the phone keyboard.
-  useEffect(() => {
-    const pending = focusAfterRemove.current;
-    if (pending == null) return;
-    focusAfterRemove.current = null;
-    const removes = listRef.current?.querySelectorAll('[data-row-remove]') ?? [];
-    const next = removes[Math.min(pending, removes.length - 1)];
-    (next ?? addButtonRef.current)?.focus({ preventScroll: true });
-  }, [rows]);
-
-  function announceMove(row, newIndex) {
-    setLiveMessage(`${nameOf(row)} moved to step ${newIndex + 1} of ${rows.length}.`);
+  function announce(row, index, section) {
+    const where = structured ? ` in ${SECTION_NAMES[section].toLowerCase()}` : '';
+    setLiveMessage(`${nameOf(row)} moved to step ${index + 1} of ${rows.length}${where}.`);
   }
 
   function moveByKey(index, dir) {
-    const to = index + dir;
-    if (to < 0 || to >= rows.length) return;
-    announceMove(rows[index], to);
-    onMove(index, to);
+    const neighbour = rows[index + dir];
+    if (!neighbour) return;
+    const crosses = sectionOf(neighbour) !== sectionOf(rows[index]);
+    announce(rows[index], crosses ? index : index + dir, sectionOf(crosses ? neighbour : rows[index]));
+    onMoveByOne(index, dir);
   }
 
   function handleDragEnd({ active, over }) {
@@ -420,38 +453,46 @@ function BuilderPage({
     const from = rows.findIndex((r) => r.key === active.id);
     const to = rows.findIndex((r) => r.key === over.id);
     if (from === -1 || to === -1) return;
-    announceMove(rows[from], to);
+    announce(rows[from], to, sectionOf(rows[to]));
     onMove(from, to);
   }
 
-  function remove(key) {
-    focusAfterRemove.current = rows.findIndex((r) => r.key === key);
-    onRemove(key);
-  }
-
-  function toggle(key) {
-    setExpanded((open) => {
-      const next = new Set(open);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
-
   const activeRow = rows.find((r) => r.key === activeKey);
+  const editingIndex = rows.findIndex((r) => r.key === editingKey);
+  const editingRow = editingIndex === -1 ? null : rows[editingIndex];
+  const groups = SECTIONS.map((section) => ({
+    section,
+    rows: rows.map((row, index) => ({ row, index })).filter(({ row }) => sectionOf(row) === section),
+  })).filter((g) => g.rows.length > 0);
+  const totals = timed && rows.length > 0 ? routineTotalLines(rows, draft) : null;
+
+  function stepRow({ row, index }, posInSection, sectionCount) {
+    return (
+      <StepRow
+        key={row.key}
+        row={row}
+        index={index}
+        total={rows.length}
+        exercise={exerciseById.get(row.exerciseId)}
+        name={nameOf(row)}
+        locked={locked}
+        timed={timed}
+        // No rest after the last step of a section, as after the last step of a routine.
+        lastInSection={posInSection === sectionCount - 1}
+        onOpen={setEditingKey}
+        onPickTime={(key, field) => setTimeSheet({ key, field })}
+        onMoveByKey={moveByKey}
+      />
+    );
+  }
 
   return (
     <section aria-label="Routine builder" className="routine-builder">
       <BackLink onClick={onBack}>&larr; Routines</BackLink>
-      <h2 className={timed ? 'routine-builder-title routine-builder-title--timed' : 'routine-builder-title'}>
-        {locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}
-      </h2>
-      {/* A timed routine's length (the plan's "Total time in the header"). */}
-      {timed && rows.length > 0 && <p className="routine-builder-total">{formatRoutineTotal(rows)}</p>}
+      <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
 
-      {/* The routine's own settings: the name and (phase 2a) the Family switch, and Phase 3's Timed
-          switch beside it -- one card, so the page never gets rebuilt. Locked, the card says who
-          manages the routine instead. */}
+      {/* The routine's own settings: the name, Family, Timed and Rounds -- one card, so the page never
+          gets rebuilt. Locked, the card says who manages the routine instead. */}
       {locked ? (
         <Card className="routine-builder-settings">
           <p className="routine-builder-managed">
@@ -510,10 +551,24 @@ function BuilderPage({
               </span>
             </label>
           )}
+          {showRounds && (
+            <div className="routine-rounds">
+              <span>
+                <strong>Rounds</strong>
+                <br />
+                <span className="routine-rounds-help">{rounds > 1 ? `The workout repeats ${rounds} times` : 'Repeat the workout steps'}</span>
+              </span>
+              <div className="routine-rounds-stepper" role="group" aria-label="Rounds">
+                <IconButton icon={IconMinus} label="Fewer rounds" disabled={rounds <= 1} onClick={() => onRounds(rounds - 1)} />
+                <span className="routine-rounds-value" aria-live="polite">
+                  {rounds}
+                </span>
+                <IconButton icon={IconPlus} label="More rounds" disabled={rounds >= ROUNDS_MAX} onClick={() => onRounds(rounds + 1)} />
+              </div>
+            </div>
+          )}
         </Card>
       )}
-
-      <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
 
       {/* Zero-sized and always mounted: a screen reader only announces changes WITHIN an existing
           live region. */}
@@ -522,9 +577,12 @@ function BuilderPage({
       </div>
 
       {rows.length === 0 ? (
-        <p className={exercisesError ? 'field-error' : 'routine-builder-empty'}>
-          {exercisesError ? 'Add at least one exercise.' : 'No exercises yet. Add some below.'}
-        </p>
+        <>
+          <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
+          <p className={exercisesError ? 'field-error' : 'routine-builder-empty'}>
+            {exercisesError ? 'Add at least one exercise.' : 'No exercises yet. Add some below.'}
+          </p>
+        </>
       ) : (
         <DndContext
           sensors={sensors}
@@ -535,34 +593,39 @@ function BuilderPage({
           onDragCancel={() => setActiveKey(null)}
         >
           <SortableContext items={rows.map((r) => r.key)} strategy={verticalListSortingStrategy}>
-            <ol ref={listRef} className="routine-steps">
-              {rows.map((row, idx) => (
-                <StepRow
-                  key={row.key}
-                  row={row}
-                  index={idx}
-                  total={rows.length}
-                  exercise={exerciseById.get(row.exerciseId)}
-                  name={nameOf(row)}
-                  open={expanded.has(row.key)}
-                  locked={locked}
-                  timed={timed}
-                  restSeconds={timed ? restAfter(row, idx, rows.length) : 0}
-                  isLast={idx === rows.length - 1}
-                  onSettings={onSettings}
-                  onDuplicate={onDuplicate}
-                  onPickTime={(key, field) => setTimeSheet({ key, field })}
-                  showTargets={showTargets}
-                  targetsLabel={targetsLabel}
-                  defaultUnit={defaultUnit}
-                  onTarget={onTarget}
-                  onToggle={toggle}
-                  onRemove={remove}
-                  onMoveByKey={moveByKey}
-                  onPreview={setPreview}
-                />
-              ))}
-            </ol>
+            {!structured ? (
+              <>
+                <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
+                <div className="routine-list">
+                  <ol className="routine-steps">{rows.map((row, index) => stepRow({ row, index }, index, rows.length))}</ol>
+                </div>
+              </>
+            ) : (
+              groups.map(({ section, rows: sectionRows }) => {
+                const repeats = section === MAIN && rounds > 1;
+                return (
+                  <div key={section} className="routine-section" role="group" aria-label={SECTION_NAMES[section]}>
+                    <div className="routine-section-head">
+                      <SectionLabel>{SECTION_NAMES[section]}</SectionLabel>
+                      {!repeats && <span className="routine-section-plays">Plays once</span>}
+                    </div>
+                    <div className={repeats ? 'routine-list routine-list--repeats' : 'routine-list'}>
+                      {repeats && (
+                        <p className="routine-repeats-label">
+                          <IconRepeat size={14} />
+                          <strong>Repeats {rounds} times</strong>
+                          <span>
+                            {sectionRows.length} {sectionRows.length === 1 ? 'exercise' : 'exercises'}
+                          </span>
+                        </p>
+                      )}
+                      <ol className="routine-steps">{sectionRows.map((item, i) => stepRow(item, i, sectionRows.length))}</ol>
+                      {repeats && timed && <RoundRestRow draft={draft} locked={locked} onOpen={() => setTimeSheet({ round: true })} />}
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </SortableContext>
           {/* dnd-kit's own portal, above everything, so a row dragged near an edge is never clipped. */}
           <DragOverlay>
@@ -580,66 +643,156 @@ function BuilderPage({
       )}
 
       {!locked && (
-        <Button ref={addButtonRef} variant="secondary" fullWidth onClick={onAddExercises} className="routine-builder-add">
+        <Button variant="secondary" fullWidth onClick={onAddExercises} className="routine-builder-add">
           <IconPlus size={16} />
           Add exercises
         </Button>
       )}
 
-      {/* Locked with no targets to set, there is nothing to save. */}
-      {(!locked || showTargets) && (
-        <Button variant="primary" fullWidth onClick={onSave} className="routine-builder-save">
-          {isEditing ? 'Save' : 'Save routine'}
-        </Button>
+      {/* The bottom bar: the total and Save. Locked with no targets to set, there is nothing to save. */}
+      {(!locked || showTargets || totals) && (
+        <div className="routine-builder-bar">
+          <div className="routine-builder-total">
+            {totals?.main && <strong>{totals.main}</strong>}
+            {totals?.sub && <span>{totals.main ? totals.sub : capitalize(totals.sub.replace(/^plus /, ''))}</span>}
+          </div>
+          {(!locked || showTargets) && (
+            <Button variant="primary" onClick={onSave} className="routine-builder-save">
+              {isEditing ? 'Save' : 'Save routine'}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {editingRow && (
+        <StepEditor
+          row={editingRow}
+          exercise={exerciseById.get(editingRow.exerciseId)}
+          name={nameOf(editingRow)}
+          context={stepContext(editingRow, rows, editingIndex, structured, rounds)}
+          position={`${nameOf(editingRow)} (${editingIndex + 1} of ${rows.length})`}
+          locked={locked}
+          timed={timed}
+          lastInSection={!rows[editingIndex + 1] || sectionOf(rows[editingIndex + 1]) !== sectionOf(editingRow)}
+          showTargets={showTargets}
+          targetsLabel={targetsLabel}
+          defaultUnit={defaultUnit}
+          onSettings={onSettings}
+          onCopyRest={onCopyRest}
+          onTarget={onTarget}
+          onPickTime={(key, field) => setTimeSheet({ key, field })}
+          onDuplicate={(key) => {
+            onDuplicate(key);
+            setEditingKey(null);
+          }}
+          onRemove={(key) => {
+            setEditingKey(null);
+            onRemove(key, nameOf(editingRow));
+          }}
+          onPreview={(exercise) => {
+            // One sheet at a time: the step's sheet and the About sheet both carry the exercise's name.
+            setEditingKey(null);
+            setPreview(exercise);
+          }}
+          onClose={() => setEditingKey(null)}
+        />
       )}
 
       {preview && <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />}
 
-      {/* The Log screen's own min:sec sheet, for a step's time or its rest (0:00 is none). */}
+      {/* The Log screen's own min:sec sheet, for a step's time or its rest (0:00 is none). A Countdown
+          always has a time, so its sheet has no Clear, and 0:00 there keeps what it had. */}
       {sheetRow && (
         <DurationPickerSheet
-          title={timeSheet.field === 'restAfterSeconds' ? 'Rest after' : 'Step time'}
+          title={timeSheet.field === 'restAfterSeconds' ? 'Rest after' : 'Time'}
           valueSeconds={sheetRow[timeSheet.field] ?? 0}
-          onChange={(seconds) => onSettings(timeSheet.key, { [timeSheet.field]: seconds })}
+          clearable={timeSheet.field === 'restAfterSeconds'}
+          onChange={(seconds) => {
+            if (timeSheet.field === 'durationSeconds' && seconds == null) return;
+            onSettings(timeSheet.key, { [timeSheet.field]: seconds });
+          }}
           onClose={() => setTimeSheet(null)}
         />
+      )}
+      {/* The rest between rounds: the same sheet, with "Until ready" above the wheel. Picking a time
+          turns Until ready off. */}
+      {timeSheet?.round && (
+        <DurationPickerSheet
+          title="Rest between rounds"
+          valueSeconds={draft.roundRestSeconds ?? 0}
+          onChange={(seconds) => {
+            // Done with the wheel untouched is not a pick: it leaves Until ready as it is.
+            const picked = seconds > 0 ? seconds : null;
+            if (picked === (draft.roundRestSeconds > 0 ? draft.roundRestSeconds : null)) return;
+            onRoundRest(picked ? { seconds: picked, untilReady: false } : { seconds: null });
+          }}
+          onClose={() => setTimeSheet(null)}
+        >
+          <label className="routine-builder-toggle routine-round-ready">
+            <input
+              type="checkbox"
+              checked={draft.roundRestUntilReady === true}
+              onChange={(e) => onRoundRest({ untilReady: e.target.checked })}
+              aria-label="Until ready"
+            />
+            <span>
+              <strong>Until ready</strong>
+              <br />
+              <span>Waits for a tap before the next round.</span>
+            </span>
+          </label>
+        </DurationPickerSheet>
       )}
     </section>
   );
 }
 
-// One step. The grip carries the drag (setActivatorNodeRef, never the row: this is a scrolling
-// page, and a row-wide activator would fight every scroll) and the arrow keys. The chevron opens the
-// step's details: its muscles and About, and on a timed routine its settings (phase 3).
-//
-// On a timed routine the row also says what the step does in one line under its name, and a step
-// with rest after it is followed by its own "Rest 1:00" row inside the same list item, so the rest
-// moves with its step when dragged. A tap on the name or that line opens the step too (the chevron is
-// the keyboard's and the screen reader's way: one control with one name, so the row adds no second
-// button for tests or assistive tech to tell apart).
-function StepRow({
-  row,
-  index,
-  total,
-  exercise,
-  name,
-  open,
-  locked,
-  timed,
-  restSeconds,
-  isLast,
-  onSettings,
-  onDuplicate,
-  onPickTime,
-  showTargets,
-  targetsLabel,
-  defaultUnit,
-  onTarget,
-  onToggle,
-  onRemove,
-  onMoveByKey,
-  onPreview,
-}) {
+function capitalize(text) {
+  return text.replace(/^./, (c) => c.toUpperCase());
+}
+
+// "Workout · every round · step 3", or on a plain routine "Step 3 of 7".
+function stepContext(row, rows, index, structured, rounds) {
+  if (!structured) return `Step ${index + 1} of ${rows.length}`;
+  const section = sectionOf(row);
+  const inSection = rows.slice(0, index + 1).filter((r) => sectionOf(r) === section).length;
+  const plays = section === MAIN && rounds > 1 ? 'every round' : 'plays once';
+  return `${SECTION_NAMES[section]} · ${plays} · step ${inSection}`;
+}
+
+function roundRestText(draft) {
+  if (draft.roundRestUntilReady === true) return 'Until ready';
+  return draft.roundRestSeconds > 0 ? formatRestTime(draft.roundRestSeconds) : 'None';
+}
+
+// The foot of the repeating Workout container: the rest after each round but the last.
+function RoundRestRow({ draft, locked, onOpen }) {
+  const value = roundRestText(draft);
+  if (locked) {
+    return (
+      <p className="routine-round-rest">
+        <span>Rest between rounds</span>
+        <span>{value}</span>
+      </p>
+    );
+  }
+  return (
+    <button type="button" className="routine-round-rest pressable" aria-label={`Rest between rounds ${value}`} onClick={onOpen}>
+      <span>Rest between rounds</span>
+      <span className="routine-round-rest-value">
+        {value}
+        <IconChevronRight size={14} />
+      </span>
+    </button>
+  );
+}
+
+// One step: a compact row (the hand-off: no card per step). The grip carries the drag
+// (setActivatorNodeRef, never the row: this is a scrolling page, and a row-wide activator would fight
+// every scroll) and the arrow keys. The rest of the row is ONE button that opens the step's editor,
+// named "Details: {name} (3 of 7)" like the chevron it replaced. Under it, on a timed routine, the
+// rest after the step ("Rest 0:15" / "No rest"), inside the same list item so it moves with its step.
+function StepRow({ row, index, total, exercise, name, locked, timed, lastInSection, onOpen, onPickTime, onMoveByKey }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.key,
     disabled: locked,
@@ -651,11 +804,9 @@ function StepRow({
   };
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
-  const detailsId = `routine-step-${row.key}`;
-  const muscles = exerciseMuscles(exercise);
-  const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
-  const summary = timed ? stepSummary(row, exercise) : '';
   const setTime = timed && needsTime(row);
+  const summary = [timed ? stepSummary(row, exercise) : '', row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const rest = timed && !lastInSection ? (row.restAfterSeconds > 0 ? row.restAfterSeconds : 0) : null;
 
   function handleKeyDown(event) {
     if (event.key === 'ArrowUp') {
@@ -669,7 +820,7 @@ function StepRow({
 
   return (
     <li ref={setNodeRef} style={style} className="routine-step">
-      <div className={locked ? 'routine-step-row routine-step-row--locked' : 'routine-step-row'}>
+      <div className="routine-step-row">
         {!locked && (
           <IconButton
             {...attributes}
@@ -681,10 +832,9 @@ function StepRow({
             style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
           />
         )}
-        <ExerciseThumb exercise={exercise} />
-        {timed ? (
-          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the chevron is the keyboard's control
-          <div className="routine-step-heading" onClick={() => onToggle(row.key)}>
+        <button type="button" className="routine-step-open pressable" aria-label={`Details: ${position}`} onClick={() => onOpen(row.key)}>
+          <ExerciseThumb exercise={exercise} />
+          <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
             {(summary || setTime) && (
               <span className="routine-step-summary">
@@ -693,85 +843,109 @@ function StepRow({
                 {summary}
               </span>
             )}
-          </div>
-        ) : (
-          <span className="routine-step-name">{name}</span>
-        )}
-        <IconButton
-          icon={IconChevronDown}
-          label={`Details: ${position}`}
-          aria-expanded={open}
-          aria-controls={detailsId}
-          onClick={() => onToggle(row.key)}
-          className={open ? 'routine-step-chevron routine-step-chevron--open' : 'routine-step-chevron'}
-        />
-        {!locked && (
-          <IconButton icon={IconClose} label={`Remove: ${position}`} tone="danger" onClick={() => onRemove(row.key)} data-row-remove="" />
-        )}
+          </span>
+          <IconChevronRight size={18} className="routine-step-chevron" />
+        </button>
       </div>
-      {open && (
-        <div id={detailsId} className={timed ? 'routine-step-details routine-step-details--timed' : 'routine-step-details'}>
-          {timed && (
-            <StepSettings
-              row={row}
-              exercise={exercise}
-              position={position}
-              locked={locked}
-              isLast={isLast}
-              onSettings={onSettings}
-              onPickTime={onPickTime}
-            />
-          )}
-          {showTargets && (
-            <StepTargets
-              row={row}
-              exercise={exercise}
-              position={position}
-              label={targetsLabel}
-              defaultUnit={defaultUnit}
-              onTarget={onTarget}
-            />
-          )}
-          {timed && !locked && (
-            <StepNote row={row} position={position} onSettings={onSettings} />
-          )}
-          <p className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</p>
-          <div className="routine-step-actions">
-            {exercise && (
-              <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
-                About this exercise
-              </Button>
-            )}
-            {timed && !locked && (
-              <Button variant="ghost" size="sm" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
-                Duplicate
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-      {/* Rest is stored on the step and drawn as its own row (the plan: it reads like an interval app). */}
-      {restSeconds > 0 &&
+      {rest != null &&
         (locked ? (
-          <p className="routine-step-rest">Rest {formatRestTime(restSeconds)}</p>
+          rest > 0 && <p className="routine-step-rest">Rest {formatRestTime(rest)}</p>
         ) : (
           <button
             type="button"
             className="routine-step-rest pressable"
-            aria-label={`Rest ${formatRestTime(restSeconds)} after ${position}`}
+            aria-label={rest > 0 ? `Rest ${formatRestTime(rest)} after ${position}` : `No rest after ${position}`}
             onClick={() => onPickTime(row.key, 'restAfterSeconds')}
           >
-            Rest {formatRestTime(restSeconds)}
+            {rest > 0 ? `Rest ${formatRestTime(rest)}` : 'No rest'}
           </button>
         ))}
     </li>
   );
 }
 
+// The step editor (the hand-off): a bottom sheet with the picture, the full name and where the step
+// sits, then on a timed routine Countdown or Until done and its time, then Your targets, Rest after
+// (with "Use for all steps"), the step note, and Duplicate, Remove and Done. Remove lives here, not as
+// a red X on every row, and is undone from its toast. Moving a step to another section is a drag,
+// so there is no section control here.
+function StepEditor({
+  row,
+  exercise,
+  name,
+  context,
+  position,
+  locked,
+  timed,
+  lastInSection,
+  showTargets,
+  targetsLabel,
+  defaultUnit,
+  onSettings,
+  onCopyRest,
+  onTarget,
+  onPickTime,
+  onDuplicate,
+  onRemove,
+  onPreview,
+  onClose,
+}) {
+  const muscles = exerciseMuscles(exercise);
+  const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
+  return (
+    <Modal align="bottom" width={STEP_SHEET_WIDTH} title={name} onClose={onClose}>
+      <div className="step-editor-head">
+        <ExerciseThumb exercise={exercise} />
+        <span className="step-editor-head-text">
+          <span className="step-editor-context">{context}</span>
+          <span className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</span>
+        </span>
+      </div>
+      {timed && (
+        <StepSettings
+          row={row}
+          exercise={exercise}
+          position={position}
+          locked={locked}
+          lastInSection={lastInSection}
+          onSettings={onSettings}
+          onCopyRest={onCopyRest}
+          onPickTime={onPickTime}
+        />
+      )}
+      {showTargets && (
+        <StepTargets row={row} exercise={exercise} position={position} label={targetsLabel} defaultUnit={defaultUnit} onTarget={onTarget} />
+      )}
+      {timed && !locked && <StepNote row={row} position={position} onSettings={onSettings} />}
+      {exercise && (
+        <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
+          About this exercise
+        </Button>
+      )}
+      <div className="step-editor-buttons">
+        {timed && !locked && (
+          <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
+            Duplicate
+          </Button>
+        )}
+        {!locked && (
+          <Button variant="secondary" className="step-editor-remove" onClick={() => onRemove(row.key)} aria-label={`Remove: ${position}`}>
+            Remove
+          </Button>
+        )}
+        <Button variant="primary" onClick={onClose} className="step-editor-done">
+          Done
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
 // A timed step's shared settings: Countdown or Until done, its time and the rest after it. What
 // everyone doing the step sees, so only whoever manages the routine changes them; locked, they read
-// as text. The step note is StepNote, under the targets.
-function StepSettings({ row, exercise, position, locked, isLast, onSettings, onPickTime }) {
+// as text. A Countdown's time is three pills: 0:30, 1:00 and Custom, which opens the time sheet and
+// then shows the time picked (Nate: "it replaces the 'custom' pill with the time selected").
+function StepSettings({ row, exercise, position, locked, lastInSection, onSettings, onCopyRest, onPickTime }) {
   const countdown = row.stepMode === COUNTDOWN;
   const rest = row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : 'None';
   if (locked) {
@@ -779,12 +953,14 @@ function StepSettings({ row, exercise, position, locked, isLast, onSettings, onP
       <div className="routine-step-settings">
         <p className="routine-step-setting-line">
           {countdown ? (row.durationSeconds > 0 ? `Countdown ${formatRestTime(row.durationSeconds)}` : 'Countdown, no time set') : 'Until done'}
-          {!isLast && row.restAfterSeconds > 0 ? ` · rest ${rest}` : ''}
+          {!lastInSection && row.restAfterSeconds > 0 ? ` · rest ${rest}` : ''}
         </p>
         {row.note && <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p>}
       </div>
     );
   }
+  const seconds = row.durationSeconds > 0 ? row.durationSeconds : null;
+  const custom = seconds != null && !QUICK_TIMES.includes(seconds);
   return (
     <div className="routine-step-settings" role="group" aria-label={`Step settings: ${position}`}>
       <SegmentedToggle
@@ -803,38 +979,60 @@ function StepSettings({ row, exercise, position, locked, isLast, onSettings, onP
           : `Shows the target and waits for a tap${exercise?.trackingType === 'duration' ? ', however long it takes' : ''}.`}
       </p>
       {countdown && (
-        <SettingButton
-          label="Time"
-          ariaLabel={`Step time: ${position}`}
-          value={row.durationSeconds > 0 ? formatRestTime(row.durationSeconds) : 'Set time'}
-          warning={!(row.durationSeconds > 0)}
-          onClick={() => onPickTime(row.key, 'durationSeconds')}
-        />
+        <div className="routine-time-pills" role="group" aria-label={`Step time: ${position}`}>
+          {QUICK_TIMES.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className="routine-time-pill pressable"
+              aria-pressed={seconds === t}
+              onClick={() => onSettings(row.key, { durationSeconds: t })}
+            >
+              {formatRestTime(t)}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="routine-time-pill pressable"
+            aria-pressed={custom}
+            aria-label={custom ? `Custom time ${formatRestTime(seconds)}` : 'Custom time'}
+            onClick={() => onPickTime(row.key, 'durationSeconds')}
+          >
+            {custom ? formatRestTime(seconds) : 'Custom'}
+          </button>
+          {seconds == null && <span className="routine-step-set-time">Set time</span>}
+        </div>
       )}
-      {!isLast && (
-        <SettingButton
-          label="Rest after"
-          ariaLabel={`Rest after: ${position}`}
-          value={rest}
-          onClick={() => onPickTime(row.key, 'restAfterSeconds')}
-        />
+      {!lastInSection && (
+        <div className="routine-rest-after">
+          <SettingButton label="Rest after" ariaLabel={`Rest after: ${position}`} value={rest} onClick={() => onPickTime(row.key, 'restAfterSeconds')} />
+          <Button variant="ghost" size="sm" onClick={() => onCopyRest(row.key)}>
+            Use for all steps
+          </Button>
+        </div>
       )}
     </div>
   );
 }
 
+// The pills beside Custom.
+const QUICK_TIMES = [30, 60];
+
+const STEP_SHEET_WIDTH = 480;
+
 // A setting whose value is picked on the time sheet: the label on the left, the value on the right.
-function SettingButton({ label, ariaLabel, value, warning = false, onClick }) {
+function SettingButton({ label, ariaLabel, value, onClick }) {
   return (
     <button type="button" className="routine-step-setting pressable" aria-label={`${ariaLabel} ${value}`} onClick={onClick}>
       <span>{label}</span>
-      <span className={warning ? 'routine-step-setting-value routine-step-set-time' : 'routine-step-setting-value'}>{value}</span>
+      <span className="routine-step-setting-value">{value}</span>
     </button>
   );
 }
 
-// The step note (V143): one line everyone doing the step sees ("Easy pace", "Incline 6"). Not the
-// exercise note or a session note, so it is never called just "Note" (coaching.md's note table).
+// The step note (V143): one line everyone doing the step sees ("Easy pace", "Incline 6", "Left
+// side"). Not the exercise note or a session note, so it is never called just "Note" (coaching.md's
+// note table).
 function StepNote({ row, position, onSettings }) {
   return (
     <label className="routine-step-target routine-step-note">

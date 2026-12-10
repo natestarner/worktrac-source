@@ -36,12 +36,15 @@ import java.util.List;
  * <p>{@code routineType} (phase 3) is "standard" or "timed": a timed routine's steps carry their
  * settings and its page shows everyone's own targets. Absent (a cache from before phase 3) reads as
  * standard.
+ *
+ * <p>{@code rounds}, {@code roundRestSeconds} and {@code roundRestUntilReady} (V147): how many times the
+ * workout steps play and the rest between rounds. Absent (an older cache) reads as 1 round.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
                          int timesDone, Instant lastDoneAt, String lastRunKey,
                          boolean family, String managedByName, boolean editable, List<Long> lastTogether,
-                         String routineType) {
+                         String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -66,6 +69,9 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.isFamily() ? managedByName : null,
                 editable,
                 tally == null || !seeEachOther ? List.of() : List.copyOf(tally.lastTogether()),
-                routine.getRoutineType());
+                routine.getRoutineType(),
+                routine.getRounds(),
+                routine.getRoundRestSeconds(),
+                routine.isRoundRestUntilReady());
     }
 }

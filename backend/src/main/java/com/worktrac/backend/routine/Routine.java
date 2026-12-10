@@ -94,6 +94,22 @@ public class Routine {
     public static final String STANDARD = "standard";
     public static final String TIMED = "timed";
 
+    // ── Rounds and sections (V147, the builder hand-off) ─────────────────────────────────────
+    //
+    // How many times the workout (main) steps play, and the rest between those rounds: seconds, or
+    // "until ready" (a tap). The rest is kept when rounds goes back to 1. Using rounds or sections is
+    // gated on early access like Timed (RoutineService), for standard and timed routines alike.
+    public static final int ROUNDS_MAX = 10;
+
+    @Column(name = "rounds", nullable = false)
+    private int rounds = 1;
+
+    @Column(name = "round_rest_seconds")
+    private Integer roundRestSeconds;
+
+    @Column(name = "round_rest_until_ready", nullable = false)
+    private boolean roundRestUntilReady;
+
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
@@ -156,6 +172,31 @@ public class Routine {
 
     public boolean isTimed() {
         return TIMED.equals(routineType);
+    }
+
+    public int getRounds() {
+        return rounds;
+    }
+
+    public void setRounds(int rounds) {
+        this.rounds = Math.max(1, Math.min(ROUNDS_MAX, rounds));
+    }
+
+    public Integer getRoundRestSeconds() {
+        return roundRestSeconds;
+    }
+
+    /** 0 is none, stored as null like a step's rest. */
+    public void setRoundRestSeconds(Integer roundRestSeconds) {
+        this.roundRestSeconds = roundRestSeconds == null || roundRestSeconds <= 0 ? null : roundRestSeconds;
+    }
+
+    public boolean isRoundRestUntilReady() {
+        return roundRestUntilReady;
+    }
+
+    public void setRoundRestUntilReady(boolean roundRestUntilReady) {
+        this.roundRestUntilReady = roundRestUntilReady;
     }
 
     /** {@link #STANDARD} or {@link #TIMED}; anything else is refused before it gets here (RoutineRequest). */

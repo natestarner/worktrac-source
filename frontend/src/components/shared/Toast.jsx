@@ -16,7 +16,7 @@ const TONES = {
 };
 
 export default function Toast() {
-  const { toast } = useUI();
+  const { toast, hideToast } = useUI();
   if (!toast) return null;
 
   const tone = TONES[toast.tone] || TONES.success;
@@ -49,6 +49,18 @@ export default function Toast() {
       }}
     >
       {toast.message}
+      {toast.action && (
+        <button
+          type="button"
+          className="toast-action pressable"
+          onClick={() => {
+            toast.action.onClick();
+            hideToast?.();
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
     </div>
   );
 }

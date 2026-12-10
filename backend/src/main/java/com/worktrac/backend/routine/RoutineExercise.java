@@ -54,6 +54,14 @@ public class RoutineExercise {
     @Column(name = "target_unit", length = 2)
     private String targetUnit;
 
+    // ── Section (V147): warm-up and cool-down play once, main plays every round ─────────────────
+    public static final String WARMUP = "warmup";
+    public static final String MAIN = "main";
+    public static final String COOLDOWN = "cooldown";
+
+    @Column(name = "section", nullable = false, length = 10)
+    private String section = MAIN;
+
     // ── Step settings (V143, phase 3) ──────────────────────────────────────────────────────────
     //
     // What a TIMED routine's step shares with everyone doing it; personal weight and reps live in
@@ -140,5 +148,19 @@ public class RoutineExercise {
         this.durationSeconds = s.durationSeconds();
         this.restAfterSeconds = s.restAfterSeconds();
         this.note = s.note();
+    }
+
+    public String getSection() {
+        return section;
+    }
+
+    /** Anything but warm-up or cool-down is main (RoutineExerciseRequest refuses the rest first). */
+    public void setSection(String section) {
+        this.section = WARMUP.equals(section) || COOLDOWN.equals(section) ? section : MAIN;
+    }
+
+    /** Warm-up, then main, then cool-down: the order the sections play in. */
+    public static int sectionRank(String section) {
+        return WARMUP.equals(section) ? 0 : COOLDOWN.equals(section) ? 2 : 1;
     }
 }

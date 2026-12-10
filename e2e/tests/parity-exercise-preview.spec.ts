@@ -116,10 +116,10 @@ test.describe('previewing an exercise from elsewhere', () => {
     await row.click();
     await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-    // From a step: its details open the same sheet.
+    // From a step: its sheet opens the same About sheet, in its place.
     const builder = routineBuilder(page);
     await builder.getByRole('button', { name: 'Details: Barbell Overhead Press (1 of 1)' }).click();
-    await builder.getByRole('button', { name: 'About this exercise' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'About this exercise' }).click();
     const stepSheet = page.getByRole('dialog', { name: 'Barbell Overhead Press' });
     await expect(stepSheet.getByText('Primary muscles')).toBeVisible();
     await stepSheet.getByRole('button', { name: 'Close' }).click();

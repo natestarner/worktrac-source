@@ -101,7 +101,8 @@ public class RoutineService {
     }
 
     @Transactional
-    public RoutineDto create(AccountAccess access, Long personId, RoutineRequest request) {
+    public RoutineDto create(AccountAccess access, Long personId, RoutineRequest sent) {
+        RoutineRequest request = sent.inSectionOrder();
         Person person = personService.requireWritablePerson(personId, access);
         quotaService.requireRoutineCapacity(access.accountId(), person.getId(),
                 routineRepository.countByPerson_Id(person.getId()));
@@ -118,6 +119,7 @@ public class RoutineService {
         List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
         attachExercises(routine, exercises);
         writeStepSettings(routine, request);
+        writeRoundsAndSections(access, routine, request);
         favorite(person, exercises);
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
@@ -134,7 +136,8 @@ public class RoutineService {
      * 403 (the client offers only Your targets for it: {@link #saveTargets}).
      */
     @Transactional
-    public RoutineDto update(AccountAccess access, Long personId, Long routineId, RoutineRequest request) {
+    public RoutineDto update(AccountAccess access, Long personId, Long routineId, RoutineRequest sent) {
+        RoutineRequest request = sent.inSectionOrder();
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, true);
@@ -158,8 +161,10 @@ public class RoutineService {
         }
         routine.setName(request.name().trim());
         List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
+        boolean hadRoundsOrSections = usesRoundsOrSections(routine);
         keepSteps(routine, request.exercises(), exercises);
         writeStepSettings(routine, request);
+        writeRoundsAndSections(access, routine, request, hadRoundsOrSections);
         favorite(person, exercises);
         routineRepository.saveAndFlush(routine);
         targets.writeFromRows(person, routine, request.exercises());
@@ -228,7 +233,11 @@ public class RoutineService {
             attachExercises(copy, exercises);
             for (int i = 0; i < copy.getExercises().size() && i < source.getExercises().size(); i++) {
                 copy.getExercises().get(i).setSettings(source.getExercises().get(i).getSettings());
+                copy.getExercises().get(i).setSection(source.getExercises().get(i).getSection());
             }
+            copy.setRounds(source.getRounds());
+            copy.setRoundRestSeconds(source.getRoundRestSeconds());
+            copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
             // somebody else and assigning a program to a client are the same act; only the
@@ -401,6 +410,55 @@ public class RoutineService {
         for (int i = 0; i < steps.size(); i++) {
             RoutineExerciseRequest row = i < request.exercises().size() ? request.exercises().get(i) : null;
             steps.get(i).setSettings(row == null ? StepSettings.NONE : row.settings());
+        }
+    }
+
+    /**
+     * Rounds, the rest between them and each step's section (V147), from a create or save. Each part a
+     * request leaves out (a build from before rounds) keeps what the routine and its kept steps have.
+     * Sections are by POSITION, like the settings: {@link RoutineRequest#inSectionOrder} has already put
+     * the rows, and so the steps, in section order.
+     *
+     * <p>Starting to use rounds or sections is gated on early access to timed routines (the hand-off:
+     * no new flag), for standard and timed routines alike; a routine that already uses them keeps them
+     * whatever the household now has, so a shared family routine keeps working for everyone.
+     */
+    private void writeRoundsAndSections(AccountAccess access, Routine routine, RoutineRequest request) {
+        writeRoundsAndSections(access, routine, request, false);
+    }
+
+    private void writeRoundsAndSections(AccountAccess access, Routine routine, RoutineRequest request,
+                                        boolean hadRoundsOrSections) {
+        if (request.rounds() != null) {
+            routine.setRounds(request.rounds());
+        }
+        if (request.roundRestSeconds() != null) {
+            routine.setRoundRestSeconds(request.roundRestSeconds());
+        }
+        if (request.roundRestUntilReady() != null) {
+            routine.setRoundRestUntilReady(request.roundRestUntilReady());
+        }
+        if (request.sendsSections()) {
+            List<RoutineExercise> steps = routine.getExercises();
+            for (int i = 0; i < steps.size() && i < request.exercises().size(); i++) {
+                steps.get(i).setSection(request.exercises().get(i).section());
+            }
+        }
+        if (!hadRoundsOrSections && usesRoundsOrSections(routine)) {
+            requireRoundsAllowed(access);
+        }
+    }
+
+    private static boolean usesRoundsOrSections(Routine routine) {
+        return routine.getRounds() > 1
+                || routine.getExercises().stream().anyMatch(step -> !RoutineExercise.MAIN.equals(step.getSection()));
+    }
+
+    private void requireRoundsAllowed(AccountAccess access) {
+        Account account = accountRepository.findById(access.accountId())
+                .orElseThrow(() -> new NotFoundException("We couldn't find that household."));
+        if (!account.hasEarlyAccess(EarlyAccessFeature.TIMED_ROUTINES)) {
+            throw new ConflictException("Rounds, warm-ups and cool-downs aren't switched on for this household yet.");
         }
     }
 

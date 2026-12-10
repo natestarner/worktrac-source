@@ -38,7 +38,9 @@ const SHEET_MAX_WIDTH = 420;
 // blank field logs the same default a blank weight or a blank rep count does.
 // `title` names what is being set: "Set duration" on the Log screen, and the routine builder's step
 // time and rest (phase 3 of the timed routines plan), which reuse this sheet rather than a second wheel.
-export default function DurationPickerSheet({ valueSeconds, onChange, onClose, title = 'Set duration' }) {
+// `clearable` false drops Clear (a Countdown step always has a time; Done then fills the row), and
+// `children` go above the wheel (the builder's "Until ready" switch for the rest between rounds).
+export default function DurationPickerSheet({ valueSeconds, onChange, onClose, title = 'Set duration', clearable = true, children }) {
   const [draft, setDraft] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
 
   function handleDone() {
@@ -48,6 +50,7 @@ export default function DurationPickerSheet({ valueSeconds, onChange, onClose, t
 
   return (
     <Modal align="bottom" width={SHEET_MAX_WIDTH} title={title} onClose={onClose}>
+      {children}
       <DurationWheel valueSeconds={draft} onChange={setDraft} />
       {/* THERE IS NO CANCEL, unlike the thirteen modals that carry a Cancel/submit pair. The
           header's X is already that button -- same callback, same meaning, a thumb-width away on
@@ -79,9 +82,11 @@ export default function DurationPickerSheet({ valueSeconds, onChange, onClose, t
           the point: the Log set button it nominally competes with is behind a scrim and
           untappable. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', marginTop: 'var(--space-5)' }}>
-        <Button variant="ghost" onClick={() => setDraft(0)} style={{ flex: 1 }}>
-          Clear
-        </Button>
+        {clearable && (
+          <Button variant="ghost" onClick={() => setDraft(0)} style={{ flex: 1 }}>
+            Clear
+          </Button>
+        )}
         <Button variant="primary" onClick={handleDone} style={{ flex: 1 }}>
           Done
         </Button>
