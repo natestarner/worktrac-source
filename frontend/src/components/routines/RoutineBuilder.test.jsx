@@ -138,7 +138,7 @@ describe('RoutineBuilder: starting', () => {
   it('starts a new routine empty', () => {
     renderAt('/app/routines/new');
     expect(within(builder()).getByRole('heading', { name: 'New routine' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveValue('');
+    expect(screen.getByLabelText('Routine name')).toHaveValue('');
     expect(screen.getByText('No exercises yet. Add some below.')).toBeInTheDocument();
     expect(__routineStore.draft()).toMatchObject({ routineId: null, name: '', rows: [] });
   });
@@ -151,21 +151,21 @@ describe('RoutineBuilder: starting', () => {
     });
     renderAt('/app/routines/9/edit');
     expect(screen.getByRole('heading', { name: 'Edit routine' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveValue('Push day');
+    expect(screen.getByLabelText('Routine name')).toHaveValue('Push day');
     expect(stepNames()).toEqual(['Barbell Bench Press', 'Dumbbell Curl', 'Barbell Bench Press']);
   });
 
   it('carries on with a draft already on this device instead of starting over', () => {
     __routineStore.reset(setDraftName(draftFromRoutine(push), 'Push day v2'));
     renderAt('/app/routines/9/edit');
-    expect(screen.getByLabelText('Name')).toHaveValue('Push day v2');
+    expect(screen.getByLabelText('Routine name')).toHaveValue('Push day v2');
   });
 
   it('goes back to a draft with changes for another routine rather than replacing it', () => {
     __routineStore.reset(setDraftName(draftFromRoutine(null), 'Legs'));
     renderAt('/app/routines/9/edit');
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/new');
-    expect(screen.getByLabelText('Name')).toHaveValue('Legs');
+    expect(screen.getByLabelText('Routine name')).toHaveValue('Legs');
   });
 
   it('says so when the routine being edited is not there', () => {
@@ -176,7 +176,7 @@ describe('RoutineBuilder: starting', () => {
   it('ignores a stored draft it cannot read', () => {
     __routineStore.reset({ rows: 'nonsense' });
     renderAt('/app/routines/new');
-    expect(screen.getByLabelText('Name')).toHaveValue('');
+    expect(screen.getByLabelText('Routine name')).toHaveValue('');
   });
 });
 
@@ -267,7 +267,7 @@ describe('RoutineBuilder: saving', () => {
     renderAt('/app/routines/new');
     fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
     expect(await screen.findByText('Give this routine a name.')).toBeInTheDocument();
-    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Routine name'));
     expect(createRoutine).not.toHaveBeenCalled();
   });
 
@@ -276,7 +276,7 @@ describe('RoutineBuilder: saving', () => {
     renderAt('/app/routines/new');
     fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
     expect(await screen.findByText('Add at least one exercise.')).toBeInTheDocument();
-    expect(document.activeElement).not.toBe(screen.getByLabelText('Name'));
+    expect(document.activeElement).not.toBe(screen.getByLabelText('Routine name'));
     expect(createRoutine).not.toHaveBeenCalled();
   });
 
@@ -297,7 +297,7 @@ describe('RoutineBuilder: saving', () => {
 
   it('sends back the targets a routine already had, in the unit they were written in', async () => {
     renderAt('/app/routines/9/edit');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Push day 2' } });
+    fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day 2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
     const [, id, request] = updateRoutine.mock.calls[0];
@@ -325,7 +325,7 @@ describe('RoutineBuilder: saving', () => {
   it('keeps the page and the draft when the save fails', async () => {
     updateRoutine.mockRejectedValue(new Error('offline'));
     renderAt('/app/routines/9/edit');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Push day 2' } });
+    fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day 2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
     expect(builder()).toBeInTheDocument();
@@ -343,7 +343,7 @@ describe('RoutineBuilder: leaving', () => {
 
   it('asks before discarding changes, and keeps them if the answer is no', () => {
     renderAt('/app/routines/9/edit');
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Push day 2' } });
+    fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day 2' } });
     fireEvent.click(screen.getByRole('button', { name: '← Routines' }));
     expect(openConfirm).toHaveBeenCalledWith('Your changes to this routine will be lost.', expect.any(Function), {
       title: 'Discard changes?',
@@ -605,7 +605,7 @@ describe('RoutineBuilder: family routines', () => {
   });
 });
 
-// Phase 3: the Timed switch, each step's settings, Duplicate, the amber "Set time", the rest row and
+// Phase 3: the Timed switch, each step's settings, Duplicate, "No time set", the rest row and
 // the total. Only for a household with early access to timed routines.
 describe('RoutineBuilder: timed routines', () => {
   const timedCatalog = [
@@ -677,7 +677,7 @@ describe('RoutineBuilder: timed routines', () => {
     expect(screen.getByText('plus 2 untimed steps')).toBeInTheDocument();
     expect(screen.getByText('6:00 · Easy pace')).toBeInTheDocument();
     expect(screen.getByText('Until done · 135 lb × 10')).toBeInTheDocument();
-    expect(screen.getByText('Set time')).toBeInTheDocument();
+    expect(screen.getByText('No time set')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rest 1:00 after Run (1 of 3)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rest 1:30 after Barbell Bench Press (2 of 3)' })).toBeInTheDocument();
     // The last step's rest is kept but never run, so never drawn.
@@ -700,13 +700,13 @@ describe('RoutineBuilder: timed routines', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(within(group).getByRole('button', { name: 'Custom time 0:45' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.queryByText('Set time')).not.toBeInTheDocument();
+    expect(screen.queryByText('No time set')).not.toBeInTheDocument();
 
     openStep('Barbell Bench Press (2 of 3)');
     const bench = screen.getByRole('group', { name: 'Step settings: Barbell Bench Press (2 of 3)' });
     fireEvent.click(within(bench).getByRole('button', { name: 'Countdown' }));
     // A Countdown with no time yet: the amber cue.
-    expect(within(bench).getByText('Set time')).toBeInTheDocument();
+    expect(within(bench).getByText('Pick a time for this countdown.')).toBeInTheDocument();
     fireEvent.click(within(bench).getByRole('button', { name: '1:00' }));
     expect(within(bench).getByRole('button', { name: '1:00' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(screen.getByLabelText('Step note: Barbell Bench Press (2 of 3)'), { target: { value: '  Pause at the bottom ' } });
@@ -782,12 +782,12 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   it('draws each section in its own box, the Workout repeating, with the round rest and the total', () => {
     renderAt('/app/routines/30/edit');
-    expect(within(screen.getByRole('group', { name: 'Warm-up' })).getByText('Plays once')).toBeInTheDocument();
+    // A bare heading per section (Nate, Dec 9: no "Plays once").
+    expect(screen.queryByText('Plays once')).not.toBeInTheDocument();
     const workout = screen.getByRole('group', { name: 'Workout' });
     expect(within(workout).getByText('Repeats 3 times')).toBeInTheDocument();
-    expect(within(workout).queryByText('Plays once')).not.toBeInTheDocument();
     expect(within(workout).getByRole('button', { name: 'Rest between rounds 1:00' })).toBeInTheDocument();
-    expect(within(screen.getByRole('group', { name: 'Cool-down' })).getByText('Plays once')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Cool-down' })).toBeInTheDocument();
     // The last step of a section has no rest line; nothing rests between sections.
     expect(screen.getByRole('button', { name: 'Rest 0:20 after Barbell Bench Press (2 of 4)' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /after Barbell Back Squat/ })).not.toBeInTheDocument();

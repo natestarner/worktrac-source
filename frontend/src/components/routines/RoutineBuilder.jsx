@@ -38,7 +38,6 @@ import {
 } from '../../utils/timedSteps';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
-import Card from '../shared/Card';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
@@ -491,23 +490,22 @@ function BuilderPage({
       <BackLink onClick={onBack}>&larr; Routines</BackLink>
       <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
 
-      {/* The routine's own settings: the name, Family, Timed and Rounds -- one card, so the page never
-          gets rebuilt. Locked, the card says who manages the routine instead. */}
+      {/* The routine's own settings: the name, Family, Timed and Rounds, straight on the page (Nate,
+          Dec 9: no card around them, and no "Name" label over the field). Locked, a line says who
+          manages the routine instead. */}
       {locked ? (
-        <Card className="routine-builder-settings">
+        <div className="routine-builder-settings">
           <p className="routine-builder-managed">
             <span className="routine-family-mark">Family</span>{' '}
             {draft.managedByName ? `${draft.managedByName} manages this routine.` : 'Someone else manages this routine.'}
             {showTargets ? ` Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets.` : ''}
           </p>
-        </Card>
+        </div>
       ) : (
-        <Card className="routine-builder-settings">
-          <label htmlFor="routine-name" className="routine-builder-label">
-            Name
-          </label>
+        <div className="routine-builder-settings">
           <Input
             id="routine-name"
+            aria-label="Routine name"
             ref={nameInputRef}
             value={draft.name}
             onChange={(e) => onName(e.target.value)}
@@ -567,7 +565,7 @@ function BuilderPage({
               </div>
             </div>
           )}
-        </Card>
+        </div>
       )}
 
       {/* Zero-sized and always mounted: a screen reader only announces changes WITHIN an existing
@@ -605,10 +603,7 @@ function BuilderPage({
                 const repeats = section === MAIN && rounds > 1;
                 return (
                   <div key={section} className="routine-section" role="group" aria-label={SECTION_NAMES[section]}>
-                    <div className="routine-section-head">
-                      <SectionLabel>{SECTION_NAMES[section]}</SectionLabel>
-                      {!repeats && <span className="routine-section-plays">Plays once</span>}
-                    </div>
+                    <SectionLabel className="routine-section-head">{SECTION_NAMES[section]}</SectionLabel>
                     <div className={repeats ? 'routine-list routine-list--repeats' : 'routine-list'}>
                       {repeats && (
                         <p className="routine-repeats-label">
@@ -838,7 +833,7 @@ function StepRow({ row, index, total, exercise, name, locked, timed, lastInSecti
             <span className="routine-step-name">{name}</span>
             {(summary || setTime) && (
               <span className="routine-step-summary">
-                {setTime && <span className="routine-step-set-time">Set time</span>}
+                {setTime && <span className="routine-step-set-time">No time set</span>}
                 {setTime && summary ? ' · ' : ''}
                 {summary}
               </span>
@@ -1000,7 +995,7 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
           >
             {custom ? formatRestTime(seconds) : 'Custom'}
           </button>
-          {seconds == null && <span className="routine-step-set-time">Set time</span>}
+          {seconds == null && <p className="routine-step-set-time routine-step-set-time--hint">Pick a time for this countdown.</p>}
         </div>
       )}
       {!lastInSection && (

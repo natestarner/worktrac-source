@@ -50,11 +50,11 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     await pickTime(page, 'Rest after: Run (1 of 2) None', 'Rest after', '30');
     await page.getByLabel('Step note: Run (1 of 2)').fill('Easy pace');
     await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
-    // The bench press as a Countdown with no time yet: the amber "Set time".
+    // The bench press as a Countdown with no time yet.
     await builder.getByRole('button', { name: 'Details: Barbell Bench Press (2 of 2)' }).click();
     const bench = page.getByRole('dialog');
     await bench.getByRole('group', { name: 'Step kind: Barbell Bench Press (2 of 2)' }).getByRole('button', { name: 'Countdown' }).click();
-    await expect(bench.getByText('Set time', { exact: true })).toBeVisible();
+    await expect(bench.getByText('Pick a time for this countdown.', { exact: true })).toBeVisible();
     await bench.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 

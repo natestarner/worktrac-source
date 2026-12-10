@@ -956,8 +956,12 @@ button:not(.pressable):active:not(:disabled) {
   font-weight: var(--weight-bold);
 }
 
+/* No card around the settings (Nate, Dec 9), but a hairline under them, so the steps read as their
+   own part of the page. */
 .routine-builder-settings {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .routine-builder-label {
@@ -1127,15 +1131,17 @@ span.routine-step-grip {
   font-variant-numeric: tabular-nums;
 }
 
-/* The amber cue on a Countdown with no time yet: words, not only a colour. */
+/* The cue on a Countdown with no time yet: words in the warning colour, never a pill (Nate, Dec 9:
+   a bordered pill read as a button). */
 .routine-step-set-time {
-  display: inline-block;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-bg);
   color: var(--color-warning-text);
   font-weight: var(--weight-semibold);
+}
+
+.routine-step-set-time--hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
 }
 
 
@@ -1191,9 +1197,9 @@ span.routine-step-grip {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 40px;
-  margin: 0;
-  padding: 0 var(--space-3) 0 calc(86px + var(--space-3));
+  min-height: 32px;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: 0 var(--space-3) var(--space-1) calc(86px + var(--space-3));
   border: none;
   background: transparent;
   color: var(--color-muted);
@@ -1278,20 +1284,7 @@ button.routine-step-rest {
 }
 
 .routine-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-}
-
-.routine-section-head .section-label {
-  margin: 0;
-}
-
-.routine-section-plays {
-  color: var(--color-accent-text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
+  margin: 0 0 var(--space-2);
 }
 
 /* "Rest between rounds 1:00 >": the foot of the repeating box. */
@@ -1312,7 +1305,12 @@ button.routine-step-rest {
 }
 
 .routine-round-rest-value {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
   margin-left: auto;
+  white-space: nowrap;
   color: var(--color-accent-text);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -1365,13 +1363,23 @@ p.routine-round-rest {
 }
 
 /* Rounds: a -/+ stepper under Timed. */
+/* The same box as the Family and Timed switches above it, so the three line up. */
 .routine-rounds {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) 0;
-  font-size: var(--text-base);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.routine-rounds strong {
+  color: var(--color-text);
 }
 
 .routine-rounds-help {

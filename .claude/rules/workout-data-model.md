@@ -603,7 +603,7 @@ timed and cardio steps in routines", Phase 3.
   with the Cardio muscle: there is no cardio field.
 - **No rest after the last step**: not offered, not counted, not shown on the Log screen
   (`timedSteps.js#restAfter`). A last step's stored rest is kept, hidden, in case it moves up.
-- **A Countdown with no time is the amber "Set time"**, and starting the routine warns once
+- **A Countdown with no time is marked "No time set" in the warning colour (plain words, never a pill: it read as a button)**, and starting the routine warns once
   (`useRoutineStart`, "Start anyway") and runs those steps as Until done. Nothing is saved.
 - **`timedSteps.js` is the one place these rules live** (the total, the summary, the Target line),
   so the builder, the Routines list, the start and the Log screen can never disagree.
@@ -696,9 +696,14 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be
   added there too, or it never leaves the device (the rounds were dropped there at first;
   `api/routines.test.js`).
-- **Builder UI** (the hand-off): compact rows (grip, picture, name, summary, chevron), one
-  container per section, the repeating Workout in an accent box with "Repeats N times" and the
-  round rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
+- **Builder UI** (the hand-off, adjusted with Nate on Dec 9): the settings (name with no label,
+  Family, Timed, Rounds in matching boxes) sit on the page under a hairline, with no card; compact
+  rows (grip, picture, name, summary, chevron), one container per section under a bare heading
+  (no "Plays once"), the repeating Workout in an accent box with "Repeats N times" and the round
+  rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
   `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
   Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`).
+- **Known: the step sheet jitters when the keyboard opens in Safari.** A centred Modal jittered
+  too (tried Dec 9), so it is not only the sheet chasing `--visible-viewport-*`; not yet
+  diagnosed on a device. Nate kept the sheet for its width.
 

@@ -134,7 +134,7 @@ describe('targets', () => {
       'Until done · 135 lb × 10',
     );
     // A Time exercise's reps are never shown; a Countdown with no time shows nothing (the amber
-    // "Set time" is drawn beside it).
+    // "No time set" is drawn beside it).
     expect(stepSummary({ stepMode: COUNTDOWN, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }, carry)).toBe('50 lb');
   });
 });

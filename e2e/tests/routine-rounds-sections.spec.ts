@@ -21,8 +21,8 @@ test.describe('Routine rounds and sections', () => {
     await expect(builder.getByRole('group', { name: 'Warm-up' })).toHaveCount(0);
     await addExercisesToRoutine(page, ['Jumping Jack'], 'Warm-up');
     await addExercisesToRoutine(page, ["Child's Pose"], 'Cool-down');
-    await expect(builder.getByRole('group', { name: 'Warm-up' }).getByText('Plays once')).toBeVisible();
-    await expect(builder.getByRole('group', { name: 'Cool-down' }).getByText('Plays once')).toBeVisible();
+    await expect(builder.getByRole('group', { name: 'Warm-up' })).toBeVisible();
+    await expect(builder.getByRole('group', { name: 'Cool-down' })).toBeVisible();
 
     // Three rounds: the Workout box says it repeats, and offers the rest between rounds.
     await builder.getByRole('button', { name: 'More rounds' }).click();
