@@ -178,10 +178,16 @@ export function UIProvider({ children }) {
   // Second argument accepts either a duration (the original signature) or an options
   // object, so existing showToast(msg, 2400) call sites keep working.
   const showToast = useCallback((message, options) => {
-    const { durationMs = 3200, tone = 'success' } = typeof options === 'number' ? { durationMs: options } : options || {};
-    setToast({ message, tone });
+    // `action` ({ label, onClick }): one button in the toast, e.g. the routine builder's Undo.
+    const { durationMs = 3200, tone = 'success', action = null } = typeof options === 'number' ? { durationMs: options } : options || {};
+    setToast({ message, tone, action });
     clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), durationMs);
+  }, []);
+
+  const hideToast = useCallback(() => {
+    clearTimeout(toastTimerRef.current);
+    setToast(null);
   }, []);
 
   /**
@@ -349,6 +355,7 @@ export function UIProvider({ children }) {
     () => ({
       toast,
       showToast,
+      hideToast,
       confirmDialog,
       openConfirm,
       closeConfirm,
@@ -386,6 +393,7 @@ export function UIProvider({ children }) {
       restTimers,
       holdTimers,
       showToast,
+      hideToast,
       openConfirm,
       closeConfirm,
       runConfirm,

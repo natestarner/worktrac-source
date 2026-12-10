@@ -45,7 +45,10 @@ public record RoutineExerciseRequest(
         @Max(value = 3599, message = "must be 59:59 or less") Integer durationSeconds,
         @Min(value = 0, message = "must be 0 or more")
         @Max(value = 3599, message = "must be 59:59 or less") Integer restAfterSeconds,
-        @Size(max = 200, message = "must be 200 characters or fewer") String note) {
+        @Size(max = 200, message = "must be 200 characters or fewer") String note,
+        // The step's section (V147): warmup, main or cooldown. Null is a build from before sections,
+        // and the server keeps what each kept step has (a new step is main).
+        @Pattern(regexp = "warmup|main|cooldown", message = "must be warmup, main or cooldown") String section) {
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
     public StepSettings settings() {

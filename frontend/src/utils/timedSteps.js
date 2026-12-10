@@ -18,6 +18,36 @@ export const UNTIL_DONE = 'until_done';
 export const ROUTINE_TIMED = 'timed';
 export const ROUTINE_STANDARD = 'standard';
 
+// Sections and rounds (V147, the routine builder hand-off): a warm-up and a cool-down play once; the
+// workout (main) steps play `rounds` times, with an optional rest between rounds (seconds, or "until
+// ready": a tap). Absent everywhere (an older cache or draft) is one round and every step main.
+export const WARMUP = 'warmup';
+export const MAIN = 'main';
+export const COOLDOWN = 'cooldown';
+export const SECTIONS = [WARMUP, MAIN, COOLDOWN];
+export const SECTION_NAMES = { [WARMUP]: 'Warm-up', [MAIN]: 'Workout', [COOLDOWN]: 'Cool-down' };
+export const ROUNDS_MAX = 10;
+
+export function sectionOf(step) {
+  return step?.section === WARMUP || step?.section === COOLDOWN ? step.section : MAIN;
+}
+
+export function sectionRank(section) {
+  return section === WARMUP ? 0 : section === COOLDOWN ? 2 : 1;
+}
+
+// A routine's (or a draft's) rounds: a whole number from 1 to ROUNDS_MAX, 1 when absent.
+export function roundsOf(routine) {
+  const n = Math.floor(Number(routine?.rounds));
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, ROUNDS_MAX) : 1;
+}
+
+// Whether a routine shows section headings: a warm-up, a cool-down or two or more rounds. A plain
+// routine reads like it always did, one list under "Exercises".
+export function hasSections(routine, steps = routine?.exercises ?? routine?.rows ?? []) {
+  return roundsOf(routine) > 1 || steps.some((s) => sectionOf(s) !== MAIN);
+}
+
 // The step note's limit: routine_exercises.note is NVARCHAR(200) and RoutineExerciseRequest says so.
 export const STEP_NOTE_MAX = 200;
 
@@ -90,24 +120,44 @@ function countsDown(step) {
 }
 
 // The rest after a step, in seconds, as it is RUN: none after the last step (the routine ends there),
-// and none when unset. A last step's rest is kept, hidden, in case it moves up again.
-export function restAfter(step, index, count) {
+// none after the last step of a section (`next` in another section: Nate, "no automatic rest, only
+// rest when a user enters rest"), and none when unset. Such a step's rest is kept, hidden, in case it
+// moves up again.
+export function restAfter(step, index, count, next) {
   if (index >= count - 1) return 0;
+  if (next && sectionOf(next) !== sectionOf(step)) return 0;
   return step?.restAfterSeconds > 0 ? step.restAfterSeconds : 0;
 }
 
-// The header's total: every countdown and every rest, and how many steps have no time to add
-// (Until done, or a Countdown with no time yet).
-export function routineTotal(steps) {
+// The routine's total: warm-up + rounds x (the workout's countdowns and the rests inside one round) +
+// (rounds - 1) x the rest between rounds + cool-down. `untimed` counts the steps with no time to add
+// (Until done, or a Countdown with no time yet) ONCE each, not once per round; `untilReady` says the
+// rounds wait for a tap. `routine` is a RoutineDto or a draft, for its rounds; absent is one round.
+export function routineTotal(steps, routine) {
   const list = steps ?? [];
+  const rounds = roundsOf(routine);
   let seconds = 0;
   let untimed = 0;
   list.forEach((step, i) => {
-    if (countsDown(step)) seconds += step.durationSeconds;
+    const times = sectionOf(step) === MAIN ? rounds : 1;
+    if (countsDown(step)) seconds += step.durationSeconds * times;
     else untimed += 1;
-    seconds += restAfter(step, i, list.length);
+    seconds += restAfter(step, i, list.length, list[i + 1]) * times;
   });
-  return { seconds, untimed };
+  const repeats = rounds > 1 && list.some((s) => sectionOf(s) === MAIN);
+  const untilReady = repeats && routine?.roundRestUntilReady === true;
+  if (repeats && !untilReady && routine?.roundRestSeconds > 0) seconds += (rounds - 1) * routine.roundRestSeconds;
+  return { seconds, untimed, untilReady };
+}
+
+// The builder's bottom bar: "About 13 min" over "plus 3 untimed steps" / "and rests until ready".
+// `main` is null when nothing is timed; then the line under it says it all.
+export function routineTotalLines(steps, routine) {
+  const { seconds, untimed, untilReady } = routineTotal(steps, routine);
+  const parts = [];
+  if (untimed > 0) parts.push(`plus ${plural(untimed, 'untimed step', 'untimed steps')}`);
+  if (untilReady) parts.push(untimed > 0 ? 'and rests until ready' : 'plus rests until ready');
+  return { main: seconds > 0 ? `About ${Math.max(1, Math.round(seconds / 60))} min` : null, sub: parts.join(' ') || null };
 }
 
 function plural(n, one, many) {
@@ -116,8 +166,8 @@ function plural(n, one, many) {
 
 // "About 52 min, plus 2 untimed steps" (the plan's wording). Under a minute reads as "About 1 min":
 // it is an estimate, never a countdown.
-export function formatRoutineTotal(steps) {
-  const { seconds, untimed } = routineTotal(steps);
+export function formatRoutineTotal(steps, routine) {
+  const { seconds, untimed } = routineTotal(steps, routine);
   const untimedText = plural(untimed, 'untimed step', 'untimed steps');
   if (seconds === 0) return untimed === 0 ? null : untimedText.replace(/^./, (c) => c.toUpperCase());
   const about = `About ${Math.max(1, Math.round(seconds / 60))} min`;
@@ -127,8 +177,8 @@ export function formatRoutineTotal(steps) {
 // The routine's length for the Routines tab ("About 52 min", "About 52 min + 2 untimed"), or null
 // when nothing is timed. Untimed steps are said, as the builder and the player say them (Duet run,
 // Dec 8: the card alone left them out).
-export function formatRoutineLength(steps) {
-  const { seconds, untimed } = routineTotal(steps);
+export function formatRoutineLength(steps, routine) {
+  const { seconds, untimed } = routineTotal(steps, routine);
   if (seconds <= 0) return null;
   const about = `About ${Math.max(1, Math.round(seconds / 60))} min`;
   return untimed > 0 ? `${about} + ${untimed} untimed` : about;

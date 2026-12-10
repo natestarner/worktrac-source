@@ -419,7 +419,7 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **New routine over an unsaved NEW routine asks** ("Discard changes?"), like Edit on another
   routine; Cancel keeps it for the Unsaved changes card's Continue. The Log tab's "Start a routine"
   list marks a routine with unsaved edits ("Unsaved edits"), because starting it runs the saved one.
-- **Each step shows the exercise's picture** (`ExerciseThumb` at the row's 40px, between grip and
+- **Each step shows the exercise's picture** (`ExerciseThumb` at 38px since the compact rows, between grip and
   name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
   winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,
   and letting it win blanked both for every library exercise the person had favorited or logged.
@@ -603,7 +603,7 @@ timed and cardio steps in routines", Phase 3.
   with the Cardio muscle: there is no cardio field.
 - **No rest after the last step**: not offered, not counted, not shown on the Log screen
   (`timedSteps.js#restAfter`). A last step's stored rest is kept, hidden, in case it moves up.
-- **A Countdown with no time is the amber "Set time"**, and starting the routine warns once
+- **A Countdown with no time is marked "No time set" in the warning colour (plain words, never a pill: it read as a button)**, and starting the routine warns once
   (`useRoutineStart`, "Start anyway") and runs those steps as Until done. Nothing is saved.
 - **`timedSteps.js` is the one place these rules live** (the total, the summary, the Target line),
   so the builder, the Routines list, the start and the Log screen can never disagree.
@@ -665,3 +665,45 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
 - **One review waits at a time, on the device, and is never saved without the person.** It lives in
   the persisted run (`timedRunV1`, status `review`, edits in `run.review`); `persistedCompatibility`
   pins a review-state run from before edits existed.
+
+## Rounds and sections (the builder hand-off, V147)
+
+Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design: the artifact
+"Huddle routine builder hand-off" (Duet, Dec 2026).
+
+- **`routines.rounds` (1-10, default 1), `round_rest_seconds` (null or 0-3599) and
+  `round_rest_until_ready` (BIT) are the Workout's repeats and the rest between them;
+  `routine_exercises.section` (`warmup` | `main` | `cooldown`, default `main`) is where a step
+  plays.** A warm-up and cool-down play once; the Workout plays `rounds` times; the round rest runs
+  after each round but the last. Nothing rests between sections, and the last step of a section
+  has no rest (`timedSteps.js#restAfter` takes the next step).
+- **Every reader takes steps in section order**: the server stores them that way
+  (`RoutineRequest#inSectionOrder`, a stable sort) and the draft sorts on load
+  (`routineDraft.js#inSectionOrder`), so an older build that reordered across a heading cannot
+  interleave them for long.
+- **Null means "leave it" for an older build**: rounds, the rest and the until-ready flag are each
+  written only when sent, and sections only when some row sends one (`sendsSections`). Going back
+  to 1 round keeps the rest, hidden; the stored value is never cleared by the stepper.
+- **Starting to use rounds or sections needs `TIMED_ROUTINES` early access (409)**; a routine that
+  already has them keeps them without it, and a request that leaves them as they were is never
+  refused (`RoutineService#writeRoundsAndSections`: the check runs only when the routine did not
+  use them before). Copy carries all of it. `RoutineRoundsSectionsTest` pins each case.
+- **The total is one rule** (`timedSteps.js#routineTotal`): Warm-up + rounds x (Workout steps +
+  their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts once; until ready
+  adds no time and says "rests until ready". The builder's bar and the Routines list use it.
+- **The player does not expand rounds yet** (the player hand-off is separate): until it does, a
+  routine with rounds plays its steps once. Only early-access households can make one.
+- **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be
+  added there too, or it never leaves the device (the rounds were dropped there at first;
+  `api/routines.test.js`).
+- **Builder UI** (the hand-off, adjusted with Nate on Dec 9): the settings (name with no label,
+  Family, Timed, Rounds in matching boxes) sit on the page under a hairline, with no card; compact
+  rows (grip, picture, name, summary, chevron), one container per section under a bare heading
+  (no "Plays once"), the repeating Workout in an accent box with "Repeats N times" and the round
+  rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
+  `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
+  Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`).
+- **Known: the step sheet jitters when the keyboard opens in Safari.** A centred Modal jittered
+  too (tried Dec 9), so it is not only the sheet chasing `--visible-viewport-*`; not yet
+  diagnosed on a device. Nate kept the sheet for its width.
+

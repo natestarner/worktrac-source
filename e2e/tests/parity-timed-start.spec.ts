@@ -23,7 +23,8 @@ async function openTab(page: Page, name: string, url: RegExp) {
 }
 
 async function pickTime(page: Page, button: string, title: string, digits: string) {
-  await routineBuilder(page).getByRole('button', { name: button }).click();
+  // The button is in the step's sheet; the time sheet opens over it.
+  await page.getByRole('button', { name: button }).click();
   const sheet = page.getByRole('dialog', { name: title });
   const seconds = sheet.getByRole('listbox', { name: 'Seconds' });
   await seconds.focus();
@@ -47,11 +48,15 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     // Run: the cardio default (5:00), 30 seconds' rest after it, and a step note.
     await builder.getByRole('button', { name: 'Details: Run (1 of 2)' }).click();
     await pickTime(page, 'Rest after: Run (1 of 2) None', 'Rest after', '30');
-    await builder.getByLabel('Step note: Run (1 of 2)').fill('Easy pace');
-    // The bench press as a Countdown with no time yet: the amber "Set time".
+    await page.getByLabel('Step note: Run (1 of 2)').fill('Easy pace');
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    // The bench press as a Countdown with no time yet.
     await builder.getByRole('button', { name: 'Details: Barbell Bench Press (2 of 2)' }).click();
-    await builder.getByRole('group', { name: 'Step kind: Barbell Bench Press (2 of 2)' }).getByRole('button', { name: 'Countdown' }).click();
-    await expect(builder.getByRole('button', { name: 'Step time: Barbell Bench Press (2 of 2) Set time' })).toBeVisible();
+    const bench = page.getByRole('dialog');
+    await bench.getByRole('group', { name: 'Step kind: Barbell Bench Press (2 of 2)' }).getByRole('button', { name: 'Countdown' }).click();
+    await expect(bench.getByText('Pick a time for this countdown.', { exact: true })).toBeVisible();
+    await bench.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);

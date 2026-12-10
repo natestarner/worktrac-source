@@ -956,8 +956,12 @@ button:not(.pressable):active:not(:disabled) {
   font-weight: var(--weight-bold);
 }
 
+/* No card around the settings (Nate, Dec 9), but a hairline under them, so the steps read as their
+   own part of the page. */
 .routine-builder-settings {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .routine-builder-label {
@@ -981,19 +985,24 @@ button:not(.pressable):active:not(:disabled) {
 .routine-steps {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Compact rows in one container per section (the builder hand-off, Dec 2026): a hairline between
+   steps rather than a card each, so a 7-step workout fits a phone's screen. */
 .routine-step {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
   background: var(--color-surface);
 }
 
+.routine-step + .routine-step {
+  border-top: 1px solid var(--color-border);
+}
+
 .routine-step--lifted {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -1041,15 +1050,13 @@ span.routine-step-grip {
   transition: transform var(--dur-base) var(--ease-out);
 }
 
-.routine-step-chevron--open svg {
-  transform: rotate(180deg);
-}
 
 /* The step's picture, at the row's own 40px (the grip and the buttons beside it), so it adds no
    height: the row is as tall as it was without one. Search's 56px would make every row taller. */
 .routine-step .exercise-thumb {
-  width: 40px;
-  height: 40px;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
   border-radius: var(--radius-sm);
 }
 
@@ -1058,11 +1065,6 @@ span.routine-step-grip {
   height: 20px;
 }
 
-/* Lines up under the name: row padding + grip + gap + picture + gap + the name's margin
-   (4 + 40 + 4 + 40 + 4 + 8). */
-.routine-step-details {
-  padding: 0 var(--space-3) var(--space-3) calc(88px + var(--space-3));
-}
 
 /* A ghost button's text sits a padding in from its box; pull the box back so "About this exercise"
    starts on the muscles line's left edge. */
@@ -1070,11 +1072,6 @@ span.routine-step-grip {
   margin-left: calc(-1 * var(--space-3));
 }
 
-/* A locked step (a family routine somebody else manages) has no grip: the details line up under
-   the name from one column further left (4 + 40 + 4 + 8). */
-.routine-step-row--locked + .routine-step-details {
-  padding-left: calc(44px + var(--space-3));
-}
 
 /* The Family switch: the same shape as the People sheet's Trusted toggle, the word plus what it means. */
 .routine-builder-toggle {
@@ -1122,34 +1119,9 @@ span.routine-step-grip {
   vertical-align: middle;
 }
 
-/* --- A timed routine's steps (phase 3) ------------------------------------------------------
-   The total under the title, a one-line summary under each step's name, the settings in its
-   details, and the rest after a step as its own slim row inside the same list item (so it moves
-   with its step). */
-.routine-builder-title--timed {
-  margin-bottom: var(--space-1);
-}
 
-.routine-builder-total {
-  margin: 0 0 var(--space-5);
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-}
 
-/* The name and its summary line, in the name's place on the row. A tap here opens the step like
-   the chevron. */
-.routine-step-heading {
-  flex: 1;
-  min-width: 0;
-  margin-left: var(--space-2);
-  padding: var(--space-1) 0;
-  cursor: pointer;
-}
 
-.routine-step-heading .routine-step-name {
-  display: block;
-  margin-left: 0;
-}
 
 .routine-step-summary {
   display: block;
@@ -1159,23 +1131,19 @@ span.routine-step-grip {
   font-variant-numeric: tabular-nums;
 }
 
-/* The amber cue on a Countdown with no time yet: words, not only a colour. */
+/* The cue on a Countdown with no time yet: words in the warning colour, never a pill (Nate, Dec 9:
+   a bordered pill read as a button). */
 .routine-step-set-time {
-  display: inline-block;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-bg);
   color: var(--color-warning-text);
   font-weight: var(--weight-semibold);
 }
 
-/* The settings need the row's whole width on a phone (a two-way toggle under the name's column
-   left ~230px at 375px), so a timed step's details start at the row's own padding. Two classes, so
-   it also wins over the locked step's indent above. */
-.routine-step-details.routine-step-details--timed {
-  padding-left: var(--space-3);
+.routine-step-set-time--hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
 }
+
 
 .routine-step-settings {
   display: flex;
@@ -1223,25 +1191,17 @@ span.routine-step-grip {
   margin: 0 0 var(--space-3);
 }
 
-.routine-step-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
 
 /* "Rest 1:00": a slim row under its step, lined up with the name. A dense row, so 40px. */
 .routine-step-rest {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 40px;
-  margin: 0;
-  padding: 0 var(--space-3) 0 calc(88px + var(--space-3));
+  min-height: 32px;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: 0 var(--space-3) var(--space-1) calc(86px + var(--space-3));
   border: none;
-  border-top: 1px dashed var(--color-border);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  background: var(--color-subtle-bg);
+  background: transparent;
   color: var(--color-muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
@@ -1253,9 +1213,6 @@ button.routine-step-rest {
   cursor: pointer;
 }
 
-.routine-step-row--locked ~ .routine-step-rest {
-  padding-left: calc(44px + var(--space-3));
-}
 
 .routine-step-targets {
   margin: 0 0 var(--space-3);
@@ -1289,22 +1246,303 @@ button.routine-step-rest {
 }
 
 .routine-builder-add {
-  margin-bottom: var(--space-6);
+  margin: var(--space-3) 0 var(--space-6);
+  border-style: dashed;
+}
+
+/* --- Rounds and sections (the builder hand-off, Dec 2026) ---------------------------------- */
+.routine-list {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* The Workout while it repeats: the accent border and a pale strip saying so. */
+.routine-list--repeats {
+  border: 1.5px solid var(--color-accent);
+}
+
+.routine-repeats-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-highlight-bg);
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+}
+
+.routine-repeats-label span {
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+.routine-section + .routine-section {
+  margin-top: var(--space-5);
+}
+
+.routine-section-head {
+  margin: 0 0 var(--space-2);
+}
+
+/* "Rest between rounds 1:00 >": the foot of the repeating box. */
+.routine-round-rest {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-subtle-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.routine-round-rest-value {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.routine-round-rest:disabled,
+p.routine-round-rest {
+  cursor: default;
+}
+
+/* The whole row but the grip opens the step's sheet. */
+.routine-step-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 52px;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.routine-step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-step-open .routine-step-name {
+  display: -webkit-box;
+  margin-left: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.routine-step-open .routine-step-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.routine-step-chevron {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+/* Rounds: a -/+ stepper under Timed. */
+/* The same box as the Family and Timed switches above it, so the three line up. */
+.routine-rounds {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.routine-rounds strong {
+  color: var(--color-text);
+}
+
+.routine-rounds-help {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.routine-rounds-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.routine-rounds-value {
+  min-width: 2ch;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The bar at the foot: the total and Save, always in reach. Sticky at the end of the page, so it
+   reserves its own space and covers nothing past the end of the steps. */
+.routine-builder-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.routine-builder-total {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.routine-builder-total span {
+  color: var(--color-muted);
 }
 
 .routine-builder-save {
-  margin-bottom: var(--space-6);
+  flex-shrink: 0;
+  min-width: 120px;
+  margin-left: auto;
 }
 
-/* Full width under a thumb on a phone; on a wider screen a full-width bar read as heavy next to the
-   rest of the page (lower test pass, Dec 4), so it is an ordinary button on the right. */
-@media (min-width: 600px) {
-  .routine-builder-save.btn-full {
-    display: flex;
-    width: auto;
-    min-width: 160px;
-    margin-left: auto;
-  }
+/* The step's sheet. */
+.step-editor-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.step-editor-head .exercise-thumb {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+}
+
+.step-editor-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.step-editor-head-text .routine-step-muscles {
+  margin: 0;
+}
+
+.step-editor-context {
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.step-editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.step-editor-buttons .step-editor-done {
+  flex: 1;
+  min-width: 120px;
+}
+
+.step-editor-remove {
+  color: var(--color-danger);
+}
+
+.routine-time-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.routine-time-pill {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.routine-time-pill[aria-pressed='true'] {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+
+.routine-rest-after {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.routine-rest-after .routine-step-setting {
+  flex: 1;
+}
+
+.routine-round-ready {
+  margin-bottom: var(--space-3);
+}
+
+/* The add screen's Warm-up / Workout / Cool-down choice and its hint. */
+.routine-picker-sections {
+  margin-bottom: var(--space-3);
+}
+
+.routine-picker-section-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.toast-action {
+  margin-left: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* A routine card's name and its Copy to... / Edit / Delete links. On a phone a long name used to

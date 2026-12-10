@@ -442,7 +442,7 @@ export default function RoutinesTab() {
               <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
                 {/* A timed routine's length leads the line ("About 52 min"), from the same rule as the
                     builder's header (timedSteps.js#routineTotal). */}
-                {isTimedRoutine(r) && formatRoutineLength(r.exercises) && `${formatRoutineLength(r.exercises)} · `}
+                {isTimedRoutine(r) && formatRoutineLength(r.exercises, r) && `${formatRoutineLength(r.exercises, r)} · `}
                 {r.exercises.map((e) => e.exerciseName).join(', ')}
               </div>
               {/* How often it has been done (phase 1d), and the way into its report. A read, so it

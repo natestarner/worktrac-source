@@ -107,16 +107,19 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
   async act(page) {
     const builder = routineBuilder(page);
     await builder.getByRole('button', { name: 'Details: Run (1 of 1)' }).click();
-    await builder.getByLabel('Step note: Run (1 of 1)').fill('Easy pace');
-    await builder.getByRole('button', { name: 'Duplicate: Run (1 of 1)' }).click();
+    await page.getByLabel('Step note: Run (1 of 1)').fill('Easy pace');
+    // Duplicate closes the step's sheet.
+    await page.getByRole('button', { name: 'Duplicate: Run (1 of 1)' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await addExercisesToRoutine(page, ['Plank']);
   },
 
   async assert(page) {
     await expectTimedSteps(page);
-    // Which steps are open is the page's own state, so the trip to the add screen closed them.
     await routineBuilder(page).getByRole('button', { name: 'Details: Run (1 of 3)' }).click();
-    await expect(routineBuilder(page).getByLabel('Step note: Run (1 of 3)')).toHaveValue('Easy pace');
+    await expect(page.getByLabel('Step note: Run (1 of 3)')).toHaveValue('Easy pace');
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   },
 
   async afterReconnect(page) {
@@ -130,7 +133,8 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
     // The copy carries the step note too: open the saved routine and read it back.
     await page.getByRole('button', { name: 'Edit' }).click();
     await routineBuilder(page).getByRole('button', { name: 'Details: Run (2 of 3)' }).click();
-    await expect(routineBuilder(page).getByLabel('Step note: Run (2 of 3)')).toHaveValue('Easy pace');
+    await expect(page.getByLabel('Step note: Run (2 of 3)')).toHaveValue('Easy pace');
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     // Back to the list: the builder hides the tab bar the closing History check uses.
     await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);

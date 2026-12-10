@@ -8,6 +8,7 @@ import {
   UNTIL_DONE,
   formatRoutineLength,
   formatRoutineTotal,
+  routineTotalLines,
   formatStepTarget,
   isCardio,
   isTimedRoutine,
@@ -101,7 +102,7 @@ describe('the routine total', () => {
   ];
 
   it('adds every countdown and every rest that runs, and counts the steps with no time', () => {
-    expect(routineTotal(steps)).toEqual({ seconds: 300 + 60 + 90 + 1800, untimed: 2 });
+    expect(routineTotal(steps)).toEqual({ seconds: 300 + 60 + 90 + 1800, untimed: 2, untilReady: false });
   });
 
   it('reads "About N min, plus K untimed steps"', () => {
@@ -133,7 +134,7 @@ describe('targets', () => {
       'Until done · 135 lb × 10',
     );
     // A Time exercise's reps are never shown; a Countdown with no time shows nothing (the amber
-    // "Set time" is drawn beside it).
+    // "No time set" is drawn beside it).
     expect(stepSummary({ stepMode: COUNTDOWN, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }, carry)).toBe('50 lb');
   });
 });
@@ -150,5 +151,31 @@ describe('the Log screen Target line', () => {
   it('on any other routine: the targets alone, as before', () => {
     expect(formatStepTarget(step, { restSeconds: 60 })).toBe('135 lb × 10');
     expect(formatStepTarget(null)).toBeNull();
+  });
+});
+
+// Rounds and sections (the builder hand-off): Warm-up + rounds x (Workout + its rests) +
+// (rounds - 1) x round rest + Cool-down; an untimed step counts once; no rest between sections.
+describe('the routine total with rounds and sections', () => {
+  const steps = [
+    { section: 'warmup', stepMode: COUNTDOWN, durationSeconds: 60, restAfterSeconds: 30 },
+    { section: 'main', stepMode: COUNTDOWN, durationSeconds: 30, restAfterSeconds: 15 },
+    { section: 'main', stepMode: UNTIL_DONE, restAfterSeconds: 15 },
+    { section: 'main', stepMode: COUNTDOWN, durationSeconds: 30, restAfterSeconds: 99 },
+    { section: 'cooldown', stepMode: COUNTDOWN, durationSeconds: 120 },
+  ];
+
+  it('repeats the Workout and its rests, and rests between rounds but not after the last', () => {
+    // 60 (the warm-up's rest is the last in its section) + 3 x (30 + 15 + 15 + 30) + 2 x 45 + 120
+    expect(routineTotal(steps, { rounds: 3, roundRestSeconds: 45 })).toEqual({ seconds: 60 + 270 + 90 + 120, untimed: 1, untilReady: false });
+  });
+
+  it('counts an until-ready round rest as no time, and says so', () => {
+    expect(routineTotal(steps, { rounds: 2, roundRestSeconds: 45, roundRestUntilReady: true })).toMatchObject({ seconds: 60 + 180 + 120, untilReady: true });
+    expect(routineTotalLines(steps, { rounds: 2, roundRestUntilReady: true })).toEqual({ main: 'About 6 min', sub: 'plus 1 untimed step and rests until ready' });
+  });
+
+  it('plays once, with no round rest, at one round', () => {
+    expect(routineTotal(steps, { rounds: 1, roundRestSeconds: 45 }).seconds).toBe(60 + 90 + 120);
   });
 });

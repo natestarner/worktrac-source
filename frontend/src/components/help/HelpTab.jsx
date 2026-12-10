@@ -562,13 +562,21 @@ export default function HelpTab() {
               (it shows the target and waits for you), its time, the rest after it, and a step note everyone
               doing it sees (&ldquo;Easy pace&rdquo;). Cardio starts at 5:00, any other timed exercise at 0:30,
               and an exercise you count in reps Until done. A Countdown with no time yet is marked{' '}
-              <strong>Set time</strong>. There is no rest after the last step.
+              <strong>No time set</strong>. There is no rest after the last step of a section.
             </p>
             <p>
               Each step is one set: to do an exercise twice, open its step and tap <T>Duplicate</T>. Rest shows
-              as its own line under its step, and the top of the page adds it all up (&ldquo;About 52 min, plus 2
-              untimed steps&rdquo;). Turning <T>Timed</T> off hides the settings and keeps them for when you turn
+              as its own line under its step (tap it to change it), and the bar at the bottom adds it all up
+              (&ldquo;About 52 min, plus 2 untimed steps&rdquo;). <T>Remove</T> is in the step too, and the
+              message it leaves has an <T>Undo</T>. Turning <T>Timed</T> off hides the settings and keeps them for when you turn
               it back on, and <T>Copy to&hellip;</T> keeps them too.
+            </p>
+            <p>
+              A routine can have a <strong>warm-up</strong> and a <strong>cool-down</strong> that play once, around
+              the workout. Choose where new exercises go at the top of <T>Add exercises</T>, or drag a step past a
+              heading to move it. <T>Rounds</T> repeats the workout steps (up to 10 times), with a rest between
+              rounds that you can set to a time or to <strong>Until ready</strong>. Worth knowing: a step with no
+              time counts once in the total, however many rounds it plays.
             </p>
             <p>
               Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on

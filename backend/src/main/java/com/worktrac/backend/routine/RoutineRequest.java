@@ -1,6 +1,8 @@
 package com.worktrac.backend.routine;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
@@ -36,11 +38,38 @@ public record RoutineRequest(
         // step settings of every step it keeps (the plan's "Older app builds", the idea from closed PR
         // 679). A new routine with null is standard. A request WITH a type is the whole truth about the
         // steps' settings, like it is about their targets.
-        @Pattern(regexp = "standard|timed", message = "must be standard or timed") String routineType) {
+        @Pattern(regexp = "standard|timed", message = "must be standard or timed") String routineType,
+        // Rounds and the rest between them (V147). Each null means "leave it as it is", which is what
+        // every build from before rounds sends. The bounds are the builder's stepper and time wheel.
+        @Min(value = 1, message = "must be 1 or more")
+        @Max(value = 10, message = "must be 10 or fewer") Integer rounds,
+        @Min(value = 0, message = "must be 0 or more")
+        @Max(value = 3599, message = "must be 59:59 or less") Integer roundRestSeconds,
+        Boolean roundRestUntilReady) {
 
     /** Whether the rows' step settings are to be written: only a build that knows about them sends a type. */
     public boolean sendsStepSettings() {
         return routineType != null;
+    }
+
+    /** Whether the rows' sections are to be written: only a build that knows about rounds sends them. */
+    public boolean sendsSections() {
+        return exercises.stream().anyMatch(row -> row.section() != null);
+    }
+
+    /**
+     * This request with its rows in section order (warm-up, main, cool-down), keeping their order within
+     * a section: the server keeps the sections in order whatever the client sends. Everything after
+     * reads the rows by position (steps, settings, targets), so they all read this copy.
+     */
+    public RoutineRequest inSectionOrder() {
+        if (!sendsSections()) {
+            return this;
+        }
+        List<RoutineExerciseRequest> sorted = exercises.stream()
+                .sorted(java.util.Comparator.comparingInt(row -> RoutineExercise.sectionRank(row.section())))
+                .toList();
+        return new RoutineRequest(name, sorted, family, routineType, rounds, roundRestSeconds, roundRestUntilReady);
     }
 
     /** The ids alone, in order — what exercise resolution and favouriting need. */

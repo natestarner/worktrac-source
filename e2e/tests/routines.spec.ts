@@ -70,8 +70,8 @@ test.describe('Routines', () => {
     await addExerciseToRoutine(page, 'Barbell Bench Press');
 
     const builder = routineBuilder(page);
-    await expect(builder.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 3)' })).toBeVisible();
-    await expect(builder.getByRole('button', { name: 'Remove: Barbell Bench Press (3 of 3)' })).toBeVisible();
+    await expect(builder.getByRole('button', { name: 'Reorder: Barbell Bench Press (1 of 3)' })).toBeVisible();
+    await expect(builder.getByRole('button', { name: 'Reorder: Barbell Bench Press (3 of 3)' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save routine' }).click();
 
@@ -137,7 +137,7 @@ test.describe('Routines', () => {
     await addExerciseToRoutine(page, 'Barbell Back Squat');
 
     const dialog = routineBuilder(page);
-    await expect(dialog.getByRole('button', { name: 'Remove: Barbell Bench Press (1 of 3)' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Reorder: Barbell Bench Press (1 of 3)' })).toBeVisible();
 
     // Drag the first row's handle down onto the third row -- past the second row on the way,
     // which is the point: dnd-kit only commits a reorder on drop, so passing over row 2 en route
@@ -158,24 +158,20 @@ test.describe('Routines', () => {
     await page.waitForTimeout(300);
 
     // Bench Press dropped onto Squat's slot -> Overhead Press and Squat both shift up one.
-    await expect(dialog.getByRole('button', { name: 'Remove: Dumbbell Overhead Press (1 of 3)' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Remove: Barbell Back Squat (2 of 3)' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Remove: Barbell Bench Press (3 of 3)' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Reorder: Dumbbell Overhead Press (1 of 3)' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Reorder: Barbell Back Squat (2 of 3)' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Reorder: Barbell Bench Press (3 of 3)' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Dumbbell Overhead Press, Barbell Back Squat, Barbell Bench Press')).toBeVisible();
   });
 
-  // The builder row used to wrap as one flex line, so at iPhone portrait width the remove button
-  // dropped onto a line of its own under the target fields. The grip and the X are the row's two
-  // ends and must stay on one line; only the body between them may wrap. Asserted as structure
-  // (same line, X at the right edge), never as "this text fits" -- text fit depends on the runner's
-  // fonts.
-  //
-  // The name runs out to the step's Details arrow, which sits beside the X: nothing (no target
-  // fields) between them. Run at phone and tablet width.
+  // A compact row (the builder hand-off, Dec 2026): grip, picture, name, chevron, on one line at
+  // phone and tablet width. Everything but the grip is one button that opens the step's sheet, and
+  // Remove lives in that sheet, not on the row. Asserted as structure, never as "this text fits"
+  // -- text fit depends on the runner's fonts.
   for (const viewport of [{ width: 375, height: 812 }, { width: 820, height: 1180 }]) {
-    test(`at ${viewport.width}px, a routine row is grip, picture, name, remove -- the name running out to the X`, async ({ page, request }) => {
+    test(`at ${viewport.width}px, a routine row is grip, picture, name -- one tap opens the step`, async ({ page, request }) => {
       await page.setViewportSize(viewport);
       await registerHousehold(page, request, 'Casey');
 
@@ -186,37 +182,37 @@ test.describe('Routines', () => {
       const builder = routineBuilder(page);
       const grip = builder.getByRole('button', { name: 'Reorder: Dumbbell Overhead Press (1 of 1)' });
       const details = builder.getByRole('button', { name: 'Details: Dumbbell Overhead Press (1 of 1)' });
-      const remove = builder.getByRole('button', { name: 'Remove: Dumbbell Overhead Press (1 of 1)' });
       const name = builder.getByText('Dumbbell Overhead Press', { exact: true });
       // The exercise's picture (decoration, aria-hidden), drawn for a library exercise.
       const picture = builder.locator('li.routine-step .exercise-thumb');
-      await expect(remove).toBeVisible();
       await expect(picture).toHaveAttribute('data-thumb', 'image');
+      await expect(builder.getByRole('button', { name: /^Remove: / })).toHaveCount(0);
       await expect(builder.getByLabel(/Target weight|Target reps/)).toHaveCount(0);
 
       const gripBox = await grip.boundingBox();
       const detailsBox = await details.boundingBox();
-      const removeBox = await remove.boundingBox();
       const nameBox = await name.boundingBox();
       const pictureBox = await picture.boundingBox();
-      if (!gripBox || !detailsBox || !removeBox || !nameBox || !pictureBox) throw new Error('Routine row controls have no layout box');
+      if (!gripBox || !detailsBox || !nameBox || !pictureBox) throw new Error('Routine row controls have no layout box');
 
-      // The picture sits between the grip and the name, no taller than the grip: it adds no height.
+      // Grip, then picture, then name, left to right; the picture no taller than the grip.
       expect(pictureBox.x).toBeGreaterThanOrEqual(gripBox.x + gripBox.width);
       expect(nameBox.x).toBeGreaterThanOrEqual(pictureBox.x + pictureBox.width);
       expect(pictureBox.height).toBeLessThanOrEqual(gripBox.height);
-      expect(pictureBox.y).toBeGreaterThanOrEqual(gripBox.y - 1);
-      expect(pictureBox.y + pictureBox.height).toBeLessThanOrEqual(gripBox.y + gripBox.height + 1);
+      // Same line: the picture's vertical centre falls inside the grip's own height.
+      const pictureCentreY = pictureBox.y + pictureBox.height / 2;
+      expect(pictureCentreY).toBeGreaterThan(gripBox.y);
+      expect(pictureCentreY).toBeLessThan(gripBox.y + gripBox.height);
+      // The one button holds the picture and the name, out to the row's end.
+      expect(detailsBox.x).toBeLessThanOrEqual(pictureBox.x);
+      expect(detailsBox.x + detailsBox.width).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
 
-      // Same line: the X's vertical centre falls inside the grip's own height.
-      const removeCentreY = removeBox.y + removeBox.height / 2;
-      expect(removeCentreY).toBeGreaterThan(gripBox.y);
-      expect(removeCentreY).toBeLessThan(gripBox.y + gripBox.height);
-      // The X is the row's right end, past the arrow, which is past the name...
-      expect(removeBox.x).toBeGreaterThanOrEqual(detailsBox.x + detailsBox.width);
-      expect(detailsBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
-      // ...and the name fills the space up to the arrow: nothing wider than the row's gap between them.
-      expect(detailsBox.x - (nameBox.x + nameBox.width)).toBeLessThanOrEqual(8);
+      // Remove is in the step's sheet, and Undo brings the step back.
+      await details.click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Remove: Dumbbell Overhead Press (1 of 1)' }).click();
+      await expect(grip).toHaveCount(0);
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await expect(grip).toBeVisible();
     });
   }
 

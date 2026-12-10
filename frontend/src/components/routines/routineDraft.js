@@ -1,5 +1,15 @@
 import { arrayMove } from '@dnd-kit/sortable';
-import { ROUTINE_STANDARD, ROUTINE_TIMED, isTimedRoutine, withStepDefaults } from '../../utils/timedSteps';
+import {
+  MAIN,
+  ROUNDS_MAX,
+  ROUTINE_STANDARD,
+  ROUTINE_TIMED,
+  isTimedRoutine,
+  roundsOf,
+  sectionOf,
+  sectionRank,
+  withStepDefaults,
+} from '../../utils/timedSteps';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -50,6 +60,12 @@ import { ROUTINE_STANDARD, ROUTINE_TIMED, isTimedRoutine, withStepDefaults } fro
 // the way out (routineRequest), so what the page shows is what is saved. A draft persisted before
 // phase 3 has none of these: an ordinary routine with no settings, which is what it was.
 
+// Rounds and sections (V147, the routine builder hand-off). The draft also holds `rounds`,
+// `roundRestSeconds` and `roundRestUntilReady`, and each row its `section` (warmup | main | cooldown).
+// Rows are kept in section order (warm-up, main, cool-down) after every change, so the page draws
+// each section as one run of rows and the request is already in the order the server keeps. A draft
+// persisted before sections has none of these: one round, every row main.
+
 // Whether a routine's page shows everyone's own targets: only on a TIMED routine (Nate, Dec 6). On
 // a plain routine the fields were one more thing per step to look past. `routine` is a RoutineDto or
 // a draft. Only the fields are hidden: the targets still load, ride along and go back on save, and
@@ -59,7 +75,19 @@ export function showsTargets(routine) {
 }
 
 function settingsOf(r) {
-  return [r.stepMode ?? null, r.durationSeconds ?? null, r.restAfterSeconds ?? null, r.note ?? null];
+  return [r.stepMode ?? null, r.durationSeconds ?? null, r.restAfterSeconds ?? null, r.note ?? null, sectionOf(r)];
+}
+
+function roundsPartOf(d) {
+  return [roundsOf(d), d?.roundRestSeconds > 0 ? d.roundRestSeconds : null, d?.roundRestUntilReady === true];
+}
+
+// Stable: each section keeps its own order.
+function inSectionOrder(rows) {
+  return rows
+    .map((r, i) => [r, i])
+    .sort((a, b) => sectionRank(sectionOf(a[0])) - sectionRank(sectionOf(b[0])) || a[1] - b[1])
+    .map(([r]) => r);
 }
 
 function stepsOf(rows) {
@@ -67,7 +95,7 @@ function stepsOf(rows) {
 }
 
 export function draftFromRoutine(routine) {
-  const rows = (routine?.exercises ?? []).map((e, i) => {
+  const loaded = (routine?.exercises ?? []).map((e, i) => {
     const own = e.ownTarget !== false;
     return {
       key: i + 1,
@@ -81,9 +109,14 @@ export function draftFromRoutine(routine) {
       durationSeconds: e.durationSeconds ?? null,
       restAfterSeconds: e.restAfterSeconds ?? null,
       note: e.note ?? null,
+      section: sectionOf(e),
     };
   });
+  const rows = inSectionOrder(loaded);
   const name = routine?.name ?? '';
+  const rounds = roundsOf(routine);
+  const roundRestSeconds = routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null;
+  const roundRestUntilReady = routine?.roundRestUntilReady === true;
   const family = routine?.family === true;
   const timed = isTimedRoutine(routine);
   return {
@@ -94,9 +127,12 @@ export function draftFromRoutine(routine) {
     // Absent (a routine cached before 2a) is "yes": the server still refuses, with its own message.
     editable: routine?.editable !== false,
     managedByName: routine?.managedByName ?? null,
+    rounds,
+    roundRestSeconds,
+    roundRestUntilReady,
     rows,
     nextKey: rows.length + 1,
-    base: { name, family, timed, steps: stepsOf(rows) },
+    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, steps: stepsOf(rows) },
   };
 }
 
@@ -106,6 +142,7 @@ export function isDraftDirty(draft) {
   if (draft.name !== draft.base?.name) return true;
   if (!!draft.family !== !!draft.base?.family) return true;
   if (!!draft.timed !== !!draft.base?.timed) return true;
+  if (JSON.stringify(roundsPartOf(draft)) !== JSON.stringify(roundsPartOf(draft.base))) return true;
   return JSON.stringify(stepsOf(draft.rows)) !== JSON.stringify(draft.base?.steps ?? []);
 }
 
@@ -122,6 +159,29 @@ export function setDraftFamily(draft, family) {
 export function setDraftTimed(draft, timed, exerciseOf) {
   if (!timed) return { ...draft, timed: false };
   return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
+}
+
+// The Rounds stepper (1 to ROUNDS_MAX). Going back to 1 keeps the rest between rounds, hidden.
+export function setDraftRounds(draft, rounds) {
+  return { ...draft, rounds: Math.max(1, Math.min(ROUNDS_MAX, Math.floor(rounds) || 1)) };
+}
+
+// The rest between rounds: a time (picking one turns Until ready off), or Until ready.
+export function setDraftRoundRest(draft, { seconds, untilReady }) {
+  return {
+    ...draft,
+    roundRestSeconds: seconds === undefined ? (draft.roundRestSeconds ?? null) : seconds > 0 ? seconds : null,
+    roundRestUntilReady: untilReady === undefined ? draft.roundRestUntilReady === true : !!untilReady,
+  };
+}
+
+// "Use for all steps": this step's rest after, copied to every step in its section.
+export function copyRestToSection(draft, key) {
+  const source = draft.rows.find((r) => r.key === key);
+  if (!source) return draft;
+  const section = sectionOf(source);
+  const rest = source.restAfterSeconds > 0 ? source.restAfterSeconds : null;
+  return { ...draft, rows: draft.rows.map((r) => (sectionOf(r) === section ? { ...r, restAfterSeconds: rest } : r)) };
 }
 
 // One step's shared settings: any of stepMode, durationSeconds, restAfterSeconds, note.
@@ -158,9 +218,10 @@ export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUn
   };
 }
 
-// Appended in the order given -- the order they were ticked ("Add 4", Nate, Dec 3). On a timed
-// routine each takes its defaults.
-export function appendExercises(draft, exerciseIds, exerciseOf) {
+// Appended in the order given -- the order they were ticked ("Add 4", Nate, Dec 3) -- at the end of
+// their section (the add screen's Warm-up / Workout / Cool-down; Workout when none is given). On a
+// timed routine each takes its defaults.
+export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN) {
   let nextKey = draft.nextKey;
   const added = exerciseIds.map((exerciseId) => {
     const row = {
@@ -174,20 +235,46 @@ export function appendExercises(draft, exerciseIds, exerciseOf) {
       durationSeconds: null,
       restAfterSeconds: null,
       note: null,
+      section: sectionOf({ section }),
     };
     return draft.timed ? withStepDefaults(row, exerciseOf?.(exerciseId)) : row;
   });
-  return { ...draft, rows: [...draft.rows, ...added], nextKey };
+  return { ...draft, rows: inSectionOrder([...draft.rows, ...added]), nextKey };
 }
 
 export function removeRow(draft, key) {
   return { ...draft, rows: draft.rows.filter((r) => r.key !== key) };
 }
 
-// One position at a time (the grip's arrow keys), or from one index to another (a drag's drop).
+// Undo after a remove: the row back where it was.
+export function restoreRow(draft, row, index) {
+  if (draft.rows.some((r) => r.key === row.key)) return draft;
+  const rows = [...draft.rows];
+  rows.splice(Math.max(0, Math.min(index, rows.length)), 0, row);
+  return { ...draft, rows: inSectionOrder(rows) };
+}
+
+// A drag's drop, from one index to another. The step joins the section of the step it was dropped
+// on, so dragging a step past a heading moves it into that section (the hand-off: no section control
+// in the step editor).
 export function moveRow(draft, fromIndex, toIndex) {
   if (toIndex < 0 || toIndex >= draft.rows.length || fromIndex === toIndex) return draft;
-  return { ...draft, rows: arrayMove(draft.rows, fromIndex, toIndex) };
+  const section = sectionOf(draft.rows[toIndex]);
+  const moved = arrayMove(draft.rows, fromIndex, toIndex).map((r, i) => (i === toIndex ? { ...r, section } : r));
+  return { ...draft, rows: inSectionOrder(moved) };
+}
+
+// The grip's arrow keys: one position up or down. At a section's edge the step first crosses the
+// heading into the next section (it becomes that section's first or last step), the keyboard's way
+// of moving between sections.
+export function moveRowByOne(draft, index, dir) {
+  const row = draft.rows[index];
+  const neighbour = draft.rows[index + dir];
+  if (!row || !neighbour) return draft;
+  if (sectionOf(neighbour) !== sectionOf(row)) {
+    return { ...draft, rows: draft.rows.map((r, i) => (i === index ? { ...r, section: sectionOf(neighbour) } : r)) };
+  }
+  return { ...draft, rows: arrayMove(draft.rows, index, index + dir) };
 }
 
 // The create/update request. Duplicates are kept in order: the server stores one row per position.
@@ -198,7 +285,10 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
     name: draft.name.trim(),
     family: !!draft.family,
     routineType: draft.timed ? ROUTINE_TIMED : ROUTINE_STANDARD,
-    exercises: draft.rows.map((r) => {
+    rounds: roundsOf(draft),
+    roundRestSeconds: draft.roundRestSeconds > 0 ? draft.roundRestSeconds : 0,
+    roundRestUntilReady: draft.roundRestUntilReady === true,
+    exercises: inSectionOrder(draft.rows).map((r) => {
       const row = draft.timed ? withStepDefaults(r, exerciseOf?.(r.exerciseId)) : r;
       return {
         ...(row.stepId != null ? { id: row.stepId } : {}),
@@ -212,6 +302,7 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
         durationSeconds: row.durationSeconds ?? null,
         restAfterSeconds: row.restAfterSeconds ?? null,
         note: row.note?.trim() ? row.note.trim() : null,
+        section: sectionOf(row),
       };
     }),
   };

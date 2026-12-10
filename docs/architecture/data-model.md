@@ -702,3 +702,33 @@ workout would have replaced the session bar's workout on the device.
 The rules live once per side, `SetMeasures#ranksOnValue` / `#ranksOnWeight` / `#activeSeconds` and
 `formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV import and export
 of the three is deferred (`import-export.md`).
+
+## Rounds and sections (V147)
+
+The builder hand-off (Duet with Nate, Dec 2026) added the shape most workout programs actually
+have: a warm-up, a block that repeats, and a cool-down. The invariants are in
+`.claude/rules/workout-data-model.md`, "Rounds and sections".
+
+**Why on the routine and the step, not a new table.** A section is one fact about one step, and
+rounds and the round rest are facts about the routine; a section table would need its own order,
+its own ids for the player and report, and a migration story for every existing routine. Instead
+every step defaults to `main` and every routine to one round, so nothing that existed changed.
+
+**Why the server sorts.** Section order is position order with a constraint on top. Builds from
+before V147 send no section and cannot reorder across a heading, but a stale draft or a future
+client could send a warm-up step after a workout step; the server's stable sort by section rank
+keeps the stored order meaningful (the player reads it top to bottom), and the draft does the same
+on load.
+
+**Why early access gates only the start.** The switch is the same as Timed: a household that
+loses early access keeps what it built, and an older build saving such a routine sends no rounds
+and no sections, which the server reads as "leave them".
+
+**The total.** `Warm-up + rounds x (Workout + its rests) + (rounds - 1) x round rest + Cool-down`.
+A step with no time (Until done) is counted once however many rounds it plays, and an until-ready
+round rest adds nothing, so the bar says "plus N untimed steps and rests until ready" rather than
+pretending to know.
+
+**Not yet:** the player plays a routine's steps once (its own hand-off adds rounds), and the AI
+connector's routine listing does not describe sections.
+

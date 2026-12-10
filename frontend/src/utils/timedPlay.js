@@ -72,7 +72,7 @@ export function segmentsOf(steps) {
   list.forEach((step, index) => {
     const timed = step.stepMode === COUNTDOWN && !needsTime(step) && step.durationSeconds > 0;
     segments.push({ kind: STEP, step: index, seconds: timed ? step.durationSeconds : null });
-    const rest = restAfter(step, index, list.length);
+    const rest = restAfter(step, index, list.length, list[index + 1]);
     if (rest > 0) segments.push({ kind: REST, step: index, seconds: rest });
   });
   return segments;
