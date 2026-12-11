@@ -13,10 +13,11 @@ import { apiClient } from './client';
 //
 // A timed routine's review (phase 5) adds three facts, each sent only when set: `elapsedSeconds` (a
 // rep step's time), `clockTimed` (a Countdown's hold: the clock's time, not the person's) and
-// `weightNotRecorded` (saved with no weight to use). Older servers ignore unknown fields.
+// `weightNotRecorded` (saved with no weight to use); and `repsNotRecorded` (V148: saved with no reps
+// anyone knew, so its 0 is unknown, not a failed set). Older servers ignore unknown fields.
 export function logLiveSet(
   personId,
-  { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded },
+  { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded },
 ) {
   return apiClient.post(`/api/people/${personId}/live-sets`, {
     exerciseId,
@@ -29,6 +30,7 @@ export function logLiveSet(
     ...(elapsedSeconds != null ? { elapsedSeconds } : {}),
     ...(clockTimed ? { clockTimed: true } : {}),
     ...(weightNotRecorded ? { weightNotRecorded: true } : {}),
+    ...(repsNotRecorded ? { repsNotRecorded: true } : {}),
   });
 }
 

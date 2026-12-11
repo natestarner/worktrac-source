@@ -37,6 +37,12 @@ function isBodyweight(set) {
 //   —×10              a weight not recorded (weightNotRecorded): the 0 stored is "unknown", not
 //                     bodyweight, so it never reads "BW"
 //   135lb×8 in 0:50   a rep step's time (elapsedSeconds), after the set
+//   35lb×—            reps not recorded (repsNotRecorded, V148): the 0 stored is "unknown", not a
+//                     failed set
+function repsText(set) {
+  return set?.repsNotRecorded ? '—' : set.reps;
+}
+
 function timeTaken(set) {
   return set?.elapsedSeconds != null && !isHold(set) ? ` in ${formatRestTime(set.elapsedSeconds)}` : '';
 }
@@ -46,9 +52,10 @@ export function formatSet(set) {
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight}${set.unit || 'lb'}×${time}` : time;
   }
-  if (set?.weightNotRecorded) return `—×${set.reps}${timeTaken(set)}`;
+  if (set?.weightNotRecorded) return `—×${repsText(set)}${timeTaken(set)}`;
+  if (set?.repsNotRecorded && isBodyweight(set)) return `BW×—${timeTaken(set)}`;
   if (isBodyweight(set)) return `BW×${set.reps}${timeTaken(set)}`;
-  return `${set.weight}${set.unit || 'lb'}×${set.reps}${timeTaken(set)}`;
+  return `${set.weight}${set.unit || 'lb'}×${repsText(set)}${timeTaken(set)}`;
 }
 
 export function formatSetSpaced(set) {
@@ -56,9 +63,10 @@ export function formatSetSpaced(set) {
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight} ${set.unit || 'lb'} × ${time}` : time;
   }
-  if (set?.weightNotRecorded) return `— × ${set.reps}${timeTaken(set)}`;
+  if (set?.weightNotRecorded) return `— × ${repsText(set)}${timeTaken(set)}`;
+  if (set?.repsNotRecorded && isBodyweight(set)) return `BW × —${timeTaken(set)}`;
   if (isBodyweight(set)) return `BW × ${set.reps}${timeTaken(set)}`;
-  return `${set.weight} ${set.unit || 'lb'} × ${set.reps}${timeTaken(set)}`;
+  return `${set.weight} ${set.unit || 'lb'} × ${repsText(set)}${timeTaken(set)}`;
 }
 
 // A trainer's PRESCRIBED target, as text. Lives here rather than beside the Log screen for the

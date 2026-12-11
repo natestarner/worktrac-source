@@ -569,6 +569,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       if (vars.elapsedSeconds != null) payload.elapsedSeconds = vars.elapsedSeconds;
       if (vars.clockTimed) payload.clockTimed = true;
       if (vars.weightNotRecorded) payload.weightNotRecorded = true;
+      if (vars.repsNotRecorded) payload.repsNotRecorded = true;
       return vars.mode === 'session'
         ? logSetIntoSession(vars.sessionId, payload)
         : logLiveSet(vars.personId, payload);

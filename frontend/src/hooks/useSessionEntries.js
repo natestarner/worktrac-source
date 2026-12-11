@@ -138,6 +138,7 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       ...(vars.elapsedSeconds != null ? { elapsedSeconds: vars.elapsedSeconds } : {}),
       ...(vars.clockTimed ? { clockTimed: true } : {}),
       ...(vars.weightNotRecorded ? { weightNotRecorded: true } : {}),
+      ...(vars.repsNotRecorded ? { repsNotRecorded: true } : {}),
       optimistic: true,
     });
   }

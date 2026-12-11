@@ -1,47 +1,62 @@
 import { convertWeight } from './formulas';
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
-import { resultsFor } from './timedPlay';
+import { formatRestTime } from './datetime';
+import { MAIN, sectionOf } from './timedSteps';
 
-// A timed routine's review (phase 5): what each person did at each step, ready to save as sets.
-// Pure, so the screen, its tests and the save cannot disagree about what a row means.
+// A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
+// at each step, ready to save as sets. Pure, so the screen, its tests and the save cannot disagree
+// about what a line means.
 //
-// Where each number comes from (plan, Phase 5):
-//   time     what actually happened: the countdown, or the time taken on an Until done step
+// ROWS and LINES. The player expands a routine's rounds at Start (playSteps.js), so `run.steps` holds
+// one step per round, each with its own result. A ROW is one of those (one round of one exercise, for
+// one person) and saves as one set. A LINE is what the review shows: one exercise, its rounds together
+// ("35 lb × 12, 12, 10"), grouped by the step's place in the routine (`baseIndex`).
+//
+// Where each number starts (plan, Phase 5; unchanged by the hand-off):
+//   time     what actually happened: the countdown's full time, or the time taken on an Until done step
 //   weight   the person's own target, else their last weight on that exercise, else -- for a
-//            bodyweight exercise -- 0, else NOT RECORDED (saved as 0 with weightNotRecorded, so it
-//            counts as a set and a workout and ranks for nothing: formulas.js#ranksOnWeight)
-//   reps     the person's own target, else their last reps, else NOT KNOWN: the review asks for them
-//            (needsReps) and saves nothing until they are typed or the step is unticked. Never 0,
-//            which is a real value -- a failed set (formatSet.js) -- and would also put a weight
-//            lifted zero times on the records.
-//   ticked   every step the person did; a skipped step (or one they were not there for) starts
-//            unticked
+//            bodyweight exercise or a hold -- 0, else UNKNOWN
+//   reps     the person's own target, else their last reps, else UNKNOWN
+//   ticked   every round the person did; a skipped one (or one they were not there for) starts off
 //
-// The person's edits ("Edit by person") live on the run itself, `run.review[personId][index]`, so
-// they are written to the device with the run on every change (timedPlayPersistence) and an
-// unsaved review keeps them until it is saved or discarded.
+// An unknown number is MARKED, never required (Nate, Dec 11: "I don't want to require it to be able to
+// record their routine/workout"): the line is amber with a "?" until someone types it, and a round left
+// that way saves as done with the number not recorded -- weight 0 + weightNotRecorded, reps 0 +
+// repsNotRecorded (V145, V148) -- so it counts as a set and a workout and ranks for nothing
+// (formulas.js#ranksOnValue). Never a plain 0: 0 reps is a failed set and 0 lb is bodyweight.
+//
+// The person's edits live on the run itself, `run.review[personId][index]` per round, so they are
+// written to the device with the run on every change (timedPlayPersistence) and an unsaved review
+// keeps them until it is saved or discarded. A line's "different weight each round" switch is
+// `run.review[personId]['line-<key>']`.
 
-// The latest set a person logged on an exercise, from their History (newest first) -- for the
-// weight and reps a step falls back to when they have no target. A set saved with its weight not
-// recorded still knows its reps, so `forReps` keeps it (Duet run, Dec 8: a routine's second run
-// asked again for the reps its first run saved); its 0 is never a weight to offer.
+// The latest set a person logged on an exercise, from their History (newest first) -- for the weight
+// and reps a step falls back to when they have no target. A set saved with its weight not recorded
+// still knows its reps, and one saved with its reps not recorded still knows its weight (Duet run,
+// Dec 8: a routine's second run asked again for the reps its first run saved); an unknown number is
+// never one to offer.
 export function lastSetOn(history, exerciseId, { forReps = false } = {}) {
   for (const session of history ?? []) {
     const entry = session.entries?.find((e) => String(e.exerciseId) === String(exerciseId));
     const sets =
-      entry?.sets?.filter((s) => (forReps || !s.weightNotRecorded) && s.durationSeconds == null) ?? [];
+      entry?.sets?.filter(
+        (s) => (forReps ? !s.repsNotRecorded : !s.weightNotRecorded) && s.durationSeconds == null,
+      ) ?? [];
     if (sets.length > 0) return sets[sets.length - 1];
   }
   return null;
 }
 
-// One person's rows. `exerciseOf(id)` is the catalog row (tracking and load type); `historyOf`
-// that person's flat History; `defaultUnit` the household's unit.
+// One person's rows, one per round of every step, in routine order. `exerciseOf(id)` is the catalog
+// row (tracking and load type); `history` that person's flat History; `defaultUnit` the household's.
+// Steps the person was not there for are included, turned off, so a line shows every round ("–").
 export function reviewRows(run, personId, { exerciseOf = () => null, history = [], defaultUnit = 'lb' } = {}) {
   const edits = run.review?.[personId] ?? {};
-  return resultsFor(run, personId).map(({ index, step, result }) => {
+  return (run.steps ?? []).map((step, index) => {
+    const result = run.results?.[index]?.[personId] ?? null;
     const exercise = exerciseOf(step.exerciseId);
     const timed = exercise?.trackingType === 'duration';
+    const bodyweight = isBodyweightLoad(loadTypeOf(exercise));
     const did = result != null && !result.skipped;
     const target = step.targets?.[personId] ?? null;
     const last = timed ? null : lastSetOn(history, step.exerciseId);
@@ -55,29 +70,37 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
       unit = target.unit || defaultUnit;
     } else if (last) {
       weight = convertWeight(Number(last.weight), last.unit || 'lb', defaultUnit);
-    } else if (isBodyweightLoad(loadTypeOf(exercise)) || timed) {
+    } else if (bodyweight || timed) {
       // A bodyweight exercise's 0 is real, and so is a hold's with nothing added.
       weight = 0;
     }
     if (edit.weight !== undefined) weight = edit.weight;
 
     const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? lastReps?.reps ?? null);
-    // A step the person did not do has no time of its own; ticked anyway, a Countdown keeps its set
-    // time and anything else its own measure alone.
-    // An edited time wins (the review's Time field: a Countdown left running past the hold, Nate,
-    // Dec 8); 0:00 on its wheel is null, which falls back to the step's set time below.
+    // A round the person did not do has no time of its own; turned on anyway, a Countdown keeps its set
+    // time and anything else its own measure alone. An edited time wins (the sheet's Time: a Countdown
+    // left running past the hold, Nate, Dec 8); 0:00 on its wheel is null, which falls back to the
+    // step's set time.
     const seconds = edit.seconds !== undefined ? edit.seconds : did ? result.seconds : null;
     return {
       index,
+      key: step.baseIndex ?? index,
+      round: step.round ?? null,
+      section: sectionOf(step),
       stepId: step.stepId ?? null,
       exerciseId: step.exerciseId,
       exerciseName: step.exerciseName ?? exercise?.name ?? 'Exercise',
+      note: step.note?.trim() || null,
       timed,
+      bodyweight,
+      // A hold shows a weight only when the person's target for it has some (the hand-off).
+      showsWeight: !timed || Number(target?.weight) > 0,
       seconds,
       clockTimed: did ? !!result.clockTimed : false,
       endedAt: result?.endedAt ?? null,
       skipped: !did,
       saved: !!result?.set,
+      savedSet: result?.set ?? null,
       ticked: edit.ticked !== undefined ? edit.ticked : did,
       weight,
       unit,
@@ -87,29 +110,134 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
   });
 }
 
-// A rep step the person did, with no reps anyone knows: the review asks for them before it saves.
+// One person's lines: each exercise with its rounds, in routine order.
+export function reviewLines(rows) {
+  const lines = [];
+  const byKey = new Map();
+  for (const row of rows) {
+    let line = byKey.get(row.key);
+    if (!line) {
+      line = {
+        key: row.key,
+        section: row.section,
+        exerciseId: row.exerciseId,
+        exerciseName: row.exerciseName,
+        note: row.note,
+        timed: row.timed,
+        bodyweight: row.bodyweight,
+        showsWeight: row.showsWeight,
+        rounds: [],
+      };
+      byKey.set(row.key, line);
+      lines.push(line);
+    }
+    line.rounds.push(row);
+  }
+  return lines;
+}
+
+// A round that is on, not saved yet, and has a number nobody knows: the line's amber mark. A weight
+// is wanted only where one is expected (never at bodyweight, never on a hold).
 export function needsReps(row) {
   return !row.timed && row.ticked && !row.saved && row.reps == null;
 }
 
-// What a row saves, or null when it saves nothing (unticked, already saved during the run, or its
-// reps not known yet -- needsReps).
-// A hold with no time of its own (a skipped step ticked) takes its step's set time, or 30 seconds;
-// the server refuses a hold under 1 second, and a 4xx would discard the queued set.
+export function needsWeight(row) {
+  return !row.timed && !row.bodyweight && row.ticked && !row.saved && row.weight == null;
+}
+
+export function needsNumbers(row) {
+  return needsReps(row) || needsWeight(row);
+}
+
+export function lineNeeds(line) {
+  return line.rounds.some(needsNumbers);
+}
+
+// "reps", "weight", or "weight and reps": what a line still wants, for its chip and its sheet.
+export function askText(rows) {
+  const reps = rows.some(needsReps);
+  const weight = rows.some(needsWeight);
+  if (reps && weight) return 'weight and reps';
+  return reps ? 'reps' : weight ? 'weight' : '';
+}
+
+const DASH = '–';
+
+function numberText(value) {
+  return value == null ? '?' : String(value);
+}
+
+function holdSeconds(row) {
+  if (row.saved && row.savedSet?.durationSeconds != null) return row.savedSet.durationSeconds;
+  return Math.max(1, Math.round(row.seconds ?? row.fallbackSeconds ?? 30));
+}
+
+// The values a round shows: what was saved during the workout where the device knows it, else what
+// this review will save.
+export function shownWeight(row) {
+  return row.saved && row.savedSet?.weight != null ? Number(row.savedSet.weight) : row.weight;
+}
+
+export function shownReps(row) {
+  return row.saved && row.savedSet?.reps != null ? row.savedSet.reps : row.reps;
+}
+
+export function shownSeconds(row) {
+  return holdSeconds(row);
+}
+
+// A line's values on one line of text, the builder's way (the hand-off, "Match all three"):
+//   "35 lb × 12, 12, 10"    one weight
+//   "15, 15, 15 reps"       at bodyweight (nothing added)
+//   "0:20, 0:20, 0:15"      a hold
+//   "25×10, 20×10, 20×8 lb" the weight changes
+// A round that won't be saved is "–", a number nobody knows "?", and a line with every round off is
+// "Skipped". `state` is 'off', 'need' or ''.
+export function lineText(line) {
+  const on = (row) => row.ticked || row.saved;
+  const rounds = line.rounds;
+  if (!rounds.some(on)) return { text: 'Skipped', state: 'off' };
+  const state = lineNeeds(line) ? 'need' : '';
+  const weights = [...new Set(rounds.filter(on).map(shownWeight))];
+  const unit = rounds[0].unit;
+  if (line.timed) {
+    const times = rounds.map((r) => (on(r) ? formatRestTime(holdSeconds(r)) : DASH)).join(', ');
+    if (weights.length === 1 && Number(weights[0]) > 0) return { text: `${weights[0]} ${unit} × ${times}`, state };
+    return { text: times, state };
+  }
+  const reps = rounds.map((r) => (on(r) ? numberText(shownReps(r)) : DASH)).join(', ');
+  if (weights.length === 1) {
+    const [w] = weights;
+    if (w != null && Number(w) === 0 && line.bodyweight) return { text: `${reps} reps`, state };
+    return { text: `${numberText(w)} ${unit} × ${reps}`, state };
+  }
+  const each = rounds
+    .map((r) => (on(r) ? `${numberText(shownWeight(r))}×${numberText(shownReps(r))}` : DASH))
+    .join(', ');
+  return { text: `${each} ${unit}`, state };
+}
+
+// What a round saves, or null when it saves nothing (turned off, or already saved during the run).
+// A number nobody knows saves as not recorded (above). A hold with no time of its own (a skipped round
+// turned on) takes its step's set time, or 30 seconds; the server refuses a hold under 1 second, and a
+// 4xx would discard the queued set.
 export function rowSet(row) {
-  if (!row.ticked || row.saved || needsReps(row)) return null;
-  const known = row.weight != null && Number.isFinite(Number(row.weight));
+  if (!row.ticked || row.saved) return null;
+  const weightKnown = row.weight != null && Number.isFinite(Number(row.weight));
+  const repsKnown = row.timed || (row.reps != null && Number.isFinite(Number(row.reps)));
   const set = {
     exerciseId: row.exerciseId,
     exerciseName: row.exerciseName,
     unit: row.unit,
-    weight: known ? Number(row.weight) : 0,
-    reps: row.timed ? 0 : Math.max(0, Math.round(Number(row.reps) || 0)),
-    durationSeconds: row.timed ? Math.max(1, Math.round(row.seconds ?? row.fallbackSeconds ?? 30)) : null,
+    weight: weightKnown ? Number(row.weight) : 0,
+    reps: row.timed || !repsKnown ? 0 : Math.max(0, Math.round(Number(row.reps))),
+    durationSeconds: row.timed ? holdSeconds(row) : null,
   };
   if (!row.timed && row.seconds != null) set.elapsedSeconds = row.seconds;
   if (row.timed && row.clockTimed) set.clockTimed = true;
-  if (!known) set.weightNotRecorded = true;
+  if (!weightKnown) set.weightNotRecorded = true;
+  if (!repsKnown) set.repsNotRecorded = true;
   return set;
 }
 
@@ -118,11 +246,11 @@ function isoOf(ms) {
   return ms == null ? null : new Date(ms).toISOString();
 }
 
-// The LOG_SET writes saving one person's review: live sets, in the routine run, at the time each
-// step ended (clientLoggedAt), so History shows each at its real time and the server places them in
-// the run's own workout however late the save (WorkoutSessionService#sessionForRoutineSet).
-// The idempotency key is the run and the step, so a second save of the same review can never log a
-// set twice.
+// The LOG_SET writes saving one person's review, one per round: live sets, in the routine run, at the
+// time each round ended (clientLoggedAt), so History shows each at its real time and the server places
+// them in the run's own workout however late the save (WorkoutSessionService#sessionForRoutineSet).
+// The idempotency key is the run and the round's own step (`index` is already per round: the player
+// expands rounds into steps), so a second save of the same review can never log a set twice.
 export function reviewWrites(run, personId, rows) {
   const person = run.people.find((p) => String(p.personId) === String(personId));
   if (!person) return [];
@@ -153,8 +281,9 @@ export function reviewWrites(run, personId, rows) {
 }
 
 // A set logged on the Log page during the run, for this step and person (LogTab): the review shows
-// it as saved and never logs it again. A step not yet left keeps the mark when it is
-// (timedPlay.js#recordStep carries `set` over).
+// it as saved and never logs it again. `set` carries the set's tempId and (from the review hand-off
+// on) its weight, reps and time, so the sheet can show what was saved. A step not yet left keeps the
+// mark when it is (timedPlay.js#recordStep carries `set` over).
 export function markStepSaved(run, stepIndex, personId, set) {
   const forStep = run.results?.[stepIndex] ?? {};
   return {
@@ -163,18 +292,49 @@ export function markStepSaved(run, stepIndex, personId, set) {
   };
 }
 
-// One edit to one row, as a new run (TimedPlayContext's replace).
+// One edit to one round, as a new run (TimedPlayContext's replace).
 export function editRow(run, personId, index, change) {
+  return editRows(run, personId, [index], change);
+}
+
+// The same edit to several rounds at once (a line's "every round" weight, "Don't save any rounds").
+export function editRows(run, personId, indexes, change) {
+  const forPerson = { ...(run.review?.[personId] ?? {}) };
+  for (const index of indexes) forPerson[index] = { ...(forPerson[index] ?? {}), ...change };
+  return { ...run, review: { ...(run.review ?? {}), [personId]: forPerson } };
+}
+
+// A line's own setting (its weight split by round), kept beside its rounds' edits.
+export function editLine(run, personId, key, change) {
   const forPerson = run.review?.[personId] ?? {};
+  const id = `line-${key}`;
   return {
     ...run,
-    review: { ...(run.review ?? {}), [personId]: { ...forPerson, [index]: { ...(forPerson[index] ?? {}), ...change } } },
+    review: { ...(run.review ?? {}), [personId]: { ...forPerson, [id]: { ...(forPerson[id] ?? {}), ...change } } },
   };
 }
 
-// "3 of 5 done · 1 skipped" for the routine's end sheet, counted on what was saved.
-export function savedSummary(rows) {
-  const done = rows.filter((r) => r.ticked || r.saved).length;
-  const skipped = rows.length - done;
-  return { done, total: rows.length, skipped };
+// Whether a line shows a weight per round: chosen in the sheet, or because its rounds already differ.
+export function splitsWeight(run, personId, line) {
+  if (line.timed || line.rounds.length < 2) return false;
+  const setting = run.review?.[personId]?.[`line-${line.key}`] ?? {};
+  if (setting.split !== undefined) return setting.split;
+  return new Set(line.rounds.filter((r) => !r.saved).map((r) => r.weight)).size > 1;
+}
+
+// "3 of 5 done · 1 skipped" for the routine's end sheet, counted on EXERCISES, as the player's finish
+// counts them (the hand-off): an exercise is done when any round of it is saved.
+export function savedSummary(lines) {
+  const done = lines.filter((line) => line.rounds.some((r) => r.ticked || r.saved)).length;
+  return { done, total: lines.length, skipped: lines.length - done };
+}
+
+// How many sets a Save writes for one person's lines.
+export function setsToSave(lines) {
+  return lines.reduce((n, line) => n + line.rounds.filter((r) => r.ticked && !r.saved).length, 0);
+}
+
+// Whether the routine has sections to show (Warm-up / Workout / Cool-down), or is one list.
+export function isStructured(lines) {
+  return lines.some((line) => line.section !== MAIN);
 }

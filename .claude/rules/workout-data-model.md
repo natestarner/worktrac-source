@@ -611,7 +611,7 @@ timed and cardio steps in routines", Phase 3.
   "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
   shown to everyone doing that step.
 
-## Timed routines: the review and save (phase 5, V144-V146)
+## Timed routines: the review and save (phase 5, V144-V146, V148)
 
 The player logs nothing; its review turns each person's step results into sets
 (`utils/timedReview.js`, `components/timed/TimedReview.jsx`). Plan doc: "Huddle: timed and cardio
@@ -642,8 +642,9 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
   | `clock_timed` | a Countdown chose when the hold stopped | ranks like any hold (Nate, Dec 8: the review's Time field lets it be lowered, so one left alone was held for all of it) |
   | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
+  | `reps_not_recorded` (V148) | the reps are unknown, stored as 0 (never a failed set) | the same as `weight_not_recorded`; shown as "—" (`formatSet.js#repsText`) |
   `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
-  V146 covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
+  V146 (and V148 for `reps_not_recorded`) covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
   plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
   (`isHold`, ranking, the Time stepper), so it got its own column. CSV import/export of the three is
   deferred (`docs/architecture/import-export.md` lists them as not round-tripped yet).
@@ -653,11 +654,15 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
 - **The player and review hide the status banners** (`AppShell`, the play route): the page is sized
   to exactly one screen, and banners above it pushed the controls below the fold.
 - **Weight and reps come from each person's OWN target, then their last set on the exercise**
-  (`timedReview.js#lastSetOn`, skipping hold sets; a not-recorded set still gives its reps, never its
-  weight), else 0 for a bodyweight or timed exercise, else not recorded. Never another person's
+  (`timedReview.js#lastSetOn`, skipping hold sets; a weight-not-recorded set still gives its reps and
+  a reps-not-recorded set its weight, never the unknown number), else 0 for a bodyweight or timed exercise, else not recorded. Never another person's
   target, and never the creator's reps a family routine hands someone with none (`ownTarget: false`):
   `playSteps.js` drops those, so the player shows nothing for that person (Duet run, Dec 8: Max was
   saved Nate's 10 reps and earned a PR for them).
+- **An unknown number is MARKED, never required (the review hand-off, Nate, Dec 11).** Save always
+  saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
+  `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
+  bodyweight), and never a gate on Save.
 - **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
   Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
   step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips

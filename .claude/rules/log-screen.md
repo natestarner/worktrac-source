@@ -913,9 +913,15 @@ save (phase 5), so in-player logging can later go through the same save path. It
   target is a dash; nobody with a target on a timed step shows the step's length. **Solo is the
   exception (Nate, Dec 11):** one "Target" lane with no avatar, shown ONLY when the step has a
   target; with none there is no lane at all (the clock's caption already gives the length).
-- **Ended, the player IS the review (phase 5, `TimedReview.jsx`).** Rows from
-  `timedReview.js#reviewRows`; edits go into the persisted run (`play.replace` + `editRow`), so a
-  reload keeps them. Save dispatches one durable `LOG_SET` per ticked step (`reviewWrites`), then the
+- **Ended, the player IS the review (phase 5, `TimedReview.jsx`; rebuilt from the review hand-off,
+  Dec 11).** Rows (one per round) from `timedReview.js#reviewRows`, grouped into one LINE per
+  exercise (`reviewLines`, by `baseIndex`) under the builder's sections and repeat box. No edit mode:
+  each line is a button opening a bottom sheet (weight once or per round, each round's check and reps
+  or time, typed `TargetField`s). Person pills (`PersonPillButton`) only for two or more people this
+  login may log for, the person on the phone first, an amber count of lines missing a number. A
+  missing number is marked (amber, "?", "Add"), never required. Edits go into the persisted run
+  (`play.replace` + `editRows`/`editLine`), so a reload keeps them. Save dispatches one durable
+  `LOG_SET` per ticked round (`reviewWrites`), then the
   routine's end question for the active person if the run is in their OPEN workout
   (`runInLiveWorkout`), else `endRoutineFor` + "Routine saved to History." Data rules:
   `workout-data-model.md`, "Timed routines: the review and save".

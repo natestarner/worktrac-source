@@ -108,7 +108,8 @@ class SetMeasuresTest {
         WorkoutSet built = new WorkoutSet(null, null, null, decimal(set.get("weight")), set.get("reps").asInt(),
                 duration, set.get("unit").asText(), null, null, null);
         built.recordTimedStep(set.hasNonNull("elapsedSeconds") ? set.get("elapsedSeconds").asInt() : null,
-                set.path("clockTimed").asBoolean(false), set.path("weightNotRecorded").asBoolean(false));
+                set.path("clockTimed").asBoolean(false), set.path("weightNotRecorded").asBoolean(false),
+                set.path("repsNotRecorded").asBoolean(false));
         return built;
     }
 }

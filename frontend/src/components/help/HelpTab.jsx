@@ -621,18 +621,19 @@ export default function HelpTab() {
             </p>
             <p>
               Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
-              logged while it plays: when it ends, the player shows a <strong>review</strong>. Each step you did
-              is ticked, with the time it actually took and the weight and reps from your own targets (or your
-              last time on it); a skipped step starts unticked (a step left in its first 5 seconds counts as
-              skipped). A step with no reps to go on says <strong>Add reps</strong>, and saving takes you to it:
-              type them in, or untick the step. On your own, change anything and tap <T>Save</T>. Together, <T>Log everything</T> saves
-              everyone&rsquo;s at once, and <T>Edit by person</T> lets you swipe through each person first. A set
-              you logged on the Log page during the routine shows as <strong>Saved</strong> and is never logged
-              twice.
+              logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
+              one line with its rounds together, starting from the time each round actually took and the weight
+              and reps from your own targets (or your last time on it); a skipped round shows a dash (a step
+              left in its first 5 seconds counts as skipped). Tap a line to change it: the weight, each
+              round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
+              person has a tab. A number nobody knows is highlighted with <strong>Add</strong>; type it in if
+              you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
+              <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
+              during the routine shows as saved and is never logged twice.
             </p>
             <p>
-              Every step saves its time. A step with no weight recorded still counts as a set and a workout, but
-              not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
+              Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
+              workout, but not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
               as it is counts as held for all of it, longest time included.
               Saving then asks how to end the routine, like any other; on a family routine, ending the workout
               ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review

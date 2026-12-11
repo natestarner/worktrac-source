@@ -117,6 +117,13 @@ describe('timed routine sets (phase 5)', () => {
     expect(formatSetSpaced({ weight: 0, reps: 10, unit: 'lb', weightNotRecorded: true })).toBe('— × 10');
   });
 
+  it('reps not recorded read as unknown, never as a failed set (V148)', () => {
+    expect(formatSetSpaced({ weight: 35, reps: 0, unit: 'lb', repsNotRecorded: true })).toBe('35 lb × —');
+    expect(formatSet({ weight: 35, reps: 0, unit: 'lb', repsNotRecorded: true })).toBe('35lb×—');
+    expect(formatSetSpaced({ weight: 0, reps: 0, unit: 'lb', repsNotRecorded: true })).toBe('BW × —');
+    expect(formatSetSpaced({ weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true })).toBe('— × —');
+  });
+
   it("a rep step's time follows the set", () => {
     expect(formatSet({ weight: 135, reps: 8, unit: 'lb', elapsedSeconds: 50 })).toBe('135lb×8 in 0:50');
     expect(formatSetSpaced({ weight: 0, reps: 12, unit: 'lb', elapsedSeconds: 75 })).toBe('BW × 12 in 1:15');

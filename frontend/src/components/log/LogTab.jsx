@@ -496,7 +496,15 @@ export default function LogTab() {
       // shows it as saved and never logs it a second time (phase 5).
       const index = playerStepIndexFor(timedPlay.run, logged?.exerciseId);
       if (index != null && logged?.routineRun?.key) {
-        timedPlay.replace((run) => run && markStepSaved(run, index, activePersonId, { tempId: logged.tempId }));
+        // What was logged rides along, so the review's sheet can show it ("Saved during the workout").
+        const set = {
+          tempId: logged.tempId,
+          weight: logged.weight,
+          reps: logged.reps,
+          durationSeconds: logged.durationSeconds ?? null,
+          unit: logged.unit,
+        };
+        timedPlay.replace((run) => run && markStepSaved(run, index, activePersonId, set));
       }
       return;
     }

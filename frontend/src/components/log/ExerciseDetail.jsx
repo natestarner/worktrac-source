@@ -582,6 +582,7 @@ export default function ExerciseDetail({
       elapsedSeconds: mutation.state.variables?.elapsedSeconds,
       clockTimed: mutation.state.variables?.clockTimed,
       weightNotRecorded: mutation.state.variables?.weightNotRecorded,
+      repsNotRecorded: mutation.state.variables?.repsNotRecorded,
     }),
   })
     // A create deleted mid-save is still pending until it lands and the DELETE_SET queued behind it
@@ -635,6 +636,7 @@ export default function ExerciseDetail({
       ...(m.elapsedSeconds != null ? { elapsedSeconds: m.elapsedSeconds } : {}),
       ...(m.clockTimed ? { clockTimed: true } : {}),
       ...(m.weightNotRecorded ? { weightNotRecorded: true } : {}),
+      ...(m.repsNotRecorded ? { repsNotRecorded: true } : {}),
     }))
     .sort((a, b) => new Date(a.clientLoggedAt ?? 0) - new Date(b.clientLoggedAt ?? 0));
 

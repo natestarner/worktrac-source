@@ -661,14 +661,21 @@ one already open, and ties the person's run to it (`routine_runs.workout_session
 durable write, so it works the same with no signal; the session bar's workout starts at once from the
 placeholder, like a first set's.
 
-**The review.** When the run ends the player shows a review: each person's steps, ticked if they were
-done, with the time that actually happened (the step's own seconds, or for a skipped step ticked by
-hand, its planned time) and the weight and reps from that person's own targets, else their last set on
-the exercise, else 0 for a bodyweight or timed exercise, else "not recorded". On your own the rows are
-editable and Save saves them; together, Log everything saves everyone's at once and Edit by person
-pages through each person's rows (arrows or a swipe). Not now keeps the review on the device, with a
-"Unsaved routine from 6:10 PM · Review" card on the Log page. It is never saved without the person,
-and only one waits at a time, because there is one run per device.
+**The review.** When the run ends the player shows a review (rebuilt from the review hand-off, Duet
+with Nate, Dec 11): one person at a time, picked with the app's person pills (none for someone on
+their own; only people this login may log for), each exercise ONE line with its rounds together in
+the builder's sections and repeat box ("35 lb × 12, 12, 10", "15, 15, 15 reps", "0:20, 0:20, 0:15",
+"25×10, 20×10, 20×8 lb"; "–" a round not done, "Skipped" none). Each line is a button that opens a
+bottom sheet: the weight once for every round (or per round, "Different weight each round"), each
+round's check and reps or time, and "Don't save any rounds". Numbers start from the time that
+actually happened and the person's own targets, else their last set on the exercise, else 0 for a
+bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
+Dec 11): the line is amber with "?" and "Add", the pill counts it, a note above the pills says
+"Anything left empty still saves", and Save saves it as done with that number not recorded. Not now
+keeps the review on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
+It is never saved without the person, and only one waits at a time, because there is one run per
+device. The player expands rounds into one step per round (`playSteps.js`), so each round is its own
+row, its own set and its own idempotency key.
 
 **Saving is the ordinary durable log path.** Each ticked step is a `LOG_SET` with the step's own end
 time as `clientLoggedAt`, and the idempotency key `review-<runKey>-<step>`, so saving twice, a replay
@@ -698,10 +705,14 @@ workout would have replaced the session bar's workout on the device.
 - `weight_not_recorded`: the weight is unknown. It is stored as 0, but 0 means bodyweight
   everywhere else, so the flag keeps it out of every record and out of volume. It still counts as a
   set and as a workout (Trends' Sets, the grid, times done).
+- `reps_not_recorded` (V148, the review hand-off): the reps are unknown. Stored as 0, which would
+  otherwise be a failed set, so the flag likewise keeps the set out of every record and out of
+  volume, and shows the reps as "—" ("35 lb × —"). A review's last set with it never seeds the next
+  review's reps. V148 also re-covers the two set indexes the stats loads use.
 
 The rules live once per side, `SetMeasures#ranksOnValue` / `#ranksOnWeight` / `#activeSeconds` and
 `formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV import and export
-of the three is deferred (`import-export.md`).
+of the four is deferred (`import-export.md`).
 
 ## Rounds and sections (V147)
 

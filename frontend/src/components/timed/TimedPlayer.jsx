@@ -229,7 +229,11 @@ function Playing() {
               </span>
               <div className="player-now-text">
                 <h2 className="player-now-name">{nowTitle(view)}</h2>
-                {view.step?.note && <span className="player-note-pill">{view.step.note}</span>}
+                {view.step?.note && (
+                  <span className="player-note-pill" title={view.step.note}>
+                    {view.step.note}
+                  </span>
+                )}
               </div>
               {focusVideo && !locked && <IconButton icon={IconPlay} label="Show how-to video" onClick={showVideo} />}
             </>
@@ -239,7 +243,11 @@ function Playing() {
               {/* What comes next is the bar below; its how-to is here, since the bar is a button. */}
               {focusVideo && !locked && (
                 <Button variant="ghost" size="sm" onClick={showVideo} aria-label="Show how-to video" className="player-now-video">
-                  <IconPlay size={14} /> How-to video
+                  <IconPlay size={14} />
+                  <span className="player-now-video-text">
+                    <span className="player-now-video-kicker">Up next</span>
+                    <span className="player-now-video-name">How to do {focusStep.exerciseName}</span>
+                  </span>
                 </Button>
               )}
             </>

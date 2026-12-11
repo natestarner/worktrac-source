@@ -16,7 +16,7 @@ import java.time.Instant;
 // routine started, and the step the set was logged at. Optional, and deliberately NOT @Valid --
 // see LogSetRoutineRun for why nothing in it may ever refuse the set.
 //
-// elapsedSeconds, clockTimed and weightNotRecorded (phase 5) are sent only by a timed routine's
+// elapsedSeconds, clockTimed, weightNotRecorded and repsNotRecorded (phase 5, V148) are sent only by a timed routine's
 // review: how long a rep step took, that a Countdown set a hold's time, and that the person had no
 // weight to use. Optional, with NO bean validation for the same reason as routineRun: WorkoutSet
 // #recordTimedStep drops whatever does not fit the set's measure instead of refusing the set.
@@ -37,13 +37,22 @@ public record LogSetRequest(
         LogSetRoutineRun routineRun,
         Integer elapsedSeconds,
         Boolean clockTimed,
-        Boolean weightNotRecorded
+        Boolean weightNotRecorded,
+        Boolean repsNotRecorded
 ) {
+
+    // The phase-5 shape before repsNotRecorded (V148), kept so existing callers and tests compile.
+    public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
+                          String idempotencyKey, Instant clientLoggedAt, LogSetRoutineRun routineRun,
+                          Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded) {
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun,
+                elapsedSeconds, clockTimed, weightNotRecorded, null);
+    }
 
     // The pre-phase-5 seven-arg shape (no timed-step fields), kept so existing callers and tests compile.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
                           String idempotencyKey, Instant clientLoggedAt, LogSetRoutineRun routineRun) {
-        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, null, null, null);
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, null, null, null, null);
     }
 
     // The pre-routine-run six-arg shape, kept so existing callers and tests keep compiling.
