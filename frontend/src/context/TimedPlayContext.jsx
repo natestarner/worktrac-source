@@ -20,7 +20,9 @@ import {
   catchUp,
   createRun,
   cueBetween,
+  checkAll as checkAllIn,
   done as doneIn,
+  toggleCheck as toggleCheckIn,
   end as endIn,
   endIfIdle,
   pause as pauseIn,
@@ -31,6 +33,7 @@ import {
   viewOf,
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
+import { roundsOf } from '../utils/timedSteps';
 
 // The timed routine player's ONE run on this device (phase 4): what is playing, kept through a
 // reload, an app iOS killed, and a phone locked for the whole routine. utils/timedPlay.js is its
@@ -244,6 +247,8 @@ export function TimedPlayProvider({ children }) {
           steps,
           people: withKeys,
           now,
+          rounds: roundsOf(routine),
+          roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
         }),
       );
       navigate(PLAY_PATH);
@@ -258,6 +263,10 @@ export function TimedPlayProvider({ children }) {
       togglePause: () => act((r, now) => (r.pausedAt == null ? pauseIn(r, now) : resumeIn(r, now))),
       skip: () => act(skipIn),
       done: () => act(doneIn),
+      toggleCheck: (personId) => act((r, now) => toggleCheckIn(r, personId, now)),
+      checkAll: () => act(checkAllIn),
+      // The finish was seen: the player goes on to the review.
+      celebrated: () => update((r) => (r ? { ...r, celebrated: true } : r)),
       back: () => act(backIn),
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
@@ -308,6 +317,9 @@ const NOTHING = {
   togglePause: () => {},
   skip: () => {},
   done: () => {},
+  toggleCheck: () => {},
+  checkAll: () => {},
+  celebrated: () => {},
   back: () => {},
   addTime: () => {},
   end: () => {},

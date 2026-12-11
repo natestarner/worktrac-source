@@ -31,7 +31,7 @@
 // step on screen included); someone removed is gone from the segment they left at (the step on screen
 // included), so their review covers only the steps they were there for.
 
-import { COUNTDOWN, needsTime, restAfter } from './timedSteps';
+import { COUNTDOWN, MAIN, needsTime, restAfter, sectionOf } from './timedSteps';
 
 export const PLAY_VERSION = 1;
 
@@ -66,23 +66,68 @@ export const PLAYING = 'playing';
 export const REVIEW = 'review';
 
 // The segments of a routine's steps. A step's `seconds` is null when it waits for a tap.
-export function segmentsOf(steps) {
+//
+// Rounds and sections (the player hand-off): the steps are already expanded (playSteps.js): warm-up
+// once, the workout once per round (each step carries its `round`), cool-down once. Between two
+// rounds the only rest is the routine's rest between rounds (`roundRest`: seconds, or until ready, a
+// rest that waits for Start); the round's last step has no rest of its own, as in the builder. No rest
+// is added between sections ("only rest when a user enters rest").
+export function segmentsOf(steps, roundRest = null) {
   const list = steps ?? [];
   const segments = [{ kind: READY, step: 0, seconds: GET_READY_SECONDS }];
   list.forEach((step, index) => {
     const timed = step.stepMode === COUNTDOWN && !needsTime(step) && step.durationSeconds > 0;
     segments.push({ kind: STEP, step: index, seconds: timed ? step.durationSeconds : null });
-    const rest = restAfter(step, index, list.length, list[index + 1]);
+    const next = list[index + 1];
+    if (next && sectionOf(step) === MAIN && sectionOf(next) === MAIN && (next.round ?? 1) !== (step.round ?? 1)) {
+      if (roundRest?.untilReady) segments.push({ kind: REST, step: index, seconds: null, roundRest: true });
+      else if (roundRest?.seconds > 0) segments.push({ kind: REST, step: index, seconds: roundRest.seconds, roundRest: true });
+      return;
+    }
+    const rest = restAfter(step, index, list.length, next);
     if (rest > 0) segments.push({ kind: REST, step: index, seconds: rest });
   });
   return segments;
+}
+
+// The part of the routine a step belongs to: the warm-up, a round of the workout, or the cool-down.
+export function partKeyOf(step) {
+  const section = sectionOf(step);
+  return section === MAIN ? `round-${step?.round ?? 1}` : section;
+}
+
+// The part a segment draws in: a step's and its rest's own; the get-ready's is the first step's, and a
+// rest between rounds belongs to the round it leads into.
+function segmentPart(segment, steps) {
+  const index = segment.kind === READY ? 0 : segment.roundRest ? segment.step + 1 : segment.step;
+  return partKeyOf(steps[index]);
+}
+
+// The routine's parts in order -- [{ key, section, round, segments: [segment index], steps }] -- for
+// the named-parts progress bar.
+export function partsOf(run) {
+  const segments = segmentList(run);
+  const parts = [];
+  segments.forEach((segment, i) => {
+    const key = segmentPart(segment, run.steps);
+    let part = parts[parts.length - 1];
+    if (!part || part.key !== key) {
+      const step = run.steps[segment.kind === READY ? 0 : segment.roundRest ? segment.step + 1 : segment.step];
+      const section = sectionOf(step);
+      part = { key, section, round: section === MAIN ? (step?.round ?? 1) : null, segments: [], steps: 0 };
+      parts.push(part);
+    }
+    part.segments.push(i);
+    if (segment.kind === STEP) part.steps += 1;
+  });
+  return parts;
 }
 
 // A new run, starting now with the get-ready. `steps` is the routine's steps as they are at Start,
 // each with every person's targets (`targets: { [personId]: { weight, unit, reps } }`): the player
 // keeps running the version it started with when the routine is edited mid-run. `people` is
 // [{ personId, runKey, groupKey, freshWorkout }]: each person's own run (AppStateContext names them).
-export function createRun({ key, routineId, routineName, steps, people, now }) {
+export function createRun({ key, routineId, routineName, steps, people, now, rounds = 1, roundRest = null }) {
   return {
     v: PLAY_VERSION,
     key,
@@ -90,6 +135,13 @@ export function createRun({ key, routineId, routineName, steps, people, now }) {
     routineName: routineName ?? null,
     startedAt: now,
     steps: steps ?? [],
+    // The routine's rounds and its rest between them (seconds, or untilReady): the steps are expanded.
+    rounds: rounds > 1 ? rounds : 1,
+    roundRest: roundRest && (roundRest.untilReady || roundRest.seconds > 0) ? roundRest : null,
+    // Who has checked in on the Until done step on screen (a check only marks done; it saves nothing).
+    checks: [],
+    // Time spent paused, so "time so far" is the time worked.
+    pausedMs: 0,
     people: (people ?? []).map((p) => ({ ...p, from: 0, to: null })),
     seg: 0,
     segStartedAt: now,
@@ -103,7 +155,7 @@ export function createRun({ key, routineId, routineName, steps, people, now }) {
 }
 
 function segmentList(run) {
-  return segmentsOf(run.steps);
+  return segmentsOf(run.steps, run.roundRest);
 }
 
 function present(person, segIndex) {
@@ -153,11 +205,13 @@ function moveOn(run, startAt, results) {
   const segments = segmentList(run);
   const next = run.seg + 1;
   if (next >= segments.length) {
-    return { ...run, results, status: REVIEW, endedAt: startAt, pausedAt: null, extra: 0 };
+    // `finished`: it ran to its end (not End), so the player shows the finish before the review.
+    return { ...run, results, status: REVIEW, endedAt: startAt, pausedAt: null, extra: 0, checks: [], finished: true };
   }
   return {
     ...run,
     results,
+    checks: [],
     seg: next,
     segStartedAt: startAt,
     // A segment entered while paused starts paused, at the start.
@@ -217,7 +271,11 @@ export function pause(run, now) {
 
 export function resume(run, now) {
   if (run.status !== PLAYING || run.pausedAt == null) return run;
-  return touched({ ...run, segStartedAt: run.segStartedAt + (now - run.pausedAt), pausedAt: null }, now);
+  const paused = now - run.pausedAt;
+  return touched(
+    { ...run, segStartedAt: run.segStartedAt + paused, pausedAt: null, pausedMs: (run.pausedMs ?? 0) + paused },
+    now,
+  );
 }
 
 export function skip(run, now) {
@@ -249,6 +307,7 @@ export function back(run, now) {
     return {
       ...caught,
       results,
+      checks: [],
       seg,
       segStartedAt: now,
       pausedAt: caught.pausedAt == null ? null : now,
@@ -260,6 +319,29 @@ export function back(run, now) {
   while (target > 0 && segments[target].kind !== STEP) target -= 1;
   if (target <= 0) return touched(restart(caught.seg), now);
   return touched(restart(target), now);
+}
+
+// A check on an Until done step: marks one person done for the group, or undoes it. It saves nothing
+// (the review saves the sets) and moves nothing on: the Next bar does, once everyone is in.
+export function toggleCheck(run, personId, now) {
+  const caught = catchUp(run, now);
+  if (!waitsOnStep(caught)) return caught;
+  const checks = caught.checks ?? [];
+  const has = checks.some((id) => String(id) === String(personId));
+  return touched({ ...caught, checks: has ? checks.filter((id) => String(id) !== String(personId)) : [...checks, personId] }, now);
+}
+
+// All done: everyone in the run checked in at once (one person checking the room in).
+export function checkAll(run, now) {
+  const caught = catchUp(run, now);
+  if (!waitsOnStep(caught)) return caught;
+  return touched({ ...caught, checks: currentPeople(caught) }, now);
+}
+
+function waitsOnStep(run) {
+  if (!run || run.status !== PLAYING) return false;
+  const segment = segmentList(run)[run.seg];
+  return segment.kind === STEP && segment.seconds == null;
 }
 
 // +30 seconds on a Countdown or a rest (an Until done step has no end to move).
@@ -352,8 +434,27 @@ export function viewOf(run, now) {
   let routineLeftMs = remaining ?? 0;
   let untimedLeft = segment.kind === STEP && segment.seconds == null ? 1 : 0;
   for (let i = run.seg + 1; i < segments.length; i += 1) {
-    if (segments[i].seconds == null) untimedLeft += 1;
-    else routineLeftMs += segments[i].seconds * 1000;
+    if (segments[i].seconds != null) routineLeftMs += segments[i].seconds * 1000;
+    else if (segments[i].kind === STEP) untimedLeft += 1;
+  }
+  // The part on screen, its step count, and how full each part is: steps done plus the share of the
+  // one under way (a step that waits fills when it is finished).
+  const progress = total == null ? null : Math.min(1, total === 0 ? 1 : elapsed / total);
+  const over = run.status !== PLAYING;
+  const parts = partsOf(run).map((part) => {
+    const done = part.segments.reduce(
+      (sum, i) => sum + (over || i < run.seg ? 1 : i === run.seg ? (progress ?? 0) : 0),
+      0,
+    );
+    return { key: part.key, section: part.section, round: part.round, steps: part.steps, segmentCount: part.segments.length, fill: done / part.segments.length, has: part.segments.includes(run.seg) };
+  });
+  const partIndex = Math.max(0, parts.findIndex((p) => p.has));
+  const part = parts[partIndex];
+  const focusIndex = segment.kind === STEP ? segment.step : segment.kind === READY ? 0 : segment.step + 1;
+  const partKey = part?.key;
+  let stepInPart = 0;
+  for (let i = 0; i <= Math.min(focusIndex, run.steps.length - 1); i += 1) {
+    if (partKeyOf(run.steps[i]) === partKey) stepInPart += 1;
   }
   // What comes after this one, as a STEP: the get-ready's is the first step; a step's or a rest's is
   // the next step.
@@ -372,11 +473,23 @@ export function viewOf(run, now) {
     elapsedMs: elapsed,
     totalMs: total,
     remainingMs: remaining,
-    progress: total == null ? null : Math.min(1, total === 0 ? 1 : elapsed / total),
+    progress,
     routineLeftMs,
     untimedLeft,
     paused: run.pausedAt != null,
     people: currentPeople(run),
+    // Rounds and sections (the player hand-off).
+    rounds: run.rounds ?? 1,
+    roundRest: !!segment.roundRest,
+    section: part?.section ?? MAIN,
+    round: part?.round ?? null,
+    parts,
+    partIndex,
+    stepInPart: Math.max(1, stepInPart),
+    stepsInPart: part?.steps ?? run.steps.length,
+    checks: segment.kind === STEP && total == null ? (run.checks ?? []) : [],
+    // Time worked so far: since the start, less any pause.
+    workedMs: Math.max(0, (run.endedAt ?? run.pausedAt ?? now) - run.startedAt - (run.pausedMs ?? 0)),
   };
 }
 
@@ -424,7 +537,8 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
       break;
     }
     if (next.kind === REST) {
-      alerts.push({ at, title: `Rest ${formatClock(next.seconds)}`, body: upNextBody(caught, next.step + 1, nameOf) });
+      const title = next.seconds == null ? 'Ready for the next round?' : `Rest ${formatClock(next.seconds)}`;
+      alerts.push({ at, title, body: upNextBody(caught, next.step + 1, nameOf) });
     } else {
       const name = nameOf(caught.steps[next.step]?.exerciseId) ?? 'Next step';
       alerts.push({ at, title: name, body: next.seconds == null ? 'Tap Done when you finish.' : formatClock(next.seconds) });

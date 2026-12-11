@@ -897,7 +897,22 @@ save (phase 5), so in-player logging can later go through the same save path. It
   passes `firstPath: PLAY_PATH`, so whoever is switched to opens the player, not a Log step.
 - **Ending stamps each person's run with when it ended** (`stampRoutineRunEnded`), once, and the run
   waits for its review; Discard ends everyone's routine (`endRoutineFor`) and forgets the run.
-- **Minimized, the SessionBar becomes the playing bar** (`frontend-core.md`, "The bottom chrome").
+- **Minimized, the SessionBar becomes the mini player** (`frontend-core.md`, "The bottom chrome").
+- **Rounds and sections are expanded at Start** (`playSteps.js`: warm-up once, the workout once per
+  round with each step's `round`, cool-down once), so each round's step has its own result and review
+  row. `segmentsOf` puts the routine's rest between rounds (seconds, or Until ready: a rest that waits
+  for Start) in place of the round's last step's own rest, and no rest between sections.
+- **A check-in only marks a person done; it saves nothing and moves nothing** (`run.checks`, cleared
+  when the run moves on). The Next bar's Done moves everyone on, checked or not, and its time counts.
+- **The routine list (the progress bar's sheet) is to read, never to jump**: its rows are not
+  buttons. Back/Skip move the run.
+- **The finish shows only for a run that reached its end** (`finished`, set by `moveOn`; End never
+  sets it), once (`celebrated`), before the review.
+- **Lanes list everyone, always** (the player hand-off, replacing Dec 7's "no targets on the
+  get-ready, leave people off"): getting ready and resting each lane shows the NEXT step's target; no
+  target is a dash; nobody with a target on a timed step shows the step's length. **Solo is the
+  exception (Nate, Dec 11):** one "Target" lane with no avatar, shown ONLY when the step has a
+  target; with none there is no lane at all (the clock's caption already gives the length).
 - **Ended, the player IS the review (phase 5, `TimedReview.jsx`).** Rows from
   `timedReview.js#reviewRows`; edits go into the persisted run (`play.replace` + `editRow`), so a
   reload keeps them. Save dispatches one durable `LOG_SET` per ticked step (`reviewWrites`), then the

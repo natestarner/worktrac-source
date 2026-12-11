@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -9,10 +9,12 @@ import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 import { newId } from '../../utils/id';
+import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, viewOf } from '../../utils/timedPlay';
+import { COOLDOWN, MAIN, WARMUP, restAfter, sectionOf } from '../../utils/timedSteps';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -22,6 +24,7 @@ import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
 import {
   IconCheck,
+  IconChevronDown,
   IconChevronRight,
   IconLock,
   IconMinimize,
@@ -32,38 +35,60 @@ import {
   IconSkipForward,
   IconUsers,
 } from '../shared/icons';
-import { barDetail, clockCaption, clockText, nowTitle, routineLeftText, stepCountText, targetText } from './playText';
+import {
+  allChecked,
+  barDetail,
+  clockCaption,
+  clockText,
+  leftShortText,
+  metaText,
+  nextLine,
+  nowTitle,
+  stepLengthText,
+  targetText,
+} from './playText';
+import { animate, usePlayPeople } from './playPeople';
+import PartsBar from './PartsBar';
 
-// The timed routine player (phase 4): a full screen, like the routine builder, with the app's chrome
-// hidden (AppShell treats the play route as a full page). It draws the run TimedPlayContext holds and
-// sends taps back to it; the clock is wall-clock (utils/timedPlay.js), so nothing here counts.
+// The timed routine player (phase 4, reworked from the player hand-off, Dec 10): a full screen, like
+// the routine builder, with the app's chrome hidden (AppShell treats the play route as a full page).
+// It draws the run TimedPlayContext holds and sends taps back to it; the clock is wall-clock
+// (utils/timedPlay.js), so nothing here counts.
 //
-// Leaving it -- the minimize button, Back, a tab -- never stops anything: the run plays on, the playing bar
-// (SessionBar) carries it, and tapping the bar comes back here. There is one way to stop, End, and it
-// asks once.
+// Top to bottom: End | the routine's name over "Round 2 of 3 · Step 3 of 5" | people, minimize; the
+// named-parts progress bar (a button: it opens the whole routine, to read, never to jump); what is on
+// now (picture, name, note); the clock and its tick line (or, on a step that waits for Done, the count-up
+// counter with each person's check-in dot); one lane per person with their own target; the Next bar;
+// the transport controls.
+//
+// Leaving it -- the minimize button, Back, a tab -- never stops anything: the run plays on, the mini
+// player (SessionBar) carries it, and tapping it comes back here. There is one way to stop, End, and
+// it asks once. A run that reaches its end shows the finish first, then the review.
 //
 // One code path in every connectivity mode: nothing here touches the network (the how-to video is the
 // video sheet's own, with its own offline line on resilience.md's register).
 
 const HOLD_TO_UNLOCK_MS = 800;
-const RING_RADIUS = 46;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const TICKS = 30; // the tick line under the time (hand-off, "Clock", Dec 11)
+const SWEEP_MS = 650; // the ticks refill left to right as a new step starts
+const FLY_MS = 500;
 
 export default function TimedPlayer() {
   const play = useTimedPlay();
   if (!play.ready) return null;
   // Nothing on this device to play (a link, a run already saved): the Log page.
   if (!play.run) return <Navigate to={LOG_PATH} replace />;
-  return play.run.status === 'review' ? <TimedReview /> : <Playing />;
+  if (play.run.status === 'review') {
+    // Ran to its end (not End): the finish, once, before the review.
+    return play.run.finished && !play.run.celebrated ? <Finish /> : <TimedReview />;
+  }
+  return <Playing />;
 }
 
-function usePeopleNames() {
-  const { people } = useAuth();
-  return useMemo(() => {
-    const names = {};
-    for (const p of people ?? []) names[String(p.id)] = p.name;
-    return names;
-  }, [people]);
+function useCatalogRow() {
+  const { exercises } = useExercises();
+  const byId = useMemo(() => new Map(exercises.map((e) => [String(e.id), e])), [exercises]);
+  return (step) => (step ? (byId.get(String(step.exerciseId)) ?? { id: step.exerciseId }) : null);
 }
 
 function Playing() {
@@ -72,24 +97,76 @@ function Playing() {
   const now = usePlayClock();
   const view = viewOf(run, now);
   const goBack = useGoBack();
-  const names = usePeopleNames();
+  const personOf = usePlayPeople();
+  const rowOf = useCatalogRow();
   const { openConfirm } = useUI();
-  const { exercises } = useExercises();
   const [locked, setLocked] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
   const [videoFor, setVideoFor] = useState(null);
 
-  const catalogById = useMemo(() => new Map(exercises.map((e) => [String(e.id), e])), [exercises]);
-  const rowOf = (step) => (step ? (catalogById.get(String(step.exerciseId)) ?? { id: step.exerciseId }) : null);
-
   const onStep = view.kind === SEGMENT.STEP;
-  const together = run.people.length > 1;
+  const together = view.people.length > 1;
   // The exercise this moment is about: the one under way, or (getting ready, resting) the one coming.
   const focusStep = onStep ? view.step : view.nextStep;
   const focusRow = rowOf(focusStep);
   const focusVideo = exerciseVideo(focusRow);
   const next = nextAction(view);
   const nextRow = rowOf(view.nextStep);
+  const countUp = onStep && view.waits;
+
+  // --- Motion between segments: the next bar's picture flies into place, the ticks refill to
+  // full, the lanes slide in one by one (the other way going back). None under reduced motion.
+  const nowThumbRef = useRef(null);
+  const nextThumbRef = useRef(null);
+  const lanesRef = useRef(null);
+  const nextBarRef = useRef(null);
+  const lastSeg = useRef(view.segIndex);
+  const lastNextRect = useRef(null);
+  const [sweeping, setSweeping] = useState(false);
+  useLayoutEffect(() => {
+    const from = lastSeg.current;
+    lastSeg.current = view.segIndex;
+    if (from !== view.segIndex) {
+      const forward = view.segIndex > from;
+      const rect = lastNextRect.current;
+      const thumb = nowThumbRef.current;
+      if (forward && rect && thumb) {
+        const to = thumb.getBoundingClientRect();
+        if (to.width > 0) {
+          const dx = rect.left + rect.width / 2 - (to.left + to.width / 2);
+          const dy = rect.top + rect.height / 2 - (to.top + to.height / 2);
+          animate(thumb, [{ transform: `translate(${dx}px, ${dy}px) scale(${rect.width / to.width})` }, { transform: 'none' }], {
+            duration: FLY_MS,
+            easing: 'cubic-bezier(.2,.8,.2,1)',
+          });
+        }
+      }
+      const lanes = Array.from(lanesRef.current?.children ?? []);
+      const step = lanes.length > 3 ? 55 : 110;
+      lanes.forEach((lane, i) =>
+        animate(lane, [{ opacity: 0, transform: `translateX(${forward ? 24 : -24}px)` }, { opacity: 1, transform: 'none' }], {
+          duration: 320,
+          delay: i * step,
+          easing: 'ease-out',
+          fill: 'backwards',
+        }),
+      );
+      animate(nextBarRef.current, [{ opacity: 0, transform: `translateY(${forward ? 16 : -16}px)` }, { opacity: 1, transform: 'none' }], {
+        duration: 320,
+        delay: 120,
+        easing: 'ease-out',
+        fill: 'backwards',
+      });
+      setSweeping(true);
+    }
+    lastNextRect.current = nextThumbRef.current?.getBoundingClientRect() ?? null;
+  });
+  useEffect(() => {
+    if (!sweeping) return undefined;
+    const t = setTimeout(() => setSweeping(false), SWEEP_MS + 50);
+    return () => clearTimeout(t);
+  }, [sweeping]);
 
   function askToEnd() {
     openConfirm('Steps you did are kept for the review. Nothing is saved until you save it.', play.end, {
@@ -103,19 +180,13 @@ function Playing() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
 
-  const ringProgress = view.progress ?? 0;
-  const routineProgress = Math.min(1, (view.segIndex + (view.progress ?? 0)) / view.segmentCount);
-  // Targets are the step's, so only while a step is under way (Nate, Dec 7: none on the get-ready).
-  // Someone with no target is left off; with nobody to show there is no list at all.
-  const targets = onStep
-    ? view.people
-        .map((personId) => ({ personId, text: targetText(view.step?.targets?.[personId]) }))
-        .filter((t) => t.text)
-    : [];
+  const progressLabel = `${metaText(view)}, ${spokenLeft(view)}. Show the whole routine.`;
 
   return (
     <section
-      className={`player${view.paused ? ' player--paused' : ''}${locked ? ' player--locked' : ''}`}
+      className={`player${view.paused ? ' player--paused' : ''}${locked ? ' player--locked' : ''}${
+        view.people.length > 3 ? ' player--many' : ''
+      }`}
       aria-label="Routine player"
     >
       <header className="player-top">
@@ -128,9 +199,7 @@ function Playing() {
         </div>
         <div className="player-heading">
           <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <span className="player-step-count">
-            <span>{stepCountText(view)}</span> · <span>{routineLeftText(view)}</span>
-          </span>
+          <span className="player-step-count">{metaText(view)}</span>
         </div>
         <div className="player-top-side player-top-side--end">
           {!locked && together && (
@@ -140,16 +209,28 @@ function Playing() {
         </div>
       </header>
 
-      <div className="player-routine-bar" aria-hidden="true">
-        <div className="player-routine-fill" style={{ width: `${routineProgress * 100}%` }} />
-      </div>
+      <button type="button" className="player-progress pressable" onClick={() => setShowPlan(true)} aria-label={progressLabel}>
+        <PartsBar view={view} />
+        <span className="player-progress-line" aria-hidden="true">
+          <span className="player-progress-so-far">{formatRestTime(Math.floor(view.workedMs / 1000))}</span>
+          <span className="player-progress-pill">
+            Routine <IconChevronDown size={14} />
+          </span>
+          <span className="player-progress-left">{leftShortText(view)}</span>
+        </span>
+      </button>
 
       <div className={`player-stage player-stage--${view.kind}`}>
         <div className="player-now">
           {onStep ? (
             <>
-              <ExerciseThumb exercise={focusRow} />
-              <h2 className="player-now-name">{nowTitle(view)}</h2>
+              <span className="player-now-thumb" ref={nowThumbRef}>
+                <ExerciseThumb exercise={focusRow} />
+              </span>
+              <div className="player-now-text">
+                <h2 className="player-now-name">{nowTitle(view)}</h2>
+                {view.step?.note && <span className="player-note-pill">{view.step.note}</span>}
+              </div>
               {focusVideo && !locked && <IconButton icon={IconPlay} label="Show how-to video" onClick={showVideo} />}
             </>
           ) : (
@@ -165,56 +246,25 @@ function Playing() {
           )}
         </div>
 
-        <div className="player-ring-wrap">
-          <div className="player-ring">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle className="player-ring-track" cx="50" cy="50" r={RING_RADIUS} />
-              {!view.waits && (
-                <circle
-                  className="player-ring-fill"
-                  cx="50"
-                  cy="50"
-                  r={RING_RADIUS}
-                  strokeDasharray={RING_LENGTH}
-                  strokeDashoffset={RING_LENGTH * ringProgress}
-                />
-              )}
-            </svg>
-            <div className="player-clock">
-              {/* The number changes every second: deliberately not a live region (it would talk over
-                  the whole step). The step change is what a screen reader hears, through the heading. */}
-              <span className="player-clock-time" role="timer" aria-label={`${nowTitle(view)}, ${barDetail(view)}`}>
-                {clockText(view)}
-              </span>
-              <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view)}</span>
-            </div>
-          </div>
-        </div>
+        <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} />
 
-        {targets.length > 0 && (
-          <ul className="player-targets" aria-label="Targets">
-            {targets.map(({ personId, text }) => (
-              <li key={personId}>
-                {together && <span className="player-target-who">{names[String(personId)] ?? 'Someone'}</span>}
-                <span className="player-target-value">{text}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {onStep && view.step?.note && <p className="player-note">{view.step.note}</p>}
+        <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked} />
       </div>
 
-      {/* What comes next, and the way there: "Skip to" on a timed step, "Done, continue to" on one
-          that waits for Done (Nate, Dec 7: a bare Done read as maybe the whole routine). The one
-          button that says where a tap goes. Locked, it only shows what is next. */}
-      <NextBar
-        label={next.label}
-        name={view.nextStep?.exerciseName ?? 'Finish routine'}
-        row={nextRow}
-        primary={next.primary}
-        disabled={locked}
-        onClick={next.act === 'done' ? play.done : play.skip}
-      />
+      {/* What comes next, and the way there. The one button that says where a tap goes. Locked, it
+          only shows what is next. */}
+      <div ref={nextBarRef}>
+        <NextBar
+          label={next.label}
+          name={nextLine(view)}
+          row={nextRow}
+          thumbRef={nextThumbRef}
+          primary={next.primary}
+          resting={!onStep}
+          disabled={locked}
+          onClick={next.act === 'done' ? play.done : play.skip}
+        />
+      </div>
 
       {locked ? (
         <HoldToUnlock onUnlock={() => setLocked(false)} />
@@ -241,6 +291,7 @@ function Playing() {
         </div>
       )}
 
+      {showPlan && <PlanSheet view={view} run={run} personOf={personOf} rowOf={rowOf} onClose={() => setShowPlan(false)} />}
       {showPeople && <PeopleSheet onClose={() => setShowPeople(false)} />}
       {videoFor && (
         <ExerciseVideoSheet
@@ -254,25 +305,169 @@ function Playing() {
   );
 }
 
-// The next bar's words and what its tap does. Getting ready or resting, it starts the next step now;
-// on a timed step it skips there; on a step that waits, it is the Done (the time counts).
+// "5 minutes 19 seconds left", for the progress button's spoken name.
+function spokenLeft(view) {
+  const total = Math.ceil(view.routineLeftMs / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  const parts = [];
+  if (m) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
+  if (s || !m) parts.push(`${s} second${s === 1 ? '' : 's'}`);
+  const untimed = view.untimedLeft > 0 ? ` and ${view.untimedLeft} untimed` : '';
+  return `${parts.join(' ')} left${untimed}`;
+}
+
+// The clock: the big time, its caption, then a row of 30 ticks that go out from the right as the
+// time drains (ticks on = time left / length x 30, rounded up). A new step refills them left to
+// right. A step that waits (Until done, an Until ready rest) counts up instead, with each person's
+// check-in dot in the ticks' place, so nothing jumps between steps. No ring (Nate, Dec 11).
+function Clock({ view, countUp, together, personOf, sweeping }) {
+  const counting = countUp || (view.waits && view.kind === SEGMENT.REST);
+  const lit = counting ? 0 : Math.ceil((1 - (view.progress ?? 0)) * TICKS - 1e-9);
+  return (
+    <div className="player-counter">
+      {/* The number changes every second: deliberately not a live region (it would talk over the
+          whole step). The step change is what a screen reader hears, through the heading. */}
+      <span className="player-clock-time" role="timer" aria-label={`${nowTitle(view)}, ${barDetail(view)}`}>
+        {clockText(view)}
+      </span>
+      <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view)}</span>
+      <span className="player-tick-slot" aria-hidden="true">
+        {counting ? (
+          countUp &&
+          together && (
+            <span className="player-checkin-dots">
+              {view.people.map((id) => {
+                const checked = view.checks.map(String).includes(String(id));
+                return (
+                  <span
+                    key={id}
+                    className={`player-checkin-dot${checked ? ' player-checkin-dot--on' : ''}`}
+                    style={{ '--person-color': personOf(id).color }}
+                  />
+                );
+              })}
+            </span>
+          )
+        ) : (
+          <span className={`player-ticks${sweeping ? ' player-ticks--refill' : ''}`}>
+            {Array.from({ length: TICKS }, (_, i) => (
+              <span
+                key={i}
+                className={`player-tick${i % 5 === 0 ? ' player-tick--major' : ''}${i < lit ? ' player-tick--on' : ''}`}
+                style={{ '--i': i }}
+              />
+            ))}
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+// One lane per person, each with their own target for the step on screen (or, getting ready and
+// resting, the one coming). No target: a dash; nobody with a target on a timed step: its length.
+// On a family step that waits for Done each lane has its check; the header counts them.
+function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
+  const play = useTimedPlay();
+  const together = view.people.length > 1;
+  const onStep = view.kind === SEGMENT.STEP;
+  const checking = onStep && view.waits && together;
+  const checked = new Set(view.checks.map(String));
+  const anyTarget = view.people.some((id) => targetText(focusStep?.targets?.[id]));
+  const length = !anyTarget && focusStep?.durationSeconds > 0 ? stepLengthText(focusStep) : '';
+  const nextName = view.nextStep?.exerciseName ?? 'Finish';
+  // On your own the lane is only ever your target, so with no target there is nothing to show: the
+  // clock, its caption and the Next bar say it all, and a lone "Target –" (or the step's length the
+  // caption already gives) read as noise (Nate, Dec 10-11). A family keeps its lanes, since the
+  // names and checks live there.
+  if (!together && !anyTarget) return null;
+
+  let header = null;
+  if (view.kind === SEGMENT.READY) header = together ? 'Who’s in' : `Up first: ${nextName}`;
+  else if (view.kind === SEGMENT.REST) header = `Up next: ${nextName}`;
+  else if (checking) header = `${view.checks.length} of ${view.people.length} done`;
+  else if (!view.waits) header = 'Keep going until the timer ends';
+
+  return (
+    <div className={`player-lanes${view.people.length > 3 ? ' player-lanes--grid' : ''}`}>
+      {(header || checking) && (
+        <div className="player-lanes-head">
+          {header && <span>{header}</span>}
+          {checking && !locked && !allChecked(view) && (
+            <Button variant="ghost" size="sm" onClick={play.checkAll}>
+              All done
+            </Button>
+          )}
+        </div>
+      )}
+      <ul className="player-lane-list" ref={lanesRef} aria-label="Targets">
+        {view.people.map((id) => {
+          const person = personOf(id);
+          const value = targetText(focusStep?.targets?.[id]) ?? (length || '–');
+          const isChecked = checked.has(String(id));
+          return (
+            <li key={id} className={`player-lane${isChecked ? ' player-lane--done' : ''}`}>
+              {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
+              {together && (
+                <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
+                  {person.initial}
+                </span>
+              )}
+              <span className="player-lane-text">
+                <span className="player-lane-who">{together ? person.name : 'Target'}</span>
+                <span className="player-lane-value">{value}</span>
+              </span>
+              {checking && (
+                <button
+                  type="button"
+                  className={`player-lane-check pressable${isChecked ? ' player-lane-check--on' : ''}`}
+                  aria-label={`Mark ${person.name} done`}
+                  aria-pressed={isChecked}
+                  disabled={locked}
+                  onClick={() => play.toggleCheck(id)}
+                >
+                  <IconCheck size={20} />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+// The Next bar's words and what its tap does. Getting ready or resting, it starts the next step now
+// (a round rest that waits: "Ready? Start", solid); on a timed step it skips there; on a step that
+// waits it is the Done (the time counts): "Done, continue to" alone, "Continue to" for a family until
+// everyone has checked in ("Everyone's done, continue to", solid).
 function nextAction(view) {
   if (view.kind === SEGMENT.READY) return { label: 'Start now', act: 'skip' };
-  if (view.kind === SEGMENT.REST) return { label: 'Skip rest', act: 'skip' };
-  if (view.waits) return { label: view.nextStep ? 'Done, continue to' : 'Done', act: 'done', primary: true };
+  if (view.kind === SEGMENT.REST) {
+    return view.waits ? { label: 'Ready? Start', act: 'skip', primary: true } : { label: 'Skip rest', act: 'skip' };
+  }
+  if (view.waits) {
+    if (view.people.length < 2) return { label: view.nextStep ? 'Done, continue to' : 'Done', act: 'done', primary: true };
+    return allChecked(view)
+      ? { label: 'Everyone’s done, continue to', act: 'done', primary: true }
+      : { label: 'Continue to', act: 'done' };
+  }
   return { label: 'Skip to', act: 'skip' };
 }
 
-function NextBar({ label, name, row, primary, disabled, onClick }) {
+function NextBar({ label, name, row, thumbRef, primary, disabled, onClick }) {
   const body = (
     <>
-      {row ? (
-        <ExerciseThumb exercise={row} />
-      ) : (
-        <span className="player-next-finish" aria-hidden="true">
-          <IconCheck size={24} />
-        </span>
-      )}
+      <span className="player-next-thumb" ref={thumbRef}>
+        {row ? (
+          <ExerciseThumb exercise={row} />
+        ) : (
+          <span className="player-next-finish" aria-hidden="true">
+            <IconCheck size={24} />
+          </span>
+        )}
+      </span>
       <span className="player-next-text">
         <span className="player-next-label">{label}</span>
         <span className="player-next-name">{name}</span>
@@ -292,6 +487,162 @@ function NextBar({ label, name, row, primary, disabled, onClick }) {
     >
       {body}
     </button>
+  );
+}
+
+// The whole routine, to read (taps on it do nothing: the transport moves the run). The warm-up, the
+// workout once ("repeats 3 times"), the cool-down; rests as slim lines; the step on screen
+// highlighted with its live time, the ones behind it checked; each person's target as a tag.
+function PlanSheet({ view, run, personOf, rowOf, onClose }) {
+  const together = view.people.length > 1;
+  // The round whose steps stand for the workout: the one under way, the last once past it, else the first.
+  const shownRound = view.section === MAIN ? (view.round ?? 1) : view.section === COOLDOWN ? (run.rounds ?? 1) : 1;
+  const focus = view.kind === SEGMENT.STEP ? view.stepIndex : view.nextStepIndex;
+  const groups = [WARMUP, MAIN, COOLDOWN]
+    .map((section) => ({
+      section,
+      rows: run.steps
+        .map((step, index) => ({ step, index }))
+        .filter(({ step }) => sectionOf(step) === section && (section !== MAIN || (step.round ?? 1) === shownRound)),
+    }))
+    .filter((g) => g.rows.length > 0);
+  const lone = groups.length === 1 && (run.rounds ?? 1) < 2;
+  const heading = (section) => {
+    if (section === WARMUP) return 'Warm-up';
+    if (section === COOLDOWN) return 'Cool-down';
+    return run.rounds > 1 ? `Workout · repeats ${run.rounds} times` : 'Workout';
+  };
+
+  return (
+    <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
+      <div className="plan-sheet">
+        {groups.map((group) => (
+          <section key={group.section} className="plan-group" aria-label={heading(group.section)}>
+            {!lone && <h3 className="plan-heading">{heading(group.section)}</h3>}
+            <ol className="plan-list">
+              {group.rows.map(({ step, index }, i) => {
+                const current = index === focus && view.kind === SEGMENT.STEP;
+                const past = index < focus;
+                const nextInGroup = group.rows[i + 1]?.step;
+                const rest = nextInGroup ? restAfter(step, i, group.rows.length, nextInGroup) : 0;
+                const length = current
+                  ? clockText(view)
+                  : step.durationSeconds > 0
+                    ? formatRestTime(step.durationSeconds)
+                    : 'Until done';
+                return (
+                  <li key={index} className="plan-item">
+                    <div className={`plan-row${current ? ' plan-row--current' : ''}${past ? ' plan-row--past' : ''}`} aria-current={current ? 'step' : undefined}>
+                      <span className="plan-thumb">
+                        <ExerciseThumb exercise={rowOf(step)} />
+                        {past && (
+                          <span className="plan-check" aria-label="Done">
+                            <IconCheck size={14} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="plan-text">
+                        <span className="plan-name">{step.exerciseName}</span>
+                        {step.note && <span className="plan-note">{step.note}</span>}
+                        <span className="plan-tags">
+                          {view.people.map((id) => {
+                            const t = targetText(step.targets?.[id]);
+                            if (!t) return null;
+                            return (
+                              <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
+                                {together ? `${personOf(id).name} ${t}` : t}
+                              </span>
+                            );
+                          })}
+                        </span>
+                      </span>
+                      <span className="plan-time">{length}</span>
+                    </div>
+                    {rest > 0 && <p className="plan-rest">Rest {formatRestTime(rest)}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+// The finish (~2s of motion, then it waits): the ring closes green, a check draws, dots burst in the
+// people's colours; who did it, the time, the exercises, the rounds; then the review.
+function Finish() {
+  const play = useTimedPlay();
+  const { run } = play;
+  const { people: household } = useAuth();
+  const personOf = usePlayPeople();
+  const people = (run.people ?? []).filter((p) => p.to == null).map((p) => p.personId);
+  const together = people.length > 1;
+  const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
+  const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
+  const exercises = run.steps.filter((s) => sectionOf(s) !== MAIN || (s.round ?? 1) === 1).length;
+  const rounds = run.rounds ?? 1;
+  const name = run.routineName ?? 'Routine';
+  const burst = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, i) => ({
+        angle: (i / 14) * 360,
+        color: personOf(people[i % Math.max(1, people.length)]).color,
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  return (
+    <section className="player player-finish" aria-label="Routine finished">
+      <div className="finish-mark" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle className="finish-halo" cx="60" cy="60" r="56" />
+          <circle className="finish-ring" cx="60" cy="60" r="46" transform="rotate(-90 60 60)" />
+          <path className="finish-check" d="M40 61 L54 75 L81 47" />
+        </svg>
+        {burst.map((b, i) => (
+          <span key={i} className="finish-burst" style={{ '--angle': `${b.angle}deg`, background: b.color }} />
+        ))}
+      </div>
+      <h2 className="finish-title">{together ? 'Nice work, everyone' : `Nice work${soloName ? `, ${soloName}` : ''}`}</h2>
+      <p className="finish-sub">{together ? `${name}, finished together` : `${name} complete`}</p>
+      <dl className="finish-stats">
+        <div>
+          <dt>Time</dt>
+          <dd>{formatRestTime(Math.floor(worked / 1000))}</dd>
+        </div>
+        <div>
+          <dt>Exercises</dt>
+          <dd>{exercises}</dd>
+        </div>
+        {rounds > 1 && (
+          <div>
+            <dt>Rounds</dt>
+            <dd>{rounds}</dd>
+          </div>
+        )}
+      </dl>
+      <ul className="finish-people" aria-label="Who did it">
+        {people.map((id) => {
+          const person = personOf(id);
+          return (
+            <li key={id} aria-label={person.name}>
+              <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
+                {person.initial}
+              </span>
+              <span className="finish-badge" aria-hidden="true">
+                <IconCheck size={12} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <Button variant="primary" onClick={play.celebrated} className="finish-review">
+        Review and save
+      </Button>
+    </section>
   );
 }
 

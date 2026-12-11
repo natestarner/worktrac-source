@@ -9,7 +9,7 @@ import { SEGMENT } from '../../utils/timedPlay';
 export function nowTitle(view) {
   if (!view) return '';
   if (view.kind === SEGMENT.READY) return 'Get ready';
-  if (view.kind === SEGMENT.REST) return 'Rest';
+  if (view.kind === SEGMENT.REST) return view.roundRest && view.round ? `Rest before round ${view.round}` : 'Rest';
   return view.step?.exerciseName ?? 'Step';
 }
 
@@ -21,10 +21,15 @@ export function clockText(view) {
   return formatRestTime(Math.ceil((view.remainingMs ?? 0) / 1000));
 }
 
-// Under the clock: "of 5:00", or "Until done" for a step that waits.
+// Under the clock: "of 5:00"; on a step that waits, what to do to move on (Nate, Dec 10: "a brief
+// instruction for the user so they know what to do when they are done").
 export function clockCaption(view) {
   if (!view) return '';
-  if (view.waits) return 'Until done';
+  if (view.waits && view.kind === SEGMENT.REST) return 'Tap Start when you\u2019re ready';
+  if (view.waits) {
+    if (view.people.length < 2) return 'Tap Done below when you finish';
+    return allChecked(view) ? 'Everyone\u2019s done' : 'Tap your check when you finish';
+  }
   return `of ${formatRestTime(Math.round(view.totalMs / 1000))}`;
 }
 
@@ -37,10 +42,16 @@ export function routineLeftText(view) {
   return untimed ? `${formatRestTime(seconds)} left + ${untimed}` : `${formatRestTime(seconds)} left`;
 }
 
-// "Step 2 of 5" (the get-ready counts as the first step's).
+// "Round 2 of 3 · Step 2 of 5" (the get-ready counts as the first step's).
 export function stepCountText(view) {
   if (!view) return '';
-  return `Step ${view.stepIndex + 1} of ${view.stepCount}`;
+  return metaText(view);
+}
+
+// Whether everyone in the run has checked in on the step that waits.
+export function allChecked(view) {
+  const checked = new Set((view?.checks ?? []).map(String));
+  return !!view && view.people.length > 0 && view.people.every((id) => checked.has(String(id)));
 }
 
 // One person's own target for a step ("135 lb × 10"), or null.
@@ -54,4 +65,68 @@ export function barDetail(view) {
   if (!view) return '';
   if (view.paused) return `Paused · ${clockText(view)}`;
   return view.waits ? `${clockText(view)} so far` : `${clockText(view)} left`;
+}
+
+// --- Rounds, sections and the family lanes (the player hand-off) -----------------------------------
+
+// A part's label in the named-parts progress bar: "Warm-up", "Round 2", "Cool-down"; "Workout" for
+// the one round beside a warm-up or cool-down; past 3 rounds just the number; none for a lone part.
+export function partLabel(part, view) {
+  if (!part || view.parts.length < 2) return '';
+  if (part.section === 'warmup') return 'Warm-up';
+  if (part.section === 'cooldown') return 'Cool-down';
+  if (view.rounds < 2) return 'Workout';
+  return view.rounds > 3 ? String(part.round) : `Round ${part.round}`;
+}
+
+// Where the run is, for the top bar: "Round 2 of 3", "Warm-up", "Cool-down", or nothing.
+export function placeText(view) {
+  if (!view) return '';
+  if (view.section === 'warmup') return 'Warm-up';
+  if (view.section === 'cooldown') return 'Cool-down';
+  return view.rounds > 1 && view.round ? `Round ${view.round} of ${view.rounds}` : '';
+}
+
+// "Round 2 of 3 · Step 3 of 5" (the step counted within its part).
+export function metaText(view) {
+  if (!view) return '';
+  const place = placeText(view);
+  return `${place ? `${place} · ` : ''}Step ${view.stepInPart} of ${view.stepsInPart}`;
+}
+
+// "-12:40 + 2 untimed": what is left, under the progress bar.
+export function leftShortText(view) {
+  if (!view) return '';
+  const seconds = Math.ceil(view.routineLeftMs / 1000);
+  return `-${formatRestTime(seconds)}${view.untimedLeft > 0 ? ` + ${view.untimedLeft} untimed` : ''}`;
+}
+
+// A step's name with its note, for one-line places: "Side plank, left side".
+export function stepLine(step) {
+  if (!step) return '';
+  const name = step.exerciseName ?? 'Step';
+  const note = (step.note ?? '').trim();
+  return note ? `${name}, ${note.charAt(0).toLowerCase()}${note.slice(1)}` : name;
+}
+
+// A step's length for a lane with no target: "20 sec" under a minute, "1:30" from one up.
+export function stepLengthText(step) {
+  const s = step?.durationSeconds;
+  if (!(s > 0)) return '';
+  return s < 60 ? `${s} sec` : formatRestTime(s);
+}
+
+// The Next bar's name: the next step, with its part when it starts a new one ("Round 2: Jumping
+// jacks", "Cool-down: Child's pose"), or "Finish routine".
+export function nextLine(view) {
+  const next = view?.nextStep;
+  if (!next) return 'Finish routine';
+  const here = view.parts[view.partIndex]?.key;
+  const nextKey = next.section === 'warmup' || next.section === 'cooldown' ? next.section : `round-${next.round ?? 1}`;
+  const crosses =
+    (view.kind === SEGMENT.STEP && nextKey !== here) || view.roundRest || (view.kind === SEGMENT.READY && view.parts.length > 1);
+  if (!crosses) return stepLine(next);
+  const part =
+    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 ? `Round ${next.round ?? 1}` : null;
+  return part ? `${part}: ${stepLine(next)}` : stepLine(next);
 }

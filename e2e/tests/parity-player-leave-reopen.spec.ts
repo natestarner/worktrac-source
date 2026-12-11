@@ -54,7 +54,8 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     await expect(page).toHaveURL(/\/app\/routines$/);
     const bar = playingBar(page);
     await expect(bar).toBeVisible();
-    await expect(bar.getByText(`· ${NAME}`, { exact: false })).toBeVisible();
+    // The mini player: where the run is going next, whichever segment the clock has reached.
+    await expect(bar.getByText(/^Next: (Run|Plank|Finish)$/)).toBeVisible();
 
     // It stays on every tab.
     await openTab(page, 'History', /\/app\/history$/);
@@ -67,12 +68,19 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
 
     // Pause from the bar; the player opens paused, on the same step.
     await playingBar(page).getByRole('button', { name: 'Pause' }).click();
-    await expect(playingBar(page).getByText(/^Paused · /)).toBeVisible();
+    await expect(playingBar(page).getByText('Paused', { exact: true })).toBeVisible();
     await playingBar(page).getByRole('button', { name: /Open player$/ }).click();
     await expect(page).toHaveURL(/\/app\/play$/);
     const player = page.getByRole('region', { name: 'Routine player' });
     await expect(player.getByText('Paused', { exact: true })).toBeVisible();
     await expect(player.getByRole('button', { name: 'Resume' })).toBeVisible();
+
+    // The progress bar opens the whole routine, to read.
+    await player.getByRole('button', { name: /Show the whole routine\.$/ }).click();
+    const plan = page.getByRole('dialog', { name: NAME });
+    await expect(plan.getByText('Run', { exact: true })).toBeVisible();
+    await expect(plan.getByText('Plank', { exact: true })).toBeVisible();
+    await plan.getByRole('button', { name: 'Close' }).click();
     // The bar is not drawn over the player.
     await expect(playingBar(page)).toBeHidden();
 

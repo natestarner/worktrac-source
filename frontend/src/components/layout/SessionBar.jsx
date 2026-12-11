@@ -17,6 +17,7 @@ import { IconTimer } from '../shared/icons';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import PlayingBar from '../timed/PlayingBar';
+import { partsOf } from '../../utils/timedPlay';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
 // and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
@@ -57,6 +58,7 @@ export default function SessionBar() {
   // session's, because the player is the one clock while it plays.
   const { run: timedRun } = useTimedPlay();
   const playing = !!timedRun;
+  const labelledParts = playing && timedRun.status !== 'review' && partsOf(timedRun).length > 1;
   const shown = visible || playing;
 
   // Reserve the space this bar occupies, so it can never cover the end of a tab -- above all the
@@ -75,9 +77,15 @@ export default function SessionBar() {
   useEffect(() => {
     if (!shown) return undefined;
     const root = document.documentElement;
-    root.style.setProperty('--bottom-bar-height', 'var(--session-bar-height)');
+    // The mini player is taller than the session bar, more so with part labels to draw.
+    const height = !playing
+      ? 'var(--session-bar-height)'
+      : labelledParts
+        ? 'var(--playing-bar-height)'
+        : 'var(--playing-bar-height-single)';
+    root.style.setProperty('--bottom-bar-height', height);
     return () => root.style.removeProperty('--bottom-bar-height');
-  }, [shown]);
+  }, [shown, playing, labelledParts]);
 
   // The screen stays on while this bar is on screen -- i.e. while the active person is mid-workout --
   // so an iPad propped against a rack doesn't lock between sets. The App Store app only (a no-op on

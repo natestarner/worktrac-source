@@ -53,6 +53,7 @@ vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false),
 // The end-workout sheet reads the household (for its card's name and its "who else trains with
 // you?" ask).
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 // The Routines list, for the routine sheet's "Nth time" (phase 1d).
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 // The running routine's question, for End workout during a routine; its derivation is
@@ -896,11 +897,13 @@ describe('the playing bar', () => {
 
     const bar = screen.getByRole('region', { name: 'Routine playing' });
     expect(within(bar).getByText('Row')).toBeInTheDocument();
-    expect(within(bar).getByText('0:42 left · Intervals')).toBeInTheDocument();
+    expect(within(bar).getByText('Next: Plank')).toBeInTheDocument();
+    expect(within(bar).getByText('0:42')).toBeInTheDocument();
+    expect(within(bar).getByText('left')).toBeInTheDocument();
     expect(screen.queryByText(/Session in progress/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
     expect(restReadout()).not.toBeInTheDocument();
-    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('var(--session-bar-height)');
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('var(--playing-bar-height-single)');
 
     fireEvent.click(within(bar).getByRole('button', { name: /Open player/ }));
     expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
@@ -916,8 +919,35 @@ describe('the playing bar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('Step 1 of 2', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('Up next: Plank')).toBeInTheDocument();
-    expect(screen.getByText('Target: 50 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText('Target')).toBeInTheDocument();
+    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  // The one button says what the moment needs (the player hand-off).
+  it('is Done on an Until done step alone, and "1 of 2" for a family until both check in', () => {
+    mockTimedPlay = { ...playing({ seg: 2, segStartedAt: Date.now() - 5000 }), done: vi.fn(), skip: vi.fn() };
+    const { unmount } = render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(mockTimedPlay.done).toHaveBeenCalled();
+    unmount();
+
+    mockTimedPlay = {
+      ...playing({
+        seg: 2,
+        segStartedAt: Date.now() - 5000,
+        people: [
+          { personId: 7, runKey: 'k', from: 0, to: null },
+          { personId: 8, runKey: 'j', from: 0, to: null },
+        ],
+        checks: [7],
+      }),
+      done: vi.fn(),
+      toggleCheck: vi.fn(),
+    };
+    render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: '1 of 2 done. Show checks' }));
+    expect(screen.getByRole('button', { name: /done$/, pressed: true })).toBeInTheDocument();
   });
 
   it('says a finished run waits for its review', () => {
