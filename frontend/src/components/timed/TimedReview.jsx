@@ -11,7 +11,6 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
-import { flattenHistory } from '../../lib/historySync';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
@@ -119,15 +118,13 @@ export default function TimedReview() {
   const rowsByPerson = useMemo(() => {
     const out = {};
     for (const p of run.people) {
-      const history = flattenHistory(queryClient.getQueryData(queryKeys.history(p.personId)));
       out[p.personId] = reviewRows(run, p.personId, {
         exerciseOf: (id) => byId.get(String(id)) ?? null,
-        history,
         defaultUnit,
       });
     }
     return out;
-  }, [run, byId, defaultUnit, queryClient]);
+  }, [run, byId, defaultUnit]);
   const linesOf = (personId) => reviewLines(rowsByPerson[personId] ?? []);
 
   // The person on the tab, and the line whose sheet is open: only what is on screen, nothing a reload
@@ -180,6 +177,8 @@ export default function TimedReview() {
     // workout" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
     // a newer one, is left alone -- their review's sets go to History either way.
     const alsoEnds = [];
+    // Their routine cards, for the end sheet to page through beside yours (Nate, Dec 11).
+    const others = [];
     for (const person of run.people) {
       const rows = rowsByPerson[person.personId];
       const writable = canWritePerson(person.personId);
@@ -193,7 +192,18 @@ export default function TimedReview() {
       if (isYou && live) {
         you = { person, lines: reviewLines(rows) };
       } else {
-        if (live) alsoEnds.push(person.personId);
+        if (live) {
+          alsoEnds.push(person.personId);
+          const counted = savedSummary(reviewLines(rows));
+          others.push({
+            personId: person.personId,
+            freshWorkout: !!person.freshWorkout,
+            startedAt: run.startedAt,
+            doneCount: counted.done,
+            total: counted.total,
+            hadSets: counted.done > 0,
+          });
+        }
         endRoutineFor(person.personId, person.runKey);
       }
     }
@@ -218,6 +228,7 @@ export default function TimedReview() {
           doneCount: done,
           total,
           hadSets: done > 0,
+          others,
         },
       });
     } else {

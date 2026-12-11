@@ -5,7 +5,6 @@ import {
   editRow,
   editRows,
   isStructured,
-  lastSetOn,
   lineNeeds,
   lineText,
   markStepSaved,
@@ -67,8 +66,8 @@ describe('reviewRows', () => {
     expect(squat).toMatchObject({ timed: false, seconds: 52, weight: 50, reps: 12, ticked: true });
     // No target: a bodyweight exercise's weight is 0, its reps unknown.
     expect(pushup).toMatchObject({ weight: 0, reps: null });
-    // No target: the last set on it, from History.
-    expect(curl).toMatchObject({ weight: 30, reps: 8 });
+    // No target: nothing is filled in from History (Nate, Dec 11), so both are unknown.
+    expect(curl).toMatchObject({ weight: null, reps: null });
   });
 
   it('a skipped step, or one never reached, starts unticked', () => {
@@ -102,14 +101,6 @@ describe('reviewRows', () => {
     expect(rows[0].ticked).toBe(true);
     expect(JSON.parse(JSON.stringify(run)).review[7][1]).toEqual({ weight: 55, reps: 10 });
   });
-
-  it('a kg household converts a last set logged in pounds', () => {
-    const run = reviewed({ 3: { 7: did(25, T0) } });
-    const history = [{ entries: [{ exerciseId: 4, sets: [{ weight: 22.05, reps: 8, unit: 'lb' }] }] }];
-    const curl = reviewRows(run, 7, { exerciseOf, history, defaultUnit: 'kg' })[3];
-    expect(curl.unit).toBe('kg');
-    expect(curl.weight).toBeCloseTo(10, 1);
-  });
 });
 
 describe('an edited time', () => {
@@ -119,19 +110,6 @@ describe('an edited time', () => {
     expect(rowSet(lowered).durationSeconds).toBe(22);
     const cleared = reviewRows(editRow(run, 7, 0, { seconds: null }), 7, { exerciseOf })[0];
     expect(rowSet(cleared).durationSeconds).toBe(30);
-  });
-});
-
-describe('lastSetOn', () => {
-  it('reads the newest workout first and skips sets with no weight recorded', () => {
-    const history = [
-      { entries: [{ exerciseId: 4, sets: [{ weight: 0, reps: 10, unit: 'lb', weightNotRecorded: true }] }] },
-      { entries: [{ exerciseId: 4, sets: [{ weight: 20, reps: 12, unit: 'lb' }] }] },
-    ];
-    expect(lastSetOn(history, 4)).toMatchObject({ weight: 20, reps: 12 });
-    expect(lastSetOn(history, 99)).toBeNull();
-    // Reps survive a weight not recorded: a routine's second run offers its first run's reps.
-    expect(lastSetOn(history, 4, { forReps: true })).toMatchObject({ reps: 10, weightNotRecorded: true });
   });
 });
 
@@ -326,10 +304,3 @@ describe('lines', () => {
   });
 });
 
-describe('lastSetOn and reps not recorded', () => {
-  it('skips a set whose reps were not recorded when looking for reps', () => {
-    const history = [{ entries: [{ exerciseId: 4, sets: [{ weight: 25, reps: 10 }, { weight: 30, reps: 0, repsNotRecorded: true }] }] }];
-    expect(lastSetOn(history, 4)).toMatchObject({ weight: 30 });
-    expect(lastSetOn(history, 4, { forReps: true })).toMatchObject({ reps: 10 });
-  });
-});

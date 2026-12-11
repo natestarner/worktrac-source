@@ -668,8 +668,8 @@ the builder's sections and repeat box ("35 lb × 12, 12, 10", "15, 15, 15 reps",
 "25×10, 20×10, 20×8 lb"; "–" a round not done, "Skipped" none). Each line is a button that opens a
 bottom sheet: the weight once for every round (or per round, "Different weight each round"), each
 round's check and reps or time, and "Don't save any rounds". Numbers start from the time that
-actually happened and the person's own targets, else their last set on the exercise, else 0 for a
-bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
+actually happened and the person's own targets (never their last set: Nate, Dec 11), else 0 weight
+for a bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
 Dec 11): the line is amber with "?" and "Add", the pill counts it, a note above the pills says
 "Anything left empty still saves", and Save saves it as done with that number not recorded. Not now
 keeps the review on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
@@ -707,8 +707,7 @@ workout would have replaced the session bar's workout on the device.
   set and as a workout (Trends' Sets, the grid, times done).
 - `reps_not_recorded` (V148, the review hand-off): the reps are unknown. Stored as 0, which would
   otherwise be a failed set, so the flag likewise keeps the set out of every record and out of
-  volume, and shows the reps as "—" ("35 lb × —"). A review's last set with it never seeds the next
-  review's reps. V148 also re-covers the two set indexes the stats loads use.
+  volume, and shows the reps as "—" ("35 lb × —"). V148 also re-covers the two set indexes the stats loads use.
 
 The rules live once per side, `SetMeasures#ranksOnValue` / `#ranksOnWeight` / `#activeSeconds` and
 `formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV import and export
