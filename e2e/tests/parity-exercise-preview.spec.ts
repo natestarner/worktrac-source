@@ -116,13 +116,17 @@ test.describe('previewing an exercise from elsewhere', () => {
     await row.click();
     await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-    // From a step: its sheet opens the same About sheet, in its place.
+    // From a step: its sheet opens the same About sheet in its place, and closing About goes back to
+    // the step's sheet (Nate, Dec 11: it used to close the step too).
     const builder = routineBuilder(page);
     await builder.getByRole('button', { name: 'Details: Barbell Overhead Press (1 of 1)' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'About this exercise' }).click();
     const stepSheet = page.getByRole('dialog', { name: 'Barbell Overhead Press' });
     await expect(stepSheet.getByText('Primary muscles')).toBeVisible();
     await stepSheet.getByRole('button', { name: 'Close' }).click();
+    await expect(stepSheet.getByRole('button', { name: 'About this exercise' })).toBeVisible();
+    await stepSheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(stepSheet).toHaveCount(0);
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
 
     await page.getByRole('button', { name: 'Save routine' }).click();
