@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { tryHaptic } from '../../lib/haptics';
 import { noteWorkoutEnded } from '../../lib/reviewPrompt';
@@ -7,6 +7,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSessionRecap } from '../../hooks/useSessionRecap';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -193,6 +194,88 @@ function RoutineActions({ personId, canEndWorkout, everyone, onEndBoth, onEndRou
 }
 
 // "Nate, Jess and Sam".
+// Someone else's card from a family timed routine's review (Nate, Dec 11: swipe to see each
+// person's card before ending). The same card and record lines as the person on screen, read from
+// their own workout; `facts` is what the review counted for them, since their run has already ended.
+function OtherRoutineCard({ facts, personName, date, canEndWorkout }) {
+  const { personId } = facts;
+  const { exerciseCount, setCount } = useSessionRecap(personId);
+  const stats = useStatsFromHistory(personId);
+  const { session } = useLiveSession(personId);
+  const workoutId = session?.id ?? LIVE_WORKOUT_ID;
+  const records = useMemo(
+    () => (facts.hadSets ? workoutRecords(stats.digests, { workoutId, ready: stats.status === 'ready' }) : []),
+    [facts.hadSets, stats.digests, stats.status, workoutId],
+  );
+  const elapsedMs = sessionElapsedMs(facts.startedAt);
+  const tiles =
+    facts.hadSets && canEndWorkout
+      ? facts.freshWorkout
+        ? sessionRecapTiles({ exerciseCount, setCount, elapsedMs })
+        : routineRecapTiles({ doneCount: facts.doneCount, total: facts.total, elapsedMs })
+      : null;
+  return (
+    <>
+      {tiles ? (
+        <WorkoutCard personName={personName} date={date} tiles={tiles} headline={null} />
+      ) : (
+        <p style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+          {personName ?? 'Someone'}: nothing saved in this routine.
+        </p>
+      )}
+      <RoutineRecords records={records} />
+    </>
+  );
+}
+
+// One page per person, side by side in a scroll-snap strip: a swipe is the browser's own
+// scrolling (the "Last time" card's pager, index.css). The dots under it page by tap and say
+// whose card is up. Off-page cards are inert, so a screen reader and the keyboard see one.
+function PersonPager({ names, children }) {
+  const pages = [children].flat(2).filter(Boolean);
+  const [index, setIndex] = useState(0);
+  const strip = useRef(null);
+  if (pages.length < 2) return pages[0] ?? null;
+  function onScroll(e) {
+    const el = e.currentTarget;
+    const next = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+    if (next !== index) setIndex(next);
+  }
+  function go(i) {
+    setIndex(i);
+    const el = strip.current;
+    el?.scrollTo?.({ left: i * el.clientWidth, behavior: 'smooth' });
+  }
+  return (
+    <div className="end-sheet-pager">
+      <div ref={strip} className="summary-card-pager" onScroll={onScroll}>
+        {pages.map((page, i) => (
+          <div
+            key={i}
+            className="summary-card-page"
+            aria-hidden={i !== index || undefined}
+            inert={i !== index ? true : undefined}
+          >
+            {page}
+          </div>
+        ))}
+      </div>
+      <div className="end-sheet-pager-dots" role="group" aria-label="Each person's card">
+        {pages.map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            className={`end-sheet-pager-dot${i === index ? ' is-active' : ''}`}
+            aria-label={`${names[i] ?? 'Someone'}'s card`}
+            aria-current={i === index || undefined}
+            onClick={() => go(i)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function listNames(ids, people) {
   const names = ids.map((id) => people?.find((p) => String(p.id) === String(id))?.name ?? 'Someone');
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -231,7 +314,10 @@ export default function EndWorkoutSheet({
   const [openedAt] = useState(() => Date.now());
   const today = localeFormat(new Date(openedAt), CARD_DATE);
   const vocab = accountVocab(account?.vocab);
-  const personName = people?.find((p) => p.id === personId)?.name;
+  const nameOf = (id) => people?.find((p) => String(p.id) === String(id))?.name;
+  const personName = nameOf(personId);
+  // A family timed routine's review hands over everyone else's card too (TimedReview#save).
+  const others = routine?.others ?? [];
 
   const summary = { exerciseCount, setCount, elapsedMs: sessionElapsedMs(startedAt) };
   // Null whenever there is nothing worth reporting: then there is no card at all.
@@ -366,15 +452,28 @@ export default function EndWorkoutSheet({
           >
             {routineStatus}
           </p>
-          {routineCard?.tiles && (
-            <WorkoutCard
-              personName={personName}
-              date={today}
-              tiles={routineCard.tiles}
-              headline={routineCard.headline}
-            />
-          )}
-          <RoutineRecords records={records} />
+          <PersonPager names={[personName, ...others.map((o) => nameOf(o.personId))]}>
+            <>
+              {routineCard?.tiles && (
+                <WorkoutCard
+                  personName={personName}
+                  date={today}
+                  tiles={routineCard.tiles}
+                  headline={routineCard.headline}
+                />
+              )}
+              <RoutineRecords records={records} />
+            </>
+            {others.map((o) => (
+              <OtherRoutineCard
+                key={o.personId}
+                facts={o}
+                personName={nameOf(o.personId)}
+                date={today}
+                canEndWorkout={canEndWorkout}
+              />
+            ))}
+          </PersonPager>
         </>
       )}
 

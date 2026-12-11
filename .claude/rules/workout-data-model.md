@@ -653,9 +653,10 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   same `endWorkoutNow` the end sheet uses. Anything it can't rule out counts as a set.
 - **The player and review hide the status banners** (`AppShell`, the play route): the page is sized
   to exactly one screen, and banners above it pushed the controls below the fold.
-- **Weight and reps come from each person's OWN target, then their last set on the exercise**
-  (`timedReview.js#lastSetOn`, skipping hold sets; a weight-not-recorded set still gives its reps and
-  a reps-not-recorded set its weight, never the unknown number), else 0 for a bodyweight or timed exercise, else not recorded. Never another person's
+- **Weight and reps come ONLY from each person's OWN target** in the routine, else 0 weight for a
+  bodyweight or timed exercise, else not recorded. **Never their last set** (Nate, Dec 11, after
+  TestFlight: filling numbers in from History "is more hurtful than helpful"; `lastSetOn` was
+  removed). Never another person's
   target, and never the creator's reps a family routine hands someone with none (`ownTarget: false`):
   `playSteps.js` drops those, so the player shows nothing for that person (Duet run, Dec 8: Max was
   saved Nate's 10 reps and earned a PR for them).

@@ -623,7 +623,7 @@ export default function HelpTab() {
               Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
               logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
               one line with its rounds together, starting from the time each round actually took and the weight
-              and reps from your own targets (or your last time on it); a skipped round shows a dash (a step
+              and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a step
               left in its first 5 seconds counts as skipped). Tap a line to change it: the weight, each
               round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
               person has a tab. A number nobody knows is highlighted with <strong>Add</strong>; type it in if

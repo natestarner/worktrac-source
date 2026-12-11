@@ -1,4 +1,3 @@
-import { convertWeight } from './formulas';
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
 import { MAIN, sectionOf } from './timedSteps';
@@ -30,27 +29,12 @@ import { MAIN, sectionOf } from './timedSteps';
 // keeps them until it is saved or discarded. A line's "different weight each round" switch is
 // `run.review[personId]['line-<key>']`.
 
-// The latest set a person logged on an exercise, from their History (newest first) -- for the weight
-// and reps a step falls back to when they have no target. A set saved with its weight not recorded
-// still knows its reps, and one saved with its reps not recorded still knows its weight (Duet run,
-// Dec 8: a routine's second run asked again for the reps its first run saved); an unknown number is
-// never one to offer.
-export function lastSetOn(history, exerciseId, { forReps = false } = {}) {
-  for (const session of history ?? []) {
-    const entry = session.entries?.find((e) => String(e.exerciseId) === String(exerciseId));
-    const sets =
-      entry?.sets?.filter(
-        (s) => (forReps ? !s.repsNotRecorded : !s.weightNotRecorded) && s.durationSeconds == null,
-      ) ?? [];
-    if (sets.length > 0) return sets[sets.length - 1];
-  }
-  return null;
-}
-
 // One person's rows, one per round of every step, in routine order. `exerciseOf(id)` is the catalog
-// row (tracking and load type); `history` that person's flat History; `defaultUnit` the household's.
+// row (tracking and load type); `defaultUnit` the household's. Weight and reps come ONLY from the
+// person's own targets in the routine (Nate, Dec 11, after TestFlight: filling them from the last
+// set did more harm than good). With no target they are unknown unless typed in the sheet.
 // Steps the person was not there for are included, turned off, so a line shows every round ("–").
-export function reviewRows(run, personId, { exerciseOf = () => null, history = [], defaultUnit = 'lb' } = {}) {
+export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit = 'lb' } = {}) {
   const edits = run.review?.[personId] ?? {};
   return (run.steps ?? []).map((step, index) => {
     const result = run.results?.[index]?.[personId] ?? null;
@@ -59,8 +43,6 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
     const bodyweight = isBodyweightLoad(loadTypeOf(exercise));
     const did = result != null && !result.skipped;
     const target = step.targets?.[personId] ?? null;
-    const last = timed ? null : lastSetOn(history, step.exerciseId);
-    const lastReps = timed ? null : lastSetOn(history, step.exerciseId, { forReps: true });
     const edit = edits[index] ?? {};
 
     let weight = null;
@@ -68,15 +50,13 @@ export function reviewRows(run, personId, { exerciseOf = () => null, history = [
     if (target?.weight != null) {
       weight = Number(target.weight);
       unit = target.unit || defaultUnit;
-    } else if (last) {
-      weight = convertWeight(Number(last.weight), last.unit || 'lb', defaultUnit);
     } else if (bodyweight || timed) {
       // A bodyweight exercise's 0 is real, and so is a hold's with nothing added.
       weight = 0;
     }
     if (edit.weight !== undefined) weight = edit.weight;
 
-    const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? lastReps?.reps ?? null);
+    const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? null);
     // A round the person did not do has no time of its own; turned on anyway, a Countdown keeps its set
     // time and anything else its own measure alone. An edited time wins (the sheet's Time: a Countdown
     // left running past the hold, Nate, Dec 8); 0:00 on its wheel is null, which falls back to the
