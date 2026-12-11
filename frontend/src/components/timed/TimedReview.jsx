@@ -40,11 +40,11 @@ import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
-import SectionLabel from '../shared/SectionLabel';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
-import { IconAlert, IconChevronRight, IconMinimize, IconRepeat } from '../shared/icons';
+import { IconAlert, IconChevronRight, IconMinimize } from '../shared/icons';
+import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
 // The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
 // exercises, ready to save as sets. What a line means and what it saves is utils/timedReview.js; this
@@ -349,32 +349,24 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
         const repeats = section === MAIN && rounds > 1;
         const heading = section ? SECTION_NAMES[section] : 'Exercises';
         return (
-          <div key={heading} className="routine-section" role="group" aria-label={heading}>
-            <SectionLabel className="routine-section-head review-section-head">
-              {heading}
-              {section && section !== MAIN && <em>Plays once</em>}
-            </SectionLabel>
-            <div className={repeats ? 'routine-list routine-list--repeats' : 'routine-list'}>
-              {repeats && (
-                <p className="routine-repeats-label">
-                  <IconRepeat size={14} />
-                  <strong>Repeats {rounds} times</strong>
-                  <span>{plural(sectionLines.length, 'exercise', 'exercises')}</span>
-                </p>
-              )}
-              <ol className="routine-steps">
-                {sectionLines.map((line) => (
-                  <ReviewLine
-                    key={line.key}
-                    line={line}
-                    exercise={byId.get(String(line.exerciseId)) ?? { id: line.exerciseId }}
-                    who={who}
-                    onOpen={() => onOpen(line.key)}
-                  />
-                ))}
-              </ol>
-            </div>
-          </div>
+          <RoutineSection
+            key={heading}
+            heading={heading}
+            note={section && section !== MAIN ? 'Plays once' : null}
+            repeats={repeats}
+            rounds={rounds}
+            count={sectionLines.length}
+          >
+            {sectionLines.map((line) => (
+              <ReviewLine
+                key={line.key}
+                line={line}
+                exercise={byId.get(String(line.exerciseId)) ?? { id: line.exerciseId }}
+                who={who}
+                onOpen={() => onOpen(line.key)}
+              />
+            ))}
+          </RoutineSection>
         );
       })}
     </div>
@@ -488,10 +480,11 @@ function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, o
 
   return (
     <Modal align="bottom" width={480} title={line.exerciseName} onClose={onClose}>
-      <div className="step-editor-head">
-        <ExerciseThumb exercise={exercise} />
-        <span className="step-editor-head-text">
-          <span className="step-editor-context review-sheet-context">
+      <StepSheetHead
+        exercise={exercise}
+        contextClassName="review-sheet-context"
+        context={
+          <>
             {who && (
               <span className="review-sheet-who">
                 <span className="review-sheet-initial" aria-hidden="true">
@@ -502,9 +495,9 @@ function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, o
             )}
             {who && context ? ' · ' : ''}
             {context}
-          </span>
-        </span>
-      </div>
+          </>
+        }
+      />
 
       {open.some(needsNumbers) && (
         <div className="review-warn">

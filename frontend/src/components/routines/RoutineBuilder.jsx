@@ -47,7 +47,8 @@ import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
-import { IconChevronRight, IconGripVertical, IconMinus, IconPlus, IconRepeat } from '../shared/icons';
+import { IconChevronRight, IconGripVertical, IconMinus, IconPlus } from '../shared/icons';
+import { RoutineSection, StepSheetHead } from './RoutineParts';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
@@ -603,22 +604,18 @@ function BuilderPage({
               groups.map(({ section, rows: sectionRows }) => {
                 const repeats = section === MAIN && rounds > 1;
                 return (
-                  <div key={section} className="routine-section" role="group" aria-label={SECTION_NAMES[section]}>
-                    <SectionLabel className="routine-section-head">{SECTION_NAMES[section]}</SectionLabel>
-                    <div className={repeats ? 'routine-list routine-list--repeats' : 'routine-list'}>
-                      {repeats && (
-                        <p className="routine-repeats-label">
-                          <IconRepeat size={14} />
-                          <strong>Repeats {rounds} times</strong>
-                          <span>
-                            {sectionRows.length} {sectionRows.length === 1 ? 'exercise' : 'exercises'}
-                          </span>
-                        </p>
-                      )}
-                      <ol className="routine-steps">{sectionRows.map((item, i) => stepRow(item, i, sectionRows.length))}</ol>
-                      {repeats && timed && <RoundRestRow draft={draft} locked={locked} onOpen={() => setTimeSheet({ round: true })} />}
-                    </div>
-                  </div>
+                  <RoutineSection
+                    key={section}
+                    heading={SECTION_NAMES[section]}
+                    repeats={repeats}
+                    rounds={rounds}
+                    count={sectionRows.length}
+                    footer={
+                      repeats && timed && <RoundRestRow draft={draft} locked={locked} onOpen={() => setTimeSheet({ round: true })} />
+                    }
+                  >
+                    {sectionRows.map((item, i) => stepRow(item, i, sectionRows.length))}
+                  </RoutineSection>
                 );
               })
             )}
@@ -660,7 +657,9 @@ function BuilderPage({
         </div>
       )}
 
-      {editingRow && (
+      {/* While About this exercise is open the step's sheet steps aside (one sheet at a time: both
+          carry the exercise's name), and comes back when About closes. */}
+      {editingRow && !preview && (
         <StepEditor
           row={editingRow}
           exercise={exerciseById.get(editingRow.exerciseId)}
@@ -685,11 +684,7 @@ function BuilderPage({
             setEditingKey(null);
             onRemove(key, nameOf(editingRow));
           }}
-          onPreview={(exercise) => {
-            // One sheet at a time: the step's sheet and the About sheet both carry the exercise's name.
-            setEditingKey(null);
-            setPreview(exercise);
-          }}
+          onPreview={(exercise) => setPreview(exercise)}
           onClose={() => setEditingKey(null)}
         />
       )}
@@ -890,13 +885,9 @@ function StepEditor({
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
   return (
     <Modal align="bottom" width={STEP_SHEET_WIDTH} title={name} onClose={onClose}>
-      <div className="step-editor-head">
-        <ExerciseThumb exercise={exercise} />
-        <span className="step-editor-head-text">
-          <span className="step-editor-context">{context}</span>
-          <span className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</span>
-        </span>
-      </div>
+      <StepSheetHead exercise={exercise} context={context}>
+        <span className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</span>
+      </StepSheetHead>
       {timed && (
         <StepSettings
           row={row}
