@@ -153,9 +153,16 @@ describe('TimedPlayer', () => {
   });
 
   it('shows the step length in every lane when nobody has a target on a timed step', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    setRun(runAt(1, 1_000, { people, steps: [{ ...STEPS[0], targets: {} }, STEPS[1]] }));
+    mount();
+    expect(screen.getByRole('list', { name: 'Targets' })).toHaveTextContent('NNate1:00MMax1:00');
+  });
+
+  it('shows no Target lane on your own when the step has no target (Nate, Dec 11)', () => {
     setRun(runAt(1, 1_000, { steps: [{ ...STEPS[0], targets: {} }, STEPS[1]] }));
     mount();
-    expect(screen.getByRole('list', { name: 'Targets' })).toHaveTextContent('Target1:00');
+    expect(screen.queryByRole('list', { name: 'Targets' })).not.toBeInTheDocument();
   });
 
   it('checks each person in on a family Until done step, and continues once everyone is done', () => {

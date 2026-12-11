@@ -57,7 +57,7 @@ import PartsBar from './PartsBar';
 //
 // Top to bottom: End | the routine's name over "Round 2 of 3 · Step 3 of 5" | people, minimize; the
 // named-parts progress bar (a button: it opens the whole routine, to read, never to jump); what is on
-// now (picture, name, note); the precision ring (or, on a step that waits for Done, the count-up
+// now (picture, name, note); the clock and its tick line (or, on a step that waits for Done, the count-up
 // counter with each person's check-in dot); one lane per person with their own target; the Next bar;
 // the transport controls.
 //
@@ -69,10 +69,8 @@ import PartsBar from './PartsBar';
 // video sheet's own, with its own offline line on resilience.md's register).
 
 const HOLD_TO_UNLOCK_MS = 800;
-const RING = 100; // viewBox half-size
-const RING_RADIUS = 84;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-const SWEEP_MS = 650;
+const TICKS = 30; // the tick line under the time (hand-off, "Clock", Dec 11)
+const SWEEP_MS = 650; // the ticks refill left to right as a new step starts
 const FLY_MS = 500;
 
 export default function TimedPlayer() {
@@ -117,7 +115,7 @@ function Playing() {
   const nextRow = rowOf(view.nextStep);
   const countUp = onStep && view.waits;
 
-  // --- Motion between segments: the next bar's picture flies into place, the ring sweeps back to
+  // --- Motion between segments: the next bar's picture flies into place, the ticks refill to
   // full, the lanes slide in one by one (the other way going back). None under reduced motion.
   const nowThumbRef = useRef(null);
   const nextThumbRef = useRef(null);
@@ -248,30 +246,7 @@ function Playing() {
           )}
         </div>
 
-        {countUp || (view.waits && view.kind === SEGMENT.REST) ? (
-          <div className="player-counter">
-            <span className="player-clock-time" role="timer" aria-label={`${nowTitle(view)}, ${barDetail(view)}`}>
-              {clockText(view)}
-            </span>
-            <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view)}</span>
-            {countUp && together && (
-              <span className="player-checkin-dots" aria-hidden="true">
-                {view.people.map((id) => {
-                  const checked = view.checks.map(String).includes(String(id));
-                  return (
-                    <span
-                      key={id}
-                      className={`player-checkin-dot${checked ? ' player-checkin-dot--on' : ''}`}
-                      style={{ '--person-color': personOf(id).color }}
-                    />
-                  );
-                })}
-              </span>
-            )}
-          </div>
-        ) : (
-          <PrecisionRing view={view} sweeping={sweeping} />
-        )}
+        <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} />
 
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked} />
       </div>
@@ -342,65 +317,50 @@ function spokenLeft(view) {
   return `${parts.join(' ')} left${untimed}`;
 }
 
-// The precision ring: 60 ticks, the arc that is left (a gradient), and its head. A new segment sweeps
-// it back to full (a CSS transition for SWEEP_MS); otherwise it follows the clock.
-function PrecisionRing({ view, sweeping }) {
-  const left = 1 - (view.progress ?? 0);
-  const ticks = useMemo(
-    () =>
-      Array.from({ length: 60 }, (_, i) => {
-        const a = (i / 60) * 2 * Math.PI;
-        const major = i % 5 === 0;
-        const r1 = RING_RADIUS + 9;
-        const r2 = RING_RADIUS + (major ? 15 : 12);
-        return (
-          <line
-            key={i}
-            className={major ? 'ring-tick ring-tick--major' : 'ring-tick'}
-            x1={RING + r1 * Math.sin(a)}
-            y1={RING - r1 * Math.cos(a)}
-            x2={RING + r2 * Math.sin(a)}
-            y2={RING - r2 * Math.cos(a)}
-          />
-        );
-      }),
-    [],
-  );
+// The clock: the big time, its caption, then a row of 30 ticks that go out from the right as the
+// time drains (ticks on = time left / length x 30, rounded up). A new step refills them left to
+// right. A step that waits (Until done, an Until ready rest) counts up instead, with each person's
+// check-in dot in the ticks' place, so nothing jumps between steps. No ring (Nate, Dec 11).
+function Clock({ view, countUp, together, personOf, sweeping }) {
+  const counting = countUp || (view.waits && view.kind === SEGMENT.REST);
+  const lit = counting ? 0 : Math.ceil((1 - (view.progress ?? 0)) * TICKS - 1e-9);
   return (
-    <div className="player-ring-wrap">
-    <div className={`player-ring${sweeping ? ' player-ring--sweep' : ''}`}>
-      <svg viewBox={`0 0 ${RING * 2} ${RING * 2}`} aria-hidden="true">
-        <defs>
-          <linearGradient id="player-ring-gradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" className="ring-stop-a" />
-            <stop offset="100%" className="ring-stop-b" />
-          </linearGradient>
-        </defs>
-        <g>{ticks}</g>
-        <circle className="player-ring-track" cx={RING} cy={RING} r={RING_RADIUS} />
-        <circle
-          className="player-ring-fill"
-          cx={RING}
-          cy={RING}
-          r={RING_RADIUS}
-          strokeDasharray={RING_LENGTH}
-          strokeDashoffset={RING_LENGTH * (1 - left)}
-          transform={`rotate(-90 ${RING} ${RING})`}
-        />
-        <g className="player-ring-head" style={{ transform: `rotate(${left * 360}deg)` }}>
-          <circle className="player-ring-halo" cx={RING} cy={RING - RING_RADIUS} r="9" />
-          <circle className="player-ring-dot" cx={RING} cy={RING - RING_RADIUS} r="5" />
-        </g>
-      </svg>
-      <div className="player-clock">
-        {/* The number changes every second: deliberately not a live region (it would talk over the
-            whole step). The step change is what a screen reader hears, through the heading. */}
-        <span className="player-clock-time" role="timer" aria-label={`${nowTitle(view)}, ${barDetail(view)}`}>
-          {clockText(view)}
-        </span>
-        <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view)}</span>
-      </div>
-    </div>
+    <div className="player-counter">
+      {/* The number changes every second: deliberately not a live region (it would talk over the
+          whole step). The step change is what a screen reader hears, through the heading. */}
+      <span className="player-clock-time" role="timer" aria-label={`${nowTitle(view)}, ${barDetail(view)}`}>
+        {clockText(view)}
+      </span>
+      <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view)}</span>
+      <span className="player-tick-slot" aria-hidden="true">
+        {counting ? (
+          countUp &&
+          together && (
+            <span className="player-checkin-dots">
+              {view.people.map((id) => {
+                const checked = view.checks.map(String).includes(String(id));
+                return (
+                  <span
+                    key={id}
+                    className={`player-checkin-dot${checked ? ' player-checkin-dot--on' : ''}`}
+                    style={{ '--person-color': personOf(id).color }}
+                  />
+                );
+              })}
+            </span>
+          )
+        ) : (
+          <span className={`player-ticks${sweeping ? ' player-ticks--refill' : ''}`}>
+            {Array.from({ length: TICKS }, (_, i) => (
+              <span
+                key={i}
+                className={`player-tick${i % 5 === 0 ? ' player-tick--major' : ''}${i < lit ? ' player-tick--on' : ''}`}
+                style={{ '--i': i }}
+              />
+            ))}
+          </span>
+        )}
+      </span>
     </div>
   );
 }
@@ -417,6 +377,11 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
   const anyTarget = view.people.some((id) => targetText(focusStep?.targets?.[id]));
   const length = !anyTarget && focusStep?.durationSeconds > 0 ? stepLengthText(focusStep) : '';
   const nextName = view.nextStep?.exerciseName ?? 'Finish';
+  // On your own the lane is only ever your target, so with no target there is nothing to show: the
+  // clock, its caption and the Next bar say it all, and a lone "Target –" (or the step's length the
+  // caption already gives) read as noise (Nate, Dec 10-11). A family keeps its lanes, since the
+  // names and checks live there.
+  if (!together && !anyTarget) return null;
 
   let header = null;
   if (view.kind === SEGMENT.READY) header = together ? 'Who’s in' : `Up first: ${nextName}`;
@@ -443,9 +408,12 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
           const isChecked = checked.has(String(id));
           return (
             <li key={id} className={`player-lane${isChecked ? ' player-lane--done' : ''}`}>
-              <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
-                {person.initial}
-              </span>
+              {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
+              {together && (
+                <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
+                  {person.initial}
+                </span>
+              )}
               <span className="player-lane-text">
                 <span className="player-lane-who">{together ? person.name : 'Target'}</span>
                 <span className="player-lane-value">{value}</span>
