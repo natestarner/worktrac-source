@@ -13,14 +13,16 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { queryKeys } from '../../api/queryKeys';
 import { markSessionEnded } from '../../lib/endedSessions';
 
-// The review (phase 5): what it lists, what Save / Log everything send, and where they lead.
-// What a row means is timedReview.test.js's; this is the screen.
+// The review (phase 5, rebuilt from the review hand-off): what it lists, what its sheet changes, what
+// Save / Save all send, and where they lead. What a line means is timedReview.test.js's; this is the screen.
 
 vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
+let mockCanWrite = () => true;
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => mockCanWrite(id) }) }));
 vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'] }));
 // Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
 let mockHasSets = false;
@@ -85,6 +87,7 @@ function tree() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockCanWrite = () => true;
   localStorage.clear();
   client = new QueryClient();
   useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }], account: { defaultUnit: 'lb' } });
@@ -102,34 +105,39 @@ describe('TimedReview, on your own', () => {
     2: { 7: { seconds: 2, skipped: true, endedAt: T0 + 125_000 } },
   };
 
-  it('lists each step as it will be saved, a skipped one unticked', () => {
+  it('lists each exercise as one line, a skipped one as Skipped, with no person pills', () => {
     setRun([person(7)], results);
     mount();
-    // The Plank's result, and its Time field (a Countdown's time can be lowered before saving).
-    expect(screen.getAllByText('1:00')).toHaveLength(2);
-    expect(screen.getByText('50 lb × 12 in 0:45')).toBeInTheDocument();
-    expect(screen.getByText('Skipped')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Log Plank' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Log Row' })).toBeChecked();
-    expect(screen.queryByRole('button', { name: 'Log everything' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Row, 1:00. Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12. Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'People' })).toBeNull();
+    expect(screen.getByText('Check what you did, then save it. Tap a line to change it.')).toBeInTheDocument();
+    expect(screen.getByText('2 sets')).toBeInTheDocument();
+    expect(screen.getByText('to your workout')).toBeInTheDocument();
+    expect(screen.queryByRole('note')).toBeNull();
   });
 
-  it('Save goes to a missing reps field instead of saving, and saves once it is typed', () => {
+  it('marks a line nobody has numbers for, and Save still saves it, not recorded', () => {
     setRun([person(7)], results);
     play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: {} } : s)) };
-    const view = mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(dispatchDurableWrite).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(/Reps/)).toHaveFocus();
-    expect(screen.getByText('Add reps, or untick this step.')).toBeInTheDocument();
+    mount();
+    const line = screen.getByRole('button', { name: 'Goblet Squat, missing lb × missing, no weight and reps yet. Add' });
+    expect(within(line).getByText('No weight and reps yet')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('Add weight or reps where a number is highlighted. Anything left empty still saves.');
+    expect(screen.getByText('1 without all their numbers')).toBeInTheDocument();
 
-    // Typed (the edit lands on the run), the same Save saves it.
-    play.run = { ...play.run, review: { 7: { 1: { reps: 11 } } } };
-    useTimedPlay.mockReturnValue({ ...play });
-    view.rerender(tree());
-    expect(screen.queryByText('Add reps, or untick this step.')).toBeNull();
+    fireEvent.click(line);
+    expect(screen.getByText('Add your weight and reps if you know them.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reps')).toHaveAttribute('placeholder', '?');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({ reps: 11, weightNotRecorded: true });
+    expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({
+      weight: 0, reps: 0, weightNotRecorded: true, repsNotRecorded: true,
+    });
+    expect(showToast).toHaveBeenCalledWith('Routine saved to History. 1 line was saved without all their numbers.');
   });
 
   it('Save logs the ticked steps at their own times and opens Routine complete', () => {
@@ -174,20 +182,27 @@ describe('TimedReview, on your own', () => {
     expect(showToast).toHaveBeenCalledWith('Routine saved to History.');
   });
 
-  it('ticking a skipped step and changing a weight are edits on the run', () => {
+  it("the sheet's changes are edits on the run", () => {
     setRun([person(7)], results);
     mount();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Log Plank' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Plank, Skipped. Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save this after all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12. Edit' }));
     fireEvent.change(screen.getByLabelText('Weight (lb)'), { target: { value: '55' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Don’t save this' }));
     const edits = play.replace.mock.calls.map(([fn]) => fn(play.run).review);
     expect(edits[0]).toEqual({ 7: { 2: { ticked: true } } });
     expect(edits[1]).toEqual({ 7: { 1: { weight: 55 } } });
+    expect(edits[2]).toEqual({ 7: { 1: { ticked: false } } });
   });
 
   it('a step already saved during the run shows as saved and is not logged again', () => {
-    setRun([person(7)], { ...results, 1: { 7: did(45, 120_000, { set: { tempId: 'optimistic-a' } }) } });
+    setRun([person(7)], { ...results, 1: { 7: did(45, 120_000, { set: { tempId: 'optimistic-a', weight: 45, reps: 10 } }) } });
     mount();
-    expect(screen.getByText('Saved')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, 45 lb × 10. Edit' }));
+    expect(screen.getByText('Saved during the workout. Change it in History.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(writes().map((w) => w.exerciseId)).toEqual([21]);
   });
@@ -196,11 +211,21 @@ describe('TimedReview, on your own', () => {
     setRun([person(7)], results);
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Discard this routine' }));
+    expect(openConfirm.mock.calls[0][0]).toBe('Nothing from this routine will be saved.');
     openConfirm.mock.calls[0][1]();
     expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
     expect(play.clear).toHaveBeenCalled();
     expect(dispatchDurableWrite).not.toHaveBeenCalled();
     expect(endWorkoutNow).not.toHaveBeenCalled();
+  });
+
+  it('Discard says the sets saved during the workout stay', () => {
+    setRun([person(7)], { ...results, 1: { 7: did(45, 120_000, { set: { tempId: 'optimistic-a' } }) } });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard this routine' }));
+    expect(openConfirm.mock.calls[0][0]).toBe(
+      'Nothing from this routine will be saved. Sets saved during the workout stay in History.',
+    );
   });
 
   it('Discard also ends the workout the routine opened, only while nothing is in it', () => {
@@ -221,22 +246,42 @@ describe('TimedReview, on your own', () => {
   });
 });
 
+describe('TimedReview, rounds', () => {
+  it('groups rounds into one line in the repeat box, a round not done as "–"', () => {
+    const squat = STEPS[1];
+    const steps = [1, 2].map((round) => ({ ...squat, baseIndex: 0, round, section: 'main' }));
+    setRun([person(7)], { 0: { 7: did(45, 120_000) } });
+    play.run = { ...play.run, steps, rounds: 2 };
+    mount();
+    expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
+    expect(screen.getByText('Repeats 2 times')).toBeInTheDocument();
+    const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });
+    fireEvent.click(line);
+    expect(screen.getByRole('button', { name: 'Round 1 done' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));
+    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { ticked: true } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Different weight each round' }));
+    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true } } });
+  });
+});
+
 describe('TimedReview, together', () => {
   const results = {
     0: { 7: did(60, 70_000, { clockTimed: true }), 8: did(60, 70_000, { clockTimed: true }) },
     1: { 7: did(45, 120_000), 8: did(50, 125_000) },
   };
 
-  it("Log everything saves everyone's list, each as their own", () => {
+  it("Save all saves everyone's lines, each as their own", () => {
     client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
     setRun([person(7), person(8)], results);
     mount();
-    expect(screen.getByRole('heading', { name: 'Nate' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Max' })).toBeInTheDocument();
-    // Read-only until "Edit by person".
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    const pills = screen.getByRole('group', { name: 'People' });
+    expect(within(pills).getByRole('button', { name: 'Nate' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('for 2 people')).toBeInTheDocument();
+    expect(screen.getByText('4 sets')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Log everything' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
     const byPerson = (id) => writes().filter((w) => w.personId === id);
     expect(byPerson(7)).toHaveLength(2);
     expect(byPerson(8)).toHaveLength(2);
@@ -244,7 +289,6 @@ describe('TimedReview, together', () => {
     // Max's routine ends now; Nate (on this device) gets Routine complete.
     expect(endRoutineFor).toHaveBeenCalledWith(8, 'k8');
     expect(endRoutineFor).not.toHaveBeenCalledWith(7, 'k7');
-    // Nate, Dec 7: the routine's End ends everyone's workout on this device, Max's with Nate's.
     // Max has no live workout cached here, so there is nothing of his to end.
     expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [] }));
   });
@@ -254,52 +298,29 @@ describe('TimedReview, together', () => {
     client.setQueryData(queryKeys.liveSession(8), { id: 41, startedAt: STARTED, endedAt: null });
     setRun([person(7), person(8)], results);
     mount();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Log everything' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
     expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [8] }));
   });
 
-  it("asks for reps nobody knows instead of saving them as 0, starting at that person's page", () => {
-    const missing = STEPS.map((step) =>
-      step.stepId === 2 ? { ...step, targets: { 7: step.targets[7] } } : step,
-    );
+  it("counts a person's lines with no numbers on their pill, and their tab shows the line", () => {
+    const missing = STEPS.map((step) => (step.stepId === 2 ? { ...step, targets: { 7: step.targets[7] } } : step));
     setRun([person(7), person(8)], results);
     play.run = { ...play.run, steps: missing };
     mount();
-    // Max has no target and has never done it: his row says so before anything is pressed.
-    expect(screen.getByText('Add reps')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Log everything' }));
-    expect(dispatchDurableWrite).not.toHaveBeenCalled();
-    expect(play.clear).not.toHaveBeenCalled();
-    const pager = screen.getByRole('region', { name: 'Edit by person' });
-    expect(within(pager).getByText('Max')).toBeInTheDocument();
-    const reps = within(pager).getByLabelText(/Reps/);
-    expect(reps).toHaveFocus();
-    expect(reps).toHaveAttribute('aria-invalid', 'true');
-    expect(within(pager).getByText('Add reps, or untick this step.')).toBeInTheDocument();
+    const max = screen.getByRole('button', { name: 'Max, 1 line has no numbers yet' });
+    expect(within(max).getByText('1')).toBeInTheDocument();
+    fireEvent.click(max);
+    const line = screen.getByRole('button', { name: 'Max, Goblet Squat, missing lb × missing, no weight and reps yet. Add' });
+    fireEvent.click(line);
+    expect(screen.getByText('Add Max’s weight and reps if you know them.')).toBeInTheDocument();
   });
 
-  it('Edit by person pages through people, by arrow and by swipe', () => {
+  it('nobody this login cannot log for gets a pill or a set', () => {
+    mockCanWrite = (id) => String(id) === '7';
     setRun([person(7), person(8)], results);
     mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit by person' }));
-    const pager = screen.getByRole('region', { name: 'Edit by person' });
-    expect(within(pager).getByText('Nate')).toBeInTheDocument();
-    expect(within(pager).getByText('1 of 2')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next person' }));
-    expect(screen.getByText('Max')).toBeInTheDocument();
-
-    const region = screen.getByRole('region', { name: 'Edit by person' });
-    fireEvent.touchStart(region, { touches: [{ clientX: 50 }] });
-    fireEvent.touchEnd(region, { changedTouches: [{ clientX: 200 }] });
-    expect(screen.getByText('Nate')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Reps'), { target: { value: '8' } });
-    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { reps: 8 } } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Done editing' }));
-    expect(screen.getByRole('button', { name: 'Log everything' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'People' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(writes().every((w) => w.personId === 7)).toBe(true);
   });
 });

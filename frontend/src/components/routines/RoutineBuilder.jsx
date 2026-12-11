@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import TargetField from './TargetField';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -1080,44 +1081,6 @@ function StepTargets({ row, exercise, position, label, defaultUnit, onTarget }) 
       </div>
       {inherited && <p className="routine-step-hint">Until you set your own, the routine&rsquo;s {row.inheritedReps} reps show.</p>}
     </div>
-  );
-}
-
-function parseTarget(text, decimal) {
-  const trimmed = text.trim();
-  if (trimmed === '') return null;
-  if (decimal ? !/^\d+(\.\d*)?$/.test(trimmed) : !/^\d+$/.test(trimmed)) return undefined;
-  const value = Number(trimmed);
-  if (!decimal && value < 1) return undefined;
-  return value;
-}
-
-function TargetField({ label, ariaLabel, value, decimal = false, placeholder, onCommit }) {
-  const [text, setText] = useState(value == null ? '' : String(value));
-  // Follow the draft when it changes from elsewhere (a discard, a reload of the routine), adjusted
-  // during render rather than in an effect (React's "storing information from previous renders").
-  const [seen, setSeen] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
-    if (parseTarget(text, decimal) !== (value ?? null)) setText(value == null ? '' : String(value));
-  }
-  return (
-    <label className="routine-step-target">
-      <span>{label}</span>
-      <Input
-        value={text}
-        inputMode={decimal ? 'decimal' : 'numeric'}
-        aria-label={ariaLabel}
-        placeholder={placeholder}
-        maxLength={decimal ? 7 : 3}
-        autoComplete="off"
-        onChange={(e) => {
-          setText(e.target.value);
-          const parsed = parseTarget(e.target.value, decimal);
-          if (parsed !== undefined && parsed !== (value ?? null)) onCommit(parsed);
-        }}
-      />
-    </label>
   );
 }
 

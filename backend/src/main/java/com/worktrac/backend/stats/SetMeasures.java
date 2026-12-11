@@ -27,19 +27,19 @@ public class SetMeasures {
     }
 
     // Whether a set competes for the records ranked by comparableValue (est. 1RM, Longest time). A
-    // weight not recorded ranks for nothing (its 0 means "unknown", not bodyweight). A Countdown's hold
+    // weight or reps not recorded ranks for nothing (its 0 means "unknown", not bodyweight or a failed set). A Countdown's hold
     // DOES rank on its time (Nate, Dec 8: the review lets the time be lowered, so one left as it is
     // was held for the whole countdown). Mirrored by formulas.js#ranksOnValue and pinned by the shared
     // set-measure cases.
     public static boolean ranksOnValue(WorkoutSet set) {
-        return !set.isWeightNotRecorded();
+        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded();
     }
 
     // Whether a set competes for the records ranked by its load (top weight, Heaviest load held,
     // best set volume) and adds to volume. A Countdown's load still counts; an unknown weight never
     // does. Mirrored by formulas.js#ranksOnWeight.
     public static boolean ranksOnWeight(WorkoutSet set) {
-        return !set.isWeightNotRecorded();
+        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded();
     }
 
     // A set's active time (Trends' Time, the consistency grid's minutes): a hold's seconds, or the time

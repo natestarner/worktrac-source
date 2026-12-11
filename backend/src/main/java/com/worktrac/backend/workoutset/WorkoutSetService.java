@@ -311,7 +311,8 @@ public class WorkoutSetService {
                 unit, restSeconds, createdAt, clientKey);
         if (timed != null) {
             // What a timed routine's review says about the step (phase 5). Normalized, never refused.
-            unsaved.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded());
+            unsaved.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded(),
+                    timed.repsNotRecorded());
         }
         if (routineRun != null) {
             routineRunService.attach(person, session, unsaved, routineRun, createdAt);
@@ -355,6 +356,9 @@ public class WorkoutSetService {
         Measure measure = resolveMeasure(set.getExercise(), request.reps(), request.durationSeconds());
         if (request.weight() != null && request.weight().signum() > 0) {
             set.weightRecorded();
+        }
+        if (measure.reps() > 0 || measure.durationSeconds() != null) {
+            set.repsRecorded();
         }
         set.setWeight(request.weight());
         set.setReps(measure.reps());

@@ -336,6 +336,38 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
         }
 
         @Test
+        @DisplayName("unknown reps (V148) are kept only at reps 0 on a rep set, rank for nothing, and an edit with reps clears them")
+        void repsNotRecorded() throws Exception {
+            Map<String, Object> known = set(bench, 35, 12, now.minusSeconds(90));
+            known.put("repsNotRecorded", true);
+            assertThat(log(known).get("set").get("repsNotRecorded").isNull()).as("12 reps are recorded").isTrue();
+
+            Map<String, Object> unknown = set(bench, 135, 0, now.minusSeconds(30));
+            unknown.put("repsNotRecorded", true);
+            JsonNode saved = log(unknown);
+            assertThat(saved.get("set").get("repsNotRecorded").asBoolean()).isTrue();
+            assertThat(saved.get("isPR").asBoolean()).as("135 lb with unknown reps is no record").isFalse();
+
+            JsonNode records = fetch("/api/people/" + personId + "/exercises/" + bench + "/records?zone=UTC");
+            assertThat(records.get("heaviestWeight").get("weightLb").decimalValue()).isEqualByComparingTo("35");
+
+            List<JsonNode> all = new ArrayList<>();
+            for (JsonNode entry : fetch("/api/people/" + personId + "/history").get(0).get("entries")) {
+                entry.get("sets").forEach(all::add);
+            }
+            assertThat(all).anySatisfy(s -> assertThat(s.get("repsNotRecorded").asBoolean()).isTrue());
+
+            long setId = saved.get("set").get("id").asLong();
+            mockMvc.perform(patch("/api/sets/" + setId)
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("weight", 135, "reps", 3))))
+                    .andExpect(status().isOk());
+            assertThat(jdbcTemplate.queryForObject("SELECT reps_not_recorded FROM workout_sets WHERE id = ?",
+                    Boolean.class, setId)).isNull();
+        }
+
+        @Test
         @DisplayName("History carries all three")
         void inHistory() throws Exception {
             Map<String, Object> rep = set(bench, 0, 10, now.minusSeconds(60));

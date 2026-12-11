@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -7,38 +7,62 @@ import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
 import { flattenHistory } from '../../lib/historySync';
 import { queryKeys } from '../../api/queryKeys';
-import { editRow, needsReps, reviewRows, reviewWrites, rowSet, savedSummary } from '../../utils/timedReview';
-import { formatSetSpaced } from '../../utils/formatSet';
+import {
+  askText,
+  editLine,
+  editRows,
+  isStructured,
+  lineNeeds,
+  lineText,
+  needsNumbers,
+  needsReps,
+  needsWeight,
+  reviewLines,
+  reviewRows,
+  reviewWrites,
+  savedSummary,
+  setsToSave,
+  shownReps,
+  shownSeconds,
+  shownWeight,
+  splitsWeight,
+} from '../../utils/timedReview';
+import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
-import Input from '../shared/Input';
+import Modal from '../shared/Modal';
+import SectionLabel from '../shared/SectionLabel';
 import ExerciseThumb from '../shared/ExerciseThumb';
-import { IconChevronLeft, IconChevronRight, IconMinimize } from '../shared/icons';
+import TargetField from '../routines/TargetField';
+import { PersonPillButton } from '../layout/PersonPillBar';
+import { IconAlert, IconChevronRight, IconMinimize, IconRepeat } from '../shared/icons';
 
-// The review of a timed routine (phase 5): each person's steps, ready to save as sets. The rows and
-// what they save are utils/timedReview.js; this draws them and saves.
+// The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
+// exercises, ready to save as sets. What a line means and what it saves is utils/timedReview.js; this
+// draws it and saves.
 //
-// Saving is the ordinary durable log path (LOG_SET, one write per ticked step, each at the time its
-// step ended), so it is the same in every connectivity mode: nothing here asks the network. The run
-// stays on the device (TimedPlayContext persists it, edits included) until it is saved or discarded.
+// No edit mode (Nate: "get rid of the edit mechanism"): every line is one button that opens a bottom
+// sheet for that person and exercise, where its rounds are turned off and its numbers changed. One
+// person at a time, picked with the app's own person pills; someone on their own gets no pills.
+// Sections, the repeat box, the line, the typed fields and the bottom bar are the routine builder's,
+// so the two screens match.
 //
-// Several people: "Log everything" saves everyone's list as it stands; "Edit by person" pages through
-// them (swipe, or the arrows) to change weight, reps and which steps count. Someone on their own sees
-// their list, editable, and one Save.
+// A number nobody knows is MARKED, never required: an amber count on the person's pill, a note above
+// the pills, the line in amber with "?" and "Add", and the bottom bar's count. Save always saves; a
+// number left empty is saved as not recorded.
 //
-// A rep step nobody has reps for (no target, never logged before) says "Add reps", and Save / Log
-// everything goes to the first such field instead of saving: the app never makes reps up, and 0 would
-// record a failed set (utils/timedReview.js#needsReps). Unticking the step is the other way past it.
-
-const SWIPE_PX = 50;
+// Saving is the ordinary durable log path (LOG_SET, one write per round, each at the time it ended),
+// so it is the same in every connectivity mode: nothing here asks the network. The run stays on the
+// device (TimedPlayContext persists it, edits included) until it is saved or discarded.
 
 function usePeopleNames() {
   const { people } = useAuth();
@@ -59,14 +83,8 @@ function runInLiveWorkout(queryClient, person) {
   return Date.parse(live.startedAt) <= Date.parse(person.startedAt) + 1000;
 }
 
-function rowText(row) {
-  if (row.saved && row.skipped) return '';
-  // One word for any step that will not be saved, done or not (Duet run, Dec 8: an unticked timed
-  // row showed its time while an unticked rep row said Skipped).
-  if (!row.ticked) return 'Skipped';
-  if (needsReps(row)) return 'Add reps';
-  const set = rowSet({ ...row, ticked: true, saved: false });
-  return set ? formatSetSpaced(set) : 'Skipped';
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 export default function TimedReview() {
@@ -77,20 +95,10 @@ export default function TimedReview() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { account } = useAuth();
+  const { canWritePerson } = useAccountAccess();
   const { endRoutineFor, activePersonId, setRestTimer } = useAppState();
   const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
   const { exercises } = useExercises();
-  const [editing, setEditing] = useState(null); // index into run.people while paging, else null
-  // Set by a Save that found reps missing: the fields say so from then on, and the first one takes
-  // the focus once it is on screen (after the pager opens, for a family).
-  const [askedForReps, setAskedForReps] = useState(false);
-  const [focusId, setFocusId] = useState(null);
-
-  useEffect(() => {
-    if (!focusId) return;
-    document.getElementById(focusId)?.focus();
-    setFocusId(null);
-  }, [focusId, editing]);
 
   const defaultUnit = account?.defaultUnit || 'lb';
   const byId = useMemo(() => {
@@ -98,6 +106,15 @@ export default function TimedReview() {
     for (const e of exercises) map.set(String(e.id), e);
     return map;
   }, [exercises]);
+
+  // Only people this phone may log for get a pill, and nothing is saved for anyone else (the Dec 8
+  // test: a member could start a routine for someone she can't log for). The person using the phone
+  // first, then the player's lane order.
+  const reviewPeople = useMemo(() => {
+    const writable = run.people.filter((p) => canWritePerson(p.personId));
+    const mine = writable.filter((p) => String(p.personId) === String(activePersonId));
+    return [...mine, ...writable.filter((p) => String(p.personId) !== String(activePersonId))];
+  }, [run.people, canWritePerson, activePersonId]);
 
   const rowsByPerson = useMemo(() => {
     const out = {};
@@ -111,50 +128,53 @@ export default function TimedReview() {
     }
     return out;
   }, [run, byId, defaultUnit, queryClient]);
+  const linesOf = (personId) => reviewLines(rowsByPerson[personId] ?? []);
 
-  const alone = run.people.length === 1;
+  // The person on the tab, and the line whose sheet is open: only what is on screen, nothing a reload
+  // must keep (the edits themselves are on the run).
+  const [tab, setTab] = useState(() => reviewPeople[0]?.personId ?? null);
+  const [open, setOpen] = useState(null); // { personId, key }
+  const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
+
+  const alone = reviewPeople.length <= 1;
   const nameOf = (personId) => names[String(personId)] ?? 'Someone';
+  const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
+  const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
+  const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
+  const anySaved = run.people.some((p) => (rowsByPerson[p.personId] ?? []).some((r) => r.saved));
 
-  function change(personId, index, patch) {
-    play.replace((current) => current && editRow(current, personId, index, patch));
+  function change(personId, indexes, patch) {
+    play.replace((current) => current && editRows(current, personId, indexes, patch));
+  }
+
+  function changeLine(personId, key, patch) {
+    play.replace((current) => current && editLine(current, personId, key, patch));
   }
 
   function discard() {
-    openConfirm('Nothing from this routine will be saved.', () => {
-      for (const p of run.people) {
-        endRoutineFor(p.personId, p.runKey);
-        // The workout this routine opened goes with it while nothing is in it (Duet run, Dec 8:
-        // everyone was left with "Session in progress · Nothing logged"). One that was already
-        // under way, or holds a set logged by hand, is left running.
-        if (p.freshWorkout && !liveWorkoutHasSets(p.personId, queryClient)) {
-          endWorkoutNow(
-            p.personId,
-            { clearRestTimer, clearAppRestTimer: () => setRestTimer({ personId: p.personId }) },
-            queryClient,
-          );
+    openConfirm(
+      `Nothing from this routine will be saved.${anySaved ? ' Sets saved during the workout stay in History.' : ''}`,
+      () => {
+        for (const p of run.people) {
+          endRoutineFor(p.personId, p.runKey);
+          // The workout this routine opened goes with it while nothing is in it (Duet run, Dec 8:
+          // everyone was left with "Session in progress · Nothing logged"). One that was already
+          // under way, or holds a set logged by hand, is left running.
+          if (p.freshWorkout && !liveWorkoutHasSets(p.personId, queryClient)) {
+            endWorkoutNow(
+              p.personId,
+              { clearRestTimer, clearAppRestTimer: () => setRestTimer({ personId: p.personId }) },
+              queryClient,
+            );
+          }
         }
-      }
-      play.clear();
-    }, { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true });
-  }
-
-  // Every row still waiting for reps, in the order the review shows them.
-  const missingReps = run.people.flatMap((p) =>
-    rowsByPerson[p.personId].filter(needsReps).map((row) => ({ personId: p.personId, row })),
-  );
-
-  function askForReps() {
-    const first = missingReps[0];
-    setAskedForReps(true);
-    if (!alone) setEditing(run.people.findIndex((p) => String(p.personId) === String(first.personId)));
-    setFocusId(repsFieldId(first.personId, first.row.index));
+        play.clear();
+      },
+      { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true },
+    );
   }
 
   function save() {
-    if (missingReps.length > 0) {
-      askForReps();
-      return;
-    }
     let you = null;
     // Everyone else whose workout this run is part of: the end sheet's "End routine & everyone's
     // workout" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
@@ -162,13 +182,16 @@ export default function TimedReview() {
     const alsoEnds = [];
     for (const person of run.people) {
       const rows = rowsByPerson[person.personId];
-      for (const vars of reviewWrites(run, person.personId, rows)) {
-        dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
+      const writable = canWritePerson(person.personId);
+      if (writable) {
+        for (const vars of reviewWrites(run, person.personId, rows)) {
+          dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
+        }
       }
       const isYou = String(person.personId) === String(activePersonId);
-      const live = runInLiveWorkout(queryClient, person);
+      const live = writable && runInLiveWorkout(queryClient, person);
       if (isYou && live) {
-        you = { person, rows };
+        you = { person, lines: reviewLines(rows) };
       } else {
         if (live) alsoEnds.push(person.personId);
         endRoutineFor(person.personId, person.runKey);
@@ -177,43 +200,35 @@ export default function TimedReview() {
     play.clear();
     navigate(LOG_PATH);
     if (you) {
-      // Routine complete: the routine's end question (Phase 1's finish), counted on what was saved.
-      const { done, total, skipped } = savedSummary(you.rows);
+      // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.
+      const { done, total, skipped } = savedSummary(you.lines);
       setEndSheet({
         personId: you.person.personId,
         alsoEnds,
         ended: false,
         routine: {
           name: run.routineName ?? 'Routine',
-          status: `${done} of ${total} done${skipped > 0 ? ` · ${skipped} skipped` : ''}`,
+          status: [
+            `${done} of ${total} done`,
+            skipped > 0 ? `${skipped} skipped` : null,
+            missing > 0 ? `${missing} without all their numbers` : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
           doneCount: done,
           total,
           hadSets: done > 0,
         },
       });
     } else {
-      showToast('Routine saved to History.');
+      const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
+      showToast(['Routine saved to History.', gaps].filter(Boolean).join(' '));
     }
   }
 
-  if (editing != null && !alone) {
-    const index = Math.min(editing, run.people.length - 1);
-    return (
-      <PersonPager
-        run={run}
-        index={index}
-        nameOf={nameOf}
-        rowsByPerson={rowsByPerson}
-        byId={byId}
-        onChange={change}
-        onMove={(next) => setEditing(Math.max(0, Math.min(run.people.length - 1, next)))}
-        onDone={() => setEditing(null)}
-        askedForReps={askedForReps}
-      />
-    );
-  }
-
-  const doneCount = (rows) => rows.filter((r) => r.saved || r.ticked).length;
+  const openPerson = open ? reviewPeople.find((p) => String(p.personId) === String(open.personId)) : null;
+  const openLine = openPerson ? linesOf(openPerson.personId).find((l) => l.key === open.key) : null;
+  const rounds = run.rounds ?? 1;
 
   return (
     <section className="player player--review" aria-label="Routine review">
@@ -231,221 +246,395 @@ export default function TimedReview() {
       <div className="review-body">
         <p className="review-intro">
           {alone
-            ? 'Check what you did, then save it to your workout.'
-            : 'Each person\u2019s steps, as they did them. Log everything, or edit someone first.'}
+            ? 'Check what you did, then save it. Tap a line to change it.'
+            : 'Check everyone’s sets, then save. Tap a line to change it.'}
         </p>
-        {run.people.map((person) => {
-          const rows = rowsByPerson[person.personId];
-          return (
-            <div key={person.personId} className="review-card">
-              <div className="review-card-head">
-                <h2>{alone ? 'Your steps' : nameOf(person.personId)}</h2>
-                <span>
-                  {doneCount(rows)} of {rows.length} done
-                </span>
-              </div>
-              <ReviewList
-                personId={person.personId}
-                rows={rows}
-                editable={alone}
-                onChange={change}
-                byId={byId}
-                askedForReps={askedForReps}
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      <footer className="review-actions">
-        {alone ? (
-          <Button variant="primary" size="lg" onClick={save}>
-            Save
-          </Button>
-        ) : (
-          <div className="review-actions-row">
-            <Button variant="secondary" size="lg" onClick={() => setEditing(0)}>
-              Edit by person
-            </Button>
-            <Button variant="primary" size="lg" onClick={save}>
-              Log everything
-            </Button>
+        {missing > 0 && (
+          <p className="review-gap" role="note">
+            <IconAlert size={20} />
+            <span>Add weight or reps where a number is highlighted. Anything left empty still saves.</span>
+          </p>
+        )}
+        {!alone && (
+          <div className="review-pills" role="group" aria-label="People">
+            {reviewPeople.map((p) => {
+              const count = missingFor(p.personId);
+              const name = nameOf(p.personId);
+              return (
+                <PersonPillButton
+                  key={p.personId}
+                  name={name}
+                  active={String(p.personId) === String(shown?.personId)}
+                  onClick={() => setTab(p.personId)}
+                  aria-label={count > 0 ? `${name}, ${plural(count, 'line has', 'lines have')} no numbers yet` : undefined}
+                >
+                  {count > 0 && (
+                    <span className="review-pill-count" aria-hidden="true">
+                      {count}
+                    </span>
+                  )}
+                </PersonPillButton>
+              );
+            })}
           </div>
+        )}
+        {shown && (
+          <ReviewList
+            lines={linesOf(shown.personId)}
+            rounds={rounds}
+            byId={byId}
+            who={alone ? null : nameOf(shown.personId)}
+            onOpen={(key) => setOpen({ personId: shown.personId, key })}
+          />
         )}
         <Button variant="ghost" size="sm" onClick={discard} className="review-discard">
           Discard this routine
         </Button>
+      </div>
+
+      <footer className="routine-builder-bar review-bar">
+        <div className="routine-builder-total">
+          <strong>{setCount > 0 ? plural(setCount, 'set', 'sets') : 'No sets to save'}</strong>
+          {missing > 0 ? (
+            <span className="review-bar-missing">
+              <IconAlert size={14} />
+              {missing} without all their numbers
+            </span>
+          ) : (
+            <span>
+              {setCount === 0 ? 'Save still ends the routine' : alone ? 'to your workout' : `for ${reviewPeople.length} people`}
+            </span>
+          )}
+        </div>
+        <Button variant="primary" onClick={save} className="routine-builder-save">
+          {alone ? 'Save' : 'Save all'}
+        </Button>
       </footer>
+
+      {openLine && (
+        <ReviewSheet
+          line={openLine}
+          exercise={byId.get(String(openLine.exerciseId)) ?? { id: openLine.exerciseId }}
+          context={[
+            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? SECTION_NAMES[openLine.section] : null,
+            openLine.rounds.length > 1 ? `${openLine.rounds.length} rounds` : null,
+            openLine.note,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          who={alone ? null : nameOf(openPerson.personId)}
+          split={splitsWeight(run, openPerson.personId, openLine)}
+          onChange={(indexes, patch) => change(openPerson.personId, indexes, patch)}
+          onSplit={(split) => changeLine(openPerson.personId, openLine.key, { split })}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </section>
   );
 }
 
-function ReviewList({ personId, rows, editable, onChange, byId, askedForReps = false }) {
+// The lines under the builder's headings and containers: one list under "Exercises" for a routine
+// with no sections, else Warm-up / Workout / Cool-down, with the repeat box around a Workout that
+// plays two or more rounds.
+function ReviewList({ lines, rounds, byId, who, onOpen }) {
+  const structured = isStructured(lines) || rounds > 1;
+  const groups = structured
+    ? [WARMUP, MAIN, COOLDOWN]
+        .map((section) => ({ section, lines: lines.filter((l) => l.section === section) }))
+        .filter((g) => g.lines.length > 0)
+    : [{ section: null, lines }];
   return (
-    <ul className="review-list">
-      {rows.map((row) => (
-        <ReviewRow
-          key={row.index}
-          personId={personId}
-          row={row}
-          exercise={byId.get(String(row.exerciseId)) ?? { id: row.exerciseId }}
-          editable={editable}
-          onChange={onChange}
-          askedForReps={askedForReps}
-        />
-      ))}
-    </ul>
+    <div className="review-sections">
+      {groups.map(({ section, lines: sectionLines }) => {
+        const repeats = section === MAIN && rounds > 1;
+        const heading = section ? SECTION_NAMES[section] : 'Exercises';
+        return (
+          <div key={heading} className="routine-section" role="group" aria-label={heading}>
+            <SectionLabel className="routine-section-head review-section-head">
+              {heading}
+              {section && section !== MAIN && <em>Plays once</em>}
+            </SectionLabel>
+            <div className={repeats ? 'routine-list routine-list--repeats' : 'routine-list'}>
+              {repeats && (
+                <p className="routine-repeats-label">
+                  <IconRepeat size={14} />
+                  <strong>Repeats {rounds} times</strong>
+                  <span>{plural(sectionLines.length, 'exercise', 'exercises')}</span>
+                </p>
+              )}
+              <ol className="routine-steps">
+                {sectionLines.map((line) => (
+                  <ReviewLine
+                    key={line.key}
+                    line={line}
+                    exercise={byId.get(String(line.exerciseId)) ?? { id: line.exerciseId }}
+                    who={who}
+                    onOpen={() => onOpen(line.key)}
+                  />
+                ))}
+              </ol>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
-function numberOrNull(value) {
-  if (value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
-
-function repsFieldId(personId, index) {
-  return `review-${personId}-${index}-reps`;
-}
-
-function ReviewRow({ personId, row, exercise, editable, onChange, askedForReps }) {
-  const id = `review-${personId}-${row.index}`;
-  // Only whether this row's time sheet is open: nothing to keep across a person switch.
-  const [timeOpen, setTimeOpen] = useState(false);
-  const counted = row.saved || row.ticked;
-  const missing = needsReps(row);
+function ReviewLine({ line, exercise, who, onOpen }) {
+  const { text, state } = lineText(line);
+  const need = state === 'need';
+  const ask = askText(line.rounds);
+  // One button, read as one sentence: "Lily, Dumbbell Goblet Squat, missing lb × 8, 8, 8, no weight
+  // yet. Add" ("?" reads as missing, "–" as not done).
+  const spoken = text.replace(/\?/g, 'missing').replace(/–/g, 'not done');
+  const label = [who, line.exerciseName, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : '. Edit'}`]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <li className={`review-row${counted ? '' : ' review-row--off'}`}>
-      <div className="review-row-main">
-        {row.saved ? (
-          <span className="review-saved">Saved</span>
-        ) : editable ? (
-          <input
-            id={`${id}-tick`}
-            type="checkbox"
-            className="review-tick"
-            checked={row.ticked}
-            aria-label={`Log ${row.exerciseName}`}
-            onChange={(e) => onChange(personId, row.index, { ticked: e.target.checked })}
-          />
-        ) : null}
+    <li className={`routine-step review-line${need ? ' review-line--need' : ''}`}>
+      <button type="button" className="routine-step-open review-line-open pressable" aria-label={label} onClick={onOpen}>
         <ExerciseThumb exercise={exercise} />
-        <span className="review-name">{row.exerciseName}</span>
-        <span className={`review-result${missing ? ' review-result--needs' : ''}`}>{rowText(row)}</span>
-      </div>
-      {editable && !row.saved && row.ticked && (
-        <div className="review-fields">
-          {row.timed && (
-            // A hold's time can be lowered (or raised): a Countdown left as it is counts as held for
-            // all of it, records included (SetMeasures#ranksOnValue).
-            <label htmlFor={`${id}-time`}>
-              Time
-              <Button id={`${id}-time`} variant="secondary" onClick={() => setTimeOpen(true)}>
-                {formatRestTime(rowSet({ ...row, saved: false })?.durationSeconds ?? 0)}
-              </Button>
-            </label>
-          )}
-          <label htmlFor={`${id}-weight`}>
-            {row.timed ? `Added (${row.unit})` : `Weight (${row.unit})`}
-            <Input
-              id={`${id}-weight`}
-              type="number"
-              inputMode="decimal"
-              min="0"
-              placeholder="Not recorded"
-              value={row.weight ?? ''}
-              onChange={(e) => onChange(personId, row.index, { weight: numberOrNull(e.target.value) })}
-            />
-          </label>
-          {!row.timed && (
-            <label htmlFor={`${id}-reps`}>
-              Reps
-              <Input
-                id={repsFieldId(personId, row.index)}
-                type="number"
-                inputMode="numeric"
-                min="0"
-                invalid={askedForReps && missing}
-                error={askedForReps && missing ? 'Add reps, or untick this step.' : undefined}
-                value={row.reps ?? ''}
-                onChange={(e) => onChange(personId, row.index, { reps: numberOrNull(e.target.value) })}
-              />
-            </label>
-          )}
-        </div>
-      )}
-      {timeOpen && (
-        <DurationPickerSheet
-          title="Time"
-          valueSeconds={rowSet({ ...row, saved: false })?.durationSeconds ?? 0}
-          onChange={(seconds) => onChange(personId, row.index, { seconds: seconds || null })}
-          onClose={() => setTimeOpen(false)}
-        />
-      )}
+        <span className="routine-step-text">
+          <span className="routine-step-name">{line.exerciseName}</span>
+          <span className={`review-line-values${state ? ` review-line-values--${state}` : ''}`}>
+            {need && <IconAlert size={15} />}
+            <span>
+              {text}
+              {line.note ? ` · ${line.note}` : ''}
+            </span>
+          </span>
+          {need && <span className="review-line-chip">No {ask} yet</span>}
+        </span>
+        {need ? (
+          <span className="review-line-add" aria-hidden="true">
+            Add
+          </span>
+        ) : (
+          <IconChevronRight size={18} className="routine-step-chevron" />
+        )}
+      </button>
     </li>
   );
 }
 
-function PersonPager({ run, index, nameOf, rowsByPerson, byId, onChange, onMove, onDone, askedForReps }) {
-  const person = run.people[index];
-  const touchX = useRef(null);
-  const total = run.people.length;
+// The sheet for one person's exercise: the builder's step sheet, holding the weight (once for every
+// round, or per round), each round's check and reps or time, and turning the whole exercise off.
+function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, onSplit }) {
+  // Which round's time picker is open: nothing a reload must keep.
+  const [timeFor, setTimeFor] = useState(null);
+  const rounds = line.rounds;
+  const many = rounds.length > 1;
+  const open = rounds.filter((r) => !r.saved);
+  const openIndexes = open.map((r) => r.index);
+  const allOff = !open.some((r) => r.ticked);
+  const ask = askText(rounds);
+  const unit = rounds[0].unit;
+  const weightLabel = `${line.bodyweight || line.timed ? 'Added' : 'Weight'} (${unit})`;
+  const timeRow = rounds.find((r) => r.index === timeFor);
 
-  function onTouchStart(e) {
-    touchX.current = e.touches?.[0]?.clientX ?? null;
+  function weightField(row, ariaLabel) {
+    const missing = row ? needsWeight(row) : open.some(needsWeight);
+    return (
+      <span className={`review-num${missing ? ' review-num--need' : ''}`}>
+        <TargetField
+          ariaLabel={ariaLabel}
+          value={row ? row.weight : (open[0]?.weight ?? null)}
+          decimal
+          allowZero
+          placeholder={missing ? '?' : undefined}
+          onCommit={(weight) => onChange(row ? [row.index] : openIndexes, { weight })}
+        />
+      </span>
+    );
   }
-  function onTouchEnd(e) {
-    const start = touchX.current;
-    touchX.current = null;
-    const end = e.changedTouches?.[0]?.clientX;
-    if (start == null || end == null) return;
-    if (end - start > SWIPE_PX) onMove(index - 1);
-    else if (start - end > SWIPE_PX) onMove(index + 1);
+
+  function repsField(row, ariaLabel) {
+    const missing = needsReps(row);
+    return (
+      <span className={`review-num${missing ? ' review-num--need' : ''}`}>
+        <TargetField
+          ariaLabel={ariaLabel}
+          value={row.reps}
+          allowZero
+          placeholder={missing ? '?' : undefined}
+          onCommit={(reps) => onChange([row.index], { reps })}
+        />
+      </span>
+    );
+  }
+
+  function check(row, label) {
+    return (
+      <button
+        type="button"
+        className="review-check pressable"
+        aria-pressed={row.ticked}
+        aria-label={`${label} done`}
+        onClick={() => onChange([row.index], { ticked: !row.ticked })}
+      >
+        <span className={`review-check-mark${row.ticked ? ' review-check-mark--on' : ''}`} aria-hidden="true" />
+      </button>
+    );
+  }
+
+  const offNote = (row) => (row.ticked ? null : <small>{row.skipped ? 'Skipped' : 'Turned off'}</small>);
+
+  function savedValue(row) {
+    if (line.timed) return formatRestTime(shownSeconds(row));
+    const w = shownWeight(row);
+    return Number(w) > 0 ? `${w} ${unit} × ${shownReps(row)}` : `${shownReps(row)} reps`;
   }
 
   return (
-    <section
-      className="player player--review"
-      aria-label="Edit by person"
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-    >
-      <div className="player-top">
-        <div className="player-top-side">
-          <IconButton icon={IconChevronLeft} label="Previous person" onClick={() => onMove(index - 1)} disabled={index === 0} />
-        </div>
-        <div className="player-heading">
-          <span className="player-routine-name">{nameOf(person.personId)}</span>
-          <span className="player-step-count">
-            {index + 1} of {total}
+    <Modal align="bottom" width={480} title={line.exerciseName} onClose={onClose}>
+      <div className="step-editor-head">
+        <ExerciseThumb exercise={exercise} />
+        <span className="step-editor-head-text">
+          <span className="step-editor-context review-sheet-context">
+            {who && (
+              <span className="review-sheet-who">
+                <span className="review-sheet-initial" aria-hidden="true">
+                  {who.trim().charAt(0).toUpperCase()}
+                </span>
+                {who}
+              </span>
+            )}
+            {who && context ? ' · ' : ''}
+            {context}
+          </span>
+        </span>
+      </div>
+
+      {open.some(needsNumbers) && (
+        <div className="review-warn">
+          <strong>
+            Add {who ? `${who}’s` : 'your'} {ask} if you know {ask === 'weight' ? 'it' : 'them'}.
+          </strong>
+          <span>
+            There&rsquo;s no target and no earlier set to start from. Left empty,{' '}
+            {many ? 'the rounds still save' : 'it still saves'} as done, with the {ask} not recorded.
           </span>
         </div>
-        <div className="player-top-side player-top-side--end">
-          <IconButton
-            icon={IconChevronRight}
-            label="Next person"
-            onClick={() => onMove(index + 1)}
-            disabled={index === total - 1}
-          />
+      )}
+
+      {line.showsWeight && !split && open.length > 0 && (
+        <div className="review-field-row">
+          <span className="review-field-label">
+            {weightLabel}
+            {many && <small>Every round</small>}
+          </span>
+          {weightField(null, many ? `${weightLabel}, every round` : weightLabel)}
         </div>
-      </div>
-      <div className="review-body">
-        <div className="review-card">
-          <ReviewList
-            personId={person.personId}
-            rows={rowsByPerson[person.personId]}
-            editable
-            onChange={onChange}
-            byId={byId}
-            askedForReps={askedForReps}
-          />
-        </div>
-      </div>
-      <footer className="review-actions">
-        <Button variant="primary" size="lg" onClick={onDone}>
-          Done editing
+      )}
+      {line.showsWeight && !split && !line.timed && open.length > 1 && (
+        <button type="button" className="review-link pressable" onClick={() => onSplit(true)}>
+          Different weight each round
+        </button>
+      )}
+
+      {rounds.map((row, i) => {
+        const label = many ? `Round ${i + 1}` : line.timed ? 'Time' : 'Reps';
+        if (row.saved) {
+          return (
+            <div key={row.index} className="review-field-row">
+              {many && (
+                <span className="review-check">
+                  <span className="review-check-mark review-check-mark--saved" aria-hidden="true" />
+                </span>
+              )}
+              <span className="review-field-label">
+                {label}
+                <small>Saved during the workout. Change it in History.</small>
+              </span>
+              <span className="review-saved-value">{savedValue(row)}</span>
+            </div>
+          );
+        }
+        if (split && many) {
+          return (
+            <div key={row.index} className={`review-round${row.ticked ? '' : ' review-round--off'}`}>
+              <div className="review-round-head">
+                {check(row, label)}
+                <span className="review-field-label">
+                  {label}
+                  {offNote(row)}
+                </span>
+              </div>
+              <div className="review-field-row review-field-row--sub">
+                <span className="review-field-label">{weightLabel}</span>
+                {weightField(row, `${weightLabel}, ${label}`)}
+              </div>
+              <div className="review-field-row review-field-row--sub">
+                <span className="review-field-label">Reps</span>
+                {repsField(row, `Reps, ${label}`)}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={row.index} className={`review-field-row${row.ticked ? '' : ' review-field-row--off'}`}>
+            {many && check(row, label)}
+            <span className="review-field-label">
+              {label}
+              {offNote(row)}
+            </span>
+            {line.timed ? (
+              <Button
+                variant="secondary"
+                className="review-time"
+                aria-label={many ? `Time, ${label}` : 'Time'}
+                onClick={() => setTimeFor(row.index)}
+              >
+                {formatRestTime(shownSeconds(row))}
+              </Button>
+            ) : (
+              repsField(row, many ? `Reps, ${label}` : 'Reps')
+            )}
+          </div>
+        );
+      })}
+
+      {split && open.length > 1 && (
+        <button
+          type="button"
+          className="review-link pressable"
+          onClick={() => {
+            onChange(openIndexes, { weight: open[0].weight });
+            onSplit(false);
+          }}
+        >
+          Same weight every round
+        </button>
+      )}
+      {line.timed && (
+        <p className="routine-step-hint">A countdown counts as held for its whole time. Stopped early? Lower it here.</p>
+      )}
+
+      <div className="step-editor-buttons">
+        {open.length > 0 &&
+          (allOff ? (
+            <Button variant="secondary" onClick={() => onChange(openIndexes, { ticked: true })}>
+              Save this after all
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => onChange(openIndexes, { ticked: false })}>
+              {many ? 'Don’t save any rounds' : 'Don’t save this'}
+            </Button>
+          ))}
+        <Button variant="primary" onClick={onClose} className="step-editor-done">
+          Done
         </Button>
-      </footer>
-    </section>
+      </div>
+
+      {timeRow && (
+        <DurationPickerSheet
+          title="Time"
+          valueSeconds={shownSeconds(timeRow)}
+          onChange={(seconds) => onChange([timeRow.index], { seconds: seconds || null })}
+          onClose={() => setTimeFor(null)}
+        />
+      )}
+    </Modal>
   );
 }

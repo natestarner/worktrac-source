@@ -72,14 +72,14 @@ public class HistoryMonths {
                    CAST(NULL AS INT) AS duration_seconds, CAST(NULL AS NVARCHAR(2)) AS unit,
                    CAST(NULL AS DATETIME2) AS created_at, CAST(NULL AS NVARCHAR(1000)) AS note,
                    vs.routine_name, CAST(NULL AS INT) AS elapsed_seconds, CAST(NULL AS BIT) AS clock_timed,
-                   CAST(NULL AS BIT) AS weight_not_recorded
+                   CAST(NULL AS BIT) AS weight_not_recorded, CAST(NULL AS BIT) AS reps_not_recorded
             FROM vs
             UNION ALL
             SELECT 'T', vs.month, s.session_id,
                    NULL, NULL, NULL, CAST(s.row_version AS BIGINT),
                    s.id, s.exercise_id, e.name, CAST(e.row_version AS BIGINT),
                    s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL, NULL,
-                   s.elapsed_seconds, s.clock_timed, s.weight_not_recorded
+                   s.elapsed_seconds, s.clock_timed, s.weight_not_recorded, s.reps_not_recorded
             FROM %3$s
             INNER HASH JOIN person_exercises e ON e.id = s.exercise_id
             WHERE s.person_id = :personId
@@ -87,7 +87,7 @@ public class HistoryMonths {
             SELECT 'N', vs.month, sen.session_id,
                    NULL, NULL, NULL, CAST(sen.row_version AS BIGINT),
                    NULL, sen.exercise_id, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL
+                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL, NULL
             FROM vs INNER LOOP JOIN session_exercise_notes sen ON sen.session_id = vs.id
             """;
 
@@ -211,7 +211,8 @@ public class HistoryMonths {
                         instant(rs.getObject("created_at", LocalDateTime.class)), rv,
                         rs.getObject("elapsed_seconds", Integer.class),
                         Boolean.TRUE.equals(rs.getObject("clock_timed", Boolean.class)) ? Boolean.TRUE : null,
-                        Boolean.TRUE.equals(rs.getObject("weight_not_recorded", Boolean.class)) ? Boolean.TRUE : null));
+                        Boolean.TRUE.equals(rs.getObject("weight_not_recorded", Boolean.class)) ? Boolean.TRUE : null,
+                        Boolean.TRUE.equals(rs.getObject("reps_not_recorded", Boolean.class)) ? Boolean.TRUE : null));
                 case "N" -> notes.add(new NoteRow(sessionId, month, rs.getLong("exercise_id"),
                         rs.getString("note"), rv));
                 default -> throw new IllegalStateException("Unknown History row kind");
@@ -276,7 +277,7 @@ public class HistoryMonths {
                         exerciseSets.get(0).exerciseName(),
                         exerciseSets.stream()
                                 .map(s -> new SetSummaryDto(s.weight(), s.reps(), s.durationSeconds(), s.unit(),
-                                        s.elapsedSeconds(), s.clockTimed(), s.weightNotRecorded()))
+                                        s.elapsedSeconds(), s.clockTimed(), s.weightNotRecorded(), s.repsNotRecorded()))
                                 .toList(),
                         notes.get(exerciseSets.get(0).exerciseId())))
                 .toList();
@@ -331,7 +332,7 @@ public class HistoryMonths {
     private record SetRow(long sessionId, String month, long id, long exerciseId, String exerciseName,
                           BigInteger exerciseRv, BigDecimal weight, int reps, Integer durationSeconds,
                           String unit, Instant createdAt, BigInteger rv, Integer elapsedSeconds,
-                          Boolean clockTimed, Boolean weightNotRecorded) {}
+                          Boolean clockTimed, Boolean weightNotRecorded, Boolean repsNotRecorded) {}
 
     private record NoteRow(long sessionId, String month, long exerciseId, String note, BigInteger rv) {}
 }

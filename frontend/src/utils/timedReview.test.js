@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { editRow, lastSetOn, markStepSaved, needsReps, reviewRows, reviewWrites, rowSet, savedSummary } from './timedReview';
+import {
+  askText,
+  editLine,
+  editRow,
+  editRows,
+  isStructured,
+  lastSetOn,
+  lineNeeds,
+  lineText,
+  markStepSaved,
+  needsReps,
+  needsWeight,
+  reviewLines,
+  reviewRows,
+  reviewWrites,
+  rowSet,
+  savedSummary,
+  setsToSave,
+  splitsWeight,
+} from './timedReview';
 import { catchUp, createRun, done, REVIEW } from './timedPlay';
 
 const T0 = Date.parse('2026-12-07T18:00:00.000Z');
@@ -167,20 +186,32 @@ describe('reviewWrites', () => {
     expect(eights[0]).toMatchObject({ weight: 0, weightNotRecorded: true, reps: 9 });
   });
 
-  it('never saves reps nobody knows as 0, which reads as a failed set', () => {
+  it('saves reps nobody knows as not recorded, never as 0 (which reads as a failed set)', () => {
     const run = reviewed({ 2: { 7: did(40, T0) } });
     const rows = reviewRows(run, 7, { exerciseOf });
     const pushup = rows[2];
     expect(pushup).toMatchObject({ reps: null, ticked: true });
     expect(needsReps(pushup)).toBe(true);
-    expect(rowSet(pushup)).toBeNull();
-    expect(reviewWrites(run, 7, rows)).toEqual([]);
+    // Marked, never required (the review hand-off): it still saves, as done, with the reps not recorded.
+    expect(rowSet(pushup)).toMatchObject({ weight: 0, reps: 0, repsNotRecorded: true });
+    expect(rowSet(pushup).weightNotRecorded).toBeUndefined();
+    expect(reviewWrites(run, 7, rows)).toHaveLength(1);
 
     // Typed in, or the step unticked, it no longer needs them.
     const typed = reviewRows(editRow(run, 7, 2, { reps: 15 }), 7, { exerciseOf })[2];
     expect(needsReps(typed)).toBe(false);
     expect(rowSet(typed)).toMatchObject({ weight: 0, reps: 15, elapsedSeconds: 40 });
+    expect(rowSet(typed).repsNotRecorded).toBeUndefined();
     expect(needsReps(reviewRows(editRow(run, 7, 2, { ticked: false }), 7, { exerciseOf })[2])).toBe(false);
+  });
+
+  it('a weighted exercise with neither number saves both as not recorded', () => {
+    const run = reviewed({ 3: { 7: did(25, T0) } });
+    const curl = reviewRows(run, 7, { exerciseOf })[3];
+    expect(needsWeight(curl)).toBe(true);
+    expect(needsReps(curl)).toBe(true);
+    expect(askText([curl])).toBe('weight and reps');
+    expect(rowSet(curl)).toMatchObject({ weight: 0, reps: 0, weightNotRecorded: true, repsNotRecorded: true });
   });
 
   it('a typed 0 is a real failed set and saves', () => {
@@ -223,7 +254,82 @@ describe('markStepSaved', () => {
 });
 
 describe('savedSummary', () => {
-  it('counts ticked and already saved as done', () => {
-    expect(savedSummary([{ ticked: true }, { saved: true, ticked: false }, { ticked: false }])).toEqual({ done: 2, total: 3, skipped: 1 });
+  it('counts exercises: done when any round is ticked or already saved', () => {
+    const line = (...rounds) => ({ rounds });
+    expect(
+      savedSummary([
+        line({ ticked: true }, { ticked: false }),
+        line({ saved: true, ticked: false }),
+        line({ ticked: false }, { ticked: false }),
+      ]),
+    ).toEqual({ done: 2, total: 3, skipped: 1 });
+  });
+});
+
+describe('lines', () => {
+  // A routine of two rounds: the player expands it into one step per round (playSteps.js).
+  function roundsRun(results, review) {
+    const squat = { exerciseId: 2, exerciseName: 'Goblet Squat', stepMode: 'until_done', durationSeconds: null, section: 'main' };
+    const plank = { exerciseId: 1, exerciseName: 'Plank', stepMode: 'countdown', durationSeconds: 20, section: 'main' };
+    const stepsByRound = [1, 2].flatMap((round) => [
+      { ...squat, stepId: 12, baseIndex: 0, round, targets: { 7: { weight: 35, unit: 'lb', reps: 12 } } },
+      { ...plank, stepId: 11, baseIndex: 1, round, targets: {} },
+    ]);
+    const run = createRun({
+      key: 'run', routineId: 5, routineName: 'Core', steps: stepsByRound, rounds: 2,
+      people: [{ personId: 7, runKey: 'rk7', groupKey: null, startedAt: '2026-12-07T18:00:00.000Z' }], now: T0,
+    });
+    return { ...run, steps: stepsByRound, status: REVIEW, endedAt: T0 + 600_000, results, review };
+  }
+
+  it('groups each exercise\'s rounds into one line, the builder\'s way', () => {
+    const run = roundsRun({
+      0: { 7: did(40, T0) }, 1: { 7: did(20, T0) },
+      2: { 7: did(45, T0) }, 3: { 7: did(15, T0, { clockTimed: true }) },
+    });
+    const lines = reviewLines(reviewRows(run, 7, { exerciseOf }));
+    expect(lines.map((l) => l.rounds.length)).toEqual([2, 2]);
+    expect(lineText(lines[0])).toEqual({ text: '35 lb × 12, 12', state: '' });
+    expect(lineText(lines[1]).text).toBe('0:20, 0:15');
+    expect(setsToSave(lines)).toBe(4);
+  });
+
+  it('a round not done shows "–"; a line with nothing on is Skipped; a split weight lists each', () => {
+    const run = roundsRun({ 0: { 7: did(40, T0) }, 2: { 7: { seconds: 1, skipped: true } } });
+    let lines = reviewLines(reviewRows(run, 7, { exerciseOf }));
+    expect(lineText(lines[0]).text).toBe('35 lb × 12, –');
+    expect(lineText(lines[1])).toEqual({ text: 'Skipped', state: 'off' });
+
+    const edited = editRow(editRow(run, 7, 2, { ticked: true }), 7, 2, { weight: 30 });
+    lines = reviewLines(reviewRows(edited, 7, { exerciseOf }));
+    expect(lineText(lines[0]).text).toBe('35×12, 30×12 lb');
+    expect(splitsWeight(edited, 7, lines[0])).toBe(true);
+    expect(splitsWeight(editLine(edited, 7, 0, { split: false }), 7, lines[0])).toBe(false);
+  });
+
+  it('a number nobody knows is "?" and marks the line', () => {
+    const run = roundsRun({ 0: { 7: did(40, T0) } }, { 7: { 0: { reps: null } } });
+    const [squat] = reviewLines(reviewRows(run, 7, { exerciseOf }));
+    expect(lineText(squat)).toEqual({ text: '35 lb × ?, –', state: 'need' });
+    expect(lineNeeds(squat)).toBe(true);
+    // Turned off, it no longer asks.
+    const off = reviewLines(reviewRows(editRows(run, 7, [0], { ticked: false }), 7, { exerciseOf }))[0];
+    expect(lineNeeds(off)).toBe(false);
+  });
+
+  it('at bodyweight the reps alone, and the structure flags sections', () => {
+    const run = reviewed({ 2: { 7: did(40, T0) } });
+    const run2 = editRow(run, 7, 2, { reps: 15 });
+    const lines = reviewLines(reviewRows(run2, 7, { exerciseOf }));
+    expect(lineText(lines[2]).text).toBe('15 reps');
+    expect(isStructured(lines)).toBe(false);
+  });
+});
+
+describe('lastSetOn and reps not recorded', () => {
+  it('skips a set whose reps were not recorded when looking for reps', () => {
+    const history = [{ entries: [{ exerciseId: 4, sets: [{ weight: 25, reps: 10 }, { weight: 30, reps: 0, repsNotRecorded: true }] }] }];
+    expect(lastSetOn(history, 4)).toMatchObject({ weight: 30 });
+    expect(lastSetOn(history, 4, { forReps: true })).toMatchObject({ reps: 10 });
   });
 });

@@ -78,12 +78,12 @@ a spreadsheet they kept by hand rather than only a file this app produced.
 | `Session Note`, `Exercise Note`, `Favorite`, `Tags` | Nothing written |
 | `Primary Muscles`, `Secondary Muscles` | Nothing written (see below) |
 
-**Not round-tripped yet: the three timed-routine set facts (V145, phase 5).** `elapsed_seconds` (how
+**Not round-tripped yet: the four timed-routine set facts (V145 and V148, phase 5).** `elapsed_seconds` (how
 long a rep step took in the player), `clock_timed` (a Countdown stopped the hold) and
-`weight_not_recorded` are neither exported nor imported. A set re-imported from a file therefore
-comes back as an ordinary set: a not-recorded weight as `0` (bodyweight), a Countdown's hold as a
+`weight_not_recorded` and `reps_not_recorded` (V148) are neither exported nor imported. A set re-imported from a file therefore
+comes back as an ordinary set: a not-recorded weight as `0` (bodyweight), not-recorded reps as `0` (a failed set), a Countdown's hold as a
 hold that can rank for Longest time. Deferred deliberately while timed routines are early access; add
-the three columns to the exporter and importer together, with this table, before the feature ships to
+the four columns to the exporter and importer together, with this table, before the feature ships to
 everyone (`docs/architecture/data-model.md`, "Timed routines: the review and save").
 
 ### Muscles travel with an exercise the import creates, and only then

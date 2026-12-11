@@ -13,12 +13,13 @@ import java.time.Instant;
 // clockTimed/weightNotRecorded are null (absent) unless true.
 public record WorkoutSetDto(Long id, Long sessionId, Long exerciseId, BigDecimal weight, int reps,
                              Integer durationSeconds, String unit, Instant createdAt, Integer restSeconds,
-                             Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded) {
+                             Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
+                             Boolean repsNotRecorded) {
 
     public static WorkoutSetDto from(WorkoutSet set) {
         return new WorkoutSetDto(set.getId(), set.getSession().getId(), set.getExercise().getId(),
                 set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit(), set.getCreatedAt(),
                 set.getRestSeconds(), set.getElapsedSeconds(), set.isClockTimed() ? Boolean.TRUE : null,
-                set.isWeightNotRecorded() ? Boolean.TRUE : null);
+                set.isWeightNotRecorded() ? Boolean.TRUE : null, set.isRepsNotRecorded() ? Boolean.TRUE : null);
     }
 }

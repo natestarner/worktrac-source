@@ -47,7 +47,6 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await page.reload();
   await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
   // The Run keeps the time it ran; the Plank was never reached.
-  const results = reviewed.locator('.review-row');
-  await expect(results.filter({ hasText: 'Run' }).locator('.review-result')).toHaveText(/^0:(0[5-9]|1\d)$/);
-  await expect(results.filter({ hasText: 'Plank' }).locator('.review-result')).toHaveText('Skipped');
+  await expect(reviewed.getByRole('button', { name: /^Run, 0:(0[5-9]|1\d)\. Edit$/ })).toBeVisible();
+  await expect(reviewed.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeVisible();
 });

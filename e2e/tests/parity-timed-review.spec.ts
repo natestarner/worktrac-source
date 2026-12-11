@@ -8,9 +8,9 @@ import { forEachConnectivityMode } from './support/parity';
 // ended, then Routine complete -- the routine's end question. Nothing in it asks the network, so it
 // is the same with no signal as online, and the set reaches History once the outbox drains.
 //
-// The bench press has no target and Petra has never done it, so the review asks for its reps instead
-// of saving 0 (a failed set, and a record from a weight lifted zero times): Save goes to the field,
-// and the typed reps are what History shows.
+// The bench press has no target and Petra has never done it, so the review marks its line (amber,
+// "?") and never saves a made-up 0: the reps typed are saved, the weight left empty is saved as not
+// recorded, and History shows exactly that (the review hand-off: marked, never required).
 
 const NAME = 'Zorp Review';
 
@@ -52,27 +52,34 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
 
-    // Ended before the step began: it waits, unticked. Minimizing leaves it on the device.
-    await expect(review(page).getByRole('checkbox', { name: 'Log Plank' })).not.toBeChecked();
+    // Ended before the step began: it waits, every line Skipped. Minimizing leaves it on the device.
+    await expect(review(page).getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeVisible();
     await review(page).getByRole('button', { name: 'Minimize player' }).click();
     await openTab(page, 'Log', /\/app\/log$/);
     const banner = page.getByRole('region', { name: 'Routine to review' });
     await expect(banner.getByText(/^Unsaved routine from /)).toBeVisible();
     await banner.getByRole('button', { name: 'Review' }).click();
 
-    await review(page).getByRole('checkbox', { name: 'Log Plank' }).check();
-    await review(page).getByRole('checkbox', { name: 'Log Barbell Bench Press' }).check();
-    const row = (name: string) => review(page).getByRole('listitem').filter({ hasText: name });
-    // Never reached, so ticked by hand the hold takes its step's time.
-    await expect(row('Plank').locator('.review-result')).toHaveText(/^\d+:\d\d$/);
-    await expect(row('Barbell Bench Press').locator('.review-result')).toHaveText('Add reps');
+    // Each line opens its sheet; turned back on, the hold takes its step's time.
+    const sheet = (name: string) => page.getByRole('dialog', { name });
+    await review(page).getByRole('button', { name: 'Plank, Skipped. Edit' }).click();
+    await sheet('Plank').getByRole('button', { name: 'Save this after all' }).click();
+    await sheet('Plank').getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(review(page).getByRole('button', { name: /^Plank, \d+:\d\d\. Edit$/ })).toBeVisible();
 
-    // Save asks for the reps rather than making them up.
-    await review(page).getByRole('button', { name: 'Save', exact: true }).click();
-    const reps = row('Barbell Bench Press').getByLabel('Reps');
-    await expect(reps).toBeFocused();
-    await expect(row('Barbell Bench Press').getByText('Add reps, or untick this step.', { exact: true })).toBeVisible();
-    await reps.fill('8');
+    // Nobody knows the bench's numbers: marked, never required. The reps typed, the weight left empty.
+    await review(page).getByRole('button', { name: 'Barbell Bench Press, Skipped. Edit' }).click();
+    const bench = sheet('Barbell Bench Press');
+    await bench.getByRole('button', { name: 'Save this after all' }).click();
+    await expect(bench.getByText('Add your weight and reps if you know them.', { exact: true })).toBeVisible();
+    await bench.getByLabel('Reps', { exact: true }).fill('8');
+    await bench.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(
+      review(page).getByRole('button', { name: 'Barbell Bench Press, missing lb × 8, no weight yet. Add' }),
+    ).toBeVisible();
+    await expect(review(page).getByText('1 without all their numbers', { exact: true })).toBeVisible();
+
+    // Save always saves: the weight goes in as not recorded.
     await review(page).getByRole('button', { name: 'Save', exact: true }).click();
   },
 

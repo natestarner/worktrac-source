@@ -508,7 +508,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "note"));                                  // session_exercise_notes.row_version
         covered.put(SetSummaryDto.class, Set.of(
                 "weight", "reps", "durationSeconds", "unit", "elapsedSeconds", "clockTimed",
-                "weightNotRecorded"));   // workout_sets.row_version (the last three: phase 5, V145)
+                "weightNotRecorded", "repsNotRecorded"));   // workout_sets.row_version (phase 5, V145; V148)
 
         for (Map.Entry<Class<?>, Set<String>> entry : covered.entrySet()) {
             Set<String> actual = Arrays.stream(entry.getKey().getRecordComponents())

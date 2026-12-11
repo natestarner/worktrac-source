@@ -153,14 +153,14 @@ export function comparableValue(set) {
 // Dec 8: the review lets the time be lowered, so one left as it is was held for the whole
 // countdown). Mirrors SetMeasures.java#ranksOnValue, pinned by the shared "ranks" cases.
 export function ranksOnValue(set) {
-  return set != null && !set.weightNotRecorded;
+  return set != null && !set.weightNotRecorded && !set.repsNotRecorded;
 }
 
 // Whether a set competes for the records ranked by its LOAD (top weight, Heaviest load held) and
 // counts toward volume. A Countdown's load is real; an unrecorded weight is not. Mirrors
 // SetMeasures.java#ranksOnWeight.
 export function ranksOnWeight(set) {
-  return set != null && !set.weightNotRecorded;
+  return set != null && !set.weightNotRecorded && !set.repsNotRecorded;
 }
 
 // Seconds of work a set records: a hold's duration, or the time a timed routine's rep step took

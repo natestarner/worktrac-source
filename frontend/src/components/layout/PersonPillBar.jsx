@@ -14,28 +14,18 @@ function initials(name) {
   return name.trim().slice(0, 1).toUpperCase();
 }
 
-function PersonPill({ person, active, onSelect }) {
-  const { session } = useLiveSession(person.id);
-  // restTimers is defaulted because it is read during RENDER: a context missing it would throw
-  // rather than degrade, and this component renders in the chrome that every screen depends on.
-  const { restTimers = {} } = useUI();
-  const [restEnabled] = useRestTimerPreference(person.id);
-  const isLive = !!session;
-
-  // EVERY person's ring, not just the active one's -- that is the whole point. In a shared
-  // household workout the device sits in front of whoever is lifting, so before this the only
-  // person who could see a rest timer was the one who didn't need to look it up. The bar at the
-  // bottom speaks for the active person; these rings answer "is anyone ELSE ready to go".
-  const restTimer = restEnabled ? restTimers[person.id] : null;
-  const restTarget = restTimer?.targetSeconds || DEFAULT_REST_TARGET_SECONDS;
-  const restProgress = restTimer ? Math.min(1, restTimer.elapsed / restTarget) : 0;
-  const restDone = !!restTimer && restTimer.elapsed >= restTarget;
-
+// The pill itself, with no data of its own: the person bar's pill (below) and the routine review's
+// person tabs (TimedReview, the review hand-off: "make those person pills the same as the main person
+// tabs") both draw this one, so the two cannot drift. `ring` hangs around the initial circle and
+// `children` follow the name (the bar's live dot, the review's count).
+export function PersonPillButton({ name, active, onClick, ring = null, children, ...rest }) {
   return (
     <button
-      onClick={onSelect}
+      type="button"
+      onClick={onClick}
       aria-pressed={active}
       className="pressable"
+      {...rest}
       style={{
         flexShrink: 0,
         display: 'flex',
@@ -57,20 +47,7 @@ function PersonPill({ person, active, onSelect }) {
           layout -- it paints into the padding the pill already has, so a pill does not resize when
           someone starts resting. */}
       <span style={{ position: 'relative', display: 'flex', flexShrink: 0 }}>
-        {restTimer && (
-          <span
-            className={`pill-rest-ring${restDone ? ' pill-rest-ring-done' : ''}`}
-            role="img"
-            aria-label={restDone ? 'Rest ready' : 'Resting'}
-            style={{
-              '--rest-progress': restProgress,
-              // One ring, two grounds: the active pill is solid --color-accent-strong (where the
-              // accent arc would be invisible), inactive pills are --color-surface.
-              '--rest-ring-fill': active ? 'var(--color-accent-contrast)' : 'var(--color-accent)',
-              '--rest-ring-track': active ? 'var(--rest-ring-track-on-accent)' : undefined,
-            }}
-          />
-        )}
+        {ring}
         <span
           aria-hidden="true"
           style={{
@@ -86,10 +63,52 @@ function PersonPill({ person, active, onSelect }) {
             color: active ? 'var(--color-accent-contrast)' : 'var(--color-muted)',
           }}
         >
-          {initials(person.name)}
+          {initials(name)}
         </span>
       </span>
-      {person.name}
+      {name}
+      {children}
+    </button>
+  );
+}
+
+function PersonPill({ person, active, onSelect }) {
+  const { session } = useLiveSession(person.id);
+  // restTimers is defaulted because it is read during RENDER: a context missing it would throw
+  // rather than degrade, and this component renders in the chrome that every screen depends on.
+  const { restTimers = {} } = useUI();
+  const [restEnabled] = useRestTimerPreference(person.id);
+  const isLive = !!session;
+
+  // EVERY person's ring, not just the active one's -- that is the whole point. In a shared
+  // household workout the device sits in front of whoever is lifting, so before this the only
+  // person who could see a rest timer was the one who didn't need to look it up. The bar at the
+  // bottom speaks for the active person; these rings answer "is anyone ELSE ready to go".
+  const restTimer = restEnabled ? restTimers[person.id] : null;
+  const restTarget = restTimer?.targetSeconds || DEFAULT_REST_TARGET_SECONDS;
+  const restProgress = restTimer ? Math.min(1, restTimer.elapsed / restTarget) : 0;
+  const restDone = !!restTimer && restTimer.elapsed >= restTarget;
+
+  return (
+    <PersonPillButton
+      name={person.name}
+      active={active}
+      onClick={onSelect}
+      ring={
+        restTimer && (
+          <span
+            className={`pill-rest-ring${restDone ? ' pill-rest-ring-done' : ''}`}
+            role="img"
+            aria-label={restDone ? 'Rest ready' : 'Resting'}
+            style={{
+              '--rest-progress': restProgress,
+              '--rest-ring-fill': active ? 'var(--color-accent-contrast)' : 'var(--color-accent)',
+              '--rest-ring-track': active ? 'var(--rest-ring-track-on-accent)' : undefined,
+            }}
+          />
+        )
+      }
+    >
       {/* The green dot means "this person has an open workout", and the ring above means "this
           person is resting". Neither subsumes the other: someone mid-SET has a session and no ring,
           rest is transient where a session is an hour, and a person whose rest timer is switched
@@ -114,7 +133,7 @@ function PersonPill({ person, active, onSelect }) {
           }}
         />
       )}
-    </button>
+    </PersonPillButton>
   );
 }
 

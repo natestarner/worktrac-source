@@ -117,6 +117,12 @@ public class WorkoutSet {
     @Column(name = "weight_not_recorded")
     private Boolean weightNotRecorded;
 
+    // repsNotRecorded (V148): the review saved the set with no reps anyone knew, so its reps 0 is
+    // "unknown", not a failed set. It ranks for nothing and adds no volume, like an unknown weight; an
+    // edit that gives the set reps clears it.
+    @Column(name = "reps_not_recorded")
+    private Boolean repsNotRecorded;
+
     protected WorkoutSet() {
     }
 
@@ -232,22 +238,38 @@ public class WorkoutSet {
         return Boolean.TRUE.equals(weightNotRecorded);
     }
 
+    public boolean isRepsNotRecorded() {
+        return Boolean.TRUE.equals(repsNotRecorded);
+    }
+
     /**
      * Records how a timed routine's step was done, before insert (phase 5). Normalized so the row can
      * only say what is true of its measure: an elapsed time only on a rep set, clock-timed only on a
      * hold, and "not recorded" only where the weight is 0. Anything else is dropped, never refused.
      */
     public void recordTimedStep(Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded) {
+        recordTimedStep(elapsedSeconds, clockTimed, weightNotRecorded, null);
+    }
+
+    /** As above, plus "reps not recorded" (V148): only on a rep set whose reps are 0. */
+    public void recordTimedStep(Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
+                                Boolean repsNotRecorded) {
         boolean hold = durationSeconds != null;
         this.elapsedSeconds = !hold && elapsedSeconds != null && elapsedSeconds >= 1 ? elapsedSeconds : null;
         this.clockTimed = hold && Boolean.TRUE.equals(clockTimed) ? Boolean.TRUE : null;
         this.weightNotRecorded = Boolean.TRUE.equals(weightNotRecorded) && weight != null
                 && weight.signum() == 0 ? Boolean.TRUE : null;
+        this.repsNotRecorded = Boolean.TRUE.equals(repsNotRecorded) && !hold && reps == 0 ? Boolean.TRUE : null;
     }
 
     /** An edit gave the set a weight, so it is no longer "not recorded". */
     public void weightRecorded() {
         this.weightNotRecorded = null;
+    }
+
+    /** An edit gave the set reps, so they are no longer "not recorded". */
+    public void repsRecorded() {
+        this.repsNotRecorded = null;
     }
 
     /** Places this not-yet-saved set in a routine run, at a step or (null) at none. */
