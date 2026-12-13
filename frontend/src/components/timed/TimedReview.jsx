@@ -375,7 +375,6 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
           <RoutineSection
             key={heading}
             heading={heading}
-            note={section && section !== MAIN ? 'Plays once' : null}
             repeats={repeats}
             rounds={rounds}
             count={sectionLines.length}

@@ -379,7 +379,7 @@ export default function RoutineBuilder() {
         if (nameError) setNameError(false);
       }}
       onMove={(from, to) => updateRoutineDraft((d) => moveRow(d, from, to))}
-      onMoveByOne={(index, dir) => updateRoutineDraft((d) => moveRowByOne(d, index, dir))}
+      onMoveByOne={(index, dir, sections) => updateRoutineDraft((d) => moveRowByOne(d, index, dir, { sections }))}
       onRemove={handleRemove}
       onAddExercises={openAddScreen}
       onBack={handleBack}
@@ -478,12 +478,15 @@ function BuilderPage({
   }
 
   function moveByKey(index, dir) {
-    const neighbour = rows[index + dir];
-    if (!neighbour) return;
-    const crosses = sectionOf(neighbour) !== sectionOf(rows[index]);
-    announce(rows[index], crosses ? index : index + dir, sectionOf(crosses ? neighbour : rows[index]));
-    if (crosses) refocusKey.current = rows[index].key;
-    onMoveByOne(index, dir);
+    // The same rule the draft applies, worked out here first to say where the step went.
+    const moved = moveRowByOne({ rows }, index, dir, { sections: structured }).rows;
+    if (moved === rows) return;
+    const row = rows[index];
+    const to = moved.findIndex((r) => r.key === row.key);
+    const crosses = sectionOf(moved[to]) !== sectionOf(row);
+    announce(row, to, sectionOf(moved[to]));
+    if (crosses) refocusKey.current = row.key;
+    onMoveByOne(index, dir, structured);
   }
 
   function handleDragEnd({ active, over }) {

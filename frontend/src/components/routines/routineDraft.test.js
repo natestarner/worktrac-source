@@ -261,6 +261,24 @@ describe('routineDraft: rounds and sections', () => {
     expect(layout(moveRowByOne(d, 1, -1))).toEqual([[2, 'warmup'], [1, 'warmup'], [3, 'main'], [4, 'cooldown']]);
   });
 
+  // Duet, Dec 13: a step moved out of the Warm-up left it empty, with no heading to cross back to.
+  it('with headings shown, an arrow press at a section’s edge moves into the next section, empty or not', () => {
+    const outOfWarmup = moveRowByOne(sectioned(), 0, 1, { sections: true });
+    expect(layout(outOfWarmup)).toEqual([[1, 'main'], [2, 'main'], [3, 'main'], [4, 'cooldown']]);
+    // The Warm-up is empty now; up from the Workout's first step puts it back.
+    expect(layout(moveRowByOne(outOfWarmup, 0, -1, { sections: true }))).toEqual(layout(sectioned()));
+    // An empty Workout is not skipped: the Warm-up's last step goes into it, not into the Cool-down.
+    const noMain = { ...sectioned(), rows: sectioned().rows.filter((r) => r.section !== 'main') };
+    expect(layout(moveRowByOne(noMain, 0, 1, { sections: true }))).toEqual([[1, 'main'], [4, 'cooldown']]);
+    // Nothing comes before the Warm-up or after the Cool-down.
+    expect(moveRowByOne(noMain, 1, 1, { sections: true })).toBe(noMain);
+  });
+
+  it('without headings, an arrow press at the end of the list does nothing', () => {
+    const d = sectioned();
+    expect(moveRowByOne(d, 0, -1)).toBe(d);
+  });
+
   it('a dragged step joins the section of the step it was dropped on', () => {
     expect(layout(moveRow(sectioned(), 0, 3))).toEqual([[2, 'main'], [3, 'main'], [4, 'cooldown'], [1, 'cooldown']]);
   });

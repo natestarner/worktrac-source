@@ -6427,15 +6427,6 @@ button.person-row {
   flex: none;
 }
 
-.routine-section-head em {
-  margin-left: var(--space-2);
-  font-style: normal;
-  font-weight: var(--weight-medium);
-  color: var(--color-accent-text);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
 .review-line-open .exercise-thumb {
   width: 38px;
   height: 38px;
