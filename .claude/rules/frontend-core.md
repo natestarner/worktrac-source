@@ -175,7 +175,7 @@ bottom of the scroll.
   belongs to the component that decides the bar is on screen. The handle (or a swipe up) opens a
   tray ABOVE it, over the page, which reserves nothing. Tap it to open the player. It is hidden on
   the player's own page (AppShell's `searching`), and it shows while the run waits for its review
-  ("Legs complete · Review"). Don't add a second fixed bar for the player: one box, as above. The
+  ("Legs complete · Review"; "Legs ended" when End stopped it early, `playText.js#reviewTitle`). Don't add a second fixed bar for the player: one box, as above. The
   sheet keeps its tree position here too.
 - **"End workout" opens ONE sheet (`EndWorkoutSheet`): the question and the workout's card
   together.** Titled "End this workout?" with Cancel / End workout; after the End it either closes,

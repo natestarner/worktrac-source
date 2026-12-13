@@ -7,7 +7,7 @@ import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconCheck, IconPause, IconPlay } from '../shared/icons';
-import { allChecked, clockText, metaText, nowTitle, placeText, routineLeftText, stepLine, targetText } from './playText';
+import { allChecked, clockText, metaText, nowTitle, placeText, reviewTitle, routineLeftText, stepLine, targetText } from './playText';
 import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 
@@ -22,7 +22,7 @@ import PartsBar from './PartsBar';
 // fixed box), and the rest timer's readout with it: the player is the one clock while it plays. It is
 // taller than the session bar, and SessionBar reserves its height (`playingBarHeight`).
 //
-// Waiting for its review, it says so ("Legs complete", "Ended 4:12 PM · not saved yet", Review).
+// Waiting for its review, it says so ("Legs complete" or "Legs ended", "Ended 4:12 PM · not saved yet", Review).
 
 const SWIPE_PX = 24;
 
@@ -62,7 +62,7 @@ export default function PlayingBar() {
   const together = view.people.length > 1;
   const shownStep = onStep ? view.step : view.nextStep;
   const row = shownStep ? (exercises.find((e) => String(e.id) === String(shownStep.exerciseId)) ?? { id: shownStep.exerciseId }) : null;
-  const title = inReview ? `${run.routineName ?? 'Routine'} complete` : onStep ? stepLine(view.step) : nowTitle(view);
+  const title = inReview ? reviewTitle(run) : onStep ? stepLine(view.step) : nowTitle(view);
   const place = placeText(view);
   const nextName = view.nextStep?.exerciseName;
   const detail = inReview
@@ -120,7 +120,7 @@ export default function PlayingBar() {
                       <button
                         type="button"
                         className={`player-lane-check pressable${isChecked ? ' player-lane-check--on' : ''}`}
-                        aria-label={`Mark ${person.name} done`}
+                        aria-label={`${person.name} done`}
                         aria-pressed={isChecked}
                         onClick={() => play.toggleCheck(id)}
                       >

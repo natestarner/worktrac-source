@@ -356,7 +356,17 @@ export default function RoutineBuilder() {
       onRounds={(n) => updateRoutineDraft((d) => setDraftRounds(d, n))}
       onRoundRest={(patch) => updateRoutineDraft((d) => setDraftRoundRest(d, patch))}
       onSettings={(key, patch) => updateRoutineDraft((d) => setRowSettings(d, key, patch))}
-      onCopyRest={(key) => updateRoutineDraft((d) => copyRestToSection(d, key))}
+      onCopyRest={(key) => {
+        updateRoutineDraft((d) => copyRestToSection(d, key));
+        // Say what it did: nothing on the page moves when every row already shows the same rest
+        // (Duet, Dec 11). Counted as the rest runs: the section's last step has none.
+        const source = draft.rows.find((r) => r.key === key);
+        if (!source) return;
+        const resting = draft.rows.filter((r) => sectionOf(r) === sectionOf(source)).length - 1;
+        if (resting < 1) return;
+        const steps = resting === 1 ? '1 step' : `${resting} steps`;
+        showToast(source.restAfterSeconds > 0 ? `Rest ${formatRestTime(source.restAfterSeconds)} set on ${steps}` : `Rest removed from ${steps}`);
+      }}
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       exerciseById={exerciseById}

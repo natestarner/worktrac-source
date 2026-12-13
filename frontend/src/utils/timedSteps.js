@@ -42,6 +42,12 @@ export function roundsOf(routine) {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, ROUNDS_MAX) : 1;
 }
 
+// "3 rounds" for a routine whose Workout repeats, else null (the Routines card, Duet, Dec 11).
+export function roundsLabel(routine) {
+  const rounds = roundsOf(routine);
+  return rounds > 1 ? `${rounds} rounds` : null;
+}
+
 // Whether a routine shows section headings: a warm-up, a cool-down or two or more rounds. A plain
 // routine reads like it always did, one list under "Exercises".
 export function hasSections(routine, steps = routine?.exercises ?? routine?.rows ?? []) {

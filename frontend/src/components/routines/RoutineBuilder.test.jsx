@@ -901,6 +901,8 @@ describe('RoutineBuilder: rounds and sections', () => {
     renderAt('/app/routines/30/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (2 of 4)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Use for all steps' }));
+    // It says what it did (Duet, Dec 11): two workout steps, the last of which rests on nothing.
+    expect(showToast).toHaveBeenCalledWith('Rest 0:20 set on 1 step');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     const request = await savedRequest();
     expect(request.exercises.map((e) => e.restAfterSeconds)).toEqual([null, 20, 20, null]);

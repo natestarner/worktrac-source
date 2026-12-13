@@ -109,11 +109,13 @@ export function stepLine(step) {
   return note ? `${name}, ${note.charAt(0).toLowerCase()}${note.slice(1)}` : name;
 }
 
-// A step's length for a lane with no target: "20 sec" under a minute, "1:30" from one up.
+// A step's length for a lane with no target, as m:ss ("0:30", "5:00"): the clock's, the plan's and the
+// builder's format. It said "30 sec" under a minute, so one rest screen showed "5:00" and "30 sec"
+// side by side (Duet, Dec 11).
 export function stepLengthText(step) {
   const s = step?.durationSeconds;
   if (!(s > 0)) return '';
-  return s < 60 ? `${s} sec` : formatRestTime(s);
+  return formatRestTime(s);
 }
 
 // The Next bar's name: the next step, with its part when it starts a new one ("Round 2: Jumping
@@ -129,4 +131,11 @@ export function nextLine(view) {
   const part =
     next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 ? `Round ${next.round ?? 1}` : null;
   return part ? `${part}: ${stepLine(next)}` : stepLine(next);
+}
+
+// What a run waiting for its review is called: "Legs complete" once it reached its end, "Legs ended"
+// when End stopped it early. It said "complete" either way, even ended before anything was done
+// (Duet, Dec 11). `finished` is set only by reaching the end (timedPlay.js#moveOn).
+export function reviewTitle(run) {
+  return `${run?.routineName ?? 'Routine'} ${run?.finished ? 'complete' : 'ended'}`;
 }

@@ -431,7 +431,7 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
                 <button
                   type="button"
                   className={`player-lane-check pressable${isChecked ? ' player-lane-check--on' : ''}`}
-                  aria-label={`Mark ${person.name} done`}
+                  aria-label={`${person.name} done`}
                   aria-pressed={isChecked}
                   disabled={locked}
                   onClick={() => play.toggleCheck(id)}
@@ -500,7 +500,8 @@ function NextBar({ label, name, row, thumbRef, primary, disabled, onClick }) {
 }
 
 // The whole routine, to read (taps on it do nothing: the transport moves the run). The warm-up, the
-// workout once ("repeats 3 times"), the cool-down; rests as slim lines; the step on screen
+// workout once ("repeats 3 times") with the rest between rounds at its foot, the cool-down; rests as
+// slim lines; the step on screen
 // highlighted with its live time, the ones behind it checked; each person's target as a tag.
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
@@ -572,6 +573,15 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
                 );
               })}
             </ol>
+            {/* The rest between rounds, at the foot of the workout as the builder draws it (Duet, Dec 11:
+                the list left it out). */}
+            {group.section === MAIN && run.rounds > 1 && run.roundRest && (
+              <p className="plan-rest plan-rest--round">
+                {run.roundRest.untilReady
+                  ? 'Rest between rounds until ready'
+                  : `Rest between rounds ${formatRestTime(run.roundRest.seconds)}`}
+              </p>
+            )}
           </section>
         ))}
       </div>

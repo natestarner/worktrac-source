@@ -11,11 +11,10 @@ import { MAIN, sectionOf } from './timedSteps';
 // one person) and saves as one set. A LINE is what the review shows: one exercise, its rounds together
 // ("35 lb × 12, 12, 10"), grouped by the step's place in the routine (`baseIndex`).
 //
-// Where each number starts (plan, Phase 5; unchanged by the hand-off):
+// Where each number starts (plan, Phase 5; never the last set since Nate, Dec 11):
 //   time     what actually happened: the countdown's full time, or the time taken on an Until done step
-//   weight   the person's own target, else their last weight on that exercise, else -- for a
-//            bodyweight exercise or a hold -- 0, else UNKNOWN
-//   reps     the person's own target, else their last reps, else UNKNOWN
+//   weight   the person's own target, else -- for a bodyweight exercise or a hold -- 0, else UNKNOWN
+//   reps     the person's own target, else UNKNOWN
 //   ticked   every round the person did; a skipped one (or one they were not there for) starts off
 //
 // An unknown number is MARKED, never required (Nate, Dec 11: "I don't want to require it to be able to

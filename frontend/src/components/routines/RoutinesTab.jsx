@@ -12,7 +12,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isDraftDirty, showsTargets } from './routineDraft';
-import { formatRoutineLength, isTimedRoutine } from '../../utils/timedSteps';
+import { formatRoutineLength, isTimedRoutine, roundsLabel } from '../../utils/timedSteps';
 import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
 import { timesDoneLabel } from '../../utils/routineRuns';
 import { formatDate } from '../../utils/datetime';
@@ -52,6 +52,12 @@ import { useRoutineStart } from './useRoutineStart';
 // person's work as a draft (AppStateContext's routineDraft) until it is saved or discarded. A draft
 // with changes in it is shown at the top of this list, so work left half-done -- a refused save
 // offline, a tab switch, a reload -- is one tap from where it was.
+// A timed routine's card line starts "About 52 min · 3 rounds · ", or nothing when it has neither.
+function timedLead(routine) {
+  const parts = [formatRoutineLength(routine.exercises, routine), roundsLabel(routine)].filter(Boolean);
+  return parts.length > 0 ? `${parts.join(' · ')} · ` : null;
+}
+
 export default function RoutinesTab() {
   const navigate = useNavigate();
   const { activePersonId, routineDraft, clearRoutineDraft } = useAppState();
@@ -440,9 +446,9 @@ export default function RoutinesTab() {
                 </div>
               </div>
               <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
-                {/* A timed routine's length leads the line ("About 52 min"), from the same rule as the
-                    builder's header (timedSteps.js#routineTotal). */}
-                {isTimedRoutine(r) && formatRoutineLength(r.exercises, r) && `${formatRoutineLength(r.exercises, r)} · `}
+                {/* A timed routine's length and rounds lead the line ("About 52 min · 3 rounds"), from
+                    the same rules as the builder's header (timedSteps.js#routineTotal, #roundsLabel). */}
+                {isTimedRoutine(r) && timedLead(r)}
                 {r.exercises.map((e) => e.exerciseName).join(', ')}
               </div>
               {/* How often it has been done (phase 1d), and the way into its report. A read, so it

@@ -36,6 +36,7 @@ import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
+import { reviewTitle } from './playText';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
@@ -252,7 +253,7 @@ export default function TimedReview() {
       <header className="player-top">
         <div className="player-top-side" />
         <div className="player-heading">
-          <span className="player-routine-name">{run.routineName ?? 'Routine'} complete</span>
+          <span className="player-routine-name">{reviewTitle(run)}</span>
           <span className="player-step-count">Review and save</span>
         </div>
         <div className="player-top-side player-top-side--end">
@@ -522,7 +523,7 @@ function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, o
             Add {who ? `${who}’s` : 'your'} {ask} if you know {ask === 'weight' ? 'it' : 'them'}.
           </strong>
           <span>
-            There&rsquo;s no target and no earlier set to start from. Left empty,{' '}
+            There&rsquo;s no target to start from. Left empty,{' '}
             {many ? 'the rounds still save' : 'it still saves'} as done, with the {ask} not recorded.
           </span>
         </div>

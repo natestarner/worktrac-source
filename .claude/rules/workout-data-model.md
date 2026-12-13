@@ -716,6 +716,8 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
   rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
   `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
   Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`).
+  The page is one 560px column, like the player and its review (Duet, Dec 11), and "Use for all
+  steps" says what it did in a toast ("Rest 0:30 set on 4 steps").
 - **Known: the step sheet jitters when the keyboard opens in Safari.** A centred Modal jittered
   too (tried Dec 9), so it is not only the sheet chasing `--visible-viewport-*`; not yet
   diagnosed on a device. Nate kept the sheet for its width.
