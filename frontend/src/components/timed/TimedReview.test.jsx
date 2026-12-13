@@ -119,6 +119,22 @@ describe('TimedReview, on your own', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
+  // The name alone in the title (a long one is cut off), and whether it finished on its own line
+  // (Duet, Dec 11: "complete" after End read as a run that reached its end).
+  it('says Ended under the name for a run stopped early, Complete for one that finished', () => {
+    setRun([person(7)], results);
+    const { unmount } = mount();
+    expect(screen.getByText('Intervals', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Ended', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Review and save', { exact: true })).toBeInTheDocument();
+    unmount();
+
+    play.run = { ...play.run, finished: true };
+    mount();
+    expect(screen.getByText('Complete', { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText('Ended', { exact: true })).toBeNull();
+  });
+
   it('marks a line nobody has numbers for, and Save still saves it, not recorded', () => {
     setRun([person(7)], results);
     play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: {} } : s)) };
@@ -157,6 +173,29 @@ describe('TimedReview, on your own', () => {
     }));
     // The routine's end sheet ends this person's routine; nothing else does.
     expect(endRoutineFor).not.toHaveBeenCalled();
+  });
+
+  it('saves once however fast Save is tapped (Duet, Dec 11: three taps, every set three times)', () => {
+    setRun([person(7)], results);
+    mount();
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(writes()).toHaveLength(2);
+    expect(play.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the numbers when a weighted exercise’s target is 0 lb × 0, never saving it as bodyweight', () => {
+    setRun([person(7)], results);
+    play.run = {
+      ...play.run,
+      steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: { 7: { weight: 0, unit: 'lb', reps: 0 } } } : s)),
+    };
+    mount();
+    expect(screen.getByRole('button', { name: 'Goblet Squat, missing lb × missing, no weight and reps yet. Add' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({ weightNotRecorded: true, repsNotRecorded: true });
   });
 
   it("a run whose workout is over saves to History and never asks about today's workout", () => {
@@ -257,6 +296,8 @@ describe('TimedReview, rounds', () => {
     expect(screen.getByText('Repeats 2 times')).toBeInTheDocument();
     const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });
     fireEvent.click(line);
+    // What the rounds' boxes hold (Duet, Dec 11: a lone box said nothing).
+    expect(screen.getByRole('dialog').querySelector('.review-rounds-head')).toHaveTextContent('Reps');
     expect(screen.getByRole('button', { name: 'Round 1 done' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));

@@ -235,10 +235,11 @@ describe('HelpTab timed routines', () => {
     renderHelp();
     expect(screen.getByRole('heading', { name: 'Timed routines (early access)' })).toBeInTheDocument();
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
-    expect(screen.getByText(/never\s+anyone else.s weight/)).toBeInTheDocument();
+    expect(screen.getByText(/you see a dash, never anyone\s+else.s\s+numbers/)).toBeInTheDocument();
     expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
     expect(screen.getByText(/keeps going in the mini player at the bottom of every page/)).toBeInTheDocument();
-    expect(screen.getByText(/in its first 5 seconds counts as skipped/)).toBeInTheDocument();
+    expect(screen.getByText(/Countdown you skipped, or any step left in its first 5 seconds, counts as skipped/)).toBeInTheDocument();
+    expect(screen.getByText(/it skips the step and its rest, straight to the next\s+exercise/)).toBeInTheDocument();
     authState.value = { client: null };
   });
 

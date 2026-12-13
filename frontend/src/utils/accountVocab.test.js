@@ -9,9 +9,9 @@ describe('accountVocab', () => {
 
   it('passes through what the server sent', () => {
     expect(accountVocab({
-      account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant',
+      account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant', group: 'group',
     })).toEqual({
-      account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant',
+      account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant', group: 'group',
     });
   });
 
@@ -24,6 +24,7 @@ describe('accountVocab', () => {
       owner: 'household owner',
       member: 'family member',
       manager: 'trusted member',
+      group: 'family',
     });
   });
 
@@ -35,6 +36,7 @@ describe('accountVocab', () => {
       owner: 'household owner',
       member: 'family member',
       manager: 'trusted member',
+      group: 'family',
     });
   });
 

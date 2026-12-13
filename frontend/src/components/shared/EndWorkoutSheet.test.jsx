@@ -156,7 +156,7 @@ describe("EndWorkoutSheet: ending everyone's workout", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'End routine & everyone’s workout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End routine & all workouts' }));
 
     expect(isSessionEnded(PERSON, 55)).toBe(true);
     expect(isSessionEnded(8, 56)).toBe(true);

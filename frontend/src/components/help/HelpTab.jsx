@@ -575,14 +575,14 @@ export default function HelpTab() {
               A routine can have a <strong>warm-up</strong> and a <strong>cool-down</strong> that play once, around
               the workout. Choose where new exercises go at the top of <T>Add exercises</T>, or drag a step past a
               heading to move it. <T>Rounds</T> repeats the workout steps (up to 10 times), with a rest between
-              rounds that you can set to a time or to <strong>Until ready</strong>. Worth knowing: a step with no
-              time counts once in the total, however many rounds it plays.
+              rounds that you can set to a time or to <strong>Until ready</strong>. A step with no time is counted
+              each time it plays, so three in the workout over 4 rounds are &ldquo;plus 12 untimed steps&rdquo;.
             </p>
             <p>
               Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
               a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
-              manages it sets the times. With no targets of your own you see the routine&rsquo;s reps, never
-              anyone else&rsquo;s weight.
+              manages it sets the times. With no targets of your own you see a dash, never anyone else&rsquo;s
+              numbers.
             </p>
             <p>
               <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
@@ -592,7 +592,9 @@ export default function HelpTab() {
               video and your target; getting ready and resting, you see the next step&rsquo;s target. Rest counts
               down between steps, and the bar under the clock names what&rsquo;s next: tap it to go there now.{' '}
               <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the bottom; <T>Lock</T>{' '}
-              stops a pocket from tapping anything while the timer keeps going (hold to unlock). A phone call
+              stops a pocket from tapping anything while the timer keeps going (hold to unlock). <T>Skip</T> on a
+              Countdown means you didn&rsquo;t do it: it skips the step and its rest, straight to the next
+              exercise. On an Until done step it moves on like <T>Done</T>. A phone call
               pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
             </p>
             <p>
@@ -623,8 +625,8 @@ export default function HelpTab() {
               Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
               logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
               one line with its rounds together, starting from the time each round actually took and the weight
-              and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a step
-              left in its first 5 seconds counts as skipped). Tap a line to change it: the weight, each
+              and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
+              Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight, each
               round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
               person has a tab. A number nobody knows is highlighted with <strong>Add</strong>; type it in if
               you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}

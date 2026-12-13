@@ -22,6 +22,7 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
+import { reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
   IconChevronDown,
@@ -430,7 +431,7 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
                 <button
                   type="button"
                   className={`player-lane-check pressable${isChecked ? ' player-lane-check--on' : ''}`}
-                  aria-label={`Mark ${person.name} done`}
+                  aria-label={`${person.name} done`}
                   aria-pressed={isChecked}
                   disabled={locked}
                   onClick={() => play.toggleCheck(id)}
@@ -499,7 +500,8 @@ function NextBar({ label, name, row, thumbRef, primary, disabled, onClick }) {
 }
 
 // The whole routine, to read (taps on it do nothing: the transport moves the run). The warm-up, the
-// workout once ("repeats 3 times"), the cool-down; rests as slim lines; the step on screen
+// workout once ("repeats 3 times") with the rest between rounds at its foot, the cool-down; rests as
+// slim lines; the step on screen
 // highlighted with its live time, the ones behind it checked; each person's target as a tag.
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
@@ -571,6 +573,15 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
                 );
               })}
             </ol>
+            {/* The rest between rounds, at the foot of the workout as the builder draws it (Duet, Dec 11:
+                the list left it out). */}
+            {group.section === MAIN && run.rounds > 1 && run.roundRest && (
+              <p className="plan-rest plan-rest--round">
+                {run.roundRest.untilReady
+                  ? 'Rest between rounds until ready'
+                  : `Rest between rounds ${formatRestTime(run.roundRest.seconds)}`}
+              </p>
+            )}
           </section>
         ))}
       </div>
@@ -589,7 +600,18 @@ function Finish() {
   const together = people.length > 1;
   const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
   const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
-  const exercises = run.steps.filter((s) => sectionOf(s) !== MAIN || (s.round ?? 1) === 1).length;
+  // Exercises DONE, by anyone, counted as the review's lines (an exercise once, whatever its rounds):
+  // the same count the end sheet's "5 of 6 done" and the workout card's "5 exercises" give. It counted
+  // every exercise in the routine, skipped ones too, so the finish said 6 where both said 5 (Duet, Dec 11).
+  const exercises = useMemo(() => {
+    const done = new Set();
+    for (const personId of run.people.map((p) => p.personId)) {
+      for (const line of reviewLines(reviewRows(run, personId))) {
+        if (line.rounds.some((r) => r.ticked || r.saved)) done.add(line.key);
+      }
+    }
+    return done.size;
+  }, [run]);
   const rounds = run.rounds ?? 1;
   const name = run.routineName ?? 'Routine';
   const burst = useMemo(

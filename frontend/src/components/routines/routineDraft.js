@@ -1,3 +1,4 @@
+import { formatRestTime } from '../../utils/datetime';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
   MAIN,
@@ -182,6 +183,18 @@ export function copyRestToSection(draft, key) {
   const section = sectionOf(source);
   const rest = source.restAfterSeconds > 0 ? source.restAfterSeconds : null;
   return { ...draft, rows: draft.rows.map((r) => (sectionOf(r) === section ? { ...r, restAfterSeconds: rest } : r)) };
+}
+
+// What "Use for all steps" did, said under it in the step's sheet (Duet, Dec 11: nothing on the page
+// moves when every row already shows that rest). Counted as the rest runs: a section's last step
+// rests on nothing. Null when there is nothing to say (a one-step section, an unknown key).
+export function copyRestSummary(draft, key) {
+  const source = draft.rows.find((r) => r.key === key);
+  if (!source) return null;
+  const resting = draft.rows.filter((r) => sectionOf(r) === sectionOf(source)).length - 1;
+  if (resting < 1) return null;
+  const steps = resting === 1 ? '1 step' : `${resting} steps`;
+  return source.restAfterSeconds > 0 ? `Rest ${formatRestTime(source.restAfterSeconds)} set on ${steps}.` : `Rest removed from ${steps}.`;
 }
 
 // One step's shared settings: any of stepMode, durationSeconds, restAfterSeconds, note.

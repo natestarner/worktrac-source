@@ -179,7 +179,7 @@ function RoutineActions({ personId, canEndWorkout, everyone, onEndBoth, onEndRou
       {canEndWorkout && (
         <ReadOnlyWrap personId={personId}>
           <Button variant="primary" size="lg" onClick={onEndBoth}>
-            {everyone ? 'End routine & everyone’s workout' : 'End routine & workout'}
+            {everyone ? 'End routine & all workouts' : 'End routine & workout'}
           </Button>
         </ReadOnlyWrap>
       )}

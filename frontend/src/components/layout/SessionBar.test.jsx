@@ -951,11 +951,19 @@ describe('the playing bar', () => {
   });
 
   it('says a finished run waits for its review', () => {
-    mockTimedPlay = playing({ status: 'review', endedAt: Date.parse('2026-12-07T18:20:00') });
-    render(<SessionBar />);
+    mockTimedPlay = playing({ status: 'review', endedAt: Date.parse('2026-12-07T18:20:00'), finished: true });
+    const { unmount } = render(<SessionBar />);
 
-    expect(screen.getByText('Intervals complete')).toBeInTheDocument();
+    // The name, and the state on the line under it, which a long name cannot cut off (Dec 13).
+    expect(screen.getByText('Intervals', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText(/^Finished .* · not saved yet$/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
+    unmount();
+
+    // Ended early, it did not finish (Duet, Dec 11).
+    mockTimedPlay = playing({ status: 'review', endedAt: Date.parse('2026-12-07T18:20:00') });
+    render(<SessionBar />);
+    expect(screen.getByText(/^Ended .* · not saved yet$/)).toBeInTheDocument();
   });
 });

@@ -35,8 +35,8 @@ class AccountVocabTest {
             AccountVocab vocab = AccountVocab.forPlan(plan);
 
             assertThat(vocab).as("no tier may be unmapped").isNotNull();
-            assertThat(List.of(vocab.account(), vocab.owner(), vocab.member(), vocab.manager()))
-                    .as("%s must name all four", plan)
+            assertThat(List.of(vocab.account(), vocab.owner(), vocab.member(), vocab.manager(), vocab.group()))
+                    .as("%s must name all five", plan)
                     .allSatisfy(noun -> assertThat(noun).isNotBlank());
         }
 
@@ -61,7 +61,7 @@ class AccountVocabTest {
         void isLowercaseAndTrimmed(BillingPlan plan) {
             AccountVocab vocab = AccountVocab.forPlan(plan);
 
-            assertThat(List.of(vocab.account(), vocab.owner(), vocab.member(), vocab.manager()))
+            assertThat(List.of(vocab.account(), vocab.owner(), vocab.member(), vocab.manager(), vocab.group()))
                     .allSatisfy(noun -> {
                         assertThat(noun).isEqualTo(noun.toLowerCase());
                         assertThat(noun).isEqualTo(noun.trim());
@@ -84,7 +84,7 @@ class AccountVocabTest {
         @Test
         void useTheAppsOriginalVocabulary() {
             assertThat(AccountVocab.forPlan(BillingPlan.PLUS))
-                    .isEqualTo(new AccountVocab("household", "household owner", "family member", "trusted member"));
+                    .isEqualTo(new AccountVocab("household", "household owner", "family member", "trusted member", "family"));
         }
     }
 
@@ -97,7 +97,7 @@ class AccountVocabTest {
         @Test
         void speaksLikeAPractice() {
             assertThat(AccountVocab.forPlan(BillingPlan.PRO))
-                    .isEqualTo(new AccountVocab("practice", "trainer", "client", "assistant"));
+                    .isEqualTo(new AccountVocab("practice", "trainer", "client", "assistant", "group"));
         }
 
         @Test
@@ -109,6 +109,8 @@ class AccountVocabTest {
             assertThat(pro.owner()).isNotEqualTo(family.owner());
             assertThat(pro.member()).isNotEqualTo(family.member());
             assertThat(pro.manager()).isNotEqualTo(family.manager());
+            // A routine shared by a trainer's clients is not a "family" routine (Nate, Dec 13).
+            assertThat(pro.group()).isNotEqualTo(family.group());
         }
 
         // ⚠️ "coach" is reserved for TEAM's OWNER, and this is the assertion that records why the
@@ -118,7 +120,7 @@ class AccountVocabTest {
         void doesNotUseTheWordTeamWillNeed() {
             AccountVocab pro = AccountVocab.forPlan(BillingPlan.PRO);
 
-            assertThat(List.of(pro.account(), pro.owner(), pro.member(), pro.manager()))
+            assertThat(List.of(pro.account(), pro.owner(), pro.member(), pro.manager(), pro.group()))
                     .doesNotContain("coach", "assistant coach", "athlete", "team");
         }
     }

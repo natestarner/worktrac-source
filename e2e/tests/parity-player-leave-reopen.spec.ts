@@ -90,7 +90,8 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     const reviewed = page.getByRole('region', { name: 'Routine review' });
     await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
     await reviewed.getByRole('button', { name: 'Minimize player' }).click();
-    await expect(playingBar(page).getByText(`${NAME} complete`, { exact: true })).toBeVisible();
+    await expect(playingBar(page).getByText(NAME, { exact: true })).toBeVisible();
+    await expect(playingBar(page).getByText(/^Ended .* · not saved yet$/)).toBeVisible();
     // Discarded, nothing is left of it.
     await playingBar(page).getByRole('button', { name: 'Review' }).click();
     await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: 'Discard this routine' }).click();

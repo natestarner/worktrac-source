@@ -24,16 +24,20 @@ import com.worktrac.backend.billing.BillingPlan;
  * account that has one, and for the overwhelming majority of accounts generally. Same posture as
  * {@code PlanBadge} on an unknown plan. See {@code frontend/src/utils/accountVocab.js}.
  */
-public record AccountVocab(String account, String owner, String member, String manager) {
+public record AccountVocab(String account, String owner, String member, String manager, String group) {
+
+    // `group` is a MODIFIER, not a person: what a routine shared with everyone is called ("Family
+    // routine", "Group routine"). A trainer's clients are not a family (Nate, Dec 13). The client
+    // capitalises it for the switch and the tag.
 
     // ⚠️ `owner` is allowed to be two words ("household owner") while the others are one. It is a
     // NOUN PHRASE for a person, not a modifier: call sites capitalise it and use it whole, so
     // "Trainer" and "Household owner" both read correctly as a field label. Do not "normalise" it
     // to one word -- "Household" alone would name the account, not the person running it.
     private static final AccountVocab FAMILY =
-            new AccountVocab("household", "household owner", "family member", "trusted member");
+            new AccountVocab("household", "household owner", "family member", "trusted member", "family");
     private static final AccountVocab PRACTICE =
-            new AccountVocab("practice", "trainer", "client", "assistant");
+            new AccountVocab("practice", "trainer", "client", "assistant", "group");
 
     /**
      * The nouns for a tier.

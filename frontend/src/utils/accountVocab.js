@@ -25,12 +25,14 @@ const FAMILY = {
   owner: 'household owner',
   member: 'family member',
   manager: 'trusted member',
+  // What a routine shared with everyone is called ("Family", "Group" on Pro): a modifier, not a person.
+  group: 'family',
 };
 
 /**
  * The nouns for this account, with every key guaranteed present.
  *
- * @param {{account?: string, owner?: string, member?: string, manager?: string}|null|undefined} vocab
+ * @param {{account?: string, owner?: string, member?: string, manager?: string, group?: string}|null|undefined} vocab
  *   `AccountDto.vocab`, or nothing at all.
  */
 export function accountVocab(vocab) {
@@ -42,6 +44,7 @@ export function accountVocab(vocab) {
     owner: vocab.owner || FAMILY.owner,
     member: vocab.member || FAMILY.member,
     manager: vocab.manager || FAMILY.manager,
+    group: vocab.group || FAMILY.group,
   };
 }
 

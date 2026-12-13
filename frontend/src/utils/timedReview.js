@@ -11,11 +11,10 @@ import { MAIN, sectionOf } from './timedSteps';
 // one person) and saves as one set. A LINE is what the review shows: one exercise, its rounds together
 // ("35 lb × 12, 12, 10"), grouped by the step's place in the routine (`baseIndex`).
 //
-// Where each number starts (plan, Phase 5; unchanged by the hand-off):
+// Where each number starts (plan, Phase 5; never the last set since Nate, Dec 11):
 //   time     what actually happened: the countdown's full time, or the time taken on an Until done step
-//   weight   the person's own target, else their last weight on that exercise, else -- for a
-//            bodyweight exercise or a hold -- 0, else UNKNOWN
-//   reps     the person's own target, else their last reps, else UNKNOWN
+//   weight   the person's own target, else -- for a bodyweight exercise or a hold -- 0, else UNKNOWN
+//   reps     the person's own target, else UNKNOWN
 //   ticked   every round the person did; a skipped one (or one they were not there for) starts off
 //
 // An unknown number is MARKED, never required (Nate, Dec 11: "I don't want to require it to be able to
@@ -47,7 +46,9 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
 
     let weight = null;
     let unit = defaultUnit;
-    if (target?.weight != null) {
+    // A target of 0 on an exercise that takes a weight is no weight at all, so it is asked for like a
+    // missing one rather than saved as bodyweight (Duet, Dec 11: a 0 lb x 0 bench target saved "BW x —").
+    if (target?.weight != null && (Number(target.weight) > 0 || bodyweight || timed)) {
       weight = Number(target.weight);
       unit = target.unit || defaultUnit;
     } else if (bodyweight || timed) {
@@ -56,7 +57,8 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
     }
     if (edit.weight !== undefined) weight = edit.weight;
 
-    const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? null);
+    // A target of 0 reps is none (the same reading: nobody aims for zero), so it is asked for.
+    const reps = edit.reps !== undefined ? edit.reps : target?.reps > 0 ? target.reps : null;
     // A round the person did not do has no time of its own; turned on anyway, a Countdown keeps its set
     // time and anything else its own measure alone. An edited time wins (the sheet's Time: a Countdown
     // left running past the hold, Nate, Dec 8); 0:00 on its wheel is null, which falls back to the

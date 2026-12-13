@@ -97,10 +97,23 @@ describe('the wall clock', () => {
 });
 
 describe('controls', () => {
-  it('Skip after the floor keeps the time actually done ("stopped at 4:10, not logged as 6:00")', () => {
+  it('Skip on a Countdown is a skip however long it ran, and goes past its rest to the next step', () => {
+    // Nate, Dec 13 (Duet, Dec 11: six seconds of bench came in as its 135 x 10 target).
     const r = skip(run(), AT_STEP_1 + s(12));
+    expect(r.results[0][1]).toMatchObject({ seconds: null, skipped: true });
+    expect(viewOf(r, AT_STEP_1 + s(12))).toMatchObject({ kind: 'step', stepIndex: 1, elapsedMs: 0 });
+  });
+
+  it('Skip on an Until done step after the floor counts it as done, like Done', () => {
+    let r = catchUp(run(), AT_STEP_1 + s(45));
+    r = skip(r, AT_STEP_1 + s(45 + 37));
+    expect(r.results[1][1]).toMatchObject({ seconds: 37, skipped: false });
+    expect(viewOf(r, AT_STEP_1 + s(45 + 37)).kind).toBe('rest');
+  });
+
+  it('End after the floor keeps the time actually done ("stopped at 4:10, not logged as 6:00")', () => {
+    const r = end(run(), AT_STEP_1 + s(12));
     expect(r.results[0][1]).toMatchObject({ seconds: 12, skipped: false });
-    expect(viewOf(r, AT_STEP_1 + s(12)).kind).toBe('rest');
   });
 
   it('Skip before the floor is a skip', () => {
@@ -149,7 +162,7 @@ describe('a family run: one clock, each person\'s own presence', () => {
   ];
 
   it('gives everyone present the same time', () => {
-    const r = skip(run(people), AT_STEP_1 + s(25));
+    const r = end(run(people), AT_STEP_1 + s(25));
     expect(r.results[0][1].seconds).toBe(25);
     expect(r.results[0][2].seconds).toBe(25);
   });
@@ -292,6 +305,22 @@ describe('rounds and check-ins', () => {
       'step',
     ]);
     expect(segmentsOf(ROUNDS, { seconds: null, untilReady: true }).find((sg) => sg.roundRest).seconds).toBeNull();
+  });
+
+  it('Skip on a Countdown lands on the next step, past its rest; an Until done step moves on like Done', () => {
+    const r = createRun({ key: 'g', routineId: 1, routineName: 'C', steps: ROUNDS, people: [{ personId: 1, runKey: 'r1' }], now: T0, rounds: 2, roundRest: { seconds: 60 } });
+    let at = { ...r, seg: 2, segStartedAt: T0 }; // round 1's countdown
+    at = skip(at, T0 + s(20));
+    expect(at.seg).toBe(4); // the until-done step, not the rest:10 between
+    expect(at.results[1][1]).toMatchObject({ skipped: true, seconds: null });
+    at = skip(at, T0 + s(40));
+    expect(at.seg).toBe(5); // the round rest: the step was done
+    expect(at.results[2][1]).toMatchObject({ skipped: false, seconds: 20 });
+  });
+
+  it('counts every untimed step that is still to play', () => {
+    const r = createRun({ key: 'g', routineId: 1, routineName: 'C', steps: ROUNDS, people: [{ personId: 1, runKey: 'r1' }], now: T0, rounds: 2, roundRest: { seconds: 60 } });
+    expect(viewOf(r, T0).untimedLeft).toBe(2);
   });
 
   it('names the parts and counts the step within its part', () => {

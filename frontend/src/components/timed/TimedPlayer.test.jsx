@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TimedPlayer from './TimedPlayer';
@@ -171,8 +171,8 @@ describe('TimedPlayer', () => {
     const { unmount } = mount();
     expect(screen.getByText('1 of 2 done')).toBeInTheDocument();
     expect(screen.getByText('Tap your check when you finish')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Mark Nate done' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Max done' }));
+    expect(screen.getByRole('button', { name: 'Nate done' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Max done' }));
     expect(play.toggleCheck).toHaveBeenCalledWith(8);
     fireEvent.click(screen.getByRole('button', { name: 'All done' }));
     expect(play.checkAll).toHaveBeenCalled();
@@ -204,6 +204,8 @@ describe('TimedPlayer', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
     expect(sheet).toHaveTextContent('Workout \u00b7 repeats 2 times');
+    // The rest between rounds is part of the plan (Duet, Dec 11: the list left it out).
+    expect(within(sheet).getByText('Rest between rounds until ready')).toBeInTheDocument();
   });
 
   it('celebrates a run that reached its end before the review, never one that was ended', () => {
@@ -218,6 +220,17 @@ describe('TimedPlayer', () => {
     setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, celebrated: true }));
     mount();
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
+  });
+
+  it('counts the exercises done, not every exercise in the routine (Duet, Dec 11)', () => {
+    const results = {
+      0: { 7: { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true } },
+      1: { 7: { seconds: null, skipped: true, endedAt: Date.now() } },
+    };
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, results }));
+    mount();
+    const exercises = screen.getByText('Exercises').closest('div');
+    expect(exercises).toHaveTextContent('Exercises1');
   });
 
   it("asks who's working out from the people button in a family run", () => {

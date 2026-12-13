@@ -32,8 +32,12 @@ export default function Toast() {
         // Clears the home indicator on a standalone-display PWA, AND the session bar when one is
         // mounted (--bottom-bar-height is 0 otherwise). Without that term the toast lands on the
         // bar -- which is exactly the defect it had against the floating rest timer it replaces,
-        // where a z-40 toast blanked the z-18 countdown for the toast's full 3.2s.
-        bottom: 'calc(var(--bottom-bar-height, 0px) + var(--space-8) + env(safe-area-inset-bottom))',
+        // where a z-40 toast blanked the z-18 countdown for the toast's full 3.2s. A full page with a
+        // Save bar of its own (the routine builder, the review) hides the session bar and sets
+        // --toast-clearance instead (index.css, `:root:has(.routine-builder-bar)`): the builder's
+        // Undo toast sat on its total and Save (Duet, Dec 11).
+        bottom:
+          'calc(max(var(--bottom-bar-height, 0px), var(--toast-clearance, 0px)) + var(--space-8) + env(safe-area-inset-bottom))',
         left: '50%',
         maxWidth: 'min(92vw, 480px)',
         textAlign: 'center',
