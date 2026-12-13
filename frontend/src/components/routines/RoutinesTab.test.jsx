@@ -80,7 +80,9 @@ describe('RoutinesTab offline', () => {
     };
     useRoutines.mockReturnValue({ routines: [circuit, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    expect(screen.getByText('About 3 min · 3 rounds · Run')).toBeInTheDocument();
+    const line = screen.getByText('About 3 min · 3 rounds · Run');
+    // It wraps between the phrases, never inside one ("3" at a line's end, "rounds" on the next).
+    expect(line.textContent).toBe('About\u00a03\u00a0min · 3\u00a0rounds · Run');
     expect(screen.getByText('Bench Press')).toBeInTheDocument();
   });
 
@@ -513,6 +515,18 @@ describe('RoutinesTab family routines', () => {
     expect(screen.queryByText('Your routines')).not.toBeInTheDocument();
     expect(document.querySelector('.routines-group-label')).toBeNull();
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
+  });
+
+  // A trainer's clients are not a family (Nate, Dec 13): the tag uses the account's word.
+  it('tags it "Group" on Pro', () => {
+    useAuth.mockReturnValue({
+      account: { earlyAccess: ['family_routines'], vocab: { member: 'client', group: 'group' } },
+      people: [{ id: 7, name: 'Sam' }, { id: 5, name: 'Nate' }],
+      membership: { accountRole: 'MEMBER', personId: 7 },
+    });
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.getByText('Group', { exact: true }).closest('.routine-card-title')).toHaveTextContent('Family Night');
+    expect(screen.queryByText('Family', { exact: true })).not.toBeInTheDocument();
   });
 
   it('a routine somebody else manages offers no Edit or Delete, and no Set targets unless timed', () => {

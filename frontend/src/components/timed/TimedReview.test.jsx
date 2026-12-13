@@ -119,6 +119,22 @@ describe('TimedReview, on your own', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
+  // The name alone in the title (a long one is cut off), and whether it finished on its own line
+  // (Duet, Dec 11: "complete" after End read as a run that reached its end).
+  it('says Ended under the name for a run stopped early, Complete for one that finished', () => {
+    setRun([person(7)], results);
+    const { unmount } = mount();
+    expect(screen.getByText('Intervals', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Ended', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Review and save', { exact: true })).toBeInTheDocument();
+    unmount();
+
+    play.run = { ...play.run, finished: true };
+    mount();
+    expect(screen.getByText('Complete', { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText('Ended', { exact: true })).toBeNull();
+  });
+
   it('marks a line nobody has numbers for, and Save still saves it, not recorded', () => {
     setRun([person(7)], results);
     play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: {} } : s)) };

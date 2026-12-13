@@ -28,6 +28,7 @@ import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
+import { accountVocab, capitalize } from '../../utils/accountVocab';
 
 // Routines are listed in the person's OWN order (routines.sort_order, V61/V62), which they set
 // here by dragging. It replaced created_at ASC -- oldest first -- which put the routine someone
@@ -55,7 +56,14 @@ import { useRoutineStart } from './useRoutineStart';
 // A timed routine's card line starts "About 52 min · 3 rounds · ", or nothing when it has neither.
 function timedLead(routine) {
   const parts = [formatRoutineLength(routine.exercises, routine), roundsLabel(routine)].filter(Boolean);
-  return parts.length > 0 ? `${parts.join(' · ')} · ` : null;
+  return parts.length > 0 ? `${parts.map(keepNumbersWithWords).join(' · ')} · ` : null;
+}
+
+// The line wraps, but never inside "3 rounds", "About 20 min" or "3 untimed": a number left at the
+// end of one line with its word on the next read as a mistake (375px, Dec 13). Only the space after
+// a number (or "About") is made non-breaking, so the line still wraps between the phrases.
+function keepNumbersWithWords(text) {
+  return text.replace(/(About|\d+) /g, '$1\u00a0');
 }
 
 export default function RoutinesTab() {
@@ -560,9 +568,11 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
 // Marks a family routine in the list, on the card and on its reorder row (Nate, Dec 6: "denote the
 // family routines in that list"). Text, not only a colour or icon, so it is read out and never
 // relies on colour alone. The word "Family" is in no button's accessible name on this tab, so the
-// tag can't collide with a Playwright getByRole name match.
+// tag can't collide with a Playwright getByRole name match. "Group" on Pro: a trainer's clients are
+// not a family (Nate, Dec 13; AccountVocab's `group`).
 function FamilyTag() {
-  return <span className="routine-tag">Family</span>;
+  const { account } = useAuth();
+  return <span className="routine-tag">{capitalize(accountVocab(account?.vocab).group)}</span>;
 }
 
 // A timed routine (phase 3), the same way. "Timed" is in no button's accessible name here either.

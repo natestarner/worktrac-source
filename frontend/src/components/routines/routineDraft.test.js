@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendExercises,
+  copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
   isDraftDirty,
@@ -280,5 +281,29 @@ describe('routineDraft: rounds and sections', () => {
     const request = routineRequest(setDraftRoundRest(sectioned(), { untilReady: true }), 'lb');
     expect(request).toMatchObject({ rounds: 3, roundRestSeconds: 60, roundRestUntilReady: true });
     expect(request.exercises.map((e) => e.section)).toEqual(['warmup', 'main', 'main', 'cooldown']);
+  });
+});
+
+describe('copyRestSummary', () => {
+  const rows = [
+    { key: 'w', section: 'warmup', restAfterSeconds: null },
+    { key: 'a', section: 'main', restAfterSeconds: 30 },
+    { key: 'b', section: 'main', restAfterSeconds: null },
+    { key: 'c', section: 'main', restAfterSeconds: null },
+  ];
+  const draft = { rows };
+
+  it('names the rest and the steps that rest, in that section alone', () => {
+    // Three workout steps: the last rests on nothing, so two.
+    expect(copyRestSummary(draft, 'a')).toBe('Rest 0:30 set on 2 steps.');
+  });
+
+  it('says the rest was removed when the step has none', () => {
+    expect(copyRestSummary(draft, 'b')).toBe('Rest removed from 2 steps.');
+  });
+
+  it('has nothing to say for a one-step section or an unknown step', () => {
+    expect(copyRestSummary(draft, 'w')).toBeNull();
+    expect(copyRestSummary(draft, 'zzz')).toBeNull();
   });
 });

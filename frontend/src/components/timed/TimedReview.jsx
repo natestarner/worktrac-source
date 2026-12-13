@@ -36,7 +36,8 @@ import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
-import { reviewTitle } from './playText';
+import { reviewState } from './playText';
+import { capitalize } from '../../utils/accountVocab';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
@@ -250,11 +251,15 @@ export default function TimedReview() {
 
   return (
     <section className="player player--review" aria-label="Routine review">
-      <header className="player-top">
+      <header className="player-top player-top--review">
         <div className="player-top-side" />
         <div className="player-heading">
-          <span className="player-routine-name">{reviewTitle(run)}</span>
-          <span className="player-step-count">Review and save</span>
+          {/* The name alone: a long one is cut off, and "ended" at its end went with it (320px,
+              Dec 13). Complete or Ended leads the line under it, which is never cut. */}
+          <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
+          <span className="player-step-count">
+            <span>{capitalize(reviewState(run))}</span> · <span>Review and save</span>
+          </span>
         </div>
         <div className="player-top-side player-top-side--end">
           <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />

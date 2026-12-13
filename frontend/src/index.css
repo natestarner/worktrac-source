@@ -1537,6 +1537,18 @@ p.routine-round-rest {
   flex: 1;
 }
 
+/* "Rest 0:30 set on 4 steps." under Use for all steps. Always there (a live region announces what
+   changes inside it), and empty it takes no room. */
+.routine-rest-copied {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.routine-rest-copied:not(:empty) {
+  margin-top: var(--space-2);
+}
+
 .routine-round-ready {
   margin-bottom: var(--space-3);
 }
@@ -5900,6 +5912,12 @@ button.person-row {
   grid-template-columns: 88px minmax(0, 1fr) 88px;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* The review has only Minimize, on the right: its sides are that button wide, so a long routine
+   name keeps room (the player's 88px are for End). */
+.player-top--review {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
 }
 
 .player-top-side {

@@ -130,12 +130,14 @@ not to make.
 `AccountVocab.forPlan` is the only place a tier becomes a NOUN, carried on `AccountDto.vocab` and
 read by `frontend/src/utils/accountVocab.js`.
 
-| Plan | account | owner | member | manager |
-|---|---|---|---|---|
-| Free / Plus | household | household owner | family member | trusted member |
-| **Pro** | **practice** | **trainer** | **client** | **assistant** |
-| Team *(next)* | team | coach | athlete | assistant coach |
+| Plan | account | owner | member | manager | group |
+|---|---|---|---|---|---|
+| Free / Plus | household | household owner | family member | trusted member | family |
+| **Pro** | **practice** | **trainer** | **client** | **assistant** | **group** |
+| Team *(next)* | team | coach | athlete | assistant coach | *(undecided)* |
 
+- `group` is a modifier, not a person: what a routine shared with everyone is called ("Family" switch
+  and tag; "Group" on Pro, Nate Dec 13: a trainer's clients are not a family).
 - **It is presentation, never authority.** Tiers become capability in `BillingPlan.features()` and
   roles become authority in `AccountRole.permissions()`. `AccountVocabTest` asserts the record can
   hold nothing but `String`s, specifically so it cannot grow into a third answer to "what may they

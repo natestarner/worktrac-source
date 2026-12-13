@@ -133,9 +133,10 @@ export function nextLine(view) {
   return part ? `${part}: ${stepLine(next)}` : stepLine(next);
 }
 
-// What a run waiting for its review is called: "Legs complete" once it reached its end, "Legs ended"
-// when End stopped it early. It said "complete" either way, even ended before anything was done
-// (Duet, Dec 11). `finished` is set only by reaching the end (timedPlay.js#moveOn).
-export function reviewTitle(run) {
-  return `${run?.routineName ?? 'Routine'} ${run?.finished ? 'complete' : 'ended'}`;
+// Whether a run waiting for its review finished: "complete" once it reached its end, "ended" when End
+// stopped it early. The review said "complete" either way, even ended before anything was done (Duet,
+// Dec 11). `finished` is set only by reaching the end (timedPlay.js#moveOn). The review's header says
+// it on the line under the name, since a long name is cut off.
+export function reviewState(run) {
+  return run?.finished ? 'complete' : 'ended';
 }

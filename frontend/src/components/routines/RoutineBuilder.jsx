@@ -53,6 +53,7 @@ import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
   appendExercises,
+  copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
   duplicateRow,
@@ -358,14 +359,7 @@ export default function RoutineBuilder() {
       onSettings={(key, patch) => updateRoutineDraft((d) => setRowSettings(d, key, patch))}
       onCopyRest={(key) => {
         updateRoutineDraft((d) => copyRestToSection(d, key));
-        // Say what it did: nothing on the page moves when every row already shows the same rest
-        // (Duet, Dec 11). Counted as the rest runs: the section's last step has none.
-        const source = draft.rows.find((r) => r.key === key);
-        if (!source) return;
-        const resting = draft.rows.filter((r) => sectionOf(r) === sectionOf(source)).length - 1;
-        if (resting < 1) return;
-        const steps = resting === 1 ? '1 step' : `${resting} steps`;
-        showToast(source.restAfterSeconds > 0 ? `Rest ${formatRestTime(source.restAfterSeconds)} set on ${steps}` : `Rest removed from ${steps}`);
+        return copyRestSummary(draft, key);
       }}
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
@@ -535,7 +529,7 @@ function BuilderPage({
       {locked ? (
         <div className="routine-builder-settings">
           <p className="routine-builder-managed">
-            <span className="routine-family-mark">Family</span>{' '}
+            <span className="routine-family-mark">{capitalize(vocab.group)}</span>{' '}
             {draft.managedByName ? `${draft.managedByName} manages this routine.` : 'Someone else manages this routine.'}
             {showTargets ? ` Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets.` : ''}
           </p>
@@ -559,11 +553,12 @@ function BuilderPage({
                 type="checkbox"
                 checked={!!draft.family}
                 onChange={(e) => onFamily(e.target.checked)}
-                aria-label="Family"
+                aria-label={capitalize(vocab.group)}
                 aria-describedby="routine-family-help"
               />
               <span>
-                <strong>Family</strong>
+                {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
+                <strong>{capitalize(vocab.group)}</strong>
                 <br />
                 <span id="routine-family-help">
                   Everyone in the {vocab.account} sees this routine and sets their own targets. Only you, the {vocab.owner}{' '}
@@ -590,7 +585,7 @@ function BuilderPage({
           )}
           {familyNeedsShared && (
             <p className="routine-builder-managed">
-              Family routines need {capitalize(vocab.member)} privacy set to Shared.
+              {capitalize(vocab.group)} routines need {capitalize(vocab.member)} privacy set to Shared.
             </p>
           )}
           {showRounds && (
@@ -986,6 +981,11 @@ function StepEditor({
 // then shows the time picked (Nate: "it replaces the 'custom' pill with the time selected").
 function StepSettings({ row, exercise, position, locked, lastInSection, onSettings, onCopyRest, onPickTime }) {
   const countdown = row.stepMode === COUNTDOWN;
+  // What "Use for all steps" just did, said in the sheet: a toast would play out under it (Modal
+  // paints over toasts). Shown while this step's rest is still the one copied, so changing it
+  // again clears the line with no effect to run.
+  const [copied, setCopied] = useState(null);
+  const copiedLine = copied && copied.rest === row.restAfterSeconds ? copied.text : '';
   const rest = row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : 'None';
   if (locked) {
     return (
@@ -1045,10 +1045,15 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
       {!lastInSection && (
         <div className="routine-rest-after">
           <SettingButton label="Rest after" ariaLabel={`Rest after: ${position}`} value={rest} onClick={() => onPickTime(row.key, 'restAfterSeconds')} />
-          <Button variant="ghost" size="sm" onClick={() => onCopyRest(row.key)}>
+          <Button variant="ghost" size="sm" onClick={() => setCopied({ rest: row.restAfterSeconds, text: onCopyRest(row.key) })}>
             Use for all steps
           </Button>
         </div>
+      )}
+      {!lastInSection && (
+        <p className="routine-rest-copied" role="status">
+          {copiedLine}
+        </p>
       )}
     </div>
   );

@@ -535,11 +535,22 @@ describe('RoutineBuilder: family routines', () => {
     expect(screen.queryByText(/privacy set to Shared/)).not.toBeInTheDocument();
     unmount();
     __routineStore.reset();
-    withEarlyAccess({ membersSeeEveryone: false, vocab: { member: 'client' } });
+    withEarlyAccess({ membersSeeEveryone: false, vocab: { member: 'client', group: 'group' } });
     renderAt('/app/routines/new');
+    expect(screen.queryByRole('checkbox', { name: 'Group' })).not.toBeInTheDocument();
+    // Saying why, rather than a switch silently missing (Duet, Dec 11), in the practice's words.
+    expect(screen.getByText('Group routines need Client privacy set to Shared.')).toBeInTheDocument();
+  });
+
+  // A trainer's clients are not a family (Nate, Dec 13): on Pro the switch is "Group".
+  it('names the switch in the account\u2019s words: Group on Pro', async () => {
+    withEarlyAccess({ vocab: { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant', group: 'group' } });
+    renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
-    // Saying why, rather than a switch silently missing (Duet, Dec 11).
-    expect(screen.getByText('Family routines need Client privacy set to Shared.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Group' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    expect(updateRoutine.mock.calls[0][2].family).toBe(true);
   });
 
   it('opens a family routine somebody else manages locked, saying who manages it', () => {
@@ -901,8 +912,10 @@ describe('RoutineBuilder: rounds and sections', () => {
     renderAt('/app/routines/30/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (2 of 4)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Use for all steps' }));
-    // It says what it did (Duet, Dec 11): two workout steps, the last of which rests on nothing.
-    expect(showToast).toHaveBeenCalledWith('Rest 0:20 set on 1 step');
+    // It says what it did, in the sheet (Duet, Dec 11; a toast would play out under the sheet): two
+    // workout steps, the last of which rests on nothing.
+    expect(screen.getByText('Rest 0:20 set on 1 step.')).toHaveAttribute('role', 'status');
+    expect(showToast).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     const request = await savedRequest();
     expect(request.exercises.map((e) => e.restAfterSeconds)).toEqual([null, 20, 20, null]);

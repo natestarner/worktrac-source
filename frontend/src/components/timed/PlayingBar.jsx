@@ -7,7 +7,7 @@ import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconCheck, IconPause, IconPlay } from '../shared/icons';
-import { allChecked, clockText, metaText, nowTitle, placeText, reviewTitle, routineLeftText, stepLine, targetText } from './playText';
+import { allChecked, clockText, metaText, nowTitle, placeText, routineLeftText, stepLine, targetText } from './playText';
 import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 
@@ -22,7 +22,9 @@ import PartsBar from './PartsBar';
 // fixed box), and the rest timer's readout with it: the player is the one clock while it plays. It is
 // taller than the session bar, and SessionBar reserves its height (`playingBarHeight`).
 //
-// Waiting for its review, it says so ("Legs complete" or "Legs ended", "Ended 4:12 PM · not saved yet", Review).
+// Waiting for its review, it says so: the name, "Finished 4:12 PM · not saved yet" (or "Ended" for a
+// run stopped early; Duet, Dec 11), and Review. The state is on the second line because a long name
+// is cut off, and it took "ended" with it (320px, Dec 13).
 
 const SWIPE_PX = 24;
 
@@ -62,11 +64,11 @@ export default function PlayingBar() {
   const together = view.people.length > 1;
   const shownStep = onStep ? view.step : view.nextStep;
   const row = shownStep ? (exercises.find((e) => String(e.id) === String(shownStep.exerciseId)) ?? { id: shownStep.exerciseId }) : null;
-  const title = inReview ? reviewTitle(run) : onStep ? stepLine(view.step) : nowTitle(view);
+  const title = inReview ? (run.routineName ?? 'Routine') : onStep ? stepLine(view.step) : nowTitle(view);
   const place = placeText(view);
   const nextName = view.nextStep?.exerciseName;
   const detail = inReview
-    ? `Ended ${formatTime(new Date(run.endedAt).toISOString())} · not saved yet`
+    ? `${run.finished ? 'Finished' : 'Ended'} ${formatTime(new Date(run.endedAt).toISOString())} · not saved yet`
     : [place, nextName ? `Next: ${nextName}` : 'Next: Finish'].filter(Boolean).join(' · ');
   const timeNote = view.paused ? 'Paused' : view.waits ? 'so far' : 'left';
   const checking = onStep && view.waits && together;
