@@ -187,6 +187,13 @@ export default function RoutineBuilder() {
     return save(request);
   }
 
+  // Back to the list at its top, where a new routine lands. The page kept the builder's scroll, so a
+  // long list opened partway down with the routine just saved out of sight (Duet, Dec 13).
+  function leaveForRoutines() {
+    navigate(ROUTINES_PATH, { replace: true });
+    window.scrollTo(0, 0);
+  }
+
   const save = run(
     async (request) => {
       if (draft.routineId == null) await createRoutine(activePersonId, request);
@@ -195,7 +202,7 @@ export default function RoutineBuilder() {
       clearRoutineDraft();
       refetchRoutines();
       showToast('Routine saved');
-      if (onScreenRef.current) navigate(ROUTINES_PATH, { replace: true });
+      if (onScreenRef.current) leaveForRoutines();
     },
     {
       offlineMessage: 'Saving a routine needs a connection.',
@@ -215,7 +222,7 @@ export default function RoutineBuilder() {
       clearRoutineDraft();
       refetchRoutines();
       showToast('Targets saved');
-      if (onScreenRef.current) navigate(ROUTINES_PATH, { replace: true });
+      if (onScreenRef.current) leaveForRoutines();
     },
     {
       offlineMessage: 'Saving targets needs a connection.',

@@ -11,15 +11,22 @@
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { MAIN, needsTime, roundsOf, sectionOf, sectionRank } from '../../utils/timedSteps';
+import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
 
 // The creator's reps a family routine hands someone with no targets of their own (`ownTarget: false`,
 // shown in the builder as a hint: routineDraft.js) are not that person's target: the player shows
 // nothing for them and the review falls back to their own last time, never someone else's reps
 // (Duet run, Dec 8: Max was shown, then saved, Nate's 10 reps and earned a PR for them).
-function targetOf(step) {
+//
+// A 0 is read the way the review reads it (timedReview.js#reviewRows): 0 reps is no reps, and 0 on an
+// exercise that takes a weight is no weight (nobody aims for "0 lb" on a bench). The player showed "0
+// lb" for a 0 x 0 bench target that the review then asked numbers for (Duet, Dec 13).
+function targetOf(step, exercise) {
   if (!step || step.ownTarget === false) return null;
-  const weight = step.targetWeight ?? null;
-  const reps = step.targetReps ?? null;
+  const weightless = exercise?.trackingType === 'duration' || isBodyweightLoad(loadTypeOf(exercise));
+  const rawWeight = step.targetWeight ?? null;
+  const weight = rawWeight != null && (Number(rawWeight) > 0 || weightless) ? rawWeight : null;
+  const reps = step.targetReps > 0 ? step.targetReps : null;
   if (weight == null && reps == null) return null;
   return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps };
 }
@@ -30,6 +37,7 @@ export function buildPlaySteps(
   routine,
   personIds,
   routinesOf = (id) => queryClient.getQueryData(queryKeys.routines(id)),
+  exerciseOf = (id) => (queryClient.getQueryData(queryKeys.exercises()) ?? []).find((e) => String(e.id) === String(id)),
 ) {
   const copies = {};
   for (const personId of personIds) {
@@ -43,7 +51,7 @@ export function buildPlaySteps(
       const own =
         copy?.exercises?.find((s) => s.id != null && s.id === step.id) ??
         (step.id == null ? copy?.exercises?.[index] : null);
-      const target = targetOf(own);
+      const target = targetOf(own, exerciseOf(step.exerciseId));
       if (target) targets[personId] = target;
     }
     return {

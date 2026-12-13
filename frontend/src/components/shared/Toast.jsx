@@ -39,6 +39,10 @@ export default function Toast() {
         bottom:
           'calc(max(var(--bottom-bar-height, 0px), var(--toast-clearance, 0px)) + var(--space-8) + env(safe-area-inset-bottom))',
         left: '50%',
+        // Sized to its message, up to the cap. Left to shrink-to-fit, a box starting at the middle of
+        // the screen is only offered the right half, so "Removed Jumping Jack · Undo" broke over two
+        // lines at 375px with room to spare (Duet, Dec 13).
+        width: 'max-content',
         maxWidth: 'min(92vw, 480px)',
         textAlign: 'center',
         ...tone,

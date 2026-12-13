@@ -39,7 +39,8 @@ test.describe('Pro — the roster', () => {
     await expect(page.locator('.section-label').getByText('Clients', { exact: true })).toBeVisible();
     // The trainer is not their own client -- only Sam belongs on this screen.
     await expect(page.getByText('Sam', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nate', { exact: true })).not.toBeVisible();
+    // Scoped to the page: the header's account menu shows the owner's name.
+    await expect(page.locator('#main-content').getByText('Nate', { exact: true })).not.toBeVisible();
   });
 
   // ⚠️ THE TRAINER IS NOT ONE OF THEIR OWN CLIENTS. RosterService reads everyone the caller can
@@ -53,7 +54,8 @@ test.describe('Pro — the roster', () => {
     await openRoster(page);
 
     await expect(page.getByText('No clients yet')).toBeVisible();
-    await expect(page.getByText('Nate', { exact: true })).not.toBeVisible();
+    // Scoped to the page: the header's account menu shows the owner's name.
+    await expect(page.locator('#main-content').getByText('Nate', { exact: true })).not.toBeVisible();
   });
 
   // ⚠️ The door is closed on a family tier. Not a refusal -- the endpoint answers a Plus household

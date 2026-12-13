@@ -519,8 +519,11 @@ export default function AppSettingsTab() {
             }}
             placeholder="New tag name"
             // 16px avoids iOS Safari's input-zoom -- see ExercisePicker.jsx's fontSize comment.
+            // minWidth 0: a text field's default minimum (about 20 characters) pushed Add 6px off
+            // a 320px screen (Duet, Dec 13).
             style={{
               flex: 1,
+              minWidth: 0,
               padding: '12px 14px',
               border: `1px solid ${tagNameError ? 'var(--color-danger)' : 'var(--color-border)'}`,
               borderRadius: 'var(--radius-md)',

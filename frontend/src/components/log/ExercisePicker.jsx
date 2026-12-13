@@ -107,7 +107,7 @@ export default function ExercisePicker({
                     </span>
                   )}
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-accent-text)' }}>Start &rarr;</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-accent-text)', whiteSpace: 'nowrap' }}>Start&nbsp;&rarr;</span>
               </button>
             ))}
           </div>

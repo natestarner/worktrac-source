@@ -1428,7 +1428,10 @@ p.routine-round-rest {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-2);
+  /* Room at the end of the steps for the Undo toast, which floats just above this bar: without it the
+     toast sat on "Add exercises", the last thing on the page (Duet, Dec 13). The toast is one ~54px
+     line, its foot 104px up (--toast-clearance + --space-8), and the bar 70-100px tall. */
+  margin-top: calc(var(--space-10) * 2 + var(--space-3));
   padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
@@ -2718,6 +2721,16 @@ button.person-row {
   padding-right: max(var(--space-6), env(safe-area-inset-right));
 }
 
+/* A small phone (320px): the logo, the plan control and the account name were 25px wider than the
+   screen, so every tab scrolled sideways (Duet, Dec 13). Narrower sides here, and the name gives way
+   with "…" (UserMenu). */
+@media (max-width: 359px) {
+  .header-bar {
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+}
+
 /* The header's plan control (components/billing/PlanBadge.jsx), sitting immediately left of the
    account menu. Deliberately NOT a Button primitive: at most one variant="primary" is visible per
    screen and the Log tab already spends it on "Log set", so this is a quiet outlined pill that
@@ -2736,6 +2749,7 @@ button.person-row {
   letter-spacing: 0.02em;
   padding: var(--space-1) var(--space-3);
   white-space: nowrap;
+  flex: none;
 }
 
 .plan-badge--upgrade {
@@ -5955,6 +5969,12 @@ button.person-row {
   font-size: var(--text-xs);
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
+  /* Wraps only between its phrases (TimedPlayer's phrasesKeptWhole, the review's spans): at 320px
+     "Round 1 of 2 · Step 1 of 3" is wider than the space between the header's buttons. */
+  text-wrap: balance;
+}
+
+.player-step-count > span {
   white-space: nowrap;
 }
 

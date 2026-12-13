@@ -208,10 +208,18 @@ export function UIProvider({ children }) {
    * nothing (starting a timed routine with untimed steps: "Start anyway") passes false and gets the
    * accent instead, so red keeps meaning "this deletes something".
    */
-  const openConfirm = useCallback((message, onConfirm, { confirmLabel, title, destructive = true } = {}) => {
-    setConfirmDialog({ message, onConfirm, confirmLabel: confirmLabel ?? 'Delete', title, destructive });
+  //
+  // `onCancel` runs when the dialog closes WITHOUT its confirm (Cancel, the X, Escape): the player's
+  // End pauses the clock while it asks, and a Cancel has to start it again.
+  const openConfirm = useCallback((message, onConfirm, { confirmLabel, title, destructive = true, onCancel } = {}) => {
+    setConfirmDialog({ message, onConfirm, onCancel, confirmLabel: confirmLabel ?? 'Delete', title, destructive });
   }, []);
-  const closeConfirm = useCallback(() => setConfirmDialog(null), []);
+  // Read through the closure, never inside the updater (the runConfirm note below).
+  const closeConfirm = useCallback(() => {
+    const dlg = confirmDialog;
+    setConfirmDialog(null);
+    dlg?.onCancel?.();
+  }, [confirmDialog]);
   // Side effects must never live inside a setState updater function -- React (under
   // StrictMode, and in concurrent features generally) may invoke an updater more than
   // once per commit to check for purity, which previously fired the destructive

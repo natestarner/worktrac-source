@@ -59,11 +59,12 @@ function timedLead(routine) {
   return parts.length > 0 ? `${parts.map(keepNumbersWithWords).join(' · ')} · ` : null;
 }
 
-// The line wraps, but never inside "3 rounds", "About 20 min" or "3 untimed": a number left at the
-// end of one line with its word on the next read as a mistake (375px, Dec 13). Only the space after
-// a number (or "About") is made non-breaking, so the line still wraps between the phrases.
+// The line wraps, but never inside "3 rounds", "About 20 min", "3 untimed" or "rests until ready": a
+// number left at the end of one line with its word on the next read as a mistake (375px, Dec 13), and
+// so did "rests until" over "ready" (320px). Only those spaces are made non-breaking, so the line still
+// wraps between the phrases.
 function keepNumbersWithWords(text) {
-  return text.replace(/(About|\d+) /g, '$1\u00a0');
+  return text.replace(/(About|\d+) /g, '$1\u00a0').replace(/rests until ready/g, 'rests\u00a0until\u00a0ready');
 }
 
 export default function RoutinesTab() {
@@ -471,7 +472,7 @@ export default function RoutinesTab() {
                   type="button"
                   className="pressable"
                   onClick={() => navigate(routineReportPath(r.id))}
-                  style={editLinkStyle}
+                  style={{ ...editLinkStyle, whiteSpace: 'nowrap' }}
                 >
                   See report
                 </button>
@@ -583,7 +584,9 @@ function TimedTag() {
 // The top-of-tab action row, --space-6 above the list like History's and PRs' controls blocks
 // (design-system.md's "Vertical rhythm"). Never empty: outside reorder mode "New routine" is
 // always in it, and reorder mode only opens with two or more routines, which is what shows "Done".
-const actionRowStyle = { display: 'flex', gap: 'var(--space-3)', marginBottom: 'var(--space-6)' };
+// Wraps: at 320px "New routine" and "Reorder routines" don't fit side by side, and the page scrolled
+// sideways (Duet, Dec 13). Each then takes the full width, like History's pair.
+const actionRowStyle = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginBottom: 'var(--space-6)' };
 
 const actionButtonStyle = { flex: 1 };
 

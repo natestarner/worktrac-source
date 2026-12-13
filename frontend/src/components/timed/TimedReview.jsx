@@ -502,7 +502,10 @@ function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, o
   }
 
   return (
-    <Modal align="bottom" width={480} title={line.exerciseName} onClose={onClose}>
+    // initialFocus="dialog": its first control is the Weight field, and landing there scrolled the
+    // sheet down to reveal it while it rose, hiding the warning at its top (Duet, Dec 13), and would
+    // raise the keyboard on an iPhone before anyone asked for it.
+    <Modal align="bottom" width={480} title={line.exerciseName} onClose={onClose} initialFocus="dialog">
       <StepSheetHead
         exercise={exercise}
         contextClassName="review-sheet-context"
