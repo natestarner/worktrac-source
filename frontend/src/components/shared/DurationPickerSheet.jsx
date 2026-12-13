@@ -39,9 +39,23 @@ const SHEET_MAX_WIDTH = 420;
 // `title` names what is being set: "Set duration" on the Log screen, and the routine builder's step
 // time and rest (phase 3 of the timed routines plan), which reuse this sheet rather than a second wheel.
 // `clearable` false drops Clear (a Countdown step always has a time; Done then fills the row), and
-// `children` go above the wheel (the builder's "Until ready" switch for the rest between rounds).
-export default function DurationPickerSheet({ valueSeconds, onChange, onClose, title = 'Set duration', clearable = true, children }) {
-  const [draft, setDraft] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
+// `children` go above the wheel (the builder's "Until ready" switch for the rest between rounds), and
+// `onDraftChange` hears the wheel as it turns, so that switch can follow it before Done (Duet, Dec 11:
+// it stayed ticked under a picked time until Done). It decides nothing: Done still does.
+export default function DurationPickerSheet({
+  valueSeconds,
+  onChange,
+  onClose,
+  title = 'Set duration',
+  clearable = true,
+  onDraftChange,
+  children,
+}) {
+  const [draft, setDraftValue] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
+  const setDraft = (seconds) => {
+    setDraftValue(seconds);
+    onDraftChange?.(seconds);
+  };
 
   function handleDone() {
     onChange(draft === 0 ? null : draft);

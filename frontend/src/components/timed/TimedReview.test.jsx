@@ -159,6 +159,29 @@ describe('TimedReview, on your own', () => {
     expect(endRoutineFor).not.toHaveBeenCalled();
   });
 
+  it('saves once however fast Save is tapped (Duet, Dec 11: three taps, every set three times)', () => {
+    setRun([person(7)], results);
+    mount();
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(writes()).toHaveLength(2);
+    expect(play.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the numbers when a weighted exercise’s target is 0 lb × 0, never saving it as bodyweight', () => {
+    setRun([person(7)], results);
+    play.run = {
+      ...play.run,
+      steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: { 7: { weight: 0, unit: 'lb', reps: 0 } } } : s)),
+    };
+    mount();
+    expect(screen.getByRole('button', { name: 'Goblet Squat, missing lb × missing, no weight and reps yet. Add' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({ weightNotRecorded: true, repsNotRecorded: true });
+  });
+
   it("a run whose workout is over saves to History and never asks about today's workout", () => {
     // The workout the run was in was ended (or a newer one began): the sets go to the run's own.
     client.setQueryData(queryKeys.liveSession(7), { id: 41, startedAt: '2026-12-09T09:00:00.000Z', endedAt: null });
@@ -257,6 +280,8 @@ describe('TimedReview, rounds', () => {
     expect(screen.getByText('Repeats 2 times')).toBeInTheDocument();
     const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });
     fireEvent.click(line);
+    // What the rounds' boxes hold (Duet, Dec 11: a lone box said nothing).
+    expect(screen.getByRole('dialog').querySelector('.review-rounds-head')).toHaveTextContent('Reps');
     expect(screen.getByRole('button', { name: 'Round 1 done' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));

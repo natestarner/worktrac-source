@@ -131,8 +131,10 @@ export function restAfter(step, index, count, next) {
 
 // The routine's total: warm-up + rounds x (the workout's countdowns and the rests inside one round) +
 // (rounds - 1) x the rest between rounds + cool-down. `untimed` counts the steps with no time to add
-// (Until done, or a Countdown with no time yet) ONCE each, not once per round; `untilReady` says the
-// rounds wait for a tap. `routine` is a RoutineDto or a draft, for its rounds; absent is one round.
+// (Until done, or a Countdown with no time yet) every time they PLAY, like the time beside it: three in
+// the workout over 4 rounds are 12, which is what the player's "+ 12 untimed" counts down from (Nate,
+// Dec 13; it counted each step once, so the builder said 4 where the player said 13). `untilReady`
+// says the rounds wait for a tap. `routine` is a RoutineDto or a draft, for its rounds; absent is one round.
 export function routineTotal(steps, routine) {
   const list = steps ?? [];
   const rounds = roundsOf(routine);
@@ -141,7 +143,7 @@ export function routineTotal(steps, routine) {
   list.forEach((step, i) => {
     const times = sectionOf(step) === MAIN ? rounds : 1;
     if (countsDown(step)) seconds += step.durationSeconds * times;
-    else untimed += 1;
+    else untimed += times;
     seconds += restAfter(step, i, list.length, list[i + 1]) * times;
   });
   const repeats = rounds > 1 && list.some((s) => sectionOf(s) === MAIN);
@@ -177,11 +179,12 @@ export function formatRoutineTotal(steps, routine) {
 // The routine's length for the Routines tab ("About 52 min", "About 52 min + 2 untimed"), or null
 // when nothing is timed. Untimed steps are said, as the builder and the player say them (Duet run,
 // Dec 8: the card alone left them out).
+// Rests until ready are said too, as the builder's bar says them (Duet, Dec 11).
 export function formatRoutineLength(steps, routine) {
-  const { seconds, untimed } = routineTotal(steps, routine);
+  const { seconds, untimed, untilReady } = routineTotal(steps, routine);
   if (seconds <= 0) return null;
   const about = `About ${Math.max(1, Math.round(seconds / 60))} min`;
-  return untimed > 0 ? `${about} + ${untimed} untimed` : about;
+  return [about, untimed > 0 ? `${untimed} untimed` : null, untilReady ? 'rests until ready' : null].filter(Boolean).join(' + ');
 }
 
 // Which of Your targets a step asks for: a rep exercise weight and reps; a Time exercise that takes a

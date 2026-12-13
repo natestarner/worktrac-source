@@ -266,7 +266,8 @@ export default function RoutineBuilder() {
     const row = draft.rows[index];
     updateRoutineDraft((d) => removeRow(d, key));
     showToast(`Removed ${name}`, {
-      durationMs: 6000,
+      // Long enough to read a long name and reach Undo (Duet, Dec 11: the first tap missed it).
+      durationMs: 8000,
       action: { label: 'Undo', onClick: () => updateRoutineDraft((d) => restoreRow(d, row, index)) },
     });
   }
@@ -280,13 +281,19 @@ export default function RoutineBuilder() {
   const exerciseById = new Map([...personExercises, ...catalog].map((e) => [e.id, e]));
   const exerciseOf = (id) => exerciseById.get(id);
 
+  const activePerson = people?.find((p) => String(p.id) === String(activePersonId));
+
   if (!draft) {
     // Editing a routine this device doesn't have (yet): still loading, or gone.
     if (routineId != null && !routinesLoading && !routine && !draftElsewhereDirty) {
       return (
         <section aria-label="Routine builder">
           <BackLink onClick={goBack}>&larr; Routines</BackLink>
-          <p style={mutedStyle}>We couldn&rsquo;t find that routine. It may have been deleted.</p>
+          <p style={mutedStyle}>
+            {(people?.length ?? 0) > 1 && activePerson
+              ? `That routine isn’t in ${activePerson.name}’s routines. It may be someone else’s, or it may have been deleted.`
+              : 'We couldn’t find that routine. It may have been deleted.'}
+          </p>
         </section>
       );
     }
@@ -298,7 +305,9 @@ export default function RoutineBuilder() {
       <RoutineExercisePicker
         personId={activePersonId}
         routineName={draft.name}
-        showSections={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft)}
+        // Sections play only in the timed player, so only a Timed routine offers them (Nate, Dec 13:
+        // a standard routine runs on the Log page, which has none).
+        showSections={!!draft.timed && (hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft))}
         rounds={roundsOf(draft)}
         catalog={catalog}
         loading={catalogLoading}
@@ -316,12 +325,15 @@ export default function RoutineBuilder() {
   const timedRoutines = hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES);
   // Everyone's own targets, on a timed routine only (routineDraft.js#showsTargets).
   const showTargets = showsTargets(draft);
-  const activePerson = people?.find((p) => String(p.id) === String(activePersonId));
   const targetsLabel =
     selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
       ? 'Your targets'
       : `${activePerson.name}'s targets`;
   const canShare = familyRoutines && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone !== false;
+  // Where members can't see each other (a Pro practice on Private), Family is not offered; say why,
+  // to whoever could change it, rather than leave the switch silently missing (Duet, Dec 11).
+  const familyNeedsShared =
+    familyRoutines && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone === false && !draft.family;
 
   return (
     <BuilderPage
@@ -332,9 +344,11 @@ export default function RoutineBuilder() {
       showFamilySwitch={draft.editable !== false && (canShare || !!draft.family)}
       // Already Timed stays switchable off, like Family.
       showTimedSwitch={draft.editable !== false && (timedRoutines || !!draft.timed)}
+      familyNeedsShared={draft.editable !== false && familyNeedsShared}
       // Rounds ride on the timed-routines early access (the hand-off: no new flag), and stay on a
-      // routine that already has rounds or sections.
-      showRounds={draft.editable !== false && (timedRoutines || hasSections(draft))}
+      // routine that already has rounds or sections. A TIMED routine only: a standard one runs on the
+      // Log page, which plays no rounds (Nate, Dec 13). Timed off keeps them, hidden.
+      showRounds={draft.editable !== false && !!draft.timed && (timedRoutines || hasSections(draft))}
       vocab={accountVocab(account?.vocab)}
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
@@ -374,6 +388,7 @@ function BuilderPage({
   showTargets,
   targetsLabel,
   showFamilySwitch,
+  familyNeedsShared,
   showTimedSwitch,
   showRounds,
   vocab,
@@ -405,7 +420,8 @@ function BuilderPage({
   // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
   // was off, or by an older build) shows its defaults, which routineRequest also sends.
   const rows = timed ? draft.rows.map((r) => withStepDefaults(r, exerciseById.get(r.exerciseId))) : draft.rows;
-  const structured = hasSections(draft, rows);
+  // Headings only on a timed routine, the one kind that plays them (standard ones keep theirs, hidden).
+  const structured = timed && hasSections(draft, rows);
   // The time sheet, open for one step's time or rest, or the rest between rounds: { key, field } or
   // { round: true }. Local: a reload closing it loses nothing.
   const [timeSheet, setTimeSheet] = useState(null);
@@ -414,6 +430,16 @@ function BuilderPage({
   const [editingKey, setEditingKey] = useState(null);
   const [activeKey, setActiveKey] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
+  // A grip arrow that crosses a heading moves the row into another section's list, which mounts it
+  // afresh, so the focus fell to the page and a second arrow did nothing (Duet, Dec 11). The moved
+  // row's grip takes it back once it is drawn.
+  const refocusKey = useRef(null);
+  useEffect(() => {
+    if (refocusKey.current == null) return;
+    const key = refocusKey.current;
+    refocusKey.current = null;
+    document.querySelector(`[data-grip-key="${key}"]`)?.focus();
+  });
   const [preview, setPreview] = useState(null);
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
 
@@ -445,6 +471,7 @@ function BuilderPage({
     if (!neighbour) return;
     const crosses = sectionOf(neighbour) !== sectionOf(rows[index]);
     announce(rows[index], crosses ? index : index + dir, sectionOf(crosses ? neighbour : rows[index]));
+    if (crosses) refocusKey.current = rows[index].key;
     onMoveByOne(index, dir);
   }
 
@@ -550,6 +577,11 @@ function BuilderPage({
                 <span id="routine-timed-help">Countdowns, rest between steps, and everyone&rsquo;s own targets.</span>
               </span>
             </label>
+          )}
+          {familyNeedsShared && (
+            <p className="routine-builder-managed">
+              Family routines need {capitalize(vocab.member)} privacy set to Shared.
+            </p>
           )}
           {showRounds && (
             <div className="routine-rounds">
@@ -705,36 +737,45 @@ function BuilderPage({
           onClose={() => setTimeSheet(null)}
         />
       )}
-      {/* The rest between rounds: the same sheet, with "Until ready" above the wheel. Picking a time
-          turns Until ready off. */}
+      {/* The rest between rounds: the same sheet, with "Until ready" above the wheel. */}
       {timeSheet?.round && (
-        <DurationPickerSheet
-          title="Rest between rounds"
-          valueSeconds={draft.roundRestSeconds ?? 0}
-          onChange={(seconds) => {
-            // Done with the wheel untouched is not a pick: it leaves Until ready as it is.
-            const picked = seconds > 0 ? seconds : null;
-            if (picked === (draft.roundRestSeconds > 0 ? draft.roundRestSeconds : null)) return;
-            onRoundRest(picked ? { seconds: picked, untilReady: false } : { seconds: null });
-          }}
-          onClose={() => setTimeSheet(null)}
-        >
-          <label className="routine-builder-toggle routine-round-ready">
-            <input
-              type="checkbox"
-              checked={draft.roundRestUntilReady === true}
-              onChange={(e) => onRoundRest({ untilReady: e.target.checked })}
-              aria-label="Until ready"
-            />
-            <span>
-              <strong>Until ready</strong>
-              <br />
-              <span>Waits for a tap before the next round.</span>
-            </span>
-          </label>
-        </DurationPickerSheet>
+        <RoundRestSheet draft={draft} onRoundRest={onRoundRest} onClose={() => setTimeSheet(null)} />
       )}
     </section>
+  );
+}
+
+// The rest between rounds: a time on the wheel, or Until ready. Both are this sheet's own until Done,
+// like the wheel on every other time sheet (the X keeps neither), and picking a time unticks Until
+// ready at once, as the hand-off says (Duet, Dec 11: it stayed ticked until Done). The time is kept
+// under Until ready, hidden, as the stored value is.
+function RoundRestSheet({ draft, onRoundRest, onClose }) {
+  const [untilReady, setUntilReady] = useState(draft.roundRestUntilReady === true);
+  const [picked, setPicked] = useState(false);
+  return (
+    <DurationPickerSheet
+      title="Rest between rounds"
+      valueSeconds={draft.roundRestSeconds ?? 0}
+      onDraftChange={(seconds) => {
+        setPicked(true);
+        if (seconds > 0) setUntilReady(false);
+      }}
+      onChange={(seconds) => {
+        // Done with the wheel untouched keeps the time as it was.
+        const time = picked ? (seconds > 0 ? seconds : null) : draft.roundRestSeconds > 0 ? draft.roundRestSeconds : null;
+        onRoundRest({ seconds: time, untilReady });
+      }}
+      onClose={onClose}
+    >
+      <label className="routine-builder-toggle routine-round-ready">
+        <input type="checkbox" checked={untilReady} onChange={(e) => setUntilReady(e.target.checked)} aria-label="Until ready" />
+        <span>
+          <strong>Until ready</strong>
+          <br />
+          <span>Waits for a tap before the next round.</span>
+        </span>
+      </label>
+    </DurationPickerSheet>
   );
 }
 
@@ -818,6 +859,7 @@ function StepRow({ row, index, total, exercise, name, locked, timed, lastInSecti
             {...listeners}
             ref={setActivatorNodeRef}
             onKeyDown={handleKeyDown}
+            data-grip-key={row.key}
             icon={IconGripVertical}
             label={`Reorder: ${position}`}
             style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
@@ -1032,6 +1074,13 @@ function StepNote({ row, position, onSettings }) {
         autoComplete="off"
         onChange={(e) => onSettings(row.key, { note: e.target.value === '' ? null : e.target.value })}
       />
+      {/* Near the limit, how near: the field stops at STEP_NOTE_MAX, and in one line the end of a long
+          note is out of sight, so it read as cut off for no reason (Duet, Dec 11). */}
+      {(row.note?.length ?? 0) >= STEP_NOTE_MAX - 40 && (
+        <span className="routine-step-note-count" aria-live="polite">
+          {row.note.length} / {STEP_NOTE_MAX}
+        </span>
+      )}
     </label>
   );
 }
@@ -1065,12 +1114,14 @@ function StepTargets({ row, exercise, position, label, defaultUnit, onTarget }) 
             label="Reps"
             ariaLabel={`Target reps: ${position}`}
             value={row.targetReps}
-            placeholder={inherited ? String(row.inheritedReps) : undefined}
             onCommit={(targetReps) => onTarget(row.key, { targetReps })}
           />
         )}
       </div>
-      {inherited && <p className="routine-step-hint">Until you set your own, the routine&rsquo;s {row.inheritedReps} reps show.</p>}
+      {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
+          but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
+          no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
+      {inherited && <p className="routine-step-hint">Until you set your own, the player shows a dash here.</p>}
     </div>
   );
 }

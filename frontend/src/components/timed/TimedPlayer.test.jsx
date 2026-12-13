@@ -220,6 +220,17 @@ describe('TimedPlayer', () => {
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
   });
 
+  it('counts the exercises done, not every exercise in the routine (Duet, Dec 11)', () => {
+    const results = {
+      0: { 7: { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true } },
+      1: { 7: { seconds: null, skipped: true, endedAt: Date.now() } },
+    };
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, results }));
+    mount();
+    const exercises = screen.getByText('Exercises').closest('div');
+    expect(exercises).toHaveTextContent('Exercises1');
+  });
+
   it("asks who's working out from the people button in a family run", () => {
     setRun(runAt(1, 1_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }] }));
     mount();

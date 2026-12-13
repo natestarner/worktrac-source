@@ -47,7 +47,9 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
 
     let weight = null;
     let unit = defaultUnit;
-    if (target?.weight != null) {
+    // A target of 0 on an exercise that takes a weight is no weight at all, so it is asked for like a
+    // missing one rather than saved as bodyweight (Duet, Dec 11: a 0 lb x 0 bench target saved "BW x —").
+    if (target?.weight != null && (Number(target.weight) > 0 || bodyweight || timed)) {
       weight = Number(target.weight);
       unit = target.unit || defaultUnit;
     } else if (bodyweight || timed) {
@@ -56,7 +58,8 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
     }
     if (edit.weight !== undefined) weight = edit.weight;
 
-    const reps = edit.reps !== undefined ? edit.reps : (target?.reps ?? null);
+    // A target of 0 reps is none (the same reading: nobody aims for zero), so it is asked for.
+    const reps = edit.reps !== undefined ? edit.reps : target?.reps > 0 ? target.reps : null;
     // A round the person did not do has no time of its own; turned on anyway, a Countdown keeps its set
     // time and anything else its own measure alone. An edited time wins (the sheet's Time: a Countdown
     // left running past the hold, Nate, Dec 8); 0:00 on its wheel is null, which falls back to the

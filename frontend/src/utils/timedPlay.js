@@ -42,10 +42,12 @@ export const GET_READY_SECONDS = 10;
 // music-player convention, so a double tap of Back walks back two steps.
 export const BACK_RESTART_MS = 3000;
 
-// A step left by Skip (or End) before this much of it was done counts as skipped -- unticked in the
-// review. After it, as done for the time it actually ran ("a step stopped at 4:10 isn't logged as
-// 6:00"). Five seconds is long enough that a tap on the wrong button is not a set, and short enough
-// that any real attempt at a step is kept.
+// A step left by End, or an Until done step left by Skip, before this much of it was done counts as
+// skipped -- unticked in the review. After it, as done for the time it actually ran ("a step stopped
+// at 4:10 isn't logged as 6:00"). Five seconds is long enough that a tap on the wrong button is not a
+// set, and short enough that any real attempt at a step is kept. Skip on a COUNTDOWN is always a skip
+// (Nate, Dec 13, from Duet's Dec 11 pass: six seconds of bench came in as the 135 x 10 target and
+// made false bests), so the floor never applies there.
 export const SKIP_FLOOR_MS = 5000;
 
 // A Countdown step this long or longer gets a halfway cue.
@@ -249,12 +251,13 @@ function touched(run, now) {
 }
 
 // Leaves the current segment early (Skip, Done, End). A step done for at least SKIP_FLOOR_MS keeps the
-// time it ran; less is a skip. A Countdown's time stays the clock's.
-function leaveCurrent(run, now, { done = false } = {}) {
+// time it ran; less is a skip, and so is a Countdown left by Skip (`skipped`). A Countdown's time stays
+// the clock's.
+function leaveCurrent(run, now, { done = false, skipped: skippedOutright = false } = {}) {
   const segments = segmentList(run);
   const segment = segments[run.seg];
   const ran = elapsedMs(run, now);
-  const skipped = !done && ran < SKIP_FLOOR_MS;
+  const skipped = skippedOutright || (!done && ran < SKIP_FLOOR_MS);
   return recordStep(run, run.seg, segment, {
     seconds: ran / 1000,
     skipped,
@@ -278,11 +281,23 @@ export function resume(run, now) {
   );
 }
 
+// Skip. On a Countdown it means "we didn't do this": the step comes into the review skipped however
+// long it ran, and the run goes straight to the NEXT STEP, past the rests between (the Next bar reads
+// "Skip to Run", so that is where it lands; Nate, Dec 13). On an Until done step there is no clock to
+// skip, so it moves on like Done once the step is under way (SKIP_FLOOR_MS): someone who finished and
+// tapped Skip did the step. Getting ready or resting, it starts what comes next now.
 export function skip(run, now) {
   const caught = catchUp(run, now);
   if (caught.status !== PLAYING) return caught;
-  const results = leaveCurrent(caught, now);
-  return touched(moveOn(caught, now, results), now);
+  const segments = segmentList(caught);
+  const segment = segments[caught.seg];
+  const countdown = segment.kind === STEP && segment.seconds != null;
+  const results = leaveCurrent(caught, now, { skipped: countdown });
+  let moved = moveOn(caught, now, results);
+  if (countdown) {
+    while (moved.status === PLAYING && segments[moved.seg].kind === REST) moved = moveOn(moved, now, moved.results);
+  }
+  return touched(moved, now);
 }
 
 // Done on an Until done step: the time it took counts, however short.

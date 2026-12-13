@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -131,6 +131,10 @@ export default function TimedReview() {
   // must keep (the edits themselves are on the run).
   const [tab, setTab] = useState(() => reviewPeople[0]?.personId ?? null);
   const [open, setOpen] = useState(null); // { personId, key }
+  // Save runs once. Taps that land before the review unmounts would dispatch every set again: the
+  // server keeps one (each write's idempotency key is its review key), but until then the queued
+  // copies showed on the Log page and in the end sheet's count (Duet, Dec 11: three taps, "13 sets").
+  const savedRef = useRef(false);
   const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
 
   const alone = reviewPeople.length <= 1;
@@ -172,9 +176,11 @@ export default function TimedReview() {
   }
 
   function save() {
+    if (savedRef.current) return;
+    savedRef.current = true;
     let you = null;
-    // Everyone else whose workout this run is part of: the end sheet's "End routine & everyone's
-    // workout" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
+    // Everyone else whose workout this run is part of: the end sheet's "End routine & all
+    // workouts" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
     // a newer one, is left alone -- their review's sets go to History either way.
     const alsoEnds = [];
     // Their routine cards, for the end sheet to page through beside yours (Nate, Dec 11).
@@ -537,6 +543,13 @@ function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, o
         </button>
       )}
 
+      {/* Over the rounds' boxes, what they hold: a lone "?" box beside "Round 1" said nothing about
+          being reps (Duet, Dec 11). Each box is named for a screen reader already ("Reps, Round 1"). */}
+      {many && !split && !line.timed && open.length > 0 && (
+        <div className="review-rounds-head" aria-hidden="true">
+          <span className="review-num">Reps</span>
+        </div>
+      )}
       {rounds.map((row, i) => {
         const label = many ? `Round ${i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {

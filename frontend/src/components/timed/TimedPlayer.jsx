@@ -22,6 +22,7 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
+import { reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
   IconChevronDown,
@@ -589,7 +590,18 @@ function Finish() {
   const together = people.length > 1;
   const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
   const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
-  const exercises = run.steps.filter((s) => sectionOf(s) !== MAIN || (s.round ?? 1) === 1).length;
+  // Exercises DONE, by anyone, counted as the review's lines (an exercise once, whatever its rounds):
+  // the same count the end sheet's "5 of 6 done" and the workout card's "5 exercises" give. It counted
+  // every exercise in the routine, skipped ones too, so the finish said 6 where both said 5 (Duet, Dec 11).
+  const exercises = useMemo(() => {
+    const done = new Set();
+    for (const personId of run.people.map((p) => p.personId)) {
+      for (const line of reviewLines(reviewRows(run, personId))) {
+        if (line.rounds.some((r) => r.ticked || r.saved)) done.add(line.key);
+      }
+    }
+    return done.size;
+  }, [run]);
   const rounds = run.rounds ?? 1;
   const name = run.routineName ?? 'Routine';
   const burst = useMemo(

@@ -173,6 +173,12 @@ describe('RoutineBuilder: starting', () => {
     expect(screen.getByText(/couldn.t find that routine/)).toBeInTheDocument();
   });
 
+  it('says whose routines it looked in when the household has more than one person (Duet, Dec 11)', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Max' }, { id: 5, name: 'Nate' }] });
+    renderAt('/app/routines/404/edit');
+    expect(screen.getByText('That routine isn’t in Max’s routines. It may be someone else’s, or it may have been deleted.')).toBeInTheDocument();
+  });
+
   it('ignores a stored draft it cannot read', () => {
     __routineStore.reset({ rows: 'nonsense' });
     renderAt('/app/routines/new');
@@ -526,11 +532,14 @@ describe('RoutineBuilder: family routines', () => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] }, people: [household[0]] });
     const { unmount } = renderAt('/app/routines/new');
     expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/privacy set to Shared/)).not.toBeInTheDocument();
     unmount();
     __routineStore.reset();
-    withEarlyAccess({ membersSeeEveryone: false });
+    withEarlyAccess({ membersSeeEveryone: false, vocab: { member: 'client' } });
     renderAt('/app/routines/new');
     expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    // Saying why, rather than a switch silently missing (Duet, Dec 11).
+    expect(screen.getByText('Family routines need Client privacy set to Shared.')).toBeInTheDocument();
   });
 
   it('opens a family routine somebody else manages locked, saying who manages it', () => {
@@ -562,13 +571,13 @@ describe('RoutineBuilder: family routines', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
-  it('saves only the person own targets, and the creator reps are a hint, never saved', async () => {
+  it('saves only the person own targets, and the creator reps are never shown or saved', async () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     const group = screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (1 of 2)' });
-    expect(within(group).getByText(/the routine’s 10 reps show/)).toBeInTheDocument();
-    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).toHaveAttribute('placeholder', '10');
+    expect(within(group).getByText('Until you set your own, the player shows a dash here.')).toBeInTheDocument();
+    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).not.toHaveAttribute('placeholder');
     fireEvent.change(within(group).getByLabelText('Target weight: Barbell Bench Press (1 of 2)'), { target: { value: '42.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
@@ -829,6 +838,63 @@ describe('RoutineBuilder: rounds and sections', () => {
       [2, 'main'],
       [4, 'cooldown'],
     ]);
+  });
+
+  it('unticks Until ready as soon as a time is picked, and the X keeps neither (Duet, Dec 11)', () => {
+    useRoutines.mockReturnValue({ routines: [{ ...circuit, roundRestUntilReady: true }], loading: false, refetch: vi.fn() });
+    renderAt('/app/routines/30/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds Until ready' }));
+    const sheet = screen.getByRole('dialog', { name: 'Rest between rounds' });
+    const ready = within(sheet).getByRole('checkbox', { name: 'Until ready' });
+    expect(ready).toBeChecked();
+    fireEvent.keyDown(within(sheet).getByRole('listbox', { name: 'Seconds' }), { key: '4' });
+    fireEvent.keyDown(within(sheet).getByRole('listbox', { name: 'Seconds' }), { key: '5' });
+    expect(ready).not.toBeChecked();
+    // Nothing is decided until Done: closing keeps Until ready.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Rest between rounds Until ready' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds Until ready' }));
+    const again = screen.getByRole('dialog', { name: 'Rest between rounds' });
+    fireEvent.keyDown(within(again).getByRole('listbox', { name: 'Seconds' }), { key: '4' });
+    fireEvent.keyDown(within(again).getByRole('listbox', { name: 'Seconds' }), { key: '5' });
+    fireEvent.click(within(again).getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: /^Rest between rounds 1:45$|^Rest between rounds 0:45$/ })).toBeInTheDocument();
+  });
+
+  it('keeps the focus on a grip whose arrow moved it into another section (Duet, Dec 11)', () => {
+    renderAt('/app/routines/30/edit');
+    const grip = screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (2 of 4)' });
+    grip.focus();
+    fireEvent.keyDown(grip, { key: 'ArrowUp' });
+    const moved = within(screen.getByRole('group', { name: 'Warm-up' })).getByRole('button', { name: /^Reorder: Barbell Bench Press/ });
+    expect(moved).toHaveFocus();
+  });
+
+  it('shows no rounds or sections on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
+    useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() });
+    renderAt('/app/routines/30/edit');
+    expect(screen.queryByRole('group', { name: 'Rounds' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Warm-up' })).not.toBeInTheDocument();
+    expect(screen.getByText('Exercises')).toBeInTheDocument();
+    // Turning Timed on brings both back, as they were.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    expect(screen.getByRole('group', { name: 'Rounds' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Warm-up' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    const request = await savedRequest();
+    expect(request).toMatchObject({ routineType: 'standard', rounds: 3 });
+    expect(request.exercises.map((e) => e.section)).toEqual(['warmup', 'main', 'main', 'cooldown']);
+  });
+
+  it('counts an untimed step every time it plays (Nate, Dec 13)', () => {
+    useRoutines.mockReturnValue({
+      routines: [{ ...circuit, exercises: circuit.exercises.map((e) => (e.id === 73 ? { ...e, stepMode: 'until_done' } : e)) }],
+      loading: false,
+      refetch: vi.fn(),
+    });
+    renderAt('/app/routines/30/edit');
+    // The squat Until done over 3 rounds, plus the warm-up and cool-down once each.
+    expect(screen.getByText('plus 5 untimed steps')).toBeInTheDocument();
   });
 
   it('copies a step’s rest to every step in its section', async () => {

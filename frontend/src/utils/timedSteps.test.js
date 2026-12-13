@@ -155,7 +155,7 @@ describe('the Log screen Target line', () => {
 });
 
 // Rounds and sections (the builder hand-off): Warm-up + rounds x (Workout + its rests) +
-// (rounds - 1) x round rest + Cool-down; an untimed step counts once; no rest between sections.
+// (rounds - 1) x round rest + Cool-down; an untimed step counts every time it plays; no rest between sections.
 describe('the routine total with rounds and sections', () => {
   const steps = [
     { section: 'warmup', stepMode: COUNTDOWN, durationSeconds: 60, restAfterSeconds: 30 },
@@ -167,12 +167,16 @@ describe('the routine total with rounds and sections', () => {
 
   it('repeats the Workout and its rests, and rests between rounds but not after the last', () => {
     // 60 (the warm-up's rest is the last in its section) + 3 x (30 + 15 + 15 + 30) + 2 x 45 + 120
-    expect(routineTotal(steps, { rounds: 3, roundRestSeconds: 45 })).toEqual({ seconds: 60 + 270 + 90 + 120, untimed: 1, untilReady: false });
+    expect(routineTotal(steps, { rounds: 3, roundRestSeconds: 45 })).toEqual({ seconds: 60 + 270 + 90 + 120, untimed: 3, untilReady: false });
   });
 
   it('counts an until-ready round rest as no time, and says so', () => {
     expect(routineTotal(steps, { rounds: 2, roundRestSeconds: 45, roundRestUntilReady: true })).toMatchObject({ seconds: 60 + 180 + 120, untilReady: true });
-    expect(routineTotalLines(steps, { rounds: 2, roundRestUntilReady: true })).toEqual({ main: 'About 6 min', sub: 'plus 1 untimed step and rests until ready' });
+    expect(routineTotalLines(steps, { rounds: 2, roundRestUntilReady: true })).toEqual({ main: 'About 6 min', sub: 'plus 2 untimed steps and rests until ready' });
+  });
+
+  it('says rests until ready on the Routines card too', () => {
+    expect(formatRoutineLength(steps, { rounds: 2, roundRestUntilReady: true })).toBe('About 6 min + 2 untimed + rests until ready');
   });
 
   it('plays once, with no round rest, at one round', () => {

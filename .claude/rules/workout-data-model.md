@@ -695,8 +695,15 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
   refused (`RoutineService#writeRoundsAndSections`: the check runs only when the routine did not
   use them before). Copy carries all of it. `RoutineRoundsSectionsTest` pins each case.
 - **The total is one rule** (`timedSteps.js#routineTotal`): Warm-up + rounds x (Workout steps +
-  their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts once; until ready
-  adds no time and says "rests until ready". The builder's bar and the Routines list use it.
+  their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts every time it plays
+  (Nate, Dec 13); until ready adds no time and says "rests until ready". The builder's bar and the Routines list use it.
+- **Rounds and sections show only on a Timed routine** (Nate, Dec 13). A standard routine keeps
+  whatever it already has, hidden, and turning Timed off hides them again without clearing them.
+- **The Family switch's absence is explained**: where members can't see each other
+  (`membersSeeEveryone === false`), the builder says "Family routines need {Member} privacy set to
+  Shared" instead of the switch silently missing.
+- **A family routine's own targets never show the creator's numbers**: no placeholder, and the hint
+  says the player shows a dash until you set your own (matches the player).
 - **The player does not expand rounds yet** (the player hand-off is separate): until it does, a
   routine with rounds plays its steps once. Only early-access households can make one.
 - **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be

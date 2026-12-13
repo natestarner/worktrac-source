@@ -889,8 +889,13 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that it keeps the time it
-  ran. A run waiting on a Done, or paused, for `IDLE_END_MS` ends at the moment it went idle.
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
+  ran. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
+  between (Nate, Dec 13: Skip means "didn't do it"; Duet saw six seconds of bench come in as its
+  target). **Skip on an Until done step moves on like Done**, counted for everyone whether or not they
+  checked in (past the floor). `timedPlay.js#skip`.
+- **The finish screen's Exercises count is the exercises done** (a ticked or saved round), not the
+  routine's exercise count. A run waiting on a Done, or paused, for `IDLE_END_MS` ends at the moment it went idle.
 - **Starting goes through `useRoutineStart`** like any routine (`plays(routine)` = timed and early
   access), and so through `startRoutine` / `startRoutineTogether`: each person still gets their own
   run in their own slice, which is what the routine's end, History and the report read. A family run

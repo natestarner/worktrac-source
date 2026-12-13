@@ -735,7 +735,8 @@ loses early access keeps what it built, and an older build saving such a routine
 and no sections, which the server reads as "leave them".
 
 **The total.** `Warm-up + rounds x (Workout + its rests) + (rounds - 1) x round rest + Cool-down`.
-A step with no time (Until done) is counted once however many rounds it plays, and an until-ready
+A step with no time (Until done) is counted every time it plays (Nate, Dec 13: three in the Workout
+over 4 rounds are "plus 12 untimed steps"), and an until-ready
 round rest adds nothing, so the bar says "plus N untimed steps and rests until ready" rather than
 pretending to know.
 
