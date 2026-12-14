@@ -59,7 +59,7 @@ export default function SetPillRow({ sets, prMarks, style, collapseRuns = false 
             aria-label={isPr ? `${text}, ${label}` : undefined}
           >
             {types.map((type) => (
-              <PrBadge key={type} type={type} size={12} />
+              <PrBadge key={type} type={type} size={12} set={s} />
             ))}
             {text}
           </span>

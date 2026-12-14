@@ -465,6 +465,14 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.
+- **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
+  `endedAt`, the past-session frame's End field). Only the end moves; the start, the sets and
+  `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
+  before the start, in the future, more than 24 hours after the start (`MAX_EDITED_LENGTH`), or on
+  a workout still in progress (409). The end may equal the start: that is a past workout with no
+  length. The End tap stays the default end; the app never infers one from the last set (#702 was
+  closed for that: a set added from History is stamped when it was added, so "the last set" can be
+  days after the workout).
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).

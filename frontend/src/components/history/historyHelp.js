@@ -9,7 +9,11 @@
 // the handbook's History section (HelpTab.jsx, "Records look the same everywhere" and the paragraph
 // above it); user-facing-help.md lists the rules both depend on, so a change to one is a change to
 // both.
+//
+// The sheet is words only, like every "?" in the app: the key it opens from is right above it and
+// already pairs each shape with its name, which is the name each sentence here starts with.
 import { prSpec } from '../trends/exerciseMetrics';
+import { LONGEST_TIME_BADGE_LABEL } from '../shared/PrBadge';
 
 const est1rm = prSpec('est1rm').badgeLabel;
 const heaviest = prSpec('heaviest').badgeLabel;
@@ -22,8 +26,9 @@ export const RECORD_BADGES_HELP = {
   title: 'Record badges',
   lines: [
     'A badge marks the set that beat your previous best for that exercise. Matching your best again is not marked a second time.',
-    `${est1rm}: your best single effort. That is an estimated 1RM on a loaded lift, the most reps on a bodyweight exercise, and the longest time on a Time exercise.`,
     `${heaviest}: the heaviest weight you have lifted on that exercise.`,
+    `${est1rm}: your best single effort on a lift, as an estimated 1RM. On a bodyweight exercise the same trophy means the most reps.`,
+    `${LONGEST_TIME_BADGE_LABEL}: your longest single hold on a Time exercise. It is that exercise's best single effort, so it takes the place of ${est1rm}.`,
     `${volume}: the most volume in one workout. It sits beside the exercise name rather than on one set, because no single set is the answer.`,
     'The same badges mark a record on the Log tab while you are still lifting, and here afterwards.',
   ],

@@ -2992,18 +2992,73 @@ button.person-row {
   cursor: pointer;
 }
 
+/* Date over Start | End on a phone, where a date input's intrinsic width leaves no room for three in
+   a row at 320px; all three in one row once there is room. Each field is a <label> with a caption,
+   because two bare time inputs side by side don't say which is which. */
 .past-session-frame__fields {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
 
-.past-session-frame__fields input {
-  flex: 1;
+.past-session-field--date {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 480px) {
+  .past-session-frame__fields {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .past-session-field--date {
+    grid-column: auto;
+  }
+}
+
+.past-session-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+/* On --color-dark in both schemes, like the title: white, softened so the fields lead. */
+.past-session-field__label {
+  color: var(--color-accent-contrast);
+  opacity: 0.8;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.past-session-field__note {
+  font-weight: var(--weight-normal);
+}
+
+/* The date and time fields. iOS (Safari, Brave and the App Store app alike) draws these as native
+   controls with a minimum width of their own that `width: 100%` cannot shrink, so on an iPhone they
+   ran past the frame's right edge and Start ran into End (TestFlight-sized screenshot, 2026-12-14).
+   `appearance: none` drops that minimum, and with it iOS's own fill and height, so both are set
+   here: the fill and text from the Input primitive's tokens, and a height that holds when a field
+   is empty (an empty End collapsed to its padding). The value is left-aligned under its caption;
+   iOS centres it, which made Start and End read as one box. */
+.past-session-frame__fields input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
   border: none;
   border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: var(--text-md); /* iOS zooms the viewport on focus below 16px */
+  text-align: left;
+}
+
+.past-session-frame__fields input::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 .past-session-frame__body {
@@ -5375,6 +5430,57 @@ button.person-row {
   border-color: var(--color-highlight-border);
   background: var(--color-highlight-bg);
   color: var(--color-highlight-text);
+}
+
+/* History's record key (HistoryTab's RecordLegend): each shape beside its name, then the "?".
+   The shapes are the only thing that tells the records apart, so the names stay on screen rather
+   than behind a tap. One pill at every width, set apart from the workouts below it by its fill.
+   Wide, it hugs its content on one line. Under 600px (the width the sheets switch at) four names
+   and the "?" do not fit one line at 320px, so the names become two even columns across the
+   column's width, the "?" beside them. Same text size everywhere: --text-xs, never the 11px
+   micro-label size, which is for pills with a number in them. */
+.record-legend {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--color-subtle-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.record-legend__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.record-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.record-legend .icon-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 599px) {
+  .record-legend {
+    align-self: stretch;
+  }
+
+  .record-legend__items {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-3);
+  }
 }
 
 /* --- History's workout list (HistoryTab.jsx) and set pills (SetPillRow.jsx) -------------------

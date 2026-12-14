@@ -25,8 +25,12 @@ export function createPastSession(personId, startedAt) {
   return apiClient.post(`/api/people/${personId}/sessions`, { startedAt });
 }
 
-export function editSession(sessionId, startedAt) {
-  return apiClient.patch(`/api/sessions/${sessionId}`, { startedAt });
+// A past workout's times, from the past-session frame: `{ startedAt }` moves the whole workout (its
+// end and length move with it), `{ endedAt }` changes only when it ended. Online-only, like logging a
+// past workout (PastSessionTimes.jsx). The server refuses an end before the start, in the future or
+// more than 24 hours after it, with a message written for the person.
+export function editSession(sessionId, { startedAt, endedAt }) {
+  return apiClient.patch(`/api/sessions/${sessionId}`, { startedAt, endedAt });
 }
 
 // A person's history, synced a month at a time (lib/historySync.js): the months already cached are

@@ -349,7 +349,9 @@ export default function HelpTab() {
           <p>
             A session closes itself once eight hours have passed with nothing logged. You won&rsquo;t
             come back tomorrow to find yesterday&rsquo;s workout still open and quietly swallowing
-            today&rsquo;s first set.
+            today&rsquo;s first set. It ends at your last set, and if you tapped <T>End workout</T>{' '}
+            long after you finished, you can correct when it ended from History (see{' '}
+            <a href="#history">Fixing an old workout</a>).
           </p>
         </Note>
 
@@ -746,11 +748,11 @@ export default function HelpTab() {
         <p>
           Workouts are listed newest first, each with its date, its time (or a start&ndash;end range),
           every exercise and every set. Personal records are badged where they happened, and the
-          badge says which kind: a trophy for your best single effort, a double chevron for a top
-          weight. On a bodyweight exercise the trophy means most reps, and on a Time exercise it means
-          longest time &mdash; the badge names whichever it is. A whole-workout record sits next to the
-          exercise name rather than on one set, because no single set is the answer to
-          &ldquo;most volume&rdquo;. A small key above the list repeats what each shape means. See{' '}
+          badge says which kind: a double chevron for a top weight, a trophy for your best single
+          effort (an estimated 1RM, or the most reps on a bodyweight exercise), and a clock for the
+          longest time on a Time exercise. A whole-workout record sits next to the exercise name
+          rather than on one set, because no single set is the answer to &ldquo;most volume&rdquo;.
+          A key above the list names each shape, and its ? says a little more. See{' '}
           <a href="#prs">PRs</a> for what each one means.
         </p>
         <p>
@@ -794,11 +796,25 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing an old workout</h3>
         <p>
-          Tap <T>Edit</T> on a session and it reopens on the Log tab in editing mode, with a date and
-          time field at the top and an outline around the whole screen, so you can&rsquo;t mistake it
-          for a live workout. Add a set you forgot, correct a number, or fix the timestamp. Tap{' '}
+          Tap <T>Edit</T> on a session and it reopens on the Log tab in editing mode, with its date,
+          start and end at the top and an outline around the whole screen, so you can&rsquo;t mistake
+          it for a live workout. Add a set you forgot, correct a number, or fix the times. Tap{' '}
           <T>Done</T> when finished.
         </p>
+        <ul>
+          <li>
+            <strong>Date and Start</strong> move the whole workout, sets and all, and keep how long it
+            lasted.
+          </li>
+          <li>
+            <strong>End</strong> changes only when it finished &mdash; for when you tapped{' '}
+            <T>End workout</T> long after your last set. An end earlier than the start means the next day, so a
+            workout can run past midnight, but not longer than a day. Clear it and the workout has no
+            length, which is how a past workout starts out.
+          </li>
+          <li>A workout still in progress has no End to change: it ends when you end it.</li>
+        </ul>
+        <p>Changing a workout&rsquo;s times needs a connection.</p>
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
@@ -844,9 +860,10 @@ export default function HelpTab() {
           rows={Object.values(EXERCISE_METRICS).map((m) => [m.label, m.recordMeaning])}
         />
         <p>
-          A <strong>dash</strong> means the record doesn&rsquo;t apply to that exercise: a pull-up has
-          no top weight, a plank has no reps. Those rows drop to the bottom when you sort by the
-          record, and stay in place under the other two sorts.
+          Some of these do not apply to every exercise. Top weight skips a pull-up and an unweighted
+          hold. Best set skips those, and every Time exercise. Reps skips a Time exercise. The row
+          then shows that exercise&rsquo;s best effort in grey, and says why underneath. Those rows
+          drop to the bottom when you sort by the record, and stay in place under the other two sorts.
         </p>
         <p>
           <T>Sort</T> orders the board: <strong>Most recent</strong> (the default: what got better
@@ -863,7 +880,7 @@ export default function HelpTab() {
               <strong>A bodyweight exercise</strong> has no weight to estimate from, so it&rsquo;s
               ranked by reps. That&rsquo;s why those rows show a rep count rather than a weight.
             </li>
-            <li><strong>A Time exercise</strong> is ranked by seconds.</li>
+            <li><strong>A Time exercise</strong> is ranked by its longest time.</li>
           </ul>
           <p>
             When two sets tie, the one with more weight on it holds the record. If they match exactly,
@@ -880,7 +897,7 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Est. 1RM</strong> &mdash; your best single effort. On a bodyweight exercise this
-            is your rep count, and on a Time exercise it&rsquo;s your time.
+            is your rep count, and on a Time exercise it&rsquo;s your longest time.
           </li>
           <li>
             <strong>Top weight</strong> &mdash; the heaviest you&rsquo;ve ever loaded this exercise.
@@ -1591,7 +1608,8 @@ export default function HelpTab() {
         <p>
           Everything else is optional and falls back to a stated default: <strong>Weight</strong>{' '}
           becomes 0 (bodyweight), <strong>Unit</strong> becomes your account default,{' '}
-          <strong>Time</strong> becomes midday, and without a <strong>Session Start</strong> column{' '}
+          <strong>Time</strong> becomes midday, <strong>Session End</strong> becomes the time of the
+          workout&rsquo;s last set, and without a <strong>Session Start</strong> column{' '}
           <strong>everything you did on one date is treated as one workout</strong>. Columns are
           matched by name, so their order in the file doesn&rsquo;t matter.
         </p>
@@ -1726,7 +1744,7 @@ export default function HelpTab() {
               <li>Standing notes, tags and setup fields</li>
               <li>Renaming or deleting an exercise</li>
               <li>Changing units or the rest-timer setting</li>
-              <li>Logging a past workout</li>
+              <li>Logging a past workout, or changing a workout&rsquo;s times</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
               <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>

@@ -1177,5 +1177,15 @@ draws its date/time card as the header of a frame whose outline (`.past-session-
   workout is deliberately unframed. `log-past-workout.spec.ts` asserts both halves.
 - The heading says **"Adding/editing"**, not "Editing": "Log a past workout" lands here on a
   brand-new, empty session. Four e2e specs select it by that text.
+- **Its date, start and end are `PastSessionTimes.jsx`**, a gated write (`useGatedMutation`, like
+  logging a past workout). Date and Start move the whole workout (`editSession`'s shift); End changes
+  only the end (`utils/sessionTimes.js#endIsoFor`: an earlier time is the next day, empty is the
+  start). Every field shows the SAVED workout, so a refused change goes back; End alone keeps a
+  draft while focused and saves on blur or Enter, because a time field reports each keystroke and
+  "1" on the way to "19:10" is an end before the start. No End while the workout is in progress.
+- **The answer lands on the person it was asked for, and only while they still edit that workout**
+  (`UPDATE_EDITING_SESSION` takes a `personId` and checks the id). It used to write the ACTIVE
+  person unconditionally, so a slow answer after Done reopened the frame, and after a person switch
+  put one person's workout in the other's frame. `AppStateContext.test.js` pins both.
 - Not a connectivity branch — it keys off client state only, so it is not on `resilience.md`'s
   register.

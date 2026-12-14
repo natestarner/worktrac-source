@@ -21,7 +21,7 @@
 // side -- and that check is what chartHelp.test.js does.
 // Both specs come from the metric-table modules, never from the chart components -- the charts
 // import this file, so reaching back into one would close an import cycle.
-import { metricSpec } from './exerciseMetrics';
+import { EXERCISE_METRICS, metricSpec } from './exerciseMetrics';
 import { weeklyMetricSpec, weeklyMetricTitle } from './weeklyMetrics';
 
 export const CONSISTENCY_HELP = {
@@ -97,12 +97,30 @@ export function exerciseTrendHelp(metric) {
 // because the picker and the chart's metric switcher offer the same five words -- the whole reason
 // recordMeaning lives on EXERCISE_METRICS rather than in a table of its own.
 //
-// The dash line is the one thing here the chart has no equivalent of: the chart hides a metric it
-// cannot plot for the selected exercise, while the board is a mix of exercises and shows a dash per
-// row instead. Somebody looking at a column with three dashes in it needs to be told that is an
-// answer, not a gap.
+// Two of the five records apply to every exercise (Est. 1RM, Volume). The other three leave some
+// rows out, and those rows show the best effort in grey rather than a bare dash. That sentence
+// used to be identical on every sheet, so the Est. 1RM sheet told you a Time exercise had no reps
+// and would go grey -- the opposite of the longest-time row sitting under that same choice.
+// The set list only belongs on the two session totals; on a single-set record it described a line
+// that is not there.
+const GREY_WHEN_IT_DOES_NOT_APPLY =
+  'When this record does not apply, the row shows that exercise’s best effort in grey instead, and says why underneath. Those rows sort last, because there is nothing to rank them on.';
+
+const SESSION_BREAKDOWN = {
+  // A hold's volume is its time, so the example has to say so. Reps has no hold row at all.
+  sessionVolume:
+    'The line underneath lists the sets that made the record, so you can see what the workout was. ' +
+    '"3×155lb×8" means three sets of 155 lb for 8 reps. A hold shows the time.',
+  totalReps:
+    'The line underneath lists the sets that made the record, so you can see what the workout was. ' +
+    '"3×155lb×8" means three sets of 155 lb for 8 reps.',
+};
+
+const SHOWS_GREY = new Set(['heaviest', 'bestSetVolume', 'totalReps']);
+
 export function prRecordHelp(measure) {
-  const spec = metricSpec(measure);
+  const key = EXERCISE_METRICS[measure] ? measure : 'est1rm';
+  const spec = metricSpec(key);
   return {
     // Deliberately contains neither "Record" nor "Sort" -- the two dropdowns beside it are
     // labelled exactly that, and Playwright matches an accessible name as a case-insensitive
@@ -114,12 +132,11 @@ export function prRecordHelp(measure) {
     lines: [
       'Every row is your all-time best for that exercise on the record picked above. Changing the record changes the number on every row, and the date beside it.',
       spec.recordMeaning,
-      'When a record does not apply to an exercise -- a pull-up has no top weight, a Time exercise has no reps -- the row shows that exercise’s best effort in grey instead, and says why underneath. Those rows sort last, because there is nothing to rank them on.',
+      ...(SHOWS_GREY.has(key) ? [GREY_WHEN_IT_DOES_NOT_APPLY] : []),
       // The breakdown replaced a bare "One session", which was unreadable on its own: there was
       // no way to tell a genuine heavy day from ten junk sets of an empty bar. Saying so here is
       // what makes the number trustworthy rather than merely large.
-      'For Volume and Reps, the line underneath lists the sets that made the record, so you can ' +
-        'see exactly what the workout was. "3×155lb×8" means three sets of 155 lb for 8 reps.',
+      ...(SESSION_BREAKDOWN[key] ? [SESSION_BREAKDOWN[key]] : []),
     ],
   };
 }

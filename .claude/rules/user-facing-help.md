@@ -14,6 +14,8 @@ paths:
   - "frontend/src/components/timed/**"
   - "frontend/src/utils/formulas.js"
   - "frontend/src/utils/prSort.js"
+  - "frontend/src/utils/statsFromHistory.js"
+  - "frontend/src/components/prs/**"
   - "frontend/src/utils/sessionVolume.js"
   - "shared/record-rules/**"
   - "frontend/src/utils/restTarget.js"
@@ -61,6 +63,7 @@ that isn't one.
 | est. 1RM is Epley, `weight × (1 + reps ÷ 30)`, a single rep is reported as itself, **and only the first 12 reps of a set count** | `EpleyCalculator.java` (incl. `EST_1RM_REP_CAP`), `utils/formulas.js#epley` |
 | PRs rank by est. 1RM (loaded), reps (bodyweight), seconds (holds) | `SetMeasures#comparableValue`, `utils/formulas.js#comparableValue`, `utils/prSort.js` |
 | a workout auto-closes 8 hours after its last set | `WorkoutSessionService.AUTOCLOSE` |
+| **a workout's times are fixed from History's Edit**: Date and Start move the whole workout and keep its length; End changes only the end; an end earlier than the start is the next day; never longer than a day; cleared = no length; none while in progress; needs a connection | `WorkoutSessionService#editSession` / `#checkedEnd` (`MAX_EDITED_LENGTH`), `utils/sessionTimes.js`, `components/log/PastSessionTimes.jsx` |
 | the rest timer targets 90s and freezes at 10 min | `utils/restTarget.js` |
 | a line-chart dot is one session; three metrics are a best set, two are session totals | `components/trends/exerciseMetrics.js`, `weeklyMetrics.js` |
 | the consistency grid is always 26 weeks and ignores the range toggle, **shades a day by its sets or its minutes of active time, whichever is more**, and that only the last 90 days of it fill in on Free | `components/trends/**` (`consistencyGrid.js#intensityLevel`), `SubscriptionService.FREE_HISTORY_WINDOW` |
@@ -83,7 +86,8 @@ that isn't one.
 | **what volume counts** — weight × reps, total reps on a bodyweight exercise, total time on a hold — and that an exercise's first workout sets the volume baseline rather than a record | `utils/sessionVolume.js`, `stats/SessionVolume.java`, `shared/record-rules/session-volume-cases.json` |
 | **that PR detection happens on the device, so it works with no signal** | moving detection back to the server's `isPR`, or gating it on `useOnlineStatus` |
 | History badges name WHICH record fell, and a session total badges the entry rather than a set | `utils/historyPrFlags.js`, `components/shared/PrBadge.jsx`, `SetPillRow.jsx` |
-| **every record is marked the same way everywhere** — same glyph, same single colour, same rule — on History, on the Log screen's set rows and in "Session exercises" | `utils/historyPrFlags.js`, `PrBadge.jsx`, `index.css`'s `--color-record-*` |
+| **on the PRs board, Top weight skips a bodyweight exercise and an unweighted hold, Best set skips those and every Time exercise, and Reps skips a Time exercise** — the row then shows that exercise's best effort in grey. Est. 1RM and Volume apply to every exercise (a hold's Est. 1RM row is its longest time; its Volume is its total time) | `utils/statsFromHistory.js` (`prBoard`), `prs/prMeasures.js`, `trends/exerciseMetrics.js` (`recordMeaning`), `trends/chartHelp.js` (`prRecordHelp`), `HelpTab.jsx` (PRs) |
+| **every record is marked the same way everywhere** — same glyph, same single colour, same rule — on History, on the Log screen's set rows and in "Session exercises". **A hold's record is a clock** (it is the Est. 1RM record for a hold, so the PRs board keeps it under Est. 1RM, captioned Longest time); the trophy is an estimated 1RM, or most reps on a bodyweight exercise. History's key names every shape | `utils/historyPrFlags.js`, `PrBadge.jsx` (`recordGlyph`, `recordLegendEntries`), `index.css`'s `--color-record-*`, `HelpTab.jsx` (History), `historyHelp.js` |
 | **a record marks the set that BEAT your previous best**, so repeating your best does not mark it again | `historyPrFlags.js` (the retired `formulas.js#isPrSet` tie rule — see `log-screen.md`) |
 | **when two sets tie, the heavier one holds the record; an exact repeat leaves it with the earlier workout** (and a vest only decides which of two equal holds is named) | `StatsService#bestSet` / `isBetter` and the chronological set loads, `utils/statsFromHistory.js` |
 | History's date search: **a workout that ran past midnight counts on both days, and its heading shows both dates** | `utils/exerciseFilter.js#sessionDaySpan`, `HistoryTab.jsx#sessionHeaderLabel` |
