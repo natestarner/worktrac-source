@@ -187,7 +187,15 @@ async function capture(device) {
   await tab('Routines');
   await routineCard().getByRole('button', { name: 'Edit', exact: true }).click();
   await page.waitForURL(/\/app\/routines\/\d+\/edit/);
-  await shot('09-routine-builder');
+  // Scrolled to the steps (Nate, 2026-12-13): the name and settings above them say little; the
+  // warm-up, the repeating block and the cool-down are the picture.
+  await settle();
+  await page.locator('.routine-section-head, .routine-builder-section').first().evaluate((el) => {
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16);
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/${device}-09-routine-builder.png` });
+  console.log(`${device}-09-routine-builder.png`);
   await page.getByRole('button', { name: '\u2190 Routines' }).first().click();
   await page.waitForURL(/\/app\/routines$/);
 
