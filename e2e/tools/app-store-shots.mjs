@@ -13,10 +13,17 @@
  *   FRONTEND=https://app.huddle.fitness EMAIL=... PASSWORD=... node tools/app-store-shots.mjs <outDir>
  *
  *   DEVICES=iphone63,iphone,ipad   which sizes (default all three)
- *   API=...                 the backend origin; default: the frontend's /config.json apiUrl
- *   ALLOW_WRITES=1          also capture the two scenes that have to LOG A SET -- mid-workout with
- *                           the rest timer running, and the PR celebration. Off by default, so
- *                           pointing this at the production reviewer account changes nothing.
+ *   API=...                 the backend origin; default: the frontend's /config.json apiUrl.
+ *                           Set it against a local stack, whose apiUrl is relative (/api).
+ *   ALLOW_WRITES=1          also capture the scenes that WRITE -- mid-workout with the rest timer
+ *                           running, the PR celebration, and the family routine playing (starting a
+ *                           timed routine starts a workout). Off by default, so pointing this at the
+ *                           production reviewer account changes nothing.
+ *
+ * The routine scenes (Huddle 2.0) need the family timed routine demo-household.mjs writes
+ * ("Saturday Circuit"; --family-routine adds it to an account already seeded). The builder scene is
+ * read-only; the player scene starts it for all three, captures the first circuit step, then ends it
+ * and discards the review, which also ends the workout it opened while that workout is still empty.
  *
  * Files are numbered in STORE order, not capture order: only the first two or three show in search
  * results, so they carry the pitch (log fast, celebrate records, watch strength climb).
@@ -55,6 +62,8 @@ const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).j
 // working sets that are not records, then one that is (235 x 6 = est. 282).
 const WORKING_SETS = [[225, 5], [225, 6]];
 const RECORD_SET = [235, 6];
+// The family timed routine demo-household.mjs writes.
+const ROUTINE = 'Saturday Circuit';
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -108,6 +117,8 @@ async function capture(device) {
       await page.waitForTimeout(400);
     }
   };
+  // The Routines list's card for the family routine (each routine is a .card titled by its name).
+  const routineCard = () => page.locator('.card').filter({ has: page.locator('.routine-card-title', { hasText: ROUTINE }) });
   const openExercise = async (name) => {
     await tab('Log');
     const backToPicker = page.getByRole('button', { name: /All exercises/ });
@@ -118,9 +129,10 @@ async function capture(device) {
   };
 
   await page.goto(`${FRONTEND}/login`);
-  await page.getByPlaceholder('Email').fill(EMAIL);
-  await page.getByPlaceholder('Password').fill(PASSWORD);
-  await page.getByPlaceholder('Password').press('Enter');
+  // By label, as tests/support/auth.ts#loginAs signs in: the fields lost their placeholders.
+  await page.getByLabel('Email', { exact: true }).fill(EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
   await page.waitForURL(/\/app\//, { timeout: 60_000 });
   await settle();
 
@@ -170,8 +182,61 @@ async function capture(device) {
   if (await backToPicker.isVisible()) await backToPicker.click();
   await shot('07-start-workout');
 
+  // The routine builder: the warm-up, the Workout repeating 3 times with its round rest, the
+  // cool-down. Alex made it, so it opens in his builder.
+  await tab('Routines');
+  await routineCard().getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.waitForURL(/\/app\/routines\/\d+\/edit/);
+  await shot('09-routine-builder');
+  await page.getByRole('button', { name: '\u2190 Routines' }).first().click();
+  await page.waitForURL(/\/app\/routines$/);
+
+  if (ALLOW_WRITES) await routinePlayerScene();
   if (ALLOW_WRITES) await writeScenes();
   await ctx.close();
+
+  async function routinePlayerScene() {
+    const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
+    const get = async (path) => {
+      const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
+      return res.status === 204 ? null : res.json();
+    };
+    for (const p of await get('/api/people')) {
+      if (await get(`/api/people/${p.id}/sessions/live`)) {
+        throw new Error(`${p.name} already has a workout in progress -- not starting the routine over it`);
+      }
+    }
+    await tab('Routines');
+    await routineCard().getByRole('button', { name: 'Start routine' }).click();
+    const ask = page.getByRole('dialog', { name: "Who's doing this?" });
+    for (const name of ['Sam', 'Jordan']) await ask.getByRole('checkbox', { name }).check();
+    await ask.getByRole('button', { name: 'Start for 3' }).click();
+    const player = page.getByRole('region', { name: 'Routine player' });
+    try {
+      // Past the 10-second count-in onto the warm-up, then on to the circuit, where each person's
+      // own target sits under their name beside the one clock.
+      await player.getByRole('heading', { name: 'Jump Rope' }).waitFor({ timeout: 30_000 });
+      await player.getByRole('button', { name: 'Skip step', exact: true }).click();
+      await player.getByRole('heading', { name: 'Kettlebell Swing' }).waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(6_000); // a few seconds on the clock reads as a workout, not a demo
+      await page.screenshot({ path: `${OUT}/${device}-10-routine-player.png` });
+      console.log(`${device}-10-routine-player.png`);
+    } finally {
+      // End it and discard the review: nothing was logged, and discarding ends the empty workout.
+      await player.getByRole('button', { name: 'End', exact: true }).click();
+      await page.getByRole('dialog', { name: `End ${ROUTINE}?` }).getByRole('button', { name: 'End' }).click();
+      const review = page.getByRole('region', { name: 'Routine review' });
+      await review.getByRole('button', { name: 'Discard this routine' }).click();
+      await page.getByRole('dialog', { name: 'Discard this routine?' }).getByRole('button', { name: 'Discard' }).click();
+      await review.waitFor({ state: 'detached' });
+      await page.waitForLoadState('networkidle');
+      for (const p of await get('/api/people')) {
+        if (await get(`/api/people/${p.id}/sessions/live`)) console.log(`WARNING: ${p.name} still has a live workout`);
+      }
+      console.log('cleaned up: routine ended and its review discarded');
+    }
+  }
 
   async function writeScenes() {
     const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
