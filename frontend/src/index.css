@@ -5432,6 +5432,57 @@ button.person-row {
   color: var(--color-highlight-text);
 }
 
+/* History's record key (HistoryTab's RecordLegend): each shape beside its name, then the "?".
+   The shapes are the only thing that tells the records apart, so the names stay on screen rather
+   than behind a tap. One pill at every width, set apart from the workouts below it by its fill.
+   Wide, it hugs its content on one line. Under 600px (the width the sheets switch at) four names
+   and the "?" do not fit one line at 320px, so the names become two even columns across the
+   column's width, the "?" beside them. Same text size everywhere: --text-xs, never the 11px
+   micro-label size, which is for pills with a number in them. */
+.record-legend {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--color-subtle-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.record-legend__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.record-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.record-legend .icon-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 599px) {
+  .record-legend {
+    align-self: stretch;
+  }
+
+  .record-legend__items {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-3);
+  }
+}
+
 /* --- History's workout list (HistoryTab.jsx) and set pills (SetPillRow.jsx) -------------------
 
    Classes rather than style objects because History draws a LOT of them -- a page is 40-80

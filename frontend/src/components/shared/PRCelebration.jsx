@@ -246,7 +246,7 @@ export default function PRCelebration() {
                     bare numbers ("185 lb" over "234.3 lb") and an icon alone does not say which
                     is which. Naming them is the difference between a celebration and a puzzle. */}
                 {/* No record badge on a starting mark: it is not a record yet. */}
-                {!firstTime && <PrBadge type={pr.type} size={14} showLabel label={pr.label} />}
+                {!firstTime && <PrBadge type={pr.type} set={pr.set} size={14} showLabel label={pr.label} />}
                 <span
                   style={{
                     fontSize: prs.length > 1 ? 26 : 34,

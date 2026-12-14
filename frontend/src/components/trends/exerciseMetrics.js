@@ -59,8 +59,8 @@ export const EXERCISE_METRICS = {
     recordMeaning:
       'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
       'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
-      'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so it ' +
-      'ranks on your rep count instead, and a Time exercise ranks on seconds.',
+      'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so the ' +
+      'row shows your rep count. A Time exercise has no estimate either, so the row shows its longest time.',
   },
   heaviest: {
     label: 'Top weight',
@@ -76,7 +76,8 @@ export const EXERCISE_METRICS = {
     recordMeaning:
       'The heaviest weight you have ever put on this exercise, whatever the reps. This is often ' +
       'a different set than your best estimated 1RM: a heavy single tops the bar but loses to a ' +
-      'lighter set done for more reps once reps are counted.',
+      'lighter set done for more reps once reps are counted. A bodyweight exercise has nothing to ' +
+      'rank here, and neither does an unweighted hold. A weighted hold ranks on the heaviest load held.',
   },
   // `isWeight` is the LOADED case only: this measure is in the exercise's own unit (pounds, total
   // reps or total seconds -- utils/sessionVolume.js), so a consumer plotting or formatting it asks
@@ -95,8 +96,8 @@ export const EXERCISE_METRICS = {
     recordMeaning:
       'Your biggest single workout of this exercise: weight × reps for every set you did that ' +
       'session, added up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
-      'your total time. It is a session total, not one set. Your first workout of an exercise ' +
-      'sets the baseline, so it is never marked as a volume record.',
+      'your total time, not the longest single hold. It is a session total, not one set. Your first ' +
+      'workout of an exercise sets the baseline, so it is never marked as a volume record.',
   },
   bestSetVolume: {
     label: 'Best set',
@@ -106,7 +107,9 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Best set volume',
     pr: { scope: 'set', celebrates: false, badgeLabel: 'Best set' },
     dotMeaning: 'Each dot is your single best set that session, scored by weight × reps.',
-    recordMeaning: 'Your single best set ever, scored by weight × reps. It is one set, not a session total.',
+    recordMeaning:
+      'Your single best set ever, scored by weight × reps. It is one set, not a session total. ' +
+      'A bodyweight exercise and a Time exercise have no weight × reps to rank.',
   },
   totalReps: {
     label: 'Reps',
@@ -117,7 +120,7 @@ export const EXERCISE_METRICS = {
     pr: { scope: 'session', celebrates: false, badgeLabel: 'Reps' },
     recordMeaning:
       'The most reps you have ever done of this exercise in one workout, added up across every ' +
-      'set. It is a session total, not one set. A Time exercise counts as 0 reps.',
+      'set. It is a session total, not one set. A Time exercise has no reps to add up.',
     dotMeaning:
       'Each dot is every rep you did of this exercise that session, added up. It is a session ' +
       'total, not one set. A Time exercise counts as 0 reps.',
