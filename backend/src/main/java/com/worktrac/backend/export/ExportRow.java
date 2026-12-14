@@ -28,7 +28,14 @@ public record ExportRow(
         String unit,
         int reps,
         Integer durationSeconds,
-        Integer restSeconds) {
+        Integer restSeconds,
+        // What a timed routine's review saved beside the measure (V145, V148): how long a rep step
+        // took, a hold a Countdown stopped, and a weight or reps nobody knew (stored as 0). Facts
+        // about the set, not part of which set it is, so Identity leaves them out.
+        Integer elapsedSeconds,
+        boolean clockTimed,
+        boolean weightNotRecorded,
+        boolean repsNotRecorded) {
 
     public record CustomField(String name, String value) {
     }

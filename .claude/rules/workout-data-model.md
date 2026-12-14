@@ -141,7 +141,7 @@ Full narrative: `docs/architecture/data-model.md`, "Muscles worked".
   duplicate-name match returns the existing row untouched.
 - **CSV import writes muscles only onto an exercise it CREATES** (`Primary Muscles` /
   `Secondary Muscles`, by name or code), the insert-branch rule again. An existing exercise, library or
-  household, keeps what it has. Export writes every exercise's, by name, as the last two columns.
+  household, keeps what it has. Export writes every exercise's, by name, as the two columns after `Est. 1RM`.
   `docs/architecture/import-export.md`, "Muscles travel with an exercise the import creates".
 - **`PUT /{id}/muscles` is rename's "who may" without rename's 409.** The annotation admits every
   member; `ExerciseService.updateMuscles`'s `mayEditSharedResource` check is what refuses, and only
@@ -405,7 +405,7 @@ dialog that held the routine, the search and its results in one scrolling panel 
   `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
   save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
   on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
-  routine, for a household with early access (`routineDraft.js#showsTargets`) -- see "Family
+  routine (`routineDraft.js#showsTargets`) -- see "Family
   routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
@@ -501,7 +501,7 @@ timed and cardio steps in routines", Phase 2.
   to `users` and SQL Server refuses a second cascade path. A null creator names nobody and is
   changeable by the owner and the routine's own person.
 - **`RoutineRequest.family` is a `Boolean`: null means "leave it as it is"**, which is what every
-  build before 2a sends. Turning it ON needs early access (`EarlyAccessFeature.FAMILY_ROUTINES`)
+  build before 2a sends. Turning it ON needs `EarlyAccessFeature.FAMILY_ROUTINES` (RELEASED to every household in Huddle 2.0 (`released = true`, free on every plan; Nate, Dec 13); the switch stays as a kill switch)
   and shared visibility (409 otherwise); turning it off never does. A copy is never Family.
 - **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
   one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
@@ -537,8 +537,9 @@ timed and cardio steps in routines", Phase 2.
 - **Copy names "(copy)" when the target's list already shows the source** (their own routine, or a
   family routine they can see), and carries the target person's own targets where they had set
   some, else the source person's view of them.
-- **The app offers Family and Your targets only with early access** (`utils/earlyAccess.js`), so
-  every other household sees exactly the builder it had.
+- **The app offers Family and Your targets only where `FAMILY_ROUTINES` is on** (`utils/earlyAccess.js`).
+  Since 2.0 that is every household: `/me`'s `earlyAccess` lists released features too, so the
+  gates stay in the code and follow the server's flag.
 - **Target fields show only on a TIMED routine** (Nate, Dec 6: hidden on routines that aren't
   timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (the routine's
   or the draft's type, `timedSteps.js#isTimedRoutine`), used by the builder and the Routines list's
@@ -586,7 +587,7 @@ timed and cardio steps in routines", Phase 3.
   rest, unknown mode -> null), and a time is kept on an Until done step so switching back loses
   nothing. One row is one set: there is no sets count, and doing an exercise twice is two steps
   (the builder's Duplicate, a copy with no step id).
-- **Turning Timed ON needs early access (`EarlyAccessFeature.TIMED_ROUTINES`, 409 otherwise)**;
+- **Turning Timed ON needs `EarlyAccessFeature.TIMED_ROUTINES` (409 otherwise; RELEASED to every household in Huddle 2.0 (`released = true`, free on every plan; Nate, Dec 13); the switch stays as a kill switch)**;
   turning it off never does, and a timed routine stays timed (and openable) if the household
   loses it. Unlike Family it needs no shared visibility.
 - **`RoutineRequest.routineType` null means an older build**: the server keeps the routine's type
@@ -646,8 +647,8 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
   V146 (and V148 for `reps_not_recorded`) covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
   plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
-  (`isHold`, ranking, the Time stepper), so it got its own column. CSV import/export of the three is
-  deferred (`docs/architecture/import-export.md` lists them as not round-tripped yet).
+  (`isHold`, ranking, the Time stepper), so it got its own column. CSV export and import carry
+  all four as the file's last columns, imported through `recordTimedStep` (`import-export.md`).
 - **Discard ends the workout the routine opened (`freshWorkout`) while nothing is in it**
   (`lib/endWorkout.js#liveWorkoutHasSets`: queued, in History, or seeded on the Log), through the
   same `endWorkoutNow` the end sheet uses. Anything it can't rule out counts as a set.
@@ -690,7 +691,7 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **Null means "leave it" for an older build**: rounds, the rest and the until-ready flag are each
   written only when sent, and sections only when some row sends one (`sendsSections`). Going back
   to 1 round keeps the rest, hidden; the stored value is never cleared by the stepper.
-- **Starting to use rounds or sections needs `TIMED_ROUTINES` early access (409)**; a routine that
+- **Starting to use rounds or sections needs `TIMED_ROUTINES` (409; released in 2.0)**; a routine that
   already has them keeps them without it, and a request that leaves them as they were is never
   refused (`RoutineService#writeRoundsAndSections`: the check runs only when the routine did not
   use them before). Copy carries all of it. `RoutineRoundsSectionsTest` pins each case.
@@ -704,8 +705,8 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
   Shared" instead of the switch silently missing.
 - **A family routine's own targets never show the creator's numbers**: no placeholder, and the hint
   says the player shows a dash until you set your own (matches the player).
-- **The player does not expand rounds yet** (the player hand-off is separate): until it does, a
-  routine with rounds plays its steps once. Only early-access households can make one.
+- **The player expands rounds into one step per round** (`playSteps.js`, the player hand-off), so
+  each round is its own row in the review, its own set and its own idempotency key.
 - **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be
   added there too, or it never leaves the device (the rounds were dropped there at first;
   `api/routines.test.js`).

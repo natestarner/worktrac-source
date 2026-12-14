@@ -77,20 +77,35 @@ a spreadsheet they kept by hand rather than only a file this app produced.
 | `Rest (sec)` | `null`, as for any set not logged live |
 | `Session Note`, `Exercise Note`, `Favorite`, `Tags` | Nothing written |
 | `Primary Muscles`, `Secondary Muscles` | Nothing written (see below) |
+| `Time Taken (sec)`, `Clock Timed`, `Weight Not Recorded`, `Reps Not Recorded` | Nothing written: an ordinary set (see below) |
 
-**Not round-tripped yet: the four timed-routine set facts (V145 and V148, phase 5).** `elapsed_seconds` (how
-long a rep step took in the player), `clock_timed` (a Countdown stopped the hold) and
-`weight_not_recorded` and `reps_not_recorded` (V148) are neither exported nor imported. A set re-imported from a file therefore
-comes back as an ordinary set: a not-recorded weight as `0` (bodyweight), not-recorded reps as `0` (a failed set), a Countdown's hold as a
-hold that can rank for Longest time. Deferred deliberately while timed routines are early access; add
-the four columns to the exporter and importer together, with this table, before the feature ships to
-everyone (`docs/architecture/data-model.md`, "Timed routines: the review and save").
+### A timed routine's set facts travel in the last four columns (Huddle 2.0)
+
+What a timed routine's review saves beside the measure (V145, V148; `data-model.md`, "Timed
+routines: the review and save") is exported and imported, so the round trip stays exact:
+
+| Column | Column it restores | Written as |
+|---|---|---|
+| `Time Taken (sec)` | `elapsed_seconds`: how long a rep step took in the player | Whole seconds, blank otherwise |
+| `Clock Timed` | `clock_timed`: a Countdown stopped the hold | `Yes`, blank otherwise |
+| `Weight Not Recorded` | `weight_not_recorded`: the `0` weight is unknown, not bodyweight | `Yes`, blank otherwise |
+| `Reps Not Recorded` | `reps_not_recorded`: the `0` reps are unknown, not a failed set | `Yes`, blank otherwise |
+
+- **Appended after the muscles**, so every column before them keeps its position. A flag is `Yes` or
+  blank, never `No`: blank is what every other set says, and what a file from before 2.0 reads as.
+- **Import goes through `WorkoutSet#recordTimedStep`**, the same normaliser the review's save uses,
+  so a fact the set cannot carry (a time on a hold, a clock on a rep set, "not recorded" on a weight
+  that isn't 0) is dropped and the set imports. Never a reason to reject a row, like `Rest (sec)`.
+- **Not part of a set's identity** (`ExportRow.Identity`): they describe the set, so a re-import
+  of the same file still skips it as a duplicate.
+- Before 2.0 they were not exported, and a file from then re-imports those sets as ordinary ones
+  (a not-recorded weight as bodyweight, not-recorded reps as a failed set).
 
 ### Muscles travel with an exercise the import creates, and only then
 
 Export writes every exercise's muscles by display name ("Shoulders; Chest"), in the vocabulary's own
-order, as the last two columns, so a spreadsheet built against the older columns by position still
-lines up. Library exercises are included; the file then describes what it contains completely.
+order, as the two columns after `Est. 1RM`, so a spreadsheet built against the older columns by position
+still lines up (the timed set facts follow them, for the same reason). Library exercises are included; the file then describes what it contains completely.
 
 Import writes them **only onto an exercise it creates**, from the first row of that exercise that
 names any. That is the rule an ordinary create follows (`ExerciseService.add` writes muscles on the

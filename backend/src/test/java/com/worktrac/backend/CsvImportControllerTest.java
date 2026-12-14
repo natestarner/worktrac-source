@@ -124,6 +124,55 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
                 "an export, imported and exported again, must be byte-identical -- import is the inverse of export");
     }
 
+    // A timed routine's review saves four facts beside the measure (V145, V148). They travel in the
+    // file's last four columns, so the round trip stays exact with them in it.
+    @Test
+    void aTimedRoutinesSetFactsSurviveTheRoundTrip() throws Exception {
+        long bench = createExercise("Barbell Bench Press");
+        long wallSit = createDurationExercise("Wall Sit");
+
+        logReviewSet(Map.of("exerciseId", bench, "weight", 0, "reps", 10,
+                "elapsedSeconds", 42, "weightNotRecorded", true));
+        clock.advance(Duration.ofSeconds(60));
+        logReviewSet(Map.of("exerciseId", bench, "weight", 95, "reps", 0, "repsNotRecorded", true));
+        clock.advance(Duration.ofSeconds(60));
+        logReviewSet(Map.of("exerciseId", wallSit, "weight", 0, "reps", 0, "durationSeconds", 30,
+                "clockTimed", true));
+
+        String source = exportCsv(personId);
+        String[] lines = source.split("\n");
+        assertTrue(lines[0].trim().endsWith(",Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded"),
+                lines[0]);
+        assertTrue(lines[1].trim().endsWith(",42,,Yes,"), "time taken + weight not recorded: " + lines[1]);
+        assertTrue(lines[2].trim().endsWith(",,,,Yes"), "reps not recorded: " + lines[2]);
+        assertTrue(lines[3].trim().endsWith(",,Yes,,"), "a Countdown's hold: " + lines[3]);
+
+        long otherPerson = createPerson("Ethan");
+        JsonNode result = commitImport(otherPerson, source);
+        assertEquals(3, result.get("setCount").asInt());
+        assertTrue(result.get("rowErrors").isEmpty(), result.toString());
+        assertEquals(source, exportCsv(otherPerson),
+                "the timed set facts must come back exactly as they were exported");
+    }
+
+    @Test
+    void aTimedFactTheSetCannotCarryIsDroppedNotRefused() throws Exception {
+        // A weight "not recorded" on a 135 lb set, a clock on a rep set and a time on a hold say
+        // nothing true about those sets: the set imports, without them (WorkoutSet#recordTimedStep).
+        String csv = """
+                Exercise,Date,Time,Weight,Reps,Duration (sec),Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded
+                Barbell Bench Press,2026-08-20,09:00:00,135,8,,,Yes,Yes,Yes
+                Wall Sit,2026-08-20,09:05:00,0,,45,30,,,
+                """;
+        JsonNode result = commitImport(personId, csv);
+        assertEquals(2, result.get("setCount").asInt());
+        assertTrue(result.get("rowErrors").isEmpty(), result.toString());
+        String[] lines = exportCsv(personId).split("\n");
+        for (int i = 1; i < lines.length; i++) {
+            assertTrue(lines[i].trim().endsWith(",,,,"), "no fact the set can't carry: " + lines[i]);
+        }
+    }
+
     // ── Duplicates ─────────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -308,7 +357,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
 
         String[] lines = exportCsv(personId).split("\n");
         // Rest is restored verbatim, not recomputed: it records what actually happened.
-        assertTrue(lines[1].endsWith(",kg,8,,,76.0,Chest,Shoulders; Triceps"), lines[1]);
+        assertTrue(lines[1].endsWith(",kg,8,,,76.0,Chest,Shoulders; Triceps,,,,"), lines[1]);
         assertTrue(lines[2].contains(",kg,8,,150,"), "rest_seconds is restored as recorded: " + lines[2]);
         // kg survives on an account whose default is lb.
         assertTrue(lines[1].contains(",kg,"), lines[1]);
@@ -585,6 +634,14 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response);
+    }
+
+    private void logReviewSet(Map<String, Object> body) throws Exception {
+        mockMvc.perform(post("/api/people/" + personId + "/live-sets")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk());
     }
 
     private void logHold(long exerciseId, double weight, int seconds) throws Exception {

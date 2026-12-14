@@ -96,9 +96,14 @@ public class CsvExportService {
         // Rest (sec) is blank for the same reason whenever it wasn't computed at all (see
         // WorkoutSet.restSeconds): a session's first set of an exercise, or anything logged
         // through the retroactive "past workout" editor.
+        //
+        // The last four are what a timed routine's review saved beside the measure (V145, V148),
+        // appended so every column before them keeps its position. A flag is "Yes" or blank, never
+        // "No": blank is what every set that isn't one says, and what a file from before them reads as.
         rows.add(List.of("Date", "Time", "Session Start", "Session Type", "Exercise", "Tags", "Favorite",
                 "Custom Fields", "Exercise Note", "Session Note", "Set #", "Weight", "Unit", "Reps",
-                "Duration (sec)", "Rest (sec)", "Est. 1RM", "Primary Muscles", "Secondary Muscles"));
+                "Duration (sec)", "Rest (sec)", "Est. 1RM", "Primary Muscles", "Secondary Muscles",
+                "Time Taken (sec)", "Clock Timed", "Weight Not Recorded", "Reps Not Recorded"));
 
         // The exercise's muscles, by name, on every row of it -- like Tags. Last, so a spreadsheet
         // someone built against the older columns by position keeps lining up. Every exercise's,
@@ -130,7 +135,11 @@ public class CsvExportService {
                     row.restSeconds() != null ? String.valueOf(row.restSeconds()) : "",
                     hold ? "" : epleyCalculator.estimate1RM(row.weight(), row.reps()).toPlainString(),
                     formatMuscles(worked.primary(), muscleNamesByCode),
-                    formatMuscles(worked.secondary(), muscleNamesByCode)));
+                    formatMuscles(worked.secondary(), muscleNamesByCode),
+                    row.elapsedSeconds() != null ? String.valueOf(row.elapsedSeconds()) : "",
+                    row.clockTimed() ? "Yes" : "",
+                    row.weightNotRecorded() ? "Yes" : "",
+                    row.repsNotRecorded() ? "Yes" : ""));
         }
 
         String csv = join(rows);
