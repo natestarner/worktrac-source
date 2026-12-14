@@ -1,6 +1,7 @@
 package com.worktrac.backend.workoutsession;
 
 import com.worktrac.backend.billing.SubscriptionService;
+import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.common.ServiceUnavailableException;
 import com.worktrac.backend.membership.AccountAccess;
@@ -202,7 +203,7 @@ public class WorkoutSessionService {
     // session -> person -> account, since there is no client-supplied personId to
     // cross-check against at all here.
     @Transactional
-    public WorkoutSessionDto editSession(AccountAccess access, Long sessionId, Instant newStartedAt) {
+    public WorkoutSessionDto editSession(AccountAccess access, Long sessionId, Instant newStartedAt, Instant newEndedAt) {
         WorkoutSession session = workoutSessionRepository.findByIdAndPerson_Account_Id(sessionId, access.accountId())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that workout."));
         // Child-id endpoint. The finder above proves the session is in this ACCOUNT, which was the
@@ -211,18 +212,58 @@ public class WorkoutSessionService {
         // sibling's workout by its id alone, having been correctly refused the personId route.
         // The message stays the session's, not the person's: from here that is what was asked for.
         personService.requireWritablePerson(session.getPerson(), access, "We couldn't find that workout.");
-
-        Duration delta = Duration.between(session.getStartedAt(), newStartedAt);
-        // Shift every timestamp on the session by the same delta -- preserves the
-        // recorded duration (endedAt - startedAt) and the staleness window, rather than
-        // collapsing endedAt to the new startedAt and silently erasing how long the
-        // workout actually took.
-        if (session.getEndedAt() != null) {
-            session.setEndedAt(session.getEndedAt().plus(delta));
+        if (newStartedAt == null && newEndedAt == null) {
+            throw new IllegalArgumentException("Send a new start or end time for the workout.");
         }
-        session.setLastActivityAt(session.getLastActivityAt().plus(delta));
-        session.setStartedAt(newStartedAt);
+
+        if (newStartedAt != null) {
+            Duration delta = Duration.between(session.getStartedAt(), newStartedAt);
+            // Shift every timestamp on the session by the same delta -- preserves the
+            // recorded duration (endedAt - startedAt) and the staleness window, rather than
+            // collapsing endedAt to the new startedAt and silently erasing how long the
+            // workout actually took.
+            if (session.getEndedAt() != null) {
+                session.setEndedAt(session.getEndedAt().plus(delta));
+            }
+            session.setLastActivityAt(session.getLastActivityAt().plus(delta));
+            session.setStartedAt(newStartedAt);
+        }
+        if (newEndedAt != null) {
+            session.setEndedAt(checkedEnd(session, newEndedAt));
+        }
         return WorkoutSessionDto.from(session);
+    }
+
+    // The longest a workout's end may be set to after its start. Long enough for any real session
+    // (and for one that runs past midnight, which the app's end field allows); short enough that a
+    // typo can't stretch one workout across days of History's calendar and date search.
+    static final Duration MAX_EDITED_LENGTH = Duration.ofHours(24);
+
+    /**
+     * A person correcting when a finished workout ended -- the End tap that came late, or a past
+     * workout logged afterwards, which has no length until someone gives it one. Only the end moves:
+     * the sets, the start and last_activity_at stay as they are (an ended workout's activity time
+     * is read by nothing). The end may equal the start, which is how a past workout with no length
+     * is stored, so clearing the end is the same request.
+     *
+     * Refused rather than adjusted, unlike the End tap's clamp: this is a gated write with nobody
+     * waiting on a queue, and quietly saving a different time than the one typed is worse than
+     * saying why it can't be saved.
+     */
+    private Instant checkedEnd(WorkoutSession session, Instant endedAt) {
+        if (session.getEndedAt() == null) {
+            throw new ConflictException("This workout is still going. End it first, then change when it ended.");
+        }
+        if (endedAt.isBefore(session.getStartedAt())) {
+            throw new IllegalArgumentException("A workout can't end before it starts.");
+        }
+        if (endedAt.isAfter(Instant.now(clock))) {
+            throw new IllegalArgumentException("A workout can't end in the future.");
+        }
+        if (Duration.between(session.getStartedAt(), endedAt).compareTo(MAX_EDITED_LENGTH) > 0) {
+            throw new IllegalArgumentException("A workout can't be longer than 24 hours.");
+        }
+        return endedAt;
     }
 
     // All of a person's sessions, most recent first, each showing the exercises/sets

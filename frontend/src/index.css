@@ -2992,13 +2992,50 @@ button.person-row {
   cursor: pointer;
 }
 
+/* Date over Start | End on a phone, where a date input's intrinsic width leaves no room for three in
+   a row at 320px; all three in one row once there is room. Each field is a <label> with a caption,
+   because two bare time inputs side by side don't say which is which. */
 .past-session-frame__fields {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
 
+.past-session-field--date {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 480px) {
+  .past-session-frame__fields {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .past-session-field--date {
+    grid-column: auto;
+  }
+}
+
+.past-session-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* On --color-dark in both schemes, like the title: white, softened so the fields lead. */
+.past-session-field__label {
+  color: var(--color-accent-contrast);
+  opacity: 0.8;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.past-session-field__note {
+  font-weight: var(--weight-normal);
+}
+
 .past-session-frame__fields input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   border: none;

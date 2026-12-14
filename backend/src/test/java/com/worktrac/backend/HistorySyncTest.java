@@ -235,6 +235,26 @@ class HistorySyncTest extends AbstractIntegrationTest {
         assertEquals(history(), flatten(apply(first, second)));
     }
 
+    // Changing only when a workout ended (the past-session frame's End field) is a History change
+    // like any other: its month comes back, and only its month.
+    @Test
+    void changingWhenAWorkoutEndedResendsItsMonth() throws Exception {
+        logSet(createPastSession("2026-03-10T10:00:00Z"), 100, 5);
+        long may = createPastSession("2026-05-10T10:00:00Z");
+        logSet(may, 110, 5);
+        JsonNode first = sync(Map.of());
+
+        mockMvc.perform(patch("/api/sessions/" + may)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("endedAt", "2026-05-10T11:05:00Z"))))
+                .andExpect(status().isOk());
+        JsonNode second = sync(held(first));
+
+        assertEquals(List.of("2026-05"), fieldNames(second.get("changed")), "only May is re-sent");
+        assertEquals(history(), flatten(apply(first, second)));
+    }
+
     // A workout with no sets is not a History row, but its month exists -- sent empty, so creating
     // one and logging into it later both register as changes.
     @Test

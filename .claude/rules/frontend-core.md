@@ -702,7 +702,7 @@ each held month's fingerprint and keeps every month the server does not resend
 | Feature | Offline? |
 |---|---|
 | Log/edit/delete a set, session start/end, session note, favorite/unfavorite, create a custom exercise | ✅ durable outbox |
-| Add person, routine CRUD, tags, default unit, rest-timer preference, exercise rename/tags/custom fields, log a past workout, export, **import data and undo an import**, delete account, edit person, **send a Contact Us message**, **record a check-in** | ❌ gated — needs a connection |
+| Add person, routine CRUD, tags, default unit, rest-timer preference, exercise rename/tags/custom fields, log a past workout, **change a past workout's date, start or end**, export, **import data and undo an import**, delete account, edit person, **send a Contact Us message**, **record a check-in** | ❌ gated — needs a connection |
 
 - Offline-capable writes go through `useDurableMutation`. Tier-3 writes are gated because some
   (e.g. `createPastSession`) are **not idempotent** and would duplicate on replay.

@@ -344,7 +344,9 @@ export default function HelpTab() {
           <p>
             A session closes itself once eight hours have passed with nothing logged. You won&rsquo;t
             come back tomorrow to find yesterday&rsquo;s workout still open and quietly swallowing
-            today&rsquo;s first set.
+            today&rsquo;s first set. It ends at your last set, and if you tapped <T>End workout</T>{' '}
+            long after you finished, you can correct when it ended from History (see{' '}
+            <a href="#history">Fixing an old workout</a>).
           </p>
         </Note>
 
@@ -789,11 +791,25 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing an old workout</h3>
         <p>
-          Tap <T>Edit</T> on a session and it reopens on the Log tab in editing mode, with a date and
-          time field at the top and an outline around the whole screen, so you can&rsquo;t mistake it
-          for a live workout. Add a set you forgot, correct a number, or fix the timestamp. Tap{' '}
+          Tap <T>Edit</T> on a session and it reopens on the Log tab in editing mode, with its date,
+          start and end at the top and an outline around the whole screen, so you can&rsquo;t mistake
+          it for a live workout. Add a set you forgot, correct a number, or fix the times. Tap{' '}
           <T>Done</T> when finished.
         </p>
+        <ul>
+          <li>
+            <strong>Date and Start</strong> move the whole workout, sets and all, and keep how long it
+            lasted.
+          </li>
+          <li>
+            <strong>End</strong> changes only when it finished &mdash; for when you tapped{' '}
+            <T>End workout</T> long after your last set. An end earlier than the start means the next day, so a
+            workout can run past midnight, but not longer than a day. Clear it and the workout has no
+            length, which is how a past workout starts out.
+          </li>
+          <li>A workout still in progress has no End to change: it ends when you end it.</li>
+        </ul>
+        <p>Changing a workout&rsquo;s times needs a connection.</p>
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
@@ -1721,7 +1737,7 @@ export default function HelpTab() {
               <li>Standing notes, tags and setup fields</li>
               <li>Renaming or deleting an exercise</li>
               <li>Changing units or the rest-timer setting</li>
-              <li>Logging a past workout</li>
+              <li>Logging a past workout, or changing a workout&rsquo;s times</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
               <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>
