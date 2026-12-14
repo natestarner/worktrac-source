@@ -14,6 +14,9 @@ import java.util.List;
 public record ExportRow(
         Long sessionId,
         Instant sessionStartedAt,
+        // Null while the workout is still going. Exported so an import can restore the workout's own
+        // end rather than infer one from its last set's time (a corrected end, a past workout).
+        Instant sessionEndedAt,
         boolean manual,
         Instant createdAt,
         Long exerciseId,

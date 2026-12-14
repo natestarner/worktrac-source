@@ -43,6 +43,9 @@ public class CsvImportParser {
     static final String DATE = "date";
     static final String TIME = "time";
     static final String SESSION_START = "session start";
+    // The workout's own end (blank while it was still going). Optional: without it, the end is the
+    // last set's time, which is all a hand-built spreadsheet or an older export can say.
+    static final String SESSION_END = "session end";
     static final String SESSION_TYPE = "session type";
     static final String EXERCISE = "exercise";
     static final String TAGS = "tags";
@@ -199,6 +202,7 @@ public class CsvImportParser {
             LocalDate date,
             LocalTime time,
             Instant sessionStart,
+            Instant sessionEnd,
             Boolean live,
             Integer setNumber,
             BigDecimal weight,
@@ -216,8 +220,8 @@ public class CsvImportParser {
             Instant resolvedCreatedAt) {
 
         RawRow withCreatedAt(Instant createdAt) {
-            return new RawRow(line, exerciseName, date, time, sessionStart, live, setNumber, weight, unit,
-                    reps, durationSeconds, restSeconds, exerciseNote, favorite, tags, sessionNote,
+            return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
+                    unit, reps, durationSeconds, restSeconds, exerciseNote, favorite, tags, sessionNote,
                     primaryMuscles, secondaryMuscles, timed, createdAt);
         }
     }
@@ -273,6 +277,21 @@ public class CsvImportParser {
                 throw new RowRejected("Couldn't read the session start \"" + sessionStartCell.trim() + "\".");
             }
             sessionStart = parsed.toInstant(ZoneOffset.UTC);
+        }
+
+        Instant sessionEnd = null;
+        String sessionEndCell = cell(row, columns, SESSION_END);
+        if (sessionEndCell != null && !sessionEndCell.isBlank()) {
+            LocalDateTime parsed = tryParseDateTime(sessionEndCell.trim());
+            if (parsed == null) {
+                // Midnight exactly: a spreadsheet writes it as a bare date (workbookToCsv), as Session Start.
+                LocalDate dateOnly = tryParseDate(sessionEndCell.trim());
+                parsed = dateOnly != null ? dateOnly.atStartOfDay() : null;
+            }
+            if (parsed == null) {
+                throw new RowRejected("Couldn't read the session end \"" + sessionEndCell.trim() + "\".");
+            }
+            sessionEnd = parsed.toInstant(ZoneOffset.UTC);
         }
 
         Boolean live = null;
@@ -367,8 +386,8 @@ public class CsvImportParser {
                 yes(cell(row, columns, WEIGHT_NOT_RECORDED)),
                 yes(cell(row, columns, REPS_NOT_RECORDED)));
 
-        return new RawRow(line, exerciseName, date, time, sessionStart, live, setNumber, weight, unit,
-                reps == null ? 0 : reps, duration, rest, exerciseNote, favorite, tags, sessionNote,
+        return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
+                unit, reps == null ? 0 : reps, duration, rest, exerciseNote, favorite, tags, sessionNote,
                 primaryMuscles, secondaryMuscles, timed, null);
     }
 
@@ -420,7 +439,12 @@ public class CsvImportParser {
             rows.sort(Comparator.comparing(RawRow::resolvedCreatedAt).thenComparingInt(RawRow::line));
 
             Instant startedAt = entry.getKey() instanceof Instant i ? i : rows.get(0).resolvedCreatedAt();
-            Instant endedAt = rows.get(rows.size() - 1).resolvedCreatedAt();
+            // The workout's own end when the file says it (every export since Session End), else its
+            // last set's time. Never before the start: an end that is would make a workout with a
+            // negative length, so it reads as no length, as a past workout without one is stored.
+            Instant fileEnd = rows.stream().map(RawRow::sessionEnd).filter(java.util.Objects::nonNull)
+                    .findFirst().orElse(null);
+            Instant endedAt = fileEnd != null ? fileEnd : rows.get(rows.size() - 1).resolvedCreatedAt();
             if (endedAt.isBefore(startedAt)) {
                 endedAt = startedAt;
             }

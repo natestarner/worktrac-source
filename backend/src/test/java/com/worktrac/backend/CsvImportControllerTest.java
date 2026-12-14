@@ -30,6 +30,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -110,6 +111,10 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         logLiveSet(bench, 135, 8);
         logHold(plank, 0, 65);
         saveSessionNote(bench, "Felt strong");
+        // Ended, because an import cannot make a workout still in progress: one comes back finished
+        // at its last set (aWorkoutStillGoingComesBackEndedAtItsLastSet).
+        clock.advance(Duration.ofMinutes(5));
+        endWorkout();
 
         String source = exportCsv(personId);
         long otherPerson = createPerson("Ethan");
@@ -138,14 +143,16 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         clock.advance(Duration.ofSeconds(60));
         logReviewSet(Map.of("exerciseId", wallSit, "weight", 0, "reps", 0, "durationSeconds", 30,
                 "clockTimed", true));
+        endWorkout();
 
         String source = exportCsv(personId);
         String[] lines = source.split("\n");
-        assertTrue(lines[0].trim().endsWith(",Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded"),
+        assertTrue(lines[0].trim().endsWith(",Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded,Session End"),
                 lines[0]);
-        assertTrue(lines[1].trim().endsWith(",42,,Yes,"), "time taken + weight not recorded: " + lines[1]);
-        assertTrue(lines[2].trim().endsWith(",,,,Yes"), "reps not recorded: " + lines[2]);
-        assertTrue(lines[3].trim().endsWith(",,Yes,,"), "a Countdown's hold: " + lines[3]);
+        // Each row's four facts, then the workout's end.
+        assertTrue(lines[1].trim().matches(".*,42,,Yes,,[^,]+$"), "time taken + weight not recorded: " + lines[1]);
+        assertTrue(lines[2].trim().matches(".*,,,,Yes,[^,]+$"), "reps not recorded: " + lines[2]);
+        assertTrue(lines[3].trim().matches(".*,,Yes,,,[^,]+$"), "a Countdown's hold: " + lines[3]);
 
         long otherPerson = createPerson("Ethan");
         JsonNode result = commitImport(otherPerson, source);
@@ -169,7 +176,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         assertTrue(result.get("rowErrors").isEmpty(), result.toString());
         String[] lines = exportCsv(personId).split("\n");
         for (int i = 1; i < lines.length; i++) {
-            assertTrue(lines[i].trim().endsWith(",,,,"), "no fact the set can't carry: " + lines[i]);
+            assertTrue(lines[i].trim().matches(".*,,,,,[^,]+$"), "no fact the set can't carry: " + lines[i]);
         }
     }
 
@@ -357,11 +364,61 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
 
         String[] lines = exportCsv(personId).split("\n");
         // Rest is restored verbatim, not recomputed: it records what actually happened.
-        assertTrue(lines[1].endsWith(",kg,8,,,76.0,Chest,Shoulders; Triceps,,,,"), lines[1]);
+        assertTrue(lines[1].endsWith(",kg,8,,,76.0,Chest,Shoulders; Triceps,,,,,2026-08-20 09:02:30"), lines[1]);
         assertTrue(lines[2].contains(",kg,8,,150,"), "rest_seconds is restored as recorded: " + lines[2]);
         // kg survives on an account whose default is lb.
         assertTrue(lines[1].contains(",kg,"), lines[1]);
         assertTrue(lines[1].contains(",Live,"), "Session Type round-trips: " + lines[1]);
+    }
+
+    // A workout's end is its own, not its last set's time: a corrected end, or a past workout typed in
+    // days later (its sets carry the time they were typed). Session End carries it across.
+    @Test
+    void aWorkoutsOwnEndSurvivesTheRoundTrip() throws Exception {
+        long bench = createExercise("Barbell Bench Press");
+        long session = objectMapper.readTree(mockMvc.perform(post("/api/people/" + personId + "/sessions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("startedAt", "2026-08-20T18:00:00Z"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(post("/api/sessions/" + session + "/sets")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("exerciseId", bench, "weight", 135, "reps", 8))))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/sessions/" + session)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("endedAt", "2026-08-20T19:10:00Z"))))
+                .andExpect(status().isOk());
+
+        String source = exportCsv(personId);
+        assertTrue(source.split("\n")[1].trim().endsWith(",2026-08-20 19:10:00"), source);
+
+        long otherPerson = createPerson("Ethan");
+        commitImport(otherPerson, source);
+        assertEquals(source, exportCsv(otherPerson), "the end comes back as it was, not as the set's time");
+    }
+
+    // An import cannot make a workout still in progress, so one exported mid-workout (Session End
+    // blank) comes back finished at its last set, as every file without the column always has.
+    @Test
+    void aWorkoutStillGoingComesBackEndedAtItsLastSet() throws Exception {
+        long bench = createExercise("Barbell Bench Press");
+        logLiveSet(bench, 135, 8);
+        clock.advance(Duration.ofSeconds(90));
+        logLiveSet(bench, 145, 6);
+
+        String source = exportCsv(personId);
+        String[] lines = source.split("\n");
+        assertTrue(lines[2].trim().endsWith(","), "blank while it is still going: " + lines[2]);
+
+        long otherPerson = createPerson("Ethan");
+        commitImport(otherPerson, source);
+        String[] imported = exportCsv(otherPerson).split("\n");
+        String lastSetTime = imported[2].substring(0, imported[2].indexOf(',', imported[2].indexOf(',') + 1))
+                .replace(',', ' ');
+        assertTrue(imported[2].trim().endsWith("," + lastSetTime), "ended at its last set: " + imported[2]);
     }
 
     @Test
@@ -636,6 +693,12 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         return objectMapper.readTree(response);
     }
 
+    private void endWorkout() throws Exception {
+        mockMvc.perform(post("/api/people/" + personId + "/sessions/live/end")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().is2xxSuccessful());
+    }
+
     private void logReviewSet(Map<String, Object> body) throws Exception {
         mockMvc.perform(post("/api/people/" + personId + "/live-sets")
                         .header("Authorization", "Bearer " + token)
@@ -679,6 +742,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         logLiveSet(landmine, 70, 10);
         clock.advance(Duration.ofSeconds(90));
         logLiveSet(bench, 135, 8);
+        endWorkout();
 
         String source = exportCsv(personId);
         assertTrue(source.contains("Primary Muscles,Secondary Muscles"), "the two columns are in the header");

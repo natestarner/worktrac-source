@@ -57,7 +57,7 @@ public class WorkoutSessionController {
     @PatchMapping("/api/sessions/{sessionId}")
     @RequiresPermission(personScoped = true)
     public WorkoutSessionDto edit(@PathVariable Long sessionId, @Valid @RequestBody EditSessionRequest request) {
-        return workoutSessionService.editSession(currentUser.access(), sessionId, request.startedAt());
+        return workoutSessionService.editSession(currentUser.access(), sessionId, request.startedAt(), request.endedAt());
     }
 
     @GetMapping("/api/people/{personId}/history")
