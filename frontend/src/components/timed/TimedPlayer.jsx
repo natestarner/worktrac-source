@@ -804,9 +804,11 @@ function PeopleSheet({ onClose }) {
 
 // "Round 1 of 2 · Step 1 of 3" has 96px between End and the people at 320px: it breaks at the middot,
 // onto two centred lines, and never inside a phrase (it ran under the people button, Duet, Dec 13).
+// The space BEFORE the middot is unbreakable too, so a wrap leaves the dot at the end of the first
+// line and the second never starts with one ("Warm-up / · Step 1 of 1", Duet, Dec 14).
 function phrasesKeptWhole(text) {
   return text
     .split(' · ')
     .map((part) => part.replace(/ /g, '\u00a0'))
-    .join(' · ');
+    .join('\u00a0· ');
 }

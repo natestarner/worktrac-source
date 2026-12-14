@@ -198,7 +198,11 @@ describe('TimedPlayer', () => {
     setRun(runAt(2, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
     mount();
     expect(screen.getByRole('heading', { name: 'Rest before round 2' })).toBeInTheDocument();
-    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 1')).toBeInTheDocument();
+    // It may wrap only AFTER the dot: every space but the one following it is unbreakable, so a
+    // second line never starts "\u00b7 Step" (Duet, Dec 14).
+    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 1').textContent).toBe(
+      'Round\u00a02\u00a0of\u00a02\u00a0\u00b7 Step\u00a01\u00a0of\u00a01',
+    );
     expect(screen.getByText('Tap Start when you\u2019re ready')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Round 2: Row, easy pace' }));
     expect(play.skip).toHaveBeenCalled();

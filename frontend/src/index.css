@@ -5910,12 +5910,12 @@ button.person-row {
   gap: var(--space-2);
   max-width: 560px;
   margin: 0 auto;
-  /* Exactly one screen, never taller (Nate, Dec 7: a portrait phone must not scroll): the visible
-     viewport (dvh, so Safari's toolbars are allowed for) less the status bar and the shell's bottom
-     padding on a full page (.app-shell--searching). Everything flexes into it; only the ring and its
-     clock shrink. */
-  height: calc(100dvh - var(--safe-top) - var(--space-2) - env(safe-area-inset-bottom));
-  min-height: 480px;
+  /* At least one screen (Nate, Dec 7: a portrait phone must not scroll): the visible viewport (dvh,
+     so Safari's toolbars are allowed for) less the status bar and the shell's bottom padding on a full
+     page (.app-shell--searching); the stage takes the spare room. A MINIMUM, not a height: on a screen
+     too short for everyone's row, the page grows and scrolls as a whole rather than squeezing the rows
+     (Duet, Dec 14: at 320x416 they vanished, at 320x520 one person hid in a tiny scroll box). */
+  min-height: max(480px, calc(100dvh - var(--safe-top) - var(--space-2) - env(safe-area-inset-bottom)));
   padding-top: var(--space-2);
 }
 
@@ -6967,11 +6967,12 @@ button.person-row {
   background: var(--person-color);
 }
 
-/* One lane per person (two columns from 4 people). The player is exactly one screen, so the lanes
-   may shrink (after the ring has given up its spare room) and then scroll inside themselves; they
-   must never spill over the Next bar and the controls (Nate, Dec 10: three people did). */
+/* One lane per person (two columns from 4 people). Every lane always shows at its full height and
+   never scrolls inside itself (Duet, Dec 14): when they don't fit, the player page grows and scrolls
+   (.player's min-height). They still never spill over the Next bar and the controls (Nate, Dec 10):
+   those come after them in the column. */
 .player-lanes {
-  flex: 0 1 auto;
+  flex: none;
   min-height: 0;
   width: 100%;
   /* The lanes slide in sideways on a new step; clipped, so the slide never shows a scrollbar under
@@ -6999,9 +7000,6 @@ button.person-row {
   padding: 0;
   display: grid;
   gap: var(--space-2);
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .player-lanes-head {
