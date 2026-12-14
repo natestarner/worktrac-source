@@ -198,6 +198,21 @@ describe('TimedReview, on your own', () => {
     expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({ weightNotRecorded: true, repsNotRecorded: true });
   });
 
+  // Duet, Dec 13: landing on the Weight field scrolled the sheet past its warning (and would raise the
+  // keyboard on a phone). The sheet itself takes the focus.
+  it('opens a line’s sheet with the focus on the sheet, never its first field', () => {
+    setRun([person(7)], results);
+    play.run = {
+      ...play.run,
+      steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: { 7: { weight: 0, unit: 'lb', reps: 0 } } } : s)),
+    };
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, missing lb × missing, no weight and reps yet. Add' }));
+    const sheet = screen.getByRole('dialog', { name: 'Goblet Squat' });
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement.tagName).not.toBe('INPUT');
+  });
+
   it("a run whose workout is over saves to History and never asks about today's workout", () => {
     // The workout the run was in was ended (or a newer one began): the sets go to the run's own.
     client.setQueryData(queryKeys.liveSession(7), { id: 41, startedAt: '2026-12-09T09:00:00.000Z', endedAt: null });

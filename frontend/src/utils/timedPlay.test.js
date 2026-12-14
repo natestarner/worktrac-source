@@ -116,6 +116,15 @@ describe('controls', () => {
     expect(r.results[0][1]).toMatchObject({ seconds: 12, skipped: false });
   });
 
+  // The player pauses while End asks (Duet, Dec 13): the step is judged by when End was tapped.
+  it('End confirmed after a pause judges the step at the pause, and counts the wait as paused', () => {
+    const paused = pause(run(), AT_STEP_1 + s(2));
+    const r = end(paused, AT_STEP_1 + s(9));
+    expect(r.results[0][1]).toMatchObject({ seconds: null, skipped: true });
+    expect(r.pausedMs).toBe(s(7));
+    expect(r.pausedAt).toBeNull();
+  });
+
   it('Skip before the floor is a skip', () => {
     const r = skip(run(), AT_STEP_1 + SKIP_FLOOR_MS - 1);
     expect(r.results[0][1]).toMatchObject({ seconds: null, skipped: true });

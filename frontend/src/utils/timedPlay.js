@@ -374,7 +374,9 @@ export function end(run, now) {
   const caught = catchUp(run, now);
   if (caught.status !== PLAYING) return caught;
   const results = leaveCurrent(caught, now);
-  return { ...caught, results, status: REVIEW, endedAt: now, pausedAt: null, extra: 0, lastActionAt: now };
+  // Paused when End was confirmed (the player pauses while it asks): that wait is paused time too.
+  const pausedMs = (caught.pausedMs ?? 0) + (caught.pausedAt != null ? now - caught.pausedAt : 0);
+  return { ...caught, results, status: REVIEW, endedAt: now, pausedAt: null, pausedMs, extra: 0, lastActionAt: now };
 }
 
 // When the run went idle, or null while it is not: paused, or waiting on an Until done step, measured

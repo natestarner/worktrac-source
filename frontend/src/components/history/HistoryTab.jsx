@@ -360,7 +360,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       {filter.exerciseFilter?.fromLog && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
-      <div style={{ display: 'flex', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
+      {/* Wraps: at 320px "Log a past workout" and "Export data" don't fit side by side, and Export
+          data stuck out past the screen (Duet, Dec 13). Each then takes the full width. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
         {/* ReadOnlyWrap nests INSIDE OfflineDisabledWrap so the read-only message wins when both
             apply -- see ReadOnlyWrap's header. Telling a member this "needs a connection" would
             send them hunting for signal over something no connection fixes. */}

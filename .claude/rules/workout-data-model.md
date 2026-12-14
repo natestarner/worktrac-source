@@ -715,10 +715,17 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
   (no "Plays once"), the repeating Workout in an accent box with "Repeats N times" and the round
   rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
   `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
-  Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`).
+  Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`), and with headings
+  shown an arrow at a section's edge goes into the NEXT section even when it is empty (it has no
+  heading on screen, so a step moved out could never come back; Duet, Dec 13). The review's headings
+  are bare too (no "Plays once", Dec 13).
   The page is one 560px column, like the player and its review (Duet, Dec 11), and "Use for all
   steps" says what it did on a line under it in the sheet ("Rest 0:30 set on 4 steps."), never a
   toast: Modal paints over toasts, so one played out unseen under the sheet.
+- **The builder bar keeps room above it for the Undo toast** (`.routine-builder-bar`'s
+  `margin-top`): the toast floats just above the sticky bar, and without the room it sat on "Add
+  exercises", the last thing on the page (Duet, Dec 13). Change the toast's height or offset, or the
+  bar's, and re-check at 375px.
 - **Known: the step sheet jitters when the keyboard opens in Safari.** A centred Modal jittered
   too (tried Dec 9), so it is not only the sheet chasing `--visible-viewport-*`; not yet
   diagnosed on a device. Nate kept the sheet for its width.

@@ -169,11 +169,17 @@ function Playing() {
     return () => clearTimeout(t);
   }, [sweeping]);
 
+  // The clock stops while End asks, so a step is judged by when End was TAPPED: one left 2 seconds in
+  // is skipped however long the question sat open (Duet, Dec 13: a Plank ended 2s in came in as 0:05).
+  // Cancel picks up where it was; a run already paused stays paused.
   function askToEnd() {
+    const wasPaused = view.paused;
+    if (!wasPaused) play.pause();
     openConfirm('Steps you did are kept for the review. Nothing is saved until you save it.', play.end, {
       title: `End ${run.routineName ?? 'this routine'}?`,
       confirmLabel: 'End',
       destructive: true,
+      onCancel: wasPaused ? undefined : play.resume,
     });
   }
 
@@ -200,7 +206,7 @@ function Playing() {
         </div>
         <div className="player-heading">
           <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <span className="player-step-count">{metaText(view)}</span>
+          <span className="player-step-count">{phrasesKeptWhole(metaText(view))}</span>
         </div>
         <div className="player-top-side player-top-side--end">
           {!locked && together && (
@@ -794,4 +800,13 @@ function PeopleSheet({ onClose }) {
       <p className="player-people-hint">Joining counts from the step on screen. Dropping out keeps the steps done.</p>
     </Modal>
   );
+}
+
+// "Round 1 of 2 · Step 1 of 3" has 96px between End and the people at 320px: it breaks at the middot,
+// onto two centred lines, and never inside a phrase (it ran under the people button, Duet, Dec 13).
+function phrasesKeptWhole(text) {
+  return text
+    .split(' · ')
+    .map((part) => part.replace(/ /g, '\u00a0'))
+    .join(' · ');
 }

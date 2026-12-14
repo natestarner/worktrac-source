@@ -3,6 +3,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import {
   MAIN,
   ROUNDS_MAX,
+  SECTIONS,
   ROUTINE_STANDARD,
   ROUTINE_TIMED,
   isTimedRoutine,
@@ -280,14 +281,21 @@ export function moveRow(draft, fromIndex, toIndex) {
 // The grip's arrow keys: one position up or down. At a section's edge the step first crosses the
 // heading into the next section (it becomes that section's first or last step), the keyboard's way
 // of moving between sections.
-export function moveRowByOne(draft, index, dir) {
+//
+// With `sections` (the builder shows its headings), a step at the edge of its section goes to the NEXT
+// section in that direction, empty or not: an empty section has no heading on screen, so there is no
+// neighbour to cross to, and a step moved out of the Warm-up could never be moved back (Duet, Dec 13).
+// Rows stay in section order, so changing the section alone puts it at the boundary.
+export function moveRowByOne(draft, index, dir, { sections = false } = {}) {
   const row = draft.rows[index];
+  if (!row) return draft;
   const neighbour = draft.rows[index + dir];
-  if (!row || !neighbour) return draft;
-  if (sectionOf(neighbour) !== sectionOf(row)) {
-    return { ...draft, rows: draft.rows.map((r, i) => (i === index ? { ...r, section: sectionOf(neighbour) } : r)) };
+  if (neighbour && sectionOf(neighbour) === sectionOf(row)) {
+    return { ...draft, rows: arrayMove(draft.rows, index, index + dir) };
   }
-  return { ...draft, rows: arrayMove(draft.rows, index, index + dir) };
+  const section = sections ? SECTIONS[sectionRank(sectionOf(row)) + dir] : neighbour && sectionOf(neighbour);
+  if (!section) return draft;
+  return { ...draft, rows: draft.rows.map((r, i) => (i === index ? { ...r, section } : r)) };
 }
 
 // The create/update request. Duplicates are kept in order: the server stores one row per position.

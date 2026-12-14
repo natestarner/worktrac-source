@@ -894,6 +894,13 @@ save (phase 5), so in-player logging can later go through the same save path. It
   between (Nate, Dec 13: Skip means "didn't do it"; Duet saw six seconds of bench come in as its
   target). **Skip on an Until done step moves on like Done**, counted for everyone whether or not they
   checked in (past the floor). `timedPlay.js#skip`.
+- **End pauses the clock while it asks; Cancel resumes it** (Duet, Dec 13: a step ended 2s in came in
+  kept, because the clock ran on under the question). The step is judged at the End TAP: `end()` folds
+  an open pause into `pausedMs`. A run already paused stays paused on Cancel. The cancel hook is
+  `openConfirm`'s `onCancel` (Cancel, the X, Escape).
+- **A 0 target means none, exactly as the review reads it** (`playSteps.js#targetOf`): 0 reps is no
+  reps; 0 weight is no weight on an external-load exercise, but stays 0 on a bodyweight or timed one.
+  The player shows a dash rather than "0 lb" for a 0x0 bench (Duet, Dec 13).
 - **The finish screen's Exercises count is the exercises done** (a ticked or saved round), not the
   routine's exercise count. A run waiting on a Done, or paused, for `IDLE_END_MS` ends at the moment it went idle.
 - **Starting goes through `useRoutineStart`** like any routine (`plays(routine)` = timed and early

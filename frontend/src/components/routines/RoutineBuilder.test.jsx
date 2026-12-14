@@ -881,6 +881,19 @@ describe('RoutineBuilder: rounds and sections', () => {
     expect(moved).toHaveFocus();
   });
 
+  // Duet, Dec 13: once its only step left, the Warm-up had no heading, and no arrow press reached it.
+  it('moves a step back into a section its arrow emptied', () => {
+    renderAt('/app/routines/30/edit');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Dumbbell Curl (1 of 4)' }), { key: 'ArrowDown' });
+    expect(screen.queryByRole('group', { name: 'Warm-up' })).not.toBeInTheDocument();
+    const grip = within(screen.getByRole('group', { name: 'Workout' })).getByRole('button', { name: 'Reorder: Dumbbell Curl (1 of 4)' });
+    grip.focus();
+    fireEvent.keyDown(grip, { key: 'ArrowUp' });
+    const back = within(screen.getByRole('group', { name: 'Warm-up' })).getByRole('button', { name: 'Reorder: Dumbbell Curl (1 of 4)' });
+    expect(back).toHaveFocus();
+    expect(screen.getByText('Dumbbell Curl moved to step 1 of 4 in warm-up.')).toBeInTheDocument();
+  });
+
   it('shows no rounds or sections on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
     useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() });
     renderAt('/app/routines/30/edit');

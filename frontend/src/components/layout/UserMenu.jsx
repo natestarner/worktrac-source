@@ -111,7 +111,7 @@ export default function UserMenu({ booting = false }) {
   }
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    <div ref={containerRef} style={{ position: 'relative', minWidth: 0 }}>
       <button
         onClick={() => setOpen((o) => !o)}
         disabled={booting}
@@ -129,9 +129,14 @@ export default function UserMenu({ booting = false }) {
           fontWeight: 600,
           cursor: 'pointer',
           padding: 8,
+          maxWidth: '100%',
         }}
       >
-        {displayName}
+        {/* Shortened with "…" when the header runs out of room: at 320px the logo, Go Plus and a
+            long name were wider than the screen, and every tab scrolled sideways (Duet, Dec 13). */}
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {displayName}
+        </span>
         <span style={{ fontSize: 10, transform: open ? 'rotate(180deg)' : 'none' }}>&#9662;</span>
       </button>
 

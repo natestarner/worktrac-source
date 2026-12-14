@@ -58,6 +58,8 @@ function setRun(run) {
     skip: vi.fn(),
     back: vi.fn(),
     togglePause: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     addTime: vi.fn(),
     end: vi.fn(),
     clear: vi.fn(),
@@ -275,6 +277,27 @@ describe('TimedPlayer', () => {
     expect(options).toMatchObject({ title: 'End Intervals?', confirmLabel: 'End' });
     onConfirm();
     expect(play.end).toHaveBeenCalled();
+  });
+
+  // Duet, Dec 13: the clock ran on while End asked, so a step ended 2s in came in kept, not skipped.
+  it('stops the clock while End asks, and Cancel starts it again', () => {
+    setRun(runAt(1, 2_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(play.pause).toHaveBeenCalledTimes(1);
+    const [, , options] = openConfirm.mock.calls[0];
+    options.onCancel();
+    expect(play.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a run that was already paused paused when End is cancelled', () => {
+    setRun(runAt(1, 2_000, { pausedAt: Date.now() - 500 }));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(play.pause).not.toHaveBeenCalled();
+    expect(openConfirm.mock.calls[0][2].onCancel).toBeUndefined();
   });
 
   it('locks to one control that has to be held', () => {

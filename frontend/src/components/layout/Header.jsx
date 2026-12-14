@@ -30,7 +30,7 @@ export default function Header({ booting = false }) {
           three across the bar and strand the badge in the middle. PlanBadge renders nothing at
           all while the plan is unknown, so this group collapses to just the menu during boot and
           for any install whose auth snapshot predates billing. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
         <PlanBadge />
         <UserMenu booting={booting} />
       </div>
