@@ -804,6 +804,15 @@ returns is preserved exactly.
   a bare "Show all" (or "Collapse") is mutually ambiguous. The label is a **direct text-node
   child** beside the icon, never wrapped in a `<span>` — RTL's `getByText` concatenates only direct
   text children.
+- **A person with nothing favorited or logged is offered five starters** ("Start with one of these",
+  `starterExercises.js`): the same pictured rows and preview button as search
+  (`ExerciseSearchResults`), a fixed list in a fixed order, the same for everyone, gone the moment
+  the person has a list. Opening one adds nothing; logging a set (or a favorite) does. They come from
+  the cached library through `allSearchableExercises`, so a household exercise of the same name
+  wins, as in search, and they show in every connectivity mode whenever the library is on the
+  device (`log-starters.spec.ts`'s parity block); with no library, the old "Let's find your first
+  exercise" copy. The names are LIBRARY names: a rename in a migration drops one silently, which is
+  why `log-starters.spec.ts` asserts all five against the real seed.
 - **Expanded state is local `useState` + `key={activePersonId}` on `<ExercisePicker>`.** The picker
   is NOT unmounted by a person switch on its own (AppShell navigates to that person's `lastTab`,
   usually this one), so without the key one person's expanded list shows on the next person's

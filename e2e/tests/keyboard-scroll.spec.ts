@@ -238,7 +238,9 @@ test.describe('the exercise search screen', () => {
           // The field, not the Log page's trigger button of the same name.
           const el = e.target as HTMLElement;
           if (el.tagName !== 'INPUT' || el.getAttribute('aria-label') !== 'Search all exercises') return;
-          (window as any).__rowsAtFocus ??= document.querySelectorAll('section button[id][aria-label]').length;
+          // Scoped to the search screen: the Log page under it is only hidden, and a new person's
+          // starters there are the same rows (ExerciseSearchResults).
+          (window as any).__rowsAtFocus ??= document.querySelectorAll('.exercise-search-screen button[id][aria-label]').length;
         },
         true,
       );
