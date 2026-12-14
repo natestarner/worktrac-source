@@ -68,6 +68,11 @@ const PANELS = [
     title: 'Works with<br><em>no signal</em>', sub: 'Sets save on your phone first,<br>then sync.' },
   { scene: '07-muscles', shot: { phone: '08-muscles', tablet: '04-trends-overview' },
     title: 'Every muscle,<br><em>counted</em>', sub: 'Sets per muscle,<br>shaded on the body.' },
+  // Huddle 2.0 (Nate, Dec 13): family and timed routines.
+  { scene: '08-routine-player', shot: '10-routine-player',
+    title: 'Work out<br><em>together</em>', sub: 'One clock, everyone&rsquo;s<br>own targets.' },
+  { scene: '09-routine-builder', shot: '09-routine-builder',
+    title: 'Build a<br><em>routine</em>', sub: 'Warm-up, rounds,<br>cool-down.' },
 ];
 
 // One layout per device family. `frame` is Apple's PNG and where its screen opening sits; the raw

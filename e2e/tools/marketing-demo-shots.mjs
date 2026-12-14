@@ -15,6 +15,10 @@
  *   app-trends-secondary.jpg  Sam's workouts per week
  *   ...-phone.jpg        each of those three again at phone width, for <picture> on small screens:
  *                        a 1000px-wide capture shrunk to a phone's column leaves 5px text
+ *   app-routine.jpg      the family routine playing for Alex, Sam and Jordan (Huddle 2.0): a full phone
+ *                        screen like the offline one. Starting a timed routine starts a workout, so it
+ *                        needs ALLOW_WRITES=1; it ends the run and discards the review, which ends the
+ *                        empty workout. Needs demo-household.mjs's "Saturday Circuit" (--family-routine).
  *   app-offline(-dark).jpg    the offline banner with two sets waiting, light and dark: a full phone
  *                        screen like the hero phone, since the page shows it in the same frame
  *   <OG_IMAGE>           the 1200 x 630 link preview, built from the hero phone capture
@@ -51,9 +55,11 @@ if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=.
 // Declared up here, not beside ogImage(): the scenes run from top-level code above that function,
 // so a const declared below them is still uninitialised when the og scene reads it.
 const OG_IMAGE = 'og-image-2026-11.png';
-const SCENES = (process.env.SCENES || 'trends,muscles,workout,offline,og').split(',');
-if (SCENES.includes('workout') && process.env.ALLOW_WRITES !== '1') {
-  throw new Error('the workout scene logs real sets: set ALLOW_WRITES=1, or leave it out of SCENES');
+const SCENES = (process.env.SCENES || 'trends,muscles,workout,routine,offline,og').split(',');
+for (const writer of ['workout', 'routine']) {
+  if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
+    throw new Error(`the ${writer} scene writes: set ALLOW_WRITES=1, or leave it out of SCENES`);
+  }
 }
 const SHOTS = join(ASSETS, 'shots');
 mkdirSync(SHOTS, { recursive: true });
@@ -88,6 +94,7 @@ try {
     }
   }
   if (SCENES.includes('workout')) await workoutScenes();
+  if (SCENES.includes('routine')) await routine();
   if (SCENES.includes('offline')) for (const scheme of ['light', 'dark']) await offline(scheme);
   if (SCENES.includes('og')) await ogImage();
 } finally {
@@ -338,6 +345,39 @@ async function figureScenes(f, suffix) {
   });
   console.log(`app-log${suffix}.jpg`);
 
+}
+
+// The family routine on the circuit's first step: one clock, each person's own target under their
+// name. Ended and its review discarded afterwards, so nothing is logged and its workout ends empty.
+async function routine() {
+  const NAME = 'Saturday Circuit';
+  const s = await open(PHONE);
+  await s.person('Alex');
+  await s.tab('Routines');
+  await s.page.locator('.card').filter({ has: s.page.locator('.routine-card-title', { hasText: NAME }) })
+    .getByRole('button', { name: 'Start routine' }).click();
+  const ask = s.page.getByRole('dialog', { name: "Who's doing this?" });
+  for (const who of ['Sam', 'Jordan']) await ask.getByRole('checkbox', { name: who }).check();
+  await ask.getByRole('button', { name: 'Start for 3' }).click();
+  const player = s.page.getByRole('region', { name: 'Routine player' });
+  try {
+    await player.getByRole('heading', { name: 'Jump Rope' }).waitFor({ timeout: 30_000 });
+    await player.getByRole('button', { name: 'Skip step', exact: true }).click();
+    await player.getByRole('heading', { name: 'Kettlebell Swing' }).waitFor({ timeout: 30_000 });
+    await s.page.waitForTimeout(6_000);
+    await s.page.screenshot({ path: join(SHOTS, 'app-routine.jpg'), type: 'jpeg', quality: 88 });
+    console.log('app-routine.jpg');
+  } finally {
+    await player.getByRole('button', { name: 'End', exact: true }).click();
+    await s.page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
+    const review = s.page.getByRole('region', { name: 'Routine review' });
+    await review.getByRole('button', { name: 'Discard this routine' }).click();
+    await s.page.getByRole('dialog', { name: 'Discard this routine?' }).getByRole('button', { name: 'Discard' }).click();
+    await review.waitFor({ state: 'detached' });
+    await s.page.waitForLoadState('networkidle');
+    console.log('cleaned up: routine ended and its review discarded');
+    await s.ctx.close();
+  }
 }
 
 // Two sets logged with the network cut, so the app's own banner says what is waiting. The context
