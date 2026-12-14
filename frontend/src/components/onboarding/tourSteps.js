@@ -57,7 +57,7 @@ export const TOUR_STEPS = [
     id: 'exercise-search',
     anchor: TOUR_ANCHORS.EXERCISE_SEARCH,
     title: 'Search the whole library',
-    body: 'Type here to search for an exercise. Favorite exercises sit below for quick selection.',
+    body: 'Type here to search the whole library. What you favorite or log shows up below for next time.',
     screen: { route: '/app/log', exercise: 'none' },
   },
   {
