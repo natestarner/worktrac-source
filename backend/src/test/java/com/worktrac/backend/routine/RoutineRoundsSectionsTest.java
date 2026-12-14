@@ -151,9 +151,10 @@ class RoutineRoundsSectionsTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void startingToUseRoundsOrSectionsNeedsEarlyAccessButKeepingThemDoesNot() throws Exception {
-        create(body(List.of(step(null, exerciseIds.get(0), "main")), 2, null, null)).andExpect(status().isConflict());
-        create(body(List.of(step(null, exerciseIds.get(0), "warmup")), 1, null, null)).andExpect(status().isConflict());
+    void roundsAndSectionsNeedNoSwitchOnceReleasedAndKeepingThemNeverDid() throws Exception {
+        // Released in 2.0 (EarlyAccessFeature.TIMED_ROUTINES): every household may start using them.
+        create(body(List.of(step(null, exerciseIds.get(0), "main")), 2, null, null)).andExpect(status().isOk());
+        create(body(List.of(step(null, exerciseIds.get(0), "warmup")), 1, null, null)).andExpect(status().isOk());
         // A plain routine is unaffected.
         create(body(List.of(step(null, exerciseIds.get(0), "main")), 1, null, null)).andExpect(status().isOk());
 

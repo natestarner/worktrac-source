@@ -56,14 +56,16 @@ async function seedRoutine(page: Page, request: APIRequestContext, personName: s
 }
 
 test.describe('Family routines', () => {
-  test('a household without early access is offered no Family switch', async ({ page, request }) => {
+  // Huddle 2.0 released family routines to every household: no early-access switch is needed.
+  test('every household is offered the Family switch, with no early-access switch', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
     await addPerson(page, 'Sam');
 
     await routinesTab(page).click();
     await page.getByRole('button', { name: 'New routine' }).click();
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Family' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'Family' })).toHaveCount(1);
+    await expect(page.getByRole('checkbox', { name: 'Timed' })).toHaveCount(1);
   });
 
   test('the owner shares a routine, and a member sees it locked in their Family group', async ({ page, request }) => {

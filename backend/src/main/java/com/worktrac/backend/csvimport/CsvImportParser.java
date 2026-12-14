@@ -61,6 +61,12 @@ public class CsvImportParser {
     // only onto an exercise the import CREATES (CsvImportService), like the create it stands in for.
     static final String PRIMARY_MUSCLES = "primary muscles";
     static final String SECONDARY_MUSCLES = "secondary muscles";
+    // A timed routine's set facts (V145, V148). Optional, never a reason to reject a row: the set
+    // is the point, and WorkoutSet#recordTimedStep drops any that doesn't fit the set's measure.
+    static final String TIME_TAKEN = "time taken (sec)";
+    static final String CLOCK_TIMED = "clock timed";
+    static final String WEIGHT_NOT_RECORDED = "weight not recorded";
+    static final String REPS_NOT_RECORDED = "reps not recorded";
 
     // Noon rather than midnight, when a file carries no Time. History renders in local time, so a
     // set stamped 00:00 UTC shows up on the PREVIOUS day for anyone west of Greenwich -- the
@@ -206,12 +212,13 @@ public class CsvImportParser {
             String sessionNote,
             List<String> primaryMuscles,
             List<String> secondaryMuscles,
+            ParsedImport.TimedFacts timed,
             Instant resolvedCreatedAt) {
 
         RawRow withCreatedAt(Instant createdAt) {
             return new RawRow(line, exerciseName, date, time, sessionStart, live, setNumber, weight, unit,
                     reps, durationSeconds, restSeconds, exerciseNote, favorite, tags, sessionNote,
-                    primaryMuscles, secondaryMuscles, createdAt);
+                    primaryMuscles, secondaryMuscles, timed, createdAt);
         }
     }
 
@@ -352,9 +359,17 @@ public class CsvImportParser {
         List<String> primaryMuscles = splitList(cell(row, columns, PRIMARY_MUSCLES));
         List<String> secondaryMuscles = splitList(cell(row, columns, SECONDARY_MUSCLES));
 
+        // Lenient like Rest: a time below a second, or a flag that isn't "Yes", is simply not there.
+        Integer timeTaken = optionalInt(cell(row, columns, TIME_TAKEN));
+        ParsedImport.TimedFacts timed = new ParsedImport.TimedFacts(
+                timeTaken != null && timeTaken >= 1 ? timeTaken : null,
+                yes(cell(row, columns, CLOCK_TIMED)),
+                yes(cell(row, columns, WEIGHT_NOT_RECORDED)),
+                yes(cell(row, columns, REPS_NOT_RECORDED)));
+
         return new RawRow(line, exerciseName, date, time, sessionStart, live, setNumber, weight, unit,
                 reps == null ? 0 : reps, duration, rest, exerciseNote, favorite, tags, sessionNote,
-                primaryMuscles, secondaryMuscles, null);
+                primaryMuscles, secondaryMuscles, timed, null);
     }
 
     // ── Defaults and grouping ──────────────────────────────────────────────────────────────────
@@ -419,7 +434,7 @@ public class CsvImportParser {
                 parsedRows.add(new ParsedImport.ParsedRow(r.line(), r.exerciseName(), r.resolvedCreatedAt(),
                         r.setNumber(), r.weight(), r.unit(), r.reps(), r.durationSeconds(), r.restSeconds(),
                         r.exerciseNote(), r.favorite(), r.tags(), r.sessionNote(), r.primaryMuscles(),
-                        r.secondaryMuscles()));
+                        r.secondaryMuscles(), r.timed()));
             }
             sessions.add(new ParsedImport.ParsedSession(startedAt, endedAt, manual, parsedRows));
         }
@@ -466,6 +481,10 @@ public class CsvImportParser {
             return null;
         }
         return row.get(index);
+    }
+
+    private static boolean yes(String cell) {
+        return cell != null && "yes".equalsIgnoreCase(cell.trim());
     }
 
     private Integer optionalInt(String cell) {

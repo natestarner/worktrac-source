@@ -40,10 +40,19 @@ public record ParsedImport(
             String sessionNote,
             // Muscle names or codes as the file wrote them; empty when the file has none.
             List<String> primaryMuscles,
-            List<String> secondaryMuscles) {
+            List<String> secondaryMuscles,
+            // A timed routine's set facts; NONE when the file has none of them.
+            TimedFacts timed) {
 
         public boolean isHold() {
             return durationSeconds != null;
         }
+    }
+
+    // The four columns a timed routine's review saves beside the measure (V145, V148), as the file
+    // said them. WorkoutSet#recordTimedStep decides which of them the set can carry.
+    public record TimedFacts(Integer elapsedSeconds, boolean clockTimed, boolean weightNotRecorded,
+                             boolean repsNotRecorded) {
+        public static final TimedFacts NONE = new TimedFacts(null, false, false, false);
     }
 }

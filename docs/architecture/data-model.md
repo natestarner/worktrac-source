@@ -515,7 +515,9 @@ heads). Reorder takes the whole list, family routines included, and writes each 
 home; every build sends the whole list it shows, so builds from before family routines still match.
 The list costs one extra query only when it holds somebody else's family routine.
 
-**Early access.** Family routines ship switched off. `accounts.early_access` (V137) holds the
+**Early access (released in Huddle 2.0).** Family routines shipped switched off; 2.0 set
+`released = true` for every household, free on every plan (Nate, Dec 13), and the gates below stay
+as a kill switch. Before that: `accounts.early_access` (V137) holds the
 unreleased features switched on for one household from the admin portal (production included);
 `/me` tells the app, and the server refuses Family for a household without it. Releasing the
 feature is flipping `EarlyAccessFeature.FAMILY_ROUTINES`'s `released` flag. The builder's target
@@ -606,7 +608,8 @@ beside the person's own targets ("Target 5:00 · rest 0:30 · Easy pace"). Shown
 (`docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`). That line stays for a timed routine
 the player is not running.
 
-**Early access.** `EarlyAccessFeature.TIMED_ROUTINES`, switched on per household like Family. The
+**Early access (released in Huddle 2.0, like Family).** `EarlyAccessFeature.TIMED_ROUTINES`,
+switched on per household like Family until 2.0 released it. The
 server refuses turning Timed on without it (409, with a sentence for people); turning it off never
 needs it, and a timed routine stays timed and editable if the household loses it.
 
@@ -615,7 +618,7 @@ change, and builder polish beyond the plan.
 
 ## The player (phase 4)
 
-`Start routine` on a timed routine (with early access) opens a full-screen player at `/app/play`
+`Start routine` on a timed routine opens a full-screen player at `/app/play`
 instead of the routine flow: a 10-second get-ready, then each step and its rest, one segment after
 another. A Countdown counts down and moves on; an Until done step shows the target, counts up and
 waits for Done. Cues: beeps on the last three seconds (with a haptic), a halfway cue, and a get-ready
@@ -710,8 +713,8 @@ workout would have replaced the session bar's workout on the device.
   volume, and shows the reps as "—" ("35 lb × —"). V148 also re-covers the two set indexes the stats loads use.
 
 The rules live once per side, `SetMeasures#ranksOnValue` / `#ranksOnWeight` / `#activeSeconds` and
-`formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV import and export
-of the four is deferred (`import-export.md`).
+`formulas.js`'s twins, pinned by `shared/record-rules/set-measures-cases.json`. CSV export and import
+carry all four as the file's last columns (`import-export.md`, "A timed routine's set facts").
 
 ## Rounds and sections (V147)
 
@@ -730,7 +733,7 @@ client could send a warm-up step after a workout step; the server's stable sort 
 keeps the stored order meaningful (the player reads it top to bottom), and the draft does the same
 on load.
 
-**Why early access gates only the start.** The switch is the same as Timed: a household that
+**Why the switch gates only the start** (released in 2.0, kept as a kill switch). The switch is the same as Timed: a household that
 loses early access keeps what it built, and an older build saving such a routine sends no rounds
 and no sections, which the server reads as "leave them".
 

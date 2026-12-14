@@ -223,20 +223,20 @@ class TimedRoutineTest extends AbstractIntegrationTest {
     class EarlyAccess {
 
         @Test
-        void aHouseholdWithoutItCannotMakeATimedRoutine() throws Exception {
+        void releasedEveryHouseholdCanMakeATimedRoutineWithoutASwitch() throws Exception {
             create(ownerToken, ownerPersonId, body("Intervals", "timed", null,
                     List.of(step(null, exerciseIds.get(0), "countdown", 300, null, null))))
-                    .andExpect(status().isConflict());
+                    .andExpect(status().isOk());
         }
 
         @Test
-        void aHouseholdWithoutItCannotTurnTimedOnForAnExistingRoutine() throws Exception {
+        void releasedEveryHouseholdCanTurnTimedOnForAnExistingRoutine() throws Exception {
             long routineId = json(create(ownerToken, ownerPersonId, body("Legs", "standard", null,
                     List.of(legacyStep(null, exerciseIds.get(0))))).andExpect(status().isOk())).get("id").asLong();
             save(ownerToken, ownerPersonId, routineId, body("Legs", "timed", null,
                     List.of(step(null, exerciseIds.get(0), "countdown", 30, null, null))))
-                    .andExpect(status().isConflict());
-            assertThat(reload(routineId).get("routineType").asText()).isEqualTo("standard");
+                    .andExpect(status().isOk());
+            assertThat(reload(routineId).get("routineType").asText()).isEqualTo("timed");
         }
 
         @Test

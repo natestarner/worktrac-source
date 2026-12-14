@@ -214,19 +214,18 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
     @DisplayName("early access")
     class EarlyAccess {
 
+        // Released in 2.0 (EarlyAccessFeature): every household has it, with no switch of its own.
         @Test
-        void aHouseholdWithoutItCannotTurnFamilyOn() throws Exception {
+        void releasedEveryHouseholdCanTurnFamilyOnWithoutASwitch() throws Exception {
             create(ownerToken, ownerPersonId, body("Family Night", true, List.of(row(null, exerciseIds.get(0), null, null))))
-                    .andExpect(status().isConflict());
+                    .andExpect(status().isOk());
         }
 
         @Test
         void meSaysWhichFeaturesAreOn() throws Exception {
-            JsonNode before = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(memberToken))));
-            assertThat(before.get("account").get("earlyAccess")).isEmpty();
-            earlyAccess(true);
-            JsonNode after = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(memberToken))));
-            assertThat(after.get("account").get("earlyAccess").get(0).asText()).isEqualTo("family_routines");
+            JsonNode me = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(memberToken))));
+            assertThat(me.get("account").get("earlyAccess").get(0).asText()).isEqualTo("family_routines");
+            assertThat(me.get("account").get("earlyAccess").toString()).contains("timed_routines");
         }
 
         @Test

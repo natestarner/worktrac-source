@@ -194,27 +194,20 @@ describe('HelpTab', () => {
   });
 });
 
-// Phase 2a: family routines are described only to a household with early access to them, so
-// everyone else's handbook (and the export the AI connector serves) is unchanged until release.
+// Huddle 2.0 released family and timed routines to everyone, so every handbook explains them,
+// and so does the export the AI connector serves (helpExport.test.jsx renders with no account).
 describe('HelpTab family routines', () => {
   beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
 
-  it('says nothing about family routines without early access', () => {
+  it('explains Family to every household, with no early-access label', () => {
     authState.value = { client: null, account: {} };
     renderHelp();
-    expect(screen.queryByRole('heading', { name: 'Family routines (early access)' })).not.toBeInTheDocument();
-  });
-
-  // Targets show only on timed routines (Nate, Dec 6), which no routine is yet: the handbook
-  // promises nothing about them.
-  it('explains Family to a household with early access, and nothing about targets', () => {
-    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
-    renderHelp();
-    expect(screen.getByRole('heading', { name: 'Family routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Family routines' })).toBeInTheDocument();
     expect(screen.getByText(/can start it, but not change it/)).toBeInTheDocument();
     // Phase 2b: starting one asks who is doing it.
     expect(screen.getByText(/lists everyone\s+you can log for/)).toBeInTheDocument();
-    expect(screen.queryByText(/targets/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/early access/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/trying .* early/i)).not.toBeInTheDocument();
     authState.value = { client: null };
   });
 });
@@ -223,29 +216,21 @@ describe('HelpTab family routines', () => {
 describe('HelpTab timed routines', () => {
   beforeEach(() => useUI.mockReturnValue({ startTour: vi.fn() }));
 
-  it('says nothing about timed routines without early access', () => {
-    authState.value = { client: null, account: { earlyAccess: ['family_routines'] } };
-    renderHelp();
-    expect(screen.queryByRole('heading', { name: 'Timed routines (early access)' })).not.toBeInTheDocument();
+  it("explains the step settings, everyone's own targets and the player to every household", () => {
     authState.value = { client: null };
-  });
-
-  it("explains the step settings, everyone's own targets and the player to a household with early access", () => {
-    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
     renderHelp();
-    expect(screen.getByRole('heading', { name: 'Timed routines (early access)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Timed routines' })).toBeInTheDocument();
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
     expect(screen.getByText(/you see a dash, never anyone\s+else.s\s+numbers/)).toBeInTheDocument();
     expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
     expect(screen.getByText(/keeps going in the mini player at the bottom of every page/)).toBeInTheDocument();
     expect(screen.getByText(/Countdown you skipped, or any step left in its first 5 seconds, counts as skipped/)).toBeInTheDocument();
     expect(screen.getByText(/it skips the step and its rest, straight to the next\s+exercise/)).toBeInTheDocument();
-    authState.value = { client: null };
   });
 
   // Phase 5: the review.
   it('explains the review, what a saved routine counts for, and that it never lands in today', () => {
-    authState.value = { client: null, account: { earlyAccess: ['timed_routines'] } };
+    authState.value = { client: null };
     renderHelp();
     expect(screen.getByText(/also starts your workout/)).toBeInTheDocument();
     expect(screen.getByText(/and is never logged\s+twice/)).toBeInTheDocument();

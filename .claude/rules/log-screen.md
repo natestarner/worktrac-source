@@ -862,7 +862,7 @@ and nothing else: it never writes the weight, reps or Time fields
   `LogTab`, formatted by `timedSteps.js#formatStepTarget`, the one rule the builder uses too. The rest
   is as it is RUN (`restAfter`: none after the last step). On any other routine it is the targets
   alone, exactly as before.
-- **Nothing counts down here, ever: the player does (phase 4).** With early access, starting a timed
+- **Nothing counts down here, ever: the player does (phase 4).** Starting a timed
   routine opens the player (`components/timed/`, below) instead of today's routine flow, so this
   line shows the step's time only where the player is not running it. Don't start a timer from it.
 - Pinned by `ExerciseDetail.test.jsx`'s "Target line" block (verified red without the note).

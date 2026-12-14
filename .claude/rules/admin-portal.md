@@ -41,6 +41,8 @@ The four exceptions (any new admin action touching app data needs the same expli
 3. `POST` / `DELETE /api/admin/accounts/{id}/comp` — granting a household a paid plan. See below.
 4. `PUT /api/admin/accounts/{id}/early-access/{feature}` — switching an unreleased feature on for
    one household (V137). Signed off in the timed and family routines plan ("Early access"). See below.
+   Family and timed routines were released in 2.0, so today the list it offers is empty until the
+   next unreleased feature is added to `EarlyAccessFeature`.
 
 **Keep a new admin route on `AdminController`.** Both admin controllers are on
 `HandlerPermissionCoverageTest`'s exempt list by class name, so a route on a *new* class fails the

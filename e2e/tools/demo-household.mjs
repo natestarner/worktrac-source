@@ -17,6 +17,10 @@
  *   API=https://api.huddle.fitness  *     node tools/demo-household.mjs --creds ../../claude_reviewer.txt --body-weight --write
  *                                                       add weekly weigh-ins (Alex, Sam) to an
  *                                                       account already holding the household
+ *   API=... node tools/demo-household.mjs --creds <file> --family-routine --write
+ *                                                       add the family timed routine (Huddle 2.0) to
+ *                                                       an account already holding the household;
+ *                                                       a fresh seed writes it too
  *
  * Credentials come from `--creds <file>` (REVIEWER_EMAIL= / REVIEWER_PASSWORD= lines, kept OUTSIDE
  * the repo) or DEMO_EMAIL / DEMO_PASSWORD. Never put a real account's credentials in this file or in
@@ -45,6 +49,7 @@ const WRITE = process.argv.includes('--write');
 const REGISTER = process.argv.includes('--register');
 const REPLACE = process.argv.includes('--replace');
 const BODY_WEIGHT = process.argv.includes('--body-weight');
+const FAMILY_ROUTINE = process.argv.includes('--family-routine');
 const argValue = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] : undefined; };
 const CREDS = argValue('--creds');
 // The record of the workouts this tool wrote for the PRIMARY person, beside the credentials file.
@@ -595,6 +600,61 @@ if (BODY_WEIGHT) {
   process.exit(0);
 }
 
+// ------------------------------------------------------------------ the family timed routine (2.0)
+// One routine the three do together on Saturdays: a warm-up, three rounds of a circuit, a cool-down,
+// with each person's own targets. It is what the App Store and marketing captures of the routine
+// builder and player show. Made in Alex's list (he is the primary person, so it is his to change) and
+// shared with the household. Refuses an account that already has it, so it cannot double up.
+const FAMILY_ROUTINE_NAME = 'Saturday Circuit';
+async function seedFamilyRoutine() {
+  const list = await call('GET', '/api/people');
+  const alex = primaryOf(list);
+  if (alex.name !== 'Alex') throw new Error(`the primary person is "${alex.name}", not Alex`);
+  if ((await call('GET', `/api/people/${alex.id}/routines`)).some((r) => r.name === FAMILY_ROUTINE_NAME)) {
+    throw new Error(`${FAMILY_ROUTINE_NAME} is already there -- refusing to add a second`);
+  }
+  const catalog = await call('GET', '/api/exercises');
+  const id = (name) => {
+    const e = catalog.find((x) => x.name === name);
+    if (!e) throw new Error(`catalog has no "${name}"`);
+    return e.id;
+  };
+  // [exercise, section, mode, seconds, rest after, note, { person: [weight, reps] }]
+  const steps = [
+    ['Jump Rope', 'warmup', 'countdown', 120, null, 'Easy pace', {}],
+    ['Kettlebell Swing', 'main', 'until_done', null, 20, 'Hips, not arms',
+      { Alex: [44, 15], Sam: [26, 15], Jordan: [18, 12] }],
+    ['Dumbbell Goblet Squat', 'main', 'until_done', null, 20, null,
+      { Alex: [60, 10], Sam: [35, 10], Jordan: [25, 10] }],
+    ['Push-up', 'main', 'until_done', null, 20, null, { Alex: [0, 15], Sam: [0, 10], Jordan: [0, 12] }],
+    ['Plank', 'main', 'countdown', 45, null, null, {}],
+    ['Cat-Cow', 'cooldown', 'countdown', 60, null, null, {}],
+  ];
+  const created = await call('POST', `/api/people/${alex.id}/routines`, {
+    name: FAMILY_ROUTINE_NAME, family: true, routineType: 'timed', rounds: 3, roundRestSeconds: 60,
+    exercises: steps.map(([name, section, stepMode, durationSeconds, restAfterSeconds, note, t]) => ({
+      exerciseId: id(name), section, stepMode, durationSeconds, restAfterSeconds, note,
+      ...(t.Alex ? { targetWeight: t.Alex[0], targetReps: t.Alex[1], targetUnit: 'lb' } : {}),
+    })),
+  });
+  // Everyone else's own targets, by step id (each person writes only their own).
+  for (const who of ['Sam', 'Jordan']) {
+    const p = list.find((x) => x.name === who);
+    if (!p) throw new Error(`no ${who} in this account -- seed the household first`);
+    const targets = created.exercises.map((step, i) => {
+      const t = steps[i][6][who];
+      return t ? { stepId: step.id, targetWeight: t[0], targetReps: t[1], targetUnit: 'lb' } : null;
+    }).filter(Boolean);
+    await call('PUT', `/api/people/${p.id}/routines/${created.id}/targets`, { targets });
+  }
+  console.log(`wrote ${FAMILY_ROUTINE_NAME}: a family timed routine, ${steps.length} steps, 3 rounds`);
+}
+if (FAMILY_ROUTINE) {
+  if (!WRITE) throw new Error('--family-routine writes: add --write');
+  await seedFamilyRoutine();
+  process.exit(0);
+}
+
 // ------------------------------------------------------------------ --replace: empty the account
 // Sam and Jordan are removed (that deletes their whole history). Alex is the account's primary
 // person, which the app won't remove, so his routines are deleted and every set of every workout he
@@ -650,6 +710,9 @@ async function wipe() {
 }
 
 if (REPLACE) await wipe();
+// A household registered here starts with the muscle highlighter off (V102's default); the screenshot
+// account has it on, and the capture tools' muscle scenes need it, so a local copy matches.
+if (REGISTER) await call('PUT', '/api/account/muscle-map', { enabled: true });
 let people = await call('GET', '/api/people');
 for (const p of people) {
   const h = await call('GET', `/api/people/${p.id}/history`);
@@ -714,4 +777,5 @@ for (const { person, sessions, notes } of plans) {
   if (shown + hidden !== sessions.length) throw new Error(`${person.name}: wrote ${sessions.length} workouts but the account shows ${shown} + ${hidden} hidden`);
   console.log(`wrote ${person.name}: ${sessions.length} workouts (${shown} in History, ${hidden} older), ${n} sets, ${notes.length} notes, ${person.rotation.length} routines`);
 }
+await seedFamilyRoutine();
 console.log('done');

@@ -10,7 +10,6 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
-import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 
 // The end-user handbook. Invariants + what invalidates them: `.claude/rules/user-facing-help.md`.
 //
@@ -61,12 +60,6 @@ export default function HelpTab() {
   const { startTour } = useUI();
   const auth = useAuth();
   const appStoreUrl = auth.client?.appStoreUrl || null;
-  // Family routines are described only to a household with early access to them (phase 2a): until
-  // they are released, everyone else's handbook -- and the export the AI connector serves
-  // (helpExport.test.jsx renders with no account) -- says exactly what it always did.
-  const familyRoutines = hasEarlyAccess(auth.account, EARLY_ACCESS.FAMILY_ROUTINES);
-  // Timed routines (phase 3), the same way: only a household with early access reads about them.
-  const timedRoutines = hasEarlyAccess(auth.account, EARLY_ACCESS.TIMED_ROUTINES);
   // Sign in with Apple / Google is described only where it is actually offered: this environment's
   // config.json names the providers (lib/native/socialSignIn.js). Production carries none until
   // launch, so its handbook says exactly what it always did. Words branching on configuration, not
@@ -525,126 +518,122 @@ export default function HelpTab() {
           are the ones waiting for you when you walk in.
         </p>
 
-        {familyRoutines && (
-          <>
-            <h3 className="help-h3">Family routines (early access)</h3>
-            <p>
-              Your household is trying family routines early. With two or more people, a routine has a{' '}
-              <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
-              <T>Routines</T> tab, at the top of each list, marked <strong>Family</strong>. Everyone can
-              move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
-              nobody else. Whoever made it, the account holder and trusted members change its steps and
-              their order. Everyone else sees who manages it and can start it, but not change it.
-            </p>
-            <p>
-              Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
-              you can log for. Whoever did it with you last time is already ticked (just you the first
-              time), so a regular group is one tap. Each person ticked gets the routine on their own Log,
-              at their own step with their own pills: switch people to log for each, and each picks up
-              where they left off. Each person ends it on their own, and it counts as a time done for
-              each person who logged a set. The routine&rsquo;s report lists who did it with you.
-            </p>
-            <p>
-              Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
-              you an ordinary routine of your own to change. Family routines aren&rsquo;t offered where people
-              can&rsquo;t see each other&rsquo;s training. <ChipWait />
-            </p>
-          </>
-        )}
+        <>
+          <h3 className="help-h3">Family routines</h3>
+          <p>
+            With two or more people, a routine has a{' '}
+            <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
+            <T>Routines</T> tab, at the top of each list, marked <strong>Family</strong>. Everyone can
+            move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
+            nobody else. Whoever made it, the account holder and trusted members change its steps and
+            their order. Everyone else sees who manages it and can start it, but not change it.
+          </p>
+          <p>
+            Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
+            you can log for. Whoever did it with you last time is already ticked (just you the first
+            time), so a regular group is one tap. Each person ticked gets the routine on their own Log,
+            at their own step with their own pills: switch people to log for each, and each picks up
+            where they left off. Each person ends it on their own, and it counts as a time done for
+            each person who logged a set. The routine&rsquo;s report lists who did it with you.
+          </p>
+          <p>
+            Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
+            you an ordinary routine of your own to change. Family routines aren&rsquo;t offered where people
+            can&rsquo;t see each other&rsquo;s training. <ChipWait />
+          </p>
+        </>
 
-        {timedRoutines && (
-          <>
-            <h3 className="help-h3">Timed routines (early access)</h3>
-            <p>
-              Your household is trying timed routines early. A routine has a <T>Timed</T> switch under its
-              name. Turn it on and each step gets its own settings: open a step to choose{' '}
-              <strong>Countdown</strong> (it counts down and moves on by itself) or <strong>Until done</strong>{' '}
-              (it shows the target and waits for you), its time, the rest after it, and a step note everyone
-              doing it sees (&ldquo;Easy pace&rdquo;). Cardio starts at 5:00, any other timed exercise at 0:30,
-              and an exercise you count in reps Until done. A Countdown with no time yet is marked{' '}
-              <strong>No time set</strong>. There is no rest after the last step of a section.
-            </p>
-            <p>
-              Each step is one set: to do an exercise twice, open its step and tap <T>Duplicate</T>. Rest shows
-              as its own line under its step (tap it to change it), and the bar at the bottom adds it all up
-              (&ldquo;About 52 min, plus 2 untimed steps&rdquo;). <T>Remove</T> is in the step too, and the
-              message it leaves has an <T>Undo</T>. Turning <T>Timed</T> off hides the settings and keeps them for when you turn
-              it back on, and <T>Copy to&hellip;</T> keeps them too.
-            </p>
-            <p>
-              A routine can have a <strong>warm-up</strong> and a <strong>cool-down</strong> that play once, around
-              the workout. Choose where new exercises go at the top of <T>Add exercises</T>, or drag a step past a
-              heading to move it. <T>Rounds</T> repeats the workout steps (up to 10 times), with a rest between
-              rounds that you can set to a time or to <strong>Until ready</strong>. A step with no time is counted
-              each time it plays, so three in the workout over 4 rounds are &ldquo;plus 12 untimed steps&rdquo;.
-            </p>
-            <p>
-              Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
-              a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
-              manages it sets the times. With no targets of your own you see a dash, never anyone else&rsquo;s
-              numbers.
-            </p>
-            <p>
-              <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
-              each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
-              seconds and a cue at halfway; an Until done step counts up until you tap{' '}
-              <T>Done, continue to</T> (the next step, by name). Each step shows its picture, its note, its how-to
-              video and your target; getting ready and resting, you see the next step&rsquo;s target. Rest counts
-              down between steps, and the bar under the clock names what&rsquo;s next: tap it to go there now.{' '}
-              <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the bottom; <T>Lock</T>{' '}
-              stops a pocket from tapping anything while the timer keeps going (hold to unlock). <T>Skip</T> on a
-              Countdown means you didn&rsquo;t do it: it skips the step and its rest, straight to the next
-              exercise. On an Until done step it moves on like <T>Done</T>. A phone call
-              pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
-            </p>
-            <p>
-              The bar at the top shows the warm-up, each round and the cool-down, filling as you go, with your
-              time so far and what&rsquo;s left. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
-              <T>Skip</T> or <T>Back</T> to move. Between rounds you rest for the routine&rsquo;s time, or, set to Until
-              ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
-              <T>Review and save</T>.
-            </p>
-            <p>
-              On a family routine one clock runs for everyone, with a line for each person and their own target
-              (a dash if they have none). On an Until done step each person taps their own check when they finish
-              (or <T>All done</T> for everyone); a check only marks you done and saves nothing.{' '}
-              <T>Continue to</T> moves everyone on whenever you&rsquo;re ready. <T>Who&rsquo;s working out</T> lets
-              someone drop out or join partway. Minimizing the player minimizes it for everyone doing the routine
-              on this phone or iPad.
-            </p>
-            <p>
-              Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
-              page: tap it to open the player again, or swipe it up (or tap the handle) to see what&rsquo;s next,
-              the targets and the checks. Its button does what the moment needs: pause, <T>Done</T>,{' '}
-              <T>Start</T> after a rest between rounds, or the checks so far on a family step. The rest timer stays
-              out of the way while a routine plays. If Huddle is closed or your phone locks, the routine keeps
-              time and opens where the clock says it is now; in the App Store app the phone also tells you each
-              step change. A routine left waiting for an hour ends itself.
-            </p>
-            <p>
-              Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
-              logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
-              one line with its rounds together, starting from the time each round actually took and the weight
-              and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
-              Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight, each
-              round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
-              person has a tab. A number nobody knows is highlighted with <strong>Add</strong>; type it in if
-              you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
-              <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
-              during the routine shows as saved and is never logged twice.
-            </p>
-            <p>
-              Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
-              workout, but not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
-              as it is counts as held for all of it, longest time included.
-              Saving then asks how to end the routine, like any other; on a family routine, ending the workout
-              ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
-              it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
-              goes into the workout it was done in, never today&rsquo;s. Starting, playing and saving a routine
-              all work offline; making or changing one needs a connection. <ChipGo />
-            </p>
-          </>
-        )}
+        <>
+          <h3 className="help-h3">Timed routines</h3>
+          <p>
+            A routine has a <T>Timed</T> switch under its
+            name. Turn it on and each step gets its own settings: open a step to choose{' '}
+            <strong>Countdown</strong> (it counts down and moves on by itself) or <strong>Until done</strong>{' '}
+            (it shows the target and waits for you), its time, the rest after it, and a step note everyone
+            doing it sees (&ldquo;Easy pace&rdquo;). Cardio starts at 5:00, any other timed exercise at 0:30,
+            and an exercise you count in reps Until done. A Countdown with no time yet is marked{' '}
+            <strong>No time set</strong>. There is no rest after the last step of a section.
+          </p>
+          <p>
+            Each step is one set: to do an exercise twice, open its step and tap <T>Duplicate</T>. Rest shows
+            as its own line under its step (tap it to change it), and the bar at the bottom adds it all up
+            (&ldquo;About 52 min, plus 2 untimed steps&rdquo;). <T>Remove</T> is in the step too, and the
+            message it leaves has an <T>Undo</T>. Turning <T>Timed</T> off hides the settings and keeps them for when you turn
+            it back on, and <T>Copy to&hellip;</T> keeps them too.
+          </p>
+          <p>
+            A routine can have a <strong>warm-up</strong> and a <strong>cool-down</strong> that play once, around
+            the workout. Choose where new exercises go at the top of <T>Add exercises</T>, or drag a step past a
+            heading to move it. <T>Rounds</T> repeats the workout steps (up to 10 times), with a rest between
+            rounds that you can set to a time or to <strong>Until ready</strong>. A step with no time is counted
+            each time it plays, so three in the workout over 4 rounds are &ldquo;plus 12 untimed steps&rdquo;.
+          </p>
+          <p>
+            Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
+            a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
+            manages it sets the times. With no targets of your own you see a dash, never anyone else&rsquo;s
+            numbers.
+          </p>
+          <p>
+            <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
+            each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
+            seconds and a cue at halfway; an Until done step counts up until you tap{' '}
+            <T>Done, continue to</T> (the next step, by name). Each step shows its picture, its note, its how-to
+            video and your target; getting ready and resting, you see the next step&rsquo;s target. Rest counts
+            down between steps, and the bar under the clock names what&rsquo;s next: tap it to go there now.{' '}
+            <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the bottom; <T>Lock</T>{' '}
+            stops a pocket from tapping anything while the timer keeps going (hold to unlock). <T>Skip</T> on a
+            Countdown means you didn&rsquo;t do it: it skips the step and its rest, straight to the next
+            exercise. On an Until done step it moves on like <T>Done</T>. A phone call
+            pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
+          </p>
+          <p>
+            The bar at the top shows the warm-up, each round and the cool-down, filling as you go, with your
+            time so far and what&rsquo;s left. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
+            <T>Skip</T> or <T>Back</T> to move. Between rounds you rest for the routine&rsquo;s time, or, set to Until
+            ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
+            <T>Review and save</T>.
+          </p>
+          <p>
+            On a family routine one clock runs for everyone, with a line for each person and their own target
+            (a dash if they have none). On an Until done step each person taps their own check when they finish
+            (or <T>All done</T> for everyone); a check only marks you done and saves nothing.{' '}
+            <T>Continue to</T> moves everyone on whenever you&rsquo;re ready. <T>Who&rsquo;s working out</T> lets
+            someone drop out or join partway. Minimizing the player minimizes it for everyone doing the routine
+            on this phone or iPad.
+          </p>
+          <p>
+            Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
+            page: tap it to open the player again, or swipe it up (or tap the handle) to see what&rsquo;s next,
+            the targets and the checks. Its button does what the moment needs: pause, <T>Done</T>,{' '}
+            <T>Start</T> after a rest between rounds, or the checks so far on a family step. The rest timer stays
+            out of the way while a routine plays. If Huddle is closed or your phone locks, the routine keeps
+            time and opens where the clock says it is now; in the App Store app the phone also tells you each
+            step change. A routine left waiting for an hour ends itself.
+          </p>
+          <p>
+            Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
+            logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
+            one line with its rounds together, starting from the time each round actually took and the weight
+            and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
+            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight, each
+            round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
+            person has a tab. A number nobody knows is highlighted with <strong>Add</strong>; type it in if
+            you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
+            <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
+            during the routine shows as saved and is never logged twice.
+          </p>
+          <p>
+            Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
+            workout, but not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
+            as it is counts as held for all of it, longest time included.
+            Saving then asks how to end the routine, like any other; on a family routine, ending the workout
+            ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
+            it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
+            goes into the workout it was done in, never today&rsquo;s. Starting, playing and saving a routine
+            all work offline; making or changing one needs a connection. <ChipGo />
+          </p>
+        </>
 
         <h3 className="help-h3">Running one</h3>
         <p>
@@ -1606,6 +1595,13 @@ export default function HelpTab() {
           <strong>Secondary Muscles</strong>. Importing uses them only for an exercise the file adds, so
           your own exercises keep their muscles when they move to another household. An exercise you
           already have keeps the muscles it has.
+        </p>
+        <p>
+          The last four columns carry what a timed routine saved: <strong>Time Taken (sec)</strong> for
+          a step you counted in reps, <strong>Clock Timed</strong> for a hold a Countdown stopped, and{' '}
+          <strong>Weight Not Recorded</strong> and <strong>Reps Not Recorded</strong> for a number left
+          empty in the review. Importing brings them back, so a set saved without a weight still
+          counts toward nothing rather than as bodyweight.
         </p>
         <p>
           Every default that actually got used is listed in the preview before you commit. You

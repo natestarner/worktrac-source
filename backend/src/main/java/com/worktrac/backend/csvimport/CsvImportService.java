@@ -328,6 +328,11 @@ public class CsvImportService {
 
                 WorkoutSet set = new WorkoutSet(session, person, exercise, row.weight(), row.reps(),
                         row.durationSeconds(), row.unit(), row.restSeconds(), row.createdAt(), null);
+                // Restored, like rest and created_at: what the review recorded, through the one
+                // normaliser the review's own save uses, so a fact the set can't carry is dropped.
+                ParsedImport.TimedFacts timed = row.timed();
+                set.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded(),
+                        timed.repsNotRecorded());
                 set.setImportBatchId(batch.getId());
                 pending.add(set);
                 if (pending.size() >= BATCH_SIZE) {
