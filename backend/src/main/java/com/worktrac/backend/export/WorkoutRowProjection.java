@@ -102,6 +102,7 @@ public class WorkoutRowProjection {
                 rows.add(new ExportRow(
                         session.getId(),
                         session.getStartedAt(),
+                        session.getEndedAt(),
                         session.isManual(),
                         set.getCreatedAt(),
                         exerciseId,

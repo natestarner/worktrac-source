@@ -159,6 +159,56 @@ class WorkoutEndTimeEditTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.endedAt").value("2026-06-09T09:00:00Z"));
     }
 
+    // Moving the start keeps the workout's length, so a move can push the end past now even when the
+    // start itself is in the past. Both are refused, with the end's own message.
+    @Test
+    void aWorkoutCannotBeMovedIntoTheFuture() throws Exception {
+        long session = pastWorkout("2026-06-15T10:00:00Z");
+        edit(session, null, Instant.parse("2026-06-15T11:30:00Z")).andExpect(status().isOk());
+
+        edit(session, NOW.plus(Duration.ofMinutes(1)), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A workout can't start in the future."));
+        edit(session, Instant.parse("2026-06-15T11:00:00Z"), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A workout can't end in the future."));
+
+        JsonNode unchanged = workout(session);
+        assertEquals("2026-06-15T10:00:00Z", unchanged.get("startedAt").asText(), "nothing was saved");
+        assertEquals("2026-06-15T11:30:00Z", unchanged.get("endedAt").asText());
+    }
+
+    // A workout still in progress closes itself 8 hours after its last set. Moving its start is not a
+    // set, so it must not bring that closing forward: it used to, by moving the last-set time back too.
+    @Test
+    void movingAWorkoutStillGoingBackADayLeavesItOpen() throws Exception {
+        logLiveSet();
+        long session = liveWorkoutId();
+
+        edit(session, NOW.minus(Duration.ofDays(1)), null).andExpect(status().isOk());
+
+        assertEquals(session, liveWorkoutId(), "still the workout in progress");
+        assertEquals(true, workout(session).get("endedAt").isNull(), "and not ended");
+    }
+
+    // Moved later than its last set, a workout still in progress that then closes itself ends at its
+    // new start, never before it.
+    @Test
+    void aWorkoutStillGoingMovedPastItsLastSetNeverEndsBeforeItStarts() throws Exception {
+        logLiveSet();
+        long session = liveWorkoutId();
+        clock.advance(Duration.ofMinutes(30));
+        Instant newStart = NOW.plus(Duration.ofMinutes(20));
+
+        edit(session, newStart, null).andExpect(status().isOk());
+        clock.advance(Duration.ofHours(9));
+        logLiveSet(); // the next set is what saves the close (a read only computes it)
+
+        JsonNode closed = workout(session);
+        assertEquals(newStart, Instant.parse(closed.get("startedAt").asText()));
+        assertEquals(newStart, Instant.parse(closed.get("endedAt").asText()), "closed at its start, not before it");
+    }
+
     @Test
     void aRequestWithNeitherTimeIsRefused() throws Exception {
         long session = pastWorkout("2026-06-10T18:00:00Z");

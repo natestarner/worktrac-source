@@ -217,15 +217,30 @@ public class WorkoutSessionService {
         }
 
         if (newStartedAt != null) {
-            Duration delta = Duration.between(session.getStartedAt(), newStartedAt);
-            // Shift every timestamp on the session by the same delta -- preserves the
-            // recorded duration (endedAt - startedAt) and the staleness window, rather than
-            // collapsing endedAt to the new startedAt and silently erasing how long the
-            // workout actually took.
-            if (session.getEndedAt() != null) {
-                session.setEndedAt(session.getEndedAt().plus(delta));
+            Instant now = Instant.now(clock);
+            if (newStartedAt.isAfter(now)) {
+                throw new IllegalArgumentException("A workout can't start in the future.");
             }
-            session.setLastActivityAt(session.getLastActivityAt().plus(delta));
+            Duration delta = Duration.between(session.getStartedAt(), newStartedAt);
+            // The workout moves and keeps its length: its end moves by the same amount, rather than
+            // collapsing to the new start and silently erasing how long the workout took. Its sets
+            // keep their own times. A set's time only orders the sets: nothing shows it beside the
+            // workout's times, and an export carries the workout's start and end on every row, so
+            // an import never has to infer them from the sets.
+            if (session.getEndedAt() != null) {
+                Instant movedEnd = session.getEndedAt().plus(delta);
+                if (movedEnd.isAfter(now)) {
+                    throw new IllegalArgumentException("A workout can't end in the future.");
+                }
+                session.setEndedAt(movedEnd);
+            }
+            // last_activity_at is when a set was last logged, which a new start does not change. It
+            // used to move by the same amount, and moving a workout still in progress back by more
+            // than AUTOCLOSE then closed it on the next read. It only has to stay at or after the
+            // start, because an auto-close ends the workout AT it.
+            if (session.getLastActivityAt().isBefore(newStartedAt)) {
+                session.setLastActivityAt(newStartedAt);
+            }
             session.setStartedAt(newStartedAt);
         }
         if (newEndedAt != null) {

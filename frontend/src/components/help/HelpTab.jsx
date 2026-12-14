@@ -1602,7 +1602,8 @@ export default function HelpTab() {
         <p>
           Everything else is optional and falls back to a stated default: <strong>Weight</strong>{' '}
           becomes 0 (bodyweight), <strong>Unit</strong> becomes your account default,{' '}
-          <strong>Time</strong> becomes midday, and without a <strong>Session Start</strong> column{' '}
+          <strong>Time</strong> becomes midday, <strong>Session End</strong> becomes the time of the
+          workout&rsquo;s last set, and without a <strong>Session Start</strong> column{' '}
           <strong>everything you did on one date is treated as one workout</strong>. Columns are
           matched by name, so their order in the file doesn&rsquo;t matter.
         </p>
