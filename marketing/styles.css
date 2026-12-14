@@ -1179,11 +1179,20 @@ img {
   border-radius: calc(var(--dev-w) * 0.125);
   padding-top: calc(var(--pt) * 62);
   background: #ffffff;
+  /* A column, so the screenshot gets exactly the height left under the status bar. A plain
+     height: 100% did that in Chrome but not in Safari, which resolved it against the screen's
+     whole height (padding included): the image overflowed by the bar's 62pt and its bottom was
+     clipped -- the routine player lost its controls on every iPhone (2026-12-13). */
+  display: flex;
+  flex-direction: column;
 }
 
-.device--iphone .device__screen picture {
+.device--iphone .device__screen picture,
+.device--iphone .device__screen > img,
+.device--iphone .device__screen > video {
   display: block;
-  height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .device--iphone .device__screen img,
@@ -1316,6 +1325,12 @@ img {
   .hero__stage .hero__device .device__screen picture,
   .hero__stage .hero__device .device__screen img {
     height: auto;
+  }
+
+  /* The iPad's screen takes its height FROM the screenshot, so the phone's flex column (which
+     shares out a fixed height) would collapse it to nothing. */
+  .hero__stage .hero__device .device__screen {
+    display: block;
   }
 
   .hero__stage .hero__device .device__screen::before,
