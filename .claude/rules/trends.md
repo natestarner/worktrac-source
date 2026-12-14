@@ -9,6 +9,7 @@ paths:
   - "frontend/src/utils/historyPrFlags*"
   - "frontend/src/utils/prDetection*"
   - "frontend/src/utils/exerciseSummaryFromHistory*"
+  - "frontend/src/components/shared/PrBadge.jsx"
   - "shared/record-rules/**"
 ---
 
@@ -121,7 +122,12 @@ an **alert** fill — `--color-pr-est1rm-bg` was CIEDE2000 **2.21** from `--colo
 the just-noticeable-difference threshold, so a personal record was drawn in the error colour. The
 derivation and the measured margins are in `index.css`'s `--color-record-*` block. Don't
 reintroduce a per-type tint: if two record types need telling apart, that is a glyph or a label
-problem. `CELEBRATED_PR_TYPES` is **derived** from
+problem. **A hold's record is drawn with a clock** (`PrBadge.jsx#recordGlyph` → `longestTime`), not
+the trophy, because History's key defines the trophy as an estimated 1RM. It is still the
+`est1rm` record (seconds, through `comparableValue`) in every other sense: don't add a fourth
+celebrated type for it, and don't add Longest time to the PRs board's Record menu, where a hold's
+best effort is already the Est. 1RM row, captioned Longest time. Pass the set to `PrBadge`
+wherever it is known, or a hold's record falls back to the trophy. `CELEBRATED_PR_TYPES` is **derived** from
 `celebrates`, so a measure cannot be marked celebrated and then be silently missing from detection.
 Only `est1rm`, `heaviest` and `sessionVolume` celebrate: `bestSetVolume` is a third scoring of the
 same single set the other two already score, and `totalReps` rewards reps irrespective of load.

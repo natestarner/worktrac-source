@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { RECORD_BADGES_HELP } from './historyHelp';
-import { prSpec, SET_PR_TYPES, SESSION_PR_TYPES } from '../trends/exerciseMetrics';
+import { recordLegendEntries } from '../shared/PrBadge';
 
 describe('RECORD_BADGES_HELP', () => {
-  // The key on History shows each celebrated record's badgeLabel beside its glyph; the sheet behind
-  // its "?" must name the same records in the same words, or the two describe different things.
-  it('explains every badge the key shows, by the name the key gives it', () => {
+  // The key on History names each SHAPE beside it (Longest time included: a hold's record is a
+  // clock); the sheet behind its "?" must explain each by the same name, or the two describe
+  // different things.
+  it('explains every shape the key shows, by the name the key gives it', () => {
     const text = RECORD_BADGES_HELP.lines.join(' ');
-    for (const type of [...SET_PR_TYPES, ...SESSION_PR_TYPES]) {
-      expect(text).toContain(`${prSpec(type).badgeLabel}:`);
+    for (const { label } of recordLegendEntries()) {
+      expect(text).toContain(`${label}:`);
     }
   });
 
