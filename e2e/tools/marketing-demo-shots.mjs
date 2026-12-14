@@ -351,7 +351,10 @@ async function figureScenes(f, suffix) {
 // name. Ended and its review discarded afterwards, so nothing is logged and its workout ends empty.
 async function routine() {
   const NAME = 'Saturday Circuit';
-  const s = await open(PHONE);
+  // 62pt shorter than the phone: the frame's status bar takes the top 62pt of its 956, and the
+  // page crops the image at the bottom to make room, which cut off the player's controls. At this
+  // height the capture fills the screen under the bar exactly (800 x 1625).
+  const s = await open({ ...PHONE, viewport: { width: 440, height: 956 - 62 } });
   await s.person('Alex');
   await s.tab('Routines');
   await s.page.locator('.card').filter({ has: s.page.locator('.routine-card-title', { hasText: NAME }) })
