@@ -19,13 +19,13 @@ import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
-import { editSession } from '../../api/sessions';
-import { formatTime, localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
+import { formatTime } from '../../utils/datetime';
 import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
 import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
+import PastSessionTimes from './PastSessionTimes';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import BackLink, { ForwardLink } from '../shared/BackLink';
@@ -431,19 +431,6 @@ export default function LogTab() {
     else openExercise(created.id);
   }
 
-  async function handleEditingDateChange(e) {
-    const iso = localDateTimeToIso(e.target.value, toLocalTimeStr(editingSession.startedAt));
-    const updated = await editSession(editingSession.id, iso);
-    updateEditingSession(updated);
-    refetchHistory(); // keep the History tab's date/time for this session in sync
-  }
-  async function handleEditingTimeChange(e) {
-    const iso = localDateTimeToIso(toLocalDateStr(editingSession.startedAt), e.target.value);
-    const updated = await editSession(editingSession.id, iso);
-    updateEditingSession(updated);
-    refetchHistory();
-  }
-
   // The routine prompt's Start: the one start every routine goes through, which asks "Who's doing
   // this?" first for a family routine (phase 2b, routines/useRoutineStart.jsx).
   const { startRoutine: handleStartRoutine, whoSheet } = useRoutineStart();
@@ -604,20 +591,7 @@ export default function LogTab() {
                 Done
               </button>
             </div>
-            <div className="past-session-frame__fields">
-              <input
-                type="date"
-                aria-label="Session date"
-                value={toLocalDateStr(editingSession.startedAt)}
-                onChange={handleEditingDateChange}
-              />
-              <input
-                type="time"
-                aria-label="Session time"
-                value={toLocalTimeStr(editingSession.startedAt)}
-                onChange={handleEditingTimeChange}
-              />
-            </div>
+            <PastSessionTimes session={editingSession} personId={activePersonId} onSaved={updateEditingSession} />
           </div>
         )}
 

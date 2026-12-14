@@ -72,6 +72,7 @@ a spreadsheet they kept by hand rather than only a file this app produced.
 | `Weight` | `0` — which is what the column already means everywhere else: bodyweight |
 | `Unit` | The account's default unit |
 | `Session Start` | The same-day rule below |
+| `Session End` | The workout's last set's time (never before its start). See below |
 | `Session Type` | `Logged Later` (`manual = true`) |
 | `Set #` | Advisory only; order comes from the timestamp |
 | `Rest (sec)` | `null`, as for any set not logged live |
@@ -157,6 +158,26 @@ every current export carries.
 
 `manual` is true unless the file positively says every row was live, so a spreadsheet with no
 `Session Type` column yields manual sessions throughout — the truthful reading of a backfill.
+
+### `Session End` is the workout's own end (the last column)
+
+Every export since the end-time edit (#715) writes each workout's `endedAt`, blank while it is
+still going, on every row of it, after `Reps Not Recorded` so no earlier column moves. An import
+takes the first non-blank value among a workout's rows, else the last set's time, and never lets it
+fall before the start.
+
+- **Why it exists:** without it the end was inferred from the last set, which is wrong twice. A
+  corrected end (`PATCH /sessions/{id}`) was lost on a round trip, and a past workout's sets carry
+  the time they were TYPED, so a workout from 1 Dec typed in on 14 Dec came back 13 days long.
+- **A workout's times and its sets' times are separate facts.** Moving a workout's start moves its
+  end but not its sets, and an end before the last set is allowed. Nothing shows a set's time next
+  to the workout's, so nothing has to agree; this column is what keeps an import from re-deriving
+  one from the other.
+- **The one round trip that is not byte-identical:** a workout still in progress at export time
+  (blank) comes back ended at its last set, since an import never creates an open workout (below).
+  The anchor test ends its workout first for that reason; `aWorkoutStillGoingComesBackEndedAtItsLastSet`
+  pins the exception.
+- **Not part of a set's identity**, like the timed facts: a re-import still skips the set.
 
 > ⚠️ **`endedAt` is never left null on a created session.** `WorkoutSessionService.getLiveSession`
 > takes the person's first session with a null `endedAt`, so an imported 2019 workout with an open

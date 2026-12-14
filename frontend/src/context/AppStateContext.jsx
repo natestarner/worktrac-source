@@ -460,8 +460,17 @@ export function reducer(state, action) {
     }
     case 'START_EDITING_SESSION':
       return updateActive(state, { editingSession: action.session, lastLogPath: LOG_PATH });
-    case 'UPDATE_EDITING_SESSION':
-      return updateActive(state, { editingSession: action.session });
+    // The server's answer to a time change on the past-session frame. It lands a round trip after
+    // the tap, by which time Done may have been tapped or another person switched to: so it goes to
+    // the person it was asked for (never "whoever is active now"), and only while that person is
+    // still editing that same workout. Applied unconditionally it reopened the frame after Done, or
+    // put one person's workout in another's frame.
+    case 'UPDATE_EDITING_SESSION': {
+      const personId = action.personId ?? state.activePersonId;
+      const editing = state.byPerson[personId]?.editingSession;
+      if (!editing || !action.session || String(editing.id) !== String(action.session.id)) return state;
+      return updatePerson(state, personId, { editingSession: action.session });
+    }
     case 'DONE_EDITING_SESSION':
       return updateActive(state, { editingSession: null, lastLogPath: LOG_PATH });
     case 'SET_CONTACT_DRAFT':
@@ -715,7 +724,7 @@ export function AppStateProvider({ children }) {
       recordRoutineStepLogged: (index) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index }),
       forgetRoutineStepsLogged: (indexes) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes }),
       startEditingSession: (session) => dispatch({ type: 'START_EDITING_SESSION', session }),
-      updateEditingSession: (session) => dispatch({ type: 'UPDATE_EDITING_SESSION', session }),
+      updateEditingSession: (session, personId) => dispatch({ type: 'UPDATE_EDITING_SESSION', session, personId }),
       doneEditingSession: () => dispatch({ type: 'DONE_EDITING_SESSION' }),
       setContactDraft: (draft) => dispatch({ type: 'SET_CONTACT_DRAFT', draft }),
       clearContactDraft: () => dispatch({ type: 'CLEAR_CONTACT_DRAFT' }),

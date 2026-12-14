@@ -161,6 +161,41 @@ describe('AppStateContext reducer', () => {
     expect(active(state).routineLoggedSteps).toEqual([1]);
   });
 
+  // A time change on the past-session frame answers a round trip later.
+  describe('the answer to a past-session time change', () => {
+    const session = { id: 5, startedAt: '2026-01-01T10:00:00Z', endedAt: '2026-01-01T10:00:00Z' };
+    const saved = { ...session, endedAt: '2026-01-01T11:00:00Z' };
+
+    it('replaces the workout being edited', () => {
+      let state = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session });
+      state = reducer(state, { type: 'UPDATE_EDITING_SESSION', session: saved, personId: 1 });
+      expect(active(state).editingSession).toEqual(saved);
+    });
+
+    it('does not reopen the frame after Done', () => {
+      let state = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session });
+      state = reducer(state, { type: 'DONE_EDITING_SESSION' });
+      state = reducer(state, { type: 'UPDATE_EDITING_SESSION', session: saved, personId: 1 });
+      expect(active(state).editingSession).toBeNull();
+    });
+
+    it("goes to the person it was asked for, never into another person's frame", () => {
+      let state = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session });
+      state = reducer(state, { type: 'SELECT_PERSON', personId: 2 });
+      state = reducer(state, { type: 'START_EDITING_SESSION', session: { id: 9, startedAt: '2026-02-01T10:00:00Z' } });
+      state = reducer(state, { type: 'UPDATE_EDITING_SESSION', session: saved, personId: 1 });
+
+      expect(active(state).editingSession.id).toBe(9);
+      expect(state.byPerson[1].editingSession).toEqual(saved);
+    });
+
+    it('is dropped when the person has moved on to another workout', () => {
+      let state = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session: { id: 6, startedAt: '2026-03-01T10:00:00Z' } });
+      state = reducer(state, { type: 'UPDATE_EDITING_SESSION', session: saved, personId: 1 });
+      expect(active(state).editingSession.id).toBe(6);
+    });
+  });
+
   it('done editing session clears editingSession, and the Log tab opens on the Log page next', () => {
     let state = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session: { id: 5, startedAt: '2026-01-01T00:00:00Z' } });
     state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/1' });
