@@ -44,6 +44,7 @@ describe('PastSessionTimes', () => {
     expect(screen.getByText('Start')).toBeInTheDocument();
     expect(screen.getByText('End')).toBeInTheDocument();
     expect(endField()).toHaveValue('19:05');
+    expect(screen.queryByText('· not set')).not.toBeInTheDocument();
   });
 
   it('leaves End empty for a past workout with no length, and offers none for a workout still going', () => {
@@ -51,6 +52,8 @@ describe('PastSessionTimes', () => {
       <PastSessionTimes session={{ id: 5, startedAt: START, endedAt: START }} personId={7} onSaved={vi.fn()} />,
     );
     expect(endField()).toHaveValue('');
+    // An empty time field is a blank box on an iPhone, so the label says why.
+    expect(screen.getByText('· not set')).toBeInTheDocument();
     unmount();
 
     renderTimes({ id: 5, startedAt: START, endedAt: null });

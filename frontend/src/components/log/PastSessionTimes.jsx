@@ -82,7 +82,10 @@ export default function PastSessionTimes({ session, personId, onSaved }) {
       {!ongoing && (
         <label className="past-session-field">
           <span className="past-session-field__label">
-            End{nextDay && <span className="past-session-field__note"> · next day</span>}
+            End
+            {/* An empty time field is a blank box on an iPhone, with no placeholder to explain it. */}
+            {shownEnd === '' && <span className="past-session-field__note"> · not set</span>}
+            {nextDay && <span className="past-session-field__note"> · next day</span>}
           </span>
           <input
             type="time"
