@@ -804,13 +804,13 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Date and Start</strong> move the whole workout, sets and all, and keep how long it
-            lasted.
+            lasted. Each one saves when you leave the field.
           </li>
           <li>
             <strong>End</strong> changes only when it finished &mdash; for when you tapped{' '}
             <T>End workout</T> long after your last set. An end earlier than the start means the next day, so a
-            workout can run past midnight, but not longer than a day. Clear it and the workout has no
-            length, which is how a past workout starts out.
+            workout can run past midnight, for up to 12 hours. Clear it and the workout has no length,
+            which is how a past workout starts out.
           </li>
           <li>A workout still in progress has no End to change: it ends when you end it.</li>
         </ul>

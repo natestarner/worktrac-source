@@ -6,8 +6,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 // Removes every import batch belonging to a set of accounts, in the one order the foreign keys
-// permit. Shared by AccountDeletionService and TestDataCleanupService so the ordering lives in a
-// single place instead of being rediscovered -- wrongly -- in each of them.
+// permit. Shared by AccountDeletionService, TestDataCleanupService and (for one person)
+// PersonService.remove, so the ordering lives in a single place instead of being rediscovered -- wrongly -- in each of them.
 //
 // The ordering is not obvious, because the constraints are circular:
 //
@@ -42,5 +42,16 @@ public class ImportBatchCleanup {
         importBatchRepository.detachSessionsForAccounts(accountIds);
         importBatchRepository.detachNotesForAccounts(accountIds);
         importBatchRepository.deleteByAccountIdIn(accountIds);
+    }
+
+    // The same order for one person, before PersonService.remove deletes them. Missing until
+    // 2026-12-14: a person who had ever imported (even one undone, since undo keeps the batch as
+    // its record) could not be removed -- the delete broke this FK and answered 503.
+    @Transactional
+    public void deleteForPerson(Long personId) {
+        importBatchRepository.detachSetsForPerson(personId);
+        importBatchRepository.detachSessionsForPerson(personId);
+        importBatchRepository.detachNotesForPerson(personId);
+        importBatchRepository.deleteByPersonId(personId);
     }
 }

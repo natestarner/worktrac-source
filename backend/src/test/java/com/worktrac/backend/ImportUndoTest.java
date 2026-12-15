@@ -255,6 +255,59 @@ class ImportUndoTest extends AbstractIntegrationTest {
         assertEquals(1, listImports(personId).size());
     }
 
+    // ── Removing a person who imported ─────────────────────────────────────────────────────────
+    //
+    // import_batches.person_id is NO ACTION (it can't cascade; workout-data-model.md), so removing
+    // a person who had ever imported broke that FK and answered 503 until PersonService.remove
+    // cleared their batches first (QA, lower, 2026-12-14).
+
+    @Test
+    void aPersonWhoImportedCanBeRemoved() throws Exception {
+        long sam = createPerson("Sam");
+        commitImport(sam, """
+                Exercise,Date,Time,Reps
+                Barbell Bench Press,2026-08-20,09:00:00,8
+                """);
+
+        mockMvc.perform(delete("/api/people/" + sam).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aPersonWhoseImportWasUndoneCanBeRemoved() throws Exception {
+        // Undo keeps the batch as the record of the import, so this is the same FK.
+        long sam = createPerson("Sam");
+        JsonNode imported = commitImport(sam, """
+                Exercise,Date,Time,Reps
+                Barbell Bench Press,2026-08-20,09:00:00,8
+                """);
+        undo(sam, imported.get("batchId").asLong()).andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/people/" + sam).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void removingAPersonLeavesEveryoneElsesImportsAlone() throws Exception {
+        JsonNode mine = commitImport(personId, """
+                Exercise,Date,Time,Reps
+                Pull-up,2026-08-21,09:00:00,6
+                """);
+        long sam = createPerson("Sam");
+        commitImport(sam, """
+                Exercise,Date,Time,Reps
+                Barbell Bench Press,2026-08-20,09:00:00,8
+                """);
+
+        mockMvc.perform(delete("/api/people/" + sam).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        assertEquals(1, listImports(personId).size(), "my import is still listed");
+        assertEquals(1, historySessions().size());
+        undo(personId, mine.get("batchId").asLong()).andExpect(status().isOk());
+        assertEquals(0, historySessions().size(), "and can still be undone");
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────────────────────────
 
     private org.springframework.test.web.servlet.ResultActions undo(long person, long batchId) throws Exception {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import PastSessionTimes from './PastSessionTimes';
 import { editSession } from '../../api/sessions';
+import { queryKeys } from '../../api/queryKeys';
 
 vi.mock('../../api/sessions', () => ({ editSession: vi.fn() }));
 // The gate's own offline toast is useGatedMutation's and offline-gating.spec.ts's to prove. Here it
@@ -129,17 +130,91 @@ describe('PastSessionTimes', () => {
     await waitFor(() => expect(endField()).toHaveValue('19:05'));
   });
 
-  it('moves the whole workout from Date and Start, and ignores a cleared field', async () => {
+  it('moves the whole workout from Date and Start, on blur, and ignores a cleared field', async () => {
     editSession.mockResolvedValue({ id: 5, startedAt: at(2026, 6, 9, 18, 0), endedAt: at(2026, 6, 9, 19, 0) });
     renderTimes({ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 0) });
+    const date = screen.getByLabelText('Session date');
+    const time = screen.getByLabelText('Session time');
 
-    await act(async () => fireEvent.change(screen.getByLabelText('Session date'), { target: { value: '' } }));
+    fireEvent.change(date, { target: { value: '' } });
+    await act(async () => fireEvent.blur(date));
     expect(editSession).not.toHaveBeenCalled();
 
-    await act(async () => fireEvent.change(screen.getByLabelText('Session date'), { target: { value: '2026-06-09' } }));
+    fireEvent.change(date, { target: { value: '2026-06-09' } });
+    await act(async () => fireEvent.blur(date));
     expect(editSession).toHaveBeenCalledWith(5, { startedAt: at(2026, 6, 9, 18, 0) });
 
-    await act(async () => fireEvent.change(screen.getByLabelText('Session time'), { target: { value: '17:30' } }));
+    fireEvent.change(time, { target: { value: '17:30' } });
+    await act(async () => fireEvent.blur(time));
     expect(editSession).toHaveBeenLastCalledWith(5, { startedAt: at(2026, 6, 10, 17, 30) });
+  });
+
+  // A date or time field reports every keystroke and every turn of the iPhone's wheel: none of them
+  // is a time anyone chose (Duet, 2026-12-14: each one saved, and moved the workout).
+  it('saves nothing from Date or Start until the field is left, or Enter', async () => {
+    editSession.mockResolvedValue({ id: 5, startedAt: at(2026, 6, 10, 17, 30), endedAt: at(2026, 6, 10, 18, 30) });
+    renderTimes({ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 0) });
+    const time = screen.getByLabelText('Session time');
+
+    fireEvent.change(time, { target: { value: '01:00' } });
+    fireEvent.change(time, { target: { value: '17:30' } });
+    expect(editSession).not.toHaveBeenCalled();
+    expect(time).toHaveValue('17:30');
+
+    time.focus();
+    await act(async () => fireEvent.keyDown(time, { key: 'Enter' }));
+    expect(editSession).toHaveBeenCalledTimes(1);
+    expect(editSession).toHaveBeenCalledWith(5, { startedAt: at(2026, 6, 10, 17, 30) });
+  });
+
+  it('saves nothing when a field is left as it was', async () => {
+    renderTimes({ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 0) });
+    const time = screen.getByLabelText('Session time');
+    fireEvent.change(time, { target: { value: '18:00' } });
+    await act(async () => fireEvent.blur(time));
+    expect(editSession).not.toHaveBeenCalled();
+  });
+
+  // A half-typed time ("--:50 PM") reports '' as its value, which for End means "no length".
+  it('saves nothing from a half-typed field', async () => {
+    renderTimes({ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 5) });
+    const end = endField();
+    Object.defineProperty(end, 'validity', { configurable: true, value: { badInput: true } });
+
+    fireEvent.change(end, { target: { value: '' } });
+    await act(async () => fireEvent.blur(end));
+
+    expect(editSession).not.toHaveBeenCalled();
+    expect(end).toHaveValue('19:05');
+  });
+
+  // The session bar reads the person's live session, so a moved start shows there at once.
+  it("writes a workout in progress's new start into the person's live session", async () => {
+    const moved = { id: 5, startedAt: at(2026, 6, 10, 17, 0), endedAt: null };
+    editSession.mockResolvedValue(moved);
+    const { queryClient: client } = renderWithQuery(<PastSessionTimes personId={7} onSaved={vi.fn()} session={{ id: 5, startedAt: START, endedAt: null }} />);
+    client.setQueryData(queryKeys.liveSession(7), { id: 5, startedAt: START, endedAt: null, lastActivityAt: START });
+
+    const time = screen.getByLabelText('Session time');
+    fireEvent.change(time, { target: { value: '17:00' } });
+    await act(async () => fireEvent.blur(time));
+
+    expect(client.getQueryData(queryKeys.liveSession(7))).toEqual(
+      { id: 5, startedAt: moved.startedAt, endedAt: null, lastActivityAt: START });
+  });
+
+  it('never builds a live session that is not cached, nor patches another workout', async () => {
+    editSession.mockResolvedValue({ id: 5, startedAt: at(2026, 6, 10, 17, 0), endedAt: null });
+    const { queryClient: client } = renderWithQuery(<PastSessionTimes personId={7} onSaved={vi.fn()} session={{ id: 5, startedAt: START, endedAt: null }} />);
+    const time = screen.getByLabelText('Session time');
+    fireEvent.change(time, { target: { value: '17:00' } });
+    await act(async () => fireEvent.blur(time));
+    expect(client.getQueryState(queryKeys.liveSession(7))).toBeUndefined();
+
+    const other = { id: 9, startedAt: START, endedAt: null };
+    client.setQueryData(queryKeys.liveSession(7), other);
+    fireEvent.change(time, { target: { value: '16:00' } });
+    await act(async () => fireEvent.blur(time));
+    expect(client.getQueryData(queryKeys.liveSession(7))).toBe(other);
   });
 });

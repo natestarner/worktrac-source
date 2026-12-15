@@ -3015,6 +3015,21 @@ button.person-row {
   }
 }
 
+/* A workout still going has no End field: Date and Start share the row with no empty column. */
+.past-session-frame__fields--ongoing .past-session-field {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 480px) {
+  .past-session-frame__fields--ongoing {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .past-session-frame__fields--ongoing .past-session-field {
+    grid-column: auto;
+  }
+}
+
 .past-session-field {
   display: flex;
   flex-direction: column;
@@ -5511,6 +5526,8 @@ button.person-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Keeps a heading that wraps off the Edit button (Duet, 2026-12-14: they touched at 320px). */
+  gap: var(--space-3);
   margin-bottom: var(--space-2);
 }
 

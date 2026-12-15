@@ -813,6 +813,10 @@ returns is preserved exactly.
   device (`log-starters.spec.ts`'s parity block); with no library, the old "Let's find your first
   exercise" copy. The names are LIBRARY names: a rename in a migration drops one silently, which is
   why `log-starters.spec.ts` asserts all five against the real seed.
+  **The list learns of the first set from `LOG_SET`'s `onSettled`**, which invalidates
+  `personExercises` when the cached list lacks the set's exercise (and holds no temp exercise, which
+  a refetch would drop). LogTab's refresh on the way back to the picker can be answered before the
+  set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
 - **Expanded state is local `useState` + `key={activePersonId}` on `<ExercisePicker>`.** The picker
   is NOT unmounted by a person switch on its own (AppShell navigates to that person's `lastTab`,
   usually this one), so without the key one person's expanded list shows on the next person's
@@ -1179,10 +1183,14 @@ draws its date/time card as the header of a frame whose outline (`.past-session-
   brand-new, empty session. Four e2e specs select it by that text.
 - **Its date, start and end are `PastSessionTimes.jsx`**, a gated write (`useGatedMutation`, like
   logging a past workout). Date and Start move the whole workout (`editSession`'s shift); End changes
-  only the end (`utils/sessionTimes.js#endIsoFor`: an earlier time is the next day, empty is the
-  start). Every field shows the SAVED workout, so a refused change goes back; End alone keeps a
-  draft while focused and saves on blur or Enter, because a time field reports each keystroke and
-  "1" on the way to "19:10" is an end before the start. No End while the workout is in progress.
+  only the end (`utils/sessionTimes.js#endIsoFor`: an earlier time is the next day up to 12 hours,
+  else that day, which the server refuses as an end before the start; empty is the start). Every
+  field shows the SAVED workout, so a refused change goes back. **All three keep a draft while
+  focused and save on blur or Enter** (Date and Start saved on every change until Duet's run,
+  2026-12-14: a time field reports each keystroke and each turn of the iPhone wheel), and a field
+  the browser holds half-typed (`validity.badInput`, value '') saves nothing, which for End would
+  otherwise clear the length. No End while the workout is in progress; its moved start is patched
+  into `liveSession` so the session bar shows it (which names the day when it isn't today).
 - **The answer lands on the person it was asked for, and only while they still edit that workout**
   (`UPDATE_EDITING_SESSION` takes a `personId` and checks the id). It used to write the ACTIVE
   person unconditionally, so a slow answer after Done reopened the frame, and after a person switch

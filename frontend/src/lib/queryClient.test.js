@@ -285,6 +285,39 @@ describe('registerOfflineMutationDefaults dispatches to the right endpoint', () 
     expect(isStale(forPerson)).toBe(true);
     expect(isStale(otherPerson)).toBe(false);
   });
+
+  // The person's own list ("Previously Logged"): refreshed when a set lands for an exercise it does
+  // not hold yet, because the refresh on the way back to the picker can be answered before the set
+  // existed (log-starters.spec.ts reproduces that in a browser). Never for an exercise already
+  // listed, and never over a list holding an exercise still being created, which a refetch would
+  // drop until its own create lands.
+  describe("the person's own list", () => {
+    const listKey = queryKeys.personExercises(7);
+    const logFor = (exerciseId) => dispatch({ personId: 7, exerciseId, weight: 0, reps: 5, idempotencyKey: `k-${exerciseId}`, clientLoggedAt: 't' });
+
+    it('is refreshed when the set puts a new exercise on it', async () => {
+      client.setQueryData(listKey, []);
+      await logFor(3);
+      expect(client.getQueryState(listKey).isInvalidated).toBe(true);
+    });
+
+    it('is left alone for an exercise already on it', async () => {
+      client.setQueryData(listKey, [{ id: 3, name: 'Push-up' }]);
+      await logFor(3);
+      expect(client.getQueryState(listKey).isInvalidated).toBe(false);
+    });
+
+    it('is left alone while it holds an exercise still being created', async () => {
+      client.setQueryData(listKey, [{ id: 'temp-exercise-abc', name: 'Zorp Curl' }]);
+      await logFor(3);
+      expect(client.getQueryState(listKey).isInvalidated).toBe(false);
+    });
+
+    it('is never built when nothing is cached', async () => {
+      await logFor(3);
+      expect(client.getQueryState(listKey)).toBeUndefined();
+    });
+  });
 });
 
 describe('dependent writes guard against an unresolved temp exercise id', () => {

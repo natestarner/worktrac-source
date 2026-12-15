@@ -8,7 +8,7 @@ import { useRoutineQuestion } from '../../hooks/useRoutineQuestion';
 import { allowScreenSleep, keepScreenAwake } from '../../lib/native';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
-import { formatRestTime, formatTime } from '../../utils/datetime';
+import { formatRestTime, startedLabel } from '../../utils/datetime';
 import { askForReviewAfterWorkout } from '../../lib/reviewPrompt';
 import EndWorkoutSheet from '../shared/EndWorkoutSheet';
 import Button from '../shared/Button';
@@ -225,7 +225,7 @@ export default function SessionBar() {
             {session.startedAt && (
               <>
                 <span className="session-bar-status-sep">{' \u00b7 '}</span>
-                <span className="session-bar-status-when">started {formatTime(session.startedAt)}</span>
+                <span className="session-bar-status-when">started {startedLabel(session.startedAt)}</span>
               </>
             )}
           </span>
