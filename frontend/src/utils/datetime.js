@@ -83,6 +83,16 @@ export function formatTime(iso) {
   return localeFormat(new Date(iso), HOUR_MINUTE);
 }
 
+// "10:27 PM" for a workout started today, as it always read; "yesterday 11:40 PM" or "Dec 12, 9:00
+// AM" for one started before, which a moved start or a workout past midnight is (Duet, 2026-12-14:
+// a start moved to the day before still read as a time today).
+export function startedLabel(iso) {
+  const time = formatTime(iso);
+  const day = formatDateLabel(toLocalDateStr(iso));
+  if (day === 'Today') return time;
+  return day === 'Yesterday' ? `yesterday ${time}` : `${day}, ${time}`;
+}
+
 export function formatRestTime(sec) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;

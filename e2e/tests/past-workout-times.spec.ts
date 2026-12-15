@@ -56,7 +56,9 @@ test.describe('A past workout’s times', () => {
 
     // Start moves the whole workout and keeps its 70 minutes.
     const moved = page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/api\/sessions\/\d+$/.test(r.url()));
+    // It saves when the field is left (Enter), never on each keystroke.
     await page.getByLabel('Session time').fill('17:00');
+    await page.getByLabel('Session time').press('Enter');
     expect((await moved).status()).toBe(200);
     await expect(endField(page)).toHaveValue('18:10');
 

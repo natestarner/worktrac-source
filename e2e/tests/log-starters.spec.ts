@@ -61,6 +61,36 @@ test.describe('Start with one of these', () => {
     await expect(page.getByText('Previously Logged', { exact: true })).toBeVisible();
     await expect(page.locator('.picker-chip', { hasText: 'Push-up' })).toBeVisible();
   });
+
+  // Lower's burn-in caught this (2026-12-14): the set was still on its way when Sam went back, so
+  // the list's refresh on the way back was answered before the set existed, and that empty answer
+  // stood for the list's whole minute of freshness, starters and all. The set's own save must
+  // refresh the list. Held here so it is certain, not a matter of a slow server.
+  test('a first set still saving when you go back joins the list once it lands', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Sam');
+    await expectAllStarters(page);
+
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/live-sets', async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await starterRow(page, 'Push-up').click();
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    const listAnswered = page.waitForResponse((r) => /\/api\/people\/\d+\/exercises$/.test(new URL(r.url()).pathname));
+    await backToPicker(page);
+    await listAnswered; // the refresh on the way back, answered before the set reached the server
+    await expect(page.getByText(HEADING, { exact: true })).toBeVisible();
+
+    release();
+    await expect(page.getByText('Previously Logged', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.picker-chip', { hasText: 'Push-up' })).toBeVisible();
+    await expect(page.getByText(HEADING, { exact: true })).toHaveCount(0);
+    await page.unroute('**/live-sets');
+  });
 });
 
 // PARITY: the starters come from the exercise library this device already holds (warmed for

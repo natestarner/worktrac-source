@@ -15,6 +15,14 @@ describe('endIsoFor', () => {
     expect(endIsoFor(at(2026, 6, 10, 23, 30), '00:40')).toBe(at(2026, 6, 11, 0, 40));
   });
 
+  it('reads an earlier time as the next day up to 12 hours, and no further', () => {
+    expect(endIsoFor(start, '06:00')).toBe(at(2026, 6, 11, 6, 0)); // exactly 12 hours
+    // A few minutes before the start is a slip, not a 23-hour workout: it stays that day, an end
+    // before the start, which the server refuses with "A workout can't end before it starts."
+    expect(endIsoFor(start, '17:50')).toBe(at(2026, 6, 10, 17, 50));
+    expect(endIsoFor(start, '06:01')).toBe(at(2026, 6, 10, 6, 1));
+  });
+
   it('reads an empty field as no length: the end is the start', () => {
     expect(endIsoFor(start, '')).toBe(start);
   });

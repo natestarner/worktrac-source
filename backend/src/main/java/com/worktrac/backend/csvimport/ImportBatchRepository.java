@@ -40,4 +40,26 @@ public interface ImportBatchRepository extends JpaRepository<ImportBatch, Long> 
     @Modifying
     @Query("DELETE FROM ImportBatch b WHERE b.person.account.id IN :accountIds")
     void deleteByAccountIdIn(@Param("accountIds") List<Long> accountIds);
+
+    // One person's batches, for removing that person (PersonService.remove). Keyed on the BATCHES,
+    // not on whose rows they are: the foreign keys point at the batch, so every row stamped with one
+    // of this person's batches is cleared, whoever it belongs to.
+    @Modifying
+    @Query("UPDATE WorkoutSet s SET s.importBatchId = NULL "
+            + "WHERE s.importBatchId IN (SELECT b.id FROM ImportBatch b WHERE b.person.id = :personId)")
+    void detachSetsForPerson(@Param("personId") Long personId);
+
+    @Modifying
+    @Query("UPDATE WorkoutSession s SET s.importBatchId = NULL "
+            + "WHERE s.importBatchId IN (SELECT b.id FROM ImportBatch b WHERE b.person.id = :personId)")
+    void detachSessionsForPerson(@Param("personId") Long personId);
+
+    @Modifying
+    @Query("UPDATE SessionExerciseNote n SET n.importBatchId = NULL "
+            + "WHERE n.importBatchId IN (SELECT b.id FROM ImportBatch b WHERE b.person.id = :personId)")
+    void detachNotesForPerson(@Param("personId") Long personId);
+
+    @Modifying
+    @Query("DELETE FROM ImportBatch b WHERE b.person.id = :personId")
+    void deleteByPersonId(@Param("personId") Long personId);
 }

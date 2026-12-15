@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SessionBar from './SessionBar';
+import { startedLabel } from '../../utils/datetime';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
@@ -161,6 +162,19 @@ describe('SessionBar visibility', () => {
     const { container } = render(<SessionBar />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  // Today's start reads exactly as it always has; an earlier one says which day.
+  it('says when a workout started before today', () => {
+    const at = (daysAgo, h, mi) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      d.setHours(h, mi, 0, 0);
+      return d.toISOString();
+    };
+    expect(startedLabel(at(0, 9, 5))).toMatch(/^9:05\sAM$/);
+    expect(startedLabel(at(1, 23, 40))).toMatch(/^yesterday 11:40\sPM$/);
+    expect(startedLabel(at(3, 9, 5))).toMatch(/^[A-Z][a-z]{2} \d{1,2}, 9:05\sAM$/);
   });
 
   it('degrades to the label alone if a session somehow has no start time', () => {

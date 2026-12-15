@@ -708,6 +708,23 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       // Derived from sets like the three above: logging into an out-of-window past session is how
       // the hidden count goes 0 -> 1, and that is the exact flow the notice exists for.
       client.invalidateQueries({ queryKey: queryKeys.historyWindow(vars.personId) });
+      // The person's own list (the Log page's "Previously Logged"), when this set put a NEW exercise
+      // on it. LogTab refreshes the list on the way back to the picker, but with the set still on its
+      // way that refresh was answered before the set existed, and the answer stood for the list's
+      // 60s of freshness: a new person's first exercise missing and the starters still offered
+      // (lower's burn-in, 2026-12-14; log-starters.spec.ts holds the save to reproduce it).
+      // Only once the server answered (so no degraded mode reaches it), only while the cached list
+      // lacks the exercise (so a set of an exercise already listed costs nothing), and never over a
+      // list holding an exercise still being created: a refetch would drop that row until its own
+      // create lands, and that create's onSettled refreshes the list anyway.
+      if (data?.set?.id) {
+        const listed = client.getQueryData(queryKeys.personExercises(vars.personId));
+        if (Array.isArray(listed)
+          && !listed.some((e) => e.id === exerciseId)
+          && !listed.some((e) => isTempExerciseId(e.id))) {
+          client.invalidateQueries({ queryKey: queryKeys.personExercises(vars.personId) });
+        }
+      }
   // ⚠️ THE ROSTER DERIVES FROM SETS TOO, and it is account-shared rather than person-keyed -- so a
   // set logged for ANY person changes it. Invalidated by PREFIX because the key carries a weeks
   // window this caller cannot know (queryKeys.roster(weeks)).

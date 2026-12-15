@@ -3,6 +3,7 @@ package com.worktrac.backend.person;
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.common.ConflictException;
+import com.worktrac.backend.csvimport.ImportBatchCleanup;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.membership.AccountAccess;
@@ -35,11 +36,14 @@ public class PersonService {
     private final AccountRepository accountRepository;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
+    private final ImportBatchCleanup importBatchCleanup;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
                           QuotaService quotaService, AccountMembershipRepository membershipRepository,
                           RoutineStepTargetRepository routineStepTargetRepository,
-                          RoutineListPositionRepository routineListPositionRepository) {
+                          RoutineListPositionRepository routineListPositionRepository,
+                          ImportBatchCleanup importBatchCleanup) {
+        this.importBatchCleanup = importBatchCleanup;
         this.routineStepTargetRepository = routineStepTargetRepository;
         this.routineListPositionRepository = routineListPositionRepository;
         this.personRepository = personRepository;
@@ -232,6 +236,10 @@ public class PersonService {
         // And where they had placed other people's family routines in their list (V140), for the
         // same reason.
         routineListPositionRepository.deleteByPersonId(person.getId());
+        // Their imports' records (import_batches), even undone ones, which undo keeps: that table's
+        // FK to people does not cascade, and can't (ImportBatchCleanup), so without this a person
+        // who had ever imported could not be removed (a 503).
+        importBatchCleanup.deleteForPerson(person.getId());
         personRepository.delete(person);
     }
 }

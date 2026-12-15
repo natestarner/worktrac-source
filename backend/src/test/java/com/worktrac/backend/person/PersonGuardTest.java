@@ -49,7 +49,8 @@ class PersonGuardTest {
         membershipRepository = mock(AccountMembershipRepository.class);
         personService = new PersonService(personRepository, mock(AccountRepository.class), mock(QuotaService.class),
                 membershipRepository, mock(RoutineStepTargetRepository.class),
-                mock(com.worktrac.backend.routine.RoutineListPositionRepository.class));
+                mock(com.worktrac.backend.routine.RoutineListPositionRepository.class),
+                mock(com.worktrac.backend.csvimport.ImportBatchCleanup.class));
 
         // Built BEFORE the stubbing below: person() stubs a mock of its own, and creating it
         // inside a when(...) argument nests one stubbing inside another (UnfinishedStubbing).
