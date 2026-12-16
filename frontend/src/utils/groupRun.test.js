@@ -9,8 +9,13 @@ import {
   isStarterRun,
   leaveGroup,
   markAway,
+  followerLines,
+  followerStatusText,
+  namesText,
   parseSnapshot,
   rejoinGroup,
+  runningForText,
+  starterSilenceMs,
   snapshotOf,
   stepLogOf,
   stepNumberAt,
@@ -207,5 +212,49 @@ describe('parseSnapshot', () => {
     expect(parseSnapshot('{}')).toBeNull();
     expect(parseSnapshot('not json')).toBeNull();
     expect(parseSnapshot(JSON.stringify({ ...snap, v: 99 }))).toBeNull();
+  });
+});
+
+describe('what each phone says about the others', () => {
+  const at = (ms) => new Date(ms).toISOString();
+  const nameOf = (id) => ({ 2: 'Sam', 3: 'Alex', 4: 'Lily' })[id];
+  const view = {
+    serverNow: at(100_000),
+    starterSeenAt: at(99_000),
+    members: [
+      { personId: 2, followState: 'following', seg: 3, lastSeenAt: at(99_000), joinedAt: at(1) },
+      { personId: 3, followState: 'following', seg: 2, lastSeenAt: at(80_000), joinedAt: at(1) },
+      { personId: 4, followState: 'left', seg: 2, lastSeenAt: at(50_000), joinedAt: at(1) },
+      { personId: 5, followState: null, seg: null, lastSeenAt: null, joinedAt: null, invitedAt: at(1) },
+    ],
+  };
+
+  it('names where each joined person is, and only people who joined', () => {
+    const lines = followerLines(view, starterRun(), { heardAt: 5000, now: 5000, nameOf });
+    expect(lines.map((l) => l.text)).toEqual(['On Sam\'s phone · Step 3', 'Not connected', 'Left at step 2']);
+  });
+
+  it('turns everyone "Not connected" when the starter hears nothing for a while', () => {
+    const lines = followerLines(view, starterRun(), { heardAt: 5000, now: 5000 + 10_000, nameOf });
+    expect(lines[0].text).toBe('Not connected');
+  });
+
+  it('says who the starter is running it for', () => {
+    const lines = followerLines(view, starterRun(), { heardAt: 0, now: 0, nameOf });
+    expect(runningForText(lines)).toBe("You're running this for Sam and Alex");
+    expect(runningForText([])).toBeNull();
+    expect(namesText(['A', 'B', 'C'])).toBe('A, B and C');
+  });
+
+  it('measures the starter\'s silence from the server, plus time since this phone heard it', () => {
+    expect(starterSilenceMs(view, { heardAt: 1000, now: 1000, since: 0 })).toBe(1000);
+    expect(starterSilenceMs(view, { heardAt: 1000, now: 61_000, since: 0 })).toBe(61_000);
+    expect(starterSilenceMs(null, { heardAt: null, now: 70_000, since: 5000 })).toBe(65_000);
+  });
+
+  it('a following phone says who controls it, what it waits for, and who paused it', () => {
+    expect(followerStatusText({ paused: true }, 'Dad')).toBe('Paused by Dad');
+    expect(followerStatusText({ kind: 'step', waits: true }, 'Dad')).toBe('Waiting for Dad to tap Done');
+    expect(followerStatusText({ kind: 'step', waits: false }, 'Dad')).toBe('Dad controls this routine');
   });
 });

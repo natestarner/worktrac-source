@@ -9,7 +9,7 @@ import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
 import { onInterrupted, playCue, primeCues } from '../lib/cues';
 import { tryHaptic } from '../lib/haptics';
-import { cancelStepAlerts, ensureRestNotificationPermission, scheduleStepAlerts } from '../lib/native';
+import { cancelStepAlerts, ensureRestNotificationPermission, scheduleStepAlerts, syncPushRegistration } from '../lib/native';
 import { newId } from '../utils/id';
 import {
   PLAYING,
@@ -223,7 +223,10 @@ export function TimedPlayProvider({ children }) {
   // published; a follower checks in while it plays (following or on its own), and once after Leave.
   let syncMode = null;
   if (role === 'starter' && !run.group?.closed) syncMode = 'publish';
-  else if (role === 'follower' && run.group.left && !run.group.leftSent) syncMode = 'left';
+  // A phone gone its own way that ends its run has left too, as far as the starter's phone can tell.
+  else if (role === 'follower' && (run.group.left || (run.group.own && run.status === REVIEW)) && !run.group.leftSent) {
+    syncMode = 'left';
+  }
   else if (role === 'follower' && run.status === PLAYING && !run.group.left) syncMode = run.group.own ? 'own' : 'following';
 
   useEffect(() => {
@@ -246,8 +249,9 @@ export function TimedPlayProvider({ children }) {
             version: versionRef.current,
             status: current.status,
             state: JSON.stringify(snapshotOf(current, offsetRef.current)),
-            // Everyone picked, until the server has heard it once (it invites each person at most once).
-            invite: current.group?.invited ? [] : current.people.map((p) => p.personId),
+            // Everyone picked at this Start, until the server has heard it once (it invites each person
+            // at most once). Only a run started on this build has `group` with invited false.
+            invite: current.group && current.group.invited === false ? current.people.map((p) => p.personId) : [],
           };
         },
         (view, offset) => {
@@ -316,6 +320,9 @@ export function TimedPlayProvider({ children }) {
       // A family routine always has a group (phase 6), so someone can join it on their own phone even
       // when it was started for one person.
       const groupKey = together || routine.family === true ? newId() : null;
+      // The next invitation to follow along reaches this login as a push once iOS says yes; this is
+      // the first moment the question is about something (lib/native/push.js). A no-op on the web.
+      if (groupKey) syncPushRegistration({ ask: true });
       const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt }));
       if (together) {
         startRoutineTogether(routine.id, {
@@ -354,8 +361,8 @@ export function TimedPlayProvider({ children }) {
           routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
         });
       }
-      update(() =>
-        createRun({
+      update(() => {
+        const created = createRun({
           key: groupKey ?? withKeys[0].runKey,
           routineId: routine.id,
           routineName: routine.name,
@@ -364,8 +371,12 @@ export function TimedPlayProvider({ children }) {
           now,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
-        }),
-      );
+        });
+        // The starter's record, written at Start: what marks this run's picks as people to invite. A
+        // family run restored from a build before phase 6 has none, so it is published (anyone can
+        // Join) but invites nobody, since nobody starting it chose to notify anyone.
+        return groupKey ? { ...created, group: { key: groupKey, role: 'starter', invited: false } } : created;
+      });
       navigate(PLAY_PATH);
     },
     [navigate, queryClient, startRoutine, startRoutineTogether, update],

@@ -35,6 +35,10 @@ export const queryKeys = {
   aiConnections: () => ['ai-connections'],
   // One AI app's sign-in request, for the /connect consent page.
   aiConnectRequest: (request) => ['ai-connect-request', request],
+  // Following a family routine on your own phone (phase 6): one running group (the Follow page's
+  // live read, never kept once the page is gone), and the household's running groups (Join).
+  routineGroup: (groupKey) => ['routine-group', groupKey],
+  liveRoutineGroups: () => ['routine-groups', 'live'],
 
   // Per-person.
   liveSession: (personId) => ['live-session', personId],

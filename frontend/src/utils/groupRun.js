@@ -153,7 +153,7 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
     status: PLAYING,
     endedAt: null,
     lastActionAt: now,
-    group: { key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null },
+    group: { key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null, followedAt: now },
   };
   return applySnapshot(run, snapshot, offsetMs, now);
 }
@@ -233,10 +233,75 @@ export function leaveGroup(run) {
 // between count as skipped (Nate, Dec 14), which the next snapshot records as a gap.
 export function rejoinGroup(run) {
   if (!run?.group?.left) return run;
-  return { ...run, status: PLAYING, endedAt: null, finished: false, group: { ...run.group, left: false, own: false, rejoinFrom: run.seg } };
+  return {
+    ...run,
+    status: PLAYING,
+    endedAt: null,
+    finished: false,
+    group: { ...run.group, left: false, leftSent: false, own: false, rejoinFrom: run.seg },
+  };
 }
 
 // Continue on your own: the starter's phone has gone quiet, so this one runs the routine itself.
 export function goOwnWay(run) {
   return run?.group ? { ...run, group: { ...run.group, own: true } } : run;
+}
+
+// ---- What each phone says about the others (phase 6) ----
+
+// Someone is "not connected" once their phone has been quiet this long.
+export const NOT_CONNECTED_MS = 10_000;
+// A following phone offers "Continue on your own" once the starter's has been quiet this long.
+export const STARTER_SILENT_MS = 60_000;
+
+const ageOf = (view, at, heardAt, now) => {
+  const server = Date.parse(view?.serverNow ?? '');
+  const seen = Date.parse(at ?? '');
+  const since = Number.isFinite(server) && Number.isFinite(seen) ? Math.max(0, server - seen) : 0;
+  return since + Math.max(0, now - (heardAt ?? now));
+};
+
+// "Sam", "Sam and Alex", "Sam, Alex and Lily".
+export function namesText(names) {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+// The starter's phone: one line per person who joined on their own phone, from the group as last
+// heard (`heardAt`, device time) and the starter's run (for step numbers). Times age from the moment
+// the view was heard, so a starter that hears nothing still turns everyone "Not connected".
+export function followerLines(view, run, { heardAt, now, nameOf }) {
+  return (view?.members ?? [])
+    .filter((m) => m.joinedAt && ['following', 'own', 'left'].includes(m.followState))
+    .map((m) => {
+      const name = nameOf(m.personId);
+      const step = m.seg == null ? null : stepNumberAt(run, m.seg);
+      let text;
+      if (m.followState === 'left') text = step ? `Left at step ${step}` : 'Left';
+      else if (ageOf(view, m.lastSeenAt, heardAt, now) > NOT_CONNECTED_MS) text = 'Not connected';
+      else text = `On ${name}'s phone${step ? ` · Step ${step}` : ''}`;
+      return { personId: m.personId, name, state: m.followState, text };
+    });
+}
+
+// "You're running this for Sam and Alex": everyone following this phone's clock right now.
+export function runningForText(lines) {
+  const names = lines.filter((l) => l.state === 'following').map((l) => l.name);
+  return names.length ? `You're running this for ${namesText(names)}` : null;
+}
+
+// A following phone: how long since the starter's phone was last heard from, by the server (its
+// `starterSeenAt`) plus however long since this phone last heard the server. Before any answer, since
+// the phone started following (`since`).
+export function starterSilenceMs(view, { heardAt, now, since }) {
+  if (!view || heardAt == null) return Math.max(0, now - since);
+  return ageOf(view, view.starterSeenAt ?? view.serverNow, heardAt, now);
+}
+
+// What a following phone says where its controls would be.
+export function followerStatusText(view, starterName) {
+  const who = starterName || 'The starter';
+  if (view.paused) return `Paused by ${who}`;
+  if (view.kind === SEGMENT.STEP && view.waits) return `Waiting for ${who} to tap Done`;
+  return `${who} controls this routine`;
 }

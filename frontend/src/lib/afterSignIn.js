@@ -1,18 +1,23 @@
 // Where to go after signing in, when something sent the person to /login on the way somewhere.
 //
-// Today that is only the AI connector's consent page: an AI app opens /connect?request=…,
-// and a person who is signed out signs in first, then lands back on it. sessionStorage, so it
-// belongs to this tab and dies with it, and is read once.
+// Two pages send a signed-out person through /login and back: the AI connector's consent page (an
+// AI app opens /connect?request=…), and following a family routine on your own phone (an invitation
+// email's link, /app/follow/<group>?person=<id>; phase 6). sessionStorage, so it belongs to this tab
+// and dies with it, and is read once.
 //
-// ⚠️ Only /connect paths are accepted, read AND written. A general "return to any path" is an
-// open redirect waiting for a caller that forwards a value from a URL; this one has nothing to
-// forward but our own route.
+// ⚠️ Only those two exact shapes are accepted, read AND written. A general "return to any path" is
+// an open redirect waiting for a caller that forwards a value from a URL; these have nothing to
+// forward but our own routes, with a key of the server's own alphabet.
 
 const KEY = 'huddle-after-sign-in';
-const ALLOWED = /^\/connect\?request=[A-Za-z0-9_-]{1,64}$/;
+const ALLOWED_PATHS = [
+  /^\/connect\?request=[A-Za-z0-9_-]{1,64}$/,
+  /^\/app\/follow\/[A-Za-z0-9_-]{1,64}(\?person=\d{1,18})?$/,
+];
+const isAllowed = (path) => typeof path === 'string' && ALLOWED_PATHS.some((re) => re.test(path));
 
 export function rememberAfterSignIn(path) {
-  if (!ALLOWED.test(path)) return;
+  if (!isAllowed(path)) return;
   try {
     sessionStorage.setItem(KEY, path);
   } catch {
@@ -25,7 +30,7 @@ export function takeAfterSignIn(fallback = '/app/log') {
   try {
     const path = sessionStorage.getItem(KEY);
     sessionStorage.removeItem(KEY);
-    return path && ALLOWED.test(path) ? path : fallback;
+    return isAllowed(path) ? path : fallback;
   } catch {
     return fallback;
   }

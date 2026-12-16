@@ -38,6 +38,7 @@ import PausedLoginScreen from '../components/shared/PausedLoginScreen';
 import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
+import { usePushRegistration } from '../hooks/usePushRegistration';
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
@@ -49,6 +50,8 @@ export default function AppShell() {
   const play = useTimedPlay();
   // "Rest's up" while the app is in the background -- the App Store app only; a no-op on the web.
   useRestNotifications();
+  // This device's push address, for the invitation to follow a family routine; a no-op on the web.
+  usePushRegistration();
   // App Store purchases, renewals and Ask to Buy approvals that arrive with no purchase screen open,
   // and any whose confirmation never reached us; a no-op on the web.
   useStoreTransactions();

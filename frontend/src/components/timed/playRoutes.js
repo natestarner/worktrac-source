@@ -3,6 +3,14 @@
 // the playing bar brings it back.
 export const PLAY_PATH = '/app/play';
 
+// Following a family routine on your own phone (phase 6): an invitation's link and Join both land
+// here (components/timed/FollowPage.jsx). The server builds the same path (EmailService#followUrl,
+// RoutineInviteDelivery#messageFor).
+export function followPath(groupKey, personId) {
+  const base = `/app/follow/${encodeURIComponent(groupKey)}`;
+  return personId == null ? base : `${base}?person=${encodeURIComponent(personId)}`;
+}
+
 export function isPlayPath(pathname) {
   return typeof pathname === 'string' && (pathname === PLAY_PATH || pathname.startsWith(`${PLAY_PATH}/`));
 }

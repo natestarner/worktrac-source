@@ -380,3 +380,34 @@ describe('TimedReview, together', () => {
     expect(writes().every((w) => w.personId === 7)).toBe(true);
   });
 });
+
+// Phase 6: Max went on following on his own phone, so his review and his workout are his phone's.
+describe('TimedReview, someone reviewing on their own phone', () => {
+  const results = {
+    0: { 7: did(60, 70_000, { clockTimed: true }), 8: did(60, 70_000, { clockTimed: true }) },
+    1: { 7: did(45, 120_000), 8: did(45, 120_000) },
+  };
+
+  it('says so, gives them no pill, and saves nothing for them', () => {
+    client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+    client.setQueryData(queryKeys.liveSession(8), { id: 41, startedAt: STARTED, endedAt: null });
+    setRun([person(7), { ...person(8), away: true }], results);
+    mount();
+    expect(screen.getByText('Max is reviewing on their own phone.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'People' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    expect(writes().every((w) => w.personId === 7)).toBe(true);
+    expect(endRoutineFor).not.toHaveBeenCalledWith(8, expect.anything());
+    expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [] }));
+  });
+
+  it('Discard never ends their workout', () => {
+    setRun([{ ...person(7), freshWorkout: true }, { ...person(8), freshWorkout: true, away: true }], results);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard this routine' }));
+    openConfirm.mock.calls[0][1]();
+    expect(endWorkoutNow).toHaveBeenCalledTimes(1);
+    expect(endWorkoutNow).toHaveBeenCalledWith(7, expect.any(Object), expect.anything());
+  });
+});
+

@@ -347,3 +347,63 @@ describe('TimedPlayer', () => {
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
   });
 });
+
+describe('following a family routine on your own phone (phase 6)', () => {
+  function follow(run, group = {}) {
+    setRun(run);
+    play.following = true;
+    play.role = 'follower';
+    play.leave = vi.fn();
+    play.continueOnOwn = vi.fn();
+    play.group = { key: 'g', view: { serverNow: new Date().toISOString(), starterSeenAt: new Date().toISOString() }, heardAt: Date.now(), ...group };
+  }
+  const followerRun = (seg, elapsed, overrides) =>
+    runAt(seg, elapsed, { people: [{ personId: 8, runKey: 'k8', from: 0, to: null }], group: { key: 'g', role: 'follower', personId: 8, starterName: 'Dad', followedAt: Date.now() }, ...overrides });
+
+  it('has one control, Leave, and says who controls the routine', () => {
+    follow(followerRun(1, 18_000));
+    mount();
+    expect(screen.getByText('Dad controls this routine')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lock controls' })).toBeNull();
+    // The Next bar only says what is next: it is the starter's to move.
+    expect(screen.queryByRole('button', { name: /Plank/ })).toBeNull();
+    expect(screen.getByText('Up next')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(openConfirm).toHaveBeenCalledWith(expect.any(String), play.leave, expect.objectContaining({ title: 'Leave Intervals?' }));
+  });
+
+  it('says who paused it, and what it waits for', () => {
+    follow(followerRun(1, 18_000, { pausedAt: Date.now() - 1000 }));
+    const { unmount } = mount();
+    expect(screen.getByText('Paused by Dad')).toBeInTheDocument();
+    unmount();
+    follow(followerRun(3, 5_000)); // the Plank, an Until done step
+    mount();
+    expect(screen.getByText('Waiting for Dad to tap Done')).toBeInTheDocument();
+  });
+
+  it('offers to continue on its own once the starter has been quiet for a minute', () => {
+    follow(followerRun(1, 18_000), { heardAt: Date.now() - 61_000 });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue on your own' }));
+    expect(play.continueOnOwn).toHaveBeenCalled();
+  });
+
+  it('the starter\'s phone shows who joined on their own phone, and keeps its own controls', () => {
+    const now = new Date().toISOString();
+    setRun(runAt(1, 18_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null, away: true }] }));
+    play.group = {
+      key: 'g',
+      heardAt: Date.now(),
+      view: { serverNow: now, members: [{ personId: 8, followState: 'following', seg: 1, lastSeenAt: now, joinedAt: now }] },
+    };
+    mount();
+    expect(screen.getByText("You're running this for Max")).toBeInTheDocument();
+    expect(screen.getByText("On Max's phone · Step 1")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End' })).toBeInTheDocument();
+  });
+});
+

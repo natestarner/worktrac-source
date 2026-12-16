@@ -22,6 +22,7 @@ vi.mock('../lib/native', () => ({
   scheduleStepAlerts: vi.fn(),
   cancelStepAlerts: vi.fn(),
   ensureRestNotificationPermission: vi.fn(),
+  syncPushRegistration: vi.fn(),
 }));
 let interrupted = null;
 vi.mock('../lib/cues', () => ({
@@ -326,6 +327,36 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(body).toMatchObject({ personId: 7, routineId: 6, status: 'playing', invite: [7, 8] });
     expect(JSON.parse(body.state)).toMatchObject({ v: 1, seg: 0, routineName: 'Intervals' });
     act(() => sync.publish.onView({ serverNow: new Date().toISOString(), status: 'playing', members: [] }, 0));
+    expect(sync.publish.nextBody().invite).toEqual([]);
+  });
+
+  // A family run an older build started (people carry the group key; the run has no `group`), brought
+  // back on this build: published, so anyone can Join, but nobody is invited, since nobody chose to
+  // notify anyone when it started.
+  it('a family run restored from before phase 6 is published but invites nobody', () => {
+    saveTimedRun(42, 3, {
+      v: 1,
+      key: 'group-old',
+      routineId: 6,
+      routineName: 'Intervals',
+      startedAt: Date.now(),
+      steps: STEPS,
+      people: [
+        { personId: 7, runKey: 'run-7', groupKey: 'group-old', startedAt: new Date().toISOString(), freshWorkout: true, from: 0, to: null },
+        { personId: 8, runKey: 'run-8', groupKey: 'group-old', startedAt: new Date().toISOString(), freshWorkout: true, from: 0, to: null },
+      ],
+      seg: 0,
+      segStartedAt: Date.now(),
+      pausedAt: null,
+      extra: 0,
+      results: {},
+      status: 'playing',
+      endedAt: null,
+      lastActionAt: Date.now(),
+    });
+    mount();
+    act(() => vi.advanceTimersByTime(300));
+    expect(sync.publish.key).toBe('group-old');
     expect(sync.publish.nextBody().invite).toEqual([]);
   });
 

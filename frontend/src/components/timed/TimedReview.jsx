@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { namesText } from '../../utils/groupRun';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -111,11 +112,14 @@ export default function TimedReview() {
   // Only people this phone may log for get a pill, and nothing is saved for anyone else (the Dec 8
   // test: a member could start a routine for someone she can't log for). The person using the phone
   // first, then the player's lane order.
+  // Someone following on their own phone (phase 6, `away`) reviews and saves there: this phone saves
+  // nothing for them, and ends nothing of theirs (their phone owns their run and their workout).
+  const here = useMemo(() => run.people.filter((p) => !p.away), [run.people]);
   const reviewPeople = useMemo(() => {
-    const writable = run.people.filter((p) => canWritePerson(p.personId));
+    const writable = here.filter((p) => canWritePerson(p.personId));
     const mine = writable.filter((p) => String(p.personId) === String(activePersonId));
     return [...mine, ...writable.filter((p) => String(p.personId) !== String(activePersonId))];
-  }, [run.people, canWritePerson, activePersonId]);
+  }, [here, canWritePerson, activePersonId]);
 
   const rowsByPerson = useMemo(() => {
     const out = {};
@@ -144,7 +148,8 @@ export default function TimedReview() {
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
   const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
   const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
-  const anySaved = run.people.some((p) => (rowsByPerson[p.personId] ?? []).some((r) => r.saved));
+  const anySaved = here.some((p) => (rowsByPerson[p.personId] ?? []).some((r) => r.saved));
+  const awayNames = run.people.filter((p) => p.away && p.to == null).map((p) => nameOf(p.personId));
 
   function change(personId, indexes, patch) {
     play.replace((current) => current && editRows(current, personId, indexes, patch));
@@ -158,7 +163,7 @@ export default function TimedReview() {
     openConfirm(
       `Nothing from this routine will be saved.${anySaved ? ' Sets saved during the workout stay in History.' : ''}`,
       () => {
-        for (const p of run.people) {
+        for (const p of here) {
           endRoutineFor(p.personId, p.runKey);
           // The workout this routine opened goes with it while nothing is in it (Duet run, Dec 8:
           // everyone was left with "Session in progress · Nothing logged"). One that was already
@@ -187,7 +192,7 @@ export default function TimedReview() {
     const alsoEnds = [];
     // Their routine cards, for the end sheet to page through beside yours (Nate, Dec 11).
     const others = [];
-    for (const person of run.people) {
+    for (const person of here) {
       const rows = rowsByPerson[person.personId];
       const writable = canWritePerson(person.personId);
       if (writable) {
@@ -272,6 +277,11 @@ export default function TimedReview() {
             ? 'Check what you did, then save it. Tap a line to change it.'
             : 'Check everyone’s sets, then save. Tap a line to change it.'}
         </p>
+        {awayNames.length > 0 && (
+          <p className="review-away" role="note">
+            {namesText(awayNames)} {awayNames.length === 1 ? 'is' : 'are'} reviewing on {awayNames.length === 1 ? 'their own phone' : 'their own phones'}.
+          </p>
+        )}
         {missing > 0 && (
           <p className="review-gap" role="note">
             <IconAlert size={20} />

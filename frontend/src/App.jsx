@@ -26,6 +26,7 @@ import ProtectedRoute from './routes/ProtectedRoute';
 import AdminRoute from './routes/AdminRoute';
 import AppShell from './routes/AppShell';
 import { TimedPlayProvider } from './context/TimedPlayContext';
+import FollowPage from './components/timed/FollowPage';
 import TimedPlayer from './components/timed/TimedPlayer';
 import ServiceWorkerUpdater from './components/shared/ServiceWorkerUpdater';
 import AppLinkRouter from './components/shared/AppLinkRouter';
@@ -206,6 +207,9 @@ export default function App() {
                 <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/report" element={<RoutineReport />} />
                 <Route path="play" element={<TimedPlayer />} />
+                {/* Following a family routine on your own phone (phase 6): an invitation's push or
+                    email, and a routine's Join, open the player in step from here. */}
+                <Route path="follow/:groupKey" element={<FollowPage />} />
                 <Route path="trends" element={<TrendsTab />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 <Route path="profile" element={<ProfileTab />} />
