@@ -70,6 +70,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `purchases.js`: `storeSource()`, `getProducts`, `purchase`, `restore`, `unfinishedTransactions`, `finish`, `manageSubscriptions`, `onTransaction`, `currentStoreSubscription` (the subscription this store account holds and the household token in it; no sign-in prompt) | `storeSource()` is null, so the channel is `embedded` and nothing here runs; each call answers safely anyway | `PurchasesPlugin.swift` (StoreKit 2). The signed JWS goes to the backend unopened; `finish` only after a 2xx | `BillingTab`, `lib/storeSync.js`, `hooks/useStoreTransactions`, `hooks/useStoreCatalog` |
 | `requestAppReview()` | returns `false`, nothing shown | Apple's own rating sheet (`ios/App/App/AppReviewPlugin.swift`); iOS decides whether it appears | `lib/reviewPrompt.js`, from `EndWorkoutSheet`'s End tap |
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
+| `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
 **Web Apple's popup must open inside the tap** (`socialSignIn.js#webApple`): iPhone Safari blocks a
@@ -358,8 +359,10 @@ contains it.
   sheet drawn differently -- and each was a red night with nothing to fix in Huddle. A flow flaky
   night after night is the thing to look at; read `results.tsv` across runs, not one night.
 - **`apsd` is stopped in the test simulator.** iOS's push daemon retried its connection ~22 times a
-  second for the whole run (~55% of the simulator's log lines) on a 3-core runner; the app uses no
-  push. `apsd.log` says whether it stayed down.
+  second for the whole run (~55% of the simulator's log lines) on a 3-core runner. Since phase 6 the
+  app registers for push once permission is granted (and Maestro grants it at launch), so in these
+  runs `[push] iOS refused to register` is expected and harmless: no flow tests push, and a failed
+  registration only means invitations go by email. `apsd.log` says whether it stayed down.
 - **The runner is out of memory, so everything around the simulator is trimmed.** A 3-core, 7 GB
   runner with the simulator up sat at ~7.0 GB used (2.3-2.9 GB compressed) and a load average of
   474-942 for a whole run (2026-11-04). So: host Spotlight indexing off and Xcode's build services

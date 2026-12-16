@@ -610,6 +610,24 @@ export default function HelpTab() {
             on this phone or iPad.
           </p>
           <p>
+            Anyone with their own login can also follow a family routine on <strong>their own phone</strong>.
+            Each person you tick at <strong>Who&rsquo;s doing this?</strong> who has a login is invited when you
+            start: a notification in the App Store app (once they&rsquo;ve allowed notifications), otherwise an
+            email. Tapping it opens the player on their phone, in step with yours. Someone who wasn&rsquo;t
+            invited can tap <T>Join</T> on the routine in their <T>Routines</T> list while it&rsquo;s running.
+            Whoever started it controls it: the other phones show &ldquo;Dad controls this routine&rdquo; and
+            have one button, <T>Leave</T>, which takes you to your own review. Open the link again before saving
+            to rejoin; the steps you missed count as skipped. Each person logs and saves their own sets on their
+            own phone.
+          </p>
+          <p>
+            The starter&rsquo;s phone shows who&rsquo;s on their own phone and where (&ldquo;On Sam&rsquo;s phone
+            · Step 3&rdquo;, &ldquo;Left at step 4&rdquo;, &ldquo;Not connected&rdquo;), and its review leaves
+            them to review on their own. Following needs a connection: a phone that loses it keeps time on its
+            own and catches up when it&rsquo;s back, and if the starter&rsquo;s phone goes quiet for a minute the
+            others can tap <T>Continue on your own</T>.
+          </p>
+          <p>
             Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
             page: tap it to open the player again, or swipe it up (or tap the handle) to see what&rsquo;s next,
             the targets and the checks. Its button does what the moment needs: pause, <T>Done</T>,{' '}

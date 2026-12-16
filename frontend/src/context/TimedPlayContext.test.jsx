@@ -75,11 +75,11 @@ function Probe() {
   return null;
 }
 
-function mount() {
+function mount(entries = ['/app/routines']) {
   client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/app/routines']}>
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
         <TimedPlayProvider>
           <Routes>
             <Route path="*" element={<Probe />} />
@@ -440,6 +440,27 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(play.role).toBe('follower');
     expect(where.pathname).toBe('/app/play');
     expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: 0, state: 'following' });
+  });
+
+  // The follow link's screen is the way IN, not a place to come back to: Back (Minimize) from the
+  // player goes to where the person was before it. Pushed, Back landed on the follow page, which
+  // joined again and reopened the player, so Minimize did nothing on a joined phone.
+  it('joining replaces the follow link, so Back leaves the player for where the person was', () => {
+    mount(['/app/routines', '/app/follow/g-1']);
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    expect(where.pathname).toBe('/app/play');
+    act(() => nav(-1));
+    expect(where.pathname).toBe('/app/routines');
+    // And once more from the follow link with the run already here (back after Leave).
+    act(() => nav('/app/follow/g-1'));
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    expect(where.pathname).toBe('/app/play');
+    act(() => nav(-1));
+    expect(where.pathname).toBe('/app/routines');
   });
 
   it('a following phone takes the starter\'s pause, and its own controls do nothing', () => {

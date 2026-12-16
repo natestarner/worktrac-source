@@ -377,6 +377,12 @@ a routine goes through `components/routines/useRoutineStart.jsx` (the Routines t
 page's prompt); don't add a third. `activeRoutinesByPerson` is the cross-person projection the
 question reads ("In Legs now. Starting ends it."), the same shape as `restTimersByPerson`.
 
+**Handing a person's run to their own phone (`HAND_OFF_ROUTINE_RUN`, phase 6) is the one way a
+routine leaves a slice WITHOUT ending.** It clears the routine fields and records the key in
+`PERSON_DEFAULTS.handedOffRuns` (the last ten), which the `END_ROUTINE_RUN` watcher skips: the run
+goes on, on the other phone. Clearing the fields by any other action would end it there too
+(`workout-data-model.md`, "Following a family routine").
+
 ### Adding a field to `PERSON_DEFAULTS` is a persisted-schema change
 
 `HYDRATE` underlays `PERSON_DEFAULTS` beneath every restored slice

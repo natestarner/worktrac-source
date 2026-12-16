@@ -60,8 +60,10 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
 - **Consent and Disconnect are online-only (Tier-3)** and the consent page is gated on a live
   lookup that says "Couldn't reach Huddle" rather than "expired" when it could not check
   (`resilience.md`'s register).
-- **`lib/afterSignIn.js` accepts only `/connect?request=…` paths**, read and written: it must never
-  become a general return-to (an open redirect).
+- **`lib/afterSignIn.js` accepts only two exact shapes**, read and written: `/connect?request=…` and
+  the follow page (`/app/follow/<group>?person=<id>`, phase 6, so an invitation opened while signed
+  out comes back to it). Each is a full-string regex over the server's own key alphabet; it must
+  never become a general return-to (an open redirect). `afterSignIn.test.js` refuses the near misses.
 - **`help/huddle-help.json` is GENERATED; never edit it by hand.** `helpExport.test.jsx` renders the
   handbook and reads the family safety and privacy pages, and fails `frontend-ci` until the file
   matches (`UPDATE_HELP_EXPORT=1` regenerates). A hand-written AI copy of the help would drift.

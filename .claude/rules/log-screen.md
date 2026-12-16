@@ -958,8 +958,28 @@ save (phase 5), so in-player logging can later go through the same save path. It
   PM", Review opens the player), for anyone in the run, never while a past session is being edited.
   While the review waits the bottom bar stays the playing bar, so there is no End workout there: the
   review is the way out (Save or Discard).
+- **Following on your own phone (phase 6, `FollowAlong.jsx`; `docs/architecture/follow-along.md`).**
+  A phone that joined someone else's family routine plays the same player, in step with the
+  starter's phone (`groupRun.js#applySnapshot`), and **Leave is its only control** (Nate, Dec 14,
+  "make that obvious"): no End, no Back/Pause/Skip/+30s, no check-ins, the Next bar reads "Up next"
+  and is not a button, and `TimedPlayContext#act` ignores every action while `isFollowing`. The
+  controls' place says who does ("Dad controls this routine", "Paused by Dad", "Waiting for Dad to
+  tap Done") with "Leave anytime. You'll go to your own review." Leave goes to the person's OWN
+  review (their run, their sets); opening the link again before saving rejoins at the current step,
+  the steps missed counted as skipped (`rejoinGroup`'s `gaps`). **Joining REPLACES the follow
+  link's history entry with the player** (`follow`'s `navigate(PLAY_PATH, { replace: true })`):
+  pushed, Minimize's Back landed on `/app/follow/…`, which joined again and reopened the player, so
+  Minimize did nothing on a joined phone (found by `parity-follow-along.spec.ts`; pinned by
+  `TimedPlayContext.test.jsx`, verified red). After 60s with nothing from the
+  starter's phone it offers "Continue on your own" (`goOwnWay`): the run becomes this phone's, and
+  the starter's phone shows "Left at step N".
+- **The starter's phone keeps everyone in view** (`StarterPresence`): "You're running this for Sam
+  and Alex", and for each person on their own phone "On Sam's phone · Step 3", "Left at step 4" or
+  "Not connected" (10s without a check-in). They leave this phone's run (`away`: off the lanes, the
+  Who's in it sheet says "On their own phone", Finish skips them), and its review says "Sam is
+  reviewing on their own phone" and saves and discards nothing for them.
 - Pinned by `timedPlay.test.js`, `TimedPlayContext.test.jsx`, `TimedPlayer.test.jsx`,
-  `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts` (all verified red with
+  `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts`, `parity-follow-along.spec.ts` (all verified red with
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
 

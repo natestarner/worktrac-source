@@ -387,6 +387,8 @@ export function TimedPlayProvider({ children }) {
   // `offset`). The person keeps the run the starter named for them when they were picked; anyone else
   // gets a new one in the same group. Their workout starts as with any timed routine (a queued
   // START_WORKOUT). Answers 'joined', 'busy' (another run is on this device), or 'unreadable'.
+  // The player REPLACES the follow link's entry: that page is the way in, and Back (Minimize) landing
+  // on it joined again and reopened the player, so Minimize did nothing on a joined phone.
   const follow = useCallback(
     ({ view, personId, offset = 0 }) => {
       const snapshot = parseSnapshot(view?.state);
@@ -396,7 +398,7 @@ export function TimedPlayProvider({ children }) {
       if (existing && groupKeyOf(existing) === key) {
         // Already this group's on this device: the starter's own run, or back after Leave.
         if (existing.group?.left && existing.status === REVIEW) update((r) => rejoinGroup(r));
-        navigate(PLAY_PATH);
+        navigate(PLAY_PATH, { replace: true });
         return 'joined';
       }
       if (existing) return 'busy';
@@ -441,7 +443,7 @@ export function TimedPlayProvider({ children }) {
         }),
       );
       setGroupState({ key, view, heardAt: now });
-      navigate(PLAY_PATH);
+      navigate(PLAY_PATH, { replace: true });
       return 'joined';
     },
     [navigate, queryClient, startRoutine, update],
