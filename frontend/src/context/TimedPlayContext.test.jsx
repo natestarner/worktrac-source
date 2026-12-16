@@ -36,6 +36,24 @@ vi.mock('../lib/cues', () => ({
 }));
 vi.mock('../lib/haptics', () => ({ tryHaptic: vi.fn() }));
 vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
+// The transport (phase 6): each test drives the exchange by hand through what was handed to it.
+const sync = { publish: null, watch: null };
+vi.mock('../lib/groupRunSync', () => ({
+  publishRun: (key, nextBody, onView) => {
+    sync.publish = { key, nextBody, onView, stopped: false };
+    const mine = sync.publish;
+    return () => {
+      mine.stopped = true;
+    };
+  },
+  watchRun: (key, nextBody, onView) => {
+    sync.watch = { key, nextBody, onView, stopped: false };
+    const mine = sync.watch;
+    return () => {
+      mine.stopped = true;
+    };
+  },
+}));
 
 const ROUTINE = { id: 6, name: 'Intervals' };
 const STEPS = [
@@ -81,7 +99,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-07T18:00:00Z'));
   localStorage.clear();
   vi.clearAllMocks();
-  appState = { startRoutine: vi.fn(), startRoutineTogether: vi.fn(), stampRoutineRunEnded: vi.fn() };
+  appState = { startRoutine: vi.fn(), startRoutineTogether: vi.fn(), stampRoutineRunEnded: vi.fn(), handOffRoutineRun: vi.fn() };
+  sync.publish = null;
+  sync.watch = null;
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue({ status: 'authenticated', account: { id: 42 }, user: { id: 3 } });
   setVisibility('visible');
@@ -278,5 +298,166 @@ describe('TimedPlayProvider', () => {
     act(() => play.clear());
     expect(play.run).toBeNull();
     expect(loadTimedRun(42, 3)).toBeNull();
+  });
+});
+
+describe('following a family routine on your own phone (phase 6)', () => {
+  const FAMILY = { id: 6, name: 'Intervals', family: true };
+
+  function startFamily() {
+    act(() =>
+      play.start({
+        routine: FAMILY,
+        steps: STEPS,
+        people: [
+          { personId: 7, freshWorkout: true },
+          { personId: 8, freshWorkout: false },
+        ],
+        activePersonId: 7,
+      }),
+    );
+  }
+
+  it('the starter publishes its run and invites everyone picked, once', () => {
+    mount();
+    startFamily();
+    expect(sync.publish.key).toBe(play.run.people[0].groupKey);
+    const body = sync.publish.nextBody();
+    expect(body).toMatchObject({ personId: 7, routineId: 6, status: 'playing', invite: [7, 8] });
+    expect(JSON.parse(body.state)).toMatchObject({ v: 1, seg: 0, routineName: 'Intervals' });
+    act(() => sync.publish.onView({ serverNow: new Date().toISOString(), status: 'playing', members: [] }, 0));
+    expect(sync.publish.nextBody().invite).toEqual([]);
+  });
+
+  it('a routine started for one person still gets a group, so others can join it', () => {
+    mount();
+    act(() => play.start({ routine: FAMILY, steps: STEPS, people: [{ personId: 7, freshWorkout: true }], activePersonId: 7 }));
+    expect(appState.startRoutine.mock.calls[0][1].groupKey).toEqual(expect.any(String));
+    expect(sync.publish).not.toBeNull();
+  });
+
+  it('a person following on their own phone leaves this run, and their routine is handed off, not ended', () => {
+    mount();
+    startFamily();
+    const sam = play.run.people.find((p) => p.personId === 8);
+    act(() =>
+      sync.publish.onView({ status: 'playing', members: [{ personId: 8, followState: 'following', seg: 0 }] }, 0),
+    );
+    expect(appState.handOffRoutineRun).toHaveBeenCalledWith(8, sam.runKey);
+    expect(play.includes(8)).toBe(false);
+    expect(play.includes(7)).toBe(true);
+  });
+
+  it('stops publishing once its review has been published', () => {
+    mount();
+    startFamily();
+    act(() => play.end());
+    expect(sync.publish.nextBody().status).toBe('review');
+    act(() => sync.publish.onView({ status: 'review', members: [] }, 0));
+    expect(sync.publish.stopped).toBe(true);
+  });
+
+  function starterView(run, overrides = {}) {
+    return {
+      groupKey: 'g-1',
+      routineName: 'Intervals',
+      starterName: 'Nate',
+      status: 'playing',
+      serverNow: new Date().toISOString(),
+      state: JSON.stringify({
+        v: 1,
+        key: 'g-1',
+        routineId: 6,
+        routineName: 'Intervals',
+        steps: STEPS,
+        rounds: 1,
+        roundRest: null,
+        startedAt: Date.now(),
+        seg: 0,
+        segStartedAt: Date.now(),
+        pausedAt: null,
+        extra: 0,
+        pausedMs: 0,
+        checks: [],
+        status: 'playing',
+        endedAt: null,
+        finished: false,
+        lastActionAt: Date.now(),
+        people: [{ personId: 8, runKey: 'sam-run', from: 0, to: null, freshWorkout: true }],
+        log: {},
+        ...run,
+      }),
+      members: [],
+      ...overrides,
+    };
+  }
+
+  it('joins as the person, with the run the starter named for them, and starts their workout', () => {
+    mount();
+    let answer;
+    act(() => {
+      answer = play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    expect(answer).toBe('joined');
+    expect(appState.startRoutine).toHaveBeenCalledWith(6, expect.objectContaining({ key: 'sam-run', personId: 8, groupKey: 'g-1' }));
+    expect(dispatchDurableWrite).toHaveBeenCalledWith(
+      client,
+      ['startWorkout'],
+      expect.objectContaining({ personId: 8, routineRun: expect.objectContaining({ key: 'sam-run', groupKey: 'g-1' }) }),
+    );
+    expect(play.following).toBe(true);
+    expect(play.role).toBe('follower');
+    expect(where.pathname).toBe('/app/play');
+    expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: 0, state: 'following' });
+  });
+
+  it('a following phone takes the starter\'s pause, and its own controls do nothing', () => {
+    mount();
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    act(() => play.skip());
+    expect(play.run.seg).toBe(0);
+    act(() => sync.watch.onView(starterView({ pausedAt: Date.now() }), 0));
+    expect(play.run.pausedAt).toBe(Date.now());
+  });
+
+  it('Leave goes to its own review and tells the group once; coming back follows again', () => {
+    mount();
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    act(() => play.leave());
+    expect(play.run.status).toBe(REVIEW);
+    expect(sync.watch.nextBody()).toMatchObject({ state: 'left' });
+    act(() => sync.watch.onView(starterView(), 0));
+    expect(sync.watch.stopped).toBe(true);
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    expect(play.following).toBe(true);
+    expect(play.isPlaying).toBe(true);
+  });
+
+  it('Continue on your own gives the phone its controls back', () => {
+    mount();
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    act(() => play.continueOnOwn());
+    expect(play.following).toBe(false);
+    act(() => play.skip());
+    expect(play.run.seg).toBe(1);
+    expect(sync.watch.nextBody()).toMatchObject({ state: 'own' });
+  });
+
+  it('refuses to join while another run is on this device', () => {
+    mount();
+    startOne();
+    let answer;
+    act(() => {
+      answer = play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    expect(answer).toBe('busy');
   });
 });

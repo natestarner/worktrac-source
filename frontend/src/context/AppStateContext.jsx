@@ -35,6 +35,10 @@ const PERSON_DEFAULTS = {
   // whenever this goes away (every path that ends a routine clears it). Here, in this synchronously
   // persisted slice, so the run survives a reload mid-routine.
   routineRun: null,
+  // Run keys this device HANDED OFF (phase 6): the person went on following a family routine on their
+  // own phone, which now owns their run and ends it itself. Dropping the run here must not queue an
+  // END for it, so the run-ending watcher skips these. The last ten, like endedSessions.js.
+  handedOffRuns: [],
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
   // object in hand when entering edit mode (History's Edit button / the Past Session modal); kept
   // per person so switching away mid-edit and back resumes it.
@@ -395,6 +399,20 @@ export function reducer(state, action) {
         routineRun: null,
       });
     }
+    // Phase 6: the person now follows this run on their own phone. Their routine leaves this device
+    // as END_ROUTINE_FOR would, but the key is remembered so the watcher sends no END (their phone
+    // will, when they save their review there).
+    case 'HAND_OFF_ROUTINE_RUN': {
+      const slice = state.byPerson[action.personId];
+      if (!slice?.routineRun || slice.routineRun.key !== action.key) return state;
+      return updatePerson(state, action.personId, {
+        activeRoutineId: null,
+        routineIndex: 0,
+        routineLoggedSteps: [],
+        routineRun: null,
+        handedOffRuns: [...(slice.handedOffRuns ?? []).filter((k) => k !== action.key), action.key].slice(-10),
+      });
+    }
     // A family routine started for several people at once (phase 2b, "Who's doing this?"). Each
     // picked person's slice gets the routine exactly as START_ROUTINE gives the active person one,
     // with their own run (own key, the shared group key). Everyone but the person holding the device
@@ -617,6 +635,7 @@ export function AppStateProvider({ children }) {
     for (const [id, run] of Object.entries(previous.runs)) {
       const slice = state.byPerson[id];
       if (!slice || slice.routineRun?.key === run.key) continue;
+      if ((slice.handedOffRuns ?? []).includes(run.key)) continue;
       enqueueOutboxWrite(END_ROUTINE_RUN_MUTATION_KEY, {
         personId: Number(id),
         key: run.key,
@@ -718,6 +737,7 @@ export function AppStateProvider({ children }) {
       stampRoutineRunEnded: (personId, key, endedAt) =>
         dispatch({ type: 'STAMP_ROUTINE_RUN_ENDED', personId, key, endedAt }),
       endRoutineFor: (personId, key) => dispatch({ type: 'END_ROUTINE_FOR', personId, key }),
+      handOffRoutineRun: (personId, key) => dispatch({ type: 'HAND_OFF_ROUTINE_RUN', personId, key }),
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),

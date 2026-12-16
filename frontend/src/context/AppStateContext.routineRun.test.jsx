@@ -241,4 +241,24 @@ describe('starting a family routine together', () => {
     act(() => api.endRoutine());
     expect(endsQueued().map((v) => v.key)).toEqual(['k-1']);
   });
+  // Phase 6: the person went on following a family routine on their own phone, which owns their run
+  // now. This device drops it WITHOUT ending it; their phone ends it when they save their review.
+  it('hands a run off to the person\'s own phone without queuing its end', async () => {
+    await mount();
+    act(() => api.startRoutine(4, { routineName: 'Circuit' }));
+    const { key } = api.routineRun;
+
+    act(() => api.handOffRoutineRun(7, key));
+    act(() => api.setLastTab('/app/history'));
+
+    expect(api.routineRun).toBeNull();
+    expect(endsQueued()).toEqual([]);
+  });
+
+  it('hands off only the run it names', async () => {
+    await mount();
+    act(() => api.startRoutine(4));
+    act(() => api.handOffRoutineRun(7, 'some-other-run'));
+    expect(api.routineRun).not.toBeNull();
+  });
 });
