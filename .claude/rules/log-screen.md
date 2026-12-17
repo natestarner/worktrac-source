@@ -790,7 +790,9 @@ returns is preserved exactly.
 - **`.picker-chip` pins its own height and stays single-line.** That is what makes every wrapped
   row exactly `--picker-chip-h`, which is what lets the clip land on a row boundary. Derive the
   height from padding instead, or let a long name wrap, and the clip silently lands mid-row.
-  Truncation is visual only — the full name stays in `aria-label`.
+  Truncation is visual only — the full name stays in `aria-label`. Each chip also carries the
+  exercise's picture (34px, 2026-12-16), looked up in the CATALOG by id (`catalogById`), since the
+  person's rows have no `imageKey`; the ellipsis is on `.picker-chip-name`, beside it.
 - **The overflow must be `inert`.** A clipped-but-present chip is still focusable, still in the
   accessibility tree, and **still passes Playwright's `toBeVisible()`**. Dropping it from the DOM
   instead is the bug: that shrinks the container below its own cap, which re-fires the observer,
@@ -1099,7 +1101,8 @@ Mechanism and the general form of the rule: `.claude/rules/offline-internals.md`
 
 ## The strip under the name: "About this exercise" + the exercise's actions (2026-11-06)
 
-The name has its own full-width line; directly under it, `ExerciseAboutStrip` holds the About
+The exercise's picture and its name share the first line (`.exercise-detail-head`, 2026-12-16);
+directly under it, `ExerciseAboutStrip` holds the About
 button (the Vitruvian Man glyph, `IconVitruvian`, at the same 18px as the actions -- it was a
 tiny shaded body until 2026-11-08 -- plus the main muscles' names when there is room), the
 favorite / session-note / customize buttons, and the how-to video slot. Tapping About opens
@@ -1107,6 +1110,16 @@ favorite / session-note / customize buttons, and the how-to video slot. Tapping 
 
 - **Fixed height, and nothing in it waits on data.** It renders synchronously from the props, and
   an exercise with no muscles gets the same box. The steppers sit below it.
+- **The picture beside the name (2026-12-16) is the CATALOG row's** (`imageKey`, which `LogTab`
+  looks up by id and passes in, like the muscles: the picker row carries none); no key draws
+  `ExerciseThumb`'s dumbbell. A tap on it opens the About sheet, but it is a **pointer shortcut
+  only**: `aria-hidden` and `tabIndex={-1}`, so the strip's "About this exercise" stays the one
+  named way there (a second named one would collide in Playwright's substring match). The head is
+  the picture's height: the name is `--text-xl` on a phone and `--text-2xl` from a 520px head
+  (`@container`), so every library name fits beside it in two lines at 375px. The About sheet and
+  every preview open with the same picture beside the muscle names (`.exercise-about-head`; the
+  lists stack in one column below a 320px head, where two columns overflowed).
+  `parity-log-exercise-pictures.spec.ts` covers chips, head and sheet in all four modes.
 - **The layout follows the strip's own width** (`@container`, index.css), never the device:
   narrow = five equal slots, no muscle text; wide = the About button takes the spare width.
 - **The video slot is always present, and last, and never empty.** With no video it holds "No

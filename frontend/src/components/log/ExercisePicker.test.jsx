@@ -365,3 +365,46 @@ describe('ExercisePicker exercise group bounds', () => {
     expect(onSelectExercise).toHaveBeenCalledWith(7);
   });
 });
+
+// Each chip carries the exercise's picture (2026-12-16). The person's own list (PersonExerciseDto)
+// has no `imageKey`, so the picture comes from the CATALOG row by id; one the catalog doesn't hold
+// (a household exercise, a catalog not loaded yet) draws ExerciseThumb's dumbbell.
+describe('ExercisePicker chip pictures', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useChipRowOverflow.mockReturnValue(NOTHING_HIDDEN);
+  });
+
+  it('draws a library exercise’s picture from the catalog row, not the person’s row', () => {
+    renderPicker({
+      personExercises: [{ id: 5, name: 'Barbell Bench Press', isFavorite: true }],
+      catalog: STARTER_CATALOG,
+    });
+    const chip = screen.getByRole('button', { name: 'Barbell Bench Press' });
+    const thumb = chip.querySelector('.exercise-thumb');
+    expect(thumb.dataset.thumb).toBe('image');
+    expect(thumb.querySelector('img').getAttribute('src')).toMatch(/exercise-images\/barbell-bench-press\.webp$/);
+  });
+
+  it('draws the dumbbell for an exercise the catalog has no picture for', () => {
+    renderPicker({
+      personExercises: [{ id: 99, name: 'My Cable Thing', isFavorite: false }],
+      catalog: STARTER_CATALOG,
+    });
+    const chip = screen.getByRole('button', { name: 'My Cable Thing' });
+    expect(chip.querySelector('.exercise-thumb').dataset.thumb).toBe('placeholder');
+  });
+
+  // The picture is decoration: the chip is still named by the exercise alone, and the name is the
+  // one text a test or a screen reader finds in it.
+  it('keeps the picture out of the chip’s accessible name', () => {
+    renderPicker({
+      personExercises: [{ id: 5, name: 'Barbell Bench Press', isFavorite: true }],
+      catalog: STARTER_CATALOG,
+    });
+    const chip = screen.getByRole('button', { name: 'Barbell Bench Press' });
+    expect(chip.querySelector('.exercise-thumb').getAttribute('aria-hidden')).toBe('true');
+    expect(chip.querySelector('img').getAttribute('alt')).toBe('');
+    expect(within(chip).getByText('Barbell Bench Press').className).toBe('picker-chip-name');
+  });
+});

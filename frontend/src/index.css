@@ -901,6 +901,57 @@ button:not(.pressable):active:not(:disabled) {
   height: 100%;
 }
 
+/* The exercise screen's head: the picture, then the name beside it (ExerciseDetail).
+   On a phone the name is --text-xl, so two lines of it fit beside the 64px picture: every library
+   name fits in two lines from 375px up (at --text-2xl the longest took three or four), and the
+   head is then exactly the picture's height for nearly every exercise -- about what a two-line
+   --text-2xl name was before the picture, and the same from one exercise to the next, so the
+   steppers below don't move as a routine steps through. With room (the head's own width, never
+   the device: iPad split view is as narrow as a phone) the name is the full --text-2xl. */
+.exercise-detail-head {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.exercise-detail-picture {
+  flex-shrink: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.exercise-detail-picture .exercise-thumb {
+  width: 64px;
+  height: 64px;
+}
+
+.exercise-detail-picture .exercise-thumb svg {
+  width: 30px;
+  height: 30px;
+}
+
+.exercise-detail-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 520px) {
+  .exercise-detail-name {
+    font-size: var(--text-2xl);
+  }
+}
+
 .exercise-result-text {
   display: block;
   flex: 1;
@@ -1952,17 +2003,20 @@ button.search-trigger:active {
    instead and a font swap or a line-height change silently puts the clip mid-row.
 
    Single-line for the same reason: a name long enough to wrap would make ITS row taller and
-   break the multiple. `display: block` (not inline-flex) with line-height centring is what
-   makes text-overflow: ellipsis actually apply -- ellipsis has no effect on a flex container.
-   The full name stays in the accessible name via aria-label at the call site, so truncation is
-   visual only. */
+   break the multiple. The chip is a flex row (the exercise's picture, then the name, 2026-12-16),
+   so the ellipsis is on `.picker-chip-name`, below: text-overflow has no effect on a flex
+   container itself. The full name stays in the accessible name via aria-label at the call site,
+   so truncation is visual only. */
 .picker-chip {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   height: var(--picker-chip-h);
   /* Minus the 1px border top and bottom -- box-sizing is border-box globally, so this centres
      the text in the content box. */
   line-height: calc(var(--picker-chip-h) - 2px);
-  padding: 0 var(--space-4);
+  /* The picture sits as far in from the chip's edge as from its top and bottom. */
+  padding: 0 var(--space-4) 0 calc((var(--picker-chip-h) - 2px - 34px) / 2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -1973,7 +2027,24 @@ button.search-trigger:active {
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
+}
+
+/* The ellipsis lives on the name now: text-overflow has no effect on a flex container. */
+.picker-chip-name {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.picker-chip .exercise-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+}
+
+.picker-chip .exercise-thumb svg {
+  width: 18px;
+  height: 18px;
 }
 
 .picker-chip-wrap {
@@ -3289,6 +3360,54 @@ button.person-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+/* The sheet's head: the exercise's picture, with the muscle names (or the "none listed" line)
+   beside it. 84px is the largest the 168px drawings stay sharp at on a 2x screen. */
+.exercise-about-head {
+  container-type: inline-size;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.exercise-about-head .exercise-thumb {
+  width: 84px;
+  height: 84px;
+}
+
+.exercise-about-head .exercise-thumb svg {
+  width: 36px;
+  height: 36px;
+}
+
+/* Beside the picture the two lists stack into one column until there is room for two: a grid column
+   cannot shrink below its longest word, so at 320px "Secondary muscles" pushed the sheet 10px wider
+   than the screen. Measured on the head's own width, never the device. */
+.exercise-about-head .exercise-about-lists {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@container (min-width: 320px) {
+  .exercise-about-head .exercise-about-lists {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+  }
+}
+
+.exercise-about-head .exercise-about-empty {
+  flex: 1;
+  align-self: center;
+  justify-items: start;
+  text-align: left;
+}
+
+.exercise-about-map {
   margin-top: var(--space-5);
 }
 

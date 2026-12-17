@@ -3493,3 +3493,53 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
     });
   });
 });
+
+// The exercise's picture beside its name (2026-12-16). The key comes from the CATALOG row (LogTab's
+// `imageKey` prop), since the person's picker row carries none. A tap on it opens the About sheet,
+// but it is a pointer shortcut only: out of the tab order and hidden from screen readers, so the
+// strip's "About this exercise" stays the one named way there (and the one a test finds).
+describe('ExerciseDetail picture beside the name', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [] });
+    useAppState.mockReturnValue(typedDraft());
+    useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    listSessionSets.mockResolvedValue([]);
+    getSessionExerciseNote.mockResolvedValue(null);
+  });
+
+  it('draws the catalog picture first in the head, then the name', () => {
+    const { container } = renderExerciseDetail({ imageKey: 'barbell-bench-press' });
+    const head = container.querySelector('.exercise-detail-head');
+    expect(head.firstElementChild.className).toContain('exercise-detail-picture');
+    expect(head.querySelector('img').getAttribute('src')).toMatch(/exercise-images\/barbell-bench-press\.webp$/);
+    expect(head.querySelector('.exercise-detail-name').textContent).toBe('Bench Press');
+  });
+
+  it('falls back to the row’s own key when no catalog key is passed (a catalog row opened from search)', () => {
+    const { container } = renderExerciseDetail({ exercise: { ...exercise, imageKey: 'barbell-bench-press' } });
+    expect(container.querySelector('.exercise-detail-head img').getAttribute('src')).toMatch(/barbell-bench-press\.webp$/);
+  });
+
+  it('draws the dumbbell for an exercise with no picture', () => {
+    const { container } = renderExerciseDetail();
+    expect(container.querySelector('.exercise-detail-head .exercise-thumb').dataset.thumb).toBe('placeholder');
+  });
+
+  it('opens the About sheet from a tap on the picture', () => {
+    const { container } = renderExerciseDetail({ imageKey: 'barbell-bench-press' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(container.querySelector('.exercise-detail-picture'));
+    const dialog = screen.getByRole('dialog', { name: 'Bench Press' });
+    expect(dialog.querySelector('.exercise-about-head img').getAttribute('src')).toMatch(/barbell-bench-press\.webp$/);
+  });
+
+  it('is a pointer shortcut only: out of the tab order, hidden from screen readers, one About button', () => {
+    const { container } = renderExerciseDetail({ imageKey: 'barbell-bench-press' });
+    const picture = container.querySelector('.exercise-detail-picture');
+    expect(picture.getAttribute('tabindex')).toBe('-1');
+    expect(picture.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getAllByRole('button', { name: /^About this exercise/ })).toHaveLength(1);
+  });
+});

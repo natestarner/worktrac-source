@@ -78,6 +78,7 @@ import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { exerciseMuscles } from '../../utils/muscles';
 import ExerciseAboutStrip from '../exercise/ExerciseAboutStrip';
 import ExerciseAboutSheet from '../exercise/ExerciseAboutSheet';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 
@@ -121,6 +122,10 @@ export default function ExerciseDetail({
   // 'external' | 'bodyweight' from the CATALOG row (LogTab looks it up, like muscles): how the
   // weight box is labelled and how a first set asks for its weight. utils/exerciseLoad.js.
   loadType = 'external',
+  // The library exercise's picture key (`imageKey`, utils/exerciseImage.js) from the CATALOG row,
+  // looked up by LogTab like the muscles: the person's picker row carries none. Null or absent draws
+  // ExerciseThumb's dumbbell.
+  imageKey = null,
 }) {
   const { account, people } = useAuth();
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
@@ -201,6 +206,9 @@ export default function ExerciseDetail({
   // in. Without the prop, whatever the row itself carries -- exerciseMuscles() answers empty lists
   // for a custom exercise, a temp row created offline, or a catalog cached before the fields existed.
   const muscles = musclesProp ?? exerciseMuscles(exercise);
+  // What ExerciseThumb reads: the catalog row's key when LogTab found one, else whatever the row on
+  // screen carries (a catalog row opened from search already has it).
+  const exercisePicture = { imageKey: imageKey ?? exercise.imageKey ?? null };
   const [showDurationPicker, setShowDurationPicker] = useState(false);
   // Which session the "Last time" card shows: 'last' or 'bestVolume'. Stamped with the exercise it
   // was chosen on, because the routine strip swaps `exercise` without remounting this component --
@@ -1337,18 +1345,24 @@ export default function ExerciseDetail({
     <div>
       <div className="exercise-detail-grid">
         <div>
-          {/* The name has the full width to itself, so long names stop wrapping beside the icons;
-              the icons moved into the strip below (decided 2026-11-06). */}
-          <div
-            style={{
-              fontSize: 'var(--text-2xl)',
-              fontWeight: 'var(--weight-bold)',
-              letterSpacing: 'var(--tracking-tight)',
-              lineHeight: 'var(--leading-tight)',
-              marginBottom: 'var(--space-1)',
-            }}
-          >
-            {exercise.name}
+          {/* The exercise's picture, then its name (2026-12-16). The icons moved off this line into
+              the strip below (decided 2026-11-06), so the name shares it only with the picture,
+              which is about two lines of the name tall: a long name wraps beside it. The picture is
+              a fixed box drawn from the props, so nothing here waits on data or moves the steppers.
+              Tapping it opens the About sheet; it is a pointer shortcut only (out of the tab order
+              and hidden from screen readers), because the strip's About button is the named way
+              there, and a second "About this exercise" would collide with it in tests. */}
+          <div className="exercise-detail-head">
+            <button
+              type="button"
+              className="exercise-detail-picture pressable"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => setShowAboutSheet('about')}
+            >
+              <ExerciseThumb exercise={exercisePicture} />
+            </button>
+            <div className="exercise-detail-name">{exercise.name}</div>
           </div>
           <div style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-5)' }}>
           <ExerciseAboutStrip
@@ -1931,6 +1945,7 @@ export default function ExerciseDetail({
       {showAboutSheet === 'about' && (
         <ExerciseAboutSheet
           exerciseName={exercise.name}
+          picture={exercisePicture}
           muscles={muscles}
           bodyFigure={bodyFigure}
           onChooseFigure={setBodyFigure}

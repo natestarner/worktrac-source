@@ -26,6 +26,8 @@ function usePreview(exerciseId, fallbackName) {
   const row = exercises.find((e) => e.id === exerciseId) ?? null;
   return {
     exerciseName: row?.name ?? fallbackName ?? '',
+    // The catalog row is what carries the picture (`imageKey`); null draws the dumbbell.
+    picture: row,
     muscles: exerciseMuscles(row),
     video: exerciseVideo(row),
     bodyFigure,

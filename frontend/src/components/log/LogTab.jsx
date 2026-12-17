@@ -826,6 +826,8 @@ export default function LogTab() {
               loadType={loadTypeOf(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise)}
               // The how-to video lives on the catalog row too (library exercises only).
               video={exerciseVideo(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise)}
+              // And the picture beside the name (utils/exerciseImage.js).
+              imageKey={(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise).imageKey ?? null}
               personId={activePersonId}
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
