@@ -97,6 +97,7 @@ export function snapshotOf(run, offsetMs = 0) {
       runKey: p.runKey,
       from: p.from,
       to: p.to,
+      ...(p.gaps?.length ? { gaps: p.gaps } : {}),
       freshWorkout: !!p.freshWorkout,
       away: !!p.away,
     })),

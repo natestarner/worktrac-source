@@ -96,7 +96,10 @@ export default function FollowPage() {
       </Frame>
     );
   }
-  if (lookup.isPending || (running && !otherRun && personId != null && !refused)) {
+  // A lookup paused with no answer (offline, or Offline mode) would wait for the connection forever
+  // behind "Joining the routine…" (Duet, Dec 17: ~50s); it is a read that could not reach Huddle.
+  const unreachableNow = lookup.isPending && lookup.fetchStatus === 'paused';
+  if (!unreachableNow && (lookup.isPending || (running && !otherRun && personId != null && !refused))) {
     return (
       <Frame>
         <Spinner />
@@ -104,8 +107,8 @@ export default function FollowPage() {
       </Frame>
     );
   }
-  if (lookup.isError) {
-    const unreachable = isOfflineError(lookup.error);
+  if (lookup.isError || unreachableNow) {
+    const unreachable = unreachableNow || isOfflineError(lookup.error);
     return (
       <Frame title={unreachable ? 'Couldn’t reach Huddle' : 'This routine isn’t running'}>
         <p className="follow-note">

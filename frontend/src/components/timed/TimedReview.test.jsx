@@ -359,6 +359,20 @@ describe('TimedReview, together', () => {
     expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [8] }));
   });
 
+  // Duet, Dec 17: Save all from a person whose workout isn't the run's left every workout open.
+  it('asks for the first person whose workout holds the run when the person on screen is not one', () => {
+    const selectPerson = vi.fn();
+    useAppState.mockReturnValue({ endRoutineFor, activePersonId: 9, selectPerson });
+    client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+    client.setQueryData(queryKeys.liveSession(8), { id: 41, startedAt: STARTED, endedAt: null });
+    setRun([person(7), person(8)], results);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+    expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [8] }));
+    expect(selectPerson).toHaveBeenCalledWith(7);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
   it("counts a person's lines with no numbers on their pill, and their tab shows the line", () => {
     const missing = STEPS.map((step) => (step.stepId === 2 ? { ...step, targets: { 7: step.targets[7] } } : step));
     setRun([person(7), person(8)], results);

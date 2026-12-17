@@ -25,6 +25,7 @@
 // the one before. What a phone shows while none get through is its own clock (the run is wall-clock,
 // utils/timedPlay.js), which is the whole degradation story.
 
+import { onlineManager } from '@tanstack/react-query';
 import { checkInRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
 
 // The starter's heartbeat.
@@ -49,7 +50,11 @@ function poll(exchange, nextBody, onView, { intervalMs = SYNC_INTERVAL_MS, onErr
     clearTimeout(timer);
     timer = null;
     again = false;
-    const body = nextBody();
+    // Offline (no network, or the person's own Offline mode) nothing is sent: a phone in Offline mode
+    // stops following exactly as one that lost its signal does, and keeps its own clock (Duet, Dec 17:
+    // with Offline mode on, Max still heard Nate's Resume in 0.6s). The connection's state, not a read's,
+    // because Offline mode leaves the network working; on resilience.md's register.
+    const body = onlineManager.isOnline() ? nextBody() : null;
     if (body != null) {
       inFlight = true;
       const sentAt = Date.now();

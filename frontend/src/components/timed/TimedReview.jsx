@@ -99,7 +99,7 @@ export default function TimedReview() {
   const queryClient = useQueryClient();
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, activePersonId, setRestTimer } = useAppState();
+  const { endRoutineFor, activePersonId, setRestTimer, selectPerson } = useAppState();
   const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
   const { exercises } = useExercises();
 
@@ -193,6 +193,7 @@ export default function TimedReview() {
     const alsoEnds = [];
     // Their routine cards, for the end sheet to page through beside yours (Nate, Dec 11).
     const others = [];
+    const live = [];
     for (const person of here) {
       const rows = rowsByPerson[person.personId];
       const writable = canWritePerson(person.personId);
@@ -201,27 +202,34 @@ export default function TimedReview() {
           dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
         }
       }
-      const isYou = String(person.personId) === String(activePersonId);
-      const live = writable && runInLiveWorkout(queryClient, person);
-      if (isYou && live) {
+      if (writable && runInLiveWorkout(queryClient, person)) live.push({ person, rows });
+      else endRoutineFor(person.personId, person.runKey);
+    }
+    // The question is asked for the person on screen when their workout holds the run, else for the
+    // first person whose workout does. Asking only for the person on screen left every other open
+    // workout running whenever the phone was on someone else (Duet, Dec 17: Save all, no question, both
+    // workouts "In progress", and the next family run saved into them).
+    const asked = live.find((l) => String(l.person.personId) === String(activePersonId)) ?? live[0] ?? null;
+    for (const { person, rows } of live) {
+      if (person === asked?.person) {
         you = { person, lines: reviewLines(rows) };
-      } else {
-        if (live) {
-          alsoEnds.push(person.personId);
-          const counted = savedSummary(reviewLines(rows));
-          others.push({
-            personId: person.personId,
-            freshWorkout: !!person.freshWorkout,
-            startedAt: run.startedAt,
-            doneCount: counted.done,
-            total: counted.total,
-            hadSets: counted.done > 0,
-          });
-        }
-        endRoutineFor(person.personId, person.runKey);
+        continue;
       }
+      alsoEnds.push(person.personId);
+      const counted = savedSummary(reviewLines(rows));
+      others.push({
+        personId: person.personId,
+        freshWorkout: !!person.freshWorkout,
+        startedAt: run.startedAt,
+        doneCount: counted.done,
+        total: counted.total,
+        hadSets: counted.done > 0,
+      });
+      endRoutineFor(person.personId, person.runKey);
     }
     play.clear();
+    // The sheet's routine choices act on the person on screen, so the phone moves to whoever it asks.
+    if (you && String(you.person.personId) !== String(activePersonId)) selectPerson?.(you.person.personId);
     navigate(LOG_PATH);
     if (you) {
       // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.

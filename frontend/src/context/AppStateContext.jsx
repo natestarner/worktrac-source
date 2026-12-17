@@ -424,7 +424,10 @@ export function reducer(state, action) {
       let next = state;
       for (const { personId, run } of action.starts) {
         const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run };
-        const holdingDevice = action.activePersonId != null && String(personId) === String(action.activePersonId);
+        // Holding the device = the person on screen when Start was tapped, who stays where they are. Not
+        // the person the start switches TO: started only for Max, Max was taken for the holder, got no
+        // first step, and the switch left the phone on Routines (Duet, Dec 17).
+        const holdingDevice = state.activePersonId != null && String(personId) === String(state.activePersonId);
         // The first step's screen, or the timed player's (which is not a Log screen, so the Log tab's
         // own place is left alone).
         if (!holdingDevice && action.firstPath) {

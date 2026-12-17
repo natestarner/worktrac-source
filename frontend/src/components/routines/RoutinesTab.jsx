@@ -118,9 +118,12 @@ export default function RoutinesTab() {
     timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id) && timedPlay.includes(activePersonId);
   const joinableByRoutine = useMemo(() => {
     const map = new Map();
+    // Only while the list is answering: a paused read (offline, or Offline mode) keeps its last answer,
+    // which showed Join for a run that had since ended (Duet, Dec 17).
+    if (liveGroups.fetchStatus === 'paused' || liveGroups.isError) return map;
     for (const g of liveGroups.data ?? []) if (!g.startedByYou) map.set(String(g.routineId), g);
     return map;
-  }, [liveGroups.data]);
+  }, [liveGroups.data, liveGroups.fetchStatus, liveGroups.isError]);
 
   // One list, in this person's own order, family routines wherever they put them (phase 2a, Nate,
   // Dec 6: a Family tag on the row rather than a Family group). The server keeps each person's place

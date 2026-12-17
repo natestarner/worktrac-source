@@ -6,6 +6,7 @@ import { MUSCLE_MAP_HELP } from '../trends/chartHelp';
 import { DEFAULT_REST_TARGET_SECONDS, REST_CEILING_SECONDS } from '../../utils/restTarget';
 import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
+import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../lib/native';
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
@@ -59,6 +60,8 @@ export default function HelpTab() {
   const { hash } = useLocation();
   const { startTour } = useUI();
   const auth = useAuth();
+  // "Family" on a household, "Group" on Pro: the name the Routines tab shows (Duet, Dec 17).
+  const groupWord = capitalize(accountVocab(auth?.account?.vocab).group);
   const appStoreUrl = auth.client?.appStoreUrl || null;
   // Sign in with Apple / Google is described only where it is actually offered: this environment's
   // config.json names the providers (lib/native/socialSignIn.js). Production carries none until
@@ -526,11 +529,11 @@ export default function HelpTab() {
         </p>
 
         <>
-          <h3 className="help-h3">Family routines</h3>
+          <h3 className="help-h3">{groupWord} routines</h3>
           <p>
             With two or more people, a routine has a{' '}
-            <T>Family</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
-            <T>Routines</T> tab, at the top of each list, marked <strong>Family</strong>. Everyone can
+            <T>{groupWord}</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
+            <T>Routines</T> tab, at the top of each list, marked <strong>{groupWord}</strong>. Everyone can
             move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
             nobody else. Whoever made it, the account holder and trusted members change its steps and
             their order. Everyone else sees who manages it and can start it, but not change it.
@@ -591,7 +594,9 @@ export default function HelpTab() {
             <T>Lock</T>, <T>Back</T>, <T>Pause</T>, <T>Skip</T> and <T>Add time</T> are at the bottom; <T>Lock</T>{' '}
             stops a pocket from tapping anything while the timer keeps going (hold to unlock). <T>Skip</T> on a
             Countdown means you didn&rsquo;t do it: it skips the step and its rest, straight to the next
-            exercise. On an Until done step it moves on like <T>Done</T>. A phone call
+            exercise. On an Until done step it moves on like <T>Done</T>. <T>Back</T> in the first few seconds
+            of a step goes to the step before; later, it starts the step on screen again. A step you go back to
+            keeps what you did the first time unless you do it again. A phone call
             pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
           </p>
           <p>
