@@ -75,6 +75,13 @@ class PermissionMappingTest {
             assertThat(AccountRole.MEMBER.permissions(false)).contains(Permission.MANAGE_OWN_SIGN_IN_METHODS);
         }
 
+        // And the address the login signs in with: every role changes its own, and nobody else's.
+        @Test
+        void changesTheirOwnEmail() {
+            assertThat(AccountRole.MANAGER.permissions(true)).contains(Permission.CHANGE_OWN_EMAIL);
+            assertThat(AccountRole.MEMBER.permissions(false)).contains(Permission.CHANGE_OWN_EMAIL);
+        }
+
         // ⚠️ The three that make a trusted member safe to hand to a second adult. Stated one by one
         // so a future "just give managers everything but billing" refactor has to delete a test
         // that names exactly what it is giving away.
@@ -126,6 +133,7 @@ class PermissionMappingTest {
                     Permission.WRITE_OWN_PERSON,
                     Permission.CHANGE_OWN_PASSWORD,
                     Permission.MANAGE_OWN_SIGN_IN_METHODS,
+                    Permission.CHANGE_OWN_EMAIL,
                     Permission.VIEW_OTHER_PEOPLE,
                     Permission.CREATE_SHARED_RESOURCE,
                     Permission.EDIT_OWN_SHARED_RESOURCE,
@@ -139,6 +147,7 @@ class PermissionMappingTest {
                     Permission.WRITE_OWN_PERSON,
                     Permission.CHANGE_OWN_PASSWORD,
                     Permission.MANAGE_OWN_SIGN_IN_METHODS,
+                    Permission.CHANGE_OWN_EMAIL,
                     Permission.CREATE_SHARED_RESOURCE,
                     Permission.EDIT_OWN_SHARED_RESOURCE,
                     Permission.DELETE_OWN_SHARED_RESOURCE);

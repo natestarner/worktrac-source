@@ -164,6 +164,10 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("registration_events.email", "deleted by email"),
             Map.entry("test_codes.email", "deleted by email"),
             Map.entry("user_identities.email_at_link", "cascade, with its login"),
+            // A login's email changes (V152): cascade with the login, and pruned at 30 days anyway.
+            Map.entry("email_changes.user_id", "cascade"),
+            Map.entry("email_changes.old_email", "cascade, with its login"),
+            Map.entry("email_changes.new_email", "cascade, with its login"),
             Map.entry("users.email", "the test login itself: deleted once nothing else points at it"));
 
     @Test

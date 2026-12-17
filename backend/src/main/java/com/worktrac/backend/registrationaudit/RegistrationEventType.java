@@ -74,6 +74,26 @@ public enum RegistrationEventType {
     AI_APP_CONNECTED_EMAIL_SENT,
     AI_APP_CONNECTED_EMAIL_FAILED,
 
+    // Changing a login's email (user.EmailChangeService). Recorded under the NEW address, with the
+    // masked old one in the detail. REQUESTED / CONFIRMED are real outcomes; IN_USE and WRONG_CODE
+    // are refusals (capped, see RegistrationAuditService.REFUSALS). SECURED is the "This wasn't me"
+    // link being used, recorded under the address it put back: somebody very probably had that
+    // login, so it alerts.
+    EMAIL_CHANGE_REQUESTED,
+    EMAIL_CHANGE_IN_USE,
+    EMAIL_CHANGE_WRONG_CODE,
+    EMAIL_CHANGE_CONFIRMED,
+    EMAIL_CHANGE_SECURED,
+    // The three emails: the code to the new address, the notice (with the link) to the old one, and
+    // the confirmation to the new one. A failure is alertable like the password-reset and security
+    // emails: the notice in particular is how a takeover is noticed.
+    EMAIL_CHANGE_CODE_EMAIL_SENT,
+    EMAIL_CHANGE_CODE_EMAIL_FAILED,
+    EMAIL_CHANGE_NOTICE_EMAIL_SENT,
+    EMAIL_CHANGE_NOTICE_EMAIL_FAILED,
+    EMAIL_CHANGE_CONFIRMATION_EMAIL_SENT,
+    EMAIL_CHANGE_CONFIRMATION_EMAIL_FAILED,
+
     // Level 1: did ACS accept the send?
     VERIFICATION_EMAIL_SENT,
     VERIFICATION_EMAIL_FAILED,

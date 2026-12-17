@@ -4,6 +4,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
 import { confirmEmail as apiConfirmEmail, login as apiLogin, me as apiMe, register as apiRegister } from '../api/auth';
 import { getAuthToken, setAuthToken } from '../api/client';
+import { confirmEmailChange as apiConfirmEmailChange } from '../api/emailChange';
 import { clearOutboxMutations, flushOutbox } from '../lib/queryClient';
 import { __resetOutboxScopeForTests, setOutboxScope } from '../lib/outboxPersistence';
 import { isOnboardingPending } from '../lib/onboardingPending';
@@ -15,6 +16,7 @@ vi.mock('../api/auth', () => ({
   confirmEmail: vi.fn(),
   resendCode: vi.fn(),
 }));
+vi.mock('../api/emailChange', () => ({ confirmEmailChange: vi.fn() }));
 vi.mock('../api/client', () => ({
   getAuthToken: vi.fn(() => null),
   setAuthToken: vi.fn(),
@@ -177,5 +179,60 @@ describe('AuthContext login outbox account adoption', () => {
 
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('authenticated'));
     expect(clearOutboxMutations).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Confirming an email change bumps token_version server-side, so the token that made the request is
+ * dead the moment it succeeds. The replacement in the response MUST be adopted, and /me re-read, or
+ * the person is signed out as a direct result of succeeding (the same rule as changing a password).
+ */
+describe('AuthContext.confirmEmailChange', () => {
+  function ChangeHarness() {
+    const { status, user, login, confirmEmailChange } = useAuth();
+    return (
+      <div>
+        <span data-testid="status">{status}</span>
+        <span data-testid="email">{user?.email ?? ''}</span>
+        <button onClick={() => login('alex@example.com', 'password123')}>login</button>
+        <button onClick={() => confirmEmailChange({ code: '123456' })}>change</button>
+      </div>
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getAuthToken.mockReturnValue(null);
+    __resetOutboxScopeForTests();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    __resetOutboxScopeForTests();
+    localStorage.clear();
+  });
+
+  it('adopts the replacement session and shows the new address', async () => {
+    apiLogin.mockResolvedValue({ token: 'tok-old' });
+    apiMe.mockResolvedValue({ user: { id: 3, email: 'alex@example.com' }, account: { id: 1 }, people: [{ id: 1 }] });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <ChangeHarness />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('unauthenticated'));
+    fireEvent.click(screen.getByText('login'));
+    await waitFor(() => expect(screen.getByTestId('email').textContent).toBe('alex@example.com'));
+
+    apiConfirmEmailChange.mockResolvedValue({ token: 'tok-new' });
+    apiMe.mockResolvedValue({ user: { id: 3, email: 'alex.new@example.com' }, account: { id: 1 }, people: [{ id: 1 }] });
+    fireEvent.click(screen.getByText('change'));
+
+    await waitFor(() => expect(apiConfirmEmailChange).toHaveBeenCalledWith({ code: '123456' }));
+    await waitFor(() => expect(setAuthToken).toHaveBeenLastCalledWith('tok-new'));
+    await waitFor(() => expect(screen.getByTestId('email').textContent).toBe('alex.new@example.com'));
+    expect(screen.getByTestId('status').textContent).toBe('authenticated');
   });
 });

@@ -13,6 +13,8 @@ import com.worktrac.backend.user.PasswordResetConfirmedEvent;
 import com.worktrac.backend.user.RegistrationConfirmedEvent;
 import com.worktrac.backend.account.AccountDeletedEvent;
 import com.worktrac.backend.aiconnect.AiAppConnectedEvent;
+import com.worktrac.backend.user.EmailChangeCodeIssuedEvent;
+import com.worktrac.backend.user.EmailChangedEvent;
 import com.worktrac.backend.user.SecurityNoticeEvent;
 import com.worktrac.backend.user.VerificationCodeIssuedEvent;
 import org.slf4j.Logger;
@@ -56,6 +58,9 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
     static final String SECURITY_NOTICE = "email.security-notice";
     static final String ACCOUNT_DELETED = "email.account-deleted";
     static final String AI_APP_CONNECTED = "email.ai-app-connected";
+    static final String EMAIL_CHANGE_CODE = "email.email-change-code";
+    static final String EMAIL_CHANGE_NOTICE = "email.email-change-notice";
+    static final String EMAIL_CHANGE_CONFIRMATION = "email.email-change-confirmation";
 
     private final EmailService emailService;
     private final RegistrationAuditService auditService;
@@ -156,6 +161,22 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
         outbox.enqueue(AI_APP_CONNECTED, event);
     }
 
+    /** A code to confirm a new sign-in email, to that address. */
+    @EventListener
+    public void onEmailChangeCode(EmailChangeCodeIssuedEvent event) {
+        outbox.enqueue(EMAIL_CHANGE_CODE, event);
+    }
+
+    /**
+     * A login's email changed: two rows, one per recipient (one row = one email). The notice to the
+     * old address carries the "This wasn't me" link, so it is the security control here.
+     */
+    @EventListener
+    public void onEmailChanged(EmailChangedEvent event) {
+        outbox.enqueue(EMAIL_CHANGE_NOTICE, event);
+        outbox.enqueue(EMAIL_CHANGE_CONFIRMATION, event);
+    }
+
     @Override
     public List<OutboxHandler<?>> outboxHandlers() {
         return List.of(
@@ -207,7 +228,19 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
                 email(AI_APP_CONNECTED, AiAppConnectedEvent.class, AiAppConnectedEvent::email,
                         emailService::sendAiAppConnected,
                         RegistrationEventType.AI_APP_CONNECTED_EMAIL_SENT,
-                        RegistrationEventType.AI_APP_CONNECTED_EMAIL_FAILED, "AI app connected"));
+                        RegistrationEventType.AI_APP_CONNECTED_EMAIL_FAILED, "AI app connected"),
+                email(EMAIL_CHANGE_CODE, EmailChangeCodeIssuedEvent.class, EmailChangeCodeIssuedEvent::email,
+                        e -> emailService.sendEmailChangeCode(e.email(), e.rawCode()),
+                        RegistrationEventType.EMAIL_CHANGE_CODE_EMAIL_SENT,
+                        RegistrationEventType.EMAIL_CHANGE_CODE_EMAIL_FAILED, "email-change code"),
+                email(EMAIL_CHANGE_NOTICE, EmailChangedEvent.class, EmailChangedEvent::oldEmail,
+                        emailService::sendEmailChangedNotice,
+                        RegistrationEventType.EMAIL_CHANGE_NOTICE_EMAIL_SENT,
+                        RegistrationEventType.EMAIL_CHANGE_NOTICE_EMAIL_FAILED, "email-change notice"),
+                email(EMAIL_CHANGE_CONFIRMATION, EmailChangedEvent.class, EmailChangedEvent::newEmail,
+                        emailService::sendEmailChangedConfirmation,
+                        RegistrationEventType.EMAIL_CHANGE_CONFIRMATION_EMAIL_SENT,
+                        RegistrationEventType.EMAIL_CHANGE_CONFIRMATION_EMAIL_FAILED, "email-change confirmation"));
     }
 
     // The common shape of every handler above: the send's own failure propagates (so the outbox

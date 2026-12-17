@@ -19,6 +19,7 @@ import ConfirmEmailPage from './routes/ConfirmEmailPage';
 import ForgotPasswordPage from './routes/ForgotPasswordPage';
 import ResetPasswordPage from './routes/ResetPasswordPage';
 import JoinPage from './routes/JoinPage';
+import SecureAccountPage from './routes/SecureAccountPage';
 import ConnectPage from './routes/ConnectPage';
 import CheckoutCompletePage from './routes/CheckoutCompletePage';
 import BillingDonePage from './routes/BillingDonePage';
@@ -170,6 +171,9 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             {/* Where an invite email lands. Unauthenticated: acquiring a session is the point. */}
             <Route path="/join" element={<JoinPage />} />
+            {/* Where the "This wasn't me" button in an email-change notice lands. Unauthenticated:
+                whoever changed the email holds the session, and the owner of the old address has none. */}
+            <Route path="/secure-account" element={<SecureAccountPage />} />
             {/* Where an AI app sends someone to connect Huddle. Unauthenticated: it sends a
                 signed-out person to sign in first, then back here (lib/afterSignIn.js). */}
             <Route path="/connect" element={<ConnectPage />} />

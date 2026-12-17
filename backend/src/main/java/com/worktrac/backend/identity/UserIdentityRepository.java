@@ -31,4 +31,14 @@ public interface UserIdentityRepository extends JpaRepository<UserIdentity, Long
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from UserIdentity i where i.user.id = :userId")
     void deleteAllForUser(@Param("userId") Long userId);
+
+    /**
+     * The Apple / Google sign-ins connected to a login at or after {@code since}: the "This wasn't
+     * me" link removes them, since whoever changed the email may have connected their own
+     * (EmailChangeService#secure). No clearAutomatically: the caller is part-way through changing
+     * the user row, and clearing would detach it.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserIdentity i where i.user.id = :userId and i.createdAt >= :since")
+    int deleteConnectedSince(@Param("userId") Long userId, @Param("since") java.time.Instant since);
 }

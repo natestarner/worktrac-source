@@ -35,6 +35,9 @@ public class AdminAlertEventListener implements OutboxHandlerProvider {
             RegistrationEventType.SUCCESS_EMAIL_FAILED,
             RegistrationEventType.PASSWORD_RESET_EMAIL_FAILED,
             RegistrationEventType.PASSWORD_RESET_SUCCESS_EMAIL_FAILED,
+            RegistrationEventType.EMAIL_CHANGE_CODE_EMAIL_FAILED,
+            RegistrationEventType.EMAIL_CHANGE_NOTICE_EMAIL_FAILED,
+            RegistrationEventType.EMAIL_CHANGE_CONFIRMATION_EMAIL_FAILED,
             RegistrationEventType.REGISTRATION_EMAIL_DISPATCH_MISSING,
             // Under the send-failure toggle: both mean "email is not reaching people the way it
             // should", and one toggle for that is easier to reason about than two.
@@ -102,6 +105,11 @@ public class AdminAlertEventListener implements OutboxHandlerProvider {
     }
 
     private boolean shouldAlert(RegistrationEventType eventType, RegistrationAlertSettings settings) {
+        // Somebody used "This wasn't me" on an email change: a login was very probably taken over.
+        // Rare, and worth a person's attention every time, so no toggle can silence it.
+        if (eventType == RegistrationEventType.EMAIL_CHANGE_SECURED) {
+            return true;
+        }
         if (eventType == RegistrationEventType.CONFIRM_SUCCESS) {
             return settings.isAlertOnRegistrationConfirmed();
         }

@@ -29,6 +29,8 @@ export const queryKeys = {
   // household: it belongs to the credential. Keyed by user id so two members on one device never
   // read each other's (the cache is reset on every sign-in anyway).
   signInMethods: (userId) => ['sign-in-methods', userId],
+  // An email change waiting for its code (Profile's Change email). Live only, never warmed.
+  pendingEmailChange: (userId) => ['pending-email-change', userId],
   // The household's AI connections as THIS login may see them (its own, the owner's view of
   // everyone's, and the ones that include this login's person). Live only: not warmed for
   // offline, and the cache is reset on every sign-in, so one login never reads another's.
