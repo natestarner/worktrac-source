@@ -1,0 +1,307 @@
+// Following a family routine on your own phone (phase 6): the pure half. The starter's phone sends a
+// SNAPSHOT of its run (`snapshotOf`); each phone following builds a run of its own from it
+// (`followerRunFrom`) and keeps it in step (`applySnapshot`). lib/groupRunSync.js carries snapshots;
+// TimedPlayContext decides when.
+//
+// ## Times travel in SERVER time
+//
+// A run is wall-clock (utils/timedPlay.js): where it is comes from epoch-ms timestamps. Two phones'
+// clocks differ, so a snapshot's times are the starter's plus its offset from the server, and a
+// follower takes its own offset off again. Each offset comes from the server's `serverNow`
+// (groupRunSync.js#clockOffset).
+//
+// ## A following phone runs the same clock on its own
+//
+// Between snapshots, and with no signal at all, the follower's run moves on exactly as the starter's
+// does: the same segments, the same timestamps, `catchUp`. A snapshot only corrects it (a pause, a
+// Skip, a Back). So a phone that drops out keeps its place and catches up the moment it hears again
+// (Nate, Dec 14).
+//
+// ## The step log
+//
+// Each step's result (time, skipped, when it ended) is the same for everyone present, so the
+// snapshot carries it once per step (`log`), and the follower rebuilds its person's results from it
+// over the steps they were there for. That is how a joined phone's review has exact step times.
+//
+// ## Who is where
+//
+// Someone following on their own phone is marked `away` on the starter's run (`markAway`): still
+// present (so the log stays whole), off its lanes and review (timedPlay.js#currentPeople).
+
+import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf } from './timedPlay';
+
+export const SNAPSHOT_VERSION = 1;
+
+// The run's group key: the follower's own, else the key every person's run shares.
+export function groupKeyOf(run) {
+  if (!run) return null;
+  return run.group?.key ?? run.people?.find((p) => p.groupKey)?.groupKey ?? null;
+}
+
+// This phone runs the group's clock for everyone (it started it). A run with a group key and no
+// follower record is the starter's, which is every family run started before phase 6 too.
+export function isStarterRun(run) {
+  return !!groupKeyOf(run) && run.group?.role !== 'follower';
+}
+
+// This phone follows someone else's run and has not gone its own way.
+export function isFollowing(run) {
+  return run?.group?.role === 'follower' && !run.group.own && !run.group.left;
+}
+
+const toServer = (t, offset) => (t == null ? null : t + offset);
+const toLocal = (t, offset) => (t == null ? null : t - offset);
+
+// Each step's result, once: everyone present at a step shares its result (timedPlay.js#recordStep).
+export function stepLogOf(run) {
+  const log = {};
+  for (const [step, byPerson] of Object.entries(run.results ?? {})) {
+    const result = Object.values(byPerson ?? {}).find((r) => r && (r.seconds != null || r.skipped));
+    if (result) {
+      log[step] = { seconds: result.seconds ?? null, skipped: !!result.skipped, endedAt: result.endedAt ?? null, clockTimed: !!result.clockTimed };
+    }
+  }
+  return log;
+}
+
+// What the starter's phone sends: everything a follower needs to run the same clock, in server time.
+export function snapshotOf(run, offsetMs = 0) {
+  const log = stepLogOf(run);
+  for (const entry of Object.values(log)) entry.endedAt = toServer(entry.endedAt, offsetMs);
+  return {
+    v: SNAPSHOT_VERSION,
+    key: groupKeyOf(run),
+    routineId: run.routineId,
+    routineName: run.routineName ?? null,
+    steps: run.steps,
+    rounds: run.rounds ?? 1,
+    roundRest: run.roundRest ?? null,
+    startedAt: toServer(run.startedAt, offsetMs),
+    seg: run.seg,
+    segStartedAt: toServer(run.segStartedAt, offsetMs),
+    pausedAt: toServer(run.pausedAt, offsetMs),
+    extra: run.extra ?? 0,
+    pausedMs: run.pausedMs ?? 0,
+    checks: run.checks ?? [],
+    status: run.status,
+    endedAt: toServer(run.endedAt, offsetMs),
+    finished: !!run.finished,
+    lastActionAt: toServer(run.lastActionAt, offsetMs),
+    people: run.people.map((p) => ({
+      personId: p.personId,
+      runKey: p.runKey,
+      from: p.from,
+      to: p.to,
+      freshWorkout: !!p.freshWorkout,
+      away: !!p.away,
+    })),
+    log,
+  };
+}
+
+// A snapshot from the server's string, or null for anything this build can't read.
+export function parseSnapshot(state) {
+  try {
+    const snapshot = typeof state === 'string' ? JSON.parse(state) : state;
+    if (!snapshot || snapshot.v !== SNAPSHOT_VERSION || !Array.isArray(snapshot.steps) || typeof snapshot.seg !== 'number') {
+      return null;
+    }
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+// The person's place in the snapshot's run: their own entry (a person the starter picked), or none.
+export function snapshotPerson(snapshot, personId) {
+  return snapshot?.people?.find((p) => String(p.personId) === String(personId) && p.to == null) ?? null;
+}
+
+// A following phone's run, built from the starter's snapshot. `runKey` is the person's run: the one
+// the starter's phone named for them when they were picked, else a new one (joined without being
+// picked). Someone picked is there from where the starter's run has them (so a late join still
+// reviews the steps before it, from the log); someone who wasn't, from the step on screen.
+export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, starterName, now }) {
+  const picked = snapshotPerson(snapshot, personId);
+  const run = {
+    v: 1,
+    key: groupKey,
+    routineId: snapshot.routineId,
+    routineName: snapshot.routineName ?? null,
+    startedAt: toLocal(snapshot.startedAt, offsetMs),
+    steps: snapshot.steps,
+    rounds: snapshot.rounds ?? 1,
+    roundRest: snapshot.roundRest ?? null,
+    checks: [],
+    pausedMs: 0,
+    people: [
+      {
+        personId,
+        runKey,
+        groupKey,
+        startedAt: new Date(toLocal(snapshot.startedAt, offsetMs) ?? now).toISOString(),
+        freshWorkout: !!freshWorkout,
+        from: picked ? picked.from : snapshot.seg,
+        to: null,
+      },
+    ],
+    seg: snapshot.seg,
+    segStartedAt: toLocal(snapshot.segStartedAt, offsetMs),
+    pausedAt: null,
+    extra: 0,
+    results: {},
+    status: PLAYING,
+    endedAt: null,
+    lastActionAt: now,
+    group: { key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null, followedAt: now },
+  };
+  return applySnapshot(run, snapshot, offsetMs, now);
+}
+
+// Keeps a following run in step with a snapshot. Only while it follows and plays: a phone that went
+// its own way, left, or is in its review is its own from then on. Results are rebuilt from the log
+// over the person's steps, keeping a set already saved from the Log page, and keeping what this
+// phone recorded itself for steps it missed (`gaps`: left and came back).
+export function applySnapshot(run, snapshot, offsetMs, now) {
+  if (!run || !snapshot || !isFollowing(run) || run.status !== PLAYING) return run;
+  const personId = run.group.personId;
+  let gaps = run.group.gaps ?? [];
+  if (run.group.rejoinFrom != null) gaps = [...gaps, [run.group.rejoinFrom, snapshot.seg]];
+  const base = {
+    ...run,
+    routineName: snapshot.routineName ?? run.routineName,
+    steps: snapshot.steps,
+    rounds: snapshot.rounds ?? 1,
+    roundRest: snapshot.roundRest ?? null,
+    startedAt: toLocal(snapshot.startedAt, offsetMs),
+    seg: snapshot.seg,
+    segStartedAt: toLocal(snapshot.segStartedAt, offsetMs),
+    pausedAt: toLocal(snapshot.pausedAt, offsetMs),
+    extra: snapshot.extra ?? 0,
+    pausedMs: snapshot.pausedMs ?? 0,
+    checks: snapshot.checks ?? [],
+    lastActionAt: toLocal(snapshot.lastActionAt, offsetMs) ?? run.lastActionAt,
+    status: snapshot.status === REVIEW ? REVIEW : PLAYING,
+    endedAt: toLocal(snapshot.endedAt, offsetMs),
+    finished: !!snapshot.finished,
+    group: { ...run.group, gaps, rejoinFrom: null },
+  };
+  const person = base.people.find((p) => String(p.personId) === String(personId));
+  const from = person?.from ?? 0;
+  const inGap = (seg) => gaps.some(([a, b]) => seg >= a && seg < b);
+  const log = snapshot.log ?? {};
+  const results = {};
+  segmentsOf(base.steps, base.roundRest).forEach((segment, segIndex) => {
+    if (segment.kind !== SEGMENT.STEP || segIndex < from) return;
+    const prev = run.results?.[segment.step]?.[personId];
+    const entry = log[segment.step];
+    let result = null;
+    if (inGap(segIndex) || !entry) result = prev && (inGap(segIndex) || prev.set) ? prev : null;
+    else result = { ...entry, endedAt: toLocal(entry.endedAt, offsetMs), set: prev?.set ?? null };
+    if (result) results[segment.step] = { [personId]: result };
+  });
+  const next = { ...base, results };
+  return next.status === PLAYING ? catchUp(next, now) : next;
+}
+
+// The starter's run with these people following on their own phones (`away`). The same run when
+// nothing changes.
+export function markAway(run, personIds) {
+  const ids = new Set(personIds.map(String));
+  let changed = false;
+  const people = run.people.map((p) => {
+    if (p.away || !ids.has(String(p.personId))) return p;
+    changed = true;
+    return { ...p, away: true };
+  });
+  return changed ? { ...run, people } : run;
+}
+
+// The step number (1-based) a segment belongs to, or null for the get-ready.
+export function stepNumberAt(run, seg) {
+  const segment = segmentsOf(run.steps, run.roundRest)[seg];
+  if (!segment || segment.kind === SEGMENT.READY) return null;
+  return segment.step + 1;
+}
+
+// A phone's own Leave: its run goes to its review now; it can still come back before saving.
+export function leaveGroup(run) {
+  return run?.group ? { ...run, group: { ...run.group, left: true } } : run;
+}
+
+// Back after leaving (before saving): following again from the step on screen; the steps missed in
+// between count as skipped (Nate, Dec 14), which the next snapshot records as a gap.
+export function rejoinGroup(run) {
+  if (!run?.group?.left) return run;
+  return {
+    ...run,
+    status: PLAYING,
+    endedAt: null,
+    finished: false,
+    group: { ...run.group, left: false, leftSent: false, own: false, rejoinFrom: run.seg },
+  };
+}
+
+// Continue on your own: the starter's phone has gone quiet, so this one runs the routine itself.
+export function goOwnWay(run) {
+  return run?.group ? { ...run, group: { ...run.group, own: true } } : run;
+}
+
+// ---- What each phone says about the others (phase 6) ----
+
+// Someone is "not connected" once their phone has been quiet this long.
+export const NOT_CONNECTED_MS = 10_000;
+// A following phone offers "Continue on your own" once the starter's has been quiet this long.
+export const STARTER_SILENT_MS = 60_000;
+
+const ageOf = (view, at, heardAt, now) => {
+  const server = Date.parse(view?.serverNow ?? '');
+  const seen = Date.parse(at ?? '');
+  const since = Number.isFinite(server) && Number.isFinite(seen) ? Math.max(0, server - seen) : 0;
+  return since + Math.max(0, now - (heardAt ?? now));
+};
+
+// "Sam", "Sam and Alex", "Sam, Alex and Lily".
+export function namesText(names) {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+// The starter's phone: one line per person who joined on their own phone, from the group as last
+// heard (`heardAt`, device time) and the starter's run (for step numbers). Times age from the moment
+// the view was heard, so a starter that hears nothing still turns everyone "Not connected".
+export function followerLines(view, run, { heardAt, now, nameOf }) {
+  return (view?.members ?? [])
+    .filter((m) => m.joinedAt && ['following', 'own', 'left'].includes(m.followState))
+    .map((m) => {
+      const name = nameOf(m.personId);
+      const step = m.seg == null ? null : stepNumberAt(run, m.seg);
+      let text;
+      if (m.followState === 'left') text = step ? `Left at step ${step}` : 'Left';
+      else if (ageOf(view, m.lastSeenAt, heardAt, now) > NOT_CONNECTED_MS) text = 'Not connected';
+      else text = `On ${name}'s phone${step ? ` · Step ${step}` : ''}`;
+      return { personId: m.personId, name, state: m.followState, text };
+    });
+}
+
+// "You're running this for Sam and Alex": everyone following this phone's clock right now.
+export function runningForText(lines) {
+  const names = lines.filter((l) => l.state === 'following').map((l) => l.name);
+  return names.length ? `You're running this for ${namesText(names)}` : null;
+}
+
+// A following phone: how long since the starter's phone was last heard from, by the server (its
+// `starterSeenAt`) plus however long since this phone last heard the server. Before any answer, since
+// the phone started following (`since`).
+export function starterSilenceMs(view, { heardAt, now, since }) {
+  if (!view || heardAt == null) return Math.max(0, now - since);
+  return ageOf(view, view.starterSeenAt ?? view.serverNow, heardAt, now);
+}
+
+// What a following phone says where its controls would be.
+export function followerStatusText(view, starterName) {
+  const who = starterName || 'The starter';
+  if (view.paused) return `Paused by ${who}`;
+  if (view.kind === SEGMENT.STEP && view.waits) return `Waiting for ${who} to tap Done`;
+  return `${who} controls this routine`;
+}

@@ -136,6 +136,8 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("check_ins.author_user_id", "set null"),
             Map.entry("login_activity_days.user_id", "cascade"),
             Map.entry("person_exercise.person_id", "cascade"),
+            Map.entry("push_devices.user_id", "cascade"),
+            Map.entry("routine_groups.account_id", "cascade"),
             Map.entry("routine_runs.person_id", "cascade"),
             Map.entry("routines.person_id", "cascade"),
             Map.entry("routines.assigned_by_user_id", "set null"),
@@ -147,6 +149,12 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("ai_usage_daily.account_id", "cascades from its ai_connections row"),
             Map.entry("billing_events.account_id", "deleted per household"),
             Map.entry("routine_list_positions.person_id", "cascades from its routine (routine_id)"),
+            // A family routine followed on several phones (V149): the group cascades from its
+            // household, its members from the group. No FK to users, so a test login that started
+            // or followed one in a household that is staying is never held back by it.
+            Map.entry("routine_groups.starter_user_id", "goes with its household (account_id cascades)"),
+            Map.entry("routine_group_members.person_id", "cascades from its group (group_id)"),
+            Map.entry("routine_group_members.user_id", "cascades from its group (group_id)"),
             Map.entry("routine_step_targets.person_id", "cascades from its routine step (routine_exercise_id)"),
             Map.entry("server_errors.user_id", "kept: UsageDataRetention prunes it at 30 days"),
             Map.entry("contact_messages.submitter_email", "deleted per household"),

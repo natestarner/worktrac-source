@@ -169,9 +169,12 @@ export function presentAt(run, segIndex) {
   return run.people.filter((p) => present(p, segIndex)).map((p) => p.personId);
 }
 
-// Who is in the run now: everyone not removed.
+// Who is in the run now: everyone not removed, and not following it on their own phone (phase 6,
+// `away`). Someone away is still PRESENT (presentAt), so every step is still recorded for them and the
+// run's step log stays whole however many have moved to their own phones; they are only off this
+// phone's lanes, checks and review, because their own phone does all of that for them.
 export function currentPeople(run) {
-  return run.people.filter((p) => p.to == null).map((p) => p.personId);
+  return run.people.filter((p) => p.to == null && !p.away).map((p) => p.personId);
 }
 
 function elapsedMs(run, now) {

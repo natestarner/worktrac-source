@@ -517,6 +517,41 @@ public class EmailService {
      * {@code appUrl} here once produced {@code .../app/log/join?...}, a path no client-side route
      * matches, which silently landed every invite link on the login screen with no error at all.
      */
+    /**
+     * Where an invitation to follow a family routine opens (phase 6): the player, following that
+     * group, as that person. A universal link, so it opens the App Store app where it is installed.
+     * Carries no sign-in: whoever opens it signs in as themselves, and the server checks they may log
+     * for the person.
+     */
+    public String followUrl(String groupKey, Long personId) {
+        return appOrigin + "/app/follow/" + URLEncoder.encode(groupKey, StandardCharsets.UTF_8)
+                + "?person=" + URLEncoder.encode(String.valueOf(personId), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The invitation to follow a family routine on your own phone, for a login with no phone to push
+     * to (phase 6). Only useful while the routine is going, so it says when it started and nothing
+     * else: the link's page says when it finished if it is opened later.
+     */
+    public String sendRoutineInvite(String toEmail, String starterName, String personName, String routineName,
+                                    String followUrl) {
+        String who = starterName == null || starterName.isBlank() ? "Someone" : escapeHtml(starterName);
+        String routine = escapeHtml(routineName == null ? "a routine" : routineName);
+        String heading = who + " started " + routine;
+        String forWhom = personName == null || personName.isBlank() ? "" : " for " + escapeHtml(personName);
+        String body = who + " started " + routine + forWhom + " and picked you to do it together."
+                + " Follow along on your own phone: the steps, the timer and the pauses come from "
+                + who + "'s phone.";
+        String html = simpleNoticeTemplate
+                .replace("{{LOGO_URL}}", logoUrl)
+                .replace("{{HEADING}}", heading)
+                .replace("{{BODY}}", body)
+                .replace("{{CTA_URL}}", followUrl)
+                .replace("{{CTA_LABEL}}", "Follow along");
+        String plain = unescapeHtml(body) + "\n\nFollow along: " + followUrl;
+        return send(toEmail, unescapeHtml(heading), plain, html);
+    }
+
     public String joinUrl(Long inviteId, String rawToken) {
         return appOrigin + "/join?i=" + URLEncoder.encode(String.valueOf(inviteId), StandardCharsets.UTF_8)
                 + "&t=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);

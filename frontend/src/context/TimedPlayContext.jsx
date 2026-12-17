@@ -9,7 +9,7 @@ import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
 import { onInterrupted, playCue, primeCues } from '../lib/cues';
 import { tryHaptic } from '../lib/haptics';
-import { cancelStepAlerts, ensureRestNotificationPermission, scheduleStepAlerts } from '../lib/native';
+import { cancelStepAlerts, ensureRestNotificationPermission, scheduleStepAlerts, syncPushRegistration } from '../lib/native';
 import { newId } from '../utils/id';
 import {
   PLAYING,
@@ -34,6 +34,21 @@ import {
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
+import { publishRun, watchRun } from '../lib/groupRunSync';
+import {
+  applySnapshot,
+  followerRunFrom,
+  goOwnWay,
+  groupKeyOf,
+  isFollowing,
+  isStarterRun,
+  leaveGroup,
+  markAway,
+  parseSnapshot,
+  rejoinGroup,
+  snapshotOf,
+  snapshotPerson,
+} from '../utils/groupRun';
 
 // The timed routine player's ONE run on this device (phase 4): what is playing, kept through a
 // reload, an app iOS killed, and a phone locked for the whole routine. utils/timedPlay.js is its
@@ -59,7 +74,7 @@ const TICK_MS = 250;
 
 export function TimedPlayProvider({ children }) {
   const { status, account, user } = useAuth();
-  const { startRoutine, startRoutineTogether, stampRoutineRunEnded } = useAppState();
+  const { startRoutine, startRoutineTogether, stampRoutineRunEnded, handOffRoutineRun } = useAppState();
   const navigate = useNavigate();
   const accountId = account?.id ?? null;
   const userId = user?.id ?? null;
@@ -180,13 +195,114 @@ export function TimedPlayProvider({ children }) {
     if (run?.status !== PLAYING) cancelStepAlerts();
   }, [run?.status]);
 
+  // A phone FOLLOWING someone else's run has one control, Leave (phase 6, Nate Dec 14): the run is
+  // the starter's, so every other action here does nothing until it goes its own way.
   const act = useCallback(
     (fn) => {
       primeCues();
-      update((current) => (current ? fn(current, Date.now()) : current));
+      update((current) => (current && !isFollowing(current) ? fn(current, Date.now()) : current));
     },
     [update],
   );
+
+  // ---- Following a family routine on your own phone (phase 6) ----
+  //
+  // The group as last heard (not persisted: it is only ever as fresh as the last answer): the server's
+  // view, this device's clock offset from it, and when it was heard. lib/groupRunSync.js carries it;
+  // utils/groupRun.js is the rules. One code path in every connectivity mode: with nothing getting
+  // through, each phone's run carries on by its own clock (wall-clock, timedPlay.js), the starter's
+  // phone keeps the people it last heard about, and a following phone offers "Continue on your own"
+  // once it has heard nothing from the starter for a minute (TimedPlayer). Register:
+  // resilience.md, "Following a family routine".
+  const [groupState, setGroupState] = useState({ key: null, view: null, heardAt: null });
+  const offsetRef = useRef(0);
+  const versionRef = useRef(0);
+  const groupKey = groupKeyOf(run);
+  const role = !groupKey ? null : isStarterRun(run) ? 'starter' : 'follower';
+  // What this phone says to the group, if anything: the starter publishes until its review has been
+  // published; a follower checks in while it plays (following or on its own), and once after Leave.
+  let syncMode = null;
+  if (role === 'starter' && !run.group?.closed) syncMode = 'publish';
+  // A phone gone its own way that ends its run has left too, as far as the starter's phone can tell.
+  else if (role === 'follower' && (run.group.left || (run.group.own && run.status === REVIEW)) && !run.group.leftSent) {
+    syncMode = 'left';
+  }
+  else if (role === 'follower' && run.status === PLAYING && !run.group.left) syncMode = run.group.own ? 'own' : 'following';
+
+  useEffect(() => {
+    if (!syncMode || !groupKey) return undefined;
+    const heard = (view, offset) => {
+      offsetRef.current = offset;
+      setGroupState({ key: groupKey, view, heardAt: Date.now() });
+    };
+    if (syncMode === 'publish') {
+      return publishRun(
+        groupKey,
+        () => {
+          const current = runRef.current;
+          if (!current || groupKeyOf(current) !== groupKey) return null;
+          versionRef.current = Math.max(versionRef.current + 1, Date.now());
+          return {
+            personId: current.people[0].personId,
+            routineId: current.routineId,
+            routineName: current.routineName,
+            version: versionRef.current,
+            status: current.status,
+            state: JSON.stringify(snapshotOf(current, offsetRef.current)),
+            // Everyone picked at this Start, until the server has heard it once (it invites each person
+            // at most once). Only a run started on this build has `group` with invited false.
+            invite: current.group && current.group.invited === false ? current.people.map((p) => p.personId) : [],
+          };
+        },
+        (view, offset) => {
+          heard(view, offset);
+          const current = runRef.current;
+          if (!current || groupKeyOf(current) !== groupKey) return;
+          // Someone following (or who followed) on their own phone leaves this phone's run: their phone
+          // owns their run now, so their routine leaves this device with no END (handOffRoutineRun).
+          const onOwnPhones = (view?.members ?? [])
+            .filter((m) => m.followState === 'following' || m.followState === 'own' || m.followState === 'left')
+            .map((m) => m.personId);
+          for (const p of current.people) {
+            if (!p.away && onOwnPhones.some((id) => String(id) === String(p.personId))) {
+              handOffRoutineRun(p.personId, p.runKey);
+            }
+          }
+          const closed = current.status === REVIEW && view?.status === 'review';
+          update((r) => {
+            if (!r || groupKeyOf(r) !== groupKey) return r;
+            const marked = markAway(r, onOwnPhones);
+            if (marked.group?.invited && !!marked.group.closed === closed && marked === r) return r;
+            return { ...marked, group: { ...(marked.group ?? {}), key: groupKey, role: 'starter', invited: true, closed } };
+          });
+        },
+      );
+    }
+    return watchRun(
+      groupKey,
+      () => {
+        const current = runRef.current;
+        if (!current || groupKeyOf(current) !== groupKey || !current.group) return null;
+        return { personId: current.group.personId, seg: current.seg, state: syncMode };
+      },
+      (view, offset) => {
+        heard(view, offset);
+        if (syncMode === 'left') {
+          update((r) => (r?.group && groupKeyOf(r) === groupKey ? { ...r, group: { ...r.group, leftSent: true } } : r));
+          return;
+        }
+        if (syncMode !== 'following') return;
+        const snapshot = parseSnapshot(view?.state);
+        update((r) => {
+          if (!r || groupKeyOf(r) !== groupKey) return r;
+          const named = view?.starterName && r.group.starterName !== view.starterName
+            ? { ...r, group: { ...r.group, starterName: view.starterName } }
+            : r;
+          return applySnapshot(named, snapshot, offset, Date.now());
+        });
+      },
+    );
+  }, [syncMode, groupKey, update, handOffRoutineRun]);
 
   const openPlayer = useCallback(() => navigate(PLAY_PATH), [navigate]);
   const queryClient = useQueryClient();
@@ -201,7 +317,12 @@ export function TimedPlayProvider({ children }) {
       const now = Date.now();
       const startedAt = new Date(now).toISOString();
       const together = people.length > 1;
-      const groupKey = together ? newId() : null;
+      // A family routine always has a group (phase 6), so someone can join it on their own phone even
+      // when it was started for one person.
+      const groupKey = together || routine.family === true ? newId() : null;
+      // The next invitation to follow along reaches this login as a push once iOS says yes; this is
+      // the first moment the question is about something (lib/native/push.js). A no-op on the web.
+      if (groupKey) syncPushRegistration({ ask: true });
       const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt }));
       if (together) {
         startRoutineTogether(routine.id, {
@@ -220,6 +341,7 @@ export function TimedPlayProvider({ children }) {
           key: withKeys[0].runKey,
           personId: withKeys[0].personId,
           startedAt,
+          groupKey,
         });
       }
       // Starting a timed routine starts the workout, for everyone in it (phase 5, Nate Dec 7): one
@@ -239,8 +361,8 @@ export function TimedPlayProvider({ children }) {
           routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
         });
       }
-      update(() =>
-        createRun({
+      update(() => {
+        const created = createRun({
           key: groupKey ?? withKeys[0].runKey,
           routineId: routine.id,
           routineName: routine.name,
@@ -249,11 +371,82 @@ export function TimedPlayProvider({ children }) {
           now,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
-        }),
-      );
+        });
+        // The starter's record, written at Start: what marks this run's picks as people to invite. A
+        // family run restored from a build before phase 6 has none, so it is published (anyone can
+        // Join) but invites nobody, since nobody starting it chose to notify anyone.
+        return groupKey ? { ...created, group: { key: groupKey, role: 'starter', invited: false } } : created;
+      });
       navigate(PLAY_PATH);
     },
     [navigate, queryClient, startRoutine, startRoutineTogether, update],
+  );
+
+  // Joins a family routine running on someone else's phone (an invitation's link, or Join on the
+  // routine), as `personId`, from the group the caller just read (`view`, with this device's clock
+  // `offset`). The person keeps the run the starter named for them when they were picked; anyone else
+  // gets a new one in the same group. Their workout starts as with any timed routine (a queued
+  // START_WORKOUT). Answers 'joined', 'busy' (another run is on this device), or 'unreadable'.
+  // The player REPLACES the follow link's entry: that page is the way in, and Back (Minimize) landing
+  // on it joined again and reopened the player, so Minimize did nothing on a joined phone.
+  const follow = useCallback(
+    ({ view, personId, offset = 0 }) => {
+      const snapshot = parseSnapshot(view?.state);
+      if (!snapshot || !view?.groupKey) return 'unreadable';
+      const key = view.groupKey;
+      const existing = runRef.current;
+      if (existing && groupKeyOf(existing) === key) {
+        // Already this group's on this device: the starter's own run, or back after Leave.
+        if (existing.group?.left && existing.status === REVIEW) update((r) => rejoinGroup(r));
+        navigate(PLAY_PATH, { replace: true });
+        return 'joined';
+      }
+      if (existing) return 'busy';
+      primeCues();
+      ensureRestNotificationPermission();
+      const now = Date.now();
+      offsetRef.current = offset;
+      const picked = snapshotPerson(snapshot, personId);
+      const runKey = picked?.runKey ?? newId();
+      const started = snapshot.startedAt != null ? snapshot.startedAt - offset : now;
+      const startedAt = new Date(started).toISOString();
+      const live = queryClient.getQueryData(queryKeys.liveSession(personId));
+      const freshWorkout = picked ? !!picked.freshWorkout : !(live && !isSessionEnded(personId, live.id));
+      startRoutine(snapshot.routineId, {
+        routineName: snapshot.routineName,
+        freshWorkout,
+        key: runKey,
+        personId,
+        startedAt,
+        groupKey: key,
+      });
+      queryClient.setQueryData(
+        queryKeys.liveSession(personId),
+        (prev) => (prev && !isSessionEnded(personId, prev.id) ? prev : { id: null, startedAt }),
+      );
+      dispatchDurableWrite(queryClient, START_WORKOUT_MUTATION_KEY, {
+        personId,
+        tempId: `start-${runKey}`,
+        startedAt,
+        routineRun: { key: runKey, routineId: snapshot.routineId, routineName: snapshot.routineName, startedAt, groupKey: key },
+      });
+      update(() =>
+        followerRunFrom({
+          snapshot,
+          offsetMs: offset,
+          groupKey: key,
+          personId,
+          runKey,
+          freshWorkout,
+          starterName: view.starterName,
+          now,
+        }),
+      );
+      setGroupState({ key, view, heardAt: now });
+      navigate(PLAY_PATH, { replace: true });
+      return 'joined';
+    },
+    [navigate, queryClient, startRoutine, update],
   );
 
   const actions = useMemo(
@@ -276,12 +469,17 @@ export function TimedPlayProvider({ children }) {
       replace: (fn) => update(fn),
       // Forgets the run: after its review is saved or discarded.
       clear: () => update(() => null),
+      // A following phone's one control: to its own review now (it can still come back before saving).
+      leave: () => update((r) => (r && isFollowing(r) ? leaveGroup(endIn(r, Date.now())) : r)),
+      // The starter's phone went quiet: this one runs the rest of the routine itself.
+      continueOnOwn: () => update((r) => (r && isFollowing(r) ? goOwnWay(r) : r)),
     }),
     [act, update],
   );
 
   const value = useMemo(() => {
-    const ids = new Set((run?.people ?? []).map((p) => String(p.personId)));
+    // Someone following on their own phone is not in THIS device's run any more (phase 6).
+    const ids = new Set((run?.people ?? []).filter((p) => !p.away).map((p) => String(p.personId)));
     return {
       run,
       // This login's run has been read from the device (a screen that needs a run waits for it).
@@ -293,10 +491,15 @@ export function TimedPlayProvider({ children }) {
       // Whether a person is in this device's run (playing or waiting for review).
       includes: (personId) => personId != null && ids.has(String(personId)),
       start,
+      follow,
       openPlayer,
+      // The group as last heard: { view, heardAt } for this run's group, else nulls (phase 6).
+      group: groupState.key != null && groupState.key === groupKey ? groupState : { key: null, view: null, heardAt: null },
+      role,
+      following: isFollowing(run),
       ...actions,
     };
-  }, [run, scopeKey, state.scopeKey, start, openPlayer, actions]);
+  }, [run, scopeKey, state.scopeKey, start, follow, openPlayer, actions, groupState, groupKey, role]);
 
   return <TimedPlayContext.Provider value={value}>{children}</TimedPlayContext.Provider>;
 }
@@ -311,7 +514,13 @@ const NOTHING = {
   minimized: false,
   includes: () => false,
   start: () => {},
+  follow: () => 'unreadable',
   openPlayer: () => {},
+  group: { key: null, view: null, heardAt: null },
+  role: null,
+  following: false,
+  leave: () => {},
+  continueOnOwn: () => {},
   pause: () => {},
   resume: () => {},
   togglePause: () => {},

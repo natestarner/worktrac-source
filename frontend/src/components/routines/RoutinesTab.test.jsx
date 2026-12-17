@@ -1,5 +1,5 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // This tab's data hooks are all mocked, but OfflineDataNotice reads the durable outbox count
@@ -14,6 +14,7 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { reorderRoutines } from '../../api/routines';
+import { listLiveRoutineGroups } from '../../api/routineGroups';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
 
@@ -26,6 +27,7 @@ vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 // Whether a workout is under way when a routine starts (the run's freshWorkout).
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
 vi.mock('../../api/routines', () => ({ removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
+vi.mock('../../api/routineGroups', () => ({ listLiveRoutineGroups: vi.fn(() => Promise.resolve([])) }));
 
 const routine = {
   id: 1,
@@ -568,3 +570,49 @@ describe('RoutinesTab family routines', () => {
     expect(reorderRoutines).toHaveBeenCalledWith(7, [1, 2, 12]);
   });
 });
+
+// Phase 6: a family routine running on someone else's phone can be joined from its card.
+describe('RoutinesTab Join', () => {
+  const familyNight = { id: 12, name: 'Family Night', family: true, exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAuth.mockReturnValue({ account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Sam' }, { id: 5, name: 'Nate' }] });
+    useUI.mockReturnValue({ openConfirm: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
+    useRoutines.mockReturnValue({ routines: [familyNight, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+  });
+
+  function Where() {
+    return <p data-testid="where">{useLocation().pathname + useLocation().search}</p>;
+  }
+
+  it('offers Join on the routine someone else is running, and opens its follow page as the person on screen', async () => {
+    listLiveRoutineGroups.mockResolvedValue([
+      { groupKey: 'g-1', routineId: 12, routineName: 'Family Night', starterName: 'Nate', startedByYou: false },
+    ]);
+    renderWithQuery(
+      <MemoryRouter>
+        <RoutinesTab />
+        <Where />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Nate is doing this now')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Join/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Join Nate on their phone' }));
+    expect(screen.getByTestId('where').textContent).toBe('/app/follow/g-1?person=7');
+  });
+
+  it('offers nothing for a routine this login is running itself, or with nothing running', async () => {
+    listLiveRoutineGroups.mockResolvedValue([
+      { groupKey: 'g-2', routineId: 12, routineName: 'Family Night', starterName: 'Sam', startedByYou: true },
+    ]);
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    await waitFor(() => expect(listLiveRoutineGroups).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+  });
+});
+

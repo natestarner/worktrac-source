@@ -1,12 +1,14 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAppState } from '../context/AppStateContext';
 import AppShellSkeleton from '../components/shared/AppShellSkeleton';
 import CriticalErrorFallback from '../components/shared/CriticalErrorFallback';
+import { rememberAfterSignIn } from '../lib/afterSignIn';
 
 export default function ProtectedRoute() {
   const { status, bootStalled } = useAuth();
   const { hydrated } = useAppState();
+  const location = useLocation();
 
   // Hold the skeleton until BOTH auth has resolved and the persisted per-person UI state has
   // rehydrated -- so a restored routine/tab is present on the very first authenticated paint
@@ -36,6 +38,9 @@ export default function ProtectedRoute() {
     return <AppShellSkeleton />;
   }
   if (status !== 'authenticated') {
+    // An invitation to follow a family routine opened signed out comes back here after signing in.
+    // Anything else is ignored by rememberAfterSignIn (it accepts two exact shapes only).
+    rememberAfterSignIn(location.pathname + location.search);
     return <Navigate to="/login" replace />;
   }
   return <Outlet />;

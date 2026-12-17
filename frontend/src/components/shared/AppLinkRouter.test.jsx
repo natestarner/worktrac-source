@@ -2,9 +2,9 @@ import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLinkRouter from './AppLinkRouter';
-import { listenForAppLinks } from '../../lib/native';
+import { listenForAppLinks, listenForPushTaps } from '../../lib/native';
 
-vi.mock('../../lib/native', () => ({ listenForAppLinks: vi.fn() }));
+vi.mock('../../lib/native', () => ({ listenForAppLinks: vi.fn(), listenForPushTaps: vi.fn() }));
 
 let goTo;
 function Harness() {
@@ -16,6 +16,8 @@ function Harness() {
 beforeEach(() => {
   listenForAppLinks.mockReset();
   listenForAppLinks.mockReturnValue(() => {});
+  listenForPushTaps.mockReset();
+  listenForPushTaps.mockReturnValue(() => {});
 });
 
 describe('AppLinkRouter', () => {
@@ -47,5 +49,19 @@ describe('AppLinkRouter', () => {
     act(() => onPath('/join?i=5'));
 
     expect(screen.getByTestId('path').textContent).toBe('/join?i=5');
+  });
+
+  // Phase 6: a tapped invitation opens its follow page, subscribed once like the links.
+  it('opens the follow page from a tapped push, subscribed once', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/log']}>
+        <AppLinkRouter />
+        <Harness />
+      </MemoryRouter>,
+    );
+    act(() => goTo('/app/history'));
+    expect(listenForPushTaps).toHaveBeenCalledTimes(1);
+    act(() => listenForPushTaps.mock.calls[0][0]('/app/follow/g1?person=8'));
+    expect(screen.getByTestId('path').textContent).toBe('/app/follow/g1?person=8');
   });
 });

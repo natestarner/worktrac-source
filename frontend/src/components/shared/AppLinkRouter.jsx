@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { listenForAppLinks } from '../../lib/native';
+import { listenForAppLinks, listenForPushTaps } from '../../lib/native';
 
 // Sends a link that opened the App Store app (a universal link) to its screen. Mounted once in
 // App.jsx beside ServiceWorkerUpdater, inside the router and outside every route, so it works on
@@ -41,5 +41,8 @@ export default function AppLinkRouter() {
       }),
     [],
   );
+  // A tapped push notification (phase 6: an invitation to follow a family routine) opens its follow
+  // page the same way. lib/native/push.js accepts only that one kind of path. Once, like the above.
+  useEffect(() => listenForPushTaps((path) => navigateRef.current(path)), []);
   return null;
 }

@@ -20,6 +20,7 @@ import {
   signInWithIdToken as apiSignInWithIdToken,
 } from '../api/socialSignIn';
 import { getAuthToken, isOfflineError, setAuthToken, setUnauthorizedHandler } from '../api/client';
+import { forgetPushRegistration } from '../lib/native';
 import { queryClient, resetQueryCache, clearOutboxMutations, flushOutbox } from '../lib/queryClient';
 import { clearOutbox, getOutboxScope, restoreOutbox, setOutboxScope } from '../lib/outboxPersistence';
 import { clearAuthSnapshot, loadAuthSnapshot, saveAuthSnapshot } from '../lib/authSnapshot';
@@ -536,6 +537,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    // This device stops getting the login's family-routine invitations (phase 6). First, while the
+    // token is still set: the request carries it. A no-op on the web.
+    forgetPushRegistration();
     setAuthToken(null);
     resetQueryCache();
     clearAuthSnapshot();

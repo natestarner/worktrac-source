@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -10,6 +11,9 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
+import { listLiveRoutineGroups } from '../../api/routineGroups';
+import { queryKeys } from '../../api/queryKeys';
+import { followPath } from '../timed/playRoutes';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isDraftDirty, showsTargets } from './routineDraft';
 import { formatRoutineLength, isTimedRoutine, roundsLabel } from '../../utils/timedSteps';
@@ -91,6 +95,26 @@ export default function RoutinesTab() {
 
   const { account } = useAuth();
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+
+  // Family routines running right now on someone else's phone, which this login could join on this
+  // one (phase 6, Nate Dec 14: "a 'join' button on the routine in the routine list"). Asked while the
+  // list is on screen, every 15s. A live read only: offline, or before it answers, there is nothing
+  // to join and no button, because following needs the starter's phone to be reachable anyway
+  // (resilience.md's register, "Following a family routine").
+  const liveGroups = useQuery({
+    queryKey: queryKeys.liveRoutineGroups(),
+    queryFn: listLiveRoutineGroups,
+    enabled: familyAccess,
+    refetchInterval: 15_000,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const joinableByRoutine = useMemo(() => {
+    const map = new Map();
+    for (const g of liveGroups.data ?? []) if (!g.startedByYou) map.set(String(g.routineId), g);
+    return map;
+  }, [liveGroups.data]);
 
   // One list, in this person's own order, family routines wherever they put them (phase 2a, Nate,
   // Dec 6: a Family tag on the row rather than a Family group). The server keeps each person's place
@@ -477,6 +501,9 @@ export default function RoutinesTab() {
                   See report
                 </button>
               </div>
+              {joinableByRoutine.has(String(r.id)) && (
+                <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
+              )}
               {/* Starting a routine puts the app into logging mode for THIS person, so it is the
                   front door to a write rather than a read. */}
               <ReadOnlyWrap personId={activePersonId}>
@@ -562,6 +589,27 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
       <span style={reorderRowNameStyle}>{routine.name}</span>
       {routine.family === true && <FamilyTag />}
       {isTimedRoutine(routine) && <TimedTag />}
+    </div>
+  );
+}
+
+// "Dad is doing this now · Join": the same follow page an invitation opens, as the person on screen.
+function JoinRow({ group, personId }) {
+  const navigate = useNavigate();
+  const who = group.starterName ?? 'Someone';
+  return (
+    <div className="routine-join">
+      <span>{who} is doing this now</span>
+      <ReadOnlyWrap personId={personId}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => navigate(followPath(group.groupKey, personId))}
+          aria-label={`Join ${who} on their phone`}
+        >
+          Join
+        </Button>
+      </ReadOnlyWrap>
     </div>
   );
 }

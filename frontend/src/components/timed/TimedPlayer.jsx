@@ -50,6 +50,7 @@ import {
 } from './playText';
 import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
+import { FollowerControls, StarterPresence } from './FollowAlong';
 
 // The timed routine player (phase 4, reworked from the player hand-off, Dec 10): a full screen, like
 // the routine builder, with the app's chrome hidden (AppShell treats the play route as a full page).
@@ -115,6 +116,9 @@ function Playing() {
   const next = nextAction(view);
   const nextRow = rowOf(view.nextStep);
   const countUp = onStep && view.waits;
+  // Following someone else's run on this phone (phase 6): its one control is Leave, so End, the
+  // lock, the controls, the Next bar and the check-ins all step aside for FollowerControls.
+  const following = play.following;
 
   // --- Motion between segments: the next bar's picture flies into place, the ticks refill to
   // full, the lanes slide in one by one (the other way going back). None under reduced motion.
@@ -183,6 +187,13 @@ function Playing() {
     });
   }
 
+  function askToLeave() {
+    openConfirm('You’ll go to your own review. You can come back to the routine before you save.', play.leave, {
+      title: `Leave ${run.routineName ?? 'this routine'}?`,
+      confirmLabel: 'Leave',
+    });
+  }
+
   function showVideo() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
@@ -198,10 +209,16 @@ function Playing() {
     >
       <header className="player-top">
         <div className="player-top-side">
-          {!locked && (
-            <Button variant="ghost" size="sm" className="player-end" onClick={askToEnd}>
-              End
+          {following ? (
+            <Button variant="secondary" size="sm" className="player-end" onClick={askToLeave}>
+              Leave
             </Button>
+          ) : (
+            !locked && (
+              <Button variant="ghost" size="sm" className="player-end" onClick={askToEnd}>
+                End
+              </Button>
+            )
           )}
         </div>
         <div className="player-heading">
@@ -226,6 +243,8 @@ function Playing() {
           <span className="player-progress-left">{leftShortText(view)}</span>
         </span>
       </button>
+
+      {!following && <StarterPresence play={play} now={now} personOf={personOf} />}
 
       <div className={`player-stage player-stage--${view.kind}`}>
         <div className="player-now">
@@ -263,25 +282,27 @@ function Playing() {
 
         <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} />
 
-        <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked} />
+        <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
 
       {/* What comes next, and the way there. The one button that says where a tap goes. Locked, it
           only shows what is next. */}
       <div ref={nextBarRef}>
         <NextBar
-          label={next.label}
+          label={following ? 'Up next' : next.label}
           name={nextLine(view)}
           row={nextRow}
           thumbRef={nextThumbRef}
           primary={next.primary}
           resting={!onStep}
-          disabled={locked}
+          disabled={locked || following}
           onClick={next.act === 'done' ? play.done : play.skip}
         />
       </div>
 
-      {locked ? (
+      {following ? (
+        <FollowerControls play={play} view={view} now={now} />
+      ) : locked ? (
         <HoldToUnlock onUnlock={() => setLocked(false)} />
       ) : (
         <div className="player-controls">
@@ -602,7 +623,8 @@ function Finish() {
   const { run } = play;
   const { people: household } = useAuth();
   const personOf = usePlayPeople();
-  const people = (run.people ?? []).filter((p) => p.to == null).map((p) => p.personId);
+  // Who did it HERE: someone following on their own phone has their own finish there (phase 6).
+  const people = (run.people ?? []).filter((p) => p.to == null && !p.away).map((p) => p.personId);
   const together = people.length > 1;
   const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
   const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
@@ -738,7 +760,9 @@ function PeopleSheet({ onClose }) {
   const { people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { startRoutine, activeRoutinesByPerson } = useAppState();
-  const inRun = new Set(play.run.people.filter((p) => p.to == null).map((p) => String(p.personId)));
+  const inRun = new Set(play.run.people.filter((p) => p.to == null && !p.away).map((p) => String(p.personId)));
+  // Following on their own phone (phase 6): not this phone's to drop out or bring back.
+  const away = new Set(play.run.people.filter((p) => p.to == null && p.away).map((p) => String(p.personId)));
   const pickable = (people ?? []).filter((p) => canWritePerson(p.id));
   const stillIn = pickable.filter((p) => inRun.has(String(p.id)));
 
@@ -772,7 +796,9 @@ function PeopleSheet({ onClose }) {
           return (
             <li key={person.id}>
               <span>{person.name}</span>
-              {isIn ? (
+              {away.has(String(person.id)) ? (
+                <span className="player-people-away">On their own phone</span>
+              ) : isIn ? (
                 <Button
                   variant="ghost"
                   size="sm"

@@ -6,6 +6,7 @@ import { isSessionEnded } from './endedSessions';
 import { flattenHistory } from './historySync';
 import { loadTimedRun } from './timedPlayPersistence';
 import { viewOf } from '../utils/timedPlay';
+import { groupKeyOf, isFollowing, isStarterRun } from '../utils/groupRun';
 import { reviewRows, reviewWrites } from '../utils/timedReview';
 import { PERSON_DEFAULTS, reducer, initialState } from '../context/AppStateContext';
 
@@ -89,6 +90,36 @@ const SHIPPED = {
     status: 'playing',
     endedAt: null,
     lastActionAt: 1765130475000,
+  }),
+  // A phone following a family routine started on someone else's (phase 6): Sam (12) on his own
+  // phone, in step with Nate's, a step after he joined. `group` is the follower's record, and the
+  // step results are rebuilt from the starter's log. Frozen as the first build to write it does.
+  timedFollowerRunV1: JSON.stringify({
+    v: 1,
+    key: 'group-2',
+    routineId: 4,
+    routineName: 'Intervals',
+    startedAt: 1765130400000,
+    steps: [
+      { stepId: 41, exerciseId: 21, exerciseName: 'Row', stepMode: 'countdown', durationSeconds: 60, restAfterSeconds: 30, note: null, targets: {} },
+      { stepId: 42, exerciseId: 22, exerciseName: 'Plank', stepMode: 'until_done', durationSeconds: null, restAfterSeconds: null, note: 'Hold', targets: {} },
+    ],
+    rounds: 1,
+    roundRest: null,
+    checks: [],
+    pausedMs: 0,
+    people: [
+      { personId: 12, runKey: 'run-12', groupKey: 'group-2', startedAt: '2026-12-07T18:00:00.000Z', freshWorkout: true, from: 0, to: null },
+    ],
+    seg: 2,
+    segStartedAt: 1765130470000,
+    pausedAt: null,
+    extra: 0,
+    results: { 0: { 12: { seconds: 60, skipped: false, endedAt: 1765130470000, clockTimed: true, set: null } } },
+    status: 'playing',
+    endedAt: null,
+    lastActionAt: 1765130471000,
+    group: { key: 'group-2', role: 'follower', personId: 12, starterName: 'Nate', own: false, left: false, gaps: [], rejoinFrom: null, followedAt: 1765130410000 },
   }),
 };
 
@@ -185,4 +216,24 @@ describe('state persisted by shipped builds still reads', () => {
     expect(rows.map((r) => [r.index, r.ticked, r.saved])).toEqual([[0, true, false], [1, false, false]]);
     expect(reviewWrites(run, 11, rows)).toHaveLength(1);
   });
+
+  it('a family run from before phase 6 reads as the starter\'s run of its group', () => {
+    localStorage.setItem('worktrac-timedplay-3:7', SHIPPED.timedRunV1);
+    const run = loadTimedRun(3, 7);
+    expect(groupKeyOf(run)).toBe('group-1');
+    expect(isStarterRun(run)).toBe(true);
+    expect(isFollowing(run)).toBe(false);
+  });
+
+  it("a follower's run (phase 6) reads as following, and its review lists the person's steps", () => {
+    localStorage.setItem('worktrac-timedplay-3:7', SHIPPED.timedFollowerRunV1);
+    const run = loadTimedRun(3, 7);
+    expect(isFollowing(run)).toBe(true);
+    expect(isStarterRun(run)).toBe(false);
+    expect(viewOf(run, 1765130475000)).toMatchObject({ kind: 'rest', nextStepIndex: 1 });
+    const ended = { ...run, status: 'review', endedAt: 1765130480000 };
+    const rows = reviewRows(ended, 12, { exerciseOf: () => ({ trackingType: 'duration' }) });
+    expect(rows.map((r) => [r.index, r.ticked])).toEqual([[0, true], [1, false]]);
+  });
 });
+

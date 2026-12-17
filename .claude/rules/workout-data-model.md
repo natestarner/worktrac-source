@@ -739,3 +739,32 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
   too (tried Dec 9), so it is not only the sheet chasing `--visible-viewport-*`; not yet
   diagnosed on a device. Nate kept the sheet for its width.
 
+
+## Following a family routine on your own phone (phase 6, V149-V150)
+
+Full narrative: `docs/architecture/follow-along.md`.
+
+- **The starter's phone owns the clock; the server only RELAYS it.** `routine_groups` holds one
+  published snapshot per group (`state`, the run as the starter's phone sees it, in server time,
+  `utils/groupRun.js#snapshotOf`) with a `version` that only moves forward
+  (`RoutineGroupService#publish` ignores an older one). Never move timing onto the server: the
+  run is wall-clock on every phone, and a joined phone that loses the connection keeps playing from
+  its own copy.
+- **The step log lives in the snapshot, not in a table.** Each step's result travels with the run
+  (`stepLogOf`), so a joined phone rebuilds its person's results from it. A separate step-log table
+  would be a second record of the same facts.
+- **Each person still has their OWN run and their own sets, exactly as in phase 2b.** A joined
+  phone starts its person's run under the key the starter's phone minted for them (the snapshot's
+  person) and the same `groupKey`, so taking part, "Nth time" and the report are unchanged.
+- **The hand-off ends nobody's routine.** When a person follows on their own phone, the starter's
+  phone marks them `away` and calls `handOffRoutineRun(personId, runKey)`: their routine fields
+  clear on this device and the key goes on `PERSON_DEFAULTS.handedOffRuns`, which the one
+  `END_ROUTINE_RUN` watcher skips. Clearing the fields any other way would queue an END for a run
+  that is still going on the other phone. `AppStateContext.routineRun.test.jsx` pins it (red without
+  the skip).
+- **Invitations are sent once per person per group** (`routine_group_members.invited_at`), push
+  when the login has a working address (`push_devices`), else email (`RoutineInviteDelivery`).
+  Only a run started on a phase-6 build invites (`run.group.invited === false` at Start): a family
+  run restored from an older build is published but invites nobody.
+- **Every read and write is account-scoped and person-checked** like every routine endpoint: a
+  group is found by (account, key), and checking in requires a person this login may log for.
