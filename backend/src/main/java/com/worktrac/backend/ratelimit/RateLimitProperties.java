@@ -159,4 +159,18 @@ public class RateLimitProperties {
     public void setContactGlobalPerHour(int contactGlobalPerHour) {
         this.contactGlobalPerHour = contactGlobalPerHour;
     }
+
+    // Changing a login's email (EmailChangeLimiter). Each request mails a code to an address the
+    // caller typed, so it is a way to make Huddle send mail -- but only after the current password
+    // or a fresh Apple / Google confirmation, and per login. 5/hour is several typos' worth; a
+    // resend is limited separately, on the request's own row, like a password reset's.
+    private int emailChangePerUserPerHour = 5;
+
+    public int getEmailChangePerUserPerHour() {
+        return emailChangePerUserPerHour;
+    }
+
+    public void setEmailChangePerUserPerHour(int emailChangePerUserPerHour) {
+        this.emailChangePerUserPerHour = emailChangePerUserPerHour;
+    }
 }

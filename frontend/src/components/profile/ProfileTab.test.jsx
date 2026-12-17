@@ -21,6 +21,10 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // Not loaded yet: every component renders exactly what it did before sign in with Apple/Google.
 vi.mock('../../hooks/useSignInMethods', () => ({ useSignInMethods: () => ({ data: undefined }) }));
 vi.mock('./SignInMethodsSection', () => ({ default: () => null }));
+// The dialog has its own tests (ChangeEmailModal.test.jsx). Here: that the Email row opens it.
+vi.mock('./ChangeEmailModal', () => ({
+  default: ({ isNotOwner }) => <div role="dialog" aria-label="Change your email" data-not-owner={String(!!isNotOwner)} />,
+}));
 
 describe('ProfileTab', () => {
   let refreshPeople;
@@ -98,6 +102,24 @@ describe('ProfileTab', () => {
     onlineManager.setOnline(true);
   });
 
+  it("offers to change the login's own email from the Email row", () => {
+    render(<ProfileTab />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
+
+    expect(screen.getByRole('dialog', { name: 'Change your email' })).toBeInTheDocument();
+  });
+
+  it('disables Change email while offline: confirming mints a session', () => {
+    render(<ProfileTab />);
+
+    act(() => onlineManager.setOnline(false));
+
+    expect(screen.getByRole('button', { name: 'Change email' })).toBeDisabled();
+
+    onlineManager.setOnline(true);
+  });
+
   // A member's Profile is a different screen, not the owner's with pieces greyed out. Household
   // management is MANAGE_PEOPLE / DELETE_ACCOUNT and unreachable for them, so it is hidden --
   // disabling is for something you could do under other circumstances.
@@ -124,6 +146,15 @@ describe('ProfileTab', () => {
       expect(screen.queryByText('Account holder')).not.toBeInTheDocument();
       expect(screen.getByText('Samuel')).toBeInTheDocument();
       expect(screen.getByText('sam@example.com')).toBeInTheDocument();
+    });
+
+    // Every role changes its OWN sign-in email (CHANGE_OWN_EMAIL), like its own password.
+    it('can change their own email too', () => {
+      render(<ProfileTab />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
+
+      expect(screen.getByRole('dialog', { name: 'Change your email' })).toHaveAttribute('data-not-owner', 'true');
     });
 
     it('shows the role as Member', () => {

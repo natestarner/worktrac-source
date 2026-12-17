@@ -84,6 +84,14 @@ public class User {
         return email;
     }
 
+    /**
+     * The ONLY writer of {@code email} after creation: {@link EmailChangeService}, once the new
+     * address has proved itself with a code, or the "This wasn't me" link puts the old one back.
+     */
+    public void changeEmail(String email) {
+        this.email = email;
+    }
+
     public String getPasswordHash() {
         return passwordHash;
     }

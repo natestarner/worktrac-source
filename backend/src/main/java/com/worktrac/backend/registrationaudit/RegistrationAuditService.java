@@ -43,6 +43,10 @@ public class RegistrationAuditService {
             RegistrationEventType.SECURITY_NOTICE_EMAIL_FAILED,
             RegistrationEventType.ACCOUNT_DELETED_EMAIL_FAILED,
             RegistrationEventType.AI_APP_CONNECTED_EMAIL_FAILED,
+            RegistrationEventType.EMAIL_CHANGE_SECURED,
+            RegistrationEventType.EMAIL_CHANGE_CODE_EMAIL_FAILED,
+            RegistrationEventType.EMAIL_CHANGE_NOTICE_EMAIL_FAILED,
+            RegistrationEventType.EMAIL_CHANGE_CONFIRMATION_EMAIL_FAILED,
             RegistrationEventType.REGISTRATION_EMAIL_DISPATCH_MISSING,
             RegistrationEventType.EMAIL_VOLUME_HIGH,
             RegistrationEventType.EMAIL_BOUNCED,
@@ -71,6 +75,8 @@ public class RegistrationAuditService {
             RegistrationEventType.CONFIRM_EXPIRED,
             RegistrationEventType.CONFIRM_LOCKED,
             RegistrationEventType.CONFIRM_NOT_FOUND,
+            RegistrationEventType.EMAIL_CHANGE_IN_USE,
+            RegistrationEventType.EMAIL_CHANGE_WRONG_CODE,
             RegistrationEventType.UNEXPECTED_ERROR);
 
     public static final int REFUSALS_PER_HOUR = 300;

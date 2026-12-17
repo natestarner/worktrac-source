@@ -80,5 +80,10 @@ public enum BillingEventType {
 
     // A household paying through a store was deleted. We cannot cancel a store subscription, so the
     // delete screen told them to cancel it in Settings; this records that it was left running.
-    STORE_LEFT_RUNNING_ON_DELETION
+    STORE_LEFT_RUNNING_ON_DELETION,
+
+    // The owner changed the email their login signs in with, and the household's Stripe customer
+    // was moved to it (or left alone, and why: somebody set a different billing email). The detail
+    // carries the outcome; a give-up after the last retry says to fix it in the Dashboard.
+    CUSTOMER_EMAIL_SYNCED
 }

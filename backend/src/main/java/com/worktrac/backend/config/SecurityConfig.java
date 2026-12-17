@@ -67,6 +67,9 @@ public class SecurityConfig {
                         // hand-parsing (and under-validating) the header. See CurrentUser.optional.
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/session",
                                 "/api/auth/accept-invite", "/api/auth/invite/preview",
+                                // The "This wasn't me" link on an email change (EmailChangeService):
+                                // whoever opens it has no session; the link is the credential.
+                                "/api/auth/email-change/secure/preview", "/api/auth/email-change/secure",
                                 "/api/auth/confirm-email",
                                 "/api/auth/resend-code", "/api/auth/forgot-password", "/api/auth/reset-password",
                                 "/api/auth/resend-reset-code", "/api/auth/test/pending-code",
@@ -80,6 +83,7 @@ public class SecurityConfig {
                                 "/api/auth/test/member-visibility",
                                 "/api/auth/test/early-access",
                                 "/api/auth/test/pending-invite",
+                                "/api/auth/test/pending-secure-link",
                                 // Test-only stand-in for Apple/Google tokens; same two gates as
                                 // the routes above (TestIdentityTokens' @Profile + the shared key).
                                 "/api/auth/test/id-token").permitAll()

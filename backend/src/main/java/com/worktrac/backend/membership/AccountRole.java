@@ -78,6 +78,8 @@ public enum AccountRole {
             Permission.CHANGE_OWN_PASSWORD,
             // Same argument: their Apple/Google sign-in is a way into THEIR login.
             Permission.MANAGE_OWN_SIGN_IN_METHODS,
+            // And the address that credential signs in with, for the same reason.
+            Permission.CHANGE_OWN_EMAIL,
             Permission.CREATE_SHARED_RESOURCE,
             Permission.EDIT_OWN_SHARED_RESOURCE,
             Permission.DELETE_OWN_SHARED_RESOURCE));

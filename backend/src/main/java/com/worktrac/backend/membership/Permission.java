@@ -64,6 +64,13 @@ public enum Permission {
      * member's login could sign in as that member.
      */
     MANAGE_OWN_SIGN_IN_METHODS,
+    /**
+     * Change the email YOUR OWN login signs in with. Held by every role, for the reason
+     * {@link #CHANGE_OWN_PASSWORD} is: the address is half of the credential, and the place every
+     * reset code goes. An owner who could point a member's login at their own inbox could reset the
+     * member's password and sign in as them.
+     */
+    CHANGE_OWN_EMAIL,
 
     // ── Household-scoped ─────────────────────────────────────────────────────────────────────
     /** Add a person, and rename/configure someone who is not you. */

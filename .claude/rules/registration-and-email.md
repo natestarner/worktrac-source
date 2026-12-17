@@ -157,6 +157,53 @@ explanation of why the app stopped letting them in.
   that signs in.
 - `ACCOUNT_DELETED_EMAIL_FAILED` is in `ALERTABLE`.
 
+## Changing a login's email (`EmailChangeService`, V152 `email_changes`)
+
+`/api/user/email/change` (`CHANGE_OWN_EMAIL`, every role, acts on `currentUser.userId()` only) and
+the two permitAll routes `/api/auth/email-change/secure{,/preview}`. Full narrative:
+`docs/architecture/change-email.md`. Pinned by `EmailChangeTest` unless named otherwise.
+
+- **Nothing changes until the code mailed to the NEW address is entered.** Starting checks the
+  proof (the current password through the login's own lockout, or `ReconfirmationService` for a
+  login with no password), then mails a code. The address on the login moves only at confirm.
+  A missing password is a 403 that costs no attempt; a wrong one counts toward the ten-strike
+  lockout, like `/login`. Never 401: this is a signed-in route (`backend-core.md`).
+- **⚠️ Confirming bumps `token_version` and answers a replacement session**, exactly like changing a
+  password: every other device and every AI connection signs in again, and the client must put the
+  token through `establishSession` (`AuthContext.confirmEmailChange`).
+- **An address that belongs to another login is refused with ONE 409** ("already used by another
+  Huddle login"), checked at start AND again at confirm under the user's row lock, with a unique-
+  index violation also mapped to it. A non-admin moving onto an `ADMIN_EMAILS` address gets the
+  same sentence, never a different one (that would name the admin addresses). The person is
+  signed in and proved their password, so "taken" leaks no more than registration does.
+- **The old address is told, and its email carries the one remedy that works without a password:
+  "This wasn't me: secure my account".** ⚠️ **This is the deliberate exception to "no link but
+  Open Huddle" above.** Whoever changed the email holds the password and every session, so a reset
+  sent to the new address would go to them; the old address is the only thing the real owner still
+  controls. The link (`/secure-account?c=<id>&t=<token>`, built on `appOrigin`) lives 7 days, is
+  BCrypt'd at rest, has its own 5-attempt ceiling (checked before the compare, `noRollbackFor`, the
+  invite rule), and answers ONE 403 sentence for every failure. Using it: puts the old address back
+  (409 if another login has since taken it), sets a new password, clears the lockout, removes every
+  Apple / Google identity connected SINCE the change (older ones stay), bumps `token_version`,
+  cancels any pending change and retires **every** live link on the login, then audits the
+  always-alerting `EMAIL_CHANGE_SECURED`. It signs nobody in.
+  - **Retiring every link is load-bearing**: an attacker who chained a second change would
+    otherwise hold a link of their own that could take the address back.
+    `retiresEveryOtherLinkOnTheLogin` was red without it; `fiveBadTokensLockTheLinkOut` was red
+    without `noRollbackFor`.
+  - The new address gets a plain "this is now your Huddle email" notice too, with "Open Huddle".
+- **Three emails, three outbox rows** (`email.email-change-code`, `-notice`, `-confirmation`), each
+  with SENT/FAILED audit rows; the FAILED ones are `ALERTABLE` and in `SEND_FAILURE_TYPES`.
+  `EMAIL_CHANGE_IN_USE` and `_WRONG_CODE` are capped `REFUSALS`.
+- **Stripe follows, through the outbox** (`billing.StripeCustomerEmailSync`): each household this
+  login OWNS with a Stripe customer gets its customer's email updated, but only while that email
+  still equals the OLD address, so an address a person set in the Stripe portal is left alone.
+  The App Store keeps its own Apple ID and is not touched.
+- **Rows are kept 30 days** (`EmailChangeRetention`, ShedLock'd), comfortably past the link's 7.
+- e2e reads the code through `TestCodeCache` like every other, and the link through the key-gated
+  `GET /api/auth/test/pending-secure-link`, which plants a known token (the raw one is longer
+  than `test_codes.code` allows).
+
 ## Two levels of email truth — never conflate
 
 1. **Send accepted** — `EmailService.send` inspects ACS's `EmailSendResult.getStatus()`/

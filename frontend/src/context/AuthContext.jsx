@@ -13,6 +13,7 @@ import {
   startSession as apiStartSession,
 } from '../api/auth';
 import { changePassword as apiChangePassword } from '../api/password';
+import { confirmEmailChange as apiConfirmEmailChange } from '../api/emailChange';
 import { acceptInvite as apiAcceptInvite, previewInvite as apiPreviewInvite } from '../api/logins';
 import {
   disconnectSignInMethod as apiDisconnectSignInMethod,
@@ -460,6 +461,17 @@ export function AuthProvider({ children }) {
   }, [establishSession]);
 
   /**
+   * Confirms a change of this login's email with the code mailed to the new address, then
+   * re-establishes the session from the token that comes back. Same rule as changeOwnPassword: the
+   * change bumps token_version, so the response's token MUST go through establishSession, and it is
+   * also what puts the new address into `user` and the auth snapshot.
+   */
+  const confirmEmailChange = useCallback(async ({ code }) => {
+    const { token } = await apiConfirmEmailChange({ code });
+    await establishSession(token);
+  }, [establishSession]);
+
+  /**
    * Signs in (or up) with an Apple / Google ID token. Returns EXACTLY what `login` returns -- null
    * once signed in, or `{ accounts, selectionToken }` for the household picker -- and throws the
    * server's ApiError otherwise. A 409 with `code === 'SIGN_UP_REQUIRED'` means a new person: the
@@ -576,6 +588,7 @@ export function AuthProvider({ children }) {
         previewInvite,
         switchAccount,
         changeOwnPassword,
+        confirmEmailChange,
         signInWithIdToken,
         disconnectSignInMethod,
         setFirstPassword,
