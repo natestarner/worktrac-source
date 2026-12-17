@@ -22,9 +22,12 @@ export function clockText(view) {
 }
 
 // Under the clock: "of 5:00"; on a step that waits, what to do to move on (Nate, Dec 10: "a brief
-// instruction for the user so they know what to do when they are done").
-export function clockCaption(view) {
+// instruction for the user so they know what to do when they are done"). A phone FOLLOWING someone
+// else's run has no Done or Start, so it gets no instruction: "so far", with FollowerControls saying
+// whose tap it waits for ("Tap Done below" beside "Waiting for Nate to tap Done"; Duet, Dec 16).
+export function clockCaption(view, { following = false } = {}) {
   if (!view) return '';
+  if (view.waits && following) return 'so far';
   if (view.waits && view.kind === SEGMENT.REST) return 'Tap Start when you\u2019re ready';
   if (view.waits) {
     if (view.people.length < 2) return 'Tap Done below when you finish';

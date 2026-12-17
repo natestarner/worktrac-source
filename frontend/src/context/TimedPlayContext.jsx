@@ -40,6 +40,7 @@ import {
   followerRunFrom,
   goOwnWay,
   groupKeyOf,
+  FOLLOW_STATES,
   isFollowing,
   isStarterRun,
   leaveGroup,
@@ -261,7 +262,7 @@ export function TimedPlayProvider({ children }) {
           // Someone following (or who followed) on their own phone leaves this phone's run: their phone
           // owns their run now, so their routine leaves this device with no END (handOffRoutineRun).
           const onOwnPhones = (view?.members ?? [])
-            .filter((m) => m.followState === 'following' || m.followState === 'own' || m.followState === 'left')
+            .filter((m) => FOLLOW_STATES.includes(m.followState))
             .map((m) => m.personId);
           for (const p of current.people) {
             if (!p.away && onOwnPhones.some((id) => String(id) === String(p.personId))) {
@@ -283,7 +284,10 @@ export function TimedPlayProvider({ children }) {
       () => {
         const current = runRef.current;
         if (!current || groupKeyOf(current) !== groupKey || !current.group) return null;
-        return { personId: current.group.personId, seg: current.seg, state: syncMode };
+        // Leaving after running it to the end alone says so (V151), beside 'left' rather than as a
+        // fourth state, so an older server stores a plain leave and an older starter reads one.
+        const finished = syncMode === 'left' && !!current.group.own && !!current.finished;
+        return { personId: current.group.personId, seg: current.seg, state: syncMode, ...(finished ? { finished: true } : {}) };
       },
       (view, offset) => {
         heard(view, offset);

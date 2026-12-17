@@ -7,7 +7,7 @@ import { forEachConnectivityMode } from './support/parity';
 // himself and Sam; Sam, signed in to his own login on another device, taps Join on the routine and
 // follows Nate's clock. All of that needs a connection, by design (resilience.md's register), so
 // it happens in setup, online, where it is asserted too: Sam's phone shows who controls the routine
-// and only Leave; Nate's shows Sam on his own phone.
+// and only Leave; Nate's shows Sam on his own phone; Leave, then Back to the routine, rejoins.
 //
 // The parity claim is what happens on SAM's phone after that, whatever its connection does: the
 // player carries on, Leave takes him to his own review with the step he did, and saving it is the
@@ -92,8 +92,28 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await player(natePage).getByRole('button', { name: /^Done, continue to / }).click();
     await expect(player(page).getByRole('heading', { name: BENCH })).toHaveCount(0, { timeout: 15000 });
 
-    // Sam puts the player away; the mode comes next.
+    // Leave promises a way back before saving, and the review keeps it (Duet, Dec 16): Back to the
+    // routine goes through the follow page, which rejoins in step. Online only: it reads the group
+    // live, and offline that page says it couldn't reach Huddle (resilience.md's register).
+    await expect(player(page).getByRole('heading', { name: PRESS })).toBeVisible();
+    await player(page).getByRole('button', { name: 'Leave', exact: true }).click();
+    await page.getByRole('dialog', { name: `Leave ${NAME}?` }).getByRole('button', { name: 'Leave', exact: true }).click();
+    const review = page.getByRole('region', { name: 'Routine review' });
+    await expect(review.getByText(/^You left Nate’s routine/)).toBeVisible();
+    await review.getByRole('button', { name: 'Back to the routine' }).click();
+    await expect(page).toHaveURL(/\/app\/play$/);
+    await expect(player(page).getByRole('heading', { name: PRESS })).toBeVisible({ timeout: 15000 });
+    await expect(player(page).getByText('Waiting for Nate to tap Done', { exact: true })).toBeVisible();
+    // The clock gives no instruction this phone can't follow.
+    await expect(player(page).getByText('Tap Done below when you finish', { exact: true })).toHaveCount(0);
+
+    // Sam puts the player away; the mode comes next. Minimized, the bar has no control of the
+    // starter's either (its Pause did nothing; Duet, Dec 16).
     await player(page).getByRole('button', { name: 'Minimize player' }).click();
+    const bar = page.getByRole('region', { name: 'Routine playing' });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+    await expect(bar.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
     return { nate };
   },
 
@@ -117,7 +137,7 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     const review = page.getByRole('region', { name: 'Routine review' });
     // Sam's own review, with the bench he did while following (never Skipped), and only Sam in it.
     await expect(review.getByRole('button', { name: new RegExp(`^${BENCH}, (?!Skipped)`) })).toBeVisible();
-    await expect(review.getByText(/reviewing on their own phone/)).toHaveCount(0);
+    await expect(review.getByText(/on their own phone/)).toHaveCount(0);
     await review.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End routine & workout' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

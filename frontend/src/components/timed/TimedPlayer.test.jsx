@@ -383,6 +383,28 @@ describe('following a family routine on your own phone (phase 6)', () => {
     follow(followerRun(3, 5_000)); // the Plank, an Until done step
     mount();
     expect(screen.getByText('Waiting for Dad to tap Done')).toBeInTheDocument();
+    // No Done here, so no "Tap Done below" either (Duet, Dec 16).
+    expect(screen.queryByText('Tap Done below when you finish')).toBeNull();
+    expect(screen.getByText('so far')).toBeInTheDocument();
+  });
+
+  it('says it can\'t reach the starter\'s phone after a few quiet seconds, and keeps time (Duet, Dec 16)', () => {
+    follow(followerRun(1, 18_000), { heardAt: Date.now() - 15_000 });
+    mount();
+    expect(screen.getByText("Can't reach Dad's phone right now. Your timer is still going.")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue on your own' })).toBeNull();
+  });
+
+  it('a phone that went its own way gets its controls back and never lists itself (Duet, Dec 16)', () => {
+    const now = new Date().toISOString();
+    follow(followerRun(1, 18_000, { group: { key: 'g', role: 'follower', personId: 8, starterName: 'Dad', own: true } }), {
+      view: { serverNow: now, members: [{ personId: 8, followState: 'own', seg: 1, lastSeenAt: now, joinedAt: now }] },
+    });
+    play.following = false;
+    mount();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(screen.queryByText("On Max's phone · Step 1")).toBeNull();
+    expect(screen.queryByText(/On their own/)).toBeNull();
   });
 
   it('offers to continue on its own once the starter has been quiet for a minute', () => {
@@ -395,6 +417,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
   it('the starter\'s phone shows who joined on their own phone, and keeps its own controls', () => {
     const now = new Date().toISOString();
     setRun(runAt(1, 18_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null, away: true }] }));
+    play.role = 'starter';
     play.group = {
       key: 'g',
       heardAt: Date.now(),

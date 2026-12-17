@@ -15,7 +15,10 @@ import {
   parseSnapshot,
   rejoinGroup,
   runningForText,
+  starterQuietText,
   starterSilenceMs,
+  NOT_CONNECTED_MS,
+  STARTER_SILENT_MS,
   snapshotOf,
   stepLogOf,
   stepNumberAt,
@@ -217,7 +220,7 @@ describe('parseSnapshot', () => {
 
 describe('what each phone says about the others', () => {
   const at = (ms) => new Date(ms).toISOString();
-  const nameOf = (id) => ({ 2: 'Sam', 3: 'Alex', 4: 'Lily' })[id];
+  const nameOf = (id) => ({ 2: 'Sam', 3: 'Alex', 4: 'Lily', 5: 'Max' })[id];
   const view = {
     serverNow: at(100_000),
     starterSeenAt: at(99_000),
@@ -229,9 +232,35 @@ describe('what each phone says about the others', () => {
     ],
   };
 
-  it('names where each joined person is, and only people who joined', () => {
+  it('names where each person is, and who was invited but has not joined (Duet, Dec 16)', () => {
     const lines = followerLines(view, starterRun(), { heardAt: 5000, now: 5000, nameOf });
-    expect(lines.map((l) => l.text)).toEqual(['On Sam\'s phone · Step 3', 'Not connected', 'Left at step 2']);
+    expect(lines.map((l) => l.text)).toEqual([
+      'On Sam\'s phone · Step 3',
+      'Not connected',
+      'Left at step 2',
+      'Invited, not here yet',
+    ]);
+    expect(lines[3].state).toBe('invited');
+  });
+
+  it('leaves out someone the group only saw check in with a state it does not know', () => {
+    const odd = { ...view, members: [{ personId: 2, followState: 'dancing', seg: 1, lastSeenAt: at(99_000), joinedAt: at(1) }] };
+    expect(followerLines(odd, starterRun(), { heardAt: 0, now: 0, nameOf })).toEqual([]);
+  });
+
+  it('says "On their own" for someone who went their own way, never "On Sam\'s phone" (Duet, Dec 16)', () => {
+    const own = { ...view, members: [{ personId: 2, followState: 'own', seg: 3, lastSeenAt: at(99_000), joinedAt: at(1) }] };
+    const [line] = followerLines(own, starterRun(), { heardAt: 0, now: 0, nameOf });
+    expect(line.text).toBe('On their own · Step 3');
+    expect(runningForText([line])).toBeNull();
+  });
+
+  it('says "Finished on their own" for someone who left having reached the end alone (V151)', () => {
+    const done = {
+      ...view,
+      members: [{ personId: 2, followState: 'left', seg: 3, lastSeenAt: at(50_000), joinedAt: at(1), finishedAt: at(50_000) }],
+    };
+    expect(followerLines(done, starterRun(), { heardAt: 0, now: 0, nameOf })[0].text).toBe('Finished on their own');
   });
 
   it('turns everyone "Not connected" when the starter hears nothing for a while', () => {
@@ -256,5 +285,14 @@ describe('what each phone says about the others', () => {
     expect(followerStatusText({ paused: true }, 'Dad')).toBe('Paused by Dad');
     expect(followerStatusText({ kind: 'step', waits: true }, 'Dad')).toBe('Waiting for Dad to tap Done');
     expect(followerStatusText({ kind: 'step', waits: false }, 'Dad')).toBe('Dad controls this routine');
+    expect(followerStatusText({ kind: 'rest', waits: true }, 'Dad')).toBe('Waiting for Dad to tap Start');
+  });
+
+  it('a following phone says it can\'t reach the starter after a few seconds, until it offers to carry on', () => {
+    expect(starterQuietText(NOT_CONNECTED_MS, 'Dad')).toBeNull();
+    expect(starterQuietText(NOT_CONNECTED_MS + 1, 'Dad')).toBe(
+      "Can't reach Dad's phone right now. Your timer is still going.",
+    );
+    expect(starterQuietText(STARTER_SILENT_MS + 1, 'Dad')).toBeNull();
   });
 });

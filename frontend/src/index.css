@@ -6631,6 +6631,27 @@ button.person-row {
   color: var(--color-muted);
 }
 
+/* After Leave on a following phone: the way back to the routine, until the review is saved. */
+.review-rejoin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.review-rejoin-text {
+  flex: 1 1 14em;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
 .player-people-away {
   font-size: var(--text-sm);
   color: var(--color-muted);
@@ -6684,14 +6705,35 @@ button.person-row {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-xs);
-  color: var(--color-muted);
 }
 
-.player-presence-row--away,
-.player-presence-row--left {
-  color: var(--color-muted);
-  font-style: italic;
+/* Each person as plain text at the body's small size with a dot for where they are: green in step,
+   accent on their own, grey when not here (invited, left, not connected). It was a small grey italic
+   line, and "Left at step 1" went unnoticed under the progress bar (Duet, Dec 16). The dot is
+   decoration; the words carry the state. */
+.player-presence-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.player-presence-row::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-muted);
+}
+
+.player-presence-row--following::before {
+  background: var(--color-success);
+}
+
+.player-presence-row--own::before {
+  background: var(--color-accent);
 }
 
 /* The review (components/timed/TimedReview.jsx; rebuilt from the review hand-off, Dec 11): the

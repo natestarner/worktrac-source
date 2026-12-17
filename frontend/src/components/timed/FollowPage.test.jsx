@@ -45,6 +45,7 @@ function mount(path = '/app/follow/g-1?person=9') {
         <Routes>
           <Route path="/app/follow/:groupKey" element={<FollowPage />} />
           <Route path="/app/routines" element={<p>Routines</p>} />
+          <Route path="/app/play" element={<p>Player</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -117,5 +118,24 @@ describe('FollowPage', () => {
     getRoutineGroup.mockResolvedValue(view());
     mount();
     expect(await screen.findByText('Update Huddle to follow along')).toBeInTheDocument();
+  });
+
+  // "Back to the routine" from this group's own review, after Leave: when there is nothing to go
+  // back to, the way out is that review, never Routines, which would leave it behind.
+  it('back from its own review with the routine over, offers the review, not Routines', async () => {
+    play.run = { key: 'mine', routineName: 'Family Night', status: 'review', group: { key: 'g-1', role: 'follower', left: true }, people: [] };
+    getRoutineGroup.mockResolvedValue(view({ status: 'review', endedAt: '2026-12-15T18:40:00Z' }));
+    mount();
+    expect(await screen.findByText('Family Night has finished')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to Routines' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to your review' }));
+    expect(screen.getByText('Player')).toBeInTheDocument();
+  });
+
+  it('back from its own review while the routine runs, rejoins it', async () => {
+    play.run = { key: 'mine', routineName: 'Family Night', status: 'review', group: { key: 'g-1', role: 'follower', left: true }, people: [] };
+    getRoutineGroup.mockResolvedValue(view());
+    mount();
+    await waitFor(() => expect(play.follow).toHaveBeenCalledTimes(1));
   });
 });

@@ -152,6 +152,10 @@ function WorkoutCard({ personName, date, tiles, headline }) {
 //   End routine only       the routine card goes, the workout carries on (onEndRoutineOnly)
 //   Back to routine        nothing changes (onCancel, like the X and Escape)
 //
+// After a timed routine's review has been saved (`routine.saved`) there is nothing to go back to:
+// no Back to routine, and the X and Escape are End routine only. Back used to leave the routine
+// running with no player, its old step card on the Log page at step 1 (Duet, Dec 16).
+//
 // Stacked, not side by side: three do not fit across a phone. The routine's card sits above them, so
 // the choice is made with what was done in view, and nothing has to show it again afterwards.
 //
@@ -186,9 +190,11 @@ function RoutineActions({ personId, canEndWorkout, everyone, onEndBoth, onEndRou
       <Button variant={canEndWorkout ? 'secondary' : 'primary'} size="lg" onClick={onEndRoutineOnly}>
         {canEndWorkout ? 'End routine only' : 'End routine'}
       </Button>
-      <Button variant="ghost" size="lg" onClick={onBack}>
-        Back to routine
-      </Button>
+      {onBack && (
+        <Button variant="ghost" size="lg" onClick={onBack}>
+          Back to routine
+        </Button>
+      )}
     </div>
   );
 }
@@ -436,7 +442,7 @@ export default function EndWorkoutSheet({
   return (
     <Modal
       title={title}
-      onClose={done ? close : onCancel}
+      onClose={done ? close : routine?.saved ? onEndRoutineOnly : onCancel}
       align={compact ? 'bottom' : 'center'}
       width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
     >
@@ -498,7 +504,7 @@ export default function EndWorkoutSheet({
             everyone={alsoEnds.length > 0}
             onEndBoth={handleEnd}
             onEndRoutineOnly={onEndRoutineOnly}
-            onBack={onCancel}
+            onBack={routine.saved ? null : onCancel}
           />
         </>
       ) : askingForPerson ? (

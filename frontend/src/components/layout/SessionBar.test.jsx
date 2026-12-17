@@ -653,6 +653,22 @@ describe('SessionBar end routine', () => {
     expect(tryForceUpdate).not.toHaveBeenCalled();
   });
 
+  // After a timed routine's review is saved there is no routine to go back to (Duet, Dec 16: Back
+  // left the old routine card on the Log page, at step 1 of a routine that was over).
+  it('after a saved review, offers no Back to routine, and closing it ends the routine only', () => {
+    const appState = baseAppState();
+    useAppState.mockReturnValue(appState);
+    mockUI(baseUI(), { ...routineSheet, routine: { ...routineSheet.routine, saved: true } });
+    render(<SessionBar />);
+
+    const sheet = within(screen.getByRole('dialog', { name: 'End Push Day?' }));
+    expect(sheet.queryByRole('button', { name: 'Back to routine' })).toBeNull();
+    expect(sheet.getByRole('button', { name: 'End routine only' })).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    expect(appState.endRoutine).toHaveBeenCalledTimes(1);
+    expect(endWorkout).not.toHaveBeenCalled();
+  });
+
   // Exactly the End workout tap, with no second "are you sure?". With nothing logged in the routine
   // its sheet showed no card, so "Workout done" shows the workout's.
   it('"End routine & workout" with nothing in the routine ends both and shows the card', async () => {
@@ -979,5 +995,44 @@ describe('the playing bar', () => {
     mockTimedPlay = playing({ status: 'review', endedAt: Date.parse('2026-12-07T18:20:00') });
     render(<SessionBar />);
     expect(screen.getByText(/^Ended .* · not saved yet$/)).toBeInTheDocument();
+  });
+
+  // A phone following someone else's run (phase 6): every control is the starter's, so the bar has
+  // no button and its tray no check-ins; Leave sits where End routine would (Duet, Dec 16: its Pause
+  // did nothing).
+  it('on a following phone, has no button, and its tray offers Leave instead of End routine', () => {
+    const openConfirm = vi.fn();
+    useUI.mockImplementation(function useMockUI() {
+      const [endSheet, setEndSheet] = useState(null);
+      return { endSheet, setEndSheet, ...baseUI(), openConfirm };
+    });
+    mockTimedPlay = {
+      ...playing({
+        seg: 2,
+        segStartedAt: Date.now() - 5000,
+        people: [
+          { personId: 7, runKey: 'k', from: 0, to: null },
+          { personId: 8, runKey: 'j', from: 0, to: null },
+        ],
+      }),
+      following: true,
+      leave: vi.fn(),
+      done: vi.fn(),
+    };
+    render(<SessionBar />);
+
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    for (const name of ['Pause', 'Resume', 'Done', 'Next', 'Start']) {
+      expect(within(bar).queryByRole('button', { name })).toBeNull();
+    }
+    expect(within(bar).queryByRole('button', { name: /Show checks/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.queryByRole('button', { name: 'End routine' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(openConfirm).toHaveBeenCalledWith(
+      expect.any(String),
+      mockTimedPlay.leave,
+      expect.objectContaining({ title: 'Leave Intervals?' }),
+    );
   });
 });

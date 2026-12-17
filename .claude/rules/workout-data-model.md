@@ -740,7 +740,7 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
   diagnosed on a device. Nate kept the sheet for its width.
 
 
-## Following a family routine on your own phone (phase 6, V149-V150)
+## Following a family routine on your own phone (phase 6, V149-V151)
 
 Full narrative: `docs/architecture/follow-along.md`.
 
@@ -768,3 +768,9 @@ Full narrative: `docs/architecture/follow-along.md`.
   run restored from an older build is published but invites nobody.
 - **Every read and write is account-scoped and person-checked** like every routine endpoint: a
   group is found by (account, key), and checking in requires a person this login may log for.
+- **"Finished on their own" is a column beside `left`, never a fourth follow state**
+  (`routine_group_members.finished_at`, V151). A check-in of `left` with `finished: true` stamps it
+  once; any later check-in that is not `left` (rejoining) clears it with `left_at`. A new state value
+  would read as `following` on a server or starter phone one build older (unknown states map to
+  FOLLOWING), so a finished person would show as in step; the additive field degrades to a plain
+  "Left". `RoutineGroupTest` pins both halves.

@@ -102,7 +102,7 @@ public class RoutineInviteDelivery implements OutboxHandlerProvider {
         if (event.email() == null || event.email().isBlank()) {
             return;
         }
-        emailService.sendRoutineInvite(event.email(), event.starterName(), event.personName(), event.routineName(),
+        emailService.sendRoutineInvite(event.email(), event.starterName(), event.routineName(),
                 emailService.followUrl(event.groupKey(), event.personId()));
     }
 

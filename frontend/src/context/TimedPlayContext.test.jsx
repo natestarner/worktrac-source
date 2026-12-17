@@ -503,6 +503,27 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(sync.watch.nextBody()).toMatchObject({ state: 'own' });
   });
 
+  // V151: the starter's phone says "Finished on their own" rather than "Left at step 3" (Duet, Dec 16).
+  it('says it finished when it ran the rest on its own to the end; a plain Leave does not', () => {
+    mount();
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    act(() => play.leave());
+    expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: expect.any(Number), state: 'left' });
+  });
+
+  it('a phone that went its own way and reached the end leaves as finished', () => {
+    mount();
+    act(() => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    act(() => play.continueOnOwn());
+    for (let i = 0; i < 10 && play.run.status === 'playing'; i += 1) act(() => play.skip());
+    expect(play.run.status).toBe('review');
+    expect(sync.watch.nextBody()).toMatchObject({ state: 'left', finished: true });
+  });
+
   it('refuses to join while another run is on this device', () => {
     mount();
     startOne();

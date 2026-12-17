@@ -612,20 +612,22 @@ export default function HelpTab() {
           <p>
             Anyone with their own login can also follow a family routine on <strong>their own phone</strong>.
             Each person you tick at <strong>Who&rsquo;s doing this?</strong> who has a login is invited when you
-            start: a notification in the App Store app (once they&rsquo;ve allowed notifications), otherwise an
-            email. Tapping it opens the player on their phone, in step with yours. Someone who wasn&rsquo;t
-            invited can tap <T>Join</T> on the routine in their <T>Routines</T> list while it&rsquo;s running.
-            Whoever started it controls it: the other phones show &ldquo;Dad controls this routine&rdquo; and
-            have one button, <T>Leave</T>, which takes you to your own review. Open the link again before saving
-            to rejoin; the steps you missed count as skipped. Each person logs and saves their own sets on their
-            own phone.
+            start: a notification on their phone if they use Huddle from the App Store (and have allowed
+            notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
+            Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list
+            while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
+            this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own review. Until you
+            save, <T>Back to the routine</T> on that review (or the invitation again) rejoins it; the steps you
+            missed count as skipped. Each person logs and saves their own sets on their own phone.
           </p>
           <p>
-            The starter&rsquo;s phone shows who&rsquo;s on their own phone and where (&ldquo;On Sam&rsquo;s phone
-            · Step 3&rdquo;, &ldquo;Left at step 4&rdquo;, &ldquo;Not connected&rdquo;), and its review leaves
-            them to review on their own. Following needs a connection: a phone that loses it keeps time on its
-            own and catches up when it&rsquo;s back, and if the starter&rsquo;s phone goes quiet for a minute the
-            others can tap <T>Continue on your own</T>.
+            The starter&rsquo;s phone shows everyone invited and where they are (&ldquo;Invited, not here
+            yet&rdquo;, &ldquo;On Sam&rsquo;s phone · Step 3&rdquo;, &ldquo;Left at step 4&rdquo;, &ldquo;Not
+            connected&rdquo;), and its review leaves them to review and save on their own. Following needs a
+            connection: a phone that loses it keeps time on its own, says it can&rsquo;t reach the starter&rsquo;s
+            phone, and catches up when it&rsquo;s back. If the starter&rsquo;s phone goes quiet for a minute the
+            others can tap <T>Continue on your own</T>, and the starter&rsquo;s phone then shows &ldquo;On their
+            own&rdquo;, then &ldquo;Finished on their own&rdquo; once they reach the end.
           </p>
           <p>
             Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every

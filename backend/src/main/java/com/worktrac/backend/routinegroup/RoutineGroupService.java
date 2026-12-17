@@ -78,7 +78,8 @@ public class RoutineGroupService {
                                  String state, List<Long> invite) {
     }
 
-    public record CheckInRequest(Long personId, Integer seg, String state) {
+    /** {@code finished} only means anything beside state 'left': it got to the end on its own (V151). */
+    public record CheckInRequest(Long personId, Integer seg, String state, Boolean finished) {
     }
 
     /**
@@ -128,7 +129,7 @@ public class RoutineGroupService {
         Instant now = clock.instant();
         RoutineGroupMember member = members.findByGroupIdAndPersonId(group.getId(), person.getId())
                 .orElseGet(() -> members.save(new RoutineGroupMember(group.getId(), person.getId())));
-        member.checkIn(access.userId(), request.seg(), request.state(), now);
+        member.checkIn(access.userId(), request.seg(), request.state(), Boolean.TRUE.equals(request.finished()), now);
         return view(group, now);
     }
 
@@ -195,7 +196,8 @@ public class RoutineGroupService {
     private RoutineGroupView view(RoutineGroup group, Instant now) {
         List<RoutineGroupView.Member> list = members.findByGroupIdOrderByIdAsc(group.getId()).stream()
                 .map(m -> new RoutineGroupView.Member(m.getPersonId(), m.getFollowState(), m.getSeg(),
-                        m.getLastSeenAt(), m.getJoinedAt(), m.getLeftAt(), m.getInvitedAt(), m.getInviteChannel()))
+                        m.getLastSeenAt(), m.getJoinedAt(), m.getLeftAt(), m.getFinishedAt(), m.getInvitedAt(),
+                        m.getInviteChannel()))
                 .toList();
         return new RoutineGroupView(group.getGroupKey(), group.getRoutineId(), group.getRoutineName(),
                 group.getStarterName(), group.getStateVersion(), group.getStatus(), group.getState(), now,

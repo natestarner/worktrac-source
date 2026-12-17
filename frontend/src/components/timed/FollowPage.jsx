@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -11,6 +11,8 @@ import { getRoutineGroup } from '../../api/routineGroups';
 import { clockOffset } from '../../lib/groupRunSync';
 import { syncPushRegistration } from '../../lib/native';
 import { groupKeyOf } from '../../utils/groupRun';
+import { REVIEW } from '../../utils/timedPlay';
+import { PLAY_PATH } from './playRoutes';
 import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -68,6 +70,11 @@ export default function FollowPage() {
   const thisDevicesRun = play.run && groupKeyOf(play.run) === groupKey;
   // One run per device: another routine playing, or waiting for its review, has to finish first.
   const otherRun = !!play.run && !thisDevicesRun;
+  // Came here from this group's own review ("Back to the routine" after Leave): when there is no
+  // routine to go back to, the way out is that review, never Routines, which would leave it behind.
+  const ownReview = thisDevicesRun && play.run.status === REVIEW;
+  const navigate = useNavigate();
+  const toReview = () => navigate(PLAY_PATH, { replace: true });
 
   useEffect(() => {
     if (joined.current || !running || personId == null || otherRun || !play.ready) return;
@@ -107,11 +114,18 @@ export default function FollowPage() {
             : 'It may have finished, or the link is from another household.'}
         </p>
         {unreachable ? (
-          <Button variant="primary" fullWidth onClick={() => lookup.refetch()}>
-            Try again
-          </Button>
+          <>
+            <Button variant="primary" fullWidth onClick={() => lookup.refetch()}>
+              Try again
+            </Button>
+            {ownReview && (
+              <Button variant="secondary" fullWidth onClick={toReview}>
+                Back to your review
+              </Button>
+            )}
+          </>
         ) : (
-          <RoutinesLink />
+          <WayOut ownReview={ownReview} toReview={toReview} />
         )}
       </Frame>
     );
@@ -123,7 +137,7 @@ export default function FollowPage() {
         <p className="follow-note">
           {view.starterName ?? 'Someone'} finished it{at ? ` at ${at}` : ''}.
         </p>
-        <RoutinesLink />
+        <WayOut ownReview={ownReview} toReview={toReview} />
       </Frame>
     );
   }
@@ -158,6 +172,15 @@ function Frame({ title, children }) {
         {children}
       </Card>
     </section>
+  );
+}
+
+function WayOut({ ownReview, toReview }) {
+  if (!ownReview) return <RoutinesLink />;
+  return (
+    <Button variant="primary" fullWidth onClick={toReview}>
+      Back to your review
+    </Button>
   );
 }
 
