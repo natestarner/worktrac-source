@@ -161,7 +161,9 @@ function segmentList(run) {
 }
 
 function present(person, segIndex) {
-  return person.from <= segIndex && (person.to == null || segIndex < person.to);
+  if (person.from > segIndex || (person.to != null && segIndex >= person.to)) return false;
+  // Out between a Drop out and a Bring in (`gaps`, [out, back) segment ranges): the steps before stay.
+  return !(person.gaps ?? []).some(([a, b]) => segIndex >= a && segIndex < b);
 }
 
 // Who is in the run at a segment (everyone present there), as person ids.
@@ -450,13 +452,15 @@ export function endIfIdle(run, now) {
 }
 
 // Someone joins mid-run: they are there from the segment on screen (and so for the step on screen).
-// Someone who was removed and comes back is there again from now.
+// Someone who was removed and comes back is there again from now, and keeps the steps they did before
+// dropping out (Duet, Dec 17: coming back reset `from`, which would have dropped them from the review).
 export function addPerson(run, person, now) {
   const existing = run.people.find((p) => String(p.personId) === String(person.personId));
   if (existing && existing.to == null) return run;
   const others = run.people.filter((p) => String(p.personId) !== String(person.personId));
+  const gap = existing && existing.to < run.seg ? [[existing.to, run.seg]] : [];
   const entry = existing
-    ? { ...existing, from: run.seg, to: null }
+    ? { ...existing, to: null, gaps: [...(existing.gaps ?? []), ...gap] }
     : { ...person, from: run.seg, to: null };
   return touched({ ...run, people: [...others, entry] }, now);
 }

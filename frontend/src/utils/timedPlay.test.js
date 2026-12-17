@@ -246,6 +246,29 @@ describe('a family run: one clock, each person\'s own presence', () => {
     expect(resultsFor(r, 2).map((row) => row.index)).toEqual([1, 2]);
   });
 
+  // Duet, Dec 17: dropped out and brought back in, they kept their earlier steps and did the next one.
+  it('someone dropped out and brought back keeps the steps they did before', () => {
+    let r = catchUp(run(people), AT_STEP_1 + s(46)); // on the push-up
+    r = removePerson(r, 2, AT_STEP_1 + s(46));
+    r = addPerson(r, { personId: 2, runKey: 'b' }, AT_STEP_1 + s(47));
+    expect(resultsFor(r, 2).map((row) => row.index)).toEqual([0, 1, 2]);
+    r = done(r, AT_STEP_1 + s(60));
+    expect(r.results[1][2].skipped).toBe(false);
+  });
+
+  it('a step missed while dropped out is left out, the ones either side kept', () => {
+    let r = catchUp(run(people), AT_STEP_1 + s(46));
+    r = removePerson(r, 2, AT_STEP_1 + s(46));
+    r = done(r, AT_STEP_1 + s(60));
+    r = catchUp(r, AT_STEP_1 + s(200));
+    const seg = r.seg;
+    r = addPerson(r, { personId: 2, runKey: 'b' }, AT_STEP_1 + s(200));
+    const rows = resultsFor(r, 2).map((row) => row.index);
+    expect(rows).toContain(0);
+    expect(rows).not.toContain(1);
+    expect(r.people.find((p) => p.personId === 2).gaps).toEqual([[r.people.find((p) => p.personId === 2).gaps[0][0], seg]]);
+  });
+
   it('never removes the last person', () => {
     const r = run();
     expect(removePerson(r, 1, T0)).toBe(r);

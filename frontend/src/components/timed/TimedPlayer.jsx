@@ -786,7 +786,10 @@ function PeopleSheet({ onClose }) {
       <ul className="player-people">
         {pickable.map((person) => {
           const isIn = inRun.has(String(person.id));
-          const busy = !isIn && activeRoutinesByPerson?.[person.id];
+          // Busy with ANOTHER routine: someone dropped out of this run still holds it in their slice,
+          // which disabled their own way back in (Duet, Dec 17).
+          const inThisRun = play.run.people.some((p) => String(p.personId) === String(person.id));
+          const busy = !isIn && !inThisRun && activeRoutinesByPerson?.[person.id];
           return (
             <li key={person.id}>
               <span>{person.name}</span>
