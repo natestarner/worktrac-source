@@ -22,8 +22,11 @@ public record RoutineGroupView(
         Instant endedAt,
         List<Member> members) {
 
-    /** Someone the group knows about. {@code followState} is null for someone invited who hasn't opened it. */
+    /**
+     * Someone the group knows about. {@code followState} is null for someone invited who hasn't opened
+     * it. {@code finishedAt} is set beside 'left' for someone who ran it to the end on their own (V151).
+     */
     public record Member(Long personId, String followState, Integer seg, Instant lastSeenAt, Instant joinedAt,
-                         Instant leftAt, Instant invitedAt, String inviteChannel) {
+                         Instant leftAt, Instant finishedAt, Instant invitedAt, String inviteChannel) {
     }
 }

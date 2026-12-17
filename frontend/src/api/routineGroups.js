@@ -18,7 +18,8 @@ export function publishRoutineGroup(key, body) {
   return apiClient.put(path(key), body);
 }
 
-// A following phone: { personId, seg, state: 'following' | 'own' | 'left' }.
+// A following phone: { personId, seg, state: 'following' | 'own' | 'left', finished? } (finished: true
+// beside 'left' when it ran the routine to the end on its own, V151).
 export function checkInRoutineGroup(key, body) {
   return apiClient.post(`${path(key)}/check-in`, body);
 }

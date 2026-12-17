@@ -148,10 +148,18 @@ class RoutineGroupTest extends AbstractIntegrationTest {
     }
 
     private ResultActions checkIn(String token, String key, long personId, Integer seg, String state) throws Exception {
+        return checkIn(token, key, personId, seg, state, null);
+    }
+
+    private ResultActions checkIn(String token, String key, long personId, Integer seg, String state, Boolean finished)
+            throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("personId", personId);
         body.put("seg", seg);
         body.put("state", state);
+        if (finished != null) {
+            body.put("finished", finished);
+        }
         return mockMvc.perform(post("/api/routine-groups/" + key + "/check-in")
                 .header("Authorization", bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -188,6 +196,42 @@ class RoutineGroupTest extends AbstractIntegrationTest {
         assertThat(member.get("personId").asLong()).isEqualTo(sam);
         assertThat(member.get("followState").asText()).isEqualTo("following");
         assertThat(member.get("seg").asInt()).isEqualTo(3);
+    }
+
+    // Duet, Dec 16: Max carried on alone and saved, and Nate's phone said "Left at step 3". A finish is
+    // said beside 'left' (V151), so 'left' keeps meaning "not following" to every reader.
+    @Test
+    void someoneWhoFinishesOnTheirOwnLeavesAsFinishedAndRejoiningClearsIt() throws Exception {
+        String key = key();
+        publish(nateToken, key, nate, 1, "playing", "{}", List.of()).andExpect(status().isOk());
+        checkIn(samToken, key, sam, 2, "own").andExpect(status().isOk());
+        checkIn(samToken, key, sam, 5, "left", true).andExpect(status().isOk());
+
+        JsonNode member = json(publish(nateToken, key, nate, 2, "playing", "{}", List.of())).get("members").get(0);
+        assertThat(member.get("followState").asText()).isEqualTo("left");
+        assertThat(member.hasNonNull("leftAt")).isTrue();
+        assertThat(member.hasNonNull("finishedAt")).isTrue();
+
+        checkIn(samToken, key, sam, 5, "following").andExpect(status().isOk());
+        member = json(publish(nateToken, key, nate, 3, "playing", "{}", List.of())).get("members").get(0);
+        assertThat(member.hasNonNull("finishedAt")).isFalse();
+        assertThat(member.hasNonNull("leftAt")).isFalse();
+    }
+
+    // An older build says nothing about finishing: that is a plain 'left', and 'finished' alone,
+    // without leaving, records nothing.
+    @Test
+    void leavingWithoutSayingFinishedIsAPlainLeave() throws Exception {
+        String key = key();
+        publish(nateToken, key, nate, 1, "playing", "{}", List.of()).andExpect(status().isOk());
+        checkIn(samToken, key, sam, 2, "following", true).andExpect(status().isOk());
+        JsonNode member = json(publish(nateToken, key, nate, 2, "playing", "{}", List.of())).get("members").get(0);
+        assertThat(member.hasNonNull("finishedAt")).isFalse();
+
+        checkIn(samToken, key, sam, 3, "left").andExpect(status().isOk());
+        member = json(publish(nateToken, key, nate, 3, "playing", "{}", List.of())).get("members").get(0);
+        assertThat(member.get("followState").asText()).isEqualTo("left");
+        assertThat(member.hasNonNull("finishedAt")).isFalse();
     }
 
     @Test
@@ -258,9 +302,9 @@ class RoutineGroupTest extends AbstractIntegrationTest {
         publish(nateToken, key, nate, 1, "playing", "{}", List.of(sam, lily)).andExpect(status().isOk());
         publish(nateToken, key, nate, 2, "playing", "{}", List.of(sam, lily)).andExpect(status().isOk());
 
-        verify(emailService, timeout(5000)).sendRoutineInvite(eq(samEmail), eq("Nate"), eq("Sam"),
+        verify(emailService, timeout(5000)).sendRoutineInvite(eq(samEmail), eq("Nate"),
                 eq("Saturday Circuit"), any());
-        verify(emailService, after(1000).times(1)).sendRoutineInvite(eq(samEmail), any(), any(), any(), any());
+        verify(emailService, after(1000).times(1)).sendRoutineInvite(eq(samEmail), any(), any(), any());
         verify(pushSender, never()).send(anyString(), any());
 
         Integer lilyRows = jdbc.queryForObject("SELECT COUNT(*) FROM routine_group_members m JOIN routine_groups g "
@@ -277,7 +321,7 @@ class RoutineGroupTest extends AbstractIntegrationTest {
         publish(nateToken, key, nate, 1, "playing", "{}", List.of(sam)).andExpect(status().isOk());
 
         verify(pushSender, timeout(5000)).send(eq("samphone01"), any());
-        verify(emailService, after(1000).never()).sendRoutineInvite(any(), any(), any(), any(), any());
+        verify(emailService, after(1000).never()).sendRoutineInvite(any(), any(), any(), any());
     }
 
     @Test
@@ -288,7 +332,7 @@ class RoutineGroupTest extends AbstractIntegrationTest {
         String key = key();
         publish(nateToken, key, nate, 1, "playing", "{}", List.of(sam)).andExpect(status().isOk());
 
-        verify(emailService, timeout(5000)).sendRoutineInvite(eq(samEmail), any(), any(), any(), any());
+        verify(emailService, timeout(5000)).sendRoutineInvite(eq(samEmail), any(), any(), any());
         Integer left = jdbc.queryForObject("SELECT COUNT(*) FROM push_devices WHERE token = 'samphone02'", Integer.class);
         assertThat(left).isZero();
     }
@@ -297,7 +341,7 @@ class RoutineGroupTest extends AbstractIntegrationTest {
     void theStarterIsNeverInvitedToTheirOwnRun() throws Exception {
         String key = key();
         publish(nateToken, key, nate, 1, "playing", "{}", List.of(nate)).andExpect(status().isOk());
-        verify(emailService, after(1000).never()).sendRoutineInvite(any(), any(), any(), any(), any());
+        verify(emailService, after(1000).never()).sendRoutineInvite(any(), any(), any(), any());
     }
 
     // ── devices ─────────────────────────────────────────────────────────────────────────────

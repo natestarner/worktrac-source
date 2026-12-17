@@ -32,6 +32,7 @@ import IconButton from '../shared/IconButton';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 
 // Routines are listed in the person's OWN order (routines.sort_order, V61/V62), which they set
@@ -110,6 +111,11 @@ export default function RoutinesTab() {
     gcTime: 0,
     retry: false,
   });
+  // The routine in this phone's player, playing or waiting for its review (one run per device), for
+  // the person on screen when they are in it.
+  const timedPlay = useTimedPlay();
+  const inPlayer = (routine) =>
+    timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id) && timedPlay.includes(activePersonId);
   const joinableByRoutine = useMemo(() => {
     const map = new Map();
     for (const g of liveGroups.data ?? []) if (!g.startedByYou) map.set(String(g.routineId), g);
@@ -501,16 +507,26 @@ export default function RoutinesTab() {
                   See report
                 </button>
               </div>
-              {joinableByRoutine.has(String(r.id)) && (
-                <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
+              {/* The routine this phone's player holds (started here, or joined on this phone): the
+                  way back to it, in place of Join and Start, which could only re-enter it or refuse
+                  (Duet, Dec 16: "Dad is doing this now · Join" and Start routine on a routine Max
+                  was already following). */}
+              {inPlayer(r) ? (
+                <InPlayerRow routineName={r.name} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
+              ) : (
+                <>
+                  {joinableByRoutine.has(String(r.id)) && (
+                    <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
+                  )}
+                  {/* Starting a routine puts the app into logging mode for THIS person, so it is the
+                      front door to a write rather than a read. */}
+                  <ReadOnlyWrap personId={activePersonId}>
+                    <button onClick={() => handleStart(r)} style={startButtonStyle}>
+                      Start routine
+                    </button>
+                  </ReadOnlyWrap>
+                </>
               )}
-              {/* Starting a routine puts the app into logging mode for THIS person, so it is the
-                  front door to a write rather than a read. */}
-              <ReadOnlyWrap personId={activePersonId}>
-                <button onClick={() => handleStart(r)} style={startButtonStyle}>
-                  Start routine
-                </button>
-              </ReadOnlyWrap>
             </Card>
           ))}
         </div>
@@ -610,6 +626,18 @@ function JoinRow({ group, personId }) {
           Join
         </Button>
       </ReadOnlyWrap>
+    </div>
+  );
+}
+
+// The routine already in this phone's player: say so, and open it. Not a write, so not gated.
+function InPlayerRow({ routineName, reviewing, onOpen }) {
+  return (
+    <div className="routine-join">
+      <span>{reviewing ? 'Waiting for your review' : 'You’re doing this now'}</span>
+      <Button variant="secondary" size="sm" onClick={onOpen} aria-label={`Open ${routineName} in the player`}>
+        {reviewing ? 'Review' : 'Open'}
+      </Button>
     </div>
   );
 }

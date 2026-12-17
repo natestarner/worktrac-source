@@ -79,6 +79,7 @@ function tree() {
         <Routes>
           <Route path="/app/play" element={<TimedReview />} />
           <Route path="/app/log" element={<p>Log page</p>} />
+          <Route path="/app/follow/:groupKey" element={<p>Follow page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -393,7 +394,7 @@ describe('TimedReview, someone reviewing on their own phone', () => {
     client.setQueryData(queryKeys.liveSession(8), { id: 41, startedAt: STARTED, endedAt: null });
     setRun([person(7), { ...person(8), away: true }], results);
     mount();
-    expect(screen.getByText('Max is reviewing on their own phone.')).toBeInTheDocument();
+    expect(screen.getByText('Max reviews and saves on their own phone.')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'People' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
     expect(writes().every((w) => w.personId === 7)).toBe(true);
@@ -411,3 +412,41 @@ describe('TimedReview, someone reviewing on their own phone', () => {
   });
 });
 
+// Phase 6: Max left Nate's routine on his own phone (Leave). The Leave confirm promised a way back
+// before saving (Duet, Dec 16).
+describe('TimedReview, after leaving someone else\'s routine', () => {
+  const results = { 0: { 8: did(60, 70_000, { clockTimed: true }) } };
+
+  function leftRun() {
+    setRun([person(8)], results);
+    play.run = {
+      ...play.run,
+      seg: 1,
+      group: { key: 'g', role: 'follower', personId: 8, starterName: 'Nate', left: true },
+    };
+  }
+
+  it('offers Back to the routine, through the follow page', () => {
+    leftRun();
+    mount();
+    expect(screen.getByText(/You left Nate’s routine/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the routine' }));
+    expect(screen.getByText('Follow page')).toBeInTheDocument();
+  });
+
+  it('a starter\'s own review offers no way back', () => {
+    setRun([person(7)], { 0: { 7: did(60, 70_000, { clockTimed: true }) } });
+    mount();
+    expect(screen.queryByRole('button', { name: 'Back to the routine' })).toBeNull();
+  });
+
+  it('marks the end question as after a saved review, so it has no Back to routine', () => {
+    client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+    setRun([person(7)], { 0: { 7: did(60, 70_000, { clockTimed: true }) } });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    expect(setEndSheet).toHaveBeenCalledWith(
+      expect.objectContaining({ routine: expect.objectContaining({ saved: true }) }),
+    );
+  });
+});

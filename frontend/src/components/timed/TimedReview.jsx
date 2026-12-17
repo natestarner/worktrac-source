@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { namesText } from '../../utils/groupRun';
+import { namesText, stepNumberAt } from '../../utils/groupRun';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -38,6 +38,7 @@ import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
 import { reviewState } from './playText';
+import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -230,6 +231,10 @@ export default function TimedReview() {
         alsoEnds,
         ended: false,
         routine: {
+          // Already saved: there is no routine left to go back to, so the question has no "Back
+          // to routine" and closing it ends the routine (Duet, Dec 16: Back left the old routine
+          // card on the Log page at step 1 of a routine that was over).
+          saved: true,
           name: run.routineName ?? 'Routine',
           status: [
             `${done} of ${total} done`,
@@ -252,6 +257,17 @@ export default function TimedReview() {
 
   const openPerson = open ? reviewPeople.find((p) => String(p.personId) === String(open.personId)) : null;
   const openLine = openPerson ? linesOf(openPerson.personId).find((l) => l.key === open.key) : null;
+  // Left someone else's routine (Leave, phase 6): the Leave confirm promises a way back before
+  // saving, and this is it (Duet, Dec 16: the only way back was minimizing, then Join). It goes
+  // through the follow page, the one way into a group, which reads the group live and says when it
+  // has finished or can't be reached; that page then puts the player in this entry's place, so
+  // Minimize leaves the player rather than landing on the review again.
+  const leftGroup = run.group?.role === 'follower' && !!run.group.left;
+  const leftAtStep = leftGroup ? stepNumberAt(run, run.seg) : null;
+  function rejoin() {
+    navigate(followPath(run.group.key, run.group.personId), { replace: true });
+  }
+
   const rounds = run.rounds ?? 1;
 
   return (
@@ -277,10 +293,25 @@ export default function TimedReview() {
             ? 'Check what you did, then save it. Tap a line to change it.'
             : 'Check everyone’s sets, then save. Tap a line to change it.'}
         </p>
+        {/* Said as what happens, not as what is happening now: this phone stops hearing the group
+            once its review is published, so "is reviewing" stayed up after they had discarded
+            (Duet, Dec 16). */}
         {awayNames.length > 0 && (
           <p className="review-away" role="note">
-            {namesText(awayNames)} {awayNames.length === 1 ? 'is' : 'are'} reviewing on {awayNames.length === 1 ? 'their own phone' : 'their own phones'}.
+            {namesText(awayNames)}{' '}
+            {awayNames.length === 1 ? 'reviews and saves on their own phone' : 'review and save on their own phones'}.
           </p>
+        )}
+        {leftGroup && (
+          <div className="review-rejoin" role="note">
+            <p className="review-rejoin-text">
+              You left {run.group.starterName ? `${run.group.starterName}’s routine` : 'the routine'}
+              {leftAtStep ? ` at step ${leftAtStep}` : ''}. You can go back to it until you save.
+            </p>
+            <Button variant="secondary" size="sm" onClick={rejoin}>
+              Back to the routine
+            </Button>
+          </div>
         )}
         {missing > 0 && (
           <p className="review-gap" role="note">

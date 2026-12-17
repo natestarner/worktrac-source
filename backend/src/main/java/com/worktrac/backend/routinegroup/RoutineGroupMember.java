@@ -64,6 +64,11 @@ public class RoutineGroupMember {
     @Column(name = "left_at")
     private Instant leftAt;
 
+    /** Reached the routine's end on their own (V151); only ever set together with {@link #LEFT}. */
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
     protected RoutineGroupMember() {
     }
 
@@ -77,8 +82,12 @@ public class RoutineGroupMember {
         this.inviteChannel = channel;
     }
 
-    /** A check-in from the person's own phone: where it is and whether it still follows. */
-    void checkIn(Long userId, Integer seg, String state, Instant now) {
+    /**
+     * A check-in from the person's own phone: where it is, whether it still follows, and, once it has
+     * left, whether it got to the end on its own ({@code finished}; an older build never says, which
+     * reads as "left").
+     */
+    void checkIn(Long userId, Integer seg, String state, boolean finished, Instant now) {
         this.userId = userId;
         if (joinedAt == null) {
             joinedAt = now;
@@ -92,9 +101,13 @@ public class RoutineGroupMember {
             if (leftAt == null) {
                 leftAt = now;
             }
+            if (finished && finishedAt == null) {
+                finishedAt = now;
+            }
         } else {
             // Rejoining before saving picks the routine up again.
             leftAt = null;
+            finishedAt = null;
         }
         this.followState = clean;
     }
@@ -133,6 +146,10 @@ public class RoutineGroupMember {
 
     public Integer getSeg() {
         return seg;
+    }
+
+    public Instant getFinishedAt() {
+        return finishedAt;
     }
 
     public String getFollowState() {

@@ -27,6 +27,11 @@ vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 // Whether a workout is under way when a routine starts (the run's freshWorkout).
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
 vi.mock('../../api/routines', () => ({ removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
+let mockTimedPlay = null;
+vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, useTimedPlay: () => mockTimedPlay ?? real.useTimedPlay() };
+});
 vi.mock('../../api/routineGroups', () => ({ listLiveRoutineGroups: vi.fn(() => Promise.resolve([])) }));
 
 const routine = {
@@ -614,5 +619,26 @@ describe('RoutinesTab Join', () => {
     await waitFor(() => expect(listLiveRoutineGroups).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
   });
-});
 
+  // The routine this phone is already in (joined, or started here): open it, never Join it again or
+  // start it over (Duet, Dec 16).
+  it('offers Open in place of Join and Start for the routine in this phone\'s player', async () => {
+    const openPlayer = vi.fn();
+    mockTimedPlay = { run: { routineId: 12 }, inReview: false, includes: (id) => id === 7, openPlayer };
+    listLiveRoutineGroups.mockResolvedValue([
+      { groupKey: 'g-1', routineId: 12, routineName: 'Family Night', starterName: 'Nate', startedByYou: false },
+    ]);
+    try {
+      renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+      await waitFor(() => expect(listLiveRoutineGroups).toHaveBeenCalled());
+      expect(screen.getByText('You’re doing this now')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+      // The other routine still starts as before.
+      expect(screen.getAllByRole('button', { name: 'Start routine' })).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Open Family Night in the player' }));
+      expect(openPlayer).toHaveBeenCalled();
+    } finally {
+      mockTimedPlay = null;
+    }
+  });
+});

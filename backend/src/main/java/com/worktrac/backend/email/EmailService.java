@@ -532,16 +532,17 @@ public class EmailService {
      * The invitation to follow a family routine on your own phone, for a login with no phone to push
      * to (phase 6). Only useful while the routine is going, so it says when it started and nothing
      * else: the link's page says when it finished if it is opened later.
+     *
+     * <p>It goes to the invited person's OWN login, so it speaks to them as "you" and never names
+     * them. It said "started Legs for Max and picked you" to Max, which read as two different people
+     * (Nate, Dec 16).
      */
-    public String sendRoutineInvite(String toEmail, String starterName, String personName, String routineName,
-                                    String followUrl) {
+    public String sendRoutineInvite(String toEmail, String starterName, String routineName, String followUrl) {
         String who = starterName == null || starterName.isBlank() ? "Someone" : escapeHtml(starterName);
         String routine = escapeHtml(routineName == null ? "a routine" : routineName);
         String heading = who + " started " + routine;
-        String forWhom = personName == null || personName.isBlank() ? "" : " for " + escapeHtml(personName);
-        String body = who + " started " + routine + forWhom + " and picked you to do it together."
-                + " Follow along on your own phone: the steps, the timer and the pauses come from "
-                + who + "'s phone.";
+        String body = who + " just started " + routine + " and wants you to do it together."
+                + " Follow along on your own phone: you'll see each step and the timer as " + who + " runs it.";
         String html = simpleNoticeTemplate
                 .replace("{{LOGO_URL}}", logoUrl)
                 .replace("{{HEADING}}", heading)

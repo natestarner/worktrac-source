@@ -51,7 +51,7 @@ const NO_ROUTINES = Object.freeze([]);
 
 export default function LogTab() {
   const navigate = useNavigate();
-  const { setEndSheet } = useUI();
+  const { setEndSheet, endSheet } = useUI();
   const { canWritePerson } = useAccountAccess();
   const {
     activePersonId,
@@ -273,6 +273,10 @@ export default function LogTab() {
   // joins the run, at the step the player is on when it is for that step's exercise.
   const timedPlay = useTimedPlay();
   const inPlayer = timedPlay.includes(activePersonId) && timedPlay.run?.key != null && routineRun?.key != null;
+  // The player has let go of the run (its review was just saved) and the routine's end question is
+  // up for this person: the routine is over, whatever they choose, so its old step card would only
+  // show "1 of 3" behind the question (Duet, Dec 16).
+  const routineSavedInPlayer = !!endSheet?.routine?.saved && String(endSheet.personId) === String(activePersonId);
   const selectedExercise = selectedExerciseId
     ? personExercises.find((e) => e.id === selectedExerciseId) || catalog.find((e) => e.id === selectedExerciseId) || null
     : null;
@@ -660,7 +664,7 @@ export default function LogTab() {
             </BackLink>
           )}
 
-          {activeRoutine && !inPlayer && (
+          {activeRoutine && !inPlayer && !routineSavedInPlayer && (
             <Card size="dense" style={{ marginBottom: 16 }}>
               {/* "End routine" lives up here, in the one piece of chrome that's on screen for the
                   whole life of a routine (this card renders above BOTH the picker and the exercise

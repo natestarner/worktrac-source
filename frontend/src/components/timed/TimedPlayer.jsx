@@ -51,6 +51,7 @@ import {
 import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { FollowerControls, StarterPresence } from './FollowAlong';
+import askToLeave from './askToLeave';
 
 // The timed routine player (phase 4, reworked from the player hand-off, Dec 10): a full screen, like
 // the routine builder, with the app's chrome hidden (AppShell treats the play route as a full page).
@@ -187,13 +188,6 @@ function Playing() {
     });
   }
 
-  function askToLeave() {
-    openConfirm('You’ll go to your own review. You can come back to the routine before you save.', play.leave, {
-      title: `Leave ${run.routineName ?? 'this routine'}?`,
-      confirmLabel: 'Leave',
-    });
-  }
-
   function showVideo() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
@@ -210,7 +204,7 @@ function Playing() {
       <header className="player-top">
         <div className="player-top-side">
           {following ? (
-            <Button variant="secondary" size="sm" className="player-end" onClick={askToLeave}>
+            <Button variant="secondary" size="sm" className="player-end" onClick={() => askToLeave(openConfirm, play)}>
               Leave
             </Button>
           ) : (
@@ -280,7 +274,7 @@ function Playing() {
           )}
         </div>
 
-        <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} />
+        <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} following={following} />
 
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
@@ -357,7 +351,7 @@ function spokenLeft(view) {
 // time drains (ticks on = time left / length x 30, rounded up). A new step refills them left to
 // right. A step that waits (Until done, an Until ready rest) counts up instead, with each person's
 // check-in dot in the ticks' place, so nothing jumps between steps. No ring (Nate, Dec 11).
-function Clock({ view, countUp, together, personOf, sweeping }) {
+function Clock({ view, countUp, together, personOf, sweeping, following }) {
   const counting = countUp || (view.waits && view.kind === SEGMENT.REST);
   const lit = counting ? 0 : Math.ceil((1 - (view.progress ?? 0)) * TICKS - 1e-9);
   return (
@@ -367,7 +361,7 @@ function Clock({ view, countUp, together, personOf, sweeping }) {
       <span className="player-clock-time" role="timer" aria-label={`${nowTitle(view)}, ${barDetail(view)}`}>
         {clockText(view)}
       </span>
-      <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view)}</span>
+      <span className="player-clock-caption">{view.paused ? 'Paused' : clockCaption(view, { following })}</span>
       <span className="player-tick-slot" aria-hidden="true">
         {counting ? (
           countUp &&

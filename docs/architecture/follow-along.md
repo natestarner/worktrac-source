@@ -17,20 +17,37 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   `/app/follow/<group>?person=<id>`, which joins and opens the player already in step.
 - **Joining uninvited.** A routine someone else is running shows "Dad is doing this now · Join" on
   its card in the Routines list, which opens the same follow page as the person on screen. One way
-  in, so an invitation and Join can never behave differently.
+  in, so an invitation and Join can never behave differently. A routine already in this phone's
+  player shows "You're doing this now · Open" (or "Waiting for your review · Review") instead of
+  Join and Start, which could only re-enter it or refuse (Duet, Dec 16).
 - **The joined phone.** The same player, with **Leave** as its only control (Nate: "make that
   obvious to the end user"). Where the controls were it says who controls the routine: "Dad
-  controls this routine", "Paused by Dad", "Waiting for Dad to tap Done", with "Leave anytime.
-  You'll go to your own review." Leave goes to the person's own review. Opening the link again
-  before saving rejoins at the current step, the steps missed counted as skipped.
-- **The starter's phone.** "You're running this for Sam and Alex", and a line per person: "On Sam's
-  phone · Step 3", "Left at step 4", or "Not connected". Someone on their own phone leaves this
-  phone's run (off the lanes, not saved by this phone's review), but stays in view. The review says
-  "Sam is reviewing on their own phone".
-- **The starter drops out.** After 60s with nothing from the starter's phone, a joined phone offers
-  "Continue on your own": the run becomes this phone's, its own clock, its own review.
+  controls this routine", "Paused by Dad", "Waiting for Dad to tap Done" (or "to tap Start" on a
+  rest that waits), with "Leave anytime. You'll go to your own review." The clock's caption gives
+  no instruction ("so far", never "Tap Done below"). Minimized, the playing bar has no button and
+  its tray no check-ins; Leave is where End routine would be (one confirm, `askToLeave.js`). Leave
+  goes to the person's own review, which offers **Back to the routine** until it is saved: it opens
+  the follow page, which rejoins at the current step (the steps missed counted as skipped) or, if
+  the routine is over or out of reach, offers "Back to your review". Opening the invitation again
+  does the same.
+- **The starter's phone.** "You're running this for Sam and Alex", and a line per person:
+  "Invited, not here yet", "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4",
+  "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
+  accent on their own, grey not here). Only the phone that started the run shows it; a phone that
+  went its own way never lists itself. Someone on their own phone leaves this phone's run (off the
+  lanes, not saved by this phone's review), but stays in view. The review says "Sam reviews and
+  saves on their own phone" (said as what happens: this phone stops hearing the group once its
+  review is published).
+- **The starter drops out.** After 10s with nothing from the starter's phone, a joined phone says
+  "Can't reach Dad's phone right now. Your timer is still going." After 60s it offers
+  "Continue on your own": the run becomes this phone's, its own clock, its own review. Reaching the
+  end that way checks in as left with `finished: true` (`routine_group_members.finished_at`, V151),
+  so the starter's phone says "Finished on their own" rather than "Left at step 5".
 - **A joined phone drops out.** It keeps playing from its own copy and catches up on the next
   answer. On the starter's phone it reads "Not connected" after 10s.
+- **After the starter saves.** The routine's end question offers End routine & workout / End routine
+  only, no Back to routine (there is no routine left to go back to), and its X ends the routine only
+  (`routine.saved`). The Log page's old routine card never shows behind it.
 
 ## Design
 

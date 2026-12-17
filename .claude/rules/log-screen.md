@@ -975,11 +975,27 @@ save (phase 5), so in-player logging can later go through the same save path. It
   `TimedPlayContext.test.jsx`, verified red). After 60s with nothing from the
   starter's phone it offers "Continue on your own" (`goOwnWay`): the run becomes this phone's, and
   the starter's phone shows "Left at step N".
-- **The starter's phone keeps everyone in view** (`StarterPresence`): "You're running this for Sam
-  and Alex", and for each person on their own phone "On Sam's phone · Step 3", "Left at step 4" or
-  "Not connected" (10s without a check-in). They leave this phone's run (`away`: off the lanes, the
-  Who's in it sheet says "On their own phone", Finish skips them), and its review says "Sam is
-  reviewing on their own phone" and saves and discards nothing for them.
+- **The starter's phone keeps everyone in view** (`StarterPresence`, only when `play.role ===
+  'starter'`: a phone that went its own way listed itself, Duet Dec 16): "You're running this for
+  Sam and Alex", and a line per person from `groupRun.js#followerLines`: "Invited, not here yet",
+  "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4", "Finished on their own"
+  (V151) or "Not connected" (10s without a check-in), in body text with a dot per state. They
+  leave this phone's run (`away`: off the lanes, the Who's in it sheet says "On their own phone",
+  Finish skips them), and its review says "Sam reviews and saves on their own phone" and saves and
+  discards nothing for them.
+- **A following phone has no dead control anywhere (Duet, Dec 16).** The playing bar shows no
+  button for it and its tray no check-ins, with Leave where End routine would be (the player's
+  own confirm, `askToLeave.js`); the clock's caption says "so far", never "Tap Done below";
+  after 10s without the starter it says "Can't reach Dad's phone right now" (`starterQuietText`).
+- **After Leave, the review offers Back to the routine** until it is saved: it navigates (replace)
+  to the follow page, the one way into a group, whose `follow()` rejoins a left run. When the
+  routine is over or out of reach, that page offers "Back to your review" instead of Routines.
+- **A routine already in this phone's player is Open on the Routines tab**, never Join or Start
+  (`RoutinesTab`'s `InPlayerRow`, for a person in the run).
+- **After a saved review the routine's end question has no Back to routine** (`routine.saved`,
+  set by `TimedReview#save`): there is no routine left, so the X is End routine only, and LogTab
+  hides the old routine card while the question is up (`routineSavedInPlayer`). Back used to leave
+  the routine running with no player, its card at step 1 (Duet, Dec 16).
 - Pinned by `timedPlay.test.js`, `TimedPlayContext.test.jsx`, `TimedPlayer.test.jsx`,
   `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts`, `parity-follow-along.spec.ts` (all verified red with
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the

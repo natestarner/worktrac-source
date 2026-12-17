@@ -249,6 +249,9 @@ export function goOwnWay(run) {
 
 // ---- What each phone says about the others (phase 6) ----
 
+// What a following phone tells the group it is doing (`followState`; the server keeps the same three).
+export const FOLLOW_STATES = ['following', 'own', 'left'];
+
 // Someone is "not connected" once their phone has been quiet this long.
 export const NOT_CONNECTED_MS = 10_000;
 // A following phone offers "Continue on your own" once the starter's has been quiet this long.
@@ -267,19 +270,31 @@ export function namesText(names) {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-// The starter's phone: one line per person who joined on their own phone, from the group as last
-// heard (`heardAt`, device time) and the starter's run (for step numbers). Times age from the moment
-// the view was heard, so a starter that hears nothing still turns everyone "Not connected".
+// The starter's phone: one line per person this group knows about, from the group as last heard
+// (`heardAt`, device time) and the starter's run (for step numbers). Times age from the moment the
+// view was heard, so a starter that hears nothing still turns everyone "Not connected".
+//   - invited, not joined yet: "Invited, not here yet" (Duet, Dec 16: the starter had no sign the
+//     invitation went out or whether it was opened);
+//   - following: "On Sam's phone · Step 3";
+//   - on their own ("Continue on your own"): "On their own · Step 3", never "On Sam's phone", which
+//     reads as following (Duet, Dec 16);
+//   - left: "Left at step 4", or "Finished on their own" when they ran it to the end alone (V151's
+//     `finishedAt`, said beside 'left');
+//   - quiet for NOT_CONNECTED_MS while following or on their own: "Not connected".
+// `state` is the member's followState, or 'invited'.
 export function followerLines(view, run, { heardAt, now, nameOf }) {
   return (view?.members ?? [])
-    .filter((m) => m.joinedAt && ['following', 'own', 'left'].includes(m.followState))
+    .filter((m) => (m.joinedAt && FOLLOW_STATES.includes(m.followState)) || (!m.joinedAt && m.invitedAt))
     .map((m) => {
       const name = nameOf(m.personId);
+      if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
       const step = m.seg == null ? null : stepNumberAt(run, m.seg);
+      const at = step ? ` · Step ${step}` : '';
       let text;
-      if (m.followState === 'left') text = step ? `Left at step ${step}` : 'Left';
+      if (m.followState === 'left') text = m.finishedAt ? 'Finished on their own' : step ? `Left at step ${step}` : 'Left';
       else if (ageOf(view, m.lastSeenAt, heardAt, now) > NOT_CONNECTED_MS) text = 'Not connected';
-      else text = `On ${name}'s phone${step ? ` · Step ${step}` : ''}`;
+      else if (m.followState === 'own') text = `On their own${at}`;
+      else text = `On ${name}'s phone${at}`;
       return { personId: m.personId, name, state: m.followState, text };
     });
 }
@@ -298,10 +313,20 @@ export function starterSilenceMs(view, { heardAt, now, since }) {
   return ageOf(view, view.starterSeenAt ?? view.serverNow, heardAt, now);
 }
 
-// What a following phone says where its controls would be.
+// What a following phone says where its controls would be. A rest that waits for Start (a round rest
+// "until ready") waits on the starter's Start the same way a step waits on their Done.
 export function followerStatusText(view, starterName) {
   const who = starterName || 'The starter';
   if (view.paused) return `Paused by ${who}`;
   if (view.kind === SEGMENT.STEP && view.waits) return `Waiting for ${who} to tap Done`;
+  if (view.kind === SEGMENT.REST && view.waits) return `Waiting for ${who} to tap Start`;
   return `${who} controls this routine`;
+}
+
+// A following phone that has heard nothing from the starter's phone for a while, though not yet long
+// enough to offer "Continue on your own": it says so, so a step the starter moved on from meanwhile
+// isn't a silent mystery (Duet, Dec 16). The same NOT_CONNECTED_MS the starter's phone uses.
+export function starterQuietText(silentMs, starterName) {
+  if (silentMs <= NOT_CONNECTED_MS || silentMs > STARTER_SILENT_MS) return null;
+  return `Can't reach ${starterName || 'the starter'}'s phone right now. Your timer is still going.`;
 }

@@ -10,6 +10,7 @@ import { IconCheck, IconPause, IconPlay } from '../shared/icons';
 import { allChecked, clockText, metaText, nowTitle, placeText, routineLeftText, stepLine, targetText } from './playText';
 import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
+import askToLeave from './askToLeave';
 
 // The mini player (phase 4, reworked from the player hand-off, Dec 10): what the session bar shows
 // while a timed routine plays and the player is not on screen. One row in the session bar's place, in
@@ -21,6 +22,10 @@ import PartsBar from './PartsBar';
 // It REPLACES the session bar's contents rather than stacking a second bar (frontend-core.md: one
 // fixed box), and the rest timer's readout with it: the player is the one clock while it plays. It is
 // taller than the session bar, and SessionBar reserves its height (`playingBarHeight`).
+//
+// On a phone FOLLOWING someone else's run (phase 6) it has no button at all: every control there is
+// the starter's, and a Pause that did nothing was the one Duet found (Dec 16). Its tray has no
+// check-ins, and Leave where End routine would be.
 //
 // Waiting for its review, it says so: the name, "Finished 4:12 PM · not saved yet" (or "Ended" for a
 // run stopped early; Duet, Dec 11), and Review. The state is on the second line because a long name
@@ -39,6 +44,7 @@ export default function PlayingBar() {
   const swipeFrom = useRef(null);
   const view = viewOf(run, now);
   const inReview = play.inReview;
+  const following = play.following;
 
   const onPointerDown = (e) => {
     swipeFrom.current = e.clientY;
@@ -71,12 +77,13 @@ export default function PlayingBar() {
     ? `${run.finished ? 'Finished' : 'Ended'} ${formatTime(new Date(run.endedAt).toISOString())} · not saved yet`
     : [place, nextName ? `Next: ${nextName}` : 'Next: Finish'].filter(Boolean).join(' · ');
   const timeNote = view.paused ? 'Paused' : view.waits ? 'so far' : 'left';
-  const checking = onStep && view.waits && together;
+  const checking = onStep && view.waits && together && !following;
   const checked = new Set(view.checks.map(String));
 
   // The one button.
   let action;
-  if (inReview) action = <Button variant="secondary" size="sm" onClick={play.openPlayer} className="playing-bar-action">Review</Button>;
+  if (following) action = null; // every control is the starter's (above)
+  else if (inReview) action = <Button variant="secondary" size="sm" onClick={play.openPlayer} className="playing-bar-action">Review</Button>;
   else if (view.paused) action = <IconAction label="Resume" icon={IconPlay} onClick={play.togglePause} />;
   else if (view.waits && view.kind === SEGMENT.REST) action = <Button variant="primary" size="sm" onClick={play.skip} className="playing-bar-action">Start</Button>;
   else if (onStep && view.waits && !together) action = <Button variant="primary" size="sm" onClick={play.done} className="playing-bar-action">Done</Button>;
@@ -135,9 +142,15 @@ export default function PlayingBar() {
             </ul>
           )}
           <div className="playing-bar-tray-actions">
-            <Button variant="secondary" size="sm" onClick={askToEnd}>
-              End routine
-            </Button>
+            {following ? (
+              <Button variant="secondary" size="sm" onClick={() => askToLeave(openConfirm, play)}>
+                Leave
+              </Button>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={askToEnd}>
+                End routine
+              </Button>
+            )}
             <Button variant="primary" size="sm" onClick={play.openPlayer}>
               Open player
             </Button>
