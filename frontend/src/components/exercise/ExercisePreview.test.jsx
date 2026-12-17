@@ -108,3 +108,32 @@ describe('the Preview exercise button on a search result', () => {
     expect(screen.queryByRole('button', { name: 'Preview exercise' })).toBeNull();
   });
 });
+
+describe('previewing an exercise: its picture', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAppState.mockReturnValue({ bodyFigure: 'male', setBodyFigure: vi.fn() });
+    useMuscleMap.mockReturnValue({ on: false, canChange: true, owner: 'household owner' });
+  });
+
+  it('draws the catalog row’s picture at the top of the preview', () => {
+    useExercises.mockReturnValue({ exercises: [{ ...BENCH, imageKey: 'barbell-bench-press' }] });
+    render(
+      <MemoryRouter>
+        <ExercisePreviewSheet exerciseId={7} exerciseName="Barbell Bench Press" onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    const img = screen.getByRole('dialog', { name: 'Barbell Bench Press' }).querySelector('.exercise-about-head img');
+    expect(img.getAttribute('src')).toMatch(/exercise-images\/barbell-bench-press\.webp$/);
+  });
+
+  it('draws the dumbbell when the catalog lacks the row', () => {
+    useExercises.mockReturnValue({ exercises: [] });
+    render(
+      <MemoryRouter>
+        <ExercisePreviewSheet exerciseId={42} exerciseName="Zottman Curl" onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector('.exercise-about-head .exercise-thumb').dataset.thumb).toBe('placeholder');
+  });
+});

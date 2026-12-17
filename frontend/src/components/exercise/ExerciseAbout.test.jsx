@@ -180,3 +180,44 @@ describe('ExerciseAboutSheet', () => {
     expect(screen.getByTestId('muscle-map-off')).toBeTruthy();
   });
 });
+
+// The sheet's head is the exercise's picture beside its muscle names (2026-12-16): with the
+// highlighter off, the default, the sheet was two lists of words.
+describe('ExerciseAboutSheet picture', () => {
+  function renderSheet(props) {
+    render(
+      <MemoryRouter>
+        <ExerciseAboutSheet exerciseName="Barbell Bench Press" muscles={BENCH} bodyFigure={null} onChooseFigure={vi.fn()} onClose={vi.fn()} muscleMap={OFF} {...props} />
+      </MemoryRouter>,
+    );
+  }
+
+  it('draws the exercise’s picture at the top, before the muscle lists', () => {
+    renderSheet({ picture: { imageKey: 'barbell-bench-press' } });
+    const head = document.querySelector('.exercise-about-head');
+    const thumb = head.querySelector('.exercise-thumb');
+    expect(thumb.dataset.thumb).toBe('image');
+    expect(thumb.querySelector('img').getAttribute('src')).toMatch(/exercise-images\/barbell-bench-press\.webp$/);
+    expect(head.firstElementChild).toBe(thumb);
+    expect(head.querySelector('.exercise-about-lists')).not.toBeNull();
+  });
+
+  it('draws the dumbbell when there is no picture, so every sheet has the same head', () => {
+    renderSheet({});
+    expect(document.querySelector('.exercise-about-head .exercise-thumb').dataset.thumb).toBe('placeholder');
+  });
+
+  it('keeps the picture beside the "none listed" line for an undescribed exercise', () => {
+    renderSheet({ muscles: NONE, picture: null, onAddMuscles: vi.fn() });
+    const head = document.querySelector('.exercise-about-head');
+    expect(head.querySelector('.exercise-thumb')).not.toBeNull();
+    expect(head.textContent).toContain('No muscles are listed for this exercise yet.');
+    expect(screen.getByRole('button', { name: 'Add muscles worked' })).toBeTruthy();
+  });
+
+  it('keeps the picture decorative: no image role, no name', () => {
+    renderSheet({ picture: { imageKey: 'barbell-bench-press' } });
+    expect(screen.queryByRole('img', { name: /bench/i })).toBeNull();
+    expect(document.querySelector('.exercise-about-head .exercise-thumb').getAttribute('aria-hidden')).toBe('true');
+  });
+});

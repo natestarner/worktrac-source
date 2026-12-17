@@ -5,6 +5,7 @@ import BodyMap from './BodyMap';
 import ExerciseVideoCard from './ExerciseVideoCard';
 import { muscleName } from '../../utils/muscles';
 import MuscleMapOffNote from './MuscleMapOffNote';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { MUSCLE_MAP_OFF } from '../../hooks/useMuscleMap';
 
 // "About this exercise": what it works, drawn on a body, front and back. Opened from the strip
@@ -83,23 +84,36 @@ function MuscleList({ title, codes, tone }) {
 // The sheet's contents, without the sheet, for a caller that draws them inside a dialog of its own:
 // a sheet over a dialog is two scrims and two focus traps.
 // `settingsLink={false}` names Settings without linking to it (MuscleMapOffNote says when).
-export function ExerciseAboutContent({ exerciseName, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, video = null, children }) {
+// `picture` is the exercise's catalog row (its `imageKey`), drawn at the top beside the muscle names
+// so the sheet answers "which exercise is this?" before "what does it work?". With the muscle
+// highlighter off (the default) the sheet was two lists of words. No row, or a row with no
+// picture, draws ExerciseThumb's dumbbell, so the head is the same shape for every exercise.
+export function ExerciseAboutContent({ exerciseName, picture = null, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, video = null, children }) {
   const hasMuscles = muscles.primary.length > 0;
   // Male until chosen, the same fallback as the Trends muscle map (TrendsTab).
   const figure = bodyFigure ?? 'male';
   return (
     <>
-      {!hasMuscles ? (
-        <div className="exercise-about-empty">
-          <p>No muscles are listed for this exercise yet.</p>
-          {onAddMuscles && (
-            <Button variant="secondary" onClick={onAddMuscles}>
-              Add muscles worked
-            </Button>
-          )}
-        </div>
-      ) : (
-        <>
+      <div className="exercise-about-head">
+        <ExerciseThumb exercise={picture} />
+        {!hasMuscles ? (
+          <div className="exercise-about-empty">
+            <p>No muscles are listed for this exercise yet.</p>
+            {onAddMuscles && (
+              <Button variant="secondary" onClick={onAddMuscles}>
+                Add muscles worked
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="exercise-about-lists">
+            <MuscleList title="Primary muscles" codes={muscles.primary} tone="primary" />
+            <MuscleList title="Secondary muscles" codes={muscles.secondary} tone="secondary" />
+          </div>
+        )}
+      </div>
+      {hasMuscles && (
+        <div className="exercise-about-map">
           {!muscleMap.on ? (
             <MuscleMapOffNote muscleMap={muscleMap} link={settingsLink} />
           ) : (
@@ -113,11 +127,7 @@ export function ExerciseAboutContent({ exerciseName, muscles, bodyFigure, onChoo
               </div>
             </>
           )}
-          <div className="exercise-about-lists">
-            <MuscleList title="Primary muscles" codes={muscles.primary} tone="primary" />
-            <MuscleList title="Secondary muscles" codes={muscles.secondary} tone="secondary" />
-          </div>
-        </>
+        </div>
       )}
       <ExerciseVideoCard video={video} exerciseName={exerciseName} />
       {children}

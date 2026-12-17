@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'; // useRef: ChipGroup, below
+import { useMemo, useRef, useState } from 'react'; // useRef: ChipGroup, below
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
 import EmptyState from '../shared/EmptyState';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { IconChevronDown, IconDumbbell } from '../shared/icons';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
@@ -63,6 +64,9 @@ export default function ExercisePicker({
   // "Preview exercise" on a starter, the same sheet search opens. Local: LogTab remounts this
   // picker on a person switch, and a preview never outlives the list it came from.
   const [preview, setPreview] = useState(null);
+
+  // The chips' pictures: looked up on the catalog row by id (see ExerciseChip).
+  const catalogById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
 
   // Default view: favorites first, then everything else the person has logged.
   const favorites = personExercises.filter((e) => e.isFavorite);
@@ -166,6 +170,7 @@ export default function ExercisePicker({
           <ChipGroup
             key={group.id}
             group={group}
+            catalogById={catalogById}
             expanded={expandedGroups.has(group.id)}
             onToggle={() => toggleGroup(group.id)}
             onSelectExercise={onSelectExercise}
@@ -250,7 +255,7 @@ function SearchTrigger({ onOpen }) {
 // One bounded, alphabetical section of chips. The clip is CSS (.picker-chip-wrap--clipped), so
 // the first paint is already the right height at any viewport width; useChipRowOverflow only
 // reports whether anything is actually cut off and where the cut falls.
-function ChipGroup({ group, expanded, onToggle, onSelectExercise }) {
+function ChipGroup({ group, catalogById, expanded, onToggle, onSelectExercise }) {
   const wrapRef = useRef(null);
   const { overflowing, firstHiddenIndex } = useChipRowOverflow(wrapRef, !expanded, group.items.length);
 
@@ -262,6 +267,7 @@ function ChipGroup({ group, expanded, onToggle, onSelectExercise }) {
           <ExerciseChip
             key={ex.id}
             name={ex.name}
+            picture={catalogById.get(ex.id) ?? ex}
             // A chip past the cut is clipped visually but still in the DOM -- which leaves it
             // focusable, in the accessibility tree, and passing Playwright's toBeVisible(). inert
             // is what makes it hidden to a keyboard and a screen reader too. It is preferred over
@@ -319,7 +325,9 @@ function ListDisclosure({ expanded, showLabel, collapseLabel, onToggle }) {
   );
 }
 
-function ExerciseChip({ name, hidden, onSelect }) {
+// The chip's picture comes from the CATALOG row (`picture`): the person's own list
+// (PersonExerciseDto) carries no `imageKey`, the same reason RoutineBuilder prefers the catalog row.
+function ExerciseChip({ name, picture, hidden, onSelect }) {
   return (
     <button
       onClick={onSelect}
@@ -331,7 +339,8 @@ function ExerciseChip({ name, hidden, onSelect }) {
       aria-label={name}
       title={name}
     >
-      {name}
+      <ExerciseThumb exercise={picture} />
+      <span className="picker-chip-name">{name}</span>
     </button>
   );
 }
