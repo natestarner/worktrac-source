@@ -20,12 +20,16 @@ import com.worktrac.backend.user.dto.RegisterStartedResponse;
 import com.worktrac.backend.user.dto.ResendCodeRequest;
 import com.worktrac.backend.user.dto.ResendResetCodeRequest;
 import com.worktrac.backend.user.dto.ResetPasswordRequest;
+import com.worktrac.backend.user.dto.SecureAccountPreviewRequest;
+import com.worktrac.backend.user.dto.SecureAccountPreviewResponse;
+import com.worktrac.backend.user.dto.SecureAccountRequest;
 import com.worktrac.backend.user.dto.StartSessionRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,11 +47,14 @@ public class AuthController {
     private final CurrentUser currentUser;
     private final TokenAuthenticator tokenAuthenticator;
     private final MembershipInviteService inviteService;
+    private final EmailChangeService emailChangeService;
 
     public AuthController(AuthService authService, RegistrationService registrationService,
                            PasswordResetService passwordResetService, CurrentUser currentUser,
-                           TokenAuthenticator tokenAuthenticator, MembershipInviteService inviteService) {
+                           TokenAuthenticator tokenAuthenticator, MembershipInviteService inviteService,
+                           EmailChangeService emailChangeService) {
         this.inviteService = inviteService;
+        this.emailChangeService = emailChangeService;
         this.authService = authService;
         this.registrationService = registrationService;
         this.passwordResetService = passwordResetService;
@@ -151,6 +158,30 @@ public class AuthController {
      * <p>POST rather than GET so the token stays out of access logs and Referer headers. The SPA's
      * own {@code /join?t=…} URL never reaches this server; a {@code GET ?t=…} here would.
      */
+    /**
+     * The "This wasn't me" link from an email-change notice, before anything happens: is it still
+     * good, and which address does it put back? permitAll: whoever opens it has no session, and the
+     * link (an id and a 32-byte token, five tries) is the credential. POST so the token stays out of
+     * access logs, like the invite preview. Every failure is one 403, never a 401
+     * (registration-and-email.md, "NEITHER invite route may answer 401").
+     */
+    @PostMapping("/email-change/secure/preview")
+    public SecureAccountPreviewResponse previewSecureAccount(@Valid @RequestBody SecureAccountPreviewRequest request) {
+        return new SecureAccountPreviewResponse(
+                emailChangeService.previewSecure(request.changeId(), request.token()));
+    }
+
+    /**
+     * Uses the link: puts the old address back, sets the new password, removes Apple / Google
+     * sign-ins connected since the change, and signs every device out. Signs nobody in: the person
+     * signs in afterwards with the address and password they just got back.
+     */
+    @PostMapping("/email-change/secure")
+    public ResponseEntity<Void> secureAccount(@Valid @RequestBody SecureAccountRequest request) {
+        emailChangeService.secure(request.changeId(), request.token(), request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/invite/preview")
     public InvitePreviewResponse previewInvite(@Valid @RequestBody InvitePreviewRequest request) {
         MembershipInviteService.InvitePreview preview =

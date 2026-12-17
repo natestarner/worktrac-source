@@ -13,6 +13,7 @@ import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.ChargeListParams;
 import com.stripe.param.CustomerCreateParams;
+import com.stripe.param.CustomerUpdateParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.SubscriptionCancelParams;
 import com.stripe.param.billingportal.SessionCreateParams;
@@ -127,6 +128,33 @@ public class StripeService {
                 .build();
         Customer customer = client().customers().create(params, requestOptions("account-" + accountId + "-customer"));
         return customer.getId();
+    }
+
+    /** What {@link #syncCustomerEmail} found. */
+    public enum CustomerEmailSync { UPDATED, ALREADY_CURRENT, LEFT_ALONE, CUSTOMER_GONE }
+
+    /**
+     * Moves a customer from {@code oldEmail} to {@code newEmail}, but only while it still carries
+     * {@code oldEmail}: if somebody set a different billing email (a second owner, the Customer
+     * Portal, the Dashboard), theirs is left alone. SAFE TO RETRY, because the outbox will: a customer
+     * already at the new address answers ALREADY_CURRENT.
+     */
+    public CustomerEmailSync syncCustomerEmail(String stripeCustomerId, String oldEmail, String newEmail)
+            throws StripeException {
+        Customer customer = client().customers().retrieve(stripeCustomerId, requestOptions(null));
+        if (Boolean.TRUE.equals(customer.getDeleted())) {
+            return CustomerEmailSync.CUSTOMER_GONE;
+        }
+        String current = customer.getEmail();
+        if (current != null && current.equalsIgnoreCase(newEmail)) {
+            return CustomerEmailSync.ALREADY_CURRENT;
+        }
+        if (current == null || !current.equalsIgnoreCase(oldEmail)) {
+            return CustomerEmailSync.LEFT_ALONE;
+        }
+        client().customers().update(stripeCustomerId,
+                CustomerUpdateParams.builder().setEmail(newEmail).build(), requestOptions(null));
+        return CustomerEmailSync.UPDATED;
     }
 
     // Embedded, not hosted-redirect: Huddle runs as an installed PWA, and a cross-origin navigation

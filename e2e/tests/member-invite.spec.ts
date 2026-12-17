@@ -402,7 +402,7 @@ test.describe('Enabling a member login', () => {
     const { memberEmail } = await giveSamALogin(page, request);
 
     await openProfile(page);
-    await page.getByRole('button', { name: 'Change' }).click();
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
 
     const dialog = page.getByRole('dialog');
     // Said before they commit, not after.
@@ -439,7 +439,7 @@ test.describe('Enabling a member login', () => {
     const { memberEmail } = await giveSamALogin(page, request);
 
     await openProfile(page);
-    await page.getByRole('button', { name: 'Change' }).click();
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
 
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Current password').fill('not-the-right-password');

@@ -11,6 +11,7 @@ const COUNTED = new Set([
   '/forgot-password',
   '/reset-password',
   '/join',
+  '/secure-account',
   '/checkout-complete',
   '/billing-done',
   '/app/log',

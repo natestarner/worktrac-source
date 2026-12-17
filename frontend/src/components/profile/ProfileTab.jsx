@@ -5,6 +5,8 @@ import DeleteAccountModal from './DeleteAccountModal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ChangePasswordSection from './ChangePasswordSection';
+import ChangeEmailModal from './ChangeEmailModal';
+import { useUI } from '../../context/UIContext';
 import SignInMethodsSection from './SignInMethodsSection';
 import PeopleSection from './PeopleSection';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
@@ -26,6 +28,8 @@ export default function ProfileTab() {
   const primary = people.find((p) => p.isPrimary);
   const self = people.find((p) => String(p.id) === String(selfPersonId));
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [showChangeEmail, setShowChangeEmail] = useState(false);
+  const { showToast } = useUI();
   return (
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
@@ -52,7 +56,28 @@ export default function ProfileTab() {
             own word). Member/Account owner stay literal, per the note above. */}
         <Field label="Role" value={isManager ? capitalize(vocab.manager) : isMember ? 'Member' : 'Account owner'} />
         <Field label={capitalize(vocab.account)} value={account?.name} />
-        <Field label="Email" value={user?.email} last={!isNotOwner} />
+        {/* Every role changes its OWN sign-in email (CHANGE_OWN_EMAIL), the way every role changes
+            its own password. Online-only: confirming mints a session. The visible word is "Change"
+            and the name is "Change email", so the password card's "Change" stays unique to exact
+            selectors. */}
+        <Field
+          label="Email"
+          value={user?.email}
+          last={!isNotOwner}
+          action={(
+            <OfflineDisabledWrap message="Changing your email needs a connection.">
+              <button
+                type="button"
+                onClick={() => setShowChangeEmail(true)}
+                style={changeLinkStyle}
+                aria-label="Change email"
+                className="pressable"
+              >
+                Change
+              </button>
+            </OfflineDisabledWrap>
+          )}
+        />
         {/* Only a member sees this, and only a member needs it: it answers "who do I ask?", and it
             is the same person the refusals elsewhere in the app tell them to ask. ownerName is null
             for an owner by design, so this row simply does not render for them. */}
@@ -144,18 +169,52 @@ export default function ProfileTab() {
       )}
 
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
+      {showChangeEmail && (
+        <ChangeEmailModal
+          isNotOwner={isNotOwner}
+          onClose={() => setShowChangeEmail(false)}
+          onChanged={(newEmail) => {
+            setShowChangeEmail(false);
+            showToast(`Your email is now ${newEmail}. You're still signed in here. Other devices and connected AI apps will need to sign in again.`, { durationMs: 8000 });
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function Field({ label, value, last }) {
+function Field({ label, value, last, action }) {
   return (
-    <div style={{ padding: '14px 0', borderBottom: last ? 'none' : '1px solid var(--color-subtle-bg)' }}>
-      <div style={{ fontSize: 12, color: 'var(--color-muted)', marginBottom: 4 }}>{label}</div>
-      <div style={{ fontSize: 15, fontWeight: 600 }}>{value}</div>
+    <div
+      style={{
+        padding: '14px 0',
+        borderBottom: last ? 'none' : '1px solid var(--color-subtle-bg)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 'var(--space-4)',
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12, color: 'var(--color-muted)', marginBottom: 4 }}>{label}</div>
+        <div style={{ fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</div>
+      </div>
+      {action}
     </div>
   );
 }
+
+const changeLinkStyle = {
+  background: 'none',
+  border: 'none',
+  padding: 0,
+  minHeight: 44,
+  color: 'var(--color-accent-text)',
+  fontSize: 14,
+  fontWeight: 600,
+  cursor: 'pointer',
+  flexShrink: 0,
+};
 
 const cardStyle = {
   background: 'var(--color-surface)',

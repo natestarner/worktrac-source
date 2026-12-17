@@ -377,6 +377,35 @@ public class TestSupportController {
         return ResponseEntity.ok(Map.of("inviteId", invite.getId(), "token", token));
     }
 
+    /**
+     * The live "This wasn't me" link of the newest email change away from {@code oldEmail}, with a
+     * token that will actually work. PLANTS a known token, for exactly the reason
+     * {@code /pending-invite} does: the emailed one exists only on the outbox event. Everything after
+     * that (the real row, the BCrypt check, the expiry and the attempt ceiling) is the production path.
+     *
+     * <p>Profile-gated and key-gated like every route here, so it exists in local/lower only.
+     */
+    @GetMapping("/api/auth/test/pending-secure-link")
+    public ResponseEntity<Map<String, Object>> pendingSecureLink(
+            @RequestParam String oldEmail,
+            @RequestHeader(value = "X-E2E-Test-Key", required = false) String testKey) {
+        if (!keyMatches(testKey)) {
+            return ResponseEntity.notFound().build();
+        }
+        List<Long> ids = jdbcTemplate.query(
+                "SELECT TOP(1) id FROM email_changes WHERE old_email = ? AND status = 'CONFIRMED'"
+                        + " AND secure_token_hash IS NOT NULL ORDER BY id DESC",
+                (rs, n) -> rs.getLong("id"), oldEmail.trim().toLowerCase());
+        if (ids.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Long id = ids.getFirst();
+        String token = "e2e-secure-token-" + id;
+        jdbcTemplate.update("UPDATE email_changes SET secure_token_hash = ? WHERE id = ?",
+                passwordEncoder.encode(token), id);
+        return ResponseEntity.ok(Map.of("changeId", id, "token", token));
+    }
+
     // The household a login OWNS. Every route here drives state for the account under test, and a
     // member's household is not theirs to change.
     private Optional<Account> ownedAccount(String email) {

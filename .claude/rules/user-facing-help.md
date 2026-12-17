@@ -41,6 +41,7 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/account/**"
   - "frontend/src/context/**"
   - "frontend/src/components/profile/**"
+  - "frontend/src/routes/SecureAccountPage.jsx"
   # The security notices' remedies, which the handbook's troubleshooting table repeats.
   - "backend/src/main/java/com/worktrac/backend/email/EmailService.java"
 ---
@@ -99,6 +100,7 @@ that isn't one.
 | **asking Claude, ChatGPT or Grok (`#ai`)**: which apps, and where each adds Huddle (Settings' set-up steps say the same); Plus only; only "you" is ticked to start; you can share the people you log for (account holder anyone, trusted anyone but the account holder, everyone else only themselves; Pro only yourself); anyone included sees it in App Settings; Disconnect ends it at once; a password change ends your connections; leaving Plus pauses them | `aiconnect/AiSharing`, `AiOAuthService`, `AiToolGuard`, `AiCallerFilter`, `BillingPlan.proFeatures`, `routes/ConnectPage.jsx`, `settings/AiConnectionsSection.jsx`. ⚠️ The handbook is ALSO what `get_help` serves the AI (`helpExport.test.jsx` regenerates `help/huddle-help.json`), so a wrong line here is told to people twice |
 | **that deleting a household emails everyone with a login to it** | `account/AccountDeletedEvent.java`, `AccountDeletionService` (who is emailed). Pinned in `HelpTab.signIn.test.jsx` |
 | **that Huddle emails you whenever an AI app is connected to your login, and that a password reset ends every AI connection made from it** | `aiconnect/AiAppConnectedEvent.java` + `AiOAuthService.approve` (who is emailed, and when), `EmailService.sendAiAppConnected`, the token-version check in `AiCallerFilter` (what a reset ends). Pinned in `AiConnectFlowTest` |
+| **changing your email**: Profile → Change, a code to the new address and nothing changes until it is entered, other devices and AI apps sign in again, the old address gets a "This wasn't me" button that works for 7 days and what it does (address back, new password, Apple / Google added since removed, every device signed out), everyone changes only their own; it needs a connection | `EmailChangeService` (what confirm and `secure` do, `SECURE_LINK_LIFETIME`), `EmailService.sendEmailChangedNotice`, `ChangeEmailModal.jsx`, `SecureAccountPage.jsx` |
 | **that Huddle emails you when your password or sign-in changes, and what to do if it wasn't you** (Forgot password; disconnect a connected Apple / Google first) | `user/SecurityNoticeEvent.java` (which changes are announced), `EmailService.sendSecurityNotice` (the remedies). Pinned in `HelpTab.signIn.test.jsx` |
 
 **If your change alters a row's left-hand column, update the handbook in the same PR.** If it

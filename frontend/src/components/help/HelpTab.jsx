@@ -1232,6 +1232,17 @@ export default function HelpTab() {
           {/* backend AccountDeletedEvent: every login with a way in is emailed. */}
           {' '}Afterward, everyone with a login to it gets an email saying it was deleted.
         </p>
+        {/* backend EmailChangeService: a code to the NEW address, nothing changes until it is
+            entered, the old address is told with a "This wasn't me" link that works for 7 days. */}
+        <p>
+          To sign in with a different email, tap <T>Change</T> beside your email on{' '}
+          <T>Profile</T>. Enter the new address and your password, and Huddle emails a code to the new
+          address; nothing changes until you enter it. You stay signed in on that device, while other
+          devices and connected AI apps sign in again with the new address. Your old address gets an
+          email about the change with a <T>This wasn&rsquo;t me</T> button, which for 7 days puts the
+          old address back, sets a new password and signs out every device. Everyone on the account
+          changes their own email; nobody can change somebody else&rsquo;s.
+        </p>
         {signInNames && (
           <p>
             <T>Profile</T> &rarr; <T>Sign in with</T> lists the {signInNames} accounts that can sign
@@ -1281,7 +1292,7 @@ export default function HelpTab() {
             ['Add an exercise or tag to the shared list, or delete their own unused tag', 'Delete a shared exercise, or a tag someone else added or uses'],
             ['Rename an exercise they added, until someone else logs it', 'Rename one somebody else added'],
             ['Rename their own name and rest timer', 'Change the household name or units'],
-            ['Change their own password', 'Import, export everything, or see billing'],
+            ['Change their own email and password', 'Import, export everything, or see billing'],
           ]}
         />
 
@@ -1769,6 +1780,7 @@ export default function HelpTab() {
               <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>
               <li>Changing your plan or managing billing</li>
+              <li>Changing your email or password</li>
               <li>Deleting your account</li>
             </ul>
           </div>
@@ -1871,6 +1883,12 @@ export default function HelpTab() {
               signInNames
                 ? `Use “Forgot password” on the login screen, which signs out every device. If the email says ${signInNames} was connected, sign in and disconnect it in Profile → Sign in with first.`
                 : 'Use “Forgot password” on the login screen. Resetting signs out every device.',
+            ],
+            [
+              // The notice EmailChangeService sends the OLD address. Its button is the remedy; past
+              // its 7 days, only support can help, which the email itself says.
+              'An email says your Huddle email was changed, and it wasn’t you',
+              'Tap “This wasn’t me: secure my account” in that email within 7 days. It puts your address back, sets a new password, removes any Apple or Google sign-in added since and signs out every device. After that, write to support@huddle.fitness.',
             ],
             [
               'Too many wrong passwords',

@@ -16,6 +16,7 @@ import com.worktrac.backend.registrationaudit.RegistrationEventType;
 import com.worktrac.backend.account.AccountDeletedEvent;
 import com.worktrac.backend.aiconnect.AiAppConnectedEvent;
 import com.worktrac.backend.aiconnect.AiClientRegistry;
+import com.worktrac.backend.user.EmailChangedEvent;
 import com.worktrac.backend.user.SecurityNoticeEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,6 +56,7 @@ public class EmailService {
     private final String senderAddress;
     private final String membershipInviteTemplate;
     private final String simpleNoticeTemplate;
+    private final String emailChangeCodeTemplate;
     private final String appUrl;
     // ⚠️ `appUrl` (APP_EMAIL_APP_URL) is configured in every environment as a full "open the app
     // here" link, NOT a bare origin -- lower and production both carry `.../app/log` (confirmed
@@ -96,6 +98,7 @@ public class EmailService {
         this.passwordResetSuccessTemplate = loadTemplate("templates/email/password-reset-success.html");
         this.membershipInviteTemplate = loadTemplate("templates/email/membership-invite.html");
         this.simpleNoticeTemplate = loadTemplate("templates/email/simple-notice.html");
+        this.emailChangeCodeTemplate = loadTemplate("templates/email/email-change-code.html");
         String noopPattern = properties.getE2eNoopRecipientPattern();
         this.e2eNoopRecipientPattern = (noopPattern == null || noopPattern.isBlank())
                 ? null
@@ -361,6 +364,92 @@ public class EmailService {
         String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", "")
                 .replace("&rarr;", "→")) + "\n\n" + appUrl;
         return send(event.email(), unescapeHtml(heading), plain, html);
+    }
+
+    /** The code that proves a new sign-in email (EmailChangeService.start / resend), to that address. */
+    public String sendEmailChangeCode(String toEmail, String code) {
+        String html = emailChangeCodeTemplate
+                .replace("{{LOGO_URL}}", logoUrl)
+                .replace("{{CODE_PART_1}}", code.substring(0, 3))
+                .replace("{{CODE_PART_2}}", code.substring(3))
+                .replace("{{EXPIRATION_MINUTES}}", String.valueOf(codeExpirationMinutes));
+
+        return send(toEmail, "Your Huddle email confirmation code",
+                "Your code to confirm this as your Huddle email is " + code + ". It expires in "
+                        + codeExpirationMinutes + " minutes. Didn't ask for this? Ignore this email: nothing"
+                        + " changes unless the code is entered.",
+                html);
+    }
+
+    /**
+     * The "This wasn't me" link in the old address's notice.
+     *
+     * <p>⚠️ Built on {@code appOrigin}, never bare {@code appUrl}: it appends its own path (see
+     * {@link #joinUrl}).
+     */
+    public String secureAccountUrl(Long changeId, String rawToken) {
+        return appOrigin + "/secure-account?c=" + URLEncoder.encode(String.valueOf(changeId), StandardCharsets.UTF_8)
+                + "&t=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * To the OLD address after a login's email changed ({@link EmailChangedEvent}).
+     *
+     * <p>⚠️ <b>The one security email whose button does something other than open the app</b>, and
+     * deliberately: from the moment the change is made, this inbox can no longer sign in or reset the
+     * password, so "use Forgot password" (every other notice's remedy) would go to whoever made the
+     * change. The link is the remedy: it puts this address back, sets a new password and signs
+     * every device out. It asks for no password and signs nobody in, and it says in words where it
+     * goes, so it does not take the shape phishing copies (a "sign in to keep your account" link).
+     * The new address is masked: whoever reads this inbox only needs to recognise it.
+     */
+    public String sendEmailChangedNotice(EmailChangedEvent event) {
+        String when = NOTICE_TIME.format(Instant.ofEpochMilli(event.occurredAtMillis()));
+        String masked = escapeHtml(com.worktrac.backend.user.EmailChangeService.mask(event.newEmail()));
+        String support = "<a href=\"mailto:" + SUPPORT_EMAIL + "\">" + SUPPORT_EMAIL + "</a>";
+        String url = secureAccountUrl(event.changeId(), event.rawSecureToken());
+        String heading = "Your Huddle email was changed";
+        String body = "The email for your Huddle login was changed to <b>" + masked + "</b> on " + when
+                + ". This address no longer signs in, and every other device signed in was signed out.<br><br>"
+                + "If this wasn't you, use the button below within 7 days. It puts this address back,"
+                + " has you choose a new password, removes any Apple or Google sign-in connected since,"
+                + " and signs out every device and connected AI app. It doesn't sign you in or ask for"
+                + " your old password.<br><br>"
+                + "If you made this change, there's nothing to do. Questions? Email " + support + ".";
+
+        String html = simpleNoticeTemplate
+                .replace("{{LOGO_URL}}", logoUrl)
+                .replace("{{HEADING}}", heading)
+                .replace("{{BODY}}", body)
+                .replace("{{CTA_URL}}", url)
+                .replace("{{CTA_LABEL}}", "This wasn't me: secure my account");
+
+        String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", "")
+                .replace("use the button below", "open this link")
+                .replaceAll("<a href=\"mailto:[^\"]*\">([^<]*)</a>", "$1"))
+                + "\n\nThis wasn't me: " + url;
+        return send(event.oldEmail(), heading, plain, html);
+    }
+
+    /** To the NEW address once the change is made: it is now the way in. */
+    public String sendEmailChangedConfirmation(EmailChangedEvent event) {
+        String when = NOTICE_TIME.format(Instant.ofEpochMilli(event.occurredAtMillis()));
+        String heading = "This is now your Huddle email";
+        String body = "Your Huddle login now signs in with this address. The change was made on " + when
+                + ", and every other device signed in was signed out, along with any connected AI apps."
+                + "<br><br>We also told your old address, in case the change wasn't yours.<br><br>"
+                + RESET_IF_NOT_YOU;
+
+        String html = simpleNoticeTemplate
+                .replace("{{LOGO_URL}}", logoUrl)
+                .replace("{{HEADING}}", heading)
+                .replace("{{BODY}}", body)
+                .replace("{{CTA_URL}}", appUrl)
+                .replace("{{CTA_LABEL}}", "Open Huddle");
+
+        String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", ""))
+                + "\n\n" + appUrl;
+        return send(event.newEmail(), heading, plain, html);
     }
 
     // Where somebody whose account is gone can still reach a person: the address the marketing
