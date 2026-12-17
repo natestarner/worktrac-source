@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYING, REVIEW, catchUp, createRun, currentPeople, done, end, pause, presentAt, skip, viewOf } from './timedPlay';
+import { PLAYING, REVIEW, back, catchUp, createRun, currentPeople, done, end, pause, presentAt, skip, viewOf } from './timedPlay';
 import {
   applySnapshot,
   followerRunFrom,
@@ -15,6 +15,7 @@ import {
   parseSnapshot,
   rejoinGroup,
   runningForText,
+  starterGoneNote,
   starterQuietText,
   starterSilenceMs,
   NOT_CONNECTED_MS,
@@ -183,6 +184,46 @@ describe('leaving and coming back', () => {
   });
 });
 
+describe('the starter goes Back to a step the follower already did (Duet, Dec 17)', () => {
+  // The plank runs out at +35s, the push-ups are done at +60s (25s), then the starter taps Back.
+  function starterBackOnPushUps() {
+    let run = skip(starterRun(), T0 + 5_000);
+    run = done(run, T0 + 60_000);
+    return back(run, T0 + 61_000);
+  }
+
+  it('the follower that leaves during the redo keeps the push-ups it did, not "skipped"', () => {
+    let f = follow(skip(starterRun(), T0 + 5_000), T0 + 6_000);
+    const run = starterBackOnPushUps();
+    f = applySnapshot(f, snapshotOf(run, STARTER_OFFSET), FOLLOWER_OFFSET, followerNow(T0 + 61_500));
+    expect(viewOf(f, followerNow(T0 + 61_500)).stepIndex).toBe(1);
+    expect(f.results[1]).toBeUndefined();
+    f = leaveGroup(end(f, followerNow(T0 + 62_000)));
+    expect(f.results[1][2]).toMatchObject({ seconds: 25, skipped: false });
+  });
+
+  it('carries what Back set aside in the snapshot, in server time', () => {
+    const snap = snapshotOf(starterBackOnPushUps(), STARTER_OFFSET);
+    expect(snap.log[1]).toBeUndefined();
+    expect(snap.undone[1]).toMatchObject({ seconds: 25, skipped: false, endedAt: T0 + 60_000 + STARTER_OFFSET });
+  });
+
+  it('a follower that joined after the step never gets it', () => {
+    const run = starterBackOnPushUps();
+    const f = followerRunFrom({
+      snapshot: snapshotOf(run, STARTER_OFFSET),
+      offsetMs: FOLLOWER_OFFSET,
+      groupKey: 'g1',
+      personId: 9,
+      runKey: 'r9',
+      now: followerNow(T0 + 61_500),
+    });
+    // Joined on the push-ups (the step on screen), so they are there for the redo only.
+    const left = end(leaveGroup(f), followerNow(T0 + 62_000));
+    expect(left.results[1]?.[9]).toMatchObject({ skipped: true });
+  });
+});
+
 describe('the starter\'s phone and people on their own phones', () => {
   it('away people stay present (the log stays whole) but leave the lanes', () => {
     const run = markAway(starterRun(), [2]);
@@ -268,11 +309,20 @@ describe('what each phone says about the others', () => {
     expect(lines[0].text).toBe('Not connected');
   });
 
-  it('says who the starter is running it for', () => {
+  it('says who the starter is running it for: those following and those invited', () => {
     const lines = followerLines(view, starterRun(), { heardAt: 0, now: 0, nameOf });
-    expect(runningForText(lines)).toBe("You're running this for Sam and Alex");
+    expect(runningForText(lines)).toBe("You're running this for Sam, Alex and Max");
     expect(runningForText([])).toBeNull();
     expect(namesText(['A', 'B', 'C'])).toBe('A, B and C');
+  });
+
+  it('names someone invited from Start, before they join (Duet, Dec 17)', () => {
+    const invited = { ...view, members: [{ personId: 2, followState: null, invitedAt: at(1) }] };
+    const lines = followerLines(invited, starterRun(), { heardAt: 0, now: 0, nameOf });
+    expect(lines[0].text).toBe('Invited, not here yet');
+    expect(runningForText(lines)).toBe("You're running this for Sam");
+    const left = { ...view, members: [{ personId: 2, followState: 'left', seg: 2, lastSeenAt: at(1), joinedAt: at(1) }] };
+    expect(runningForText(followerLines(left, starterRun(), { heardAt: 0, now: 0, nameOf }))).toBeNull();
   });
 
   it('measures the starter\'s silence from the server, plus time since this phone heard it', () => {
@@ -294,5 +344,11 @@ describe('what each phone says about the others', () => {
       "Can't reach Dad's phone right now. Your timer is still going.",
     );
     expect(starterQuietText(STARTER_SILENT_MS + 1, 'Dad')).toBeNull();
+  });
+
+  it('never says the timer is going while the run is paused (Duet, Dec 17)', () => {
+    expect(starterQuietText(NOT_CONNECTED_MS + 1, 'Dad', { paused: true })).toBe("Can't reach Dad's phone right now.");
+    expect(starterGoneNote({ paused: true })).toBe('You can run the rest yourself.');
+    expect(starterGoneNote()).toBe('Your timer is still going. You can run the rest yourself.');
   });
 });

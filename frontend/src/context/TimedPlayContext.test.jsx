@@ -41,11 +41,15 @@ vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORK
 const sync = { publish: null, watch: null };
 vi.mock('../lib/groupRunSync', () => ({
   publishRun: (key, nextBody, onView) => {
-    sync.publish = { key, nextBody, onView, stopped: false };
+    sync.publish = { key, nextBody, onView, stopped: false, sentNow: 0 };
     const mine = sync.publish;
-    return () => {
+    const stop = () => {
       mine.stopped = true;
     };
+    stop.now = () => {
+      mine.sentNow += 1;
+    };
+    return stop;
   },
   watchRun: (key, nextBody, onView) => {
     sync.watch = { key, nextBody, onView, stopped: false };
@@ -377,6 +381,35 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(appState.handOffRoutineRun).toHaveBeenCalledWith(8, sam.runKey);
     expect(play.includes(8)).toBe(false);
     expect(play.includes(7)).toBe(true);
+  });
+
+  it('a tap is sent at once, and a run that has not changed keeps its version (Duet, Dec 17)', () => {
+    mount();
+    startFamily();
+    const first = sync.publish.nextBody();
+    act(() => sync.publish.onView({ serverNow: new Date().toISOString(), status: 'playing', members: [] }, 40));
+    // Nothing changed, and the clock offset moved by less than the slack: the same version, the same run.
+    const again = sync.publish.nextBody();
+    expect(again.version).toBe(first.version);
+    expect(again.state).toBe(first.state);
+    const before = sync.publish.sentNow;
+
+    act(() => vi.advanceTimersByTime(12_000)); // into the row, past the get-ready
+    act(() => play.pause());
+    expect(sync.publish.sentNow).toBeGreaterThan(before);
+    const paused = sync.publish.nextBody();
+    expect(paused.version).toBeGreaterThan(first.version);
+    expect(JSON.parse(paused.state).pausedAt).not.toBeNull();
+  });
+
+  it('a clock offset that moves past the slack sends the run again in the new one', () => {
+    mount();
+    startFamily();
+    const first = sync.publish.nextBody();
+    act(() => sync.publish.onView({ serverNow: new Date().toISOString(), status: 'playing', members: [] }, 5000));
+    const moved = sync.publish.nextBody();
+    expect(moved.version).toBeGreaterThan(first.version);
+    expect(JSON.parse(moved.state).startedAt - JSON.parse(first.state).startedAt).toBe(5000);
   });
 
   it('stops publishing once its review has been published', () => {

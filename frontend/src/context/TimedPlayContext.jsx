@@ -51,6 +51,13 @@ import {
   snapshotPerson,
 } from '../utils/groupRun';
 
+// How far this phone's measured clock offset may wander before the starter sends its run again in the
+// new one (see the publish effect). Each round trip measures it within about half its length anyway.
+const OFFSET_SLACK_MS = 250;
+
+// The starter's run as it would be sent, in its own clock: what "has it changed?" compares.
+const publishKeyOf = (run) => JSON.stringify(snapshotOf(run, 0));
+
 // The timed routine player's ONE run on this device (phase 4): what is playing, kept through a
 // reload, an app iOS killed, and a phone locked for the whole routine. utils/timedPlay.js is its
 // rules (pure, wall-clock); this provider holds the run, persists it on every change
@@ -218,6 +225,11 @@ export function TimedPlayProvider({ children }) {
   const [groupState, setGroupState] = useState({ key: null, view: null, heardAt: null });
   const offsetRef = useRef(0);
   const versionRef = useRef(0);
+  // The starter's phone: what it last sent (the run in its own clock, `publishKeyOf`) and how to send
+  // again at once (groupRunSync's `stop.now`), so a tap reaches the others without waiting for the
+  // heartbeat (Duet, Dec 17).
+  const sentKeyRef = useRef(null);
+  const sendNowRef = useRef(null);
   const groupKey = groupKeyOf(run);
   const role = !groupKey ? null : isStarterRun(run) ? 'starter' : 'follower';
   // What this phone says to the group, if anything: the starter publishes until its review has been
@@ -237,19 +249,31 @@ export function TimedPlayProvider({ children }) {
       setGroupState({ key: groupKey, view, heardAt: Date.now() });
     };
     if (syncMode === 'publish') {
-      return publishRun(
+      // A new version only when the run changed (or this phone's clock offset moved by more than
+      // OFFSET_SLACK_MS), so a phone that holds the newest is spared it (groupRunSync's `have`). The
+      // run is sent in the offset of the version, not the latest measurement: each round trip
+      // measures it a few ms differently, which would otherwise be a "change" every heartbeat.
+      let sent = null;
+      sentKeyRef.current = null;
+      const stop = publishRun(
         groupKey,
         () => {
           const current = runRef.current;
           if (!current || groupKeyOf(current) !== groupKey) return null;
-          versionRef.current = Math.max(versionRef.current + 1, Date.now());
+          const key = publishKeyOf(current);
+          const offset = offsetRef.current;
+          if (!sent || sent.key !== key || Math.abs(offset - sent.offset) > OFFSET_SLACK_MS) {
+            versionRef.current = Math.max(versionRef.current + 1, Date.now());
+            sent = { key, offset, version: versionRef.current };
+          }
+          sentKeyRef.current = key;
           return {
             personId: current.people[0].personId,
             routineId: current.routineId,
             routineName: current.routineName,
-            version: versionRef.current,
+            version: sent.version,
             status: current.status,
-            state: JSON.stringify(snapshotOf(current, offsetRef.current)),
+            state: JSON.stringify(snapshotOf(current, sent.offset)),
             // Everyone picked at this Start, until the server has heard it once (it invites each person
             // at most once). Only a run started on this build has `group` with invited false.
             invite: current.group && current.group.invited === false ? current.people.map((p) => p.personId) : [],
@@ -278,6 +302,11 @@ export function TimedPlayProvider({ children }) {
           });
         },
       );
+      sendNowRef.current = stop.now;
+      return () => {
+        sendNowRef.current = null;
+        stop();
+      };
     }
     return watchRun(
       groupKey,
@@ -307,6 +336,14 @@ export function TimedPlayProvider({ children }) {
       },
     );
   }, [syncMode, groupKey, update, handOffRoutineRun]);
+
+  // The starter's run changed from what it last sent (a tap, a Countdown running out, someone going
+  // to their own phone): send it now. The run object only changes when the run does (catchUp returns
+  // the same one), so this is not every frame.
+  useEffect(() => {
+    if (syncMode !== 'publish' || !run || sentKeyRef.current == null) return;
+    if (publishKeyOf(run) !== sentKeyRef.current) sendNowRef.current?.();
+  }, [run, syncMode]);
 
   const openPlayer = useCallback(() => navigate(PLAY_PATH), [navigate]);
   const queryClient = useQueryClient();

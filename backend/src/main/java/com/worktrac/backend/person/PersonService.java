@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class PersonService {
@@ -171,9 +173,15 @@ public class PersonService {
      */
     @Transactional(readOnly = true)
     public List<PersonDto> list(AccountAccess access) {
+        // Who has a login of their own besides this one (PersonDto#hasOwnLogin): one query for the
+        // household, the same rule RoutineGroupService#invite applies person by person.
+        Set<Long> withLogins = membershipRepository.findByAccount_Id(access.accountId()).stream()
+                .filter(m -> m.getPerson() != null && !m.getUser().getId().equals(access.userId()))
+                .map(m -> m.getPerson().getId())
+                .collect(Collectors.toSet());
         return personRepository.findByAccount_IdOrderByCreatedAtAsc(access.accountId()).stream()
                 .filter(person -> access.has(Permission.VIEW_OTHER_PEOPLE) || access.isSelf(person.getId()))
-                .map(PersonDto::from)
+                .map(person -> PersonDto.from(person, withLogins.contains(person.getId())))
                 .toList();
     }
 

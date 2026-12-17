@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import WhoIsDoingThisSheet, { busyHint, startLabel } from './WhoIsDoingThisSheet';
+import WhoIsDoingThisSheet, { OWN_PHONE_HINT, busyHint, startLabel } from './WhoIsDoingThisSheet';
 
 const PEOPLE = [
   { id: 7, name: 'Nate' },
@@ -76,6 +76,33 @@ describe('WhoIsDoingThisSheet', () => {
     expect(screen.getByText('In Legs now. Starting ends it.')).toBeTruthy();
     expect(screen.getByText('Partway through this one. Starting begins it again.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Nate' }).getAttribute('aria-describedby')).toBeNull();
+  });
+});
+
+describe('who can follow on their own phone (Duet, Dec 16/17)', () => {
+  const people = [
+    { id: 7, name: 'Nate', hasOwnLogin: false },
+    { id: 8, name: 'Max', hasOwnLogin: true },
+    { id: 9, name: 'Lily', hasOwnLogin: false },
+  ];
+
+  it('marks someone with a login of their own, on a routine that plays in the player', () => {
+    renderSheet({ people, followsOnOwnPhone: true });
+    expect(screen.getAllByText(OWN_PHONE_HINT)).toHaveLength(1);
+    const max = screen.getByRole('checkbox', { name: 'Max' });
+    expect(document.getElementById(max.getAttribute('aria-describedby')).textContent).toBe(OWN_PHONE_HINT);
+    expect(screen.getByRole('checkbox', { name: 'Lily' }).getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('says it beside a busy hint, and not at all on a routine that does not play', () => {
+    renderSheet({ people, followsOnOwnPhone: true, busyWith: { 8: { routineId: 2, routineName: 'Legs' } } });
+    expect(screen.getByText(OWN_PHONE_HINT)).toBeTruthy();
+    expect(screen.getByText('In Legs now. Starting ends it.')).toBeTruthy();
+  });
+
+  it('is absent on a routine that does not play in the player', () => {
+    renderSheet({ people });
+    expect(screen.queryByText(OWN_PHONE_HINT)).toBeNull();
   });
 });
 

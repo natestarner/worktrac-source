@@ -30,7 +30,9 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   the follow page, which rejoins at the current step (the steps missed counted as skipped) or, if
   the routine is over or out of reach, offers "Back to your review". Opening the invitation again
   does the same.
-- **The starter's phone.** "You're running this for Sam and Alex", and a line per person:
+- **The starter's phone.** "You're running this for Sam and Alex" from Start (everyone invited or
+  following: before they join they are on this phone's lanes, so its taps drive them either way;
+  Duet, Dec 17), and a line per person:
   "Invited, not here yet", "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4",
   "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
   accent on their own, grey not here). Only the phone that started the run shows it; a phone that
@@ -39,7 +41,8 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   saves on their own phone" (said as what happens: this phone stops hearing the group once its
   review is published).
 - **The starter drops out.** After 10s with nothing from the starter's phone, a joined phone says
-  "Can't reach Dad's phone right now. Your timer is still going." After 60s it offers
+  "Can't reach Dad's phone right now. Your timer is still going." (just the first sentence while
+  the run is paused: the timer is not going; Duet, Dec 17). After 60s it offers
   "Continue on your own": the run becomes this phone's, its own clock, its own review. Reaching the
   end that way checks in as left with `finished: true` (`routine_group_members.finished_at`, V151),
   so the starter's phone says "Finished on their own" rather than "Left at step 5".
@@ -56,13 +59,23 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
 The timed player was already pure wall-clock state on one device (`utils/timedPlay.js`): from a run
 and the time, `viewOf` says where it is. So following is "get the starter's run, keep it current":
 
-- The starter's phone **publishes** a snapshot of its run (`utils/groupRun.js#snapshotOf`) every 2s
-  (`PUT /api/routine-groups/{key}`) until its review is published. Times are converted to
+- The starter's phone **publishes** a snapshot of its run (`utils/groupRun.js#snapshotOf`) the
+  moment it changes (a tap, a Countdown running out, someone moving to their own phone) and every 2s
+  besides (`PUT /api/routine-groups/{key}`) until its review is published. The version moves only
+  when the run did, so an unchanged heartbeat writes nothing; the run is sent in the clock offset of
+  its version, which moves only past a 250ms slack (each round trip measures it a few ms
+  differently). Times are converted to
   **server time** with a clock offset measured on each exchange
   (`groupRunSync.js#clockOffset`: serverNow − the midpoint of sent and received), so two phones
   whose clocks disagree by a minute still play the same second.
 - A joined phone **checks in** (`POST …/check-in` with person, step and `following | own | left`)
-  every 2s and gets the snapshot back, converted to its own clock (`applySnapshot`).
+  every second and gets the snapshot back, converted to its own clock (`applySnapshot`). It says
+  which version it holds (`have`), and the answer leaves the run out when that is still the newest;
+  `watchRun` hands back its own copy, so nothing above the transport knows. "Last seen" is written
+  at most every 2s unless the step or state moved.
+- **How fast a tap travels** (Duet, Dec 17, measured 1.8-5s against a 1-2s target): it used to wait
+  for the starter's next 2s publish AND the follower's next 2s check-in. Now it is one check-in
+  interval plus two round trips: about 1.3-1.6s at worst on warm lower.
 - The server stores the newest snapshot by `version` (an older one is ignored, so a late request
   can't move a group backwards) and each member's last check-in, and never interprets the run
   beyond its status. All timing stays on the phones, which is why a phone that loses the connection
@@ -71,6 +84,13 @@ and the time, `viewOf` says where it is. So following is "get the starter's run,
 **The step log lives in the snapshot**, not a table: each step's result is part of the run, and a
 joined phone rebuilds its person's results from it. A table would be a second record of the same
 facts, written by a different code path.
+
+**Back keeps a done step's result aside** (`timedPlay.js#back`'s `undone`, carried in the snapshot
+as its own step log). When the redo is left as a skip (End, Leave, Skip in its first 5 seconds, or
+the run ending itself), the earlier result comes back; done again, the redo's replaces it. Duet,
+Dec 17: Max had done Air Squat, Nate went Back to it, Max left there, and Max's review said
+"Skipped". The same rule on the starter's phone. A person who joined ON the redo never inherits the
+first go (the log names no one, so `applySnapshot` takes it only for a step they were there for).
 
 ### Each person still has their own run
 
@@ -101,10 +121,13 @@ notification opens its `url` only if it is a follow page.
 
 ### Why polling, and how to swap it
 
-Nate asked about WebSockets and SSE. Polling every 2s was chosen because it needs nothing new on
+Nate asked about WebSockets and SSE. Polling was chosen because it needs nothing new on
 Azure Container Apps (several replicas, no sticky sessions, scale to zero on lower), goes through
 `api/client.js` like every other request (auth, timeouts, the 401 handler, reachability), and costs
-two small requests a second per running group, only while one is running. SSE or a socket would need
+one small request a second per following phone plus the starter's heartbeat, only while a run is
+going. (Every 2s each way, Dec 14; the follower went to 1s with the version-skipping answer on Dec
+17.) A long-held request would be faster still, but across replicas it would have to poll the
+database while it waits. SSE or a socket would need
 a cross-replica fan-out (Redis or Web PubSub) to reach a phone connected to another replica.
 
 **It is built to be swapped** ("as long as you build it in a way that it can be easily swapped out
@@ -113,6 +136,7 @@ for something else"). Everything transport-specific is in `lib/groupRunSync.js`:
 ```js
 publishRun(key, nextBody, onView, opts) → stop()   // the starter
 watchRun(key, nextBody, onView, opts) → stop()     // a joined phone
+stop.now()                                         // send at once (the starter, on every change)
 ```
 
 `nextBody()` returns what to send now (or null to skip), `onView(view, offset)` receives each

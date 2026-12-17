@@ -78,8 +78,14 @@ public class RoutineGroupService {
                                  String state, List<Long> invite) {
     }
 
-    /** {@code finished} only means anything beside state 'left': it got to the end on its own (V151). */
-    public record CheckInRequest(Long personId, Integer seg, String state, Boolean finished) {
+    /**
+     * {@code finished} only means anything beside state 'left': it got to the end on its own (V151).
+     * {@code have} is the run version the phone already holds: when it is still the newest, the answer
+     * leaves {@code state} out (null), since the phone has it. A phone checks in every second while it
+     * follows, and the run is the routine's whole step list and log, so that is most of every answer.
+     * An older build never sends it and always gets the run.
+     */
+    public record CheckInRequest(Long personId, Integer seg, String state, Boolean finished, Long have) {
     }
 
     /**
@@ -130,7 +136,8 @@ public class RoutineGroupService {
         RoutineGroupMember member = members.findByGroupIdAndPersonId(group.getId(), person.getId())
                 .orElseGet(() -> members.save(new RoutineGroupMember(group.getId(), person.getId())));
         member.checkIn(access.userId(), request.seg(), request.state(), Boolean.TRUE.equals(request.finished()), now);
-        return view(group, now);
+        boolean hasIt = request.have() != null && request.have() == group.getStateVersion();
+        return view(group, now, !hasIt);
     }
 
     /** The group as it stands, for a link opened before following it (the "finished at" screen). */
@@ -194,13 +201,17 @@ public class RoutineGroupService {
     }
 
     private RoutineGroupView view(RoutineGroup group, Instant now) {
+        return view(group, now, true);
+    }
+
+    private RoutineGroupView view(RoutineGroup group, Instant now, boolean withState) {
         List<RoutineGroupView.Member> list = members.findByGroupIdOrderByIdAsc(group.getId()).stream()
                 .map(m -> new RoutineGroupView.Member(m.getPersonId(), m.getFollowState(), m.getSeg(),
                         m.getLastSeenAt(), m.getJoinedAt(), m.getLeftAt(), m.getFinishedAt(), m.getInvitedAt(),
                         m.getInviteChannel()))
                 .toList();
         return new RoutineGroupView(group.getGroupKey(), group.getRoutineId(), group.getRoutineName(),
-                group.getStarterName(), group.getStateVersion(), group.getStatus(), group.getState(), now,
+                group.getStarterName(), group.getStateVersion(), group.getStatus(), withState ? group.getState() : null, now,
                 group.getStartedAt(), group.getStarterSeenAt(), group.getEndedAt(), list);
     }
 

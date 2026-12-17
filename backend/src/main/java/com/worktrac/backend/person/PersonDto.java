@@ -5,11 +5,20 @@ import java.math.BigDecimal;
 // weightIncrement/durationIncrementSeconds ride /api/auth/me like restTimerEnabled does, which is
 // what makes them correct on a cold offline boot: the whole /me payload is written to the client's
 // auth snapshot, so the Log screen steps by the right amount with no network.
+//
+// hasOwnLogin: this person signs in with a login of their own, other than the one reading. Exactly the
+// people a family routine started from this login invites to follow on their own phone
+// (RoutineGroupService#invite), so "Who's doing this?" can say so, offline too. Only the household list
+// (PersonService#list) knows; the single-person answers say false, and nothing reads it from them.
 public record PersonDto(Long id, String name, boolean isPrimary, boolean restTimerEnabled,
-                        BigDecimal weightIncrement, int durationIncrementSeconds) {
+                        BigDecimal weightIncrement, int durationIncrementSeconds, boolean hasOwnLogin) {
 
     public static PersonDto from(Person person) {
+        return from(person, false);
+    }
+
+    public static PersonDto from(Person person, boolean hasOwnLogin) {
         return new PersonDto(person.getId(), person.getName(), person.isPrimary(), person.isRestTimerEnabled(),
-                person.getWeightIncrement(), person.getDurationIncrementSeconds());
+                person.getWeightIncrement(), person.getDurationIncrementSeconds(), hasOwnLogin);
     }
 }

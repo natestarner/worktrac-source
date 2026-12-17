@@ -181,6 +181,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       people={pickable}
       initial={initialFor(asking)}
       busyWith={activeRoutinesByPerson}
+      followsOnOwnPhone={plays(asking)}
       activePersonId={activePersonId}
       onStart={(ids) => startTogether(asking, ids)}
       onClose={() => setAsking(null)}

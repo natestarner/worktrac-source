@@ -611,8 +611,8 @@ export default function HelpTab() {
           </p>
           <p>
             Anyone with their own login can also follow a family routine on <strong>their own phone</strong>.
-            Each person you tick at <strong>Who&rsquo;s doing this?</strong> who has a login is invited when you
-            start: a notification on their phone if they use Huddle from the App Store (and have allowed
+            Each person you tick at <strong>Who&rsquo;s doing this?</strong> who has a login (it says &ldquo;Can
+            follow on their own phone&rdquo; under them) is invited when you start: a notification on their phone if they use Huddle from the App Store (and have allowed
             notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
             Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list
             while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls

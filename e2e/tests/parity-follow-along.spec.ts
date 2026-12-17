@@ -66,10 +66,15 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     // Nate starts it for both of them, straight past the count-in.
     await natePage.getByRole('button', { name: 'Start routine' }).click();
     const ask = natePage.getByRole('dialog', { name: "Who's doing this?" });
+    // Sam has his own login, so the sheet says he can follow on his own phone (Duet, Dec 17).
+    await expect(ask.getByText('Can follow on their own phone.', { exact: true })).toHaveCount(1);
     await ask.getByRole('checkbox', { name: 'Sam' }).check();
     await ask.getByRole('button', { name: 'Start for 2' }).click();
     await player(natePage).getByRole('button', { name: new RegExp(`^Start now ${BENCH}`) }).click();
     await expect(player(natePage).getByRole('heading', { name: BENCH })).toBeVisible();
+    // Nate's phone names who it is running this for from Start, before Sam has joined (Duet, Dec 17).
+    await expect(player(natePage).getByText("You're running this for Sam", { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(player(natePage).getByText('Sam · Invited, not here yet', { exact: true })).toBeVisible();
 
     // Sam's own phone: Join on the routine opens the player in step, with only Leave.
     await loginAs(page, sam.email, sam.password);

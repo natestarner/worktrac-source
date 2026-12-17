@@ -153,12 +153,20 @@ class RoutineGroupTest extends AbstractIntegrationTest {
 
     private ResultActions checkIn(String token, String key, long personId, Integer seg, String state, Boolean finished)
             throws Exception {
+        return checkIn(token, key, personId, seg, state, finished, null);
+    }
+
+    private ResultActions checkIn(String token, String key, long personId, Integer seg, String state, Boolean finished,
+                                  Long have) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("personId", personId);
         body.put("seg", seg);
         body.put("state", state);
         if (finished != null) {
             body.put("finished", finished);
+        }
+        if (have != null) {
+            body.put("have", have);
         }
         return mockMvc.perform(post("/api/routine-groups/" + key + "/check-in")
                 .header("Authorization", bearer(token))
@@ -200,6 +208,53 @@ class RoutineGroupTest extends AbstractIntegrationTest {
 
     // Duet, Dec 16: Max carried on alone and saved, and Nate's phone said "Left at step 3". A finish is
     // said beside 'left' (V151), so 'left' keeps meaning "not following" to every reader.
+    @Test
+    void aPhoneThatAlreadyHasTheNewestRunIsNotSentItAgain() throws Exception {
+        String key = key();
+        publish(nateToken, key, nate, 7, "playing", "{\"seg\":3}", List.of()).andExpect(status().isOk());
+
+        // Has version 7: the answer carries everything but the run itself.
+        JsonNode same = json(checkIn(samToken, key, sam, 3, "following", null, 7L).andExpect(status().isOk()));
+        assertThat(same.get("version").asLong()).isEqualTo(7);
+        assertThat(same.get("state").isNull()).isTrue();
+        assertThat(same.hasNonNull("serverNow")).isTrue();
+        assertThat(same.get("starterName").asText()).isEqualTo("Nate");
+
+        // The starter moved on: the phone holding 7 gets 8.
+        publish(nateToken, key, nate, 8, "playing", "{\"seg\":4}", List.of()).andExpect(status().isOk());
+        JsonNode moved = json(checkIn(samToken, key, sam, 3, "following", null, 7L).andExpect(status().isOk()));
+        assertThat(moved.get("version").asLong()).isEqualTo(8);
+        assertThat(moved.get("state").asText()).isEqualTo("{\"seg\":4}");
+
+        // A phone that says nothing (an older build) always gets it.
+        JsonNode older = json(checkIn(samToken, key, sam, 4, "following").andExpect(status().isOk()));
+        assertThat(older.get("state").asText()).isEqualTo("{\"seg\":4}");
+    }
+
+    @Test
+    void theHouseholdListSaysWhoHasALoginOfTheirOwn() throws Exception {
+        // From Nate's login: Sam has one, Lily doesn't, and Nate's own is not "another" login.
+        JsonNode people = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(nateToken))))
+                .get("people");
+        assertThat(ownLogin(people, nate)).isFalse();
+        assertThat(ownLogin(people, sam)).isTrue();
+        assertThat(ownLogin(people, lily)).isFalse();
+
+        // From Sam's: the other way round.
+        people = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(samToken)))).get("people");
+        assertThat(ownLogin(people, nate)).isTrue();
+        assertThat(ownLogin(people, sam)).isFalse();
+    }
+
+    private static boolean ownLogin(JsonNode people, long personId) {
+        for (JsonNode person : people) {
+            if (person.get("id").asLong() == personId) {
+                return person.get("hasOwnLogin").asBoolean();
+            }
+        }
+        throw new AssertionError("No person " + personId);
+    }
+
     @Test
     void someoneWhoFinishesOnTheirOwnLeavesAsFinishedAndRejoiningClearsIt() throws Exception {
         String key = key();
