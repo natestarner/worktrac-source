@@ -53,9 +53,10 @@ const toServer = (t, offset) => (t == null ? null : t + offset);
 const toLocal = (t, offset) => (t == null ? null : t - offset);
 
 // Each step's result, once: everyone present at a step shares its result (timedPlay.js#recordStep).
-export function stepLogOf(run) {
+// `byStep` is the run's results, or what Back set aside (`undone`, timedPlay.js#back).
+export function stepLogOf(run, byStep = run.results) {
   const log = {};
-  for (const [step, byPerson] of Object.entries(run.results ?? {})) {
+  for (const [step, byPerson] of Object.entries(byStep ?? {})) {
     const result = Object.values(byPerson ?? {}).find((r) => r && (r.seconds != null || r.skipped));
     if (result) {
       log[step] = { seconds: result.seconds ?? null, skipped: !!result.skipped, endedAt: result.endedAt ?? null, clockTimed: !!result.clockTimed };
@@ -68,6 +69,10 @@ export function stepLogOf(run) {
 export function snapshotOf(run, offsetMs = 0) {
   const log = stepLogOf(run);
   for (const entry of Object.values(log)) entry.endedAt = toServer(entry.endedAt, offsetMs);
+  // A step Back reopened, as it was before (Duet, Dec 17), so a following phone that leaves during the
+  // redo keeps it too. An older follower ignores it.
+  const undone = stepLogOf(run, run.undone);
+  for (const entry of Object.values(undone)) entry.endedAt = toServer(entry.endedAt, offsetMs);
   return {
     v: SNAPSHOT_VERSION,
     key: groupKeyOf(run),
@@ -96,6 +101,7 @@ export function snapshotOf(run, offsetMs = 0) {
       away: !!p.away,
     })),
     log,
+    undone,
   };
 }
 
@@ -200,7 +206,18 @@ export function applySnapshot(run, snapshot, offsetMs, now) {
     else result = { ...entry, endedAt: toLocal(entry.endedAt, offsetMs), set: prev?.set ?? null };
     if (result) results[segment.step] = { [personId]: result };
   });
-  const next = { ...base, results };
+  // What the starter's Back set aside, for steps this person was there for the first time: not ones
+  // this phone missed, and not the step they joined on (the log names no one, so a person who joined
+  // on the redo would otherwise inherit the first go), unless this phone already held its result.
+  const undone = {};
+  segmentsOf(base.steps, base.roundRest).forEach((segment, segIndex) => {
+    const entry = snapshot.undone?.[segment.step];
+    if (segment.kind !== SEGMENT.STEP || segIndex < from || inGap(segIndex) || !entry) return;
+    const held = run.results?.[segment.step]?.[personId] ?? run.undone?.[segment.step]?.[personId];
+    if (segIndex === from && !held) return;
+    undone[segment.step] = { [personId]: { ...entry, endedAt: toLocal(entry.endedAt, offsetMs), set: run.results?.[segment.step]?.[personId]?.set ?? run.undone?.[segment.step]?.[personId]?.set ?? null } };
+  });
+  const next = { ...base, results, undone };
   return next.status === PLAYING ? catchUp(next, now) : next;
 }
 
@@ -299,9 +316,12 @@ export function followerLines(view, run, { heardAt, now, nameOf }) {
     });
 }
 
-// "You're running this for Sam and Alex": everyone following this phone's clock right now.
+// "You're running this for Sam and Alex": everyone this phone's taps drive, from Start. Someone
+// invited and not here yet is in this phone's run (on its lanes) until they join, and following once
+// they have, so they are named throughout; the header used to wait for the join, which read as the
+// starter not running it for anyone (Duet, Dec 17). Someone who left or went their own way is not.
 export function runningForText(lines) {
-  const names = lines.filter((l) => l.state === 'following').map((l) => l.name);
+  const names = lines.filter((l) => l.state === 'following' || l.state === 'invited').map((l) => l.name);
   return names.length ? `You're running this for ${namesText(names)}` : null;
 }
 
@@ -325,8 +345,16 @@ export function followerStatusText(view, starterName) {
 
 // A following phone that has heard nothing from the starter's phone for a while, though not yet long
 // enough to offer "Continue on your own": it says so, so a step the starter moved on from meanwhile
-// isn't a silent mystery (Duet, Dec 16). The same NOT_CONNECTED_MS the starter's phone uses.
-export function starterQuietText(silentMs, starterName) {
+// isn't a silent mystery (Duet, Dec 16). The same NOT_CONNECTED_MS the starter's phone uses. While
+// the run is paused the timer is NOT going, so it says only that it can't reach them (Duet, Dec 17:
+// "Paused by Nate" over "Your timer is still going").
+export function starterQuietText(silentMs, starterName, { paused = false } = {}) {
   if (silentMs <= NOT_CONNECTED_MS || silentMs > STARTER_SILENT_MS) return null;
-  return `Can't reach ${starterName || 'the starter'}'s phone right now. Your timer is still going.`;
+  const reach = `Can't reach ${starterName || 'the starter'}'s phone right now.`;
+  return paused ? reach : `${reach} Your timer is still going.`;
+}
+
+// Once it has been a minute, the note beside "Continue on your own", by the same rule.
+export function starterGoneNote({ paused = false } = {}) {
+  return paused ? 'You can run the rest yourself.' : 'Your timer is still going. You can run the rest yourself.';
 }

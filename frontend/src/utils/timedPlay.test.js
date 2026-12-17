@@ -149,6 +149,61 @@ describe('controls', () => {
     expect(BACK_RESTART_MS).toBeGreaterThan(1000);
   });
 
+  describe('a step Back reopened after it was done (Duet, Dec 17)', () => {
+    // Push-up done in 37s at +82, then Back from the rest right away: Push-up again.
+    const DONE_AT = AT_STEP_1 + s(82);
+    function reopened() {
+      let r = catchUp(run(), AT_STEP_1 + s(45));
+      r = done(r, DONE_AT);
+      r = back(r, DONE_AT + s(1));
+      expect(viewOf(r, DONE_AT + s(1))).toMatchObject({ kind: 'step', stepIndex: 1, elapsedMs: 0 });
+      expect(r.results[1]).toBeUndefined();
+      return r;
+    }
+
+    it('keeps what it had when the redo is ended before it is under way, rather than "skipped"', () => {
+      const r = end(reopened(), DONE_AT + s(3));
+      expect(r.results[1][1]).toMatchObject({ seconds: 37, skipped: false });
+    });
+
+    it('keeps it through a Skip before the redo is under way, and moves on', () => {
+      const r = skip(reopened(), DONE_AT + s(2));
+      expect(r.results[1][1]).toMatchObject({ seconds: 37, skipped: false });
+      expect(r.undone?.[1]).toBeUndefined();
+    });
+
+    it('takes the redo when it is done again', () => {
+      const r = done(reopened(), DONE_AT + s(1 + 50));
+      expect(r.results[1][1]).toMatchObject({ seconds: 50, skipped: false });
+    });
+
+    it('takes the redo when it was under way at End', () => {
+      const r = end(reopened(), DONE_AT + s(1 + 12));
+      expect(r.results[1][1]).toMatchObject({ seconds: 12, skipped: false });
+    });
+
+    it('keeps it when the run ends itself waiting on the redo', () => {
+      const r = endIfIdle(reopened(), DONE_AT + s(1) + IDLE_END_MS + 1);
+      expect(r.status).toBe(REVIEW);
+      expect(r.results[1][1]).toMatchObject({ seconds: 37, skipped: false });
+    });
+
+    it('a step never done before is still skipped when left in its first seconds', () => {
+      let r = catchUp(run(), AT_STEP_1 + s(45));
+      r = end(r, AT_STEP_1 + s(47));
+      expect(r.results[1][1]).toMatchObject({ seconds: null, skipped: true });
+    });
+
+    it('keeps a set saved from the Log page with the step through the redo', () => {
+      let r = catchUp(run(), AT_STEP_1 + s(45));
+      r = done(r, DONE_AT);
+      r = { ...r, results: { ...r.results, 1: { 1: { ...r.results[1][1], set: { tempId: 't1' } } } } };
+      r = back(r, DONE_AT + s(1));
+      r = done(r, DONE_AT + s(40));
+      expect(r.results[1][1]).toMatchObject({ seconds: 39, set: { tempId: 't1' } });
+    });
+  });
+
   it('+30s moves a Countdown\'s end, and does nothing on an Until done step', () => {
     let r = addTime(run(), AT_STEP_1 + s(5));
     expect(viewOf(r, AT_STEP_1 + s(5)).remainingMs).toBe(s(55));

@@ -187,21 +187,46 @@ function totalMs(segment, run) {
 }
 
 // Records what happened at the step segment being left, for everyone present at it.
+//
+// A step Back reopened (`undone`, below) that is left again as a skip keeps what it had before: the
+// person already did it, and going back to it then moving on (or leaving, or ending) before the redo
+// was under way is not "didn't do it" (Duet, Dec 17: Max had done Air Squat, Nate tapped Back to it,
+// Max left, and Air Squat came into Max's review skipped).
 function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTimed }) {
   if (segment.kind !== STEP) return run.results;
   const forStep = { ...(run.results[segment.step] ?? {}) };
   for (const personId of presentAt(run, segIndex)) {
-    forStep[personId] = {
-      seconds: skipped ? null : Math.max(1, Math.round(seconds)),
-      skipped,
-      endedAt,
-      // A Countdown's time is set by the clock, so it never counts toward Longest time (phase 5).
-      clockTimed,
-      // A set logged on the Log page during the run for this step and person (timedReview.js#markStepSaved).
-      set: forStep[personId]?.set ?? null,
-    };
+    // A set saved from the Log page stays with its step through a Back (undone keeps it too), so the
+    // review never saves it twice.
+    const set = forStep[personId]?.set ?? run.undone?.[segment.step]?.[personId]?.set ?? null;
+    const earlier = skipped ? doneBefore(run, segment.step, personId) : null;
+    forStep[personId] = earlier
+      ? { ...earlier, set: set ?? earlier.set ?? null }
+      : {
+          seconds: skipped ? null : Math.max(1, Math.round(seconds)),
+          skipped,
+          endedAt,
+          // A Countdown's time is set by the clock, so it never counts toward Longest time (phase 5).
+          clockTimed,
+          // A set logged on the Log page during the run for this step and person (timedReview.js#markStepSaved).
+          set,
+        };
   }
   return { ...run.results, [segment.step]: forStep };
+}
+
+// What a person did at a step before Back reopened it, when that was more than a skip.
+function doneBefore(run, step, personId) {
+  const earlier = run.undone?.[step]?.[personId];
+  return earlier && !earlier.skipped ? earlier : null;
+}
+
+// `undone` without the step on screen: leaving it settles it (recordStep above), done again or not.
+function settledUndone(run) {
+  const segment = segmentList(run)[run.seg];
+  if (!run.undone || segment?.kind !== STEP || !(segment.step in run.undone)) return run.undone;
+  const { [segment.step]: _settled, ...rest } = run.undone;
+  return rest;
 }
 
 // Moves to the segment after the current one, which starts at `startAt`; past the last, the run is
@@ -209,13 +234,15 @@ function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTi
 function moveOn(run, startAt, results) {
   const segments = segmentList(run);
   const next = run.seg + 1;
+  const undone = settledUndone(run);
   if (next >= segments.length) {
     // `finished`: it ran to its end (not End), so the player shows the finish before the review.
-    return { ...run, results, status: REVIEW, endedAt: startAt, pausedAt: null, extra: 0, checks: [], finished: true };
+    return { ...run, results, undone, status: REVIEW, endedAt: startAt, pausedAt: null, extra: 0, checks: [], finished: true };
   }
   return {
     ...run,
     results,
+    undone,
     checks: [],
     seg: next,
     segStartedAt: startAt,
@@ -314,17 +341,25 @@ export function done(run, now) {
 }
 
 // Back: restarts the segment once it is BACK_RESTART_MS in; before that, goes to the step before (its
-// result is forgotten, since it is being done again). From the first step, it restarts that step.
+// result is taken off, since it is being done again). From the first step, it restarts that step.
+// What was taken off is kept aside (`undone`, by step and person) until the step is left again: done
+// again, the new result replaces it; left as a skip, it comes back (recordStep).
 export function back(run, now) {
   const caught = catchUp(run, now);
   if (caught.status !== PLAYING) return caught;
   const segments = segmentList(caught);
   const restart = (seg) => {
     const results = { ...caught.results };
-    if (segments[seg].kind === STEP) delete results[segments[seg].step];
+    let undone = caught.undone;
+    if (segments[seg].kind === STEP) {
+      const step = segments[seg].step;
+      if (results[step]) undone = { ...(undone ?? {}), [step]: { ...(undone?.[step] ?? {}), ...results[step] } };
+      delete results[step];
+    }
     return {
       ...caught,
       results,
+      undone,
       checks: [],
       seg,
       segStartedAt: now,
@@ -400,7 +435,18 @@ export function endIfIdle(run, now) {
   const caught = catchUp(run, now);
   const since = idleSince(caught);
   if (since == null || now - since < IDLE_END_MS) return caught;
-  return { ...caught, status: REVIEW, endedAt: since, pausedAt: null, extra: 0 };
+  // ...unless Back had reopened it after it was done: then it keeps what it had (recordStep).
+  const segment = segmentList(caught)[caught.seg];
+  let results = caught.results;
+  if (segment.kind === STEP && caught.undone?.[segment.step]) {
+    const forStep = { ...(results[segment.step] ?? {}) };
+    for (const personId of presentAt(caught, caught.seg)) {
+      const earlier = doneBefore(caught, segment.step, personId);
+      if (earlier && !forStep[personId]) forStep[personId] = earlier;
+    }
+    results = { ...results, [segment.step]: forStep };
+  }
+  return { ...caught, results, status: REVIEW, endedAt: since, pausedAt: null, extra: 0 };
 }
 
 // Someone joins mid-run: they are there from the segment on screen (and so for the step on screen).

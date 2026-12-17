@@ -6,9 +6,18 @@
 //   publishRun(key, nextBody, onView)  -- the starter's phone: sends its run, hears who follows
 //   watchRun(key, nextBody, onView)    -- a following phone: says where it is, hears the run
 //
-// Each returns a stop function. `nextBody()` is asked at send time, so every exchange carries the run
-// as it is then (null skips one). `onView(view, offsetMs)` gets the group and this device's clock
-// offset from the server (server time minus device time), so times can travel in server time.
+// Each returns a stop function, which also carries `stop.now()`: send at once rather than at the next
+// interval (the starter's phone calls it on every tap, so a pause reaches the others without waiting
+// out a heartbeat). `nextBody()` is asked at send time, so every exchange carries the run as it is
+// then (null skips one). `onView(view, offsetMs)` gets the group and this device's clock offset from
+// the server (server time minus device time), so times can travel in server time.
+//
+// How fast a tap reaches a following phone (Duet, Dec 17: up to 5s against a 1-2s target): the
+// starter sends it at once, and a following phone asks every FOLLOW_INTERVAL_MS, so the worst case is
+// one interval plus two round trips. Asking every second costs little because the answer leaves the
+// run out when the phone already holds its newest version (`have`; the server answers with
+// `state: null`), and watchRun puts back the copy it holds, so the caller always sees the whole view.
+// The starter's heartbeat stays at SYNC_INTERVAL_MS: between taps it only says it is still there.
 //
 // Polling only while a run is open: TimedPlayContext starts these when a grouped run plays and stops
 // them when it ends. Every request goes through api/client.js, so a failure counts toward lie-fi like
@@ -18,7 +27,10 @@
 
 import { checkInRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
 
+// The starter's heartbeat.
 export const SYNC_INTERVAL_MS = 2000;
+// How often a following phone asks.
+export const FOLLOW_INTERVAL_MS = 1000;
 
 // Server time minus device time, measured at the middle of the round trip.
 export function clockOffset(view, sentAt, receivedAt) {
@@ -30,10 +42,16 @@ export function clockOffset(view, sentAt, receivedAt) {
 function poll(exchange, nextBody, onView, { intervalMs = SYNC_INTERVAL_MS, onError } = {}) {
   let stopped = false;
   let timer = null;
+  let inFlight = false;
+  let again = false;
   const round = async () => {
     if (stopped) return;
+    clearTimeout(timer);
+    timer = null;
+    again = false;
     const body = nextBody();
     if (body != null) {
+      inFlight = true;
       const sentAt = Date.now();
       try {
         const view = await exchange(body);
@@ -41,15 +59,28 @@ function poll(exchange, nextBody, onView, { intervalMs = SYNC_INTERVAL_MS, onErr
         if (!stopped) onView(view, clockOffset(view, sentAt, receivedAt));
       } catch (error) {
         if (!stopped) onError?.(error);
+      } finally {
+        inFlight = false;
       }
     }
-    if (!stopped) timer = setTimeout(round, intervalMs);
+    if (stopped) return;
+    // Asked to send while this one was out: the run has moved on since its body was taken.
+    if (again) round();
+    else timer = setTimeout(round, intervalMs);
   };
   round();
-  return () => {
+  const stop = () => {
     stopped = true;
     clearTimeout(timer);
   };
+  // One exchange in flight at a time: a send asked for meanwhile goes the moment it lands (so a burst
+  // of taps is at most one more request, never a pile of them).
+  stop.now = () => {
+    if (stopped) return;
+    if (inFlight) again = true;
+    else round();
+  };
+  return stop;
 }
 
 export function publishRun(groupKey, nextBody, onView, options) {
@@ -57,5 +88,17 @@ export function publishRun(groupKey, nextBody, onView, options) {
 }
 
 export function watchRun(groupKey, nextBody, onView, options) {
-  return poll((body) => checkInRoutineGroup(groupKey, body), nextBody, onView, options);
+  // The newest run this phone has been sent, so it can say so and be spared it next time.
+  let held = null;
+  const exchange = async (body) => {
+    const view = await checkInRoutineGroup(groupKey, held ? { ...body, have: held.version } : body);
+    if (view?.state != null) {
+      held = { version: view.version, state: view.state };
+      return view;
+    }
+    // Left out because this phone has it (an older server never leaves it out).
+    if (view && held && view.version === held.version) return { ...view, state: held.state };
+    return view;
+  };
+  return poll(exchange, nextBody, onView, { intervalMs: FOLLOW_INTERVAL_MS, ...options });
 }

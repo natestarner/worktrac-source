@@ -9,7 +9,9 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * One person a group knows about (V149): invited at Start, following on their own phone, or both.
@@ -25,6 +27,8 @@ public class RoutineGroupMember {
     public static final String OWN = "own";
     /** Left the routine on their phone. */
     public static final String LEFT = "left";
+    /** How stale {@code lastSeenAt} may get while nothing else about the phone changes ({@link #checkIn}). */
+    static final Duration SEEN_EVERY = Duration.ofSeconds(2);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -92,11 +96,17 @@ public class RoutineGroupMember {
         if (joinedAt == null) {
             joinedAt = now;
         }
-        this.lastSeenAt = now;
+        String clean = FOLLOWING.equals(state) || OWN.equals(state) || LEFT.equals(state) ? state : FOLLOWING;
+        // A phone following checks in every second; "last seen" only needs to be as fresh as it was
+        // when that was every two (the starter's "Not connected" waits 10s). Anything that moved is
+        // written at once, and an unchanged row is no UPDATE at all.
+        boolean moved = !Objects.equals(this.followState, clean) || (seg != null && !seg.equals(this.seg));
+        if (moved || lastSeenAt == null || !now.isBefore(lastSeenAt.plus(SEEN_EVERY))) {
+            this.lastSeenAt = now;
+        }
         if (seg != null) {
             this.seg = seg;
         }
-        String clean = FOLLOWING.equals(state) || OWN.equals(state) || LEFT.equals(state) ? state : FOLLOWING;
         if (LEFT.equals(clean)) {
             if (leftAt == null) {
                 leftAt = now;

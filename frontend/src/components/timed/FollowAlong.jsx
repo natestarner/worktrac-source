@@ -4,6 +4,7 @@ import {
   followerLines,
   followerStatusText,
   runningForText,
+  starterGoneNote,
   starterQuietText,
   starterSilenceMs,
 } from '../../utils/groupRun';
@@ -13,20 +14,22 @@ import {
 
 // A FOLLOWING phone, where the controls would be: who runs the clock and what it waits for, and the
 // one thing this phone can do, Leave (Nate, Dec 14: "we should make that obvious"). After a few
-// seconds with nothing from the starter's phone it says so (its timer carries on regardless), and
+// seconds with nothing from the starter's phone it says so (its timer carries on regardless, unless
+// it is paused), and
 // once that has lasted a minute it offers to run the rest here.
 export function FollowerControls({ play, view, now }) {
   const { run, group } = play;
   const starter = run.group?.starterName;
   const silentMs = starterSilenceMs(group.view, { heardAt: group.heardAt, now, since: run.group?.followedAt ?? now });
   const gone = silentMs > STARTER_SILENT_MS;
-  const quiet = starterQuietText(silentMs, starter);
+  const paused = !!view?.paused;
+  const quiet = starterQuietText(silentMs, starter, { paused });
   return (
     <div className="player-follow" role="status">
       {gone ? (
         <>
           <p className="player-follow-text">Lost touch with {starter || 'the starter'}’s phone</p>
-          <p className="player-follow-note">Your timer is still going. You can run the rest yourself.</p>
+          <p className="player-follow-note">{starterGoneNote({ paused })}</p>
           <Button variant="primary" onClick={play.continueOnOwn}>
             Continue on your own
           </Button>

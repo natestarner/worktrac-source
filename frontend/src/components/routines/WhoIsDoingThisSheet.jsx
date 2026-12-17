@@ -16,6 +16,11 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 // A person already partway through a routine is said so under their name, because starting this for
 // them ends that one (its run is ended by AppStateProvider's watcher, like any routine replaced).
 //
+// On a routine that plays in the player, someone with a login of their own (`hasOwnLogin`, from /me,
+// so it shows offline too) says "Can follow on their own phone": started together, they are invited
+// to (phase 6, RoutineGroupService#invite, the same rule). Duet, Dec 16/17: Nate, Max and Lily looked
+// the same, though only Max would get the invite. Static, never tied to the ticks, so nothing moves.
+//
 // The same compact/regular split as the routine's end sheet: a bottom sheet on a phone, a dialog
 // wider up.
 const SHEET_MAX_WIDTH = 420;
@@ -26,11 +31,21 @@ const DIALOG_WIDTH = 380;
  * @param people       the people this login can log for, in household order
  * @param initial      the person ids ticked to begin with
  * @param busyWith     { [personId]: { routineId, routineName } } -- who is partway through a routine
+ * @param followsOnOwnPhone the routine plays in the player, where someone with a login can follow
  * @param activePersonId the person holding the device
  * @param onStart      called with the ticked ids, in household order
  * @param onClose      closes without starting
  */
-export default function WhoIsDoingThisSheet({ routine, people, initial, busyWith, activePersonId, onStart, onClose }) {
+export default function WhoIsDoingThisSheet({
+  routine,
+  people,
+  initial,
+  busyWith,
+  followsOnOwnPhone = false,
+  activePersonId,
+  onStart,
+  onClose,
+}) {
   const compact = useMediaQuery('(max-width: 599px)');
   const [ticked, setTicked] = useState(() => new Set(initial.map(String)));
   const hintIdBase = useId();
@@ -64,7 +79,9 @@ export default function WhoIsDoingThisSheet({ routine, people, initial, busyWith
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}
       >
         {people.map((p) => {
-          const hint = busyHint(busyWith?.[p.id] ?? busyWith?.[String(p.id)], routine);
+          const busy = busyHint(busyWith?.[p.id] ?? busyWith?.[String(p.id)], routine);
+          const follows = followsOnOwnPhone && p.hasOwnLogin ? OWN_PHONE_HINT : null;
+          const hint = follows || busy;
           const hintId = `${hintIdBase}-${p.id}`;
           return (
             <label key={p.id} className="who-picker-person pressable">
@@ -79,8 +96,9 @@ export default function WhoIsDoingThisSheet({ routine, people, initial, busyWith
               <span>
                 {p.name}
                 {hint && (
-                  <span id={hintId} className="who-picker-hint">
-                    {hint}
+                  <span id={hintId}>
+                    {follows && <span className="who-picker-hint">{follows}</span>}
+                    {busy && <span className="who-picker-hint">{busy}</span>}
                   </span>
                 )}
               </span>
@@ -101,6 +119,8 @@ export default function WhoIsDoingThisSheet({ routine, people, initial, busyWith
     </Modal>
   );
 }
+
+export const OWN_PHONE_HINT = 'Can follow on their own phone.';
 
 // "Start" for the person holding the device alone, "Start for Max" for one other person,
 // "Start for 3" for a group.

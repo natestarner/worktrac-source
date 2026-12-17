@@ -977,7 +977,7 @@ save (phase 5), so in-player logging can later go through the same save path. It
   the starter's phone shows "Left at step N".
 - **The starter's phone keeps everyone in view** (`StarterPresence`, only when `play.role ===
   'starter'`: a phone that went its own way listed itself, Duet Dec 16): "You're running this for
-  Sam and Alex", and a line per person from `groupRun.js#followerLines`: "Invited, not here yet",
+  Sam and Alex" (from Start: invited people are named too, Duet Dec 17), and a line per person from `groupRun.js#followerLines`: "Invited, not here yet",
   "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4", "Finished on their own"
   (V151) or "Not connected" (10s without a check-in), in body text with a dot per state. They
   leave this phone's run (`away`: off the lanes, the Who's in it sheet says "On their own phone",
@@ -986,7 +986,13 @@ save (phase 5), so in-player logging can later go through the same save path. It
 - **A following phone has no dead control anywhere (Duet, Dec 16).** The playing bar shows no
   button for it and its tray no check-ins, with Leave where End routine would be (the player's
   own confirm, `askToLeave.js`); the clock's caption says "so far", never "Tap Done below";
-  after 10s without the starter it says "Can't reach Dad's phone right now" (`starterQuietText`).
+  after 10s without the starter it says "Can't reach Dad's phone right now" (`starterQuietText`),
+  and never "Your timer is still going" while the run is paused (Duet, Dec 17).
+- **Back keeps a done step's result aside (`timedPlay.js#back`, `undone`), on every phone.** A redo
+  left as a skip gets the earlier result back; done again, the redo's wins (Duet, Dec 17: a follower
+  who had done the step and left during the redo saw it Skipped).
+- **"Who's doing this?" marks who can follow** ("Can follow on their own phone.", `hasOwnLogin` on
+  /me's people: a login other than this one, the invite's own rule), only on a routine that plays.
 - **After Leave, the review offers Back to the routine** until it is saved: it navigates (replace)
   to the follow page, the one way into a group, whose `follow()` rejoins a left run. When the
   routine is over or out of reach, that page offers "Back to your review" instead of Routines.

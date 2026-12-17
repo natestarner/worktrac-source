@@ -6,7 +6,7 @@ vi.mock('../api/routineGroups', () => ({
 }));
 
 import { checkInRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
-import { SYNC_INTERVAL_MS, clockOffset, publishRun, watchRun } from './groupRunSync';
+import { FOLLOW_INTERVAL_MS, SYNC_INTERVAL_MS, clockOffset, publishRun, watchRun } from './groupRunSync';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -46,7 +46,7 @@ describe('publishRun / watchRun', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onView).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(FOLLOW_INTERVAL_MS);
     expect(onView).toHaveBeenCalledTimes(1);
     stop();
   });
@@ -55,6 +55,72 @@ describe('publishRun / watchRun', () => {
     const stop = watchRun('g1', () => null, vi.fn());
     await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 2);
     expect(checkInRoutineGroup).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('a following phone asks every FOLLOW_INTERVAL_MS, the starter every SYNC_INTERVAL_MS', async () => {
+    checkInRoutineGroup.mockResolvedValue({ serverNow: null });
+    publishRoutineGroup.mockResolvedValue({ serverNow: null });
+    const stopWatch = watchRun('g1', () => ({}), vi.fn());
+    const stopPublish = publishRun('g1', () => ({}), vi.fn());
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS);
+    expect(FOLLOW_INTERVAL_MS).toBeLessThan(SYNC_INTERVAL_MS);
+    expect(checkInRoutineGroup).toHaveBeenCalledTimes(1 + SYNC_INTERVAL_MS / FOLLOW_INTERVAL_MS);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(2);
+    stopWatch();
+    stopPublish();
+  });
+
+  it('now() sends at once instead of waiting out the interval (Duet, Dec 17)', async () => {
+    publishRoutineGroup.mockResolvedValue({ serverNow: null });
+    let n = 0;
+    const stop = publishRun('g1', () => ({ n: (n += 1) }), vi.fn());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(1);
+    stop.now();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(2);
+    expect(publishRoutineGroup).toHaveBeenLastCalledWith('g1', { n: 2 });
+    // ...and the heartbeat counts from that send.
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS - 1);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
+  it('now() while one is out sends once more as soon as it lands, however many taps', async () => {
+    let resolve;
+    publishRoutineGroup.mockImplementationOnce(() => new Promise((r) => (resolve = r))).mockResolvedValue({ serverNow: null });
+    let n = 0;
+    const stop = publishRun('g1', () => ({ n: (n += 1) }), vi.fn());
+    await vi.advanceTimersByTimeAsync(0);
+    stop.now();
+    stop.now();
+    stop.now();
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(1);
+    resolve({ serverNow: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(2);
+    expect(publishRoutineGroup).toHaveBeenLastCalledWith('g1', { n: 2 });
+    stop();
+  });
+
+  it('a following phone says which run it holds, and is handed back its copy when the answer leaves it out', async () => {
+    checkInRoutineGroup
+      .mockResolvedValueOnce({ version: 5, state: '{"seg":1}', serverNow: null })
+      .mockResolvedValueOnce({ version: 5, state: null, serverNow: null })
+      .mockResolvedValueOnce({ version: 6, state: '{"seg":2}', serverNow: null });
+    const onView = vi.fn();
+    const stop = watchRun('g1', () => ({ seg: 0 }), onView);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(checkInRoutineGroup).toHaveBeenLastCalledWith('g1', { seg: 0 });
+    await vi.advanceTimersByTimeAsync(FOLLOW_INTERVAL_MS);
+    expect(checkInRoutineGroup).toHaveBeenLastCalledWith('g1', { seg: 0, have: 5 });
+    expect(onView.mock.calls[1][0]).toMatchObject({ version: 5, state: '{"seg":1}' });
+    await vi.advanceTimersByTimeAsync(FOLLOW_INTERVAL_MS);
+    expect(checkInRoutineGroup).toHaveBeenLastCalledWith('g1', { seg: 0, have: 5 });
+    expect(onView.mock.calls[2][0]).toMatchObject({ version: 6, state: '{"seg":2}' });
     stop();
   });
 
