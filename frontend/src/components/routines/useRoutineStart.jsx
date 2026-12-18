@@ -7,6 +7,7 @@ import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useLiveSession } from '../../hooks/useLiveSession';
+import { useRoutines } from '../../hooks/useRoutines';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
@@ -53,6 +54,12 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
   const [asking, setAsking] = useState(null); // the family routine "Who's doing this?" is asking about
+  // The routine as the list holds it NOW, not as it was at the tap. Opened straight after a reload,
+  // the list on screen is the copy restored from the device, and its refresh (refreshAfterRestore)
+  // may still be on the way with last time's whole group in it (nightly, Dec 18: only the starter
+  // was ticked). Falls back to the tapped copy for a routine the list no longer holds.
+  const { routines: currentRoutines } = useRoutines(activePersonId);
+  const askingNow = asking ? (currentRoutines.find((r) => String(r.id) === String(asking.id)) ?? asking) : null;
 
   // Whether a workout is already under way for this person when the routine starts
   // (AppStateContext#startRoutine's freshWorkout). The person on screen through useLiveSession, as
@@ -175,15 +182,15 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     return pickable.some((p) => String(p.id) === String(activePersonId)) ? [activePersonId] : [pickable[0]?.id];
   }
 
-  const whoSheet = asking ? (
+  const whoSheet = askingNow ? (
     <WhoIsDoingThisSheet
-      routine={asking}
+      routine={askingNow}
       people={pickable}
-      initial={initialFor(asking)}
+      initial={initialFor(askingNow)}
       busyWith={activeRoutinesByPerson}
-      followsOnOwnPhone={plays(asking)}
+      followsOnOwnPhone={plays(askingNow)}
       activePersonId={activePersonId}
-      onStart={(ids) => startTogether(asking, ids)}
+      onStart={(ids) => startTogether(askingNow, ids)}
       onClose={() => setAsking(null)}
     />
   ) : null;

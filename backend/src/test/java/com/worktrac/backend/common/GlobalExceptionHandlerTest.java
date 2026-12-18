@@ -78,6 +78,33 @@ class GlobalExceptionHandlerTest {
         assertEquals(503, response.getBody().status());
     }
 
+    // A pool exhausted past connection-timeout inside a @Transactional method fails while opening
+    // the transaction: CannotCreateTransactionException, which is NOT a DataAccessException. It
+    // reached the catch-all as a 500 (Duet, Dec 18: login, register and confirm-email while lower's
+    // pool was saturated). It must answer the same honest 503 and be filed under DATABASE, and the
+    // routing is the annotation, so that is asserted too: the call below alone would pass with the
+    // handler wired only to DataAccessException.
+    @Test
+    void aPoolTimeoutOpeningATransactionIsAn503LikeAnyDatabaseFailure() throws Exception {
+        HttpServletRequest request = requestTo("/api/auth/login");
+        org.springframework.transaction.CannotCreateTransactionException poolTimeout =
+                new org.springframework.transaction.CannotCreateTransactionException(
+                        "Could not open JPA EntityManager for transaction",
+                        new java.sql.SQLTransientConnectionException("HikariPool-1 - Connection is not available"));
+
+        ResponseEntity<ApiError> response = handler.handleDataAccess(poolTimeout, request);
+
+        assertEquals(503, response.getStatusCode().value());
+        verify(serverErrorRecorder).record(ServerErrorRecorder.Kind.DATABASE, 503, request, poolTimeout);
+        java.lang.reflect.Method method = GlobalExceptionHandler.class.getMethod(
+                "handleDataAccess", RuntimeException.class, HttpServletRequest.class);
+        org.springframework.web.bind.annotation.ExceptionHandler routing =
+                method.getAnnotation(org.springframework.web.bind.annotation.ExceptionHandler.class);
+        org.assertj.core.api.Assertions.assertThat(routing.value())
+                .contains(org.springframework.transaction.CannotCreateTransactionException.class,
+                        org.springframework.dao.DataAccessException.class);
+    }
+
     @Test
     void unexpectedExceptionCatchAllReturns500NotUnhandled() {
         ResponseEntity<ApiError> response =

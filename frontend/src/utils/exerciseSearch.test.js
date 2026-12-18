@@ -153,6 +153,38 @@ describe('searching by other names and by muscle', () => {
   });
 });
 
+// Duet, 2026-12-18: "emile" didn't find "Émile".
+describe('accents', () => {
+  it('finds an accented name from plain letters, and the other way round', () => {
+    const catalog = [{ id: 1, name: 'Émile Press' }, { id: 2, name: 'Creme Curl' }];
+    expect(searchExercises(catalog, 'emile').map((e) => e.id)).toEqual([1]);
+    expect(searchExercises(catalog, 'crème').map((e) => e.id)).toEqual([2]);
+  });
+
+  it('highlights the accented letters themselves, keeping them as written', () => {
+    expect(highlightMatches('Émile Press', 'emile')).toEqual([
+      { text: 'Émile', matched: true },
+      { text: ' Press', matched: false },
+    ]);
+  });
+
+  it('keeps highlights in place after a separate accent mark', () => {
+    // "E" + a combining acute: two characters that fold to one.
+    expect(highlightMatches('E\u0301mile Press', 'press')).toEqual([
+      { text: 'E\u0301mile ', matched: false },
+      { text: 'Press', matched: true },
+    ]);
+    expect(highlightMatches('E\u0301mile Press', 'e')).toEqual([
+      { text: 'E\u0301', matched: true },
+      { text: 'mil', matched: false },
+      { text: 'e', matched: true },
+      { text: ' Pr', matched: false },
+      { text: 'e', matched: true },
+      { text: 'ss', matched: false },
+    ]);
+  });
+});
+
 // The same cases the server's copy of this rule is checked against (ExerciseSearchCasesTest), so the
 // AI connector finds what typing here finds. Change a case only together with both copies.
 describe('the cases shared with the server', () => {

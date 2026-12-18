@@ -1,0 +1,61 @@
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useJoinableGroups } from './useJoinableGroups';
+import { listLiveRoutineGroups } from '../../api/routineGroups';
+import { useTimedPlay } from '../../context/TimedPlayContext';
+
+vi.mock('../../api/routineGroups', () => ({ listLiveRoutineGroups: vi.fn() }));
+vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: vi.fn() }));
+
+const GROUPS = [
+  { groupKey: 'a', routineId: 5, starterName: 'Nate', startedByYou: false },
+  { groupKey: 'b', routineId: 6, starterName: 'You', startedByYou: true },
+  { groupKey: 'c', routineId: 7, starterName: 'Jess', startedByYou: false },
+];
+
+function renderJoinable(props) {
+  const client = new QueryClient();
+  const wrapper = ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return renderHook(() => useJoinableGroups(props), { wrapper });
+}
+
+describe('useJoinableGroups', () => {
+  beforeEach(() => {
+    onlineManager.setOnline(true);
+    listLiveRoutineGroups.mockResolvedValue(GROUPS);
+    useTimedPlay.mockReturnValue({ run: null, includes: () => false });
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+  });
+
+  it("lists groups someone else started, by routine id, never this login's own", async () => {
+    const { result } = renderJoinable({ enabled: true, personId: 9 });
+    await waitFor(() => expect(result.current.size).toBe(2));
+    expect([...result.current.keys()]).toEqual(['5', '7']);
+  });
+
+  it("leaves out the routine already in this phone's player for the person on screen", async () => {
+    useTimedPlay.mockReturnValue({ run: { routineId: 7 }, includes: (id) => id === 9 });
+    const { result } = renderJoinable({ enabled: true, personId: 9 });
+    await waitFor(() => expect(result.current.size).toBe(1));
+    expect(result.current.has('7')).toBe(false);
+  });
+
+  it('asks nothing and offers nothing when not enabled', async () => {
+    const { result } = renderJoinable({ enabled: false, personId: 9 });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(listLiveRoutineGroups).not.toHaveBeenCalled();
+    expect(result.current.size).toBe(0);
+  });
+
+  it('offers nothing while the list cannot answer', async () => {
+    listLiveRoutineGroups.mockRejectedValue(Object.assign(new Error('down'), { status: 503 }));
+    const { result } = renderJoinable({ enabled: true, personId: 9 });
+    await waitFor(() => expect(listLiveRoutineGroups).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current.size).toBe(0);
+  });
+});

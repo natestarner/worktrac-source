@@ -235,7 +235,7 @@ describe('measureUnavailableCaption', () => {
         4,
       );
       expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe(
-        '135lb×10, 3×155lb×8',
+        '135 lb × 10, 3 × 155 lb × 8',
       );
     });
 
@@ -255,7 +255,7 @@ describe('measureUnavailableCaption', () => {
         8,
       );
       expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe(
-        '135lb×10, 155lb×8, 165lb×8, 5×175lb×6',
+        '135 lb × 10, 155 lb × 8, 165 lb × 8, 5 × 175 lb × 6',
       );
     });
 
@@ -272,14 +272,14 @@ describe('measureUnavailableCaption', () => {
         9, // the server sent 2 runs covering 4 sets, but the session really held 9
       );
       expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe(
-        '135lb×10, 3×155lb×8 +5 more',
+        '135 lb × 10, 3 × 155 lb × 8 +5 more',
       );
     });
 
     it('converts to the household unit like every other number on the board', () => {
       const row = withBreakdown([{ weightLb: 220.5, reps: 5, durationSeconds: null, count: 2 }], 2);
       expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'kg').caption).toBe(
-        '2×100kg×5',
+        '2 × 100 kg × 5',
       );
     });
 
@@ -295,17 +295,17 @@ describe('measureUnavailableCaption', () => {
     // sets of twelve as the nonsense "2xx12".
     it('drops the weight for a bodyweight run rather than printing "0lb"', () => {
       const row = withBreakdown([{ weightLb: 0, reps: 12, durationSeconds: null, count: 2 }], 2);
-      expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe('2×12');
+      expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe('2 × 12');
     });
 
     it('renders a hold as a time, with its load only when there is one', () => {
       const unloaded = withBreakdown([{ weightLb: 0, reps: 0, durationSeconds: 60, count: 3 }], 3);
       expect(formatPrMeasure(measureEntry(unloaded, 'sessionVolume'), 'sessionVolume', unloaded, 'lb').caption).toBe(
-        '3×1:00',
+        '3 × 1:00',
       );
       const loaded = withBreakdown([{ weightLb: 25, reps: 0, durationSeconds: 60, count: 1 }], 1);
       expect(formatPrMeasure(measureEntry(loaded, 'sessionVolume'), 'sessionVolume', loaded, 'lb').caption).toBe(
-        '25lb 1:00',
+        '25 lb × 1:00',
       );
     });
   });

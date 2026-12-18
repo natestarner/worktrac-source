@@ -32,6 +32,7 @@ export function localeFormat(date, options) {
 }
 
 const MONTH_DAY = { month: 'short', day: 'numeric' };
+const MONTH_DAY_YEAR = { month: 'short', day: 'numeric', year: 'numeric' };
 const HOUR_MINUTE = { hour: 'numeric', minute: '2-digit' };
 
 export function toLocalDateStr(iso) {
@@ -77,6 +78,19 @@ export function formatDateLabel(localDateStr) {
   const [yy, mm, dd] = localDateStr.split('-').map(Number);
   const d = new Date(yy, mm - 1, dd);
   return localeFormat(d, MONTH_DAY);
+}
+
+// A chart's date axis: "Mar 4" while everything plotted is this year, "Mar 4, 2024" on every tick
+// once anything is not. Without the year a five-year chart labelled 2022 and 2025 alike (Duet,
+// 2026-12-18). All or none, so two ticks never read as if they were in different years by accident.
+export function dateAxisFormatter(localDateStrs, now = new Date()) {
+  const thisYear = String(now.getFullYear());
+  const withYear = localDateStrs.some((s) => typeof s === 'string' && !s.startsWith(thisYear));
+  if (!withYear) return formatDateLabel;
+  return (localDateStr) => {
+    const [yy, mm, dd] = localDateStr.split('-').map(Number);
+    return localeFormat(new Date(yy, mm - 1, dd), MONTH_DAY_YEAR);
+  };
 }
 
 export function formatTime(iso) {

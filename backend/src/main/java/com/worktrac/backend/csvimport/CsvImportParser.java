@@ -180,11 +180,11 @@ public class CsvImportParser {
         if (!missing.isEmpty() || !hasMeasure) {
             StringBuilder message = new StringBuilder("This doesn't look like a workout export");
             if (!missing.isEmpty()) {
-                message.append(" -- it's missing the ").append(String.join(" and ", missing))
+                message.append(": it's missing the ").append(String.join(" and ", missing))
                         .append(missing.size() > 1 ? " columns" : " column");
             }
             if (!hasMeasure) {
-                message.append(missing.isEmpty() ? " -- it needs" : ", and it needs")
+                message.append(missing.isEmpty() ? ": it needs" : ", and it needs")
                         .append(" a Reps or Duration (sec) column");
             }
             message.append(".");
@@ -338,7 +338,7 @@ public class CsvImportParser {
             throw new RowRejected("This row has neither reps nor a duration.");
         }
         if (reps != null && duration != null) {
-            throw new RowRejected("This row has both reps and a duration -- a set is one or the other.");
+            throw new RowRejected("This row has both reps and a duration. A set is one or the other.");
         }
         if (reps != null && reps < 0) {
             throw new RowRejected("Reps can't be negative.");
@@ -469,19 +469,19 @@ public class CsvImportParser {
     private List<String> describeDefaults(Map<String, Integer> columns) {
         List<String> defaults = new ArrayList<>();
         if (!columns.containsKey(TIME)) {
-            defaults.add("No Time column -- sets are timed from midday, in the order they appear.");
+            defaults.add("No Time column: sets are timed from midday UTC, in the order they appear.");
         }
         if (!columns.containsKey(WEIGHT)) {
-            defaults.add("No Weight column -- every set is imported as bodyweight (0).");
+            defaults.add("No Weight column: every set is imported as bodyweight (0).");
         }
         if (!columns.containsKey(UNIT)) {
-            defaults.add("No Unit column -- using this account's default unit.");
+            defaults.add("No Unit column: using this account's default unit.");
         }
         if (!columns.containsKey(SESSION_START)) {
-            defaults.add("No Session Start column -- sets are grouped into one workout per day.");
+            defaults.add("No Session Start column: sets are grouped into one workout per day.");
         }
         if (!columns.containsKey(SESSION_TYPE)) {
-            defaults.add("No Session Type column -- every workout is recorded as logged later.");
+            defaults.add("No Session Type column: every workout is recorded as logged later.");
         }
         return defaults;
     }

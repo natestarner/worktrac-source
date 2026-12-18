@@ -29,13 +29,17 @@
     { "term": " curl ", "expect": ["Zorp Curl"], "why": "a no-break space is a space" },
     { "term": "", "expect": [] },
     { "term": "   ", "expect": [] },
-    { "term": "zzz", "expect": [] }
+    { "term": "zzz", "expect": [] },
+    { "term": "b\u00e9nch", "expect": ["Bench Dip", "Barbell Bench Press", "Dumbbell Bench Press"], "why": "accents ignored in what is typed" }
   ],
   "filter": [
     { "name": "Barbell Back Squat", "term": "barbell squat", "matches": true },
     { "name": "Barbell Back Squat", "term": "back squat", "matches": true },
     { "name": "Barbell Back Squat", "term": "front squat", "matches": false },
     { "name": "Overhead Press", "term": "ohp", "matches": false, "why": "the filter is name only" },
-    { "name": "Deadlift", "term": "", "matches": true, "why": "nothing typed filters nothing" }
+    { "name": "Deadlift", "term": "", "matches": true, "why": "nothing typed filters nothing" },
+    { "name": "\u00c9mile Squat", "term": "emile", "matches": true, "why": "accents ignored in the name" },
+    { "name": "Emile Squat", "term": "\u00c9MILE", "matches": true, "why": "and in what is typed" },
+    { "name": "E\u0301mile Squat", "term": "emile squat", "matches": true, "why": "a name typed with a separate accent mark" }
   ]
 }

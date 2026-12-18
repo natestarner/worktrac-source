@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import AdminTable from './AdminTable';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminTable, { ADMIN_TABLE_FIRST_PAGE } from './AdminTable';
 
 const columns = [
   { key: 'name', label: 'Name' },
@@ -111,5 +111,32 @@ describe('AdminTable', () => {
     );
     expect(screen.getByText('None yet.')).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+});
+
+// Duet, 2026-12-18: Accounts drew all ~13,000 rows at once and froze the tab for over 45s.
+describe('AdminTable with a long list', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      disconnect() {}
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const many = Array.from({ length: 250 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}`, count: 0 }));
+
+  it('draws the first page and says how many there are', () => {
+    render(<AdminTable {...props} rows={many} />);
+    expect(screen.getAllByRole('row')).toHaveLength(ADMIN_TABLE_FIRST_PAGE + 1);
+    expect(screen.getByText('Showing 100 of 250. Scroll for more, or filter.')).toBeInTheDocument();
+  });
+
+  it('filters every row, not only the drawn ones', () => {
+    render(<AdminTable {...props} rows={many} />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter Widgets' }), { target: { value: 'Row 248' } });
+    expect(rowNames()).toEqual(['Row 248']);
+    expect(screen.queryByText(/Scroll for more/)).not.toBeInTheDocument();
   });
 });

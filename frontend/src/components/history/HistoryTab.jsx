@@ -50,8 +50,11 @@ function beforeWindow(dateRange, historyWindow) {
 
 function timeLabelFor(session) {
   if (session.endedAt === null) return `${formatTime(session.startedAt)} · In progress`;
-  if (session.endedAt !== session.startedAt) return `${formatTime(session.startedAt)}–${formatTime(session.endedAt)}`;
-  return formatTime(session.startedAt);
+  const start = formatTime(session.startedAt);
+  const end = formatTime(session.endedAt);
+  // Under a minute both ends read the same, and "8:59 AM–8:59 AM" looked like a mistake (Duet,
+  // 2026-12-18): one time, as for a workout with no length.
+  return end === start ? start : `${start}–${end}`;
 }
 
 // The session header. A finished workout that crossed midnight names BOTH days --
@@ -620,7 +623,7 @@ const SessionBlock = memo(function SessionBlock({
       }}
     >
       <div className="history-block-header">
-        <div>
+        <div className="history-block-heading">
           <div className="history-block-label">{sessionHeaderLabel(session)}</div>
           {/* The routine it was done from, and how long it took (phase 1d). */}
           {routineLine && <div className="history-block-routine">{routineLine}</div>}

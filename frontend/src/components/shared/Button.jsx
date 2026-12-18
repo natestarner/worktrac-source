@@ -59,7 +59,17 @@ export default function Button({
   // all 978 tests passing, one unhandled error, exit 1 -- attributed to whichever test file
   // happened to be running when the stray timer landed.
   const pendingTimerRef = useRef(null);
-  useEffect(() => () => clearTimeout(pendingTimerRef.current), []);
+  // The click's promise can also SETTLE after the button is gone, which then set state or started a
+  // fresh timer nothing would clear (frontend-ci, Dec 18: the same error from line 77's direct call).
+  const unmountedRef = useRef(false);
+  useEffect(() => {
+    // Reset on mount too: StrictMode mounts, unmounts and mounts again in development.
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      clearTimeout(pendingTimerRef.current);
+    };
+  }, []);
 
   const handleClick = useCallback(
     (event) => {
@@ -73,6 +83,7 @@ export default function Button({
         setPendingBoth(true);
         const startedAt = Date.now();
         const stopPending = () => {
+          if (unmountedRef.current) return;
           const remaining = MIN_PENDING_MS - (Date.now() - startedAt);
           if (remaining > 0) pendingTimerRef.current = setTimeout(() => setPendingBoth(false), remaining);
           else setPendingBoth(false);

@@ -181,6 +181,22 @@ describe('CheckInsTab', () => {
     expect(await screen.findByText(/only you/)).toBeInTheDocument();
   });
 
+  // Duet, 2026-12-18: the × removed a check-in on the first tap, with no undo.
+  it('asks before removing a check-in, and removes it only on Remove', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ showToast: vi.fn(), openConfirm });
+    listCheckIns.mockResolvedValue([entry({ authoredByYou: true })]);
+    renderTab();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove check-in from/ }));
+
+    expect(removeCheckIn).not.toHaveBeenCalled();
+    expect(openConfirm).toHaveBeenCalledWith("This can't be undone.", expect.any(Function), expect.objectContaining({ confirmLabel: 'Remove' }));
+    expect(openConfirm.mock.calls[0][2].title).toMatch(/^Remove the check-in from .+\?$/);
+    openConfirm.mock.calls[0][1]();
+    await waitFor(() => expect(removeCheckIn).toHaveBeenCalledWith(expect.anything(), 1));
+  });
+
   it('shows no form at all on somebody this login cannot write to', () => {
     signedInAs({ canWrite: false });
     renderTab();

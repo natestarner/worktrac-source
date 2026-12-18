@@ -217,4 +217,79 @@ describe('PastSessionTimes', () => {
     await act(async () => fireEvent.blur(time));
     expect(client.getQueryData(queryKeys.liveSession(7))).toBe(other);
   });
+
+  // Duet, 2026-12-18: an end before the start went to the server, came back as a toast, and the
+  // field snapped back, so the person had to find and retype both times.
+  describe('a time the server would refuse', () => {
+    it('keeps an end before the start on screen with the reason, saves nothing, and names the field', async () => {
+      const onProblem = vi.fn();
+      renderWithQuery(
+        <PastSessionTimes
+          session={{ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 5) }}
+          personId={7}
+          onSaved={vi.fn()}
+          onProblem={onProblem}
+        />,
+      );
+
+      fireEvent.change(endField(), { target: { value: '17:00' } });
+      await act(async () => fireEvent.blur(endField()));
+
+      expect(editSession).not.toHaveBeenCalled();
+      expect(endField()).toHaveValue('17:00');
+      expect(screen.getByRole('alert')).toHaveTextContent("A workout can't end before it starts.");
+      expect(endField()).toHaveAttribute('aria-invalid', 'true');
+      expect(endField()).toHaveAccessibleDescription("A workout can't end before it starts.");
+      expect(onProblem).toHaveBeenLastCalledWith(endField());
+
+      // Typing again answers it; a good time then saves and the problem is gone.
+      editSession.mockResolvedValue({ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 30) });
+      fireEvent.change(endField(), { target: { value: '19:30' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await act(async () => fireEvent.blur(endField()));
+      expect(editSession).toHaveBeenCalledWith(5, { endedAt: at(2026, 6, 10, 19, 30) });
+      expect(onProblem).toHaveBeenLastCalledWith(null);
+    });
+
+    it('refuses a start in the future, and keeps it on screen', async () => {
+      const onProblem = vi.fn();
+      renderWithQuery(
+        <PastSessionTimes
+          session={{ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 0) }}
+          personId={7}
+          onSaved={vi.fn()}
+          onProblem={onProblem}
+        />,
+      );
+      const date = screen.getByLabelText('Session date');
+
+      fireEvent.change(date, { target: { value: '2099-01-01' } });
+      await act(async () => fireEvent.blur(date));
+
+      expect(editSession).not.toHaveBeenCalled();
+      expect(date).toHaveValue('2099-01-01');
+      expect(screen.getByRole('alert')).toHaveTextContent("A workout can't start in the future.");
+      expect(onProblem).toHaveBeenLastCalledWith(date);
+    });
+
+    it('putting the saved time back clears the problem without a write', async () => {
+      const onProblem = vi.fn();
+      renderWithQuery(
+        <PastSessionTimes
+          session={{ id: 5, startedAt: START, endedAt: at(2026, 6, 10, 19, 5) }}
+          personId={7}
+          onSaved={vi.fn()}
+          onProblem={onProblem}
+        />,
+      );
+      fireEvent.change(endField(), { target: { value: '17:00' } });
+      await act(async () => fireEvent.blur(endField()));
+      fireEvent.change(endField(), { target: { value: '19:05' } });
+      await act(async () => fireEvent.blur(endField()));
+
+      expect(editSession).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(onProblem).toHaveBeenLastCalledWith(null);
+    });
+  });
 });

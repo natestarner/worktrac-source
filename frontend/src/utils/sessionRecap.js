@@ -76,3 +76,11 @@ export function sessionElapsedMs(startedAt, now = Date.now()) {
   // clock change, or an NTP correction). Reporting "-3 min" is worse than reporting no duration.
   return elapsed >= 0 ? elapsed : null;
 }
+
+// A run's length: from its start to its END once it has one (a timed run stamps `endedAt` when it
+// reaches its review), else to now. Measured to now, the same family run read 1 minute on the phone
+// that reviewed first and 2 on the one that reviewed a minute later (Duet, 2026-12-18, F5).
+export function runElapsedMs(run, now = Date.now()) {
+  const ended = run.endedAt ? new Date(run.endedAt).getTime() : NaN;
+  return sessionElapsedMs(run.startedAt, Number.isFinite(ended) ? ended : now);
+}

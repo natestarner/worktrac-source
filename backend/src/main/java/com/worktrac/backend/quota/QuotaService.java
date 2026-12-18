@@ -86,9 +86,13 @@ public class QuotaService {
                     "This account has reached its limit of %d people.");
             return;
         }
+        // The ceiling is clientSeats + 1 (the trainer's own profile is free), but the message names
+        // the SEATS, the number Plan & billing shows ("5 of 5 clients"). It formatted the ceiling,
+        // so a full 5-seat plan was told it "covers 6 clients" (Duet, Dec 18, F15). Built here
+        // rather than by check()'s format, which is handed the ceiling.
         check("client-seats", accountId, currentCount, clientSeats + 1,
-                "Your plan covers %d clients. Move up a plan to add more -- everybody you already "
-                        + "have keeps their login either way.");
+                "Your plan covers " + clientSeats + (clientSeats == 1 ? " client" : " clients")
+                        + ". Move up a plan to add more. Everybody you already have keeps their login either way.");
     }
 
     public void requireExerciseCapacity(Long accountId, long currentCount) {

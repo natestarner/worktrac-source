@@ -293,7 +293,10 @@ export function namesText(names) {
 // view was heard, so a starter that hears nothing still turns everyone "Not connected".
 //   - invited, not joined yet: "Invited, not here yet" (Duet, Dec 16: the starter had no sign the
 //     invitation went out or whether it was opened);
-//   - following: "On Sam's phone · Step 3";
+//   - following: "On Sam's phone · Step 3", at THIS phone's step: a following phone plays the
+//     starter's step, so its own last report (sent every second, heard here every 2s) only ever lags
+//     it, and read "Step 1" for seconds after both phones were on step 2 (Duet, 2026-12-18, F3). A
+//     phone that stops hearing turns "Not connected" below, so the step is never claimed for one;
 //   - on their own ("Continue on your own"): "On their own · Step 3", never "On Sam's phone", which
 //     reads as following (Duet, Dec 16);
 //   - left: "Left at step 4", or "Finished on their own" when they ran it to the end alone (V151's
@@ -306,7 +309,8 @@ export function followerLines(view, run, { heardAt, now, nameOf }) {
     .map((m) => {
       const name = nameOf(m.personId);
       if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
-      const step = m.seg == null ? null : stepNumberAt(run, m.seg);
+      const seg = m.followState === 'following' ? (run?.seg ?? m.seg) : m.seg;
+      const step = seg == null || !run ? null : stepNumberAt(run, seg);
       const at = step ? ` · Step ${step}` : '';
       let text;
       if (m.followState === 'left') text = m.finishedAt ? 'Finished on their own' : step ? `Left at step ${step}` : 'Left';

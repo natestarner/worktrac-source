@@ -152,6 +152,32 @@ class ExportAllControllerTest extends AbstractIntegrationTest {
         assertEquals(1, distinctPrefixed, "the colliding entry should be disambiguated with the person's id");
     }
 
+    // A name is free text, and the zip carried it into entry names as typed: "QA A/B: Kid?" became
+    // a folder "QA-A" holding "B:-Kid?-...", which Windows refuses to unzip, and "QA Twin" beside
+    // "qa twin" overwrote each other on a case-insensitive file system (Duet, Dec 18, F17).
+    @Test
+    void entryNamesAreSafeOnWindowsAndUniqueIgnoringCase() throws Exception {
+        addPerson("QA A/B: Kid?");
+        addPerson("QA Twin");
+        long lower = addPerson("qa twin");
+
+        byte[] zipBytes = mockMvc.perform(get("/api/export/all.zip").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        Map<String, String> entries = unzip(zipBytes);
+        assertEquals(4, entries.size(), "one entry per person, none overwritten");
+        for (String name : entries.keySet()) {
+            assertTrue(name.matches("[^\\\\/:*?\"<>|]+\\.csv"), name + " must be one Windows-safe file name");
+        }
+        assertTrue(entries.keySet().stream().anyMatch(name -> name.startsWith("QA-A-B-Kid-workout-data-")),
+                entries.keySet().toString());
+        long distinctIgnoringCase = entries.keySet().stream().map(String::toLowerCase).distinct().count();
+        assertEquals(4, distinctIgnoringCase, "no two entries may differ only by case");
+        assertTrue(entries.keySet().stream().anyMatch(name -> name.endsWith("-" + lower + ".csv")),
+                "the case-only twin is told apart by its id");
+    }
+
     private Map<String, String> unzip(byte[] zipBytes) throws Exception {
         Map<String, String> entries = new HashMap<>();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {

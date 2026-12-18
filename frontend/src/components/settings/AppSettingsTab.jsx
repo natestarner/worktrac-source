@@ -477,7 +477,7 @@ export default function AppSettingsTab() {
           {!tagsLoading &&
             tags.map((t) => (
               <div key={t.id} style={categoryChipStyle}>
-                {t.name}
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</span>
                 {/* An owner may always delete any tag. A member may delete only one they created
                     AND that nobody else has applied yet -- the same shape as the (unshipped-to-this-
                     screen) rename rule, and the server is the one deciding it: `t.deletable` is
@@ -717,4 +717,7 @@ const categoryChipStyle = {
   borderRadius: 999,
   fontSize: 14,
   fontWeight: 'var(--weight-semibold)',
+  // One long tag wraps inside its chip rather than widening the page (Duet, 2026-12-18).
+  maxWidth: '100%',
+  boxSizing: 'border-box',
 };

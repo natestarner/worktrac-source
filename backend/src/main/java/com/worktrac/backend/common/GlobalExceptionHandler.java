@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -181,8 +182,16 @@ public class GlobalExceptionHandler {
     // The database is unreachable/erroring (e.g. connection pool exhausted, outage). This is
     // transient from the client's point of view -- the frontend's offline mode treats any 5xx as
     // "server unreachable" and queues/retries the write rather than treating it as a rejection.
-    @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<ApiError> handleDataAccess(DataAccessException ex, HttpServletRequest request) {
+    //
+    // CannotCreateTransactionException is the same failure arriving by another route: a pool that
+    // stays exhausted past connection-timeout inside a @Transactional method fails while OPENING the
+    // transaction, and Spring reports that as a TransactionException, which is not a
+    // DataAccessException. It fell through to the catch-all as a 500, so login, register and
+    // confirm-email answered "something went wrong on our end" while lower's pool was saturated
+    // (Duet, Dec 18; the Dec 16/17 "Connection is not available" entries). The client retries both
+    // the same way; the 503 is the honest answer and files it under DATABASE on the Errors tab.
+    @ExceptionHandler({DataAccessException.class, CannotCreateTransactionException.class})
+    public ResponseEntity<ApiError> handleDataAccess(RuntimeException ex, HttpServletRequest request) {
         log.error("Database access error", ex);
         recordIfRegistrationRoute(request, "Database access error: " + ex.getMessage());
         serverErrorRecorder.record(ServerErrorRecorder.Kind.DATABASE, 503, request, ex);

@@ -115,13 +115,16 @@ export function formatPrBreakdown(entry, defaultUnit, { limit = Infinity } = {})
     // the nonsense "2xx12".
     let body;
     if (isHold) {
-      body = loaded ? `${w(run.weightLb)}${defaultUnit} ${formatRestTime(run.durationSeconds)}` : formatRestTime(run.durationSeconds);
+      body = loaded ? `${w(run.weightLb)} ${defaultUnit} × ${formatRestTime(run.durationSeconds)}` : formatRestTime(run.durationSeconds);
     } else {
-      body = loaded ? `${w(run.weightLb)}${defaultUnit}×${run.reps}` : `${run.reps}`;
+      body = loaded ? `${w(run.weightLb)} ${defaultUnit} × ${run.reps}` : `${run.reps}`;
     }
     // A leading multiplier reads as "three sets of", which is how the work was actually done --
     // and is what keeps a ten-set session from becoming ten unreadable lines.
-    return run.count > 1 ? `${run.count}×${body}` : body;
+    //
+    // Spaced, like every other caption on the board ("185 lb × 6"). Only set PILLS are compact;
+    // this is a caption, and "2×135lb×10" read as one token (Duet, 2026-12-18).
+    return run.count > 1 ? `${run.count} × ${body}` : body;
   };
   const shown = runs.slice(0, limit).map(label).join(', ');
   // Count the SETS the visible runs account for, not the runs -- "+2 more" has to mean two more

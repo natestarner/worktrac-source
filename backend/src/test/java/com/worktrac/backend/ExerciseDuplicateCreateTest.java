@@ -25,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Creating an exercise that already exists returns the existing one rather than inserting a second
@@ -202,5 +204,51 @@ class ExerciseDuplicateCreateTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertNotEquals(mine.get("id").asLong(), objectMapper.readTree(response).get("id").asLong());
+    }
+
+    // Renaming onto a name the household already has would leave two exercises nobody can tell
+    // apart in the picker -- the same reason a create resolves to the existing row. Rename is a
+    // GATED write, so here a 409 is safe: it surfaces as the server's message, never discards.
+    @Test
+    void aRenameOntoAnExistingNameIsRefusedIgnoringCase() throws Exception {
+        add("Zorp Press", "strength");
+        JsonNode other = add("Zorp Row", "strength");
+
+        mockMvc.perform(put("/api/exercises/" + other.get("id").asLong())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body("zorp PRESS", null, null))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("already an exercise called")));
+
+        assertEquals(1, countNamed("Zorp Press"));
+        assertEquals(1, countNamed("Zorp Row"));
+    }
+
+    @Test
+    void aRenameThatOnlyChangesTheCaseOfItsOwnNameIsAllowed() throws Exception {
+        JsonNode mine = add("zorp curl", "strength");
+
+        String response = mockMvc.perform(put("/api/exercises/" + mine.get("id").asLong())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body("Zorp Curl", null, null))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertEquals("Zorp Curl", objectMapper.readTree(response).get("name").asText());
+    }
+
+    // A timed exercise and a reps one may share a name (the create rule above), so a rename may too.
+    @Test
+    void aRenameOntoTheNameOfADifferentMeasureIsAllowed() throws Exception {
+        add("Zorp Hang", "duration");
+        JsonNode reps = add("Zorp Hang Reps", "strength");
+
+        mockMvc.perform(put("/api/exercises/" + reps.get("id").asLong())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body("Zorp Hang", null, null))))
+                .andExpect(status().isOk());
     }
 }

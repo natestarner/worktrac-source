@@ -45,3 +45,28 @@ export function endIsoFor(startedAt, timeStr) {
   const nextDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1, hours, minutes, 0, 0);
   return (nextDay.getTime() - startMinute <= NEXT_DAY_LIMIT_MS ? nextDay : sameDay).toISOString();
 }
+
+// The server's refusals for a new start (WorkoutSessionService#editSession): the start itself, and
+// the end it carries along, since a move keeps the workout's length.
+export function startProblem(session, startIso, nowMs) {
+  const start = new Date(startIso).getTime();
+  if (start > nowMs) return "A workout can't start in the future.";
+  if (session.endedAt != null) {
+    const movedEnd = new Date(session.endedAt).getTime() + (start - new Date(session.startedAt).getTime());
+    if (movedEnd > nowMs) return "A workout can't end in the future.";
+  }
+  return null;
+}
+
+// The server's refusals for a new end (WorkoutSessionService#checkedEnd).
+export function endProblem(session, endIso, nowMs) {
+  const end = new Date(endIso).getTime();
+  const start = new Date(session.startedAt).getTime();
+  if (end < start) return "A workout can't end before it starts.";
+  if (end > nowMs) return "A workout can't end in the future.";
+  if (end - start > MAX_LENGTH_MS) return "A workout can't be longer than 24 hours.";
+  return null;
+}
+
+// WorkoutSessionService.MAX_EDITED_LENGTH.
+export const MAX_LENGTH_MS = 24 * 60 * 60 * 1000;

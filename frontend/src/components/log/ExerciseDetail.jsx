@@ -50,6 +50,7 @@ import { formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } fro
 import { formatSetSpaced } from '../../utils/formatSet';
 import { formatStepTarget } from '../../utils/timedSteps';
 import WeightRepsStepper from './WeightRepsStepper';
+import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import CustomFieldEditorModal from '../shared/CustomFieldEditorModal';
 import ConfigureExerciseModal from '../shared/ConfigureExerciseModal';
@@ -894,7 +895,7 @@ export default function ExerciseDetail({
     commitDraft({ weight: Math.max(0, Math.round((weightValue - weightStep) * 2) / 2) });
   }
   function incWeight() {
-    commitDraft({ weight: Math.round((weightValue + weightStep) * 2) / 2 });
+    commitDraft({ weight: clampWeight(Math.round((weightValue + weightStep) * 2) / 2) });
   }
   // The second stepper is Reps or Time depending on the exercise. Reps clamps at 0. Time steps in
   // 5s -- the granularity a hold is actually worth adjusting by -- and stepping off the bottom
@@ -1652,8 +1653,11 @@ export default function ExerciseDetail({
                 // treats as terminal, so an offline-queued set would be DISCARDED rather than
                 // corrected. Refusing the number here costs nothing; refusing it at the wire costs
                 // the set.
-                onChange={(weight) => commitDraft({ weight: Math.max(0, weight) })}
+                // And capped at the column (FIELD_LIMITS.maxWeight) for the same reason: over it
+                // the server answers 400 and the queued set is lost (Duet, 2026-12-18).
+                onChange={(weight) => commitDraft({ weight: clampWeight(weight) })}
                 atMin={weightValue <= 0}
+                max={FIELD_LIMITS.maxWeight}
               />
               {/* The second stepper is the whole feature: same control, same layout, only its
                   meaning changes with the exercise. A hold shows m:ss -- the same shape the timer
@@ -2086,6 +2090,9 @@ const pinnedNoteStyle = {
   color: 'var(--color-muted)',
   cursor: 'pointer',
   marginBottom: 'var(--space-2)',
+  // A note is free text: one long unbroken word wraps inside the box instead of widening the page.
+  overflowWrap: 'anywhere',
+  minWidth: 0,
 };
 
 // A note scoped to the current session -- accent border distinguishes it from the
@@ -2109,6 +2116,11 @@ function setupPillStyle(value) {
     fontWeight: 'var(--weight-semibold)',
     cursor: 'pointer',
     whiteSpace: 'nowrap',
+    // A long value is cut with an ellipsis inside the screen, never past its edge (Duet,
+    // 2026-12-18: one unbroken word pushed the page 155px wide). Tapping opens the whole value.
+    maxWidth: '100%',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   };
 }
 

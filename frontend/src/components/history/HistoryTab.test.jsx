@@ -552,6 +552,20 @@ describe('HistoryTab search by date', () => {
     });
   });
 
+  // Duet, 2026-12-18: "Today · 8:59 AM–8:59 AM" for a workout under a minute.
+  it('shows one time for a workout whose start and end fall in the same minute', async () => {
+    const quick = {
+      id: 9,
+      startedAt: '2026-07-08T12:00:05Z',
+      endedAt: '2026-07-08T12:00:40Z',
+      entries: [{ exerciseId: 3, exerciseName: 'Deadlift', sets: [{ weight: 315, reps: 3, unit: 'lb' }], note: null }],
+    };
+    useHistory.mockReturnValue({ loading: false, history: [quick] });
+    renderHistoryTab();
+    await screen.findByText('Deadlift');
+    expect(screen.getByText(`Jul 8 · ${formatTime(quick.startedAt)}`)).toBeInTheDocument();
+  });
+
   it('on Free, a day before the window says it may be in the full history, not that nothing happened', async () => {
     useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], account: { plan: 'FREE' } });
     // The window starts partway into the month the calendar opens on (Jul 5), so a day before it

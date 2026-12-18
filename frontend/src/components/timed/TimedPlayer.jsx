@@ -78,6 +78,12 @@ const FLY_MS = 500;
 
 export default function TimedPlayer() {
   const play = useTimedPlay();
+  // The player opens at its own top, where End and Minimize are. It kept the scroll of the page it
+  // was opened from, so on a phone held sideways (844x389) it opened with End scrolled out of view
+  // (Duet, 2026-12-18).
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   if (!play.ready) return null;
   // Nothing on this device to play (a link, a run already saved): the Log page.
   if (!play.run) return <Navigate to={LOG_PATH} replace />;
@@ -279,47 +285,53 @@ function Playing() {
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
 
-      {/* What comes next, and the way there. The one button that says where a tap goes. Locked, it
-          only shows what is next. */}
-      <div ref={nextBarRef}>
-        <NextBar
-          label={following ? 'Up next' : next.label}
-          name={nextLine(view)}
-          row={nextRow}
-          thumbRef={nextThumbRef}
-          primary={next.primary}
-          resting={!onStep}
-          disabled={locked || following}
-          onClick={next.act === 'done' ? play.done : play.skip}
-        />
-      </div>
-
-      {following ? (
-        <FollowerControls play={play} view={view} now={now} />
-      ) : locked ? (
-        <HoldToUnlock onUnlock={() => setLocked(false)} />
-      ) : (
-        <div className="player-controls">
-          <PlayerControl icon={IconLock} label="Lock controls" caption="Lock" onClick={() => setLocked(true)} />
-          <PlayerControl icon={IconSkipBack} label="Back" caption="Back" onClick={play.back} />
-          <button
-            type="button"
-            className="player-pause pressable"
-            aria-label={view.paused ? 'Resume' : 'Pause'}
-            onClick={play.togglePause}
-          >
-            {view.paused ? <IconPlay size={30} /> : <IconPause size={30} />}
-          </button>
-          <PlayerControl icon={IconSkipForward} label="Skip step" caption="Skip" onClick={play.skip} />
-          <PlayerControl
-            text="+30"
-            label="Add time, 30 seconds"
-            caption="Add time"
-            onClick={play.addTime}
-            disabled={view.waits}
+      {/* The dock: the Next bar and the controls under it. A box of its own only on a phone held
+          sideways, where the page scrolls (index.css) and the dock stays on screen at the bottom;
+          everywhere else `display: contents`, so the column is laid out exactly as without it.
+          Always rendered, so the controls keep their tree position (HoldToUnlock holds state). */}
+      <div className="player-dock">
+        {/* What comes next, and the way there. The one button that says where a tap goes. Locked, it
+            only shows what is next. */}
+        <div ref={nextBarRef}>
+          <NextBar
+            label={following ? 'Up next' : next.label}
+            name={nextLine(view)}
+            row={nextRow}
+            thumbRef={nextThumbRef}
+            primary={next.primary}
+            resting={!onStep}
+            disabled={locked || following}
+            onClick={next.act === 'done' ? play.done : play.skip}
           />
         </div>
-      )}
+
+        {following ? (
+          <FollowerControls play={play} view={view} now={now} />
+        ) : locked ? (
+          <HoldToUnlock onUnlock={() => setLocked(false)} />
+        ) : (
+          <div className="player-controls">
+            <PlayerControl icon={IconLock} label="Lock controls" caption="Lock" onClick={() => setLocked(true)} />
+            <PlayerControl icon={IconSkipBack} label="Back" caption="Back" onClick={play.back} />
+            <button
+              type="button"
+              className="player-pause pressable"
+              aria-label={view.paused ? 'Resume' : 'Pause'}
+              onClick={play.togglePause}
+            >
+              {view.paused ? <IconPlay size={30} /> : <IconPause size={30} />}
+            </button>
+            <PlayerControl icon={IconSkipForward} label="Skip step" caption="Skip" onClick={play.skip} />
+            <PlayerControl
+              text="+30"
+              label="Add time, 30 seconds"
+              caption="Add time"
+              onClick={play.addTime}
+              disabled={view.waits}
+            />
+          </div>
+        )}
+      </div>
 
       {showPlan && <PlanSheet view={view} run={run} personOf={personOf} rowOf={rowOf} onClose={() => setShowPlan(false)} />}
       {showPeople && <PeopleSheet onClose={() => setShowPeople(false)} />}

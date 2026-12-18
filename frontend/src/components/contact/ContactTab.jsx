@@ -9,7 +9,6 @@ import TextArea from '../shared/TextArea';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { sendContactMessage } from '../../api/contact';
 import { useAppState } from '../../context/AppStateContext';
-import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useOutboxCount } from '../../hooks/useOutboxCount';
@@ -42,7 +41,6 @@ export default function ContactTab() {
   const goBack = useGoBack();
   const location = useLocation();
   const { activePersonId, contactDraft, setContactDraft, clearContactDraft } = useAppState();
-  const { showToast } = useUI();
   const online = useOnlineStatus();
   const unsyncedWrites = useOutboxCount();
   const { pending, run } = useGatedMutation();
@@ -112,8 +110,9 @@ export default function ContactTab() {
       clearContactDraft();
       clearClientError();
       clearBootFailure();
+      // The "Message sent" panel is the confirmation (a status region, so it is announced too). A toast
+      // saying the same thing on top of it was the same news twice (Duet, 2026-12-18).
       setSent(true);
-      showToast('Thanks. Your message is on its way.');
     },
     {
       offlineMessage: 'Sending a message needs a connection.',

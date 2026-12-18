@@ -6,6 +6,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { formatRestTime, MIN_HOLD_SECONDS } from '../../utils/datetime';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import WeightRepsStepper from '../log/WeightRepsStepper';
+import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import DurationWheel from './DurationWheel';
 import Modal from './Modal';
 import { cancelButtonStyle } from './ConfirmDialog';
@@ -82,12 +83,13 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
         value={weight}
         size="sm"
         onDec={() => setWeight(Math.max(0, Math.round((weight - step) * 2) / 2))}
-        onInc={() => setWeight(Math.round((weight + step) * 2) / 2)}
+        onInc={() => setWeight(clampWeight(Math.round((weight + step) * 2) / 2))}
         // Clamped like the - button is: a typed "-50" parses to -50, and EditSetRequest answers a
         // negative weight with a 400 -- terminal for a durable write, so the edit would be
         // discarded rather than corrected.
-        onChange={(next) => setWeight(Math.max(0, next))}
+        onChange={(next) => setWeight(clampWeight(next))}
         atMin={weight <= 0}
+        max={FIELD_LIMITS.maxWeight}
       />
       {isDuration ? (
         <>

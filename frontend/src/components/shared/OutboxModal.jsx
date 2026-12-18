@@ -14,12 +14,16 @@ import { IconTrash } from './icons';
 // Discard is offered on EVERY row, not just the ones marked stuck. Gating the escape hatch on the
 // app's own opinion of what is stuck would withhold it in exactly the case nobody predicted, which
 // is the case it exists for.
-export default function OutboxModal({ items, onDiscard, onClearAll, onClose }) {
+export default function OutboxModal({ items, online = false, onDiscard, onClearAll, onClose }) {
   const anyDead = items.some((item) => item.dead);
   return (
     <Modal width={360} onClose={onClose} title={`Waiting to sync (${items.length})`}>
       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-5)' }}>
-        These will send automatically once you&rsquo;re back online.
+        {/* Online they are being sent now: "once you're back online" read as a fault to someone
+            who was online (Duet, 2026-12-18). */}
+        {online
+          ? 'These are sending now.'
+          : <>These will send automatically once you&rsquo;re back online.</>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', maxHeight: '50vh', overflowY: 'auto' }}>
         {items.length === 0 && (

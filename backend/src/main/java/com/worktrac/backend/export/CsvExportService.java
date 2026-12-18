@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -150,7 +151,7 @@ public class CsvExportService {
         String csv = join(rows);
 
         String today = DATE_FMT.format(Instant.now());
-        String filename = person.getName().replaceAll("\\s+", "-") + "-workout-data-" + today + ".csv";
+        String filename = safeFileName(person.getName()) + "-workout-data-" + today + ".csv";
         return new CsvExport(filename, csv);
     }
 
@@ -168,11 +169,13 @@ public class CsvExportService {
             for (PersonDto person : people) {
                 CsvExport csvExport = export(access, person.id());
                 String entryName = csvExport.filename();
-                if (!usedEntryNames.add(entryName)) {
-                    // Two people share a display name -- disambiguate by id rather than
-                    // silently overwriting or failing on a duplicate zip entry.
+                // Compared ignoring case: Windows and macOS file systems do, so "QA Twin" and
+                // "qa twin" unzipped over each other (Duet, Dec 18, F17). Two people whose names
+                // differ only by case, or share one, are told apart by id rather than silently
+                // overwriting or failing on a duplicate zip entry.
+                if (!usedEntryNames.add(entryName.toLowerCase(Locale.ROOT))) {
                     entryName = entryName.replace(".csv", "-" + person.id() + ".csv");
-                    usedEntryNames.add(entryName);
+                    usedEntryNames.add(entryName.toLowerCase(Locale.ROOT));
                 }
                 zip.putNextEntry(new ZipEntry(entryName));
                 zip.write(csvExport.bytes());
@@ -185,6 +188,20 @@ public class CsvExportService {
         String today = DATE_FMT.format(Instant.now());
         String filename = "workout-data-all-people-" + today + ".zip";
         return new ZipExport(filename, buffer.toByteArray());
+    }
+
+    // A person's name as a file name every system can write. A name is free text, so "A/B: Kid?"
+    // made a FOLDER inside the zip ("A") holding a name Windows refuses (":" and "?"), and the
+    // whole archive failed to unzip there (Duet, Dec 18, F17). Windows' reserved characters, path
+    // separators and control characters become "-", as whitespace always did; runs of "-" collapse,
+    // and a name that leaves nothing (all symbols) falls back to "person". Leading and trailing dots
+    // go too: Windows drops a trailing one, and a leading one hides the file elsewhere.
+    static String safeFileName(String name) {
+        String cleaned = (name == null ? "" : name)
+                .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\s]+", "-")
+                .replaceAll("-{2,}", "-")
+                .replaceAll("^[-.]+|[-.]+$", "");
+        return cleaned.isEmpty() ? "person" : cleaned;
     }
 
     // A StringBuilder, NOT stream().reduce((a, b) -> a + "\n" + b).

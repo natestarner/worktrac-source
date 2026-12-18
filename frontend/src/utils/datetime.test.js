@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  dateAxisFormatter,
   formatDateLabel,
   formatRestTime,
   formatTime,
@@ -32,6 +33,21 @@ describe('formatDateLabel', () => {
 
   it('labels older dates with month/day', () => {
     expect(formatDateLabel('2020-01-15')).toBe('Jan 15');
+  });
+});
+
+describe('dateAxisFormatter', () => {
+  const now = new Date(2026, 11, 18);
+
+  it('leaves the year off while everything plotted is this year', () => {
+    const format = dateAxisFormatter(['2026-03-04', '2026-11-30'], now);
+    expect(format('2026-03-04')).toBe('Mar 4');
+  });
+
+  it('puts the year on every tick once anything plotted is from another year', () => {
+    const format = dateAxisFormatter(['2022-03-04', '2026-03-04'], now);
+    expect(format('2022-03-04')).toBe('Mar 4, 2022');
+    expect(format('2026-03-04')).toBe('Mar 4, 2026');
   });
 });
 

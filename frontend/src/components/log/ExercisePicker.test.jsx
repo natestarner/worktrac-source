@@ -15,6 +15,11 @@ import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 // this layer. The hook's own measurement is proven where layout is real:
 // e2e/tests/picker-bounds.spec.ts.
 vi.mock('../../hooks/useChipRowOverflow', () => ({ useChipRowOverflow: vi.fn() }));
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('../../hooks/useAccountAccess', () => ({
+  useAccountAccess: () => ({ canWritePerson: () => true, readOnlyMessage: () => '' }),
+}));
 
 const NOTHING_HIDDEN = { overflowing: false, firstHiddenIndex: -1 };
 
@@ -406,5 +411,34 @@ describe('ExercisePicker chip pictures', () => {
     expect(chip.querySelector('.exercise-thumb').getAttribute('aria-hidden')).toBe('true');
     expect(chip.querySelector('img').getAttribute('alt')).toBe('');
     expect(within(chip).getByText('Barbell Bench Press').className).toBe('picker-chip-name');
+  });
+});
+
+// Duet, 2026-12-18 (F4): an invited Max opened his Log page while his dad ran the family routine and
+// saw only Start on it. Join is offered above the list, by name, as on the Routines tab.
+describe('ExercisePicker: a family routine running on another phone', () => {
+  beforeEach(() => {
+    vi.mocked(useChipRowOverflow).mockReturnValue(NOTHING_HIDDEN);
+    mockNavigate.mockClear();
+  });
+
+  it('offers Join for it, naming who and which routine, and opens the follow page', () => {
+    const routines = [
+      { id: 5, name: 'Legs', family: true },
+      { id: 6, name: 'Arms', family: false },
+    ];
+    const joinableGroups = new Map([['5', { groupKey: 'g-1', routineId: 5, starterName: 'Nate' }]]);
+    renderPicker({ routines, joinableGroups, personId: 9 });
+
+    expect(screen.getByText('Nate is doing Legs now')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Join Nate on their phone' }));
+    expect(mockNavigate).toHaveBeenCalledWith(expect.stringContaining('g-1'));
+    // Start stays on every routine.
+    expect(screen.getByRole('button', { name: /Legs/ })).toBeInTheDocument();
+  });
+
+  it('offers no Join when nothing is running', () => {
+    renderPicker({ routines: [{ id: 5, name: 'Legs', family: true }] });
+    expect(screen.queryByRole('button', { name: /^Join/ })).not.toBeInTheDocument();
   });
 });

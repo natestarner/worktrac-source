@@ -78,6 +78,9 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
 
     // Sam's own phone: Join on the routine opens the player in step, with only Leave.
     await loginAs(page, sam.email, sam.password);
+    // The Log page offers the same Join, at its top, while the routine runs (Duet, Dec 18).
+    await openTab(page, 'Log', /\/app\/log/);
+    await expect(page.getByRole('button', { name: 'Join Nate on their phone' })).toBeVisible({ timeout: 20000 });
     await openTab(page, 'Routines', /\/app\/routines$/);
     await expect(page.getByText('Nate is doing this now', { exact: true })).toBeVisible({ timeout: 20000 });
     await page.getByRole('button', { name: 'Join Nate on their phone' }).click();

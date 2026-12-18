@@ -573,6 +573,11 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
 - **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
   run started alone; empty if never done, and empty where members can't see each other). The app
   ticks it, filtered to who this login can still log for.
+- **The sheet reads the routine from the LIVE list and follows `lastTogether` until a box is touched**
+  (`useRoutineStart`'s `askingNow`, `WhoIsDoingThisSheet`'s `chosenByHand`). Opened straight after a
+  reload it starts from the list restored off the device, which can predate the last run's other sets;
+  the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
+  the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
 - **The report's `people` is the person first, then the others by name; only the person where
   members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
 - **History is unchanged on purpose**: naming the others there would put another person's data

@@ -35,4 +35,21 @@ export const FIELD_LIMITS = {
   // exercise is a durable write, so the server's 403 would arrive at sync time and be discarded
   // silently along with anything queued behind its temp id.
   maxOwnExercises: 1000,
+
+  // Not a length: the largest weight any weight column holds (workout_sets.weight,
+  // routine_exercises / routine_step_targets.target_weight, check_ins.body_weight are all
+  // DECIMAL(6,2)), mirroring the backend's WeightLimits.MAX. Above it a set used to reach SQL
+  // Server, fail as a 503, and retry forever in the outbox; the server now answers 400, which for a
+  // durable write is terminal -- so the box must never produce one.
+  maxWeight: 9999.99,
+
+  // Not a length: the most tags one exercise may carry for a person, mirroring ExerciseTagsRequest's
+  // @Size(max = 50). Past it the server answers 400 and Customize said only "That didn't save. Try
+  // again." -- which never worked on retry -- and cleared what was typed (Duet, 2026-12-18, F13).
+  maxTagsPerExercise: 50,
 };
+
+// A weight as the app may send it: never negative (a 400), never past the column (a 400).
+export function clampWeight(value) {
+  return Math.min(FIELD_LIMITS.maxWeight, Math.max(0, value));
+}

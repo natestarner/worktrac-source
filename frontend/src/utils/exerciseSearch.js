@@ -13,12 +13,21 @@ import { exerciseMuscles, muscleName } from './muscles';
 // app asking Huddle finds what typing here finds. Change both together:
 // shared/exercise-search/cases.json is checked by this file's tests and by ExerciseSearchCasesTest.
 
+// Case and accents ignored: "emile" finds "Émile", and "émile" finds "Emile" (Duet, 2026-12-18).
+// Lowercase, decompose, drop the combining marks. Matching only: names are always SHOWN as written,
+// and the "same name" check in searchable() keeps SQL Server's accent-sensitive comparison.
+// ExerciseSearch.java#fold is the same three steps.
+const MARKS = /\p{M}/gu;
+export function foldForSearch(text) {
+  return text.toLowerCase().normalize('NFD').replace(MARKS, '');
+}
+
 function tokensOf(term) {
-  return term.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return foldForSearch(term.trim()).split(/\s+/).filter(Boolean);
 }
 
 function rank(name, rawTerm, tokens) {
-  const lowerName = name.toLowerCase();
+  const lowerName = foldForSearch(name);
   if (lowerName.startsWith(rawTerm)) return 0;
   if (lowerName.includes(rawTerm)) return 1;
   if (tokens.every((t) => lowerName.includes(t))) return 2;
@@ -29,7 +38,7 @@ function rank(name, rawTerm, tokens) {
 // bar) that only need "does this name match", not a ranked/sorted list. A blank term matches
 // everything, so a caller can call this unconditionally without special-casing "no filter typed".
 export function matchesSearch(name, term) {
-  const rawTerm = (term || '').trim().toLowerCase();
+  const rawTerm = foldForSearch((term || '').trim());
   if (!rawTerm) return true;
   return rank(name, rawTerm, tokensOf(term)) !== null;
 }
@@ -69,7 +78,7 @@ function rankExercise(ex, rawTerm, tokens) {
 // account first. Search only -- the library row is untouched and still reachable wherever it is
 // already in someone's list.
 export function searchExercises(catalog, term) {
-  const rawTerm = term.trim().toLowerCase();
+  const rawTerm = foldForSearch(term.trim());
   if (!rawTerm) return [];
   const tokens = tokensOf(term);
 
@@ -99,7 +108,7 @@ function searchable(catalog) {
 // result with nothing highlighted otherwise looks arbitrary. "Also called OHP" for an alias match,
 // "Works Chest" for a muscle match, null for a name match.
 export function matchReason(ex, term) {
-  const rawTerm = (term || '').trim().toLowerCase();
+  const rawTerm = foldForSearch((term || '').trim());
   if (!rawTerm) return null;
   const tokens = tokensOf(term);
   if (rank(ex.name, rawTerm, tokens) !== null) return null;
@@ -151,19 +160,41 @@ function createdByLabel(ex) {
 }
 
 // Splits `name` into segments for highlighting, marking the parts that match any token of
-// `term`. Case-insensitive; matches are found independently per token against the original
-// (non-lowercased) name so the rendered text preserves its real casing.
+// `term`. Case- and accent-insensitive; matches are found independently per token against the
+// folded name, then mapped back onto the original so the rendered text keeps its real casing and
+// accents.
+//
+// Folding can change a string's length (a name typed with separate combining accents loses them),
+// so the folded text is built one character at a time with each folded character pointing back at
+// the original position it came from. Indexing the folded string straight into the original would
+// shift every highlight after the first accent.
 export function highlightMatches(name, term) {
   const tokens = tokensOf(term);
   if (tokens.length === 0) return [{ text: name, matched: false }];
 
-  const lowerName = name.toLowerCase();
+  let folded = '';
+  const origin = []; // folded index -> original index
+  for (let i = 0; i < name.length; ) {
+    const cp = name.codePointAt(i);
+    const width = cp > 0xffff ? 2 : 1;
+    const piece = foldForSearch(name.slice(i, i + width));
+    for (let k = 0; k < piece.length; k++) origin.push(i);
+    folded += piece;
+    i += width;
+  }
+  origin.push(name.length);
+
   const matchedMask = new Array(name.length).fill(false);
   for (const token of tokens) {
     let from = 0;
     let idx;
-    while ((idx = lowerName.indexOf(token, from)) !== -1) {
-      for (let i = idx; i < idx + token.length; i++) matchedMask[i] = true;
+    while ((idx = folded.indexOf(token, from)) !== -1) {
+      const start = origin[idx];
+      // Through the end of the last matched character, so a combining accent after it stays with it.
+      const lastStart = origin[idx + token.length - 1];
+      let end = origin.findIndex((o, f) => f >= idx + token.length && o > lastStart);
+      end = end === -1 ? name.length : origin[end];
+      for (let i = start; i < end; i++) matchedMask[i] = true;
       from = idx + token.length;
     }
   }

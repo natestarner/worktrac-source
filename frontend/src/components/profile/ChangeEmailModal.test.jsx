@@ -108,6 +108,24 @@ describe('ChangeEmailModal', () => {
     expect(startEmailChange).not.toHaveBeenCalled();
   });
 
+  // Duet, 2026-12-18: "Enter your current password." stayed up after the address was retyped.
+  it('drops an old error as soon as either field is edited', async () => {
+    renderModal();
+    fireEvent.change(await screen.findByLabelText('New email'), { target: { value: 'new@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter your current password.');
+
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'notanemail' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // (Submitting "notanemail" is the browser's to refuse, with its own bubble, as Duet saw.)
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'OLD@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("That's already your email.");
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'p' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('a login with no password proves itself with the provider it signs in with', async () => {
     methods = { hasPassword: false, connected: [{ provider: 'apple' }] };
     renderModal();

@@ -248,7 +248,7 @@ describe('OfflineBanner', () => {
 
     const countButton = await screen.findByRole('button', { name: '1 change waiting to sync' });
     const run = countButton.parentElement;
-    expect(run.textContent).toBe('Offline: 1 change waiting to sync. They’ll sync when you reconnect.');
+    expect(run.textContent).toBe('Offline: 1 change waiting to sync. It’ll sync when you reconnect.');
     expect(run.firstElementChild).toHaveAttribute('aria-hidden', 'true'); // the dot
   });
 

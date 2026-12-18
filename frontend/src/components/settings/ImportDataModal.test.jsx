@@ -130,9 +130,31 @@ describe('ImportDataModal', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
   });
 
+  // Duet, 2026-12-18: a file where every row failed said "All 0 rows are already in Sam's history".
+  it('says the rows could not be read when none could, never that they are already there', async () => {
+    previewImport.mockResolvedValue(
+      preview({ setCount: 0, sessionCount: 0, skippedDuplicateCount: 0, rowErrors: [{ line: 2, message: 'Bad date' }, { line: 3, message: 'Bad date' }] }),
+    );
+    renderModal();
+    chooseFile();
+
+    expect(await screen.findByText('Nothing to import. None of the 2 rows can be read; see below.')).toBeInTheDocument();
+    expect(screen.queryByText(/already in/)).not.toBeInTheDocument();
+  });
+
+  it('names both when some rows are already there and the rest cannot be read', async () => {
+    previewImport.mockResolvedValue(
+      preview({ setCount: 0, sessionCount: 0, skippedDuplicateCount: 4, rowErrors: [{ line: 2, message: 'Bad date' }] }),
+    );
+    renderModal();
+    chooseFile();
+
+    expect(await screen.findByText(/4 rows are already in .*history, and 1 row can.t be read/)).toBeInTheDocument();
+  });
+
   it('reports the defaults it applied before anything is committed', async () => {
     previewImport.mockResolvedValue(
-      preview({ appliedDefaults: ['No Weight column -- every set is imported as bodyweight (0).'] }),
+      preview({ appliedDefaults: ['No Weight column: every set is imported as bodyweight (0).'] }),
     );
     renderModal();
     chooseFile();
@@ -158,6 +180,25 @@ describe('ImportDataModal', () => {
 
     expect(await screen.findByText('Import complete')).toBeInTheDocument();
     expect(screen.getByText(/Undo this import from the Data section/)).toBeInTheDocument();
+  });
+
+  // After the import the notes say what happened, not what will (Duet, 2026-12-18).
+  it('reports the shared-list additions in the past tense once committed', async () => {
+    previewImport.mockResolvedValue(preview({ newExerciseNames: ['Neck Curl', 'Neck Bridge', 'Neck Roll'] }));
+    commitImport.mockResolvedValue(preview({ batchId: 7, newExerciseNames: ['Neck Curl', 'Neck Bridge', 'Neck Roll'] }));
+    renderModal();
+    chooseFile();
+    expect(await screen.findByText("3 exercises will be added to your household's shared lists.")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Import 3 sets/ }));
+
+    expect(await screen.findByText("3 exercises were added to your household's shared lists.")).toBeInTheDocument();
+  });
+
+  it('says dates and times are read as UTC', () => {
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: /What the file needs/ }));
+    expect(screen.getByText(/read as/)).toHaveTextContent('Dates and times are read as UTC');
   });
 
   // A gated write has no outbox behind it, so a failure must not also cost the person their file

@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { useUI } from '../../context/UIContext';
 import { queryKeys } from '../../api/queryKeys';
 import { addCheckIn, listCheckIns, removeCheckIn } from '../../api/checkIns';
 import { accountVocab } from '../../utils/accountVocab';
@@ -17,6 +18,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconClose } from '../shared/icons';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { FIELD_LIMITS } from '../../utils/fieldLimits';
 
 /**
  * Check-ins for the ACTIVE person: a weigh-in, a note, or both.
@@ -39,6 +41,7 @@ export default function CheckInsTab() {
   const { activePersonId, checkInDraft, setCheckInDraft, clearCheckInDraft } = useAppState();
   const { canWritePerson, isMember, isOwner, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
+  const { openConfirm } = useUI();
 
   const vocab = accountVocab(account?.vocab);
   const person = people.find((p) => String(p.id) === String(activePersonId));
@@ -103,6 +106,15 @@ export default function CheckInsTab() {
     },
   );
 
+  // The × asks first, like every other delete in the app: it removed the entry on the first tap,
+  // with no undo, beside the text a trainer reads (Duet, 2026-12-18).
+  function confirmDiscard(entry) {
+    openConfirm("This can't be undone.", () => discard(entry), {
+      title: `Remove the check-in from ${formatDateLabel(toLocalDateStr(entry.enteredAt))}?`,
+      confirmLabel: 'Remove',
+    });
+  }
+
   const nothingToSave = draft.bodyWeight === '' && draft.note.trim() === '';
 
   return (
@@ -120,6 +132,11 @@ export default function CheckInsTab() {
             id="check-in-weight"
             type="number"
             inputMode="decimal"
+            min={0}
+            // The column's ceiling (FIELD_LIMITS.maxWeight); past it the server says so, and the
+            // draft stays as typed.
+            max={FIELD_LIMITS.maxWeight}
+            step="any"
             value={draft.bodyWeight}
             onChange={(e) => setCheckInDraft({ bodyWeight: e.target.value })}
             style={inputStyle}
@@ -211,7 +228,7 @@ export default function CheckInsTab() {
                   </div>
                 )}
                 {entry.note && (
-                  <div style={{ fontSize: 'var(--text-sm)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{entry.note}</div>
+                  <div style={{ fontSize: 'var(--text-sm)', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.note}</div>
                 )}
               </div>
               {(entry.authoredByYou || !isMember) && (
@@ -220,7 +237,7 @@ export default function CheckInsTab() {
                     icon={IconClose}
                     label={`Remove check-in from ${formatDateLabel(toLocalDateStr(entry.enteredAt))}`}
                     tone="danger"
-                    onClick={() => discard(entry)}
+                    onClick={() => confirmDiscard(entry)}
                   />
                 </OfflineDisabledWrap>
               )}

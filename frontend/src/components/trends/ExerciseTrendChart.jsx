@@ -1,5 +1,5 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatDateLabel, formatRestTime } from '../../utils/datetime';
+import { dateAxisFormatter, formatRestTime } from '../../utils/datetime';
 import { convertWeight, displayWeight } from '../../utils/formulas';
 import { metricSpec } from './exerciseMetrics';
 import { dtoVolumeKind, formatVolume, volumeIsWeight } from '../../utils/sessionVolume';
@@ -64,7 +64,7 @@ function ChartTooltip({ active, payload, metric, defaultUnit }) {
         boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
       }}
     >
-      <div style={{ fontWeight: 700, marginBottom: 2 }}>{formatDateLabel(point.date)}</div>
+      <div style={{ fontWeight: 700, marginBottom: 2 }}>{dateAxisFormatter([point.date])(point.date)}</div>
       <div style={{ color: 'var(--color-muted)' }}>
         {spec.title} {valueText}
       </div>
@@ -106,7 +106,7 @@ export default function ExerciseTrendChart({ points, metric, defaultUnit }) {
         <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <XAxis
             dataKey="date"
-            tickFormatter={formatDateLabel}
+            tickFormatter={dateAxisFormatter(points.map((p) => p.date))}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={{ stroke: 'var(--color-border)' }}
             tickLine={false}

@@ -100,4 +100,14 @@ test.describe('Stepper increments', () => {
     await page.getByTitle('Increase Weight (lb)').click();
     await expect(weightValue(page)).toHaveValue('2.5');
   });
+
+  test('a weight is held to what the database can store, and the field says so', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await pickExercise(page, 'Barbell Bench Press');
+    // DECIMAL(6,2): 12000 would be refused by the server, which would end the queued set's retries.
+    await weightValue(page).fill('12000');
+    await weightValue(page).press('Enter');
+    await expect(weightValue(page)).toHaveValue('9999.99');
+    await expect(page.getByText('Up to 9,999.99', { exact: true })).toBeVisible();
+  });
 });

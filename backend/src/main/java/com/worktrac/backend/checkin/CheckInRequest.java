@@ -1,5 +1,7 @@
 package com.worktrac.backend.checkin;
 
+import com.worktrac.backend.common.WeightLimits;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -23,7 +25,8 @@ import java.time.Instant;
  */
 public record CheckInRequest(
         Instant enteredAt,
-        @DecimalMin(value = "0", message = "must be 0 or greater") BigDecimal bodyWeight,
+        @DecimalMin(value = "0", message = "must be 0 or greater")
+        @DecimalMax(value = WeightLimits.MAX, message = WeightLimits.MESSAGE) BigDecimal bodyWeight,
         @Pattern(regexp = "lb|kg", message = "must be lb or kg") String bodyWeightUnit,
         @Size(max = 2000, message = "must be 2000 characters or fewer") String note,
         Boolean visibleToPerson) {

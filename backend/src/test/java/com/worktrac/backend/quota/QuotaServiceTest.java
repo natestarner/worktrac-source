@@ -42,6 +42,20 @@ class QuotaServiceTest {
         assertThrows(ForbiddenException.class, () -> quotaService.requirePersonCapacity(1L, 10, BillingPlan.FREE, null));
     }
 
+    // A full 5-seat Pro plan holds 6 people (the trainer's own is free), so the gate refuses at 6,
+    // but the message must name the 5 seats Plan & billing shows ("5 of 5 clients"). It formatted
+    // the ceiling and said "covers 6 clients" (Duet, Dec 18, F15).
+    @Test
+    void theSeatRefusalNamesTheSeatsNotTheCeiling() {
+        assertDoesNotThrow(() -> quotaService.requirePersonCapacity(1L, 5, BillingPlan.PRO, 5));
+        ForbiddenException refused = assertThrows(ForbiddenException.class,
+                () -> quotaService.requirePersonCapacity(1L, 6, BillingPlan.PRO, 5));
+        org.assertj.core.api.Assertions.assertThat(refused.getMessage())
+                .startsWith("Your plan covers 5 clients.")
+                .doesNotContain("6")
+                .doesNotContain("--");
+    }
+
     @Test
     void everyQuotaRefusesWithForbiddenRatherThanTooManyRequests() {
         assertThrows(ForbiddenException.class, () -> quotaService.requireExerciseCapacity(1L, 10));
