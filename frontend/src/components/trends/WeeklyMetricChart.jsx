@@ -1,5 +1,5 @@
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatDateLabel } from '../../utils/datetime';
+import { dateAxisFormatter } from '../../utils/datetime';
 import { convertWeight } from '../../utils/formulas';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import ChartHelp from '../shared/ChartHelp';
@@ -37,7 +37,7 @@ export function ChartTooltip({ active, payload, metric, defaultUnit }) {
         boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
       }}
     >
-      <div style={{ fontWeight: 700, marginBottom: 2 }}>{formatDateLabel(point.weekStart)}</div>
+      <div style={{ fontWeight: 700, marginBottom: 2 }}>{dateAxisFormatter([point.weekStart])(point.weekStart)}</div>
       <div style={{ color: 'var(--color-muted)' }}>
         {reading}
       </div>
@@ -97,7 +97,7 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
         <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
           <XAxis
             dataKey="weekStart"
-            tickFormatter={formatDateLabel}
+            tickFormatter={dateAxisFormatter(weeks.map((w) => w.weekStart))}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={{ stroke: 'var(--color-border)' }}
             tickLine={false}

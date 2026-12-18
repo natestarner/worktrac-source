@@ -159,7 +159,12 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
         autoCapitalize="none"
         maxLength={FIELD_LIMITS.email}
         value={newEmail}
-        onChange={(e) => setNewEmail(e.target.value)}
+        onChange={(e) => {
+          setNewEmail(e.target.value);
+          // An error is about what was there when Change was tapped; editing answers it (Duet,
+          // 2026-12-18: "Enter your current password." stayed up beside the browser's own email hint).
+          setLocalError(null);
+        }}
       />
 
       {!noPassword && (
@@ -172,7 +177,10 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
             autoComplete="current-password"
             maxLength={FIELD_LIMITS.password}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setLocalError(null);
+            }}
           />
         </>
       )}

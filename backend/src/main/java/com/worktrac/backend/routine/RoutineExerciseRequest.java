@@ -1,5 +1,7 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.common.WeightLimits;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -28,7 +30,8 @@ import java.math.BigDecimal;
  */
 public record RoutineExerciseRequest(
         @NotNull Long exerciseId,
-        @DecimalMin(value = "0", message = "must be 0 or greater") BigDecimal targetWeight,
+        @DecimalMin(value = "0", message = "must be 0 or greater")
+        @DecimalMax(value = WeightLimits.MAX, message = WeightLimits.MESSAGE) BigDecimal targetWeight,
         @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
         @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit,
         // The step's stable id when this row is an existing step (RoutineExerciseDto.id); null for a

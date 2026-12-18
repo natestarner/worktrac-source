@@ -92,7 +92,8 @@ describe('ContactTab', () => {
     expect(payload.diagnostics.wasOnline).toBe(true);
 
     expect(await screen.findByText('Message sent')).toBeInTheDocument();
-    expect(showToast).toHaveBeenCalled();
+    // The panel is the confirmation; no toast says it again (Duet, 2026-12-18).
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   it('attaches the last render error the app hit', async () => {

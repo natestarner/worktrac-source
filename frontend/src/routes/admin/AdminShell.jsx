@@ -44,14 +44,18 @@ export default function AdminShell() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          // Wraps rather than scrolling sideways: ten tabs plus the account controls are wider than
+          // a tablet held upright (Duet, 2026-12-18, at 782px and 493px).
+          flexWrap: 'wrap',
+          gap: 12,
           padding: '16px 24px',
           borderBottom: '1px solid var(--color-border)',
           background: 'var(--color-surface)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Admin Portal</div>
-          <nav style={{ display: 'flex', gap: 4 }}>
+          <nav style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {TABS.map((tab) => (
               <NavLink
                 key={tab.path}
@@ -72,8 +76,8 @@ export default function AdminShell() {
             ))}
           </nav>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 13, color: 'var(--color-muted)' }}>{user?.email}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 }}>
+          <span style={{ fontSize: 13, color: 'var(--color-muted)', overflowWrap: 'anywhere' }}>{user?.email}</span>
           <button onClick={handleExit} style={linkButtonStyle}>
             Back to app
           </button>

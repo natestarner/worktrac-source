@@ -22,7 +22,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Free-text fields and collections had no upper bound, while the columns they land in do. The
@@ -159,5 +161,84 @@ class FieldSizeLimitTest extends AbstractIntegrationTest {
                                 "password", "password123",
                                 "personName", repeat(101)))))
                 .andExpect(status().isBadRequest());
+    }
+
+    // workout_sets.weight, routine_exercises.target_weight and check_ins.body_weight are all
+    // DECIMAL(6,2), so 9,999.99 is the most any of them can hold. Above it the insert failed in
+    // SQL Server and answered 503 -- TRANSIENT -- so a queued set of 10000 retried forever and
+    // blocked every write behind it (Duet's regression run, 2026-12-18). Each must now be a 400
+    // that says what the limit is.
+    private long exerciseId() throws Exception {
+        return objectMapper.readTree(mockMvc.perform(post("/api/exercises")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Zorp Heavy Pull"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions logLiveSet(long exerciseId, String weight)
+            throws Exception {
+        return mockMvc.perform(post("/api/people/" + personId + "/live-sets")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "exerciseId", exerciseId,
+                        "weight", new java.math.BigDecimal(weight),
+                        "reps", 5,
+                        "idempotencyKey", UUID.randomUUID().toString()))));
+    }
+
+    @Test
+    void aSetWeightOverTheColumnIsRefusedWithTheLimit() throws Exception {
+        logLiveSet(exerciseId(), "10000")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Weight must be 9,999.99 or less"));
+    }
+
+    @Test
+    void aSetWeightAtTheLimitIsStillAccepted() throws Exception {
+        logLiveSet(exerciseId(), "9999.99").andExpect(status().isOk());
+    }
+
+    @Test
+    void anEditedSetWeightOverTheColumnIsRefused() throws Exception {
+        long setId = objectMapper.readTree(logLiveSet(exerciseId(), "135")
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("set").get("id").asLong();
+
+        mockMvc.perform(patch("/api/sets/" + setId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("weight", 12345, "reps", 5))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Weight must be 9,999.99 or less"));
+    }
+
+    @Test
+    void aRoutineTargetWeightOverTheColumnIsRefusedWithTheLimit() throws Exception {
+        mockMvc.perform(post("/api/people/" + personId + "/routines")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "Too Heavy",
+                                "exercises", List.of(Map.of(
+                                        "exerciseId", exerciseId(),
+                                        "targetWeight", 100000,
+                                        "targetUnit", "lb"))))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Target weight must be 9,999.99 or less"));
+    }
+
+    @Test
+    void aCheckInBodyWeightOverTheColumnIsRefusedWithTheLimit() throws Exception {
+        mockMvc.perform(post("/api/people/" + personId + "/check-ins")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bodyWeight", 10000,
+                                "bodyWeightUnit", "lb"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Body weight must be 9,999.99 or less"));
     }
 }

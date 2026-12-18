@@ -2,6 +2,13 @@ import { useMemo, useState } from 'react';
 import SearchInput from '../shared/SearchInput';
 import { applyAdminTableView } from './adminTableView';
 import { loadTablePref, saveTablePref } from '../../lib/adminTablePrefs';
+import { useGrowingList } from '../history/useGrowingList';
+
+// Rows drawn at first, then per scroll. Accounts on lower is ~13,000 rows, and drawing them all froze
+// the tab for over 45s (Duet, 2026-12-18). Only the DRAWING is paged: the filter, the sort and the
+// "N of M" count still read every row, so filtering finds a row that has not been drawn.
+export const ADMIN_TABLE_FIRST_PAGE = 100;
+const ADMIN_TABLE_PAGE = 200;
 
 function sortState(direction) {
   if (direction === 'asc') return 'ascending';
@@ -33,6 +40,11 @@ export default function AdminTable({ tableId, name, columns, rows, rowKey, empty
     () => applyAdminTableView(columns, rows, query, activeSort),
     [columns, rows, query, activeSort],
   );
+  const { shown, more, sentinelRef } = useGrowingList(view.length, {
+    first: ADMIN_TABLE_FIRST_PAGE,
+    step: ADMIN_TABLE_PAGE,
+  });
+  const drawn = more ? view.slice(0, shown) : view;
 
   function commit(nextQuery, nextSort) {
     if (!tableId) return;
@@ -156,7 +168,7 @@ export default function AdminTable({ tableId, name, columns, rows, rowKey, empty
                 </td>
               </tr>
             ) : (
-              view.map((row) => (
+              drawn.map((row) => (
                 <tr key={rowKey(row)}>
                   {columns.map((column) => (
                     <td
@@ -177,6 +189,11 @@ export default function AdminTable({ tableId, name, columns, rows, rowKey, empty
           </tbody>
         </table>
       </div>
+      {more ? (
+        <div ref={sentinelRef} style={{ padding: 'var(--space-3) 0', color: 'var(--color-muted)', fontSize: 'var(--text-sm)', textAlign: 'center' }}>
+          Showing {shown.toLocaleString()} of {view.length.toLocaleString()}. Scroll for more, or filter.
+        </div>
+      ) : null}
     </div>
   );
 }

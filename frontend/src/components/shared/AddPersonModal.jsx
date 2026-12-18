@@ -54,6 +54,10 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
     {
       offlineMessage: 'Adding a person needs a connection.',
       errorMessage: "Couldn't add that person.",
+      // The refusal that reaches a person here is the plan's limit ("Your plan covers 5 clients.
+      // Move up a plan to add more."), written for them by QuotaService. Without it a full plan
+      // read as a fault (Duet, 2026-12-18, F15).
+      showServerMessage: true,
     },
   );
 

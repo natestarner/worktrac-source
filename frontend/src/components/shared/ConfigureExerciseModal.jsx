@@ -77,6 +77,9 @@ export default function ConfigureExerciseModal({
   const [note, setNote] = useState(exercise?.note || '');
   const [newFieldName, setNewFieldName] = useState('');
   const [newTagName, setNewTagName] = useState('');
+  // "Up to 50 tags" after a tag was refused at FIELD_LIMITS.maxTagsPerExercise; cleared by the next
+  // change to the tags or the typed name.
+  const [tagLimitHit, setTagLimitHit] = useState(false);
   const [busy, setBusy] = useState(false);
   // Closing with an edited name or standing note waits for that save (`closing`), and stays open
   // if it fails (`unsavedText`) -- see handleClose.
@@ -223,9 +226,17 @@ export default function ConfigureExerciseModal({
     }
   }
 
+  const atTagLimit = appliedTagNames.length >= FIELD_LIMITS.maxTagsPerExercise;
+
   async function toggleTag(tagName) {
     if (busy) return;
-    const next = isSelected(tagName)
+    const removing = isSelected(tagName);
+    if (!removing && atTagLimit) {
+      setTagLimitHit(true);
+      return;
+    }
+    setTagLimitHit(false);
+    const next = removing
       ? appliedTagNames.filter((n) => n.toLowerCase() !== tagName.toLowerCase())
       : [...appliedTagNames, tagName];
     await applyTags(next);
@@ -234,9 +245,17 @@ export default function ConfigureExerciseModal({
   async function addTag() {
     const trimmed = newTagName.trim();
     if (!trimmed || busy) return;
-    setNewTagName('');
-    if (isSelected(trimmed)) return; // already applied -- nothing to do
+    if (isSelected(trimmed)) {
+      setNewTagName(''); // already applied -- nothing to do
+      return;
+    }
+    if (atTagLimit) {
+      setTagLimitHit(true); // the typed name stays, to use once a tag is taken off
+      return;
+    }
     await applyTags([...appliedTagNames, trimmed], true);
+    // Cleared only once it saved: a refused or failed save keeps what was typed.
+    setNewTagName('');
   }
 
   async function addField() {
@@ -386,6 +405,10 @@ export default function ConfigureExerciseModal({
               style={{
                 padding: '8px 14px',
                 borderRadius: 999,
+                // A tag of one long word wraps inside its chip rather than pushing the dialog wide.
+                maxWidth: '100%',
+                overflowWrap: 'anywhere',
+                textAlign: 'left',
                 border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-border)'}`,
                 background: active ? 'var(--color-accent)' : 'var(--color-surface)',
                 color: active ? '#fff' : 'var(--color-text)',
@@ -406,7 +429,10 @@ export default function ConfigureExerciseModal({
       <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
         <input
           value={newTagName}
-          onChange={(e) => setNewTagName(e.target.value)}
+          onChange={(e) => {
+            setNewTagName(e.target.value);
+            setTagLimitHit(false);
+          }}
           maxLength={FIELD_LIMITS.tagName}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -422,6 +448,11 @@ export default function ConfigureExerciseModal({
           Add
         </Button>
       </div>
+      {tagLimitHit && (
+        <p role="status" style={{ margin: '-12px 0 20px', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+          Up to {FIELD_LIMITS.maxTagsPerExercise} tags on one exercise. Take one off to add another.
+        </p>
+      )}
 
       <SectionLabel>Setup fields</SectionLabel>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>

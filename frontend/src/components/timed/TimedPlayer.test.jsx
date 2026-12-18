@@ -92,6 +92,15 @@ beforeEach(() => {
 });
 
 describe('TimedPlayer', () => {
+  it('opens at its own top, where End is, whatever the page before was scrolled to', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    setRun(runAt(1, 18_000));
+    mount();
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
+  });
+
   it('counts a Countdown down, with its target and note, and what is next', () => {
     setRun(runAt(1, 18_000));
     mount();

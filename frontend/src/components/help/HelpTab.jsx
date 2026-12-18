@@ -619,8 +619,8 @@ export default function HelpTab() {
             Each person you tick at <strong>Who&rsquo;s doing this?</strong> who has a login (it says &ldquo;Can
             follow on their own phone&rdquo; under them) is invited when you start: a notification on their phone if they use Huddle from the App Store (and have allowed
             notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
-            Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list
-            while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
+            Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list,
+            or at the top of the <T>Log</T> page, while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
             this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own review. Until you
             save, <T>Back to the routine</T> on that review (or the invitation again) rejoins it; the steps you
             missed count as skipped. Each person logs and saves their own sets on their own phone.
@@ -839,7 +839,11 @@ export default function HelpTab() {
           </li>
           <li>A workout still in progress has no End to change: it ends when you end it.</li>
         </ul>
-        <p>Changing a workout&rsquo;s times needs a connection.</p>
+        <p>
+          A time a workout can&rsquo;t have, such as one in the future or an end before the start, is
+          explained under the field, and nothing changes until you fix it. Changing a workout&rsquo;s
+          times needs a connection.
+        </p>
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
@@ -1648,6 +1652,12 @@ export default function HelpTab() {
           workout&rsquo;s last set, and without a <strong>Session Start</strong> column{' '}
           <strong>everything you did on one date is treated as one workout</strong>. Columns are
           matched by name, so their order in the file doesn&rsquo;t matter.
+        </p>
+        <p>
+          <strong>Dates and times are in UTC</strong>, both ways: an export writes them in UTC, and an
+          import reads them as UTC. That is what lets an export come back exactly as it left, on any
+          device in any time zone. A file you made yourself in local time lands shifted by your time
+          zone&rsquo;s offset, so a late-evening set can show on the next day.
         </p>
         <p>
           An export lists each exercise&rsquo;s muscles in <strong>Primary Muscles</strong> and{' '}

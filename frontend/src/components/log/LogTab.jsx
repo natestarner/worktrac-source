@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
 import SectionLabel from '../shared/SectionLabel';
@@ -28,6 +28,9 @@ import SessionSummary from './SessionSummary';
 import PastSessionTimes from './PastSessionTimes';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import { useRoutineStart } from '../routines/useRoutineStart';
+import { useJoinableGroups } from '../routines/useJoinableGroups';
+import { useAuth } from '../../context/AuthContext';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -51,6 +54,11 @@ const NO_ROUTINES = Object.freeze([]);
 
 export default function LogTab() {
   const navigate = useNavigate();
+  // The past-session frame's field holding a time that can't be saved, or null (PastSessionTimes).
+  const timesProblemRef = useRef(null);
+  const noteTimesProblem = useCallback((element) => {
+    timesProblemRef.current = element;
+  }, []);
   const { setEndSheet, endSheet } = useUI();
   const { canWritePerson } = useAccountAccess();
   const {
@@ -88,6 +96,14 @@ export default function LogTab() {
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
   const canWriteActive = canWritePerson(activePersonId);
+  // A family routine running on someone else's phone that this person could join: Join above "Start a
+  // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
+  // in this person's list to join, so a household without one polls nothing from the Log page.
+  const { account } = useAuth();
+  const joinableGroups = useJoinableGroups({
+    enabled: hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES) && canWriteActive && routines.some((r) => r.family === true),
+    personId: activePersonId,
+  });
   // Which exercise is open is the URL (/app/log/exercise/<id>); every open, switch and close goes
   // through this hook, so Back is the browser's own (useExerciseScreen.js).
   const { exerciseId: selectedExerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise } =
@@ -585,6 +601,12 @@ export default function LogTab() {
               <button
                 className="past-session-frame__done pressable"
                 onClick={() => {
+                  // A typed time that can't be saved stays on screen with its reason; leaving now
+                  // would throw it away (PastSessionTimes). Back to the field instead.
+                  if (timesProblemRef.current?.isConnected) {
+                    timesProblemRef.current.focus();
+                    return;
+                  }
                   // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at
                   // its top with only the newest page drawn.
                   const sessionId = editingSession.id;
@@ -595,7 +617,12 @@ export default function LogTab() {
                 Done
               </button>
             </div>
-            <PastSessionTimes session={editingSession} personId={activePersonId} onSaved={updateEditingSession} />
+            <PastSessionTimes
+              session={editingSession}
+              personId={activePersonId}
+              onSaved={updateEditingSession}
+              onProblem={noteTimesProblem}
+            />
           </div>
         )}
 
@@ -813,6 +840,8 @@ export default function LogTab() {
               onOpenSearch={openSearch}
               onStartRoutine={handleStartRoutine}
               hasActiveRoutine={!!activeRoutine}
+              joinableGroups={joinableGroups}
+              personId={activePersonId}
             />
           )}
 

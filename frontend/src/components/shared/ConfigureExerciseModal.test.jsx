@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfigureExerciseModal from './ConfigureExerciseModal';
 import { setPersistentNote } from '../../api/notes';
@@ -251,7 +251,7 @@ vi.mock('../../hooks/useAccountAccess', () => ({
 const asOwner = { isMember: false, ownerName: null };
 const asMember = { isMember: true, ownerName: 'Nate' };
 
-function renderModal(exercise, accountAccess = asOwner, { onClose = vi.fn(), allTags = [], onTagsChanged = vi.fn() } = {}) {
+function renderModal(exercise, accountAccess = asOwner, { onClose = vi.fn(), allTags = [], appliedTagNames = [], onTagsChanged = vi.fn() } = {}) {
   access.current = accountAccess;
   return render(
     <ConfigureExerciseModal
@@ -259,7 +259,7 @@ function renderModal(exercise, accountAccess = asOwner, { onClose = vi.fn(), all
       personId={1}
       exerciseId={exercise.id}
       allTags={allTags}
-      appliedTagNames={[]}
+      appliedTagNames={appliedTagNames}
       customFields={[]}
       onClose={onClose}
       onFieldsChanged={vi.fn()}
@@ -549,5 +549,55 @@ describe('ConfigureExerciseModal offline', () => {
 
     expect(screen.queryByText(/Editing needs a connection/)).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('My Curl')).not.toBeDisabled();
+  });
+});
+
+// Duet, 2026-12-18 (F13): a 51st tag said "That didn't save. Try again.", never worked on retry, and
+// cleared what was typed. ExerciseTagsRequest allows 50.
+describe('ConfigureExerciseModal tag limit', () => {
+  const MY_CURL = { id: 1, name: 'My Curl', isGlobal: false, createdByYou: true, renamable: true, note: '' };
+  // Two Adds in the dialog (tags, setup fields): this is the one beside the tag field.
+  const addTagButton = () => within(screen.getByPlaceholderText('New tag').parentElement).getByRole('button', { name: 'Add' });
+  const FIFTY = Array.from({ length: 50 }, (_, i) => `Tag ${i + 1}`);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    useUI.mockReturnValue({ showToast: vi.fn() });
+    setExerciseTags.mockResolvedValue([]);
+  });
+
+  it('says the limit and keeps the typed tag at 50, sending nothing', () => {
+    renderModal(MY_CURL, asOwner, { appliedTagNames: FIFTY });
+
+    fireEvent.change(screen.getByPlaceholderText('New tag'), { target: { value: 'One more' } });
+    fireEvent.click(addTagButton());
+
+    expect(screen.getByRole('status')).toHaveTextContent('Up to 50 tags on one exercise.');
+    expect(screen.getByPlaceholderText('New tag')).toHaveValue('One more');
+    expect(setExerciseTags).not.toHaveBeenCalled();
+  });
+
+  it('still takes a tag OFF at 50', async () => {
+    renderModal(MY_CURL, asOwner, { appliedTagNames: FIFTY, allTags: [{ id: 1, name: 'Tag 1' }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tag 1' }));
+
+    await waitFor(() => expect(setExerciseTags).toHaveBeenCalledWith(1, 1, FIFTY.slice(1)));
+  });
+
+  it('keeps the typed tag when the save fails, and clears it once one lands', async () => {
+    setExerciseTags.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }));
+    renderModal(MY_CURL, asOwner);
+    const field = screen.getByPlaceholderText('New tag');
+
+    fireEvent.change(field, { target: { value: 'Legs' } });
+    fireEvent.click(addTagButton());
+    await waitFor(() => expect(setExerciseTags).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(addTagButton()).not.toHaveAttribute('aria-busy', 'true'));
+    expect(field).toHaveValue('Legs');
+
+    fireEvent.click(addTagButton());
+    await waitFor(() => expect(field).toHaveValue(''));
   });
 });

@@ -112,7 +112,7 @@ export default function OfflineBanner() {
               >
                 {queuedLabel}
               </button>
-              {!online && <>. They&rsquo;ll sync when you reconnect.</>}
+              {!online && (queued === 1 ? <>. It&rsquo;ll sync when you reconnect.</> : <>. They&rsquo;ll sync when you reconnect.</>)}
             </>
           )}
         </span>
@@ -137,7 +137,7 @@ export default function OfflineBanner() {
           <span>Still can&rsquo;t reach the server: staying offline.</span>
         )}
       </div>
-      {showOutbox && <OutboxModalContainer onClose={() => setShowOutbox(false)} />}
+      {showOutbox && <OutboxModalContainer online={online} onClose={() => setShowOutbox(false)} />}
     </>
   );
 }
@@ -150,7 +150,7 @@ export default function OfflineBanner() {
 // this modal before opening the confirm, matching ExerciseDetail's handleRequestDelete: ConfirmDialog
 // is itself a Modal, and Modal installs a focus trap, so stacking two is a trap over a trap with no
 // coherent answer for what Escape closes.
-function OutboxModalContainer({ onClose }) {
+function OutboxModalContainer({ online, onClose }) {
   const queryClient = useQueryClient();
   const { openConfirm } = useUI();
   const items = useOutboxItems();
@@ -194,5 +194,5 @@ function OutboxModalContainer({ onClose }) {
     );
   }
 
-  return <OutboxModal items={items} onDiscard={handleDiscard} onClearAll={handleClearAll} onClose={onClose} />;
+  return <OutboxModal items={items} online={online} onDiscard={handleDiscard} onClearAll={handleClearAll} onClose={onClose} />;
 }

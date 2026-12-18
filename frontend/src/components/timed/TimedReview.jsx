@@ -221,6 +221,7 @@ export default function TimedReview() {
         personId: person.personId,
         freshWorkout: !!person.freshWorkout,
         startedAt: run.startedAt,
+        endedAt: run.endedAt ?? null,
         doneCount: counted.done,
         total: counted.total,
         hadSets: counted.done > 0,

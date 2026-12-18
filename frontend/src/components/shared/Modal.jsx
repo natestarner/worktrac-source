@@ -332,6 +332,9 @@ export default function Modal({
                   fontWeight: 'var(--weight-bold)',
                   color: 'var(--color-text)',
                   minWidth: 0,
+                  // A title often carries a name someone typed (an exercise, a routine): one long
+                  // unbroken word wraps here, never pushing the X out of the dialog (Duet, 2026-12-18).
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {title}

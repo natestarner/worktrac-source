@@ -42,6 +42,8 @@ vi.mock('../../api/exercises', () => ({
   listPersonExercises: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// The live list of family routines to join is a server read with its own tests (useJoinableGroups.test.jsx).
+vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: () => new Map() }));
 // An owner unless a test says otherwise (a member looking at someone else).
 let mockCanWrite = true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));

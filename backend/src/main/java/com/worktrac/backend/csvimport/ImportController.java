@@ -65,7 +65,7 @@ public class ImportController {
         // the preview exists for.
         if (!rateLimiter.tryConsumePerAccount(currentUser.accountId())) {
             throw new TooManyRequestsException(
-                    "That's a lot of imports in a short time -- please try again a little later.");
+                    "That's a lot of imports in a short time. Please try again a little later.");
         }
         return csvImportService.commit(currentUser.access(), personId, request);
     }

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRoutineStart } from './useRoutineStart';
@@ -15,6 +16,8 @@ import { queryKeys } from '../../api/queryKeys';
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+// The routines list is read from the cache each test seeds; a fetch never answers.
+vi.mock('../../api/routines', () => ({ listRoutines: vi.fn(() => new Promise(() => {})) }));
 const openConfirm = vi.fn();
 const clearRestTimer = vi.fn();
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ openConfirm, clearRestTimer }) }));
@@ -48,11 +51,13 @@ function Harness() {
 
 function mount() {
   render(
-    <MemoryRouter initialEntries={['/app/routines']}>
-      <Routes>
-        <Route path="*" element={<Harness />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/app/routines']}>
+        <Routes>
+          <Route path="*" element={<Harness />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -106,6 +111,38 @@ describe('useRoutineStart', () => {
     expect(screen.getByRole('checkbox', { name: 'Nate' }).checked).toBe(false);
     expect(screen.getByRole('checkbox', { name: 'Max' }).checked).toBe(true);
     expect(screen.queryByRole('checkbox', { name: 'Lily' })).toBeNull();
+  });
+
+  it("catches up with last time's group when the list refreshes after the sheet opened", async () => {
+    // Opened straight after a reload: the restored list predates Lily's set (nightly, Dec 18).
+    queryClient.setQueryData(queryKeys.routines(7), [{ ...FAMILY, lastTogether: [7] }]);
+    mount();
+    act(() => start({ ...FAMILY, lastTogether: [7] }));
+    expect(screen.getByRole('checkbox', { name: 'Lily' }).checked).toBe(false);
+
+    await act(async () => {
+      queryClient.setQueryData(queryKeys.routines(7), [{ ...FAMILY, lastTogether: [7, 9] }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.getByRole('checkbox', { name: 'Nate' }).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Lily' }).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Max' }).checked).toBe(false);
+  });
+
+  it('never replaces a choice made by hand when the list refreshes', async () => {
+    queryClient.setQueryData(queryKeys.routines(7), [{ ...FAMILY, lastTogether: [7] }]);
+    mount();
+    act(() => start({ ...FAMILY, lastTogether: [7] }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Max' }));
+
+    await act(async () => {
+      queryClient.setQueryData(queryKeys.routines(7), [{ ...FAMILY, lastTogether: [7, 9] }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.getByRole('checkbox', { name: 'Max' }).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Lily' }).checked).toBe(false);
   });
 
   it('starts it for everyone ticked, each with their own live workout state', () => {

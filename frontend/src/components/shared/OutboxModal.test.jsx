@@ -119,4 +119,15 @@ describe('OutboxModal', () => {
       expect(screen.getByText(/These will send automatically/)).toBeInTheDocument();
     });
   });
+
+  // Duet, 2026-12-18: online, "once you're back online" read as something being wrong.
+  it("says the changes are sending while online, and waits for the connection while offline", () => {
+    const { unmount } = render(<OutboxModal items={[]} online onClose={vi.fn()} onDiscard={vi.fn()} onClearAll={vi.fn()} />);
+    expect(screen.getByText('These are sending now.')).toBeInTheDocument();
+    expect(screen.queryByText(/back online/)).not.toBeInTheDocument();
+    unmount();
+
+    render(<OutboxModal items={[]} onClose={vi.fn()} onDiscard={vi.fn()} onClearAll={vi.fn()} />);
+    expect(screen.getByText(/once you’re back online/)).toBeInTheDocument();
+  });
 });

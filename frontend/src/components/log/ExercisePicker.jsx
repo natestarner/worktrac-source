@@ -10,6 +10,9 @@ import { IconChevronDown, IconDumbbell } from '../shared/icons';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { starterExercises } from './starterExercises';
+import JoinRow from '../routines/JoinRow';
+
+const NO_GROUPS = new Map();
 
 // How many routines the quick-start block offers before it collapses. Routines are full-width
 // rows sitting ABOVE the search field, so this is the number that decides whether the rest of
@@ -52,6 +55,10 @@ export default function ExercisePicker({
   unsavedRoutineId = null,
   catalog = [],
   catalogLoading = false,
+  // Family routines running on someone else's phone that this person could join, by routine id
+  // (useJoinableGroups). Each is offered above the list, by name.
+  joinableGroups = NO_GROUPS,
+  personId = null,
 }) {
   // Plain local state, not AppStateContext: LogTab mounts this component with
   // key={activePersonId}, so a person switch remounts it and these reset -- the same isolation
@@ -101,6 +108,11 @@ export default function ExercisePicker({
       {showRoutineQuickStart && (
         <div style={sectionSpacing}>
           <SectionLabel style={sectionLabelSpacing}>Start a routine</SectionLabel>
+          {routines
+            .filter((r) => joinableGroups.has(String(r.id)))
+            .map((r) => (
+              <JoinRow key={`join-${r.id}`} group={joinableGroups.get(String(r.id))} personId={personId} routineName={r.name} />
+            ))}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             {visibleRoutines.map((r) => (
               <button

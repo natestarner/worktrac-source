@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Optional;
 
 public interface PendingRegistrationRepository extends JpaRepository<PendingRegistration, Long> {
@@ -25,4 +26,9 @@ public interface PendingRegistrationRepository extends JpaRepository<PendingRegi
     Optional<PendingRegistration> findByEmailForUpdate(@Param("email") String email);
 
     void deleteByEmail(String email);
+
+    // The admin Overview's "Pending registrations": only codes that can still be entered. Expired
+    // rows stay in the table (and on the Pending tab, marked expired, where a sign-up that never
+    // finished is worth seeing), but counting them called 41 dead sign-ups pending (Duet, Dec 18).
+    long countByExpiresAtAfter(Instant now);
 }

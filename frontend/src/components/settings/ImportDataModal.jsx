@@ -127,7 +127,7 @@ export default function ImportDataModal({ onClose }) {
           <strong>{result.sessionCount}</strong> {result.sessionCount === 1 ? 'workout' : 'workouts'} to {targetName}
           &rsquo;s history.
         </div>
-        <Summary summary={result} targetName={targetName} sheetName={sheetName} />
+        <Summary summary={result} targetName={targetName} sheetName={sheetName} done />
         <div style={{ display: 'flex', gap: 10, marginTop: 'var(--space-5)' }}>
           <button onClick={onClose} style={cancelButtonStyle}>
             Done
@@ -194,11 +194,7 @@ export default function ImportDataModal({ onClose }) {
           <>
             <div style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-3)' }}>
               {nothingToDo ? (
-                <>
-                  Nothing to import. All {preview.skippedDuplicateCount}{' '}
-                  {preview.skippedDuplicateCount === 1 ? 'row is' : 'rows are'} already in {targetName}
-                  &rsquo;s history.
-                </>
+                <NothingToImport skipped={preview.skippedDuplicateCount} unreadable={rowErrorCount} targetName={targetName} />
               ) : (
                 <>
                   <strong>{preview.setCount}</strong> {preview.setCount === 1 ? 'set' : 'sets'} across{' '}
@@ -250,12 +246,18 @@ function buttonLabel(importable, rowErrorCount, targetName) {
 // Everything the preview found that isn't the headline count: what was assumed, what was skipped,
 // what isn't coming across, and which rows can't be read. A default nobody is shown is a silent
 // guess, which is the thing this panel exists to prevent.
-function Summary({ summary, targetName, sheetName }) {
+//
+// `done`: the same notes after the import, in the past tense ("3 exercises were added", not "will be":
+// Duet, 2026-12-18).
+function Summary({ summary, targetName, sheetName, done = false }) {
   const notes = [];
   if (sheetName) notes.push(`Read sheet "${sheetName}".`);
   if (summary.skippedDuplicateCount > 0 && summary.setCount > 0) {
+    const one = summary.skippedDuplicateCount === 1;
     notes.push(
-      `${summary.skippedDuplicateCount} ${summary.skippedDuplicateCount === 1 ? 'row is' : 'rows are'} already in ${targetName}'s history and will be skipped.`,
+      done
+        ? `${summary.skippedDuplicateCount} ${one ? 'row was' : 'rows were'} already in ${targetName}'s history and ${one ? 'was' : 'were'} skipped.`
+        : `${summary.skippedDuplicateCount} ${one ? 'row is' : 'rows are'} already in ${targetName}'s history and will be skipped.`,
     );
   }
   if (summary.newExerciseNames.length > 0 || summary.newTagNames.length > 0) {
@@ -268,10 +270,16 @@ function Summary({ summary, targetName, sheetName }) {
     }
     // Exercises and tags are account-scoped, so this is the one household-wide effect of a
     // per-person import. Saying so beats someone discovering it in another person's picker.
-    notes.push(`${parts.join(' and ')} will be added to your household's shared lists.`);
+    const added = summary.newExerciseNames.length + summary.newTagNames.length === 1 ? 'was' : 'were';
+    notes.push(`${parts.join(' and ')} ${done ? `${added} added` : 'will be added'} to your household's shared lists.`);
   }
   if (summary.notesSkipped > 0) {
-    notes.push(`${summary.notesSkipped} exercise ${summary.notesSkipped === 1 ? 'note' : 'notes'} already exist and won't be replaced.`);
+    const one = summary.notesSkipped === 1;
+    notes.push(
+      done
+        ? `${summary.notesSkipped} exercise ${one ? 'note' : 'notes'} already existed and ${one ? "wasn't" : "weren't"} replaced.`
+        : `${summary.notesSkipped} exercise ${one ? 'note' : 'notes'} already ${one ? 'exists' : 'exist'} and won't be replaced.`,
+    );
   }
   for (const applied of summary.appliedDefaults) notes.push(applied);
   if (summary.ignoredColumns.length > 0) {
@@ -315,6 +323,28 @@ function Summary({ summary, targetName, sheetName }) {
   );
 }
 
+// The headline when a file brings nothing in. It said "All 0 rows are already in Sam's history" for a
+// file where every row failed to read (Duet, 2026-12-18): say which of the two it was.
+function NothingToImport({ skipped, unreadable, targetName }) {
+  const rows = (n) => `${n} ${n === 1 ? 'row' : 'rows'}`;
+  if (unreadable === 0) {
+    return (
+      <>
+        Nothing to import. {skipped === 1 ? 'The one row is' : `All ${rows(skipped)} are`} already in {targetName}&rsquo;s history.
+      </>
+    );
+  }
+  if (skipped === 0) {
+    return <>Nothing to import. {unreadable === 1 ? 'The one row can’t be read' : `None of the ${rows(unreadable)} can be read`}; see below.</>;
+  }
+  return (
+    <>
+      Nothing to import. {rows(skipped)} {skipped === 1 ? 'is' : 'are'} already in {targetName}&rsquo;s history, and{' '}
+      {rows(unreadable)} can&rsquo;t be read.
+    </>
+  );
+}
+
 // The contract, before a file is chosen rather than after it fails. Same disclosure pattern as
 // ContactTab's WhatGetsSent, and collapsed for the same reason: it must be findable without
 // crowding the one control that matters.
@@ -348,12 +378,16 @@ function WhatGetsImported() {
             </li>
           </ul>
           <p style={{ margin: 0, marginBottom: 'var(--space-3)' }}>
-            Everything else is optional: <em>Time</em> (else midday), <em>Weight</em> (else bodyweight),{' '}
+            Everything else is optional: <em>Time</em> (else midday UTC), <em>Weight</em> (else bodyweight),{' '}
             <em>Unit</em> (else your account default), <em>Session Start</em> (else one workout per day),{' '}
             <em>Session End</em> (else the workout&rsquo;s last set), <em>Session Type</em>, <em>Set #</em>, <em>Rest (sec)</em>, <em>Session Note</em>,{' '}
             <em>Exercise Note</em>, <em>Favorite</em> and <em>Tags</em>. <em>Primary Muscles</em> and{' '}
             <em>Secondary Muscles</em> describe an exercise the import adds; one you already have keeps its own.
             Custom Fields and Est. 1RM aren&rsquo;t imported.
+          </p>
+          <p style={{ margin: 0, marginBottom: 'var(--space-3)' }}>
+            Dates and times are read as <strong>UTC</strong>, the way Huddle&rsquo;s own export writes them, so a
+            file of local times lands shifted by your time zone&rsquo;s offset.
           </p>
           <p style={{ margin: 0, marginBottom: 'var(--space-3)' }}>
             Importing only ever <strong>adds</strong>. Nothing already in your history is changed or deleted,

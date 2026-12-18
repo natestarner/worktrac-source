@@ -25,6 +25,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,6 +76,9 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private com.worktrac.backend.user.PendingRegistrationRepository pendingRegistrationRepository;
 
     @Autowired
     private TestCodeCache testCodeCache;
@@ -180,6 +184,30 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
 
         mockMvc.perform(get("/api/admin/health").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
+    }
+
+    // The Overview's "pending" is sign-ups still waiting on a code. An expired one can never be
+    // confirmed, so counting it overstated the number beside the Pending tab (which still LISTS
+    // expired rows, marked, because they are diagnostic: Duet's regression run, 2026-12-18).
+    @Test
+    @Order(4)
+    void overviewCountsOnlyPendingRegistrationsThatCanStillBeConfirmed() throws Exception {
+        long before = pendingOnOverview();
+        Instant now = Instant.now();
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        pendingRegistrationRepository.save(new com.worktrac.backend.user.PendingRegistration(
+                "pending-live-" + tag + "@example.com", "Live", "Live", "x", "x", now.plusSeconds(3600), now));
+        pendingRegistrationRepository.save(new com.worktrac.backend.user.PendingRegistration(
+                "pending-expired-" + tag + "@example.com", "Gone", "Gone", "x", "x", now.minusSeconds(3600), now));
+
+        assertEquals(before + 1, pendingOnOverview());
+    }
+
+    private long pendingOnOverview() throws Exception {
+        String overview = mockMvc.perform(get("/api/admin/overview").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(overview).get("pendingRegistrations").asLong();
     }
 
     @Test

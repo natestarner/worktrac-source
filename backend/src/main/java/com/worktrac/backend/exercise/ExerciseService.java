@@ -12,8 +12,14 @@ import com.worktrac.backend.membership.SharedResourceMessages;
 import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.quota.QuotaService;
+import org.hibernate.exception.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Map;
@@ -21,6 +27,9 @@ import java.util.Optional;
 
 @Service
 public class ExerciseService {
+
+    private static final Logger log = LoggerFactory.getLogger(ExerciseService.class);
+    private static final String CLIENT_KEY_INDEX = "UX_exercises_client_key";
 
     private final ExerciseRepository exerciseRepository;
     private final AccountRepository accountRepository;
@@ -33,6 +42,8 @@ public class ExerciseService {
     private final ExerciseVideoRepository videoRepository;
     private final ExerciseAliasRepository aliasRepository;
     private final ExerciseImageRepository imageRepository;
+    private final TransactionTemplate writeTransaction;
+    private final TransactionTemplate readTransaction;
 
     public ExerciseService(ExerciseRepository exerciseRepository, AccountRepository accountRepository,
                             QuotaService quotaService, WorkoutSetRepository workoutSetRepository,
@@ -42,7 +53,8 @@ public class ExerciseService {
                             ExerciseMuscleWriter muscleWriter,
                             ExerciseVideoRepository videoRepository,
                             ExerciseAliasRepository aliasRepository,
-                            ExerciseImageRepository imageRepository) {
+                            ExerciseImageRepository imageRepository,
+                            PlatformTransactionManager transactionManager) {
         this.exerciseRepository = exerciseRepository;
         this.accountRepository = accountRepository;
         this.quotaService = quotaService;
@@ -54,6 +66,9 @@ public class ExerciseService {
         this.videoRepository = videoRepository;
         this.aliasRepository = aliasRepository;
         this.imageRepository = imageRepository;
+        this.writeTransaction = new TransactionTemplate(transactionManager);
+        this.readTransaction = new TransactionTemplate(transactionManager);
+        this.readTransaction.setReadOnly(true);
     }
 
     // One row's DTO, for the single-exercise responses (create, rename).
@@ -139,8 +154,42 @@ public class ExerciseService {
     // this is a DURABLE write: shouldRetryWrite treats a definitive 4xx as terminal, so any 403
     // raised here would discard the create for good, along with every set already queued behind
     // its temp exercise id. See the quota comment further down, which is the same argument.
-    @Transactional
+    //
+    // Two copies of ONE create at the same moment (a request the client gave up on at its 15s abort
+    // while the server was still working, then retried) both pass the client-key check below, and
+    // the second insert hits UX_exercises_client_key. That used to answer 503, "having trouble
+    // reaching your data", for an exercise that WAS saved (27 times in 30 days on lower, Duet's
+    // Dec 18 run). The loser now looks up the winner and answers with it, exactly as a later replay
+    // would -- WorkoutSetService.answeringConcurrentCopies' shape, and for its reason a
+    // TransactionTemplate rather than @Transactional: the failed insert has marked its transaction
+    // rollback-only, so the winner is read in a new one. A lookup, never a retry; no visible winner
+    // (a forged key from another account, a winner that rolled back) rethrows the original error.
     public ExerciseDto add(AccountAccess access, ExerciseRequest request) {
+        try {
+            return writeTransaction.execute(status -> addInTransaction(access, request));
+        } catch (DataIntegrityViolationException e) {
+            String clientKey = request.idempotencyKey();
+            if (clientKey == null || clientKey.isBlank() || !violates(e, CLIENT_KEY_INDEX)) {
+                throw e;
+            }
+            ExerciseDto winner = readTransaction.execute(status -> exerciseRepository
+                    .findByClientKeyAndAccount_Id(clientKey, access.accountId())
+                    .map(existing -> toDto(access, existing))
+                    .orElse(null));
+            if (winner == null) {
+                throw e;
+            }
+            log.info("Answered a concurrent copy of exercise {} with the copy that saved first", winner.id());
+            return winner;
+        }
+    }
+
+    private static boolean violates(DataIntegrityViolationException e, String constraint) {
+        return e.getCause() instanceof ConstraintViolationException cve
+                && constraint.equalsIgnoreCase(cve.getConstraintName());
+    }
+
+    private ExerciseDto addInTransaction(AccountAccess access, ExerciseRequest request) {
         Long accountId = access.accountId();
         // Idempotent create: a retried or offline-replayed create carrying the same client key
         // returns the already-committed exercise instead of inserting a second row. Blank/absent key
@@ -316,7 +365,22 @@ public class ExerciseService {
                     membershipRepository.findOwnerPersonNames(access.accountId(), AccountRole.OWNER)));
         }
 
-        exercise.setName(request.name().trim());
+        // A name another exercise of the same measure already has, ignoring case (SQL Server's
+        // collation is case-insensitive, as is the client's check): create resolves that case to
+        // the existing row, so rename must refuse it, or two "Bench Press" rows split one lift's
+        // history between them (Duet, Dec 18). Its own name in another case ("bench press" to
+        // "Bench Press") is a fix, not a duplicate. Scoped to what this login can see, like
+        // create's lookup. A 409 is safe here for the same reason as the one above: rename is gated.
+        String newName = request.name().trim();
+        Exercise taken = dedupCandidates(access, newName, exercise.getTrackingType()).stream()
+                .filter(other -> !other.getId().equals(exercise.getId()))
+                .findFirst().orElse(null);
+        if (taken != null) {
+            // The existing row's own spelling, which is the one the person will find in the picker.
+            throw new ConflictException("There's already an exercise called \"" + taken.getName() + "\".");
+        }
+
+        exercise.setName(newName);
         return toDto(access, exercise);
     }
 

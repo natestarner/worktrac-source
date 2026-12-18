@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endFieldValue, endIsoFor, endsNextDay } from './sessionTimes';
+import { endFieldValue, endIsoFor, endProblem, endsNextDay, startProblem } from './sessionTimes';
 
 // Built from local times, so the tests read the same in any time zone the suite runs in.
 const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s, 0).toISOString();
@@ -55,5 +55,30 @@ describe('endFieldValue and endsNextDay', () => {
 
   it('says when the end is on the next day', () => {
     expect(endsNextDay({ startedAt: at(2026, 6, 10, 23, 30), endedAt: at(2026, 6, 11, 0, 40) })).toBe(true);
+  });
+});
+
+describe('startProblem and endProblem (the server refusals, caught before sending)', () => {
+  const at = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi, 0, 0).toISOString();
+  const now = new Date(2026, 5, 11, 12, 0).getTime();
+  const session = { startedAt: at(2026, 6, 10, 18, 0), endedAt: at(2026, 6, 10, 19, 0) };
+
+  it('passes an ordinary end and start', () => {
+    expect(endProblem(session, at(2026, 6, 10, 19, 30), now)).toBeNull();
+    expect(startProblem(session, at(2026, 6, 10, 17, 0), now)).toBeNull();
+  });
+
+  it('names each refusal the server would make', () => {
+    expect(endProblem(session, at(2026, 6, 10, 17, 0), now)).toBe("A workout can't end before it starts.");
+    expect(endProblem(session, at(2026, 6, 11, 12, 30), now)).toBe("A workout can't end in the future.");
+    expect(endProblem({ ...session, startedAt: at(2026, 6, 9, 10, 0) }, at(2026, 6, 10, 11, 0), now))
+      .toBe("A workout can't be longer than 24 hours.");
+    expect(startProblem(session, at(2026, 6, 11, 13, 0), now)).toBe("A workout can't start in the future.");
+  });
+
+  // A move keeps the workout's length, so a start that is fine can still carry the end past now.
+  it('refuses a start whose moved end would be in the future', () => {
+    expect(startProblem(session, at(2026, 6, 11, 11, 30), now)).toBe("A workout can't end in the future.");
+    expect(startProblem({ ...session, endedAt: null }, at(2026, 6, 11, 11, 30), now)).toBeNull();
   });
 });

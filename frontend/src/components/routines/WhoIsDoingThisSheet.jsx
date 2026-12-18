@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -47,12 +47,18 @@ export default function WhoIsDoingThisSheet({
   onClose,
 }) {
   const compact = useMediaQuery('(max-width: 599px)');
-  const [ticked, setTicked] = useState(() => new Set(initial.map(String)));
+  // Last time's group follows `initial` until somebody ticks or unticks a box: the routine's list can
+  // refresh while the sheet is open (opened straight after a reload, on the copy restored from the
+  // device), and a choice made by hand is never replaced.
+  const initialKey = initial.map(String).join(',');
+  const fromInitial = useMemo(() => new Set(initialKey ? initialKey.split(',') : []), [initialKey]);
+  const [chosenByHand, setChosenByHand] = useState(null);
+  const ticked = chosenByHand ?? fromInitial;
   const hintIdBase = useId();
 
   function toggle(personId) {
-    setTicked((current) => {
-      const next = new Set(current);
+    setChosenByHand((current) => {
+      const next = new Set(current ?? fromInitial);
       const key = String(personId);
       if (next.has(key)) next.delete(key);
       else next.add(key);

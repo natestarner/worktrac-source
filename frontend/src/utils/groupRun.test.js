@@ -274,7 +274,7 @@ describe('what each phone says about the others', () => {
   };
 
   it('names where each person is, and who was invited but has not joined (Duet, Dec 16)', () => {
-    const lines = followerLines(view, starterRun(), { heardAt: 5000, now: 5000, nameOf });
+    const lines = followerLines(view, { ...starterRun(), seg: 3 }, { heardAt: 5000, now: 5000, nameOf });
     expect(lines.map((l) => l.text)).toEqual([
       'On Sam\'s phone · Step 3',
       'Not connected',
@@ -282,6 +282,19 @@ describe('what each phone says about the others', () => {
       'Invited, not here yet',
     ]);
     expect(lines[3].state).toBe('invited');
+  });
+
+  // Duet, 2026-12-18 (F3): both phones on step 2, the starter's still said "Step 1" for seconds,
+  // because it read the follower's last report. A following phone plays the starter's step.
+  it("gives someone following this phone's step, not their last report", () => {
+    const behind = { ...view, members: [{ personId: 2, followState: 'following', seg: 1, lastSeenAt: at(99_000), joinedAt: at(1) }] };
+    const run = { ...starterRun(), seg: 2 };
+    expect(followerLines(behind, run, { heardAt: 5000, now: 5000, nameOf }).map((l) => l.text)).toEqual([
+      `On Sam's phone · Step ${stepNumberAt(run, 2)}`,
+    ]);
+    // Someone on their own is wherever THEY said they were.
+    const own = { ...behind, members: [{ ...behind.members[0], followState: 'own' }] };
+    expect(followerLines(own, run, { heardAt: 5000, now: 5000, nameOf })[0].text).toBe(`On their own · Step ${stepNumberAt(run, 1)}`);
   });
 
   it('leaves out someone the group only saw check in with a state it does not know', () => {

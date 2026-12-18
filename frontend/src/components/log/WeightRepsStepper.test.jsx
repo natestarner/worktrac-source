@@ -200,3 +200,46 @@ describe('WeightRepsStepper at a bound', () => {
     expect(dec.className).not.toContain('stepper-circle-btn--at-bound');
   });
 });
+
+// Weights stop at the DECIMAL(6,2) column. Over it, a set looked logged and failed at the server
+// for good (Duet, 2026-12-18), so the field holds the number to its max and says so.
+describe('WeightRepsStepper with a max', () => {
+  it('commits a typed value over the max AT the max, and says why', () => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={135} max={9999.99} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+
+    input().focus();
+    fireEvent.change(input(), { target: { value: '1e5' } });
+    fireEvent.blur(input());
+
+    expect(onChange).toHaveBeenCalledWith(9999.99);
+    expect(screen.getByRole('status')).toHaveTextContent('Up to 9,999.99');
+
+    // Touching the field again is answering it.
+    fireEvent.focus(input());
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('takes a value under the max as typed, with no note', () => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={135} max={9999.99} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+
+    input().focus();
+    fireEvent.change(input(), { target: { value: '9999.99' } });
+    fireEvent.blur(input());
+
+    expect(onChange).toHaveBeenCalledWith(9999.99);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('dims + at the max and does not step past it', () => {
+    const onInc = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={9999.99} max={9999.99} onDec={vi.fn()} onInc={onInc} onChange={vi.fn()} />);
+
+    const inc = screen.getByTitle('Increase Weight (lb)');
+    expect(inc).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(inc);
+    expect(onInc).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Up to 9,999.99');
+  });
+});

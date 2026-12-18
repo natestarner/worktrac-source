@@ -1,6 +1,7 @@
 import { matchesSearch } from './exerciseSearch';
 import { rangesOverlap } from './dateRange';
 import { toLocalDateStr } from './datetime';
+import { compareTagNames } from './tagOrder';
 
 // Pure filtering logic shared by History and PRs' ExerciseFilterBar. `tagsByExerciseId` comes
 // from useExerciseTagMap.js's client-side join -- an exerciseId absent from it (a soft-deleted
@@ -54,7 +55,7 @@ export function sessionMatchesDateRange(session, dateRange, now = Date.now()) {
   return !dateRange || rangesOverlap(sessionDaySpan(session, now), dateRange);
 }
 
-// Alphabetically-sorted, deduped tags actually present on the given exerciseIds -- NOT the full
+// Deduped tags, in the app's tag order (utils/tagOrder.js), actually present on the given exerciseIds -- NOT the full
 // account tag vocabulary (useTags()), which is shared across the whole household and would
 // otherwise show chips that filter this person's board down to zero results.
 export function collectTagVocabulary(tagsByExerciseId, exerciseIds) {
@@ -64,7 +65,7 @@ export function collectTagVocabulary(tagsByExerciseId, exerciseIds) {
       byId.set(tag.id, tag);
     }
   }
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...byId.values()].sort(compareTagNames);
 }
 
 // row needs only { exerciseId, exerciseName } -- both HistoryEntryDto and PrRowDto satisfy this

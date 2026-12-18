@@ -14,7 +14,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { LIVE_WORKOUT_ID, VIEWER_ZONE, useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { accountVocab } from '../../utils/accountVocab';
 import { localeFormat } from '../../utils/datetime';
-import { routineRecapTiles, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
+import { routineRecapTiles, runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutHeadline, workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
@@ -213,7 +213,7 @@ function OtherRoutineCard({ facts, personName, date, canEndWorkout }) {
     () => (facts.hadSets ? workoutRecords(stats.digests, { workoutId, ready: stats.status === 'ready' }) : []),
     [facts.hadSets, stats.digests, stats.status, workoutId],
   );
-  const elapsedMs = sessionElapsedMs(facts.startedAt);
+  const elapsedMs = runElapsedMs(facts);
   const tiles =
     facts.hadSets && canEndWorkout
       ? facts.freshWorkout
@@ -371,16 +371,16 @@ export default function EndWorkoutSheet({
   // listed below it (the records name what a "new best" headline would). When the workout began
   // before it, the steps done and the run's time. No live workout here (`canEndWorkout` false), no
   // card: the recap would be counting a workout that is not the one on screen.
-  const runElapsedMs = reported ? sessionElapsedMs(reported.startedAt) : null;
+  const runMs = reported ? runElapsedMs(reported) : null;
   const routineCard =
     reported && canEndWorkout
       ? reported.freshWorkout
         ? {
-            tiles: sessionRecapTiles({ exerciseCount, setCount, elapsedMs: runElapsedMs }),
+            tiles: sessionRecapTiles({ exerciseCount, setCount, elapsedMs: runMs }),
             headline: records.length === 0 ? headline : null,
           }
         : {
-            tiles: routineRecapTiles({ doneCount: routine.doneCount, total: routine.total, elapsedMs: runElapsedMs }),
+            tiles: routineRecapTiles({ doneCount: routine.doneCount, total: routine.total, elapsedMs: runMs }),
             headline: null,
           }
       : null;

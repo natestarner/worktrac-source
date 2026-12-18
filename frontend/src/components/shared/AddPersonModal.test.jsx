@@ -14,7 +14,8 @@ vi.mock('../../api/logins', () => ({ addAndInviteLogin: vi.fn() }));
 // Adding a person is a Tier-3 write and now routes through useGatedMutation, which composes useUI
 // (failure toast) and useOnlineStatus (offline gate). Mocked rather than wrapped in real
 // providers, matching the convention every other component test here uses.
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn() }) }));
+const showToast = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -59,6 +60,20 @@ describe('AddPersonModal validation', () => {
   // Return adds through the browser's implicit submission, which clicks the form's submit button,
   // so Return and a tap share Add's onClick. jsdom doesn't perform implicit submission
   // (dialog-scroll-lock.spec.ts presses Return in a real browser); this pins the shape it needs.
+  // Duet, 2026-12-18 (F15): a full plan read "Couldn't add that person." with no reason.
+  it("says the plan's own reason when the server refuses the add", async () => {
+    addPerson.mockRejectedValue(Object.assign(new Error('Your plan covers 5 clients. Move up a plan to add more.'), { status: 409 }));
+    const onClose = vi.fn();
+    render(<AddPersonModal onClose={onClose} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(
+      'Your plan covers 5 clients. Move up a plan to add more.', { tone: 'error' }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('makes Add the form\'s submit button, and keeps Cancel from submitting', () => {
     render(<AddPersonModal onClose={vi.fn()} />);
     const form = screen.getByPlaceholderText('Name').closest('form');

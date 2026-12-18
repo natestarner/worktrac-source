@@ -94,6 +94,25 @@ test.describe('A past workout’s times', () => {
     await goOnline(page);
   });
 
+  test('a time a workout cannot have is explained under the field, and nothing is saved', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await startPastWorkout(page, daysAgo(3), '18:00');
+    const patches: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && /\/api\/sessions\/\d+$/.test(r.url())) patches.push(r.url());
+    });
+
+    // Tomorrow is in the future: refused before it is sent, and the editor stays open (Duet, Dec 18:
+    // it used to close on Done and show an error for a field that was no longer there).
+    await page.getByLabel('Session date').fill(daysAgo(-1));
+    await page.getByLabel('Session date').press('Enter');
+    await expect(page.getByText("A workout can't start in the future.", { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByText('Adding/editing past session')).toBeVisible();
+    await expect(page.getByText("A workout can't start in the future.", { exact: true })).toBeVisible();
+    expect(patches).toEqual([]);
+  });
+
   test('a workout still in progress has no End to change', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jamie');
     await pickExercise(page, 'Barbell Bench Press');

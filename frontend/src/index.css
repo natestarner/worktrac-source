@@ -496,6 +496,12 @@ body {
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   padding-top: var(--safe-top);
+  /* A word longer than its line breaks instead of running off the screen: names, tags and notes
+     are typed by people, and one unbroken word widened pages and dialogs (Duet, 2026-12-18).
+     break-word, not anywhere, on purpose: it changes nothing until a word would overflow, and
+     leaves every element's min-content width (so every flex and grid layout) as it was. A flex
+     item holding typed text still needs its own min-width: 0 + overflow-wrap: anywhere. */
+  overflow-wrap: break-word;
 }
 
 /* The page keeps its scroll bar's space whether or not it scrolls, so content no longer jumps
@@ -804,6 +810,9 @@ button:not(.pressable):active:not(:disabled) {
   color: var(--color-muted);
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
+  /* A tag is typed by a person: one long word breaks inside the line instead of running past the
+     card (History ran it under the chevron: Duet, 2026-12-18). */
+  overflow-wrap: anywhere;
 }
 
 .tag-label + .tag-label::before {
@@ -1293,6 +1302,12 @@ button.routine-step-rest {
   flex: 1;
   min-width: 0;
   font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* "Up to 9,999.99" under a weight target that refused a keystroke (TargetField). */
+.routine-step-target-note {
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -3076,7 +3091,10 @@ button.person-row {
   grid-column: 1 / -1;
 }
 
-@media (min-width: 480px) {
+/* One row only once a time field has room for "08:59 AM" and the browser's clock button: at 480px
+   each time column was ~105px, and Chrome cut the AM/PM off (Duet, 493px wide, 2026-12-18). Below
+   this, Date has its own row and Start and End share the next. */
+@media (min-width: 640px) {
   .past-session-frame__fields {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -3091,7 +3109,7 @@ button.person-row {
   grid-column: 1 / -1;
 }
 
-@media (min-width: 480px) {
+@media (min-width: 640px) {
   .past-session-frame__fields--ongoing {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
@@ -3118,6 +3136,20 @@ button.person-row {
 
 .past-session-field__note {
   font-weight: var(--weight-normal);
+}
+
+/* Why a typed time can't be saved, under all the fields (PastSessionTimes). On --color-dark like the
+   labels, so it is white like them; the field it is about carries the warning outline. */
+.past-session-frame__problem {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-accent-contrast);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.past-session-frame__fields input[aria-invalid='true'] {
+  box-shadow: 0 0 0 2px var(--color-warning-border);
 }
 
 /* The date and time fields. iOS (Safari, Brave and the App Store app alike) draws these as native
@@ -3930,6 +3962,16 @@ button.person-row {
   cursor: default;
 }
 
+/* "Up to 9,999.99" under a stepper whose value was held to its max (WeightRepsStepper). Its own line
+   in the wrapping row, so the controls never move sideways. */
+.stepper-cap-note {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
 /* Now an <input>, not a button -- an unstyled text input defaults to a browser-chosen
    width (~20 characters) that has nothing to do with its content, so `width` has to be
    explicit here, not just `min-width`. Also drops `cursor: pointer`: a text cursor is the
@@ -4478,13 +4520,24 @@ button.person-row {
     --session-bar-height: 44px;
   }
 
+  .tab-panel {
+    padding-top: var(--space-3);
+  }
+}
+
+/* The landscape LAYOUT -- the wider column and the Log screen's two columns -- for the short
+   landscape window above AND for any landscape window 1200px wide, however tall. Only the chrome
+   compaction above is about height. Gated on height alone, a tall desktop window (1702x945,
+   1920x1080) got the 840px portrait column, narrower than a 1280x800 laptop's, and Trends' heatmap
+   scrolled sideways (Duet, 2026-12-18, F7). The first query is the block above, verbatim, so its
+   keyboard-shrink guard holds here too. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 900px), (orientation: landscape) and (min-width: 1200px) {
   .session-bar-row {
     max-width: 1120px;
   }
 
   .tab-panel {
     max-width: 1120px;
-    padding-top: var(--space-3);
   }
 
   .exercise-detail-grid {
@@ -5658,6 +5711,12 @@ button.person-row {
 
 /* "Push Day · 52 min" under the date (phase 1d). One line; its height is ROUTINE_LINE_PX in
    blockHeightEstimate.js, so re-measure if it changes. */
+/* min-width: 0 is what lets the routine line's ellipsis work: as a flex item this column was as
+   wide as the routine's whole name, and a long one pushed Edit off the row (Duet, 2026-12-18). */
+.history-block-heading {
+  min-width: 0;
+}
+
 .history-block-routine {
   font-size: var(--text-sm);
   line-height: 18px;
@@ -6480,6 +6539,11 @@ button.person-row {
 }
 
 /* Lock · Back · Pause · Skip · Add time: each a glyph over a word, the pause in the middle. */
+/* See TimedPlayer's dock: no box of its own except on a phone held sideways (below). */
+.player-dock {
+  display: contents;
+}
+
 .player-controls {
   flex: none;
   display: flex;
@@ -8042,6 +8106,20 @@ button.person-row {
 @media (orientation: landscape) and (max-height: 600px) and (min-width: 600px) {
   .player {
     height: auto;
+  }
+
+  /* ...and the Next bar and the controls stay on screen at the bottom while it does, with End at the
+     top: at 844x389 the player opened with its controls below the fold (Duet, 2026-12-18, F8). */
+  .player-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--color-bg);
   }
 
   .player-lane-list {

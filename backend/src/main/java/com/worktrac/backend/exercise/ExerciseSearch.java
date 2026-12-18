@@ -1,6 +1,7 @@
 package com.worktrac.backend.exercise;
 
 import java.text.Collator;
+import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -30,6 +31,7 @@ public final class ExerciseSearch {
     // JavaScript's \s and trim() both include Unicode spaces (a no-break space, say); Java's need (?U).
     private static final Pattern SPACES = Pattern.compile("(?U)\\s+");
     private static final Pattern EDGE_SPACES = Pattern.compile("(?U)^\\s+|\\s+$");
+    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final int ALIAS_TIER = 3;
 
     private ExerciseSearch() {
@@ -90,7 +92,16 @@ public final class ExerciseSearch {
     }
 
     private static String raw(String term) {
-        return term == null ? "" : EDGE_SPACES.matcher(term).replaceAll("").toLowerCase(Locale.ROOT);
+        return term == null ? "" : fold(EDGE_SPACES.matcher(term).replaceAll(""));
+    }
+
+    /**
+     * Case and accents ignored for MATCHING: "emile" finds "Émile". Lowercase, decompose, drop the
+     * combining marks -- the same three steps as exerciseSearch.js#foldForSearch. The same-name check
+     * in {@link #searchable} keeps SQL Server's accent-sensitive comparison.
+     */
+    static String fold(String text) {
+        return MARKS.matcher(Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("");
     }
 
     private static List<String> tokens(String raw) {
@@ -99,7 +110,7 @@ public final class ExerciseSearch {
 
     /** 0 starts with it, 1 contains it, 2 contains every word; null no match. */
     private static Integer rank(String name, String raw, List<String> tokens) {
-        String lower = name.toLowerCase(Locale.ROOT);
+        String lower = fold(name);
         if (lower.startsWith(raw)) return 0;
         if (lower.contains(raw)) return 1;
         if (tokens.stream().allMatch(lower::contains)) return 2;

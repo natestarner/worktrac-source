@@ -61,6 +61,12 @@ import useHoldRepeat from '../../hooks/useHoldRepeat';
 //     deliberately step a control all the way down to its bound; it is also what keeps the log
 //     screen's tap-to-clear escape hatch working on Time, where the dim and the hold floor are
 //     deliberately different answers (see .claude/rules/log-screen.md).
+//
+// `max` is the most the field may hold (weights: FIELD_LIMITS.maxWeight, the DECIMAL(6,2) column).
+// A typed value over it lands AT it, and "Up to 9,999.99" shows under the row until the field is
+// touched again, so the number that is logged is the one on screen. Before it, 10000 (or "1e5")
+// looked logged and failed at the server forever (Duet, 2026-12-18). + dims at the bound like - does
+// at its own, and stops there.
 export default function WeightRepsStepper({
   label,
   value,
@@ -80,16 +86,20 @@ export default function WeightRepsStepper({
   // this a button that waits for a number (Log set's "Enter a weight") would still be disabled at
   // the instant a thumb taps it straight after typing, and the tap would be lost.
   onTypingChange,
+  max,
 }) {
   // Press-and-hold repeats, via the one hold mechanism (hooks/useHoldRepeat.js). It lives on the
   // primitive rather than at the two call sites so the log screen and EditSetModal cannot drift.
   //
   // `watch` is `value`, the number the step is expected to move; the hook uses it only to notice
   // that stepping has stopped achieving anything. `floor` is the caller's own answer to "another
-  // step here would be pointless or unwanted" -- only the decrement has one, because nothing in
-  // this app has an upper bound.
+  // step here would be pointless or unwanted": the decrement's is the caller's, the increment's is
+  // `max`.
   const dec = useHoldRepeat({ onRepeat: onDec, watch: value, floor: holdFloor, enabled: repeatOnHold });
-  const inc = useHoldRepeat({ onRepeat: onInc, watch: value, enabled: repeatOnHold });
+  const atMax = max != null && value != null && value >= max;
+  const inc = useHoldRepeat({ onRepeat: onInc, watch: value, floor: atMax, enabled: repeatOnHold });
+  // Whether the last commit or + was held to `max`; cleared the next time the field is touched.
+  const [capped, setCapped] = useState(false);
   const isLarge = size === 'lg';
   // Base class always present -- the landscape rules and the e2e helpers both key off it.
   const btnClass = `stepper-circle-btn${isLarge ? '' : ' stepper-circle-btn-sm'} pressable`;
@@ -105,7 +115,10 @@ export default function WeightRepsStepper({
   function commit(raw) {
     setDraft(null);
     onTypingChange?.(false);
-    onChange(parse ? parse(raw) : parseFloat(raw) || 0);
+    const next = parse ? parse(raw) : parseFloat(raw) || 0;
+    const over = max != null && next > max;
+    setCapped(over);
+    onChange(over ? max : next);
   }
 
   return (
@@ -136,6 +149,7 @@ export default function WeightRepsStepper({
           // back off the floor the repeat just stopped at.
           onClick={(e) => {
             if (dec.wasRepeating()) return;
+            setCapped(false);
             onDec(e);
           }}
           title={`Decrease ${label}`}
@@ -184,6 +198,7 @@ export default function WeightRepsStepper({
               // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
               // your finger, and it silently teaches that only raw seconds are accepted.
               setDraft(String(displayValue ?? value ?? ''));
+              setCapped(false);
               e.target.select();
             }}
             onChange={(e) => {
@@ -205,14 +220,30 @@ export default function WeightRepsStepper({
           onPointerDown={inc.onPointerDown}
           onClick={(e) => {
             if (inc.wasRepeating()) return;
+            if (atMax) {
+              setCapped(true);
+              return;
+            }
             onInc(e);
           }}
           title={`Increase ${label}`}
-          className={btnClass}
+          aria-disabled={atMax || undefined}
+          className={`${btnClass}${atMax ? ' stepper-circle-btn--at-bound' : ''}`}
         >
           +
         </button>
       </div>
+      {capped && (
+        <p className="stepper-cap-note" role="status">
+          Up to {formatMax(max)}
+        </p>
+      )}
     </div>
   );
+}
+
+const maxFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+function formatMax(max) {
+  return maxFormat.format(max);
 }

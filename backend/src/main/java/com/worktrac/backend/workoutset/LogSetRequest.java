@@ -1,5 +1,7 @@
 package com.worktrac.backend.workoutset;
 
+import com.worktrac.backend.common.WeightLimits;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -29,7 +31,8 @@ import java.time.Instant;
 // queued offline write.
 public record LogSetRequest(
         @NotNull Long exerciseId,
-        @NotNull @DecimalMin(value = "0", message = "must be 0 or greater") BigDecimal weight,
+        @NotNull @DecimalMin(value = "0", message = "must be 0 or greater")
+        @DecimalMax(value = WeightLimits.MAX, message = WeightLimits.MESSAGE) BigDecimal weight,
         @NotNull @Min(value = 0, message = "must be 0 or greater") Integer reps,
         @Min(value = 1, message = "must be 1 or greater") Integer durationSeconds,
         String idempotencyKey,

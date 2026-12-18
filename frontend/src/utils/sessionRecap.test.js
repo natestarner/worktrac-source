@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatWorkoutDuration, routineRecapTiles, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
+import { formatWorkoutDuration, routineRecapTiles, runElapsedMs, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
 
 // The end-workout card's tiles, including the singular and the dropped-duration cases.
 describe('sessionRecapTiles', () => {
@@ -86,5 +86,21 @@ describe('sessionElapsedMs', () => {
 
   it.each([[null], [undefined], ['not-a-date']])('returns null for %s', (startedAt) => {
     expect(sessionElapsedMs(startedAt)).toBeNull();
+  });
+});
+
+// Duet, 2026-12-18 (F5): one family run read 1 minute on one phone and 2 on the other, because each
+// card measured to whenever its own sheet opened.
+describe('runElapsedMs', () => {
+  const run = { startedAt: '2026-12-18T10:00:00Z', endedAt: '2026-12-18T10:01:30Z' };
+
+  it("measures an ended run to its end, however long after the sheet opens", () => {
+    expect(runElapsedMs(run, Date.parse('2026-12-18T10:02:00Z'))).toBe(90_000);
+    expect(runElapsedMs(run, Date.parse('2026-12-18T10:09:00Z'))).toBe(90_000);
+  });
+
+  it('measures a run with no end yet to now', () => {
+    expect(runElapsedMs({ startedAt: run.startedAt }, Date.parse('2026-12-18T10:03:00Z'))).toBe(180_000);
+    expect(runElapsedMs({ startedAt: run.startedAt, endedAt: 'garbage' }, Date.parse('2026-12-18T10:03:00Z'))).toBe(180_000);
   });
 });

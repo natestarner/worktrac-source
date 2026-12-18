@@ -128,7 +128,7 @@ public class AdminService {
                 userRepository.countByCreatedAtAfter(thirtyDaysAgo),
                 workoutSessionRepository.countDistinctActiveAccountsSince(sevenDaysAgo),
                 workoutSessionRepository.countDistinctActiveAccountsSince(thirtyDaysAgo),
-                pendingRegistrationRepository.count(),
+                pendingRegistrationRepository.countByExpiresAtAfter(now),
                 usageRepository.activeLoginsSince(today),
                 usageRepository.activeLoginsSince(today.minusDays(6)),
                 usageRepository.activeLoginsSince(last30),
