@@ -42,7 +42,9 @@ test('an admin filter and sort stay after a reload', async ({ page, request, bas
   await expect(page.getByText(zuluName).first()).toBeVisible();
   await expect(page.getByText(alphaName)).toHaveCount(0);
 
-  await filter.fill('');
+  // Both of this test's households and nothing else: the table draws its first page of rows, and in a
+  // full suite's database the other households can push "Zzz" onto a later one.
+  await filter.fill(`Filter ${suffix}`);
   await page.getByRole('button', { name: 'Sort by Household' }).click();
   await expect.poll(() => rowOrder(page, alphaName, zuluName)).toBe('alpha-first');
 
