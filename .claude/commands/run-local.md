@@ -88,17 +88,19 @@ Using the ports `scripts/up.sh` printed:
 If either fails to come up, read its log under `.dev-logs/` and report the actual error rather
 than retrying blindly.
 
-### 4. Seed the standing test household
+### 4. Seed the standing test accounts
 ```bash
 node scripts/seed-local-account.mjs
 ```
-Run once both ports actually answer. Registers `nate@starner.co` (bypassing the real inbox via
-`TestSupportController`, only in `local`/`lower`), grants it Plus, and imports several weeks of
-synthetic history through the real CSV import endpoint — but **only the first time**, on the run
-that just created the account. On every later `/run-local` for this same worktree it finds the
-account already there (the database persists across `up.sh` restarts) and does nothing but
-confirm Plus. This is what lets local testing start from an account with real history already in
-it instead of a blank registration every time.
+Run once both ports actually answer. Rerunnable: it creates what is missing and leaves the rest,
+so running it again restores the set after a test changed a plan or removed a person. It refuses to
+run unless the backend answers `/api/dev/login` (local profile only). The accounts -- Free, Plus,
+Pro trainer + client login, Nate's Plus household with a member login and a login-free kid, and an
+admin -- are listed at the top of the script, and ~8 weeks of history is imported into
+`nate@starner.co` only on the run that creates it.
+
+Every seeded login signs in with one click at **`/dev-login`** on the frontend URL (local
+development builds only; the API behind it exists only under the `local` profile).
 
 Never fails the overall command: the script itself warns and exits 0 on any problem, so a hiccup
 here is worth mentioning to the user but is not a reason to report `/run-local` as failed.

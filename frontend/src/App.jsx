@@ -23,6 +23,9 @@ import SecureAccountPage from './routes/SecureAccountPage';
 import ConnectPage from './routes/ConnectPage';
 import CheckoutCompletePage from './routes/CheckoutCompletePage';
 import BillingDonePage from './routes/BillingDonePage';
+// Local development only: routed behind `import.meta.env.DEV` below, so a production or native
+// build never references it and Rollup drops the module.
+import DevLoginPage from './routes/DevLoginPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AdminRoute from './routes/AdminRoute';
 import AppShell from './routes/AppShell';
@@ -180,6 +183,7 @@ export default function App() {
             {/* Where Stripe's hosted checkout (the App Store app's US purchase) lands the BROWSER. */}
             <Route path="/checkout-complete" element={<CheckoutCompletePage />} />
             <Route path="/billing-done" element={<BillingDonePage />} />
+            {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}
             <Route element={<ProtectedRoute />}>
               {/* The timed routine player's run is the shell's: inside the router (it navigates) and
                   around every tab, since the playing bar and the Log screen both read it. */}

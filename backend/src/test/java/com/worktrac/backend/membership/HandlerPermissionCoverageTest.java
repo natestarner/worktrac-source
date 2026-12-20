@@ -60,6 +60,10 @@ class HandlerPermissionCoverageTest {
             "AdminController",
             "TestDataAdminController",
             "TestSupportController",
+            // @Profile("local") only: the one-click /dev-login for seeded local accounts. The bean
+            // does not exist on lower or production (DevLoginProfileGateTest), and it signs in only
+            // addresses matching application-local.yml's app.dev-login.email-pattern.
+            "DevLoginController",
             // permitAll POST /public/page-views: anonymous daily page counts, nothing household-owned.
             "PageViewController",
             // The AI connector's OAuth and discovery endpoints (/oauth/**, /.well-known/oauth-*),

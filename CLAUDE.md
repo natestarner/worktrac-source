@@ -97,7 +97,19 @@ Checklist + register: `.claude/rules/resilience.md` (auto-loads). Reasoning:
 - One worktree = one branch = one logical change = one PR. Don't pile unrelated changes together.
 - When a change is ready to ship, use the **`/deploy-to-lower`** slash command
   (`.claude/commands/deploy-to-lower.md`). It is **user-triggered only — never invoke it
-  yourself.**
+  yourself**, with one exception: in the Duet build loop (below) you may run it for a feature
+  after a clean Duet round with CI green, **only if Duet's brief for that feature says so**.
+  ⚠️ Merging to `main` IS a lower deploy (`promote-to-lower` runs on every merge), so without that
+  permission in the brief you don't merge either: stop at green CI and ask Nate.
+
+### Build loop with Claude Duet
+This repo is often driven by a loop: **Claude Duet** sends feature plans and end-user test reports;
+a standing Claude Code session builds. One feature at a time — one worktree, branch, draft PR and
+notes file (`docs/duet-loop/<branch>.md`) per feature, so a fresh session can pick it up. Critique
+the plan before building; no migration without Nate's yes in the plan; never touch prod; no new
+tests until a round passes; stop after 3 rounds without a clean pass. Duet tests through the
+Tailscale URL and the local-only `/dev-login` page (seeded by `scripts/seed-local-account.mjs`).
+Full loop, round rules and the notes template: `docs/duet-loop/README.md`.
 - Branch protection forbids direct pushes to `main`, so every path to `main` goes through a PR
   with `backend-ci` + `frontend-ci` green. Never force-push or bypass branch protection.
 - Minimum test bar: any new endpoint or user-facing feature needs coverage, including Playwright

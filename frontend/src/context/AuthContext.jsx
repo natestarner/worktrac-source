@@ -481,6 +481,27 @@ export function AuthProvider({ children }) {
    * a session comes back, the account was created by this very request -- the one other path with
    * confirmEmail's guarantee -- so it arms the first-run welcome the same way.
    */
+  /**
+   * Local development only: signs in as a seeded test account with one click (/dev-login). Returns
+   * EXACTLY what `login` returns. The guard is a build-time constant, so production and native
+   * builds compile this to a throw and drop the dev-login module entirely; the backend route behind
+   * it exists only under the API's `local` profile anyway.
+   */
+  const signInWithDevAccount = useCallback(async (email) => {
+    // An `if (DEV)` block rather than an early throw: Rollup drops a block whose condition is the
+    // constant `false`, import and all, where code after a throw is left to the minifier.
+    if (import.meta.env.DEV) {
+      const { devLogin } = await import('../api/devLogin');
+      const response = await devLogin(email);
+      if (!response.token) {
+        return { accounts: response.accounts ?? [], selectionToken: response.selectionToken };
+      }
+      await establishSession(response.token);
+      return null;
+    }
+    throw new Error('Dev sign-in exists only in local development.');
+  }, [establishSession]);
+
   const signInWithIdToken = useCallback(async (provider, { idToken, nonce, personName, accountName }) => {
     const response = await apiSignInWithIdToken(provider, { idToken, nonce, personName, accountName });
     if (!response.token) {
@@ -590,6 +611,7 @@ export function AuthProvider({ children }) {
         changeOwnPassword,
         confirmEmailChange,
         signInWithIdToken,
+        signInWithDevAccount,
         disconnectSignInMethod,
         setFirstPassword,
         register,
