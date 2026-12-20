@@ -11,6 +11,7 @@ import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { starterExercises } from './starterExercises';
 import JoinRow from '../routines/JoinRow';
+import RoutineCard from '../routines/RoutineCard';
 
 const NO_GROUPS = new Map();
 
@@ -50,6 +51,7 @@ export default function ExercisePicker({
   onSelectExercise,
   onAddExercise,
   onStartRoutine,
+  onOpenRoutine,
   onOpenSearch,
   hasActiveRoutine,
   unsavedRoutineId = null,
@@ -113,38 +115,21 @@ export default function ExercisePicker({
             .map((r) => (
               <JoinRow key={`join-${r.id}`} group={joinableGroups.get(String(r.id))} personId={personId} routineName={r.name} />
             ))}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+          {/* The Routines tab's own card, without its ⋯ (the routines list hand-off): tapping it opens
+              the routine's page ("← Log" back), and its round Start starts it as before. */}
+          <div className="routines-list">
             {visibleRoutines.map((r) => (
-              <button
+              <RoutineCard
                 key={r.id}
-                onClick={() => onStartRoutine(r)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '16px 18px',
-                  background: 'var(--color-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-lg)',
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: 'var(--color-text)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <span>
-                  {r.name}
-                  {/* Lower test pass, Dec 4: started from here, a routine with unsaved edits ran
-                      its saved version with no hint. */}
-                  {unsavedRoutineId != null && r.id === unsavedRoutineId && (
-                    <span style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-normal)', color: 'var(--color-muted)' }}>
-                      Unsaved edits
-                    </span>
-                  )}
-                </span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-accent-text)', whiteSpace: 'nowrap' }}>Start&nbsp;&rarr;</span>
-              </button>
+                routine={r}
+                personId={personId}
+                exerciseById={catalogById}
+                onOpen={() => onOpenRoutine?.(r.id)}
+                onStart={() => onStartRoutine(r)}
+                // Lower test pass, Dec 4: started from here, a routine with unsaved edits ran its
+                // saved version with no hint.
+                note={unsavedRoutineId != null && r.id === unsavedRoutineId ? 'Unsaved edits' : null}
+              />
             ))}
           </div>
           {routinesOverflow && (

@@ -114,6 +114,9 @@ jobs:
 
       - name: Build the web bundle for the app
         if: inputs.lane == 'beta'
+        # The commit Help names beside the version ("Version 2.0.0 (1a2b3c4)", lib/appBuild.js).
+        env:
+          APP_COMMIT: ${{ github.sha }}
         run: npm run build:native
 
       - name: Copy it into the iOS project

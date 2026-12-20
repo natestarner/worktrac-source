@@ -144,7 +144,7 @@ test.describe('Session bar stacking', () => {
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
 
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();

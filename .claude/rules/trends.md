@@ -239,7 +239,14 @@ estimate 240.5, and the 195 holds it.
   by `StatsFromHistoryCasesTest`, checked by `statsFromHistory.test.js`). Reverting the device's
   tie-break fails the Air Squat row. Change the rule on both sides together, regenerate, and update
   the handbook (`user-facing-help.md` lists the sentence).
-- Detection is unaffected: a tie is still not a record (strict `>`). This only decides which set a
+- **Detection follows the same rule for est. 1RM (Nate, Dec 20, 2026):** an equal estimate at a
+  heavier load IS a new record, celebrated and badged (`prDetection.js#beatsPrior`, shared by
+  `historyPrFlags.js`; the rule itself is `formulas.js#isBetterRecord`). 95x10 then 100x8 (both
+  126.7) celebrates the 100x8, the order the board already named. An exact repeat, or an equal
+  estimate at a LIGHTER load, is still not a record. Top weight stays strict `>`, and so do trend
+  dots (`getExerciseTrend`, `exerciseTrend`), which were left alone in loop 1 (see its notes).
+  Before Dec 20 detection was strict `>` throughout, and the sentence below described only naming:
+- (historical) Detection was unaffected: a tie was not a record (strict `>`). This only decides which set a
   tied record *names*.
 
 ## `bestEst1rm` and `heaviestWeight` are different records — keep both

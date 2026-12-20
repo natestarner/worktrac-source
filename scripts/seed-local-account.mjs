@@ -31,6 +31,11 @@
 //   nate+seed-client@starner.co Casey's client login in Riley's practice
 //   nate+huddleadmin@starner.co   Admin (local ADMIN_EMAILS default), Free household
 //
+// Routines (seedNateRoutines, below): twelve on Nate's list covering every case the routine card
+// draws (done 12 times, done today, family done together, a 60-character name, one exercise,
+// fourteen, all own exercises, timed switched back to standard, done over a year ago); Riley's
+// "Client Starter" assigned to Casey; and "Tie Check Press", a never-logged exercise for Pat.
+//
 // History: imported once, only on the run that just created nate@starner.co. The generated CSV's
 // dates are relative to "today", so importing it again on a LATER calendar day would add a second
 // batch rather than being the no-op a re-import of an unchanged file is (CsvImportControllerTest's
@@ -312,6 +317,270 @@ async function seedHousehold(household) {
   console.log(`  ${household.email.padEnd(30)} ${household.plan.padEnd(4)} ${note}`);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Routines (Duet's loop 1, the routines list hand-off). Every case a routine card has to draw, on
+// Nate's list, plus Riley's program for Casey and a fresh exercise for Pat's PR tie check.
+//
+// Rerunnable like the rest: a routine whose name is already on the person's list is left alone,
+// and its runs are logged only on the run that creates it. Runs are logged the way the app logs
+// them -- live sets carrying a routineRun -- with past clientLoggedAt times, which the server
+// keeps (a set saved days later into its run is ordinary: WorkoutSessionService#sessionForRoutineSet).
+// ---------------------------------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LONG_NAME = 'Saturday Morning Full Body Strength and Conditioning Session'.slice(0, 60);
+
+function uuid() {
+  return crypto.randomUUID();
+}
+
+// Days back to the most recent Monday before today (7 when today is a Monday).
+function daysToLastMonday(now = new Date()) {
+  const back = (now.getDay() + 6) % 7;
+  return back === 0 ? 7 : back;
+}
+
+// A time `days` days ago, at `hour` local. Today's runs are an hour ago, so they are always past.
+function at(days, hour = 7) {
+  if (days === 0) return new Date(Date.now() - 60 * 60 * 1000);
+  const d = new Date(Date.now() - days * DAY_MS);
+  d.setHours(hour, 0, 0, 0);
+  return d;
+}
+
+function catalogFinder(catalog) {
+  const byName = new Map(catalog.map((e) => [e.name.toLowerCase(), e]));
+  const used = new Set();
+  const take = (name) => {
+    const e = byName.get(name.toLowerCase());
+    if (!e) throw new Error(`library exercise "${name}" not found`);
+    used.add(e.id);
+    return e;
+  };
+  // Any pictured library strength exercises not taken yet, for the long routine.
+  const more = (n) => {
+    const out = catalog.filter((e) => e.imageKey && !used.has(e.id) && e.trackingType !== 'duration').slice(0, n);
+    out.forEach((e) => used.add(e.id));
+    return out;
+  };
+  return { take, more };
+}
+
+function step(exercise, extra = {}) {
+  return { exerciseId: exercise.id, ...extra };
+}
+
+async function listRoutines(token, personId) {
+  const res = await call('GET', `/api/people/${personId}/routines`, { token });
+  if (!res.ok) throw new Error(`Listing routines failed: ${res.status}`);
+  return res.body;
+}
+
+async function createRoutine(token, personId, body) {
+  const res = await call('POST', `/api/people/${personId}/routines`, { token, body });
+  if (!res.ok) throw new Error(`Creating "${body.name}" failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}
+
+// One run of `routine` for `personId`, started at `startedAt`: one set at each of the first `steps`
+// steps (all of them by default), two minutes apart. `groupKey` ties a family run's people together.
+async function logRun(token, personId, routine, startedAt, exerciseById, { steps, groupKey = null } = {}) {
+  const key = uuid();
+  const rows = routine.exercises.slice(0, steps ?? routine.exercises.length);
+  for (const [i, row] of rows.entries()) {
+    const exercise = exerciseById.get(row.exerciseId);
+    const duration = exercise?.trackingType === 'duration';
+    const res = await call('POST', `/api/people/${personId}/live-sets`, {
+      token,
+      body: {
+        exerciseId: row.exerciseId,
+        weight: duration ? 0 : 95,
+        reps: duration ? 0 : 10,
+        durationSeconds: duration ? 40 : null,
+        idempotencyKey: uuid(),
+        clientLoggedAt: new Date(startedAt.getTime() + (i + 1) * 2 * 60 * 1000).toISOString(),
+        routineRun: {
+          key,
+          routineId: routine.id,
+          routineName: routine.name,
+          startedAt: startedAt.toISOString(),
+          stepId: row.id,
+          groupKey,
+        },
+      },
+    });
+    if (!res.ok) throw new Error(`Logging a set of "${routine.name}" failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  const endedAt = new Date(startedAt.getTime() + (rows.length + 2) * 2 * 60 * 1000).toISOString();
+  await call('PUT', `/api/people/${personId}/routine-runs/${key}/end`, { token, body: { endedAt } });
+  return endedAt;
+}
+
+async function seedNateRoutines() {
+  const session = await devSession('nate@starner.co');
+  if (!session) throw new Error('nate@starner.co is not there');
+  const { token } = session;
+  const nateId = session.person.id;
+  const people = (await call('GET', '/api/people', { token })).body;
+  const samId = people.find((p) => p.name === 'Sam')?.id;
+  const catalogRes = await call('GET', '/api/exercises', { token });
+  if (!catalogRes.ok) throw new Error(`Listing exercises failed: ${catalogRes.status}`);
+  let catalog = catalogRes.body;
+  const { take, more } = catalogFinder(catalog);
+
+  const existing = new Set((await listRoutines(token, nateId)).map((r) => r.name));
+
+  // Five of Nate's own exercises (no drawings: the card shows their initials).
+  const ownNames = ['Sled Push', 'Tire Flip', 'Sandbag Shouldering', 'Keg Carry', 'Prowler Sprint'];
+  const own = [];
+  for (const name of ownNames) {
+    const res = await call('POST', '/api/exercises', { token, body: { name, idempotencyKey: `seed-own-${name}` } });
+    if (!res.ok) throw new Error(`Creating ${name} failed: ${res.status}`);
+    own.push(res.body);
+  }
+  catalog = [...catalog, ...own];
+  const exerciseById = new Map(catalog.map((e) => [e.id, e]));
+
+  const bench = take('Barbell Bench Press');
+  const ohp = take('Overhead Press');
+  const pushup = take('Push-Up');
+  const squat = take('Back Squat');
+  const pullup = take('Pull-Up');
+  const plank = take('Plank');
+  const extra = more(14);
+  const duration = catalog.filter((e) => e.trackingType === 'duration' && e.imageKey).slice(0, 4);
+
+  const timedStep = (e, section, seconds, rest = 0) =>
+    step(e, { section, stepMode: seconds ? 'countdown' : 'until_done', durationSeconds: seconds || null, restAfterSeconds: rest || null });
+
+  const plans = [
+    {
+      name: 'Upper Push',
+      body: { name: 'Upper Push', exercises: [bench, ohp, pushup, extra[0], extra[1], extra[2]].map((e) => step(e)) },
+      runs: [...Array(12).keys()].map((i) => ({ days: daysToLastMonday() + i * 4 })),
+    },
+    {
+      name: 'Morning Circuit',
+      body: {
+        name: 'Morning Circuit',
+        routineType: 'timed',
+        rounds: 3,
+        roundRestSeconds: 60,
+        exercises: [
+          timedStep(duration[0] ?? plank, 'warmup', 120),
+          timedStep(pushup, 'main', 40, 20),
+          timedStep(squat, 'main', 40, 20),
+          timedStep(plank, 'main', 45, 20),
+          timedStep(pullup, 'main', 0),
+          timedStep(duration[1] ?? plank, 'cooldown', 120),
+        ],
+      },
+      runs: [{ days: 0 }],
+      endWorkout: true,
+    },
+    {
+      name: 'Family Legs',
+      body: { name: 'Family Legs', family: true, exercises: [squat, extra[3], extra[4], plank].map((e) => step(e)) },
+      runs: [{ days: 3, together: true }],
+    },
+    { name: LONG_NAME, body: { name: LONG_NAME, exercises: [bench, squat, pullup].map((e) => step(e)) }, runs: [] },
+    { name: 'Just Planks', body: { name: 'Just Planks', exercises: [step(plank)] }, runs: [{ days: 2 }] },
+    {
+      name: 'Everything Day',
+      body: { name: 'Everything Day', exercises: [bench, ohp, squat, pullup, pushup, ...extra.slice(5, 14)].map((e) => step(e)) },
+      runs: [{ days: 9 }],
+    },
+    { name: 'Strongman Odds', body: { name: 'Strongman Odds', exercises: own.map((e) => step(e)) }, runs: [{ days: 5 }] },
+    {
+      name: 'Was Timed',
+      body: {
+        name: 'Was Timed',
+        routineType: 'timed',
+        rounds: 3,
+        exercises: [timedStep(pushup, 'main', 30, 15), timedStep(squat, 'main', 30, 15)],
+      },
+      thenStandard: true,
+      runs: [],
+    },
+    { name: 'Old Program', body: { name: 'Old Program', exercises: [bench, squat].map((e) => step(e)) }, runs: [{ days: 400 }] },
+    { name: 'Pull Day', body: { name: 'Pull Day', exercises: [pullup, extra[5], extra[6]].map((e) => step(e)) }, runs: [{ days: 1 }] },
+    {
+      name: 'Core Finisher',
+      body: {
+        name: 'Core Finisher',
+        routineType: 'timed',
+        exercises: [timedStep(plank, 'main', 45, 15), timedStep(duration[2] ?? plank, 'main', 30, 15), timedStep(pushup, 'main', 0)],
+      },
+      runs: [{ days: 17 }],
+    },
+    { name: 'Arms', body: { name: 'Arms', exercises: [extra[7], extra[8]].map((e) => step(e)) }, runs: [{ days: 30 }] },
+  ];
+
+  let made = 0;
+  for (const plan of plans) {
+    if (existing.has(plan.name)) continue;
+    const routine = await createRoutine(token, nateId, plan.body);
+    if (plan.thenStandard) {
+      const back = await call('PUT', `/api/people/${nateId}/routines/${routine.id}`, {
+        token,
+        body: { ...plan.body, routineType: 'standard', exercises: routine.exercises.map((r) => ({ exerciseId: r.exerciseId, id: r.id, section: r.section, stepMode: r.stepMode, durationSeconds: r.durationSeconds, restAfterSeconds: r.restAfterSeconds })) },
+      });
+      if (!back.ok) throw new Error(`Switching "${plan.name}" back to standard failed: ${back.status}`);
+    }
+    // Oldest first, so the newest run is the one "last done" names.
+    for (const run of [...plan.runs].sort((a, b) => b.days - a.days)) {
+      const startedAt = at(run.days);
+      const groupKey = run.together ? uuid() : null;
+      const endedAt = await logRun(token, nateId, routine, startedAt, exerciseById, { groupKey });
+      if (run.together && samId) await logRun(token, samId, routine, startedAt, exerciseById, { groupKey, steps: 2 });
+      if (plan.endWorkout) {
+        await call('POST', `/api/people/${nateId}/sessions/live/end`, { token, body: { endedAt } });
+      }
+    }
+    made += 1;
+  }
+  console.log(`  nate@starner.co routines: ${made} created, ${plans.length - made} already there`);
+}
+
+async function seedTrainerRoutine() {
+  const session = await devSession('nate+seed-pro@starner.co');
+  if (!session) throw new Error('nate+seed-pro@starner.co is not there');
+  const { token } = session;
+  const rileyId = session.person.id;
+  const people = (await call('GET', '/api/people', { token })).body;
+  const casey = people.find((p) => p.name === 'Casey');
+  if (!casey) throw new Error('Casey is not in Riley\'s practice');
+  const caseyList = await listRoutines(token, casey.id);
+  if (caseyList.some((r) => r.name === 'Client Starter')) {
+    console.log('  nate+seed-pro@starner.co   Client Starter already assigned to Casey');
+    return;
+  }
+  const catalog = (await call('GET', '/api/exercises', { token })).body;
+  const { take } = catalogFinder(catalog);
+  const mine = (await listRoutines(token, rileyId)).find((r) => r.name === 'Client Starter')
+    ?? await createRoutine(token, rileyId, {
+      name: 'Client Starter',
+      exercises: [take('Barbell Back Squat'), take('Barbell Bench Press'), take('Plank')].map((e) => step(e)),
+    });
+  const copy = await call('POST', `/api/people/${rileyId}/routines/${mine.id}/copy`, {
+    token,
+    body: { targetPersonIds: [casey.id] },
+  });
+  if (!copy.ok) throw new Error(`Assigning Client Starter to Casey failed: ${copy.status}`);
+  console.log('  nate+seed-pro@starner.co   Client Starter assigned to Casey');
+}
+
+async function seedTieExercise() {
+  const session = await devSession('nate+seed-plus@starner.co');
+  if (!session) throw new Error('nate+seed-plus@starner.co is not there');
+  const res = await call('POST', '/api/exercises', {
+    token: session.token,
+    body: { name: 'Tie Check Press', idempotencyKey: 'seed-tie-check-press' },
+  });
+  if (!res.ok) throw new Error(`Creating Tie Check Press failed: ${res.status}`);
+  console.log('  nate+seed-plus@starner.co  Tie Check Press ready (never logged)');
+}
+
 async function main() {
   console.log(`Seeding local test accounts on ${BASE}...`);
   await requireLocalProfile();
@@ -323,6 +592,18 @@ async function main() {
     } catch (err) {
       failures += 1;
       console.warn(`  ${household.email}: ${err.message}`);
+    }
+  }
+  for (const [label, seed] of [
+    ['routines', seedNateRoutines],
+    ['trainer routine', seedTrainerRoutine],
+    ['PR tie exercise', seedTieExercise],
+  ]) {
+    try {
+      await seed();
+    } catch (err) {
+      failures += 1;
+      console.warn(`  ${label}: ${err.message}`);
     }
   }
   console.log(failures === 0

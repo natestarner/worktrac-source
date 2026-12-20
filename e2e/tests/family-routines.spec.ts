@@ -2,6 +2,7 @@ import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
 import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
+import { enterReorder, openRoutineMenu, routineCard, routineMenuItem, routineNames } from './support/routineCards';
 
 // Family routines (phase 2a): one routine shared with the household, behind a per-household early
 // access switch. FamilyRoutineTest covers every status code; what only a browser can prove is that
@@ -31,13 +32,13 @@ function routinesTab(page: Page) {
 
 // The Family tag on one routine's card.
 function familyTagOn(page: Page, name: string) {
-  return page.locator('.routine-card-title', { hasText: name }).locator('.routine-tag', { hasText: 'Family' });
+  return routineCard(page, name).locator('.routine-tag', { hasText: 'Family' });
 }
 
 // The routine cards' names, in the order drawn. Polled by callers: a saved order refetches, so the
 // list re-draws a beat after Done (routine-reorder.spec.ts says why a one-shot read is wrong).
 async function routineOrder(page: Page) {
-  return page.locator('.routine-card-title > span:first-child').allTextContents();
+  return routineNames(page);
 }
 
 // Routines made through the API, as the signed-in owner, in the order given (each goes on top).
@@ -102,12 +103,16 @@ test.describe('Family routines', () => {
     await expect(page.getByText('Family Night', { exact: true })).toBeVisible();
     await expect(familyTagOn(page, 'Family Night')).toBeVisible();
     await expect(page.getByText('Managed by Nate', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Set targets', exact: true })).toHaveCount(0);
+    // Its ⋯ offers Copy to… and See report, never Edit or Delete (and no Set targets: it isn't timed).
+    const menu = await openRoutineMenu(page, 'Family Night');
+    await expect(routineMenuItem(menu, 'See report')).toBeVisible();
+    await expect(routineMenuItem(menu, 'Edit')).toHaveCount(0);
+    await expect(routineMenuItem(menu, 'Delete')).toHaveCount(0);
+    await expect(routineMenuItem(menu, 'Set targets')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
 
     // ...but can start it, as their own run.
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 1')).toBeVisible();
   });
 
@@ -129,7 +134,7 @@ test.describe('Family routines', () => {
     await expect(familyTagOn(page, 'Family Night')).toBeVisible();
 
     // Sam moves it below their own routine, by keyboard (the drag is routine-reorder.spec.ts's).
-    await page.getByRole('button', { name: 'Reorder routines' }).click();
+    await enterReorder(page);
     await page.getByRole('button', { name: 'Reorder: Family Night (1 of 2)' }).press('ArrowDown');
     await expect(page.getByRole('button', { name: 'Reorder: Family Night (2 of 2)' })).toBeVisible();
     await page.getByRole('button', { name: 'Done', exact: true }).click();
@@ -158,7 +163,7 @@ test.describe('Family routines', () => {
     await personPill(page, 'Nate').click();
 
     await routinesTab(page).click();
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     let ask = page.getByRole('dialog', { name: "Who's doing this?" });
     await ask.getByRole('checkbox', { name: 'Lily' }).check();
     await ask.getByRole('button', { name: 'Start for 2' }).click();
@@ -176,10 +181,10 @@ test.describe('Family routines', () => {
     // lower a write takes ~800ms, and her set queues behind Nate's).
     await waitForOutboxDrain(page);
     await routinesTab(page).click();
-    await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
     await page.reload();
     await routinesTab(page).click();
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     ask = page.getByRole('dialog', { name: "Who's doing this?" });
     await expect(ask.getByRole('checkbox', { name: 'Nate' })).toBeChecked();
     await expect(ask.getByRole('checkbox', { name: 'Lily' })).toBeChecked();

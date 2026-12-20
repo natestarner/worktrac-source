@@ -29,7 +29,7 @@ test.describe('State survives reload and stays live without a full reload', () =
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('1 of 2')).toBeVisible();
 

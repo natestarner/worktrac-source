@@ -1,4 +1,4 @@
-import { comparableValue, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
+import { comparableValue, isBetterRecord, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
 import { formatSetSpaced } from './formatSet';
 import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exerciseMetrics';
 
@@ -58,7 +58,19 @@ export const SET_MEASURE_VALUE = {
 
 // Which set-level records this set takes, given the bests BEFORE it.
 //
-// `priorBests` is `{ comparable, heaviestLb }` -- null/undefined on a measure means "nothing
+// The one rule for "does this set take the record", shared with historyPrFlags.js so the
+// celebration and History's badge can never disagree. est. 1RM: higher, or equal at a heavier load
+// (formulas.js#isBetterRecord, the rule the PRs board names its record by; Nate, Dec 20, 2026).
+// Top weight stays strictly heavier: an equal weight for more reps is not celebrated (left alone
+// on purpose, Duet's loop 1).
+export function beatsPrior(type, value, set, prior, priorWeightLb) {
+  if (prior == null) return true;
+  // A prior whose load is unknown can't lose a tie: equal is then not a record, as before.
+  if (type === 'est1rm' && priorWeightLb != null) return isBetterRecord(value, weightLb(set), prior, priorWeightLb);
+  return value > prior;
+}
+
+// `priorBests` is `{ comparable, comparableWeightLb, heaviestLb }` -- null/undefined on a measure means "nothing
 // logged on it yet". A missing prior is treated as beatable, so a genuine first set is reported;
 // callers that want to present that differently ask isFirstEver() rather than getting a quieter
 // answer from here. Returned in CELEBRATED_PR_TYPES precedence order so every consumer renders a
@@ -69,8 +81,7 @@ export function setPrTypes(set, priorBests) {
   return SET_PR_TYPES.filter((type) => {
     const value = SET_MEASURE_VALUE[type](set);
     if (!Number.isFinite(value) || value <= 0) return false;
-    const prior = priors[type];
-    return prior == null || value > prior;
+    return beatsPrior(type, value, set, priors[type], priorBests?.comparableWeightLb);
   });
 }
 

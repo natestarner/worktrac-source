@@ -21,7 +21,7 @@ test('routines on a new device with none held say they need a connection, never 
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
   await addExerciseToRoutine(page, 'Barbell Bench Press');
   await page.getByRole('button', { name: 'Save routine' }).click();
-  await expect(page.getByRole('button', { name: 'Start routine' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
 
   const device = await browser.newContext();
   const other = await device.newPage();

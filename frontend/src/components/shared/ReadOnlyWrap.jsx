@@ -41,7 +41,10 @@ export default function ReadOnlyWrap({
   if (canWritePerson(personId)) {
     // Forward whatever OfflineDisabledWrap (or a plain parent) handed down, so this component is
     // invisible when it has nothing to say.
-    return cloneElement(children, passthrough);
+    // The control's own style is kept under the offline greying: replacing it dropped a full-width
+    // button's flex: 1, and "New routine" shrank offline (Duet, Dec 20).
+    if (!passthrough.style) return cloneElement(children, passthrough);
+    return cloneElement(children, { ...passthrough, style: { ...(children.props.style || {}), ...passthrough.style } });
   }
 
   return cloneElement(children, {

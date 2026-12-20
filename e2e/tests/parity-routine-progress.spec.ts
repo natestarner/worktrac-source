@@ -34,7 +34,7 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await addExerciseToRoutine(page, PRESS);
     await addExerciseToRoutine(page, SQUAT);
     await page.getByRole('button', { name: 'Save routine' }).click();
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 3')).toBeVisible();
     return { personName };
   },

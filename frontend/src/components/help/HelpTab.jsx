@@ -11,6 +11,7 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { APP_BUILD } from '../../lib/appBuild';
 
 // The end-user handbook. Invariants + what invalidates them: `.claude/rules/user-facing-help.md`.
 //
@@ -505,8 +506,8 @@ export default function HelpTab() {
           kind of equipment; tick the exercises you want in the order you&rsquo;ll do them, and tap{' '}
           <T>Add</T>. Drag a step&rsquo;s handle to move it, and tap its arrow to see the muscles it
           works. An exercise can appear more than once; each position is its own step, so a routine
-          that opens and closes with the same movement works fine. Tap a routine&rsquo;s{' '}
-          <T>Edit</T> to change it the same way.
+          that opens and closes with the same movement works fine. To change one, open its{' '}
+          <T>&#8943;</T> menu (or its page) and tap <T>Edit</T>.
         </p>
         <p>
           Saving needs a connection, but nothing is lost without one. What you&rsquo;ve built stays
@@ -515,12 +516,32 @@ export default function HelpTab() {
           <T>Discard</T>. Leaving the page with changes asks before throwing them away. <ChipWait />
         </p>
 
+        <h3 className="help-h3">A routine&rsquo;s own page</h3>
+        <p>
+          Each routine is a card: its name, what&rsquo;s in it (&ldquo;About 24 min &middot; 6
+          exercises &middot; 3 rounds&rdquo; on a timed one), a picture of each exercise in the order
+          you&rsquo;ll do them, and when you last did it. <T>Start</T> starts it right there. Tap
+          anywhere else on the card to open its page, which lists every step (on a timed routine, by
+          warm-up, workout and cool-down, with each step&rsquo;s time) and has <T>Start</T> and{' '}
+          <T>Edit</T> at the bottom. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T>, <T>See report</T> and <T>Delete</T>. The page opens with no signal too, showing
+          the routine as this device last saw it.
+        </p>
+
         <h3 className="help-h3">Putting them in order</h3>
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
           in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, or one
-          someone copies to you, starts at the top. Tap <T>Reorder routines</T>, drag the handles,
-          then tap <T>Done</T>. <ChipWait />
+          someone copies to you, starts at the top. To change the order, tap the sort button beside
+          the search, then <T>Reorder routines</T>; drag the handles, then tap <T>Done</T>.{' '}
+          <ChipWait />
+        </p>
+        <p>
+          The same button can show them another way on this device: <T>Recently done</T> or{' '}
+          <T>Name A to Z</T>. That only changes how this phone lists them for this person, and{' '}
+          <T>Your order</T> goes back. With more than a few routines, search finds one by name, and
+          the chips under it (<T>{groupWord}</T>, <T>Timed</T>, <T>From a trainer</T>, each with how
+          many) narrow the list.
         </p>
         <p>
           This is worth two minutes if you have more than a handful: the Log picker&rsquo;s{' '}
@@ -926,7 +947,9 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Est. 1RM</strong> &mdash; your best single effort. On a bodyweight exercise this
-            is your rep count, and on a Time exercise it&rsquo;s your longest time.
+            is your rep count, and on a Time exercise it&rsquo;s your longest time. Matching your best
+            estimate with more weight on the bar counts too: 100 lb &times; 8 after 95 lb &times; 10
+            (both an estimated 126.7) is a new record, while the other way round is not.
           </li>
           <li>
             <strong>Top weight</strong> &mdash; the heaviest you&rsquo;ve ever loaded this exercise.
@@ -1926,6 +1949,13 @@ export default function HelpTab() {
         <p>
           You can write a report while offline; it&rsquo;s kept safely on your device, and you send it
           once you&rsquo;re back in range.
+        </p>
+
+        <h3 className="help-h3">Which version you have</h3>
+        <p>
+          This copy of Huddle is <strong>{APP_BUILD}</strong>. App Settings shows the same under
+          About, and Contact Us sends it with your message, so mention it if you write to us
+          another way.
         </p>
       </Section>
 

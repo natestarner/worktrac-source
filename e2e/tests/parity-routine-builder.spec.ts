@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
+import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The routine builder (2026-12-04). Its draft is per-person app state written to localStorage
 // synchronously, and adding exercises reads the library already on the device, so building a
@@ -62,7 +63,7 @@ forEachConnectivityMode<void>('building a routine works the same in every mode, 
     await expect(page).toHaveURL(/\/app\/routines$/);
     await expect(page.getByText(NAME, { exact: true })).toBeVisible();
     await expect(
-      page.getByText('Barbell Bench Press, Barbell Back Squat, Dumbbell Overhead Press', { exact: true }),
+      page.getByRole('img', { name: '3 exercises: Barbell Bench Press, Barbell Back Squat, Dumbbell Overhead Press' }),
     ).toBeVisible();
     // Saved means nothing is left to continue.
     await expect(page.getByRole('button', { name: `Continue: ${NAME}` })).toHaveCount(0);
@@ -129,9 +130,10 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
     await expect(page).toHaveURL(/\/app\/routines$/);
     await expect(page.getByText(TIMED_NAME, { exact: true })).toBeVisible();
     await expect(page.getByText('Timed', { exact: true })).toBeVisible();
-    await expect(page.getByText('About 11 min · Run, Run, Plank', { exact: true })).toBeVisible();
+    await expect(page.getByText('About 11 min · 2 exercises', { exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: '2 exercises: Run, Plank' })).toBeVisible();
     // The copy carries the step note too: open the saved routine and read it back.
-    await page.getByRole('button', { name: 'Edit' }).click();
+    await chooseFromRoutineMenu(page, TIMED_NAME, 'Edit');
     await routineBuilder(page).getByRole('button', { name: 'Details: Run (2 of 3)' }).click();
     await expect(page.getByLabel('Step note: Run (2 of 3)')).toHaveValue('Easy pace');
     await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();

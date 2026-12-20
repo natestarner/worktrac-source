@@ -133,7 +133,7 @@ describe('AppSettingsTab tag management', () => {
   it('shows which build this is, without having to start a bug report', () => {
     renderTab();
 
-    expect(screen.getByText(/^Huddle · build/)).toBeInTheDocument();
+    expect(screen.getByText(/^Huddle · (Build|Version) /)).toBeInTheDocument();
   });
 
   // HUDDLE is filed with the USPTO. This is the app's one written trademark claim (there is

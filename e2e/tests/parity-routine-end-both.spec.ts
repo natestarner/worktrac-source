@@ -42,11 +42,11 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
 
   navigate: async (page) => {
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-    await expect(page.getByRole('button', { name: 'Start routine' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
   },
 
   act: async (page) => {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 1')).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -71,7 +71,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     // signal neither workout has a server id, and the new one listed the old one's queued set as its
     // own Set 1, every step ticked (Duet run, Dec 8).
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 1')).toBeVisible();
     await expect(page.getByText(/^Exercise history/)).toBeVisible();
     await expect(page.getByText('Set 1', { exact: true })).toHaveCount(0);
@@ -81,7 +81,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
   // History names the routine on the workout.
   afterReconnect: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.locator('.history-block-routine').first()).toContainText('Push Day', { timeout: 15000 });
   },

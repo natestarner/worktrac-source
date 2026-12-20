@@ -178,3 +178,13 @@ export function activeSeconds(set) {
 // Every record mark in the app now comes from historyPrFlags.js#buildHistoryPrFlags (strict `>`
 // against the running best), which the celebration's prDetection.js#setPrTypes shares its maths
 // with. See .claude/rules/log-screen.md.
+
+// "Is (value, tiebreak) a better record than the incumbent?" -- StatsService#isBetter, the ONE rule:
+// higher, or equal with the heavier load (the record's own second measure). Used to NAME a record
+// (the PRs board, the summary's best) and, since Dec 20, 2026, to DETECT an est. 1RM one too
+// (prDetection.js, historyPrFlags.js): Nate asked for one rule after 100 lb x 8, which ties 95 lb x 10
+// at 126.7, held the PRs board's record but got no celebration (trends.md, "A tie goes to the heavier
+// load"). A full tie (an exact repeat) is never better, so repeating your best is never a record.
+export function isBetterRecord(value, tiebreak, bestValue, bestTiebreak) {
+  return value > bestValue || (value === bestValue && Number(tiebreak) > Number(bestTiebreak));
+}

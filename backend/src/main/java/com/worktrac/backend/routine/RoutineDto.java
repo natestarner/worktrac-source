@@ -43,7 +43,8 @@ import java.util.List;
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
                          int timesDone, Instant lastDoneAt, String lastRunKey,
-                         boolean family, String managedByName, boolean editable, List<Long> lastTogether,
+                         boolean family, String managedByName, boolean managedByYou, boolean editable,
+                         List<Long> lastTogether,
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady) {
 
     /**
@@ -51,11 +52,14 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
      * @param editable       whether this login may change the routine itself (name, steps, Family,
      *                       delete): the server's own answer, like {@code ExerciseDto.renamable}
      * @param managedByName  on a family routine, the name of whoever made it, or null
+     * @param managedByYou   on a family routine, whether this login made it: the card's "Managed by"
+     *                       line shows only when someone ELSE manages it (routines list hand-off).
+     *                       Compared by login id, never by name, which two people can share
      * @param seeEachOther   whether household members see each other; when not, nobody is named together
      */
     public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
                                   RoutineRunService.Tally tally, boolean editable, String managedByName,
-                                  boolean seeEachOther) {
+                                  boolean managedByYou, boolean seeEachOther) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
@@ -67,6 +71,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 tally == null ? null : tally.lastRunKey(),
                 routine.isFamily(),
                 routine.isFamily() ? managedByName : null,
+                routine.isFamily() && managedByYou,
                 editable,
                 tally == null || !seeEachOther ? List.of() : List.copyOf(tally.lastTogether()),
                 routine.getRoutineType(),

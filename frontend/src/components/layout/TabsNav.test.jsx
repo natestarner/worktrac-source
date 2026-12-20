@@ -39,3 +39,31 @@ describe('TabsNav Log tab', () => {
     expect(renderAt('/app/log')).toHaveAttribute('href', '/app/log');
   });
 });
+
+// A routine's page opened from the Log page's "Start a routine" list is still the Log tab's (Duet,
+// loop 1): Log stays lit, Routines doesn't. Opened from the Routines tab, Routines is lit.
+describe('TabsNav on a routine page', () => {
+  function renderRoutinePage(state) {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/app/routines/12', state }]}>
+        <TabsNav />
+      </MemoryRouter>,
+    );
+    return { log: screen.getByRole('link', { name: 'Log' }), routines: screen.getByRole('link', { name: 'Routines' }) };
+  }
+
+  it('lights Log when it was opened from the Log page', () => {
+    const { log, routines } = renderRoutinePage({ from: 'log' });
+    expect(log).toHaveClass('is-active');
+    expect(log).toHaveAttribute('aria-current', 'page');
+    expect(routines).not.toHaveClass('is-active');
+    expect(routines).not.toHaveAttribute('aria-current', 'page');
+  });
+
+  it('lights Routines when it was opened from the Routines tab', () => {
+    const { log, routines } = renderRoutinePage({ from: 'routines' });
+    expect(routines).toHaveClass('is-active');
+    expect(routines).toHaveAttribute('aria-current', 'page');
+    expect(log).not.toHaveClass('is-active');
+  });
+});

@@ -650,7 +650,7 @@ export default function AppSettingsTab() {
           conversation needs, so it belongs somewhere you can just go and look. */}
       <SectionLabel>About</SectionLabel>
       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)' }}>
-        <div>Huddle · build {APP_BUILD}</div>
+        <div>Huddle · {APP_BUILD}</div>
         {/* The app's one trademark claim, kept here rather than as a ™ on the sign-in lockup or
             the header: the notice does the legal work, and the brand stays clean where people look
             at it. Same sentence as the marketing footer (marketing.md); ™ becomes ® everywhere

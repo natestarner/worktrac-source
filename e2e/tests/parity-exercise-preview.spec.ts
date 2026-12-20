@@ -131,6 +131,6 @@ test.describe('previewing an exercise from elsewhere', () => {
 
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Push Day', { exact: true })).toBeVisible();
-    await expect(page.getByText('Barbell Overhead Press', { exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: '1 exercise: Barbell Overhead Press' })).toBeVisible();
   });
 });

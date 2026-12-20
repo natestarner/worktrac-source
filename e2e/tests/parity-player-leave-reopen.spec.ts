@@ -42,7 +42,7 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
   },
 
   async act(page) {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     const player = page.getByRole('region', { name: 'Routine player' });
     await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
     await player.getByRole('button', { name: 'Minimize player' }).click();

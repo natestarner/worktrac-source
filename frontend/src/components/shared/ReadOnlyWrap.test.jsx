@@ -107,4 +107,23 @@ describe('ReadOnlyWrap', () => {
       expect(button).not.toHaveAttribute('title');
     });
   });
+
+  // Offline, OfflineDisabledWrap hands its greying down as a style. It must join the control's own
+  // style, not replace it: a full-width "New routine" (flex: 1) shrank offline (Duet, Dec 20).
+  it('keeps the control\'s own style under the offline greying', () => {
+    asOwner();
+    online.current = false;
+    render(
+      <OfflineDisabledWrap message="Creating needs a connection.">
+        <ReadOnlyWrap personId={5}>
+          <button style={{ flex: 1 }}>New routine</button>
+        </ReadOnlyWrap>
+      </OfflineDisabledWrap>,
+    );
+    const button = screen.getByRole('button', { name: 'New routine' });
+    expect(button).toBeDisabled();
+    expect(button.style.flex).toMatch(/^1/);
+    expect(button.style.opacity).toBe('0.5');
+    online.current = true;
+  });
 });

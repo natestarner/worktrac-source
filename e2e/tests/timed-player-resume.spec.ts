@@ -24,7 +24,7 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   const player = page.getByRole('region', { name: 'Routine player' });
   await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
 

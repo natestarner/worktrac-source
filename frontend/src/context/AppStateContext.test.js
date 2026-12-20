@@ -232,6 +232,19 @@ describe('AppStateContext reducer', () => {
     expect(active(state).trendsExerciseId).toBe(42);
   });
 
+  // The Routines list's sort is remembered per person, on the device (loop 1, Dec 20, 2026).
+  it('keeps each person their own routines sort', () => {
+    let state = withPerson(1);
+    expect(active(state).routineSort).toBe('own');
+    state = reducer(state, { type: 'SET_ROUTINE_SORT', sort: 'recent' });
+
+    state = reducer(state, { type: 'SELECT_PERSON', personId: 2 });
+    expect(active(state).routineSort).toBe('own');
+
+    state = reducer(state, { type: 'SELECT_PERSON', personId: 1 });
+    expect(active(state).routineSort).toBe('recent');
+  });
+
   it('keeps each person their own Trends metric selections', () => {
     let state = withPerson(1);
     state = reducer(state, { type: 'SET_TRENDS_WEEKLY_METRIC', metric: 'sets' });
@@ -523,6 +536,7 @@ describe('selectRestTimersByPerson', () => {
 
     expect(restored.byPerson[1].trendsWeeklyMetric).toBe('workouts');
     expect(restored.byPerson[1].prsSort).toBe('recent');
+    expect(restored.byPerson[1].routineSort).toBe('own');
     // prsMeasure is the newest such field. An undefined here would reach prMeasureSpec on the PRs
     // board's first render for every existing install -- it falls back rather than throwing, but
     // the <select> would be uncontrolled and the picker would read as having no value at all.

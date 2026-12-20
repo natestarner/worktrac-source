@@ -6,7 +6,6 @@ import AccountPicker from '../components/auth/AccountPicker';
 import { authCardStyle, authPageStyle, errorBannerStyle } from '../components/auth/authStyles';
 import Button from '../components/shared/Button';
 import Card from '../components/shared/Card';
-import SectionLabel from '../components/shared/SectionLabel';
 
 /**
  * Local development only: every seeded test login (scripts/seed-local-account.mjs) with a one-click
@@ -103,9 +102,11 @@ export default function DevLoginPage() {
           {accounts?.map((account) => (
             <li key={account.email} style={{ marginBottom: 'var(--space-3)' }}>
               <Card size="dense">
-                <SectionLabel style={{ marginBottom: 'var(--space-2)' }}>
+                {/* Not a SectionLabel: its small capitals turned the addresses into shouting, and an
+                    email is read and typed exactly as written (loop 1). */}
+                <div style={{ fontWeight: 'var(--weight-semibold)', marginBottom: 'var(--space-2)', overflowWrap: 'anywhere' }}>
                   {account.email}{account.admin ? ' · Admin' : ''}
-                </SectionLabel>
+                </div>
                 {account.households.map((h) => (
                   <div key={h.accountId} style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
                     {h.name} · {h.plan} · {h.role}{h.personName ? ` · ${h.personName}` : ''}

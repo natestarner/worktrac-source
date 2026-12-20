@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -13,11 +13,21 @@ import { removeRoutine, reorderRoutines } from '../../api/routines';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
 import CopyRoutineModal from './CopyRoutineModal';
-import { isDraftDirty, showsTargets } from './routineDraft';
-import { formatRoutineLength, isTimedRoutine, roundsLabel } from '../../utils/timedSteps';
-import { NEW_ROUTINE_PATH, builderPath, editRoutinePath, routineReportPath } from './routineRoutes';
-import { timesDoneLabel } from '../../utils/routineRuns';
-import { formatDate } from '../../utils/datetime';
+import { isTimedRoutine } from '../../utils/timedSteps';
+import { builderPath, routineReportPath } from './routineRoutes';
+import {
+  ROUTINE_SORTS,
+  filterRoutines,
+  routineChips,
+  routineSortLabel,
+  sortRoutines,
+} from '../../utils/routineCard';
+import { useExercises } from '../../hooks/useExercises';
+import { exerciseImageSrc } from '../../utils/exerciseImage';
+import RoutineCard from './RoutineCard';
+import RoutineMenuSheet from './RoutineMenuSheet';
+import { useOpenBuilder } from './useOpenBuilder';
+import { useOpenRoutinePage, useRestoreListScroll } from './routinePageNav';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -27,7 +37,9 @@ import EmptyState from '../shared/EmptyState';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
-import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
+import Modal from '../shared/Modal';
+import SearchInput from '../shared/SearchInput';
+import { IconArrowUpDown, IconCheck, IconChevronDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -43,7 +55,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // (routine_list_positions, V140), so arranging your list moves nothing in anyone else's.
 //
 // Reordering is a MODE rather than always-visible grip handles. Two reasons, and both matter:
-// a row already carries Copy to… / Edit / Delete / Start routine, and a fifth control on a phone
+// a card already carries Start and its ⋯ menu, and a handle per card on a phone
 // is too many; and routine CRUD is Tier-3 (online-gated), so a mode gives exactly ONE control to
 // OfflineDisabledWrap instead of a handle per row.
 //
@@ -56,31 +68,31 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // person's work as a draft (AppStateContext's routineDraft) until it is saved or discarded. A draft
 // with changes in it is shown at the top of this list, so work left half-done -- a refused save
 // offline, a tab switch, a reload -- is one tap from where it was.
-// A timed routine's card line starts "About 52 min · 3 rounds · ", or nothing when it has neither.
-function timedLead(routine) {
-  const parts = [formatRoutineLength(routine.exercises, routine), roundsLabel(routine)].filter(Boolean);
-  return parts.length > 0 ? `${parts.map(keepNumbersWithWords).join(' · ')} · ` : null;
-}
-
-// The line wraps, but never inside "3 rounds", "About 20 min", "3 untimed" or "rests until ready": a
-// number left at the end of one line with its word on the next read as a mistake (375px, Dec 13), and
-// so did "rests until" over "ready" (320px). Only those spaces are made non-breaking, so the line still
-// wraps between the phrases.
-function keepNumbersWithWords(text) {
-  return text.replace(/(About|\d+) /g, '$1\u00a0').replace(/rests until ready/g, 'rests\u00a0until\u00a0ready');
-}
-
+//
+// The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
+// routine's page, Start starts it, and Copy to... / Edit / See report / Delete live in its ⋯
+// (RoutineMenuSheet). Above them: search, the sort menu (Your order, Recently done, Name A to Z, and
+// Reorder routines, which opens the mode below), the filter chips that match something, and a count.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, routineDraft, clearRoutineDraft } = useAppState();
+  const { activePersonId, clearRoutineDraft, routineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, showToast } = useUI();
-  // Where the focus goes after a delete: the deleted row's buttons are gone, and a focus left on
+  // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
   const { routines, loading, unavailable, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
+  const { exercises: catalog } = useExercises();
+  // The catalog row carries the drawing's key; a routine step carries only the exercise's id and name.
+  const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
+  const { openBuilder, unsaved, unsavedName, discardMessage } = useOpenBuilder(routines);
+  const openPage = useOpenRoutinePage('routines');
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
+  const [menuRoutine, setMenuRoutine] = useState(null); // the card whose ⋯ is open
+  const [sortOpen, setSortOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [chip, setChip] = useState(null);
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
   const [draftOrder, setDraftOrder] = useState(null);
@@ -94,6 +106,7 @@ export default function RoutinesTab() {
 
   const { account } = useAuth();
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const familyWord = capitalize(accountVocab(account?.vocab).group);
 
   // Family routines running right now on someone else's phone, joinable on this one (useJoinableGroups).
   const joinableByRoutine = useJoinableGroups({ enabled: familyAccess, personId: activePersonId });
@@ -104,44 +117,33 @@ export default function RoutinesTab() {
     timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id) && timedPlay.includes(activePersonId);
 
   // One list, in this person's own order, family routines wherever they put them (phase 2a, Nate,
-  // Dec 6: a Family tag on the row rather than a Family group). The server keeps each person's place
+  // Dec 6: a Family tag on the card rather than a Family group). The server keeps each person's place
   // for a family routine somebody else made (routine_list_positions, V140), so reordering arranges
-  // the whole list and moves nothing for anyone else.
+  // the whole list and moves nothing for anyone else. The sort menu only changes how THIS device
+  // shows it (per person, PERSON_DEFAULTS.routineSort).
   const reordering = draftOrder !== null;
   const rows = reordering ? draftOrder : routines;
-  const unsaved = isDraftDirty(routineDraft) ? routineDraft : null;
-  const unsavedName = unsaved ? draftName(unsaved, routines) : null;
+  const chips = routineChips(routines, familyWord);
+  const activeChip = chips.some((c) => c.id === chip) ? chip : null;
+  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, chip: activeChip, chips });
+  const filtering = query.trim() !== '' || activeChip !== null;
   const unsavedTitle = unsavedName ?? 'New routine';
-  const discardMessage = `Your unsaved changes${unsavedName ? ` to ${unsavedName}` : ''} will be lost.`;
+
+  // Back from a routine's page comes back to the same place in the list.
+  useRestoreListScroll(!loading && routines.length > 0);
 
   // The draft describes THIS person's routines, so switching people has to abandon it rather
   // than carry one person's arrangement onto another's list. RoutinesTab is not remounted on a
-  // person switch (AppShell just navigates to that person's lastTab, which can be this one).
+  // person switch (AppShell just navigates to that person's lastTab, which can be this one). The
+  // search and the chip are this list's too.
   useEffect(() => {
     setDraftOrder(null);
     setActiveId(null);
     setLiveMessage('');
+    setQuery('');
+    setChip(null);
+    setMenuRoutine(null);
   }, [activePersonId]);
-
-  // Opening the builder for one routine while there are unsaved changes to ANOTHER would lose them
-  // (one draft per person), so that asks first. Edit on the same routine just carries on with its
-  // draft; New routine over an unsaved new one asks too (lower test pass, Dec 4: it quietly reopened
-  // a days-old draft). Cancel keeps it, and the Unsaved changes card is how to continue it.
-  function openBuilder(routineId) {
-    const go = () => navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId));
-    if (!unsaved || (routineId != null && unsaved.routineId === routineId)) {
-      go();
-      return;
-    }
-    openConfirm(
-      discardMessage,
-      () => {
-        clearRoutineDraft();
-        go();
-      },
-      { title: 'Discard changes?', confirmLabel: 'Discard' },
-    );
-  }
 
   function discardUnsaved() {
     openConfirm(discardMessage, clearRoutineDraft, {
@@ -150,7 +152,7 @@ export default function RoutinesTab() {
     });
   }
 
-  // Had no try/catch at all: a failed delete rejected into nothing, the row stayed on screen, and
+  // Had no try/catch at all: a failed delete rejected into nothing, the card stayed on screen, and
   // the person had no idea it hadn't happened.
   const handleDelete = run(
     async (routine) => {
@@ -168,6 +170,12 @@ export default function RoutinesTab() {
     },
   );
 
+  function confirmDelete(routine) {
+    openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(routine), {
+      title: `Delete "${routine.name}"?`,
+    });
+  }
+
   // Returns a truthy value only on success. `run` swallows both the offline refusal and a failed
   // write and resolves `undefined` in each case -- which is exactly the signal needed here, since
   // both mean "stay in reorder mode and keep the draft".
@@ -182,6 +190,16 @@ export default function RoutinesTab() {
       errorMessage: "Couldn't save that order.",
     },
   );
+
+  // Reorder arranges the person's OWN order, so it shows that order, and leaves the list sorted by it:
+  // arranging a list shown A to Z would change nothing on screen.
+  function startReordering() {
+    setSortOpen(false);
+    setRoutineSort('own');
+    setQuery('');
+    setChip(null);
+    setDraftOrder(routines);
+  }
 
   async function handleDone() {
     const unchanged =
@@ -230,57 +248,45 @@ export default function RoutinesTab() {
   }
 
   const activeRoutine = activeId == null ? null : rows.find((r) => r.id === activeId);
+  const hasList = !loading && !unavailable && routines.length > 0;
+  // Nothing yet: the empty state carries "New routine" itself (the hand-off), so the top row steps
+  // aside. One button either way: e2e and the tour find it by its name and anchor.
+  const empty = !loading && !unavailable && routines.length === 0 && !unsaved;
+
+  const newRoutineButton = (style) => (
+    <OfflineDisabledWrap message="Creating a routine needs a connection.">
+      <ReadOnlyWrap personId={activePersonId}>
+        <Button
+          ref={newRoutineRef}
+          onClick={() => openBuilder(null)}
+          data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
+          style={style}
+        >
+          <IconPlus size={16} />
+          New routine
+        </Button>
+      </ReadOnlyWrap>
+    </OfflineDisabledWrap>
+  );
 
   return (
     <div>
       {/* ReadOnlyWrap nests INSIDE OfflineDisabledWrap throughout this file, so the read-only
           message wins when both apply. See ReadOnlyWrap's header.
 
-          One action row, the same shape as History's: equal secondary buttons side by side.
-          "Reorder routines" used to be a text link on a row of its own below "New routine",
-          ~50px of height for one small control. In reorder mode "Done" takes the row as the only
-          primary on screen -- the routine cards and their Start buttons are swapped out for the
-          drag rows while the mode is open. */}
-      <div style={actionRowStyle}>
-        {!reordering && (
-          <OfflineDisabledWrap message="Creating a routine needs a connection.">
-            <ReadOnlyWrap personId={activePersonId}>
-              <Button
-                ref={newRoutineRef}
-                onClick={() => openBuilder(null)}
-                data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
-                style={actionButtonStyle}
-              >
-                <IconPlus size={16} />
-                New routine
-              </Button>
-            </ReadOnlyWrap>
-          </OfflineDisabledWrap>
-        )}
-
-        {/* One routine can't be reordered, so the control only earns its place at two or more. */}
-        {!loading &&
-          routines.length > 1 &&
-          (reordering ? (
+          "New routine" has the top row to itself; in reorder mode "Done" takes it as the only
+          primary on screen. Reorder routines moved into the sort menu (the hand-off). */}
+      {!empty && (
+        <div style={actionRowStyle}>
+          {reordering ? (
             <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
               Done
             </Button>
           ) : (
-            <OfflineDisabledWrap message="Reordering routines needs a connection.">
-              {/* "Reorder routines", not "Reorder": Playwright matches an accessible name by
-                  SUBSTRING, and every grip handle below is labelled "Reorder: <name> (n of m)".
-                  A bare "Reorder" therefore matches this control AND all N handles the moment
-                  the mode is open -- a strict-mode violation, and exactly the mutually-containing
-                  labels frontend-core.md warns about. */}
-              <ReadOnlyWrap personId={activePersonId}>
-                <Button onClick={() => setDraftOrder(routines)} style={actionButtonStyle}>
-                  <IconArrowUpDown size={16} />
-                  Reorder routines
-                </Button>
-              </ReadOnlyWrap>
-            </OfflineDisabledWrap>
-          ))}
-      </div>
+            newRoutineButton(actionButtonStyle)
+          )}
+        </div>
+      )}
 
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -304,19 +310,65 @@ export default function RoutinesTab() {
         </Card>
       )}
 
+      {hasList && !reordering && (
+        <div className="routines-controls">
+          <div className="routines-search-row">
+            <SearchInput
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onClear={() => setQuery('')}
+              placeholder="Search routines"
+              aria-label="Search routines"
+              enterKeyHint="search"
+            />
+            <button
+              type="button"
+              className="routines-sort-button pressable"
+              onClick={() => setSortOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={`Sort: ${routineSortLabel(routineSort)}`}
+            >
+              {routineSortLabel(routineSort)}
+              <IconChevronDown size={16} />
+            </button>
+          </div>
+          {chips.length > 0 && (
+            <div className="routines-chips" role="group" aria-label="Filter routines">
+              {chips.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="routines-chip pressable"
+                  aria-pressed={activeChip === c.id}
+                  onClick={() => setChip(activeChip === c.id ? null : c.id)}
+                >
+                  {c.label} <span className="routines-chip-count">{c.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="routines-count" aria-live="polite">
+            {filtering ? `${shown.length} of ${countText(routines.length)}` : countText(routines.length)}
+          </div>
+        </div>
+      )}
+
       {loading && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <Skeleton width={140} height={16} />
-                <div style={{ display: 'flex', gap: 14 }}>
-                  <Skeleton width={28} height={13} />
-                  <Skeleton width={44} height={13} />
-                </div>
+            <Card key={i} className="routine-card routine-card--skeleton">
+              <Skeleton width={160} height={18} style={{ marginBottom: 8 }} />
+              <Skeleton width={120} height={13} style={{ marginBottom: 12 }} />
+              <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
+                {Array.from({ length: 4 }).map((__, j) => (
+                  <Skeleton key={j} width={44} height={44} radius={8} />
+                ))}
               </div>
-              <Skeleton width={200} height={13} style={{ marginBottom: 14 }} />
-              <Skeleton width={144} height={41} radius={10} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Skeleton width={130} height={13} />
+                <Skeleton width={84} height={36} radius={999} />
+              </div>
             </Card>
           ))}
         </div>
@@ -330,12 +382,18 @@ export default function RoutinesTab() {
         />
       )}
 
-      {!loading && !unavailable && routines.length === 0 && !unsaved && (
-        <EmptyState
-          icon={IconClipboardList}
-          title="No routines yet."
-          body="Build one from your exercise library, then starting a workout is one tap."
-        />
+      {/* The hand-off's empty state: three drawings fanned out, a heading, one line, New routine. */}
+      {empty && (
+        <div className="empty-state routines-empty">
+          <div className="routines-empty-fan" aria-hidden="true">
+            {EMPTY_FAN.map((imageKey) => (
+              <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" />
+            ))}
+          </div>
+          <div className="empty-state-title routines-empty-title">No routines yet.</div>
+          <div className="empty-state-body">Build one from your exercise library, then starting a workout is one tap.</div>
+          {newRoutineButton(undefined)}
+        </div>
       )}
 
       {/* Zero-sized and always mounted, per RefreshIndicator's pattern -- a screen reader only
@@ -383,136 +441,81 @@ export default function RoutinesTab() {
         </DndContext>
       )}
 
-      {!loading && !reordering && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          {routines.map((r) => (
-            <Card key={r.id}>
-              <div className="routine-card-head">
-                <div className="routine-card-name">
-                  <div className="routine-card-title">
-                    <span style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</span>
-                    {r.family === true && <FamilyTag />}
-                    {isTimedRoutine(r) && <TimedTag />}
-                  </div>
-                  {/* Where this came from, when somebody else put it here. RoutineDto.assignedByName
-                      is resolved server-side in one batched lookup; null is legitimate and means a
-                      self-made routine OR an assigner whose login has since been removed, so it
-                      renders as naming nobody rather than printing "null".
-                      Without this a client has a program in their list with no idea who wrote it,
-                      which is the difference between being coached and being handed a checklist. */}
-                  {r.assignedByName && !r.family && (
-                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-                      From {r.assignedByName}
-                    </div>
-                  )}
-                  {/* A family routine names who manages it (RoutineDto.managedByName; null names nobody). */}
-                  {r.family && r.managedByName && (
-                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-                      Managed by {r.managedByName}
-                    </div>
-                  )}
-                </div>
-                <div className="routine-card-actions">
-                  {/* Copy reads this person's routine and writes it to whoever is picked in the
-                      modal. The server guards both ends -- source is requireVisiblePerson, every
-                      target is requireWritablePerson -- so a member could legitimately copy a
-                      sibling's routine to THEMSELVES. That is a real use ("give me your program"),
-                      so this stays open, and the target list is what constrains it. */}
-                  {/* Offered with one person too: Copy to... lists you as well, which is how you
-                      make a variation of a routine without rebuilding it. */}
-                  <OfflineDisabledWrap message="Copying a routine needs a connection.">
-                    <button onClick={() => setCopyRoutine(r)} style={editLinkStyle}>
-                      Copy to&hellip;
-                    </button>
-                  </OfflineDisabledWrap>
-                  {/* RoutineDto.editable is the server's own answer to "may this login change it" (a
-                      family routine somebody else manages answers no; absent, from an older cache,
-                      reads as yes and the server still refuses). Not editable: on a timed routine the person
-                      may still set their own targets (routineDraft.js#showsTargets); otherwise the
-                      card's step names, Start, Copy to... and the report are all there is, and
-                      Delete is never offered. */}
-                  {r.editable !== false ? (
-                    <OfflineDisabledWrap message="Editing a routine needs a connection.">
-                      <ReadOnlyWrap personId={activePersonId}>
-                        <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
-                          Edit
-                        </button>
-                      </ReadOnlyWrap>
-                    </OfflineDisabledWrap>
-                  ) : (
-                    familyAccess &&
-                    showsTargets(r) && (
-                      <OfflineDisabledWrap message="Setting targets needs a connection.">
-                        <ReadOnlyWrap personId={activePersonId}>
-                          <button onClick={() => openBuilder(r.id)} style={editLinkStyle}>
-                            Set targets
-                          </button>
-                        </ReadOnlyWrap>
-                      </OfflineDisabledWrap>
-                    )
-                  )}
-                  {r.editable !== false && (
-                    <OfflineDisabledWrap message="Deleting a routine needs a connection.">
-                      <ReadOnlyWrap personId={activePersonId}>
-                        <button
-                          onClick={() => openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(r), { title: `Delete "${r.name}"?` })}
-                          style={deleteLinkStyle}
-                        >
-                          Delete
-                        </button>
-                      </ReadOnlyWrap>
-                    </OfflineDisabledWrap>
-                  )}
-                </div>
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 'var(--space-2)' }}>
-                {/* A timed routine's length and rounds lead the line ("About 52 min · 3 rounds"), from
-                    the same rules as the builder's header (timedSteps.js#routineTotal, #roundsLabel). */}
-                {isTimedRoutine(r) && timedLead(r)}
-                {r.exercises.map((e) => e.exerciseName).join(', ')}
-              </div>
-              {/* How often it has been done (phase 1d), and the way into its report. A read, so it
-                  is never gated: offline the report shows what this device last read. */}
-              <div className="routine-row-runs">
-                <span>
-                  {timesDoneLabel(r.timesDone)
-                    ? `${timesDoneLabel(r.timesDone)} · last ${formatDate(r.lastDoneAt)}`
-                    : 'Not done yet'}
-                </span>
-                <button
-                  type="button"
-                  className="pressable"
-                  onClick={() => navigate(routineReportPath(r.id))}
-                  style={{ ...editLinkStyle, whiteSpace: 'nowrap' }}
-                >
-                  See report
-                </button>
-              </div>
+      {hasList && !reordering && shown.length === 0 && (
+        <p className="routines-no-match">No routines match.</p>
+      )}
+
+      {hasList && !reordering && (
+        <div className="routines-list">
+          {shown.map((r) => (
+            <RoutineCard
+              key={r.id}
+              routine={r}
+              personId={activePersonId}
+              exerciseById={exerciseById}
+              onOpen={() => openPage(r.id)}
+              onStart={inPlayer(r) ? null : () => handleStart(r)}
+              onMenu={() => setMenuRoutine(r)}
+            >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
-                  way back to it, in place of Join and Start, which could only re-enter it or refuse
-                  (Duet, Dec 16: "Dad is doing this now · Join" and Start routine on a routine Max
-                  was already following). */}
+                  way back to it, in place of Join, which could only re-enter it (Duet, Dec 16).
+                  Kept on the card above the last line (decided, loop 1). */}
               {inPlayer(r) ? (
                 <InPlayerRow routineName={r.name} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
-              ) : (
-                <>
-                  {joinableByRoutine.has(String(r.id)) && (
-                    <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
-                  )}
-                  {/* Starting a routine puts the app into logging mode for THIS person, so it is the
-                      front door to a write rather than a read. */}
-                  <ReadOnlyWrap personId={activePersonId}>
-                    <button onClick={() => handleStart(r)} style={startButtonStyle}>
-                      Start routine
-                    </button>
-                  </ReadOnlyWrap>
-                </>
-              )}
-            </Card>
+              ) : joinableByRoutine.has(String(r.id)) ? (
+                <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
+              ) : null}
+            </RoutineCard>
           ))}
         </div>
       )}
 
+      {sortOpen && (
+        <Modal title="Sort routines" onClose={() => setSortOpen(false)} align="bottom" width={480}>
+          <div className="routine-menu" role="group" aria-label="Sort routines">
+            {ROUTINE_SORTS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="routine-menu-item routine-menu-item--choice pressable"
+                aria-pressed={routineSort === option.id}
+                onClick={() => {
+                  setRoutineSort(option.id);
+                  setSortOpen(false);
+                }}
+              >
+                <span>{option.label}</span>
+                {/* A check on the right, as a sort sheet shows one; aria-pressed says it to a screen
+                    reader (Duet, round 1: no "Selected" line). */}
+                {routineSort === option.id && <IconCheck size={18} className="routine-menu-check" />}
+              </button>
+            ))}
+            {/* One routine can't be reordered, so the item only earns its place at two or more.
+                "Reorder routines", not "Reorder": every grip handle is labelled "Reorder: <name>",
+                and Playwright matches accessible names by substring. */}
+            {routines.length > 1 && (
+              <OfflineDisabledWrap message="Reordering routines needs a connection.">
+                <ReadOnlyWrap personId={activePersonId}>
+                  <ReorderItem onClick={startReordering} />
+                </ReadOnlyWrap>
+              </OfflineDisabledWrap>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {menuRoutine && (
+        <RoutineMenuSheet
+          routine={menuRoutine}
+          personId={activePersonId}
+          familyAccess={familyAccess}
+          onClose={() => setMenuRoutine(null)}
+          onCopy={setCopyRoutine}
+          onEdit={(r) => openBuilder(r.id)}
+          onReport={(r) => navigate(routineReportPath(r.id))}
+          onDelete={confirmDelete}
+        />
+      )}
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
@@ -521,19 +524,33 @@ export default function RoutinesTab() {
   );
 }
 
+function countText(n) {
+  return n === 1 ? '1 routine' : `${n} routines`;
+}
+
+// The sort sheet's last item, set apart. Disabled offline (and for a read-only login) by its wrappers,
+// and then it says why under its label.
+function ReorderItem({ onClick, disabled, title, style }) {
+  return (
+    <button
+      type="button"
+      className="routine-menu-item routine-menu-item--separated pressable"
+      onClick={onClick}
+      disabled={disabled}
+      style={style}
+    >
+      <span>
+        <IconArrowUpDown size={16} /> Reorder routines
+      </span>
+      {disabled && title && <small>{title}</small>}
+    </button>
+  );
+}
+
 // Hoisted rather than a literal at the useSensor call: useSensor keys its memoization off this
 // object's IDENTITY, so a fresh literal every render rebuilds the sensor and with it tears down
 // and reattaches dnd-kit's document-level pointer listeners. Same reasoning as RoutineBuilder.
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
-
-// What to call a draft on its card and in "Discard changes?": what was typed, else the routine's
-// saved name; null for a new routine with no name yet.
-function draftName(draft, routines) {
-  const typed = draft.name.trim();
-  if (typed) return typed;
-  const saved = draft.routineId == null ? null : routines.find((r) => r.id === draft.routineId);
-  return saved?.name || null;
-}
 
 // dnd-kit's default instructions describe ITS OWN keyboard sensor's pick-up/move/drop model, and
 // that sensor is deliberately not registered here -- so the default text would describe a
@@ -626,6 +643,9 @@ const actionRowStyle = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)
 
 const actionButtonStyle = { flex: 1 };
 
+// The empty state's three drawings: library pictures every build ships.
+const EMPTY_FAN = ['push-up', 'air-squat', 'plank'];
+
 const reorderRowStyle = {
   display: 'flex',
   alignItems: 'center',
@@ -648,18 +668,4 @@ const gripIconWrapperStyle = {
   height: 40,
   flexShrink: 0,
   color: 'var(--color-muted)',
-};
-
-const editLinkStyle = { background: 'none', border: 'none', color: 'var(--color-accent-text)', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
-const deleteLinkStyle = { background: 'none', border: 'none', color: 'var(--color-danger)', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
-
-const startButtonStyle = {
-  padding: '12px 20px',
-  background: 'var(--color-accent)',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 'var(--radius-md)',
-  fontSize: 14,
-  fontWeight: 700,
-  cursor: 'pointer',
 };

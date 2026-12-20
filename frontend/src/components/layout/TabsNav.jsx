@@ -26,9 +26,14 @@ const TABS = [
 // to /app/log. Not by its own link: that is the LAST Log screen, which for a moment after leaving an
 // exercise still names it, and NavLink lights a tab only when the URL is under its link. So the Log
 // tab is a plain Link carrying the same classes and aria-current a NavLink would.
+//
+// A routine's page opened from the Log page's "Start a routine" list (`state.from === 'log'`, the
+// same flag its "← Log" reads) is still the Log tab's, so Log stays lit there and Routines doesn't
+// (Duet, round 1).
 export default function TabsNav({ logPath = '/app/log' }) {
-  const { pathname } = useLocation();
-  const onLog = pathname === '/app/log' || pathname.startsWith('/app/log/');
+  const { pathname, state } = useLocation();
+  const routineFromLog = pathname.startsWith('/app/routines/') && state?.from === 'log';
+  const onLog = pathname === '/app/log' || pathname.startsWith('/app/log/') || routineFromLog;
   return (
     <div className="tabs-nav-bar" style={{ display: 'flex', overflowX: 'auto' }}>
       <nav className="seg" aria-label="Sections">
@@ -48,7 +53,10 @@ export default function TabsNav({ logPath = '/app/log' }) {
               key={tab.path}
               to={tab.path}
               data-tour-anchor={tab.tourAnchor}
-              className={({ isActive }) => ['seg-item', isActive && 'is-active', 'pressable'].filter(Boolean).join(' ')}
+              className={({ isActive }) =>
+                ['seg-item', isActive && !routineFromLog && 'is-active', 'pressable'].filter(Boolean).join(' ')
+              }
+              aria-current={routineFromLog && tab.path === '/app/routines' ? false : undefined}
             >
               {tab.label}
             </NavLink>

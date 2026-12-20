@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { chooseFromRoutineMenu } from './support/routineCards';
 
 // Rounds and sections (the builder hand-off, Dec 2026): a warm-up and a cool-down that play once,
 // a Workout that repeats, the rest between rounds, and the total that counts them -- built, saved,
@@ -42,7 +43,7 @@ test.describe('Routine rounds and sections', () => {
 
     // Read back from the server: the sections, the rounds and the rest come back as saved.
     await page.reload();
-    await page.getByRole('button', { name: 'Edit' }).click();
+    await chooseFromRoutineMenu(page, 'Circuit', 'Edit');
     await expect(builder.getByRole('group', { name: 'Warm-up' }).getByRole('button', { name: /^Reorder: Jumping Jack/ })).toBeVisible();
     await expect(builder.getByRole('group', { name: 'Cool-down' }).getByRole('button', { name: /^Reorder: Child's Pose/ })).toBeVisible();
     await expect(workout.getByText('Repeats 3 times')).toBeVisible();

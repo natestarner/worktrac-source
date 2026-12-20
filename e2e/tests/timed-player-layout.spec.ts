@@ -41,7 +41,7 @@ async function startFamilyRun(page: Page, request: Parameters<typeof registerHou
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   const ask = page.getByRole('dialog', { name: "Who's doing this?" });
   for (const name of people) await ask.getByRole('checkbox', { name }).check();
   await ask.getByRole('button', { name: `Start for ${people.length + 1}` }).click();

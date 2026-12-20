@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { comparableValue } from './formulas';
-import { isCertainFirstEver, isFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from './prDetection';
+import { beatsPrior, isCertainFirstEver, isFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from './prDetection';
 
 // The four shapes a set can take in this app. Every assertion below is driven across them rather
 // than hand-picked per case: the bugs this module can have are COMBINATIONS (a hold that is also
@@ -184,5 +184,33 @@ describe('startingMarkText', () => {
     expect(startingMarkText({ ...BODYWEIGHT, reps: 1 })).toBe('1 rep');
     expect(startingMarkText(HOLD)).toBe('1:00');
     expect(startingMarkText(WEIGHTED_HOLD)).toBe('25 lb × 1:00');
+  });
+});
+
+// One PR rule (Nate, Dec 20, 2026), shared with historyPrFlags.js: equal est. 1RM at a heavier load
+// is celebrated; top weight stays strictly heavier (an equal weight for more reps is not).
+describe('setPrTypes: ties', () => {
+  const tie = { weight: 100, reps: 8, unit: 'lb' };
+  const best = { comparable: comparableValue({ weight: 95, reps: 10, unit: 'lb' }), heaviestLb: 100 };
+
+  it('celebrates an est. 1RM tie at a heavier load', () => {
+    expect(setPrTypes(tie, { ...best, comparableWeightLb: 95 })).toEqual(['est1rm']);
+  });
+
+  it('does not celebrate the lighter side of a tie', () => {
+    const lighter = { weight: 95, reps: 10, unit: 'lb' };
+    const prior = { comparable: comparableValue(tie), comparableWeightLb: 100, heaviestLb: 100 };
+    expect(setPrTypes(lighter, prior)).toEqual([]);
+  });
+
+  it('treats a tie as no record when the best one\'s load is unknown (an older summary)', () => {
+    expect(setPrTypes(tie, best)).toEqual([]);
+  });
+});
+
+describe('beatsPrior', () => {
+  it('beats a missing prior, and top weight only when strictly heavier', () => {
+    expect(beatsPrior('heaviest', 100, { weight: 100, reps: 3, unit: 'lb' }, null, null)).toBe(true);
+    expect(beatsPrior('heaviest', 100, { weight: 100, reps: 12, unit: 'lb' }, 100, 100)).toBe(false);
   });
 });

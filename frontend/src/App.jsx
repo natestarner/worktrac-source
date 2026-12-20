@@ -43,6 +43,7 @@ import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
 import RoutineReport from './components/routines/RoutineReport';
+import RoutinePage from './components/routines/RoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
@@ -214,6 +215,9 @@ export default function App() {
                 <Route path="routines/:routineId/edit" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/report" element={<RoutineReport />} />
+                {/* A routine's own page (the routines list hand-off): read from the routine list this
+                    device holds, so it opens offline and after a reload. */}
+                <Route path="routines/:routineId" element={<RoutinePage />} />
                 <Route path="play" element={<TimedPlayer />} />
                 {/* Following a family routine on your own phone (phase 6): an invitation's push or
                     email, and a routine's Join, open the player in step from here. */}

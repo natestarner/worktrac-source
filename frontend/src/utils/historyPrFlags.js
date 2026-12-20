@@ -1,5 +1,6 @@
 import { ranksOnWeight } from './formulas';
-import { SET_MEASURE_VALUE } from './prDetection';
+import { SET_MEASURE_VALUE, beatsPrior } from './prDetection';
+import { weightLb } from './formulas';
 import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
 
@@ -133,9 +134,9 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
           // `value > 0` is the same self-guarding rule prDetection uses: it is what stops every
           // bodyweight set claiming a top-weight record, with no exercise-type flag involved.
           if (!Number.isFinite(value) || value <= 0) continue;
-          const prior = best[type];
-          if (prior == null || value > prior) {
+          if (beatsPrior(type, value, set, best[type], best.est1rmWeightLb)) {
             best[type] = value;
+            if (type === 'est1rm') best.est1rmWeightLb = weightLb(set);
             taken.push(type);
           }
         }

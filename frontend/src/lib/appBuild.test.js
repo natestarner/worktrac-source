@@ -2,22 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { APP_BUILD, CLIENT_ID, NATIVE_BUILD_NUMBER, formatAppBuild, formatClientId, parseBuildNumber } from './appBuild';
 
 describe('APP_BUILD', () => {
-  it('on the web is the build instant alone, exactly as before the app existed', () => {
-    expect(formatAppBuild('', 'web', '2026-10-21 01:00')).toBe('2026-10-21 01:00');
-    // Vitest runs the web build (no __APP_VERSION__), so the live constant takes the same shape.
-    expect(APP_BUILD).not.toMatch(/^web /);
+  it('on the web is "Build" and the commit', () => {
+    expect(formatAppBuild('', '1a2b3c4')).toBe('Build 1a2b3c4');
+    // Vitest runs the web build (no __APP_VERSION__) with the commit pinned to 'dev'.
+    expect(APP_BUILD).toBe('Build dev');
   });
 
-  it('in the app leads with the platform and store version', () => {
-    expect(formatAppBuild('1.4.0 (57)', 'ios', '2026-10-21 01:00')).toBe('ios 1.4.0 (57) 2026-10-21 01:00');
+  it('in the app is the store version and the commit', () => {
+    expect(formatAppBuild('2.0.0 (59)', '1a2b3c4')).toBe('Version 2.0.0 (1a2b3c4)');
   });
 
   // The server's ContactDiagnostics.appBuild is @Size(max = 40); over it, the whole Contact Us
-  // message is refused. A long version must cost the tail of the stamp, never the bug report.
+  // message is refused. A long version must cost the tail of the name, never the bug report.
   it('never exceeds the 40 characters the server accepts', () => {
-    const long = formatAppBuild('10.123.4567-beta.1 (123456)', 'android', '2026-10-21 01:00');
+    const long = formatAppBuild('10.123.4567-beta.1-with-a-long-tail (123456)', '1a2b3c4');
     expect(long.length).toBeLessThanOrEqual(40);
-    expect(long.startsWith('android 10.123.4567-beta.1 (123456)')).toBe(true);
+    expect(long.startsWith('Version 10.123.4567-beta.1')).toBe(true);
   });
 });
 

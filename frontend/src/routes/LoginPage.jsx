@@ -207,6 +207,18 @@ export default function LoginPage() {
             </Link>
           </div>
         )}
+
+        {/* Local dev only: the one-tap sign-in to the seeded logins (DevLoginPage, a route that
+            exists only in a dev build too). import.meta.env.DEV is false in every built bundle, so
+            lower, production and the App Store app never show it; this is a build mode, not a
+            connectivity branch. */}
+        {import.meta.env.DEV && !signingUp && (
+          <div style={{ fontSize: 'var(--text-sm)', marginTop: 'var(--space-3)' }}>
+            <Link to="/dev-login" style={{ color: 'var(--color-muted)' }}>
+              Developer sign-in
+            </Link>
+          </div>
+        )}
       </div>
     </main>
   );

@@ -43,6 +43,7 @@ import { exerciseVideo } from '../../utils/exerciseVideo';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
+import { useOpenRoutinePage, useRestoreListScroll } from '../routines/routinePageNav';
 
 function routineBannerDismissKey(personId) {
   return `workout-tracker-routine-banner-dismissed-${personId}`;
@@ -139,6 +140,10 @@ export default function LogTab() {
   // (EXERCISE_SEARCH_PATH) FOLLOWS the state, only so the browser's Back closes the screen.
   const { exerciseSearchOpen: searchOpen, setExerciseSearchOpen } = useUI();
   const location = useLocation();
+  // A routine card on the picker opens the routine's page; Back comes back to the same place here
+  // (routinePageNav.js).
+  const openRoutinePage = useOpenRoutinePage('log');
+  useRestoreListScroll(routines.length > 0);
   const onSearchRoute = location.pathname === EXERCISE_SEARCH_PATH;
   const searchFieldRef = useRef(null);
   // Where the Log page was scrolled when the search opened, so Cancel lands back there.
@@ -839,6 +844,7 @@ export default function LogTab() {
               onAddExercise={(term) => setAddExerciseName((term || '').trim())}
               onOpenSearch={openSearch}
               onStartRoutine={handleStartRoutine}
+              onOpenRoutine={openRoutinePage}
               hasActiveRoutine={!!activeRoutine}
               joinableGroups={joinableGroups}
               personId={activePersonId}

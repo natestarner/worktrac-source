@@ -1,4 +1,4 @@
-import { comparableValue, epley, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
+import { comparableValue, epley, isBetterRecord, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -65,7 +65,9 @@ export function mergeBestWithLocalSets(best, sets, localSessionStartedAt) {
     if (isHold && set?.weight == null) continue;
     if (!ranksOnValue(set)) continue;
     const candidateComparable = comparableValue(set);
-    if (mergedComparable === null || candidateComparable > mergedComparable) {
+    // A tie goes to the heavier load (formulas.js#isBetterRecord), like the server's best, so the
+    // celebration compares the next set against the right weight.
+    if (mergedComparable === null || isBetterRecord(candidateComparable, weightLb(set), mergedComparable, weightLb(merged))) {
       mergedComparable = candidateComparable;
       // A set that hasn't synced has no SERVER session to date it by, but it does have a date:
       // it was logged into the session happening right now. `localSessionStartedAt` carries that,
@@ -97,7 +99,7 @@ function deriveBest(history, exerciseId) {
       // A weight not recorded or a Countdown's time ranks for nothing on value (StatsService#bestSet).
       if (!ranksOnValue(set)) continue;
       const candidateComparable = comparableValue(set);
-      if (bestComparable === null || candidateComparable > bestComparable) {
+      if (bestComparable === null || isBetterRecord(candidateComparable, weightLb(set), bestComparable, weightLb(best))) {
         bestComparable = candidateComparable;
         best = {
           weight: set.weight,
@@ -246,7 +248,9 @@ function isRankableBest(best) {
 export function mergeBestWithHistory(best, historyBest) {
   if (!isRankableBest(historyBest)) return best ?? null;
   if (!isRankableBest(best)) return historyBest;
-  return comparableValue(historyBest) > comparableValue(best) ? historyBest : best;
+  return isBetterRecord(comparableValue(historyBest), weightLb(historyBest), comparableValue(best), weightLb(best))
+    ? historyBest
+    : best;
 }
 
 // The higher of two numeric priors (top weight, or a session volume already re-expressed in one

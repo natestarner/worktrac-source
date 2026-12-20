@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, prCelebration, routineBuilder, routinePicker, tapLogSet, logSetButton } from './support/exercises';
+import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -30,9 +31,9 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: 'Save routine' }).click();
 
     await expect(page.getByText('Push Day')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press, Dumbbell Overhead Press')).toBeVisible();
+    await expect(page.getByRole('img', { name: '2 exercises: Barbell Bench Press, Dumbbell Overhead Press' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('1 of 2')).toBeVisible();
     await expect(logSetButton(page)).toBeVisible();
@@ -75,10 +76,16 @@ test.describe('Routines', () => {
 
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    // Order survives the round trip, duplicate included.
-    await expect(page.getByText('Barbell Bench Press, Dumbbell Overhead Press, Barbell Bench Press')).toBeVisible();
+    // Order survives the round trip, duplicate included: the routine's page lists every step (its
+    // card shows each exercise once).
+    await page.getByRole('button', { name: 'Cycle', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Steps' }).getByRole('listitem')).toHaveText([
+      'Barbell Bench Press',
+      'Dumbbell Overhead Press',
+      'Barbell Bench Press',
+    ]);
 
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('1 of 3')).toBeVisible();
 
@@ -163,7 +170,9 @@ test.describe('Routines', () => {
     await expect(dialog.getByRole('button', { name: 'Reorder: Barbell Bench Press (3 of 3)' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save routine' }).click();
-    await expect(page.getByText('Dumbbell Overhead Press, Barbell Back Squat, Barbell Bench Press')).toBeVisible();
+    await expect(
+      page.getByRole('img', { name: '3 exercises: Dumbbell Overhead Press, Barbell Back Squat, Barbell Bench Press' }),
+    ).toBeVisible();
   });
 
   // A compact row (the builder hand-off, Dec 2026): grip, picture, name, chevron, on one line at
@@ -231,7 +240,7 @@ test.describe('Routines', () => {
     await addExerciseToRoutine(page, 'Barbell Back Squat');
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('1 of 3')).toBeVisible();
 
@@ -264,11 +273,11 @@ test.describe('Routines', () => {
     // And the routine is restartable from the picker, so ending early costs nothing permanent.
     // The picker's quick-start list is itself the proof the routine really ended: ExercisePicker
     // renders it only when NO routine is active (`showRoutineQuickStart`), and it's suppressed for
-    // the entire life of one. Its rows are labelled "<name> Start →", not "Start routine" -- that
-    // button belongs to the Routines tab.
+    // the entire life of one. Each is a routine card: its name opens the routine's page, and Start
+    // is "Start <name>".
     await page.getByRole('button', { name: '← Log' }).click();
     await expect(page.getByText('Start a routine', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Long Day/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Long Day', exact: true })).toBeVisible();
   });
 
   // Building a routine is a page, and its work is a per-person draft (AppStateContext's
@@ -320,7 +329,7 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
 
-    await page.getByRole('button', { name: 'Copy to…' }).click();
+    await chooseFromRoutineMenu(page, 'Zorp Push', 'Copy to…');
     const morgan = page.getByRole('checkbox', { name: 'Morgan' });
     await expect(morgan).toHaveAccessibleDescription('Another copy in this list');
     await morgan.check();
@@ -328,7 +337,7 @@ test.describe('Routines', () => {
     await expect(page.getByText('Copied "Zorp Push" to Morgan', { exact: true })).toBeVisible();
     await expect(page.getByText('Zorp Push (copy)', { exact: true })).toBeVisible();
     await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Start routine' })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /^Start / })).toHaveCount(2);
   });
 
   // The add screen's field has a clear X (SearchInput): it empties the search, keeps what was
@@ -370,7 +379,7 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Push Day', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Copy to…' }).click();
+    await chooseFromRoutineMenu(page, 'Push Day', 'Copy to…');
     await page.getByRole('checkbox', { name: 'Sam' }).check();
     await page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(page.getByText(/Copied.*Sam/)).toBeVisible();
@@ -378,12 +387,12 @@ test.describe('Routines', () => {
     await personPill(page, 'Sam').click();
     await page.getByRole('link', { name: 'Routines' }).click();
     await expect(page.getByText('Push Day', { exact: true })).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.getByRole('img', { name: '1 exercise: Barbell Bench Press' })).toBeVisible();
 
     // Independence: deleting Jordan's original doesn't touch Sam's copy.
     await personPill(page, 'Jordan').click();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await chooseFromRoutineMenu(page, 'Push Day', 'Delete');
     await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
     // exact: true -- a plain substring match also catches the still-fading toast
     // ("Copied "Push Day" to Sam") and the confirm dialog's own message

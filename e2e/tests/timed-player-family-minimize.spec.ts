@@ -37,7 +37,7 @@ test('minimizing the player minimizes it for everyone doing the routine on this 
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   const ask = page.getByRole('dialog', { name: "Who's doing this?" });
   await ask.getByRole('checkbox', { name: 'Sam' }).check();
   await ask.getByRole('button', { name: 'Start for 2' }).click();
