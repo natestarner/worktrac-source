@@ -17,16 +17,18 @@
 // Signs in through that same dev-login route rather than with passwords, so an account that was
 // registered earlier with a different password is still reused rather than tripping a 409.
 //
-// Accounts (all addresses match application-local.yml's dev-login pattern, and the seed+ ones
-// match its email no-op pattern, so registering them sends no real mail):
+// Accounts (all addresses match application-local.yml's dev-login pattern, and the nate+seed-
+// ones match its email no-op pattern, so registering them sends no mail). Never huddle+...: the
+// e2e suite's cleanup (TestDataCleanupService, after every local run) deletes every household
+// owned by huddle+%@starner.co, so seeds there vanish on the next e2e run.
 //
 //   nate@starner.co               Plus household: Nate (owner, ~8 weeks of history),
 //                                 Ben (MEMBER login), Sam (no login -- a kid)
-//   huddle+seed-member@starner.co Ben's member login in Nate's household
-//   huddle+seed-free@starner.co   Free, one person
-//   huddle+seed-plus@starner.co   Plus, one person
-//   huddle+seed-pro@starner.co    Pro trainer (Riley), with client Casey (private by default on Pro)
-//   huddle+seed-client@starner.co Casey's client login in Riley's practice
+//   nate+seed-member@starner.co Ben's member login in Nate's household
+//   nate+seed-free@starner.co   Free, one person
+//   nate+seed-plus@starner.co   Plus, one person
+//   nate+seed-pro@starner.co    Pro trainer (Riley), with client Casey (private by default on Pro)
+//   nate+seed-client@starner.co Casey's client login in Riley's practice
 //   nate+huddleadmin@starner.co   Admin (local ADMIN_EMAILS default), Free household
 //
 // History: imported once, only on the run that just created nate@starner.co. The generated CSV's
@@ -44,8 +46,14 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.join(SCRIPT_DIR, '..');
 
 // Local-only, never leaves this machine. Meets the 8-char minimum exactly. Every seeded login uses
-// it, for the occasional test that needs the real password form rather than /dev-login.
+// it, for the occasional test that needs the real password form rather than /dev-login -- except
+// the admin, below.
 const PASSWORD = 'password';
+// The admin's password is NOT ours to choose: e2e/tests/admin-table-prefs.spec.ts and
+// e2e/tests/support/globalTeardown.ts sign in as this same address with this password (and register
+// it if it is missing). Seeding it with PASSWORD made both fail, so the seed uses theirs and puts it
+// back if an earlier seed set the old one.
+const ADMIN_PASSWORD = 'password123';
 // Matches application-local.yml's committed default. A committed placeholder is safe here for the
 // same reason jwt.secret and test-support-key are: it only gates a route that doesn't exist
 // outside local/lower, on a server nothing external can reach.
@@ -59,20 +67,26 @@ const HOUSEHOLDS = [
     plan: 'PLUS',
     history: true,
     people: [
-      { name: 'Ben', memberEmail: 'huddle+seed-member@starner.co' },
+      { name: 'Ben', memberEmail: 'nate+seed-member@starner.co' },
       { name: 'Sam' },
     ],
   },
-  { email: 'huddle+seed-free@starner.co', accountName: 'Free Household', personName: 'Fran', plan: 'FREE' },
-  { email: 'huddle+seed-plus@starner.co', accountName: 'Plus Household', personName: 'Pat', plan: 'PLUS' },
+  { email: 'nate+seed-free@starner.co', accountName: 'Free Household', personName: 'Fran', plan: 'FREE' },
+  { email: 'nate+seed-plus@starner.co', accountName: 'Plus Household', personName: 'Pat', plan: 'PLUS' },
   {
-    email: 'huddle+seed-pro@starner.co',
+    email: 'nate+seed-pro@starner.co',
     accountName: "Riley's Training",
     personName: 'Riley',
     plan: 'PRO',
-    people: [{ name: 'Casey', memberEmail: 'huddle+seed-client@starner.co' }],
+    people: [{ name: 'Casey', memberEmail: 'nate+seed-client@starner.co' }],
   },
-  { email: 'nate+huddleadmin@starner.co', accountName: 'Admin Household', personName: 'Admin', plan: 'FREE' },
+  {
+    email: 'nate+huddleadmin@starner.co',
+    accountName: 'Admin Household',
+    personName: 'Admin',
+    plan: 'FREE',
+    password: ADMIN_PASSWORD,
+  },
 ];
 
 function backendPort() {
@@ -142,14 +156,32 @@ async function fetchPendingCode(email) {
   throw new Error(`No pending confirmation code appeared for ${email}`);
 }
 
-async function register({ email, accountName, personName }) {
+async function register({ email, accountName, personName, password = PASSWORD }) {
   const res = await call('POST', '/api/auth/register', {
-    body: { accountName, email, password: PASSWORD, personName },
+    body: { accountName, email, password, personName },
   });
   if (!res.ok) throw new Error(`Registering ${email} failed: ${res.status} ${JSON.stringify(res.body)}`);
   const code = await fetchPendingCode(email);
   const confirm = await call('POST', '/api/auth/confirm-email', { body: { email, code } });
   if (!confirm.ok) throw new Error(`Confirming ${email} failed: ${confirm.status}`);
+}
+
+// The login's password is the one this script names for it. Fixes one an earlier seed set to the
+// shared PASSWORD (only the admin's differs). Any other password is somebody's choice: left alone.
+async function ensurePassword(email, password) {
+  if (password === PASSWORD) return;
+  const ok = await call('POST', '/api/auth/login', { body: { email, password } });
+  if (ok.ok) return;
+  const old = await call('POST', '/api/auth/login', { body: { email, password: PASSWORD } });
+  if (!old.ok || !old.body?.token) {
+    console.warn(`  ${email}: password is neither the seed's nor the old seed's; left as it is`);
+    return;
+  }
+  const changed = await call('POST', '/api/user/password', {
+    token: old.body.token,
+    body: { currentPassword: PASSWORD, newPassword: password },
+  });
+  if (!changed.ok) throw new Error(`Resetting ${email}'s seed password failed: ${changed.status}`);
 }
 
 async function setPlan(email, plan) {
@@ -262,6 +294,8 @@ async function seedHousehold(household) {
     if (!session) throw new Error(`${household.email} registered but dev sign-in cannot find it`);
   }
 
+  await ensurePassword(household.email, household.password ?? PASSWORD);
+
   // Plan before people: member logins are paid-only, and a Pro client takes a seat.
   await setPlan(household.email, household.plan);
 
@@ -292,7 +326,7 @@ async function main() {
     }
   }
   console.log(failures === 0
-    ? '  Ready. Sign in with one click at /dev-login (password for every seeded login is in this script).'
+    ? '  Ready. Sign in with one click at /dev-login (passwords for the seeded logins are in this script).'
     : `  Finished with ${failures} problem(s) above; rerun to retry.`);
 }
 

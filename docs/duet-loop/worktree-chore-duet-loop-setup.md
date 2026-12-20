@@ -28,9 +28,14 @@ Migration approved by Nate: none needed
   permitAll entry in `SecurityConfig`, so nothing lower or production runs changes.
 - **Only seeded addresses** (`app.dev-login.email-pattern`, local yml only) are listed or accepted,
   not the thousands of e2e households a local database accumulates.
-- **Seed addresses are `huddle+seed-*@starner.co`**, not `huddle+e2e-*`: the admin portal's "delete
-  test data" removes `huddle+e2e-*`. The local email no-op pattern was widened to cover `seed`, so
-  registering them sends no mail. `nate@starner.co` stays as the history household, as before.
+- **Seed addresses are `nate+seed-*@starner.co`**, not `huddle+...`: the e2e suite's cleanup
+  (`TestDataCleanupService`, run after every local e2e suite and by the admin portal) deletes every
+  household owned by `huddle+%@starner.co`. Found by the local e2e run on 2026-12-20, which wiped the
+  first `huddle+seed-*` set. The local email no-op pattern covers `nate+seed-*`, so registering them
+  sends no mail. `nate@starner.co` stays as the history household, as before.
+- **The admin's seed password is the e2e suite's** (`admin-table-prefs.spec.ts` and the e2e
+  teardown sign in as `nate+huddleadmin@starner.co` with it). Seeding a different one failed both;
+  the seed now sets theirs and corrects an older seed's.
 - **Settings allowlist**: `gh pr merge` was first left prompting (a merge is a lower deploy); Nate
   asked for it allowed on 2026-12-20. `gh pr merge --admin` and force-pushes stay denied.
 - **Frontend route is `import.meta.env.DEV` only**, so production and native bundles don't carry
