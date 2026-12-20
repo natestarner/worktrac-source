@@ -20,9 +20,16 @@ function exercisesText(n) {
 // standard routine are not played (Nate, Dec 13, RoutineBuilder.jsx), so a card must not promise them.
 export function routineMeta(routine) {
   const count = exercisesText(exerciseCount(routine));
-  if (!isTimedRoutine(routine)) return count;
+  if (!isTimedRoutine(routine)) return keepNumbersWithWords(count);
   const length = formatRoutineLength(routine.exercises, routine) ?? 'All until done';
-  return [length, count, roundsLabel(routine)].filter(Boolean).join(' · ');
+  return keepNumbersWithWords([length, count, roundsLabel(routine)].filter(Boolean).join(' · '));
+}
+
+// A line may wrap, but never inside "6 exercises", "3 rounds" or "About 20 min": a number (or
+// "About") is held to the word after it with a no-break space, as main's list did (Duet, round 1:
+// "6 / exercises" at 320px and on the page).
+export function keepNumbersWithWords(text) {
+  return text.replace(/(About|\d+) /g, '$1\u00a0').replace(/rests until ready/g, 'rests\u00a0until\u00a0ready');
 }
 
 // Who the routine comes from, or null. "Managed by Nate" only on a family routine someone ELSE

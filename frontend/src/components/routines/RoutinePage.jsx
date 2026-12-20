@@ -22,6 +22,7 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList } from '../shared/icons';
+import RoutineDrawings from './RoutineDrawings';
 import { showsTargets } from './routineDraft';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
@@ -62,7 +63,7 @@ export default function RoutinePage() {
 
   return (
     <div className="routine-page">
-      <BackLink onClick={goBack}>{fromLog ? '← Log' : '← My routines'}</BackLink>
+      <BackLink onClick={goBack}>{fromLog ? '← Log' : '← Routines'}</BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
 
@@ -107,20 +108,14 @@ export default function RoutinePage() {
 function PageBody({ routine, exerciseById, familyWord }) {
   const timed = isTimedRoutine(routine);
   const who = routineWho(routine);
-  // Each exercise once, in play order, for the strip at the top.
-  const strip = [];
-  for (const step of routine.exercises) {
-    if (strip.length >= 4) break;
-    if (!strip.some((s) => s.exerciseId === step.exerciseId)) strip.push(step);
-  }
 
   return (
     <>
-      {strip.length > 0 && (
+      {/* The card's drawings, the first four (initials for your own exercises, as on the card; Duet,
+          round 1). Hidden from a screen reader: the steps below name every exercise. */}
+      {routine.exercises.length > 0 && (
         <div className="routine-page-strip" aria-hidden="true">
-          {strip.map((s) => (
-            <ExerciseThumb key={s.exerciseId} exercise={exerciseById.get(s.exerciseId) ?? { name: s.exerciseName }} />
-          ))}
+          <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
         </div>
       )}
       <h1 className="routine-page-title">{routine.name}</h1>

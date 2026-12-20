@@ -10,7 +10,8 @@ import { drawingGroups, drawingsLabel, initialsOf } from '../../utils/routineCar
 // floats on a dark card. An exercise with no drawing (your own), or a picture that fails to load (a
 // key this build doesn't ship, or offline on the web a picture never shown here: the same onError
 // fallback as ExerciseThumb, never a connectivity check), shows its initials instead of a dumbbell, so
-// five of your own exercises read as five things (Duet: initials on cards only).
+// five of your own exercises read as five things. The page's strip uses this too (`limit`), so card
+// and page match (Duet, round 1).
 //
 // One item for a screen reader: "6 exercises: Push-up, Squat, …". The squares are hidden from it.
 // `onOpen` makes a tap on the row open the routine like the rest of the card: the row has to sit above
@@ -36,27 +37,35 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
   }, [routine]);
 
   if (groups.length === 0) return null;
+  const repeats = groups.some((g) => g.repeats);
+  // The frame holds the row's taps, its name for a screen reader and the fade; the row inside it
+  // scrolls. The fade is an overlay on the frame, not a mask on the row, so the "×3" can sit above
+  // it: it sticks to the row's right edge while the repeating part runs on past it (Duet, round 1:
+  // at 390px it sat faint in the fade, at 320px it scrolled out of sight).
   return (
     <div
-      ref={scrollRef}
-      className={`routine-drawings${fade ? ' routine-drawings--fade' : ''}${limit != null ? ' routine-drawings--strip' : ''}`}
+      className={['routine-drawings', fade && 'routine-drawings--fade', limit != null && 'routine-drawings--strip']
+        .filter(Boolean)
+        .join(' ')}
       role="img"
       aria-label={drawingsLabel(routine)}
       onClick={onOpen}
       data-testid="routine-drawings"
     >
-      {groups.map((group) => (
-        <span
-          key={group.section}
-          className={`routine-drawings-group${group.repeats ? ' routine-drawings-group--repeats' : ''}`}
-          aria-hidden="true"
-        >
-          {group.items.map((item) => (
-            <Drawing key={item.exerciseId} item={item} exercise={exerciseById?.get(item.exerciseId)} />
-          ))}
-          {group.repeats && <b className="routine-drawings-times">×{group.repeats}</b>}
-        </span>
-      ))}
+      <div ref={scrollRef} className={`routine-drawings-scroll${repeats ? ' routine-drawings-scroll--repeats' : ''}`}>
+        {groups.map((group) => (
+          <span
+            key={group.section}
+            className={`routine-drawings-group${group.repeats ? ' routine-drawings-group--repeats' : ''}`}
+            aria-hidden="true"
+          >
+            {group.items.map((item) => (
+              <Drawing key={item.exerciseId} item={item} exercise={exerciseById?.get(item.exerciseId)} />
+            ))}
+            {group.repeats && <b className="routine-drawings-times">×{group.repeats}</b>}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   sortRoutines,
 } from '../../utils/routineCard';
 import { useExercises } from '../../hooks/useExercises';
+import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
 import RoutineMenuSheet from './RoutineMenuSheet';
 import { useOpenBuilder } from './useOpenBuilder';
@@ -38,7 +39,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
-import { IconArrowUpDown, IconChevronDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
+import { IconArrowUpDown, IconCheck, IconChevronDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -248,6 +249,25 @@ export default function RoutinesTab() {
 
   const activeRoutine = activeId == null ? null : rows.find((r) => r.id === activeId);
   const hasList = !loading && !unavailable && routines.length > 0;
+  // Nothing yet: the empty state carries "New routine" itself (the hand-off), so the top row steps
+  // aside. One button either way: e2e and the tour find it by its name and anchor.
+  const empty = !loading && !unavailable && routines.length === 0 && !unsaved;
+
+  const newRoutineButton = (style) => (
+    <OfflineDisabledWrap message="Creating a routine needs a connection.">
+      <ReadOnlyWrap personId={activePersonId}>
+        <Button
+          ref={newRoutineRef}
+          onClick={() => openBuilder(null)}
+          data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
+          style={style}
+        >
+          <IconPlus size={16} />
+          New routine
+        </Button>
+      </ReadOnlyWrap>
+    </OfflineDisabledWrap>
+  );
 
   return (
     <div>
@@ -256,27 +276,17 @@ export default function RoutinesTab() {
 
           "New routine" has the top row to itself; in reorder mode "Done" takes it as the only
           primary on screen. Reorder routines moved into the sort menu (the hand-off). */}
-      <div style={actionRowStyle}>
-        {reordering ? (
-          <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
-            Done
-          </Button>
-        ) : (
-          <OfflineDisabledWrap message="Creating a routine needs a connection.">
-            <ReadOnlyWrap personId={activePersonId}>
-              <Button
-                ref={newRoutineRef}
-                onClick={() => openBuilder(null)}
-                data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
-                style={actionButtonStyle}
-              >
-                <IconPlus size={16} />
-                New routine
-              </Button>
-            </ReadOnlyWrap>
-          </OfflineDisabledWrap>
-        )}
-      </div>
+      {!empty && (
+        <div style={actionRowStyle}>
+          {reordering ? (
+            <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
+              Done
+            </Button>
+          ) : (
+            newRoutineButton(actionButtonStyle)
+          )}
+        </div>
+      )}
 
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -372,12 +382,18 @@ export default function RoutinesTab() {
         />
       )}
 
-      {!loading && !unavailable && routines.length === 0 && !unsaved && (
-        <EmptyState
-          icon={IconClipboardList}
-          title="No routines yet."
-          body="Build one from your exercise library, then starting a workout is one tap."
-        />
+      {/* The hand-off's empty state: three drawings fanned out, a heading, one line, New routine. */}
+      {empty && (
+        <div className="empty-state routines-empty">
+          <div className="routines-empty-fan" aria-hidden="true">
+            {EMPTY_FAN.map((imageKey) => (
+              <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" />
+            ))}
+          </div>
+          <div className="empty-state-title routines-empty-title">No routines yet.</div>
+          <div className="empty-state-body">Build one from your exercise library, then starting a workout is one tap.</div>
+          {newRoutineButton(undefined)}
+        </div>
       )}
 
       {/* Zero-sized and always mounted, per RefreshIndicator's pattern -- a screen reader only
@@ -461,7 +477,7 @@ export default function RoutinesTab() {
               <button
                 key={option.id}
                 type="button"
-                className="routine-menu-item pressable"
+                className="routine-menu-item routine-menu-item--choice pressable"
                 aria-pressed={routineSort === option.id}
                 onClick={() => {
                   setRoutineSort(option.id);
@@ -469,7 +485,9 @@ export default function RoutinesTab() {
                 }}
               >
                 <span>{option.label}</span>
-                {routineSort === option.id && <span className="routine-menu-check">Selected</span>}
+                {/* A check on the right, as a sort sheet shows one; aria-pressed says it to a screen
+                    reader (Duet, round 1: no "Selected" line). */}
+                {routineSort === option.id && <IconCheck size={18} className="routine-menu-check" />}
               </button>
             ))}
             {/* One routine can't be reordered, so the item only earns its place at two or more.
@@ -624,6 +642,9 @@ function TimedTag() {
 const actionRowStyle = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginBottom: 'var(--space-6)' };
 
 const actionButtonStyle = { flex: 1 };
+
+// The empty state's three drawings: library pictures every build ships.
+const EMPTY_FAN = ['push-up', 'air-squat', 'plank'];
 
 const reorderRowStyle = {
   display: 'flex',
