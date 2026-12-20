@@ -6,7 +6,8 @@ description: Ship the current worktree's branch to the lower environment — doc
 
 Ship the change on the **current worktree's branch** all the way to the **lower**
 environment. Run this only when the user explicitly invokes it (after their own local
-testing). Once invoked, run **fully autonomously** through all steps below and **auto-fix**
+testing) -- or, in the Duet build loop, after a clean Duet round with CI green when Duet's brief
+for that feature allows it (`docs/duet-loop/README.md`, "Shipping"). Once invoked, run **fully autonomously** through all steps below and **auto-fix**
 failures — subject to the guardrails.
 
 ## Guardrails (always apply)

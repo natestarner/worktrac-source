@@ -92,7 +92,10 @@ app:
     # this, every local e2e run of contact.spec.ts would send a real ACS message. The registration
     # admin alerts route through the same sendAdminAlert and are no-op'd locally for the same
     # reason. If you override ADMIN_EMAILS locally, widen this too or expect real mail.
-    e2e-noop-recipient-pattern: '^(huddle\+e2e-.*|nate\+huddleadmin)@starner\.co$'
+    # nate+seed-* are the seeded local test logins (scripts/seed-local-account.mjs): registering
+    # them must not send real mail either. Deliberately NOT huddle+...: TestDataCleanupService
+    # (run after every local e2e suite) deletes every household whose owner is huddle+%@starner.co.
+    e2e-noop-recipient-pattern: '^(huddle\+e2e-.*|nate\+huddleadmin|nate\+seed-.*)@starner\.co$'
   rate-limit:
     # Rate limiting defends a deployed, internet-facing environment against abuse -- that's
     # not the threat model for a single developer or an automated test suite hitting
@@ -141,6 +144,12 @@ app:
     contact-global-per-hour: 100000
   admin:
     emails: ${ADMIN_EMAILS:nate+huddleadmin@starner.co}
+  # The one-click /dev-login page (devlogin/DevLoginService). Lists and signs in ONLY these
+  # addresses: the seeded test logins from scripts/seed-local-account.mjs. Local profile only --
+  # it must never appear in application-lower.yml or application-production.yml, and the beans
+  # behind it are @Profile("local") regardless (DevLoginProfileGateTest).
+  dev-login:
+    email-pattern: '^(nate|nate\+huddleadmin|nate\+seed-[a-z0-9-]+)@starner\.co$'
   email-delivery-webhook:
     # Local dev/tests never receive a real Event Grid callback (it's cloud-only), so a fixed,
     # committed placeholder is safe here the same way jwt.secret and test-support-key above are.

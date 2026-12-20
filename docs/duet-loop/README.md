@@ -1,0 +1,90 @@
+# The Claude Duet build loop
+
+Two agents and Nate. **Claude Duet** writes feature plans and tests the app as an end user (in
+Edge, over the Tailscale URL). A **standing Claude Code session** ("Huddle") builds. Nate decides
+anything the plan doesn't already settle. Duet's notes are a colleague's notes, not orders: the
+builder pushes back wherever it knows the code better.
+
+## Per feature
+
+- **One at a time.** One worktree (`.claude/worktrees/<branch>`), one branch, one **draft** PR, one
+  notes file `docs/duet-loop/<branch>.md` (template below). The notes file is the hand-off: a fresh
+  session must be able to pick the feature up from it alone.
+- **Critique before building.** Read the plan against past decisions (code comments record Nate's
+  calls; `docs/incidents/`, `.claude/rules/`) and repo conventions. Ask questions first. Anything
+  outside the plan is flagged, not built.
+- **Hard limits.** No database migration without Nate's yes written in the plan. Never touch
+  production (deploy repo's `production` branch, prod Azure, prod data).
+- **Build, then check it compiles** (`bash scripts/test-backend.sh unit`, `cd frontend && npm run
+  build`). **No new tests until a round passes Duet's testing**: behaviour still moving under
+  test reports would make every test a rewrite. (Guards for security invariants, like the dev
+  sign-in's profile gate, are the exception: they don't move with UX feedback.)
+- **Seed what the plan lists** (extend `scripts/seed-local-account.mjs`; it must stay rerunnable)
+  and **leave the stack running** (`/run-local`). Give Duet the Tailscale URL
+  (`http://nate-alienware:<FRONTEND_PORT>`, fallback `http://100.118.31.23:<FRONTEND_PORT>`) and
+  `/dev-login` on it.
+
+## A round
+
+For each finding in Duet's test report:
+
+1. **Is it real?** Reproduce it. **Is it by design?** Check the plan, the rules files and the
+   code comments that record a decision.
+2. Fix the real ones. List the rejected ones **with the reason** (the decision or rule it hits).
+3. Reply with what to retest, and record the round in the notes file.
+
+A **clean round** is a report with no real finding left open.
+
+**Stop and report** after 3 rounds without a clean pass, or when running low on usage.
+
+## Shipping
+
+After a clean round:
+
+1. Add tests to the repo's bar (`CLAUDE.md`: any new endpoint or user-facing feature needs
+   coverage, including Playwright e2e; `.claude/rules/*-tests.md`).
+2. Run the local e2e (`cd e2e && bash ../scripts/e2e.sh`) and get CI green on the PR.
+3. **Only if Duet's brief for this feature allows a lower deploy:** run `/deploy-to-lower`, which
+   squash-merges the PR and watches the lower deploy to green.
+
+⚠️ **Merging to `main` is itself a lower deploy** -- `ci.yml`'s `promote-to-lower` runs on every
+merge. So "merge, but don't deploy" does not exist. Without the brief's permission, stop at green
+CI with the PR ready and ask Nate.
+
+## Local test accounts
+
+`scripts/seed-local-account.mjs` (run by `/run-local`, rerunnable) creates them; `/dev-login` on the
+frontend lists them with one-click sign-in. That page and its API exist only in local development:
+the route is compiled into `vite dev` builds only, and `devlogin/*` is `@Profile("local")`, pinned
+by `DevLoginProfileGateTest`. Lower and production are unchanged by it.
+
+## Notes file template (`docs/duet-loop/<branch>.md`)
+
+```markdown
+# <Feature>
+
+Branch: `<branch>` · PR: <link> · Worktree: `.claude/worktrees/<name>`
+Brief allows /deploy-to-lower after a clean round: yes | no
+Migration approved by Nate: yes (<where>) | none needed
+
+## Plan (as received)
+<Duet's plan, or a link to it>
+
+## Decisions and pushback
+- <date> <question / pushback> -> <answer, who decided>
+
+## Out of scope (flagged, not built)
+- ...
+
+## Seeded for testing
+- ...
+
+## Rounds
+### Round 1 (<date>)
+- Fixed: ...
+- Rejected (why): ...
+- Retest: ...
+
+## Status
+<where it stands, what's next>
+```
