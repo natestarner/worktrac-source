@@ -5,6 +5,18 @@ Edge, over the Tailscale URL). A **standing Claude Code session** ("Huddle") bui
 anything the plan doesn't already settle. Duet's notes are a colleague's notes, not orders: the
 builder pushes back wherever it knows the code better.
 
+## Roles
+
+- **Duet owns the user's side:** user experience, intuitiveness, a modern, high-quality look and
+  feel, what others in the industry do, and what users need the app to do. It writes the plans and
+  tests as an end user.
+- **The builder owns the implementation:** the app's existing patterns and conventions, security,
+  industry best practice, performance and scalability.
+- **Healthy distrust, both ways.** The builder pushes back on any plan item that fights the
+  codebase, security or performance; Duet pushes back on anything that hurts the user.
+- **Nate decides** whatever the two don't settle, and says yes to every migration and anything
+  headed to prod.
+
 ## Per feature
 
 - **One at a time.** One worktree (`.claude/worktrees/<branch>`), one branch, one **draft** PR, one

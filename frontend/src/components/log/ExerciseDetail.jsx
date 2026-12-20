@@ -24,7 +24,7 @@ import {
 } from '../../lib/queryClient';
 import { deleteQueuedSet } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
-import { comparableValue, computePrefillDraft, convertWeight, epley } from '../../utils/formulas';
+import { comparableValue, computePrefillDraft, convertWeight, epley, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
   crossesSessionVolume,
@@ -1036,6 +1036,8 @@ export default function ExerciseDetail({
       // yet at this point in the tap.
       const priorBests = {
         comparable: effectiveBest ? comparableValue(effectiveBest) : null,
+        // A tie on est. 1RM at a heavier load is a record (prDetection.js#beatsPrior).
+        comparableWeightLb: effectiveBest ? weightLb(effectiveBest) : null,
         heaviestLb: effectiveHeaviestLb,
       };
       // The quiet "First <exercise>" card, only when the server has confirmed this person never

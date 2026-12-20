@@ -149,8 +149,8 @@ logged sets that haven't synced yet?
 
 | Predicate | Where | Question it answers |
 |---|---|---|
-| strict `>` vs prior best | `prDetection.js#setPrTypes` | "did this set beat my best" → **the celebration** |
-| strict `>` running best | `historyPrFlags.js`, `StatsService#getExerciseTrend` | "was this a PR *when recorded*" → **every record badge in the app** + trend dots |
+| `>`, or an equal est. 1RM at a heavier load (`beatsPrior`, Dec 20, 2026) vs prior best | `prDetection.js#setPrTypes` | "did this set beat my best" → **the celebration** |
+| the same `beatsPrior` vs running best (trend dots: still strict `>`) | `historyPrFlags.js`, `StatsService#getExerciseTrend` | "was this a PR *when recorded*" → **every record badge in the app** + trend dots |
 
 **⚠️ This section used to say there were THREE and that unifying them was the bug. That was
 reversed by decision, and the third one is gone — don't reintroduce it.** `formulas.js#isPrSet`

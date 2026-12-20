@@ -508,6 +508,8 @@ public class RoutineService {
                              String managedByName) {
         return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
                 view.mayWritePerson() && mayChange(view.access(), routine), managedByName,
+                routine.getCreatedByUserId() != null
+                        && routine.getCreatedByUserId().equals(view.access().userId()),
                 view.access().membersSeeEveryone());
     }
 

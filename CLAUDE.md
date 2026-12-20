@@ -104,7 +104,10 @@ Checklist + register: `.claude/rules/resilience.md` (auto-loads). Reasoning:
 
 ### Build loop with Claude Duet
 This repo is often driven by a loop: **Claude Duet** sends feature plans and end-user test reports;
-a standing Claude Code session builds. One feature at a time — one worktree, branch, draft PR and
+a standing Claude Code session builds. **Roles:** Duet owns user experience, look and feel,
+industry practice and what users need; the builder owns implementation, conventions, security,
+performance and scalability. Each pushes back on the other in its own area, and Nate decides what
+they don't settle and says yes to every migration and anything headed to prod. One feature at a time — one worktree, branch, draft PR and
 notes file (`docs/duet-loop/<branch>.md`) per feature, so a fresh session can pick it up. Critique
 the plan before building; no migration without Nate's yes in the plan; never touch prod; no new
 tests until a round passes; stop after 3 rounds without a clean pass. Duet tests through the

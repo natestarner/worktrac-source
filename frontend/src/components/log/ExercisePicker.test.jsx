@@ -17,6 +17,8 @@ import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 vi.mock('../../hooks/useChipRowOverflow', () => ({ useChipRowOverflow: vi.fn() }));
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+// The routine cards (RoutineCard) read the household's vocabulary and people.
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: null, people: [] }) }));
 vi.mock('../../hooks/useAccountAccess', () => ({
   useAccountAccess: () => ({ canWritePerson: () => true, readOnlyMessage: () => '' }),
 }));

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -118,6 +119,16 @@ const pwaPlugin = (mode) => VitePWA({
 // community @capgo/capacitor-* plugins. Either path separator.
 const NATIVE_PLUGIN = /[\\/](@capacitor[\\/](?!core[\\/])|@capgo[\\/]capacitor-)/;
 
+function appCommit() {
+  const given = (process.env.APP_COMMIT || '').trim()
+  if (given) return given.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev'
+  } catch {
+    return 'dev'
+  }
+}
+
 // https://vite.dev/config/
 
 export default defineConfig(({ mode }) => ({
@@ -133,6 +144,11 @@ export default defineConfig(({ mode }) => ({
   // here is the one the App Store shows. Empty on the web.
   define: {
     __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
+    // The short commit, named in Help, App Settings and Contact Us (lib/appBuild.js#formatAppBuild).
+    // CI sets APP_COMMIT (ci.yml: the PR's head commit, not the merge commit GitHub checks out;
+    // mobile-release.yml: the commit released). Locally, the checkout's own; 'dev' under Vitest,
+    // so the handbook export (helpExport.test.jsx) doesn't change with every commit.
+    __APP_COMMIT__: JSON.stringify(isTest ? 'dev' : appCommit()),
     __APP_VERSION__: JSON.stringify(
       mode === 'native'
         ? `${process.env.NATIVE_APP_VERSION || '0.0.0'} (${process.env.NATIVE_BUILD_NUMBER || '0'})`

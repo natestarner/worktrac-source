@@ -232,6 +232,12 @@ jobs:
 
       - name: Build
         if: env.RUN_REAL == 'true' || env.BUILD_ARTIFACT == 'true'
+        # The commit Help names ("Build 1a2b3c4", lib/appBuild.js). On a PR, the PR's own head
+        # commit, not the merge commit GitHub checks out: that is the commit people see on the PR,
+        # and the artifact main ships on the fast path (resolve-tested-build). On main's own
+        # rebuild, main's commit.
+        env:
+          APP_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run build
 
       - name: Drop env-specific config from the deploy artifact

@@ -98,6 +98,9 @@ const PERSON_DEFAULTS = {
   // state, deliberately cleared on a person switch -- see useExerciseFilter), a sort is a
   // standing preference, so it persists and survives switching away and back.
   prsSort: 'recent', // see PR_SORTS in utils/prSort.js
+  // How this person's Routines list is ordered: 'own' (their own order, the default), 'recent' or
+  // 'name' (utils/routineCard.js#ROUTINE_SORTS). Per person, on this device only (Duet, loop 1).
+  routineSort: 'own',
   // Which record the PRs board is showing -- the same five measures the Trends exercise chart
   // plots. Per person for the same reason as prsSort above, and separate from
   // trendsExerciseMetric on purpose: the two screens answer different questions ("what is my
@@ -313,6 +316,8 @@ export function reducer(state, action) {
       return updateActive(state, { trendsExerciseMetric: action.metric });
     case 'SET_PRS_SORT':
       return updateActive(state, { prsSort: action.sort });
+    case 'SET_ROUTINE_SORT':
+      return updateActive(state, { routineSort: action.sort });
     case 'SET_PRS_MEASURE':
       return updateActive(state, { prsMeasure: action.measure });
     case 'SET_BODY_FIGURE':
@@ -671,6 +676,7 @@ export function AppStateProvider({ children }) {
       setTrendsWeeklyMetric: (metric) => dispatch({ type: 'SET_TRENDS_WEEKLY_METRIC', metric }),
       setTrendsExerciseMetric: (metric) => dispatch({ type: 'SET_TRENDS_EXERCISE_METRIC', metric }),
       setPrsSort: (sort) => dispatch({ type: 'SET_PRS_SORT', sort }),
+      setRoutineSort: (sort) => dispatch({ type: 'SET_ROUTINE_SORT', sort }),
       setPrsMeasure: (measure) => dispatch({ type: 'SET_PRS_MEASURE', measure }),
       setBodyFigure: (figure) => dispatch({ type: 'SET_BODY_FIGURE', figure }),
       recordVolumePrCelebrated: (exerciseId, latch) =>

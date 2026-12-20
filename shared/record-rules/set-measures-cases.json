@@ -13,6 +13,8 @@
     { "name": "a tie the old browser maths rounded DOWN", "weight": 81.25, "reps": 12, "expected": "113.8" },
     { "name": "a tie at the smallest scale", "weight": 0.75, "reps": 4, "expected": "0.9" },
     { "name": "an ordinary set", "weight": 185, "reps": 8, "expected": "234.3" },
+    { "name": "the Dec 18 tie, lighter side: 95 x 10 (a heavier tie is a new PR, Dec 20)", "weight": 95, "reps": 10, "expected": "126.7" },
+    { "name": "the Dec 18 tie, heavier side: 100 x 8 equals 95 x 10 exactly", "weight": 100, "reps": 8, "expected": "126.7" },
     { "name": "an ordinary set, recurring decimal", "weight": 100, "reps": 5, "expected": "116.7" },
     { "name": "reps are capped at 12", "weight": 135, "reps": 30, "expected": "189.0" },
     { "name": "exactly at the cap", "weight": 135, "reps": 12, "expected": "189.0" },

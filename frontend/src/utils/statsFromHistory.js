@@ -1,4 +1,4 @@
-import { activeSeconds, comparableLb, comparableValue, epley, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
+import { activeSeconds, comparableLb, comparableValue, epley, isBetterRecord, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
 import { setVolumeScaled, volumeScale } from './sessionVolume';
 
 // The PRs board and Trends, derived from the History the device already holds instead of asking
@@ -55,9 +55,9 @@ function tenths(n, scale) {
 
 const isHold = (set) => set?.durationSeconds != null;
 
-// "Is (value, tiebreak) a better record than the incumbent?" -- StatsService#isBetter.
-const isBetter = (value, tiebreak, bestValue, bestTiebreak) =>
-  value > bestValue || (value === bestValue && tiebreak > bestTiebreak);
+// "Is (value, tiebreak) a better record than the incumbent?" -- StatsService#isBetter, defined once
+// in formulas.js so detection (prDetection, historyPrFlags) and this fold cannot drift apart.
+const isBetter = isBetterRecord;
 
 // Keep `incumbent` unless `candidate` is strictly better by (key, tiebreak): the earlier one wins a
 // full tie, which is only right because candidates are always offered oldest first.

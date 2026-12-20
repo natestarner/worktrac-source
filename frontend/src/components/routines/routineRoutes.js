@@ -36,3 +36,8 @@ export function builderRouteFromPath(pathname) {
 export function builderPath(routineId) {
   return routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId);
 }
+
+// A routine's own page (the routines list hand-off): its steps, Start and Edit. Opened from a card.
+export function routinePagePath(routineId) {
+  return `${ROUTINES_PATH}/${encodeURIComponent(routineId)}`;
+}
