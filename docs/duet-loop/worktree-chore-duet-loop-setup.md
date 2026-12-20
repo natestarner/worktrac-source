@@ -1,7 +1,7 @@
 # Setup: the Duet build loop itself
 
 Branch: `worktree-chore-duet-loop-setup` · Worktree: `.claude/worktrees/chore-duet-loop-setup`
-Brief allows /deploy-to-lower after a clean round: no (setup; Nate merges)
+Brief allows /deploy-to-lower after a clean round: Nate asked for the deploy directly (2026-12-20)
 Migration approved by Nate: none needed
 
 ## Plan (as received from Nate, 2026-12-20)
@@ -31,8 +31,8 @@ Migration approved by Nate: none needed
 - **Seed addresses are `huddle+seed-*@starner.co`**, not `huddle+e2e-*`: the admin portal's "delete
   test data" removes `huddle+e2e-*`. The local email no-op pattern was widened to cover `seed`, so
   registering them sends no mail. `nate@starner.co` stays as the history household, as before.
-- **Settings allowlist leaves `gh pr merge` prompting**: a merge is a lower deploy. Added deny rules
-  for force-pushes and `gh pr merge --admin`.
+- **Settings allowlist**: `gh pr merge` was first left prompting (a merge is a lower deploy); Nate
+  asked for it allowed on 2026-12-20. `gh pr merge --admin` and force-pushes stay denied.
 - **Frontend route is `import.meta.env.DEV` only**, so production and native bundles don't carry
   the page or its API calls (verified by grepping `dist/`).
 
@@ -48,4 +48,4 @@ See the header of `scripts/seed-local-account.mjs`.
 (none yet)
 
 ## Status
-Built; awaiting Duet's test of `/dev-login` and the seeded accounts in Edge.
+Nate asked to deploy to lower on 2026-12-20, before Duet's round.
