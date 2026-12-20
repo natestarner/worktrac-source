@@ -1,0 +1,35 @@
+// A shared routine (SharedRoutineDto) in the shape the routine page draws (RoutinePage's PageBody):
+// the same name, type, rounds and steps, with each step's exercise looked up from a map built here,
+// since the viewer's own catalogue may not hold the sharer's exercises. A shared step carries a NAME,
+// never an exercise id (ids are the sharer's household's), so the same exercise twice is one key, as
+// the routine page counts it ("an exercise used twice counts once"). Pure.
+export function routineFromShared(shared) {
+  const exerciseById = new Map();
+  const exercises = (shared?.exercises ?? []).map((step, i) => {
+    const key = `shared:${step.trackingType ?? ''}:${step.exerciseName}`;
+    if (!exerciseById.has(key)) {
+      exerciseById.set(key, { id: key, name: step.exerciseName, imageKey: step.imageKey ?? null, trackingType: step.trackingType });
+    }
+    return {
+      id: `shared-${i}`,
+      exerciseId: key,
+      exerciseName: step.exerciseName,
+      section: step.section,
+      stepMode: step.stepMode,
+      durationSeconds: step.durationSeconds,
+      restAfterSeconds: step.restAfterSeconds,
+      note: step.note,
+    };
+  });
+  const routine = {
+    id: `shared-${shared?.code ?? ''}`,
+    name: shared?.name ?? '',
+    routineType: shared?.routineType,
+    rounds: shared?.rounds,
+    roundRestSeconds: shared?.roundRestSeconds,
+    roundRestUntilReady: shared?.roundRestUntilReady,
+    family: false,
+    exercises,
+  };
+  return { routine, exerciseById };
+}

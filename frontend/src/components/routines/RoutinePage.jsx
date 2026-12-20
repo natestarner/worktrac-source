@@ -115,9 +115,11 @@ export default function RoutinePage() {
   );
 }
 
-function PageBody({ routine, exerciseById, familyWord }) {
+// Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
+// Pat S." in the who line.
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null }) {
   const timed = isTimedRoutine(routine);
-  const who = routineWho(routine);
+  const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   return (
     <>

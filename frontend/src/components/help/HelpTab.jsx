@@ -524,8 +524,9 @@ export default function HelpTab() {
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time) and has <T>Start</T> and{' '}
           <T>Edit</T> at the bottom. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
-          <T>Edit</T>, <T>See report</T> and <T>Delete</T>. The page opens with no signal too, showing
-          the routine as this device last saw it.
+          <T>Edit</T>, <T>See report</T>, <T>Share&hellip;</T> on your own routines, and{' '}
+          <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
+          it.
         </p>
 
         <h3 className="help-h3">Putting them in order</h3>
@@ -547,6 +548,36 @@ export default function HelpTab() {
           This is worth two minutes if you have more than a handful: the Log picker&rsquo;s{' '}
           <T>Start a routine</T> shortcut only shows the first four, so the ones you put at the top
           are the ones waiting for you when you walk in.
+        </p>
+
+        <h3 className="help-h3">Sharing a routine by link</h3>
+        <p>
+          On one of your own routines, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it.{' '}
+          <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
+          Anyone with the link sees the routine&rsquo;s name, its exercises, their times and step notes,
+          and &ldquo;Shared by&rdquo; with your first name and last initial. Nothing else of yours: not
+          your history, your targets or anyone else in your household. <ChipWait />
+        </p>
+        <p>
+          Someone who opens it can sign up or sign in, then <T>Add to my routines</T> for their own
+          copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          are used as they are, and any they don&rsquo;t are added for them. Their copy is theirs to
+          change; what they log is theirs too, and you never see it. Adding the same link again opens the
+          copy they already have. Every plan can share and add.
+        </p>
+        <p>
+          <T>Stop sharing</T> (in the same menu, or in the share sheet) turns the link off at once, and
+          anyone who opens it is told it isn&rsquo;t active. Copies already made stay with whoever made
+          them. Deleting the routine turns its link off too. A routine a trainer assigned to you
+          can&rsquo;t be shared.
+        </p>
+
+        <h3 className="help-h3">Explore</h3>
+        <p>
+          When Huddle has routines to suggest, an <strong>Explore</strong> section appears at the top of
+          the <T>Routines</T> tab. Tap one to see every step, then <T>Add to my routines</T> to make it
+          your own, exactly like a shared link. Explore shows as this device last saw it when
+          there&rsquo;s no signal; adding one needs a connection.
         </p>
 
         <>

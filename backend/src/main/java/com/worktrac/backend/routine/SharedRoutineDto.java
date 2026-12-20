@@ -1,0 +1,25 @@
+package com.worktrac.backend.routine;
+
+import java.util.List;
+
+/**
+ * A shared routine as anyone with its link sees it (GET /api/shared/{code}, signed in or not), and as
+ * an Explore card shows it. Deliberately only the routine itself: no routine, person, account or user
+ * ids, no targets (each person's own weights), no done counts, no photos of anyone's own exercises.
+ * Step notes are part of the routine, and the share sheet says so.
+ *
+ * <p>{@code sharedBy} is "Pat S." (SharedByName), or the creator's name ("Huddle") for a creator's
+ * routine, in which case {@code creator} is set too. {@code imageKey} names a library exercise's
+ * drawing; null for anyone's own exercise.
+ */
+public record SharedRoutineDto(String code, String name, String routineType, int rounds,
+                               Integer roundRestSeconds, boolean roundRestUntilReady,
+                               String sharedBy, Creator creator, List<Step> exercises) {
+
+    public record Creator(String key, String name, String photoFocus) {
+    }
+
+    public record Step(String exerciseName, String trackingType, String section, String stepMode,
+                       Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey) {
+    }
+}

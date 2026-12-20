@@ -38,6 +38,29 @@ required checks, (c) the two lower retries after loop 1.
 
 - Dec 20: critique sent to Duet (via Nate: this session has no `resolve_project_session` /
   project `send_message` tools). Waiting on answers before building.
+- Dec 20, Duet's answers (Nate: "Go with all three"):
+  - A. Explore is a section at the top of Routines, not a sixth tab.
+  - E. Every plan, Free included, can share and Add.
+  - Q6. A Pro client can't share a routine their trainer assigned (`RoutineService#mayShare`).
+  - B. A second Add opens the copy they have ("Already in your routines."); Copy to... still makes
+    another.
+  - C. A new account from a link holds the welcome and tour until Add (`deferOnboarding` while on
+    /app/shared/; AppShell lifts it when they leave).
+  - D. The copy keeps the original name. F. iOS share sheet with Copy link beside it.
+  - framePhoto.js was a mistake: the cover is `object-fit: cover` on the creator's focus point.
+  - Agreed as proposed: AASA /r/* plus an appLinks test, ExerciseService's dedup, the return path
+    read on register and confirm-email, "Pat S.", own routines only, the Huddle login on the
+    creators row set on the admin page, Explore by share codes, one page with two doors (/r/:code,
+    /app/shared/:code), the link URL from the API.
+  - Lower's Huddle login: john.bobward+huddle@gmail.com, set by Duet after merge. Prod stays empty.
+- (c), the two lower retries after loop 1 (routines-first-load-unavailable,
+  parity-routine-end-both lie-fi; run 50669871894): one cause. Both save a routine straight after
+  sign-up (or after adding Sam), while that person's routine list is still on its FIRST load. A
+  first load in flight absorbs an invalidation instead of refetching (frontend-core.md, "An
+  invalidation during a FIRST load is swallowed"), so the pre-save answer arrives and stands as
+  fresh for 60s: no card, the step times out at 30s. Fixed by cancelling before invalidating
+  (`useRoutines.js#refreshRoutineLists`), as `refreshHistory` does; safe because routine lists have
+  no optimistic writer. A spec that holds the first load past the save comes with the tests.
 
 ## Out of scope (flagged, not built)
 
@@ -46,7 +69,13 @@ required checks, (c) the two lower retries after loop 1.
 
 ## Seeded for testing
 
-(after the build)
+`node scripts/seed-local-account.mjs` (rerunnable; /dev-login signs in with one click):
+- nate+seed-huddle@starner.co, the Huddle login: Huddle Quick Start and Huddle 10-Minute Core
+  (timed) shown in Explore, Huddle Mobility not. No cover photo yet (waits on Nate's photo), so
+  the plain Huddle-colour cover shows.
+- Pat (nate+seed-plus): Pat's Push Day shared, Pat's Legs not. The seed prints the link.
+- Fran (nate+seed-free): her own Sled Push Intervals, the name of the exercise in Pat's Push Day.
+- Riley (nate+seed-pro): Riley's Old Link, shared and then stopped.
 
 ## Rounds
 
@@ -54,4 +83,4 @@ required checks, (c) the two lower retries after loop 1.
 
 ## Status
 
-Critique sent Dec 20; waiting on Duet. Investigating (c) meanwhile.
+Round 1 built Dec 20; reporting to Duet.

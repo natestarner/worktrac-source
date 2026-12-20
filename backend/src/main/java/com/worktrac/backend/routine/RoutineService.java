@@ -141,6 +141,7 @@ public class RoutineService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, true);
+        String contentBefore = contentOf(routine);
         if (request.family() != null && request.family() != routine.isFamily()) {
             if (request.family()) {
                 requireFamilyAllowed(access);
@@ -166,9 +167,34 @@ public class RoutineService {
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request, hadRoundsOrSections);
         favorite(person, exercises);
+        // A new version only when what a copy would show changed (V153): not the Family switch,
+        // not targets. A save that changed nothing is not an update for anyone who added it.
+        if (!contentBefore.equals(contentOf(routine))) {
+            routine.markContentChanged();
+        }
         routineRepository.saveAndFlush(routine);
         targets.writeFromRows(person, routine, request.exercises());
         return single(access, person, routine);
+    }
+
+    /**
+     * What a copy of this routine carries, as one comparable string: name, type, rounds and the rest
+     * between them, and each step's exercise, section and settings, in order. Never targets (each
+     * person's own) and never the Family switch (a copy is never Family).
+     */
+    static String contentOf(Routine routine) {
+        StringBuilder out = new StringBuilder()
+                .append(routine.getName()).append('|').append(routine.getRoutineType()).append('|')
+                .append(routine.getRounds()).append('|').append(routine.getRoundRestSeconds()).append('|')
+                .append(routine.isRoundRestUntilReady());
+        for (RoutineExercise step : routine.getExercises()) {
+            StepSettings settings = step.getSettings();
+            out.append("|").append(step.getId()).append(':').append(step.getExercise().getId())
+                    .append(':').append(step.getSection()).append(':').append(settings.stepMode())
+                    .append(':').append(settings.durationSeconds()).append(':').append(settings.restAfterSeconds())
+                    .append(':').append(settings.note());
+        }
+        return out.toString();
     }
 
     /**
@@ -297,7 +323,7 @@ public class RoutineService {
 
     // An exercise placed in a routine auto-favorites for that routine's person, so it shows in
     // their Log picker without a separate favoriting step (matches the V24 backfill).
-    private void favorite(Person person, List<Exercise> exercises) {
+    void favorite(Person person, List<Exercise> exercises) {
         exercises.forEach(exercise -> personExerciseService.ensureFavorite(person, exercise));
     }
 
@@ -510,12 +536,13 @@ public class RoutineService {
                 view.mayWritePerson() && mayChange(view.access(), routine), managedByName,
                 routine.getCreatedByUserId() != null
                         && routine.getCreatedByUserId().equals(view.access().userId()),
-                view.access().membersSeeEveryone());
+                view.access().membersSeeEveryone(),
+                mayShare(view.access(), routine));
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:
     // the client refetches the list after every write (RoutineDto).
-    private RoutineDto single(AccountAccess access, Person person, Routine routine) {
+    RoutineDto single(AccountAccess access, Person person, Routine routine) {
         return toDto(routine, viewFor(access, person, List.of(routine)), null, null, null);
     }
 
@@ -533,6 +560,18 @@ public class RoutineService {
                 || personService.mayWrite(routine.getPerson(), access);
     }
 
+    /**
+     * Whether this login may share the routine by link (Duet loop 2): only a routine in its OWN list
+     * (the login's own person), that it may change, and that no trainer assigned. "Shared by" is built
+     * from the routine's person, so sharing a child's routine would publish the child's name to anyone
+     * with the link; a trainer's assigned program is the trainer's to share (Nate, Dec 20).
+     */
+    boolean mayShare(AccountAccess access, Routine routine) {
+        return access.isSelf(routine.getPerson().getId())
+                && routine.getAssignedByUserId() == null
+                && mayChange(access, routine);
+    }
+
     private void requireMayChange(AccountAccess access, Routine routine, boolean saving) {
         if (!mayChange(access, routine)) {
             // 403, not 404: the routine is on this person's list, so "not found" would be a lie the
@@ -545,7 +584,7 @@ public class RoutineService {
 
     // A routine on this person's list: their own, or a Family routine in their household where
     // everyone can see each other. Anything else is a 404, exactly as before.
-    private Routine requireVisibleRoutine(AccountAccess access, Person person, Long routineId) {
+    Routine requireVisibleRoutine(AccountAccess access, Person person, Long routineId) {
         return routineRepository.findVisibleTo(routineId, person.getId(), access.accountId(), access.membersSeeEveryone())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
     }

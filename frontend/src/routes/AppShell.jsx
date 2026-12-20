@@ -175,8 +175,13 @@ export default function AppShell() {
   // Covers every exit that isn't a payment -- "Start with Free", a tab tap, the back button --
   // with one condition rather than a handler on each. Paying releases it explicitly in BillingTab,
   // so the modal lands over the success screen instead of waiting for them to navigate away.
+  //
+  // A new account that signed up from a shared routine's link (Duet loop 2, C) holds it the same way
+  // while it is on that routine (/app/shared/<code>): Add opens the copy, which is another route, so
+  // the welcome lands after Add with no handler of its own.
   useEffect(() => {
-    if (onboardingDeferred && location.pathname !== '/app/billing') releaseOnboarding();
+    const held = location.pathname === '/app/billing' || location.pathname.startsWith('/app/shared/');
+    if (onboardingDeferred && !held) releaseOnboarding();
   }, [location.pathname, onboardingDeferred, releaseOnboarding]);
 
   // A relaunch reopens the exercise that was open. The App Store app always starts on /app/log

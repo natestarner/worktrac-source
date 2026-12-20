@@ -41,7 +41,9 @@ export function routineWho(routine) {
     if (routine.managedByYou === true || !routine.managedByName) return null;
     return `Managed by ${routine.managedByName}`;
   }
-  return routine?.assignedByName ? `From ${routine.assignedByName}` : null;
+  if (routine?.assignedByName) return `From ${routine.assignedByName}`;
+  // A routine added from someone's link or Explore (Duet loop 2): "From Nate S. · your copy".
+  return routine?.sourceName ? `From ${routine.sourceName} · your copy` : null;
 }
 
 function localDay(date) {

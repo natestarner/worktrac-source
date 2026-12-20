@@ -10,6 +10,7 @@ import { FIELD_LIMITS } from '../utils/fieldLimits';
 import SocialSignIn from '../components/auth/SocialSignIn';
 import AccountPicker from '../components/auth/AccountPicker';
 import { useUI } from '../context/UIContext';
+import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
 
 // Every paid plan a marketing CTA is allowed to name on the way in. marketing/index.html's
@@ -129,7 +130,10 @@ export default function RegisterPage() {
       deferOnboarding();
       navigate(`/app/billing?intent=${wantsPlan.toLowerCase()}`);
     } else {
-      navigate('/app/log');
+      // Arrived from a routine shared by link: back to it, with the welcome held until it is added
+      // (Duet loop 2, C; AppShell lifts the hold once they leave that page).
+      if (returningToSharedRoutine()) deferOnboarding();
+      navigate(takeAfterSignIn());
     }
   }
 

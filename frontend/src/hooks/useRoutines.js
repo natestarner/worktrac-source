@@ -3,6 +3,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRoutines } from '../api/routines';
 import { queryKeys } from '../api/queryKeys';
 
+// Refresh every routine list this device holds after a routine write: CANCEL, then invalidate.
+// TanStack joins a refetch to a FIRST load already in flight instead of starting a new one, so an
+// invalidation that lands mid-first-load is swallowed: the load's answer, asked for before the save,
+// arrives and stands as fresh for the whole staleTime (frontend-core.md, "An invalidation during a
+// FIRST load is swallowed"). It is how a routine saved straight after signing up, or after adding a
+// person, stayed off the list for a minute on lower (routines-first-load-unavailable and
+// parity-routine-end-both, Dec 2026: both timed out waiting for the card the save had just made).
+// Safe here because nothing writes into a routines key mid-fetch: the lists have no optimistic writer.
+export function refreshRoutineLists(queryClient) {
+  const queryKey = queryKeys.routinesForEveryone();
+  return queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' }));
+}
+
 export function useRoutines(personId) {
   const queryClient = useQueryClient();
 
@@ -18,10 +31,7 @@ export function useRoutines(personId) {
   // signal has gone; refreshing only the person on screen left the others' cached lists without a
   // routine just made Family, so their routine card had nothing to show offline. Routine changes
   // are online-only and rare, and the fan-out is bounded by the lists this device holds.
-  const refetch = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: queryKeys.routinesForEveryone(), refetchType: 'all' }),
-    [queryClient],
-  );
+  const refetch = useCallback(() => refreshRoutineLists(queryClient), [queryClient]);
 
   return {
     routines: query.data ?? [],

@@ -303,7 +303,10 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   missed step: the run is moved by the wall clock), and the audio session type older WebKit
 #   lacks; storage refused or a damaged stored run (it plays on in memory and only a reload loses
 #   it; a damaged one reads as none). None of it sits on a write's path.
-EXPECTED_LIB_SWALLOWS=92
+# 93 with lib/afterSignIn.js#returningToSharedRoutine (Duet loop 2): storage refused reads as "not
+#   on the way to a shared routine", so a new account's welcome shows at once instead of after Add.
+#   It is the same storage the return path itself needs, so it is lost too and nothing waits on it.
+EXPECTED_LIB_SWALLOWS=93
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

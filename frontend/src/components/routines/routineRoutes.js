@@ -41,3 +41,9 @@ export function builderPath(routineId) {
 export function routinePagePath(routineId) {
   return `${ROUTINES_PATH}/${encodeURIComponent(routineId)}`;
 }
+
+// A shared routine inside the app (Duet loop 2): the /r/:code link once signed in, and where an
+// Explore card opens. The code is the link's own (10 letters and digits).
+export function sharedRoutinePath(code) {
+  return `/app/shared/${encodeURIComponent(code)}`;
+}

@@ -95,3 +95,17 @@ export function revokeComp(accountId) {
 export function setEarlyAccess(accountId, feature, enabled) {
   return apiClient.put(`/api/admin/accounts/${accountId}/early-access/${encodeURIComponent(feature)}`, { enabled });
 }
+
+// Explore (Duet loop 2): which login is this environment's Huddle login, and which of its routines
+// show in Explore (AdminExplore). Each write answers with the page's new state.
+export function getAdminExplore() {
+  return apiClient.get('/api/admin/explore');
+}
+
+export function setAdminExploreLogin(email) {
+  return apiClient.put('/api/admin/explore/login', { email });
+}
+
+export function setAdminExploreShown(routineId, shown) {
+  return apiClient.put(`/api/admin/explore/${routineId}`, { shown });
+}

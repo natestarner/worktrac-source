@@ -15,6 +15,13 @@ Applies to all backend production code. Subsystem-specific rules load alongside 
 - Account scoping goes through `CurrentUser.accountId()`. The **only** deliberate exception in
   the whole app is `AdminController`/`AdminService`, which reads across every account on purpose.
   If you are writing a cross-account query anywhere else, it is a bug.
+- **The one other deliberate cross-account read is a routine shared by link** (`routine/RoutineShareService`,
+  `explore/ExploreService`; Duet loop 2): `GET /api/shared/{code}` (public, rate-limited) and Add read a
+  routine in another household by its share code, and Explore reads the Huddle login's routines.
+  They return `SharedRoutineDto` and nothing else: the routine's name, type, rounds and steps
+  (exercise names, settings, step notes) and "Shared by" as a first name and initial. Never an id from
+  the sharer's household, their targets, runs, History, people or email. A paused sharer, a deleted
+  routine or a stopped link all read as 404. Widening that DTO widens what strangers see.
 
 ### The account is no longer the whole boundary — `AccountAccess` is
 

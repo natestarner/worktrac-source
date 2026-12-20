@@ -47,6 +47,11 @@ describe('appPathForUrl', () => {
     expect(appPathForUrl('https://app.huddle.fitness/join?i=42&t=abc')).toBe('/join?i=42&t=abc');
   });
 
+  it('opens a shared routine link in the app (Duet loop 2)', () => {
+    expect(appPathForUrl('https://app.huddle.fitness/r/Ab3dE5gH7k')).toBe('/r/Ab3dE5gH7k');
+    expect(appPathForUrl('https://app.dev.huddle.fitness/r/Ab3dE5gH7k')).toBe('/r/Ab3dE5gH7k');
+  });
+
   it('routes the lower web app the same way', () => {
     expect(appPathForUrl('https://app.dev.huddle.fitness/app/profile')).toBe('/app/profile');
   });
@@ -131,7 +136,7 @@ describe('the web host serves the link-ownership file', () => {
   it('names both apps under the team, and claims only the app paths', () => {
     const [details] = aasa.applinks.details;
     expect(details.appIDs).toEqual(['R73HV8H48W.fitness.huddle.app', 'R73HV8H48W.fitness.huddle.app.lower']);
-    expect(details.components.map((c) => c['/'])).toEqual(['/join*', '/app/*', '/checkout-complete*']);
+    expect(details.components.map((c) => c['/'])).toEqual(['/join*', '/r/*', '/app/*', '/checkout-complete*']);
   });
 
   // Password AutoFill: without both halves the app's login screen never offers the password saved

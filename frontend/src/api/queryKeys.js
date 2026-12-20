@@ -58,6 +58,11 @@ export const queryKeys = {
   // Every person's list at once: a family routine is on everyone's list, so saving, deleting or
   // reordering a routine refreshes all of them (useRoutines' refetch).
   routinesForEveryone: () => ['routines'],
+  // A shared routine by its link's code (Duet loop 2): the same for everyone who opens it, so no
+  // person or household in the key. Cached like any read, so a link opened once opens offline.
+  sharedRoutine: (code) => ['shared-routine', code],
+  // Explore: the same for every signed-in login on every plan. Warmed for offline (offlineCacheWarm).
+  gallery: () => ['gallery'],
   // One routine's report (phase 1d): times done, who, average length, each step over time. The
   // prefix form is what ending a run invalidates, since the run's routine may not be known then.
   routineReport: (personId, routineId) => ['routine-report', personId, routineId],

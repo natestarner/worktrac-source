@@ -3,6 +3,7 @@ import { queryKeys } from '../api/queryKeys';
 import { listExercises, listPersonExercises } from '../api/exercises';
 import { listTags } from '../api/tags';
 import { listRoutines } from '../api/routines';
+import { getGallery } from '../api/shared';
 import { getHistory, getHistoryWindow } from '../api/sessions';
 import { refreshHistory, scopedHistoryRefreshInFlight } from './queryClient';
 import { fetchLiveSession } from './liveSession';
@@ -139,6 +140,9 @@ export async function warmOfflineCache(
   const targets = [
     { queryKey: queryKeys.exercises(), queryFn: listExercises },
     { queryKey: queryKeys.tags(), queryFn: listTags },
+    // Explore (Duet loop 2): warmed so the Routines tab's Explore section is the same offline as
+    // online on any device that has been online. Ordinary staleness: it changes when an admin says.
+    { queryKey: queryKeys.gallery(), queryFn: getGallery },
     // The trainer roster. Warmed so it degrades to last-known rather than a spinner over a request
     // that will not succeed -- the one screen somebody opens BETWEEN sessions, which is exactly
     // when a gym basement has no signal.

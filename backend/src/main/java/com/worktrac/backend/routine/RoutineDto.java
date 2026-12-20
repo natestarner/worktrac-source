@@ -39,13 +39,18 @@ import java.util.List;
  *
  * <p>{@code rounds}, {@code roundRestSeconds} and {@code roundRestUntilReady} (V147): how many times the
  * workout steps play and the rest between rounds. Absent (an older cache) reads as 1 round.
+ *
+ * <p>{@code canShare} and {@code shareCode} (Duet loop 2): whether this login may share it by link, and
+ * the live code when it is shared (null for everyone else). {@code sourceName} is the label a copy made
+ * with Add carries ("Pat S.", "Huddle"), null on every other routine.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
                          int timesDone, Instant lastDoneAt, String lastRunKey,
                          boolean family, String managedByName, boolean managedByYou, boolean editable,
                          List<Long> lastTogether,
-                         String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady) {
+                         String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
+                         boolean canShare, String shareCode, String sourceName) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -56,10 +61,12 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
      *                       line shows only when someone ELSE manages it (routines list hand-off).
      *                       Compared by login id, never by name, which two people can share
      * @param seeEachOther   whether household members see each other; when not, nobody is named together
+     * @param canShare       whether this login may share it by link (RoutineShareService#mayShare). The
+     *                       share code goes only to that login: nobody else on a family routine sees it
      */
     public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
                                   RoutineRunService.Tally tally, boolean editable, String managedByName,
-                                  boolean managedByYou, boolean seeEachOther) {
+                                  boolean managedByYou, boolean seeEachOther, boolean canShare) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
@@ -77,6 +84,9 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.getRoutineType(),
                 routine.getRounds(),
                 routine.getRoundRestSeconds(),
-                routine.isRoundRestUntilReady());
+                routine.isRoundRestUntilReady(),
+                canShare,
+                canShare ? routine.getShareCode() : null,
+                routine.getSourceName());
     }
 }

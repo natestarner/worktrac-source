@@ -10,6 +10,9 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
+import { stopSharingRoutine } from '../../api/shared';
+import ShareSheet from './ShareSheet';
+import ExploreSection from './ExploreSection';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
 import CopyRoutineModal from './CopyRoutineModal';
@@ -90,6 +93,7 @@ export default function RoutinesTab() {
   const openPage = useOpenRoutinePage('routines');
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   const [menuRoutine, setMenuRoutine] = useState(null); // the card whose ⋯ is open
+  const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState(null);
@@ -167,6 +171,21 @@ export default function RoutinesTab() {
     {
       offlineMessage: 'Deleting a routine needs a connection.',
       errorMessage: "Couldn't delete that routine.",
+    },
+  );
+
+  // Stop sharing from the ⋯ menu (the share sheet has its own): the link goes off at once, and a
+  // second Share makes a new one.
+  const handleStopSharing = run(
+    async (routine) => {
+      await stopSharingRoutine(activePersonId, routine.id);
+      refetch();
+      showToast('Link turned off.');
+    },
+    {
+      offlineMessage: 'Stopping sharing needs a connection.',
+      errorMessage: "Couldn't stop sharing. Try again.",
+      showServerMessage: true,
     },
   );
 
@@ -309,6 +328,10 @@ export default function RoutinesTab() {
           </div>
         </Card>
       )}
+
+      {/* Explore (Duet loop 2, A): Huddle's own routines, at the top of the tab. Renders nothing
+          until the gallery has a routine to show. */}
+      {!reordering && <ExploreSection />}
 
       {hasList && !reordering && (
         <div className="routines-controls">
@@ -514,6 +537,18 @@ export default function RoutinesTab() {
           onEdit={(r) => openBuilder(r.id)}
           onReport={(r) => navigate(routineReportPath(r.id))}
           onDelete={confirmDelete}
+          onShare={setShareFor}
+          onStopSharing={handleStopSharing}
+        />
+      )}
+      {shareFor && (
+        <ShareSheet
+          routine={shareFor}
+          personId={activePersonId}
+          onClose={(how) => {
+            setShareFor(null);
+            if (how === 'stopped') showToast('Link turned off.');
+          }}
         />
       )}
       {copyRoutine && (

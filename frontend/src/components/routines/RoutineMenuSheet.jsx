@@ -11,7 +11,21 @@ import { showsTargets } from './routineDraft';
 // Copy to…, Edit, Set targets and Delete are online-only writes, so offline they are greyed by
 // OfflineDisabledWrap (ReadOnlyWrap inside it, so a read-only message wins) and say why underneath;
 // See report is a read and always works.
-export default function RoutineMenuSheet({ routine, personId, familyAccess, onClose, onCopy, onEdit, onReport, onDelete }) {
+//
+// Share… and Stop sharing (Duet loop 2) show only where the server says this login may share the
+// routine (RoutineDto.canShare: your own routine, never one a trainer assigned); both are online-only.
+export default function RoutineMenuSheet({
+  routine,
+  personId,
+  familyAccess,
+  onClose,
+  onCopy,
+  onEdit,
+  onReport,
+  onDelete,
+  onShare,
+  onStopSharing,
+}) {
   const editable = routine.editable !== false;
   const canSetTargets = !editable && familyAccess && showsTargets(routine);
   // Every item closes the sheet first, so what it opens (a dialog, a page) is never under it.
@@ -41,6 +55,16 @@ export default function RoutineMenuSheet({ routine, personId, familyAccess, onCl
           </OfflineDisabledWrap>
         )}
         <MenuItem onClick={pick(onReport)}>See report</MenuItem>
+        {routine.canShare === true && onShare && (
+          <OfflineDisabledWrap message="Sharing a routine needs a connection.">
+            <MenuItem onClick={pick(onShare)}>{routine.shareCode ? 'Share link\u2026' : 'Share\u2026'}</MenuItem>
+          </OfflineDisabledWrap>
+        )}
+        {routine.canShare === true && routine.shareCode && onStopSharing && (
+          <OfflineDisabledWrap message="Stopping sharing needs a connection.">
+            <MenuItem onClick={pick(onStopSharing)}>Stop sharing</MenuItem>
+          </OfflineDisabledWrap>
+        )}
         {editable && (
           <OfflineDisabledWrap message="Deleting a routine needs a connection.">
             <ReadOnlyWrap personId={personId}>

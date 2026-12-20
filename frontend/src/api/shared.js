@@ -1,0 +1,31 @@
+import { apiClient } from './client';
+
+// Sharing a routine by link, the public shared page, Add, and Explore (Duet loop 2). Every write is
+// online-only (useGatedMutation); none of these is replayed from the outbox.
+
+// Shares the routine, or answers with its link when it is already shared: { code, url }. The url is
+// built by the server from this environment's web address (inside the app the page's own origin is
+// capacitor://localhost, which nobody else can open).
+export function shareRoutine(personId, routineId) {
+  return apiClient.post(`/api/people/${personId}/routines/${routineId}/share`);
+}
+
+export function stopSharingRoutine(personId, routineId) {
+  return apiClient.delete(`/api/people/${personId}/routines/${routineId}/share`);
+}
+
+// The routine behind a live link, signed in or not. An off or unknown link is a 404; too many opens
+// from one place is a 429.
+export function getSharedRoutine(code) {
+  return apiClient.get(`/api/shared/${encodeURIComponent(code)}`);
+}
+
+// Makes `personId`'s own copy: { routine, alreadyHad }. A second Add answers with the copy they have.
+export function addSharedRoutine(code, personId) {
+  return apiClient.post(`/api/shared/${encodeURIComponent(code)}/add`, { personId });
+}
+
+// Explore: { creator, routines }. Empty routines means no Explore section.
+export function getGallery() {
+  return apiClient.get('/api/gallery');
+}

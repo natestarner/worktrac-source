@@ -5,6 +5,7 @@
         "appIDs": ["R73HV8H48W.fitness.huddle.app", "R73HV8H48W.fitness.huddle.app.lower"],
         "components": [
           { "/": "/join*" },
+          { "/": "/r/*" },
           { "/": "/app/*" },
           { "/": "/checkout-complete*" }
         ]
