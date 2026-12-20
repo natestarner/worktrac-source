@@ -258,7 +258,12 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
             assertThat(sams.get(0).get("id").asLong()).isEqualTo(routineId);
             assertThat(sams.get(0).get("family").asBoolean()).isTrue();
             assertThat(sams.get(0).get("managedByName").asText()).isEqualTo("Nate");
+            // Sam's login didn't make it, so Sam's card says "Managed by Nate" (loop 1, Dec 20).
+            assertThat(sams.get(0).get("managedByYou").asBoolean()).isFalse();
             assertThat(sams.get(1).get("name").asText()).isEqualTo("Sam's Legs");
+            assertThat(sams.get(1).get("managedByYou").asBoolean()).isFalse();
+            // Nate's login made it, so Nate's card names nobody.
+            assertThat(find(list(ownerToken, ownerPersonId), routineId).get("managedByYou").asBoolean()).isTrue();
             assertThat(sams.get(1).get("family").asBoolean()).isFalse();
             // A routine that isn't Family is still only its own person's.
             assertThat(list(ownerToken, ownerPersonId)).hasSize(1);
@@ -299,6 +304,9 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
             assertThat(onNates.get("name").asText()).isEqualTo("Sam's Circuit 2");
             assertThat(onNates.get("managedByName").asText()).isEqualTo("Sam");
             assertThat(onNates.get("editable").asBoolean()).isTrue();
+            // "Managed by" is who MADE it, not who may change it: Nate may, and is still told it is Sam's.
+            assertThat(onNates.get("managedByYou").asBoolean()).isFalse();
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("managedByYou").asBoolean()).isTrue();
         }
 
         @Test

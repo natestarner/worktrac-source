@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
@@ -54,7 +55,15 @@ export default function RoutinePage() {
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder } = useOpenBuilder(routines);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
+  const timedPlay = useTimedPlay();
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  // The routine this phone's player already holds: the page opens it, as the card's row does, and
+  // never starts it over (Duet, Dec 16).
+  const inPlayer =
+    routine != null &&
+    timedPlay.run != null &&
+    String(timedPlay.run.routineId) === String(routine.id) &&
+    timedPlay.includes(activePersonId);
 
   // A list scrolled down would otherwise open this page part way down it.
   useEffect(() => {
@@ -96,6 +105,7 @@ export default function RoutinePage() {
             canWrite={canWritePerson(activePersonId)}
             familyAccess={hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES)}
             onStart={() => startRoutine(routine)}
+            onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
             onEdit={() => openBuilder(routine.id)}
           />
         </>
@@ -186,7 +196,7 @@ function stepTime(step) {
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
 // session bar sets while it is on screen), full width, at the height of the old Start routine button.
-function PageBar({ routine, personId, canWrite, familyAccess, onStart, onEdit }) {
+function PageBar({ routine, personId, canWrite, familyAccess, onStart, onOpenPlayer, onEdit }) {
   if (!canWrite) {
     return (
       <div className="routine-page-bar">
@@ -198,9 +208,15 @@ function PageBar({ routine, personId, canWrite, familyAccess, onStart, onEdit })
   const targets = !editable && familyAccess && showsTargets(routine);
   return (
     <div className="routine-page-bar">
-      <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>
-        Start
-      </Button>
+      {onOpenPlayer ? (
+        <Button variant="primary" onClick={onOpenPlayer} style={{ flex: 1 }}>
+          Open in the player
+        </Button>
+      ) : (
+        <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>
+          Start
+        </Button>
+      )}
       {editable && (
         <OfflineDisabledWrap message="Editing a routine needs a connection.">
           <ReadOnlyWrap personId={personId}>

@@ -46,7 +46,7 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
   },
 
   async act(page) {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     const player = page.getByRole('region', { name: 'Routine player' });
     await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
     await player.getByRole('button', { name: 'End', exact: true }).click();

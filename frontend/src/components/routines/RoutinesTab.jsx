@@ -454,7 +454,7 @@ export default function RoutinesTab() {
               personId={activePersonId}
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
-              onStart={() => handleStart(r)}
+              onStart={inPlayer(r) ? null : () => handleStart(r)}
               onMenu={() => setMenuRoutine(r)}
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the

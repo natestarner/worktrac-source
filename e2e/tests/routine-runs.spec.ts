@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet } from './support/exercises';
+import { chooseFromRoutineMenu } from './support/routineCards';
 
 const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Overhead Press';
@@ -29,14 +30,14 @@ test('a finished routine is counted, named in History and reported', async ({ pa
 
   // Never done: the row says so, and the report has nothing to show yet.
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'See report' }).click();
+  await chooseFromRoutineMenu(page, 'Push Day', 'See report');
   await expect(page).toHaveURL(/\/app\/routines\/\d+\/report$/);
   await expect(page.getByRole('heading', { name: 'Push Day', level: 1 })).toBeVisible();
   await expect(page.getByText('Not done yet.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '← Routines' }).click();
 
   // First run: a set at each step, then end the routine and the workout together.
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   await expect(page.getByText('1 of 2')).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.getByRole('button', { name: 'Next exercise' }).click();
@@ -63,8 +64,8 @@ test('a finished routine is counted, named in History and reported', async ({ pa
 
   // The Routines list counts it, and the report has the run.
   await routinesTab(page).click();
-  await expect(page.getByText(/^Done once · last /)).toBeVisible();
-  await page.getByRole('button', { name: 'See report' }).click();
+  await expect(page.getByText(/^Done today/)).toBeVisible();
+  await chooseFromRoutineMenu(page, 'Push Day', 'See report');
   const summary = page.getByRole('region', { name: 'Summary' });
   await expect(summary.getByText('Times done', { exact: true })).toBeVisible();
   await expect(summary.getByRole('definition').first()).toHaveText('1');
@@ -75,7 +76,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await page.getByRole('button', { name: '← Routines' }).click();
 
   // Second run, ending the routine only: the workout carries on, and this is the 2nd time.
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   await expect(page.getByText('1 of 2')).toBeVisible();
   await tapLogSet(page);
   await dismissPrCelebration(page);
@@ -90,7 +91,10 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await expect(page.getByText('Session in progress')).toBeVisible();
 
   await routinesTab(page).click();
-  await expect(page.getByText(/^Done 2 times · last /)).toBeVisible();
+  await expect(page.getByText(/^Done today/)).toBeVisible();
+  // A card says "Done today" however many times; the report has the count.
+  await chooseFromRoutineMenu(page, 'Push Day', 'See report');
+  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('definition').first()).toHaveText('2');
 });
 
 // The routine's end sheet names every exercise the "New PR!" celebration fired for -- read off the
@@ -107,7 +111,7 @@ test('the routine\'s end sheet names a best set during the run', async ({ page, 
   await page.getByRole('button', { name: 'Save routine' }).click();
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   await expect(page.getByText('1 of 1')).toBeVisible();
   await logSetAt(page, 100, 5);
   await logSetAt(page, 110, 5);
@@ -137,7 +141,7 @@ test('ending a routine and a workout that held more shows the workout card after
   await expect(page.getByText('Session in progress')).toBeVisible();
 
   await routinesTab(page).click();
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   await expect(page.getByText('1 of 1')).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.getByRole('button', { name: 'Finish routine' }).click();
@@ -171,7 +175,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
   await page.getByRole('button', { name: 'Save routine' }).click();
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: /^Start / }).click();
   await expect(page.getByText('1 of 2')).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.locator('.session-bar').getByRole('button', { name: 'End workout' }).click();

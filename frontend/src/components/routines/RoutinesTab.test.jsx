@@ -1,5 +1,5 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // This tab's data hooks are all mocked, but OfflineDataNotice reads the durable outbox count
@@ -40,11 +40,39 @@ const routine = {
   exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }],
 };
 
+// The card (the routines list hand-off, loop 1): Start is the round "Start <name>" on the card; Edit,
+// Copy to…, See report and Delete are in its ⋯ sheet; Reorder routines is in the sort sheet.
+function startButtons() {
+  return screen.queryAllByRole('button', { name: /^Start / });
+}
+
+function openMenu(name) {
+  fireEvent.click(screen.getByRole('button', { name: `More: ${name}` }));
+  return within(screen.getByRole('group', { name: `Options for ${name}` }));
+}
+
+function closeSheet() {
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+}
+
+function openSort() {
+  fireEvent.click(screen.getByRole('button', { name: /^Sort: / }));
+}
+
+function cardNamed(name) {
+  return screen.getAllByTestId('routine-card').find((c) => c.querySelector('.routine-card-open')?.textContent === name);
+}
+
+// A tag on a card, never the filter chip of the same word above the list.
+function cardTags(word) {
+  return screen.queryAllByText(word, { exact: true }).filter((el) => el.closest('[data-testid="routine-card"]'));
+}
+
 describe('RoutinesTab offline', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
-    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn(), setRoutineSort: vi.fn() });
     useAuth.mockReturnValue({ people: [{ id: 7 }, { id: 8 }] });
     useUI.mockReturnValue({ openConfirm: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
@@ -66,13 +94,13 @@ describe('RoutinesTab offline', () => {
     useAppState.mockReturnValue({ activePersonId: 7, startRoutine });
     useLiveSession.mockReturnValue({ session: null });
     const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start routine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Push day' }));
     expect(startRoutine).toHaveBeenLastCalledWith(1, { routineName: 'Push day', freshWorkout: true });
     unmount();
 
     useLiveSession.mockReturnValue({ session: { id: 55, startedAt: '2026-07-22T15:00:00Z' } });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start routine' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Push day' }));
     expect(startRoutine).toHaveBeenLastCalledWith(1, { routineName: 'Push day', freshWorkout: false });
   });
 
@@ -87,19 +115,23 @@ describe('RoutinesTab offline', () => {
     };
     useRoutines.mockReturnValue({ routines: [circuit, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    const line = screen.getByText('About 3 min · 3 rounds · Run');
+    const line = screen.getByText('About 3 min · 1 exercise · 3 rounds');
     // It wraps between the phrases, never inside one ("3" at a line's end, "rounds" on the next).
-    expect(line.textContent).toBe('About\u00a03\u00a0min · 3\u00a0rounds · Run');
-    expect(screen.getByText('Bench Press')).toBeInTheDocument();
+    expect(line.textContent).toBe('About\u00a03\u00a0min · 1\u00a0exercise · 3\u00a0rounds');
+    // A standard routine: the count alone, no length and no rounds.
+    expect(cardNamed('Push day').querySelector('.routine-card-meta').textContent).toBe('1\u00a0exercise');
+    // The drawings row is one item for a screen reader, naming the exercises.
+    expect(screen.getByRole('img', { name: '1 exercise: Run' })).toBeInTheDocument();
   });
 
   it('leaves New/Edit/Copy/Delete enabled and hides the offline notice while online', () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
     expect(screen.getByRole('button', { name: 'New routine' })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Edit' })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Copy to…' })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).not.toBeDisabled();
+    const menu = openMenu('Push day');
+    expect(menu.getByRole('button', { name: 'Edit' })).not.toBeDisabled();
+    expect(menu.getByRole('button', { name: 'Copy to…' })).not.toBeDisabled();
+    expect(menu.getByRole('button', { name: 'Delete' })).not.toBeDisabled();
     expect(screen.queryByText(/Offline/)).not.toBeInTheDocument();
   });
 
@@ -116,9 +148,14 @@ describe('RoutinesTab offline', () => {
     act(() => onlineManager.setOnline(false));
 
     expect(screen.getByRole('button', { name: 'New routine' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Copy to…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    // A disabled row says why under its label, which joins its accessible name.
+    const menu = openMenu('Push day');
+    expect(menu.getByRole('button', { name: /^Edit/ })).toBeDisabled();
+    expect(menu.getByRole('button', { name: /^Copy to…/ })).toBeDisabled();
+    expect(menu.getByRole('button', { name: /^Delete/ })).toBeDisabled();
+    expect(menu.getByText('Editing a routine needs a connection.')).toBeInTheDocument();
+    // See report is a read, and works offline.
+    expect(menu.getByRole('button', { name: 'See report' })).not.toBeDisabled();
     expect(screen.getByText(/Offline.*data as of/)).toBeInTheDocument();
   });
 
@@ -157,7 +194,7 @@ describe('RoutinesTab offline', () => {
     );
 
     expect(screen.getByText(/^Done 6 times · last /)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'See report' }));
+    fireEvent.click(openMenu('Push day').getByRole('button', { name: 'See report' }));
     expect(screen.getByText('report page')).toBeInTheDocument();
   });
 
@@ -171,14 +208,13 @@ describe('RoutinesTab offline', () => {
 
     act(() => onlineManager.setOnline(false));
 
-    expect(screen.getByRole('button', { name: 'Start routine' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start Push day' })).not.toBeDisabled();
   });
 });
 
 
-// Reordering is a MODE, not always-visible handles: a row already carries Copy to… / Edit /
-// Delete / Start routine, and routine CRUD is online-gated so a mode gives exactly one control
-// to OfflineDisabledWrap.
+// Reordering is a MODE, not always-visible handles, opened from the sort sheet (the hand-off), and
+// routine CRUD is online-gated so a mode gives exactly one control to OfflineDisabledWrap.
 //
 // Only the KEYBOARD path is exercised here, and that is the whole reason it exists rather than
 // dnd-kit's KeyboardSensor: that sensor derives the next slot from measured DOM rects, and jsdom
@@ -200,6 +236,7 @@ describe('RoutinesTab reordering', () => {
   }
 
   function enterReorderMode() {
+    openSort();
     fireEvent.click(screen.getByRole('button', { name: 'Reorder routines' }));
   }
 
@@ -207,7 +244,7 @@ describe('RoutinesTab reordering', () => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
     refetch = vi.fn();
-    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn(), setRoutineSort: vi.fn() });
     useAuth.mockReturnValue({ people: [{ id: 7 }, { id: 8 }] });
     useUI.mockReturnValue({ openConfirm: vi.fn(), showToast: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
@@ -221,24 +258,26 @@ describe('RoutinesTab reordering', () => {
   it('offers no Reorder control with a single routine', () => {
     setRoutines([push]);
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    openSort();
 
+    expect(screen.getByRole('button', { name: 'Your order' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reorder routines' })).not.toBeInTheDocument();
   });
 
   it('swaps the row actions for grip handles on entering the mode, and back again on Done', async () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
-    expect(screen.getAllByRole('button', { name: 'Start routine' })).toHaveLength(3);
+    expect(startButtons()).toHaveLength(3);
 
     enterReorderMode();
-    expect(screen.queryByRole('button', { name: 'Start routine' })).not.toBeInTheDocument();
+    expect(startButtons()).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'New routine' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reorder: Push day (1 of 3)' })).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     });
-    expect(screen.getAllByRole('button', { name: 'Start routine' })).toHaveLength(3);
+    expect(startButtons()).toHaveLength(3);
   });
 
   it('reorders with the arrow keys and announces the move', () => {
@@ -292,7 +331,7 @@ describe('RoutinesTab reordering', () => {
     });
 
     expect(reorderRoutines).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('button', { name: 'Start routine' })).toHaveLength(3);
+    expect(startButtons()).toHaveLength(3);
   });
 
   // A gated write has no outbox behind it, so a failure must not also cost the arrangement the
@@ -318,8 +357,10 @@ describe('RoutinesTab reordering', () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
     act(() => onlineManager.setOnline(false));
+    openSort();
 
-    expect(screen.getByRole('button', { name: 'Reorder routines' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Reorder routines/ })).toBeDisabled();
+    expect(screen.getByText('Reordering routines needs a connection.')).toBeInTheDocument();
   });
 
   // The draft describes THIS person's routines. RoutinesTab is not remounted on a person switch,
@@ -333,7 +374,7 @@ describe('RoutinesTab reordering', () => {
     // Re-render through the SAME provider instance rather than a fresh one. A new client would
     // remount the whole tree, which would clear the draft for the wrong reason and prove nothing
     // -- what has to hold is that the effect resets it while the component stays mounted.
-    useAppState.mockReturnValue({ activePersonId: 8, startRoutine: vi.fn() });
+    useAppState.mockReturnValue({ activePersonId: 8, startRoutine: vi.fn(), setRoutineSort: vi.fn() });
     rerender(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter><RoutinesTab /></MemoryRouter>
@@ -341,7 +382,8 @@ describe('RoutinesTab reordering', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reorder routines' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument();
+    expect(startButtons()).toHaveLength(3);
   });
 });
 
@@ -389,7 +431,7 @@ describe('RoutinesTab and the routine builder', () => {
 
   it('Edit opens that routine in the builder', () => {
     renderTab();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    fireEvent.click(openMenu('Pull day').getByRole('button', { name: 'Edit' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/2/edit');
   });
 
@@ -445,7 +487,7 @@ describe('RoutinesTab and the routine builder', () => {
 
   it('asks before opening another routine over unsaved changes', () => {
     renderTab(setDraftName(draftFromRoutine(push), 'Push day v2'));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    fireEvent.click(openMenu('Pull day').getByRole('button', { name: 'Edit' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines');
     expect(screen.getByTestId('where')).not.toHaveTextContent('/edit');
 
@@ -456,14 +498,14 @@ describe('RoutinesTab and the routine builder', () => {
 
   it('carries straight on when the same routine is opened again', () => {
     renderTab(setDraftName(draftFromRoutine(push), 'Push day v2'));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    fireEvent.click(openMenu('Push day').getByRole('button', { name: 'Edit' }));
     expect(openConfirm).not.toHaveBeenCalled();
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/1/edit');
   });
 
   it('offers Copy to… with only one person in the household', () => {
     renderTab();
-    expect(screen.getAllByRole('button', { name: 'Copy to…' })).toHaveLength(2);
+    expect(openMenu('Push day').getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
   });
 });
 
@@ -485,7 +527,7 @@ describe('RoutinesTab family routines', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
-    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn(), setRoutineSort: vi.fn() });
     useAuth.mockReturnValue({
       account: { earlyAccess: ['family_routines'] },
       people: [{ id: 7, name: 'Sam' }, { id: 5, name: 'Nate' }],
@@ -516,9 +558,9 @@ describe('RoutinesTab family routines', () => {
     expect(text.indexOf('Push day')).toBeLessThan(text.indexOf('Family Night'));
     expect(text.indexOf('Family Night')).toBeLessThan(text.indexOf('Legs'));
     // One tag, on the family routine's card, and no group labels.
-    const tags = screen.getAllByText('Family', { exact: true });
+    const tags = cardTags('Family');
     expect(tags).toHaveLength(1);
-    expect(tags[0].closest('.routine-card-title')).toHaveTextContent('Family Night');
+    expect(tags[0].closest('[data-testid="routine-card"]')).toHaveTextContent('Family Night');
     expect(screen.queryByText('Your routines')).not.toBeInTheDocument();
     expect(document.querySelector('.routines-group-label')).toBeNull();
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
@@ -532,34 +574,48 @@ describe('RoutinesTab family routines', () => {
       membership: { accountRole: 'MEMBER', personId: 7 },
     });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    expect(screen.getByText('Group', { exact: true }).closest('.routine-card-title')).toHaveTextContent('Family Night');
+    const tags = cardTags('Group');
+    expect(tags).toHaveLength(1);
+    expect(tags[0].closest('[data-testid="routine-card"]')).toHaveTextContent('Family Night');
     expect(screen.queryByText('Family', { exact: true })).not.toBeInTheDocument();
   });
 
   it('a routine somebody else manages offers no Edit or Delete, and no Set targets unless timed', () => {
     const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    let menu = openMenu('Family Night');
+    expect(menu.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'See report' })).toBeInTheDocument();
+    closeSheet();
+    menu = openMenu('Legs');
+    expect(menu.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     unmount();
 
     const timed = { ...familyNight, routineType: 'timed', exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
     useRoutines.mockReturnValue({ routines: [timed, routine, legs], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    expect(screen.getAllByRole('button', { name: 'Set targets' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+    menu = openMenu('Family Night');
+    expect(menu.getByRole('button', { name: 'Set targets' })).toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
   it('without early access a locked routine offers nothing to change', () => {
     useAuth.mockReturnValue({ account: {}, people: [{ id: 7, name: 'Sam' }], membership: { personId: 7 } });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+    const menu = openMenu('Family Night');
+    expect(menu.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    closeSheet();
+    expect(openMenu('Legs').getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
   it('reordering arranges the whole list, family routines included, and keeps their tag', async () => {
     reorderRoutines.mockResolvedValue([]);
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    openSort();
     fireEvent.click(screen.getByRole('button', { name: 'Reorder routines' }));
     const grips = screen.getAllByRole('button', { name: /^Reorder: / });
     expect(grips.map((g) => g.getAttribute('aria-label'))).toEqual([
@@ -583,7 +639,7 @@ describe('RoutinesTab Join', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
-    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn() });
+    useAppState.mockReturnValue({ activePersonId: 7, startRoutine: vi.fn(), setRoutineSort: vi.fn() });
     useAuth.mockReturnValue({ account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Sam' }, { id: 5, name: 'Nate' }] });
     useUI.mockReturnValue({ openConfirm: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
@@ -633,8 +689,8 @@ describe('RoutinesTab Join', () => {
       await waitFor(() => expect(listLiveRoutineGroups).toHaveBeenCalled());
       expect(screen.getByText('You’re doing this now')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
-      // The other routine still starts as before.
-      expect(screen.getAllByRole('button', { name: 'Start routine' })).toHaveLength(1);
+      // No Start on the routine in the player (it would start it over); the other starts as before.
+      expect(startButtons().map((b) => b.getAttribute('aria-label'))).toEqual(['Start Push day']);
       fireEvent.click(screen.getByRole('button', { name: 'Open Family Night in the player' }));
       expect(openPlayer).toHaveBeenCalled();
     } finally {

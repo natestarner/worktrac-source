@@ -239,22 +239,27 @@ describe('ExercisePicker routine quick-start bound', () => {
   it('puts the routine disclosure below the routine list', () => {
     const { container } = renderPicker({ routines: routines(14) });
 
-    const list = container.querySelector('[style*="column"]');
+    const list = container.querySelector('.routines-list');
     const disclosure = screen.getByRole('button', { name: 'Show all 14 routines' });
 
     // eslint-disable-next-line no-bitwise
     expect(list.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Starting a routine is the point of the block; collapsing must not have cost the handler.
+  // Starting a routine is the point of the block; collapsing must not have cost the handler. The
+  // card's round Start starts it; its name opens the routine's page (the routines list hand-off).
   it('still starts a routine revealed by expanding', () => {
     const onStartRoutine = vi.fn();
-    renderPicker({ routines: routines(14), onStartRoutine });
+    const onOpenRoutine = vi.fn();
+    renderPicker({ routines: routines(14), onStartRoutine, onOpenRoutine });
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all 14 routines' }));
-    fireEvent.click(screen.getByText('Routine 9'));
-
+    fireEvent.click(screen.getByRole('button', { name: 'Start Routine 9' }));
     expect(onStartRoutine).toHaveBeenCalledWith(expect.objectContaining({ name: 'Routine 9' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Routine 9' }));
+    expect(onOpenRoutine).toHaveBeenCalledWith(expect.anything());
+    expect(onStartRoutine).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -436,7 +441,8 @@ describe('ExercisePicker: a family routine running on another phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join Nate on their phone' }));
     expect(mockNavigate).toHaveBeenCalledWith(expect.stringContaining('g-1'));
     // Start stays on every routine.
-    expect(screen.getByRole('button', { name: /Legs/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Legs' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Arms' })).toBeInTheDocument();
   });
 
   it('offers no Join when nothing is running', () => {

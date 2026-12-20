@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import {
+  drawingGroups,
+  drawingsLabel,
+  exerciseCount,
+  filterRoutines,
+  initialsOf,
+  keepNumbersWithWords,
+  lastDoneLine,
+  routineChips,
+  routineMeta,
+  routineSortLabel,
+  routineWho,
+  sortRoutines,
+} from './routineCard';
+
+// The routines list hand-off (loop 1, Dec 20, 2026): what a routine card says.
+
+const NBSP = '\u00a0';
+const step = (exerciseId, exerciseName, extra = {}) => ({ exerciseId, exerciseName, ...extra });
+const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).toISOString();
+const NOW = new Date(2026, 11, 20, 18); // Sun Dec 20, 2026, 6 pm local
+
+describe('exerciseCount', () => {
+  it('counts an exercise used twice once', () => {
+    expect(exerciseCount({ exercises: [step(1, 'Run'), step(2, 'Plank'), step(1, 'Run')] })).toBe(2);
+    expect(exerciseCount({})).toBe(0);
+  });
+});
+
+describe('routineMeta', () => {
+  it('says only the count on a standard routine, never rounds (they are not played there)', () => {
+    expect(routineMeta({ rounds: 3, exercises: [step(1, 'Bench'), step(2, 'Row')] })).toBe(`2${NBSP}exercises`);
+    expect(routineMeta({ exercises: [step(1, 'Bench')] })).toBe(`1${NBSP}exercise`);
+  });
+
+  it('leads a timed routine with its length, then the count and the rounds', () => {
+    const timed = {
+      routineType: 'timed',
+      rounds: 3,
+      exercises: [step(1, 'Run', { stepMode: 'countdown', durationSeconds: 60 })],
+    };
+    expect(routineMeta(timed)).toBe(`About${NBSP}3${NBSP}min · 1${NBSP}exercise · 3${NBSP}rounds`);
+  });
+
+  it('says "All until done" when nothing counts down', () => {
+    const timed = { routineType: 'timed', exercises: [step(1, 'Plank', { stepMode: 'until_done' })] };
+    expect(routineMeta(timed)).toBe(`All until done · 1${NBSP}exercise`);
+  });
+});
+
+describe('keepNumbersWithWords', () => {
+  it('holds a number, or "About", to the word after it', () => {
+    expect(keepNumbersWithWords('About 20 min · 6 exercises · 3 rounds')).toBe(
+      `About${NBSP}20${NBSP}min · 6${NBSP}exercises · 3${NBSP}rounds`,
+    );
+    expect(keepNumbersWithWords('rests until ready')).toBe(`rests${NBSP}until${NBSP}ready`);
+  });
+});
+
+describe('routineWho', () => {
+  it('names who manages a family routine, unless it is you', () => {
+    expect(routineWho({ family: true, managedByName: 'Nate', managedByYou: false })).toBe('Managed by Nate');
+    expect(routineWho({ family: true, managedByName: 'Nate', managedByYou: true })).toBeNull();
+    // A list cached before managedByYou existed shows the name it always showed.
+    expect(routineWho({ family: true, managedByName: 'Nate' })).toBe('Managed by Nate');
+  });
+
+  it('names the trainer who assigned it, and nobody for a name the server could not resolve', () => {
+    expect(routineWho({ assignedByName: 'Riley' })).toBe('From Riley');
+    expect(routineWho({ assignedByName: null })).toBeNull();
+    expect(routineWho({ family: true, managedByName: null })).toBeNull();
+  });
+});
+
+describe('lastDoneLine', () => {
+  it('says not done yet, and a count with no date as just the count', () => {
+    expect(lastDoneLine({ timesDone: 0 }, NOW)).toEqual({ text: 'Not done yet', today: false });
+    expect(lastDoneLine({ timesDone: 4 }, NOW)).toEqual({ text: 'Done 4 times', today: false });
+  });
+
+  it('says "Done today", marked for the green', () => {
+    expect(lastDoneLine({ timesDone: 2, lastDoneAt: at(2026, 12, 20, 7) }, NOW)).toEqual({ text: 'Done today', today: true });
+  });
+
+  it('names the weekday within six days, the date this year, and the year before it', () => {
+    expect(lastDoneLine({ timesDone: 12, lastDoneAt: at(2026, 12, 14) }, NOW).text).toBe(`Done 12${NBSP}times · last${NBSP}Mon`);
+    expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 3) }, NOW).text).toBe(`Done once · last${NBSP}Dec${NBSP}3`);
+    expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2025, 12, 3) }, NOW).text).toBe(
+      `Done once · last${NBSP}Dec${NBSP}3,${NBSP}2025`,
+    );
+  });
+
+  // Duet, round 2: at 320px "last" wrapped away from its day.
+  it('never splits "last" from its day', () => {
+    const { text } = lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 17) }, NOW);
+    expect(text.split(' · ')[1]).toBe(`last${NBSP}Thu`);
+  });
+});
+
+describe('drawingGroups and drawingsLabel', () => {
+  it('shows each exercise once, in play order, in one group on a standard routine', () => {
+    const routine = { rounds: 3, exercises: [step(1, 'Run'), step(2, 'Plank'), step(1, 'Run')] };
+    expect(drawingGroups(routine)).toEqual([
+      { section: 'main', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
+    ]);
+    expect(drawingsLabel(routine)).toBe('2 exercises: Run, Plank');
+  });
+
+  it('splits a timed routine into warm-up, workout and cool-down, with the workout\'s rounds', () => {
+    const routine = {
+      routineType: 'timed',
+      rounds: 3,
+      exercises: [
+        step(1, 'Jumping Jack', { section: 'warmup' }),
+        step(2, 'Push-up'),
+        step(3, 'Air Squat'),
+        step(4, "Child's Pose", { section: 'cooldown' }),
+      ],
+    };
+    const groups = drawingGroups(routine);
+    expect(groups.map((g) => [g.section, g.items.length, g.repeats])).toEqual([
+      ['warmup', 1, null],
+      ['main', 2, 3],
+      ['cooldown', 1, null],
+    ]);
+  });
+
+  it('marks no repeats on one round', () => {
+    const routine = { routineType: 'timed', rounds: 1, exercises: [step(1, 'Run')] };
+    expect(drawingGroups(routine)[0].repeats).toBeNull();
+  });
+});
+
+describe('initialsOf', () => {
+  it('takes the first letters of the first two words', () => {
+    expect(initialsOf('Sled Push')).toBe('SP');
+    expect(initialsOf('Burpees')).toBe('B');
+    expect(initialsOf('Tire-Flip (heavy)')).toBe('TF');
+    expect(initialsOf('')).toBe('');
+  });
+});
+
+describe('sorting', () => {
+  const a = { id: 1, name: 'Day 10', lastDoneAt: at(2026, 12, 1) };
+  const b = { id: 2, name: 'day 2' };
+  const c = { id: 3, name: 'Arms', lastDoneAt: at(2026, 12, 19) };
+
+  it('keeps the person\'s own order by default', () => {
+    expect(sortRoutines([a, b, c], 'own').map((r) => r.id)).toEqual([1, 2, 3]);
+    expect(routineSortLabel('own')).toBe('Your order');
+    expect(routineSortLabel('unknown')).toBe('Your order');
+  });
+
+  it('sorts by name ignoring case and reading numbers as numbers', () => {
+    expect(sortRoutines([a, b, c], 'name').map((r) => r.name)).toEqual(['Arms', 'day 2', 'Day 10']);
+  });
+
+  it('puts the most recently done first and never-done last', () => {
+    expect(sortRoutines([a, b, c], 'recent').map((r) => r.id)).toEqual([3, 1, 2]);
+  });
+});
+
+describe('chips and search', () => {
+  const routines = [
+    { id: 1, name: 'Family Legs', family: true },
+    { id: 2, name: 'Morning Circuit', routineType: 'timed' },
+    { id: 3, name: 'Client Starter', assignedByName: 'Riley' },
+    { id: 4, name: 'Crème Brûlée Burner' },
+  ];
+
+  it('offers a chip only when something matches, with its count and the household\'s word', () => {
+    expect(routineChips(routines, 'Group').map((c) => [c.id, c.label, c.count])).toEqual([
+      ['family', 'Group', 1],
+      ['timed', 'Timed', 1],
+      ['trainer', 'From a trainer', 1],
+    ]);
+    expect(routineChips([routines[3]])).toEqual([]);
+  });
+
+  it('searches by name ignoring case and accents, and narrows to a chip', () => {
+    const chips = routineChips(routines);
+    expect(filterRoutines(routines, { query: 'creme' }).map((r) => r.id)).toEqual([4]);
+    expect(filterRoutines(routines, { query: 'CIRC' }).map((r) => r.id)).toEqual([2]);
+    expect(filterRoutines(routines, { chip: 'trainer', chips }).map((r) => r.id)).toEqual([3]);
+    expect(filterRoutines(routines, { query: 'legs', chip: 'timed', chips })).toEqual([]);
+  });
+});

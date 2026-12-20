@@ -61,9 +61,11 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
           {last.text}
           {together.length > 0 && <span className="sr-only">{` · with ${joinNames(together.map((p) => p.name))}`}</span>}
         </span>
+        {/* No Start for the routine already in this phone's player: its row above opens it, and
+            starting it again would start it over (Duet, Dec 16; the caller passes no onStart). */}
         {viewOnly ? (
           <span className="routine-card-viewonly">View only</span>
-        ) : (
+        ) : onStart && (
           <button type="button" className="routine-card-start pressable" onClick={onStart} aria-label={`Start ${routine.name}`}>
             <IconPlay size={14} />
             Start

@@ -60,7 +60,7 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
 
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
-    await expect(page.getByText('About 6 min + 1 untimed · Run, Barbell Bench Press', { exact: true })).toBeVisible();
+    await expect(page.getByText('About 6 min + 1 untimed · 2 exercises', { exact: true })).toBeVisible();
   },
 
   async navigate(page) {
@@ -69,7 +69,7 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
   },
 
   async act(page) {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     const warning = page.getByRole('dialog', { name: '1 step has no time set' });
     await expect(warning.getByText('It will wait for you instead of counting down.', { exact: true })).toBeVisible();
     await warning.getByRole('button', { name: 'Start anyway' }).click();

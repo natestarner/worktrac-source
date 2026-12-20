@@ -62,7 +62,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
   },
 
   act: async (page) => {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 2')).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -86,7 +86,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
   // History names the routine on the workout.
   afterReconnect: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.locator('.history-block-routine').first()).toHaveText('Family Night', { timeout: 15000 });
   },

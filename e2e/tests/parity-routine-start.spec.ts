@@ -47,11 +47,11 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
 
   navigate: async (page) => {
     await page.getByRole('link', { name: 'Routines' }).click();
-    await expect(page.getByRole('button', { name: 'Start routine' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
   },
 
   act: async (page) => {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 2')).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -80,7 +80,7 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
   // the workout (still running, so the name alone).
   afterReconnect: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.locator('.history-block-routine').first()).toHaveText('Push Day', { timeout: 15000 });
   },

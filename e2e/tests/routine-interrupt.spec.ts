@@ -16,7 +16,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('1 of 2')).toBeVisible();
     await expect(logSetButton(page)).toBeVisible();
@@ -62,7 +62,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 2')).toBeVisible();
 
     // Back out to the picker, then advance the routine from there -- no exercise open.

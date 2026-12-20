@@ -2,6 +2,7 @@ import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { goHardOffline, goOnline } from './support/offline';
 import { addExerciseToRoutine } from './support/exercises';
+import { enterReorder, reorderRoutinesButton } from './support/routineCards';
 
 // Routines are listed in the person's own order (routines.sort_order, V61/V62) rather than
 // created_at ASC, which used to put the routine someone built first at the top of both this tab
@@ -67,7 +68,7 @@ test.describe('Routine reordering', () => {
     await page.getByRole('link', { name: 'Routines' }).click();
     await expect.poll(() => visibleRoutineOrder(page, ROUTINE_NAMES)).toEqual(ROUTINE_NAMES);
 
-    await page.getByRole('button', { name: 'Reorder routines' }).click();
+    await enterReorder(page);
 
     // Drag Echo (last) up onto Alpha (first). dnd-kit's PointerSensor has a 4px activation
     // distance, so the pointer has to actually travel before the drag starts -- a single
@@ -94,14 +95,14 @@ test.describe('Routine reordering', () => {
     await page.waitForTimeout(150);
 
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByRole('button', { name: 'Reorder routines' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Sort: / })).toBeVisible();
 
     const expected = ['Echo', 'Alpha', 'Bravo', 'Charlie', 'Delta'];
     await expect.poll(() => visibleRoutineOrder(page, ROUTINE_NAMES)).toEqual(expected);
 
     // The reload is the point: sort_order has to have reached the database, not just the cache.
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Reorder routines' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Sort: / })).toBeVisible();
     await expect.poll(() => visibleRoutineOrder(page, ROUTINE_NAMES)).toEqual(expected);
   });
 
@@ -113,7 +114,7 @@ test.describe('Routine reordering', () => {
     await seedRoutines(page, request, ROUTINE_NAMES);
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'Reorder routines' }).click();
+    await enterReorder(page);
 
     // Keyboard here rather than a drag -- this test is about the picker, and the pointer path is
     // already proven above.
@@ -127,16 +128,16 @@ test.describe('Routine reordering', () => {
 
     await page.getByRole('link', { name: 'Log' }).click();
 
-    await expect(page.getByRole('button', { name: /Echo/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Charlie/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Echo', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Charlie', exact: true })).toBeVisible();
     // Fifth in the new order, so it is behind the disclosure rather than on screen.
-    await expect(page.getByRole('button', { name: /Delta/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Show all 5 routines' }).click();
-    await expect(page.getByRole('button', { name: /Delta/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Delta', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Collapse routines' }).click();
-    await expect(page.getByRole('button', { name: /Delta/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);
   });
 
   // A routine just built is the one about to be used, so it goes on TOP -- of the Routines tab and
@@ -157,8 +158,8 @@ test.describe('Routine reordering', () => {
 
     // The Log picker reads the same order: the new one is on screen, the fifth is not.
     await page.getByRole('link', { name: 'Log' }).click();
-    await expect(page.getByRole('button', { name: /Zulu/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Delta/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Zulu', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);
   });
 
   // Routine CRUD is Tier-3 (online-gated). The gate has to be on the way IN -- refusing at Done,
@@ -168,12 +169,15 @@ test.describe('Routine reordering', () => {
     await seedRoutines(page, request, ROUTINE_NAMES);
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await expect(page.getByRole('button', { name: 'Reorder routines' })).toBeEnabled();
+    // Reorder routines is in the sort sheet (the routines list hand-off, loop 1).
+    const reorder = await reorderRoutinesButton(page);
+    await expect(reorder).toBeEnabled();
 
     await goHardOffline(page);
-    await expect(page.getByRole('button', { name: 'Reorder routines' })).toBeDisabled();
+    await expect(reorder).toBeDisabled();
+    await expect(reorder).toContainText('Reordering routines needs a connection.');
 
     await goOnline(page);
-    await expect(page.getByRole('button', { name: 'Reorder routines' })).toBeEnabled();
+    await expect(reorder).toBeEnabled();
   });
 });

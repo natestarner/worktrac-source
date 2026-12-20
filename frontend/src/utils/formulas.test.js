@@ -7,6 +7,7 @@ import {
   convertWeight,
   epley,
   EST_1RM_REP_CAP,
+  isBetterRecord,
   ranksOnValue,
   ranksOnWeight,
   activeSeconds,
@@ -176,5 +177,16 @@ describe('comparableLb', () => {
   it('falls back to rep count when weight is zero', () => {
     expect(comparableLb(0, 8, 'lb')).toBe(8);
     expect(comparableLb(0, 12, 'kg')).toBe(12);
+  });
+});
+
+// StatsService#isBetter, the one rule naming and detecting a record (Nate, Dec 20, 2026).
+describe('isBetterRecord', () => {
+  it('is higher, or equal with the heavier load; never an exact tie', () => {
+    expect(isBetterRecord(127, 90, 126, 100)).toBe(true);
+    expect(isBetterRecord(126, 100, 126, 95)).toBe(true);
+    expect(isBetterRecord(126, 95, 126, 100)).toBe(false);
+    expect(isBetterRecord(126, 100, 126, 100)).toBe(false);
+    expect(isBetterRecord(125, 200, 126, 100)).toBe(false);
   });
 });

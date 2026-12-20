@@ -2,6 +2,7 @@ import { expect, Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
+import { chooseFromRoutineMenu } from './support/routineCards';
 
 const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Overhead Press';
@@ -75,7 +76,7 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
   },
 
   act: async (page) => {
-    await page.getByRole('button', { name: 'Start routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
     const ask = page.getByRole('dialog', { name: "Who's doing this?" });
     // The first time, just the person starting it.
     await expect(ask.getByRole('checkbox', { name: 'Nate' })).toBeChecked();
@@ -122,8 +123,8 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
   // Both runs reached the server, tied together: Nate's report names Sam beside Nate.
   afterReconnect: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await expect(page.getByText(/^Done once · last /)).toBeVisible({ timeout: 15000 });
-    await page.getByRole('button', { name: 'See report' }).click();
+    await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
+    await chooseFromRoutineMenu(page, 'Family Night', 'See report');
     await expect(page.locator('dt', { hasText: 'Who' }).locator('+ dd')).toHaveText('Nate, Sam', { timeout: 15000 });
   },
 });

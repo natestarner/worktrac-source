@@ -1,0 +1,183 @@
+import { act, fireEvent, screen } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQuery } from '../../test/queryWrapper';
+import RoutinePage from './RoutinePage';
+import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useExercises } from '../../hooks/useExercises';
+import { useRoutines } from '../../hooks/useRoutines';
+import { useRoutineStart } from './useRoutineStart';
+import { useOpenBuilder } from './useOpenBuilder';
+
+vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+vi.mock('./useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
+vi.mock('./useOpenBuilder', () => ({ useOpenBuilder: vi.fn() }));
+let mockTimedPlay = null;
+vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, useTimedPlay: () => mockTimedPlay ?? real.useTimedPlay() };
+});
+
+// A routine's own page (the routines list hand-off, loop 1, Dec 20, 2026).
+
+const strongman = {
+  id: 7,
+  name: 'Strongman Odds',
+  exercises: [
+    { id: 71, exerciseId: 1, exerciseName: 'Sled Push' },
+    { id: 72, exerciseId: 2, exerciseName: 'Tire Flip' },
+    { id: 73, exerciseId: 3, exerciseName: 'Sandbag Shouldering' },
+    { id: 74, exerciseId: 4, exerciseName: 'Keg Carry' },
+    { id: 75, exerciseId: 5, exerciseName: 'Prowler Sprint' },
+  ],
+};
+const circuit = {
+  id: 9,
+  name: 'Morning Circuit',
+  routineType: 'timed',
+  rounds: 3,
+  exercises: [
+    { id: 91, exerciseId: 11, exerciseName: 'Jumping Jack', section: 'warmup', stepMode: 'countdown', durationSeconds: 40 },
+    { id: 92, exerciseId: 12, exerciseName: 'Push-up', stepMode: 'countdown', durationSeconds: 40 },
+    { id: 93, exerciseId: 13, exerciseName: 'Plank', stepMode: 'until_done' },
+    { id: 94, exerciseId: 14, exerciseName: "Child's Pose", section: 'cooldown', stepMode: 'countdown', durationSeconds: 60 },
+  ],
+};
+
+let startRoutine;
+let openBuilder;
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+function renderPage(id, state) {
+  return renderWithQuery(
+    <MemoryRouter initialEntries={['/app/start', { pathname: `/app/routines/${id}`, state }]} initialIndex={1}>
+      <Routes>
+        <Route path="/app/routines/:routineId" element={<RoutinePage />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+describe('RoutinePage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    startRoutine = vi.fn();
+    openBuilder = vi.fn();
+    useAppState.mockReturnValue({ activePersonId: 7 });
+    useAuth.mockReturnValue({ account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Nate' }] });
+    useAccountAccess.mockReturnValue({ canWritePerson: () => true });
+    useExercises.mockReturnValue({ exercises: [] });
+    useRoutines.mockReturnValue({ routines: [strongman, circuit], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null });
+    useOpenBuilder.mockReturnValue({ openBuilder });
+  });
+  afterEach(() => {
+    mockTimedPlay = null;
+    onlineManager.setOnline(true);
+  });
+
+  it('says "← Routines" from the Routines tab and "← Log" from the Log page', () => {
+    const { unmount } = renderPage(7, { from: 'routines' });
+    expect(screen.getByRole('button', { name: '← Routines' })).toBeInTheDocument();
+    unmount();
+    renderPage(7, { from: 'log' });
+    expect(screen.getByRole('button', { name: '← Log' })).toBeInTheDocument();
+  });
+
+  it('shows the first four exercises in the strip, as initials where there is no drawing', () => {
+    const { container } = renderPage(7);
+    const strip = [...container.querySelectorAll('.routine-page-strip .routine-drawing')];
+    expect(strip.map((d) => d.textContent)).toEqual(['SP', 'TF', 'SS', 'KC']);
+    expect(container.querySelector('.routine-page-strip')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('lists every step, names only, on a standard routine', () => {
+    renderPage(7);
+    expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
+    expect(screen.getByText('5 exercises')).toBeInTheDocument();
+    const steps = screen.getByRole('region', { name: 'Steps' });
+    expect(steps.querySelectorAll('li')).toHaveLength(5);
+    expect(screen.queryByText('Until done')).toBeNull();
+  });
+
+  it('lays a timed routine out in its sections, with the rounds and each step\'s time', () => {
+    renderPage(9);
+    expect(screen.getByRole('region', { name: 'Warm-up' })).toHaveTextContent('Jumping Jack0:40');
+    const workout = screen.getByRole('region', { name: 'Workout' });
+    expect(workout).toHaveTextContent('Repeats 3 times');
+    expect(workout).toHaveTextContent('Plank');
+    expect(workout).toHaveTextContent('Until done');
+    expect(screen.getByRole('region', { name: 'Cool-down' })).toHaveTextContent("Child's Pose1:00");
+  });
+
+  it('starts the routine and opens it in the builder', () => {
+    renderPage(7);
+    fireEvent.click(screen.getByRole('button', { name: 'Start Strongman Odds' }));
+    expect(startRoutine).toHaveBeenCalledWith(strongman);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(openBuilder).toHaveBeenCalledWith(7);
+  });
+
+  it('greys Edit offline but still starts', () => {
+    renderPage(7);
+    act(() => onlineManager.setOnline(false));
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start Strongman Odds' })).not.toBeDisabled();
+  });
+
+  it('offers no Edit on a family routine someone else manages, and Your targets only when timed', () => {
+    useRoutines.mockReturnValue({
+      routines: [{ ...circuit, family: true, editable: false, managedByName: 'Sam', managedByYou: false }],
+      loading: false,
+      isFetching: false,
+      updatedAt: 1,
+    });
+    renderPage(9);
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Your targets' })).toBeInTheDocument();
+    expect(screen.getByText('Managed by Sam')).toBeInTheDocument();
+  });
+
+  it('shows View only for someone this login cannot log for', () => {
+    useAccountAccess.mockReturnValue({ canWritePerson: () => false });
+    renderPage(7);
+    expect(screen.getByText('View only')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull();
+  });
+
+  // The routine already in this phone's player opens it, never starts it over (Duet, Dec 16).
+  it('opens the player in place of Start for the routine already in it', () => {
+    const openPlayer = vi.fn();
+    mockTimedPlay = { run: { routineId: 9 }, includes: (id) => id === 7, openPlayer };
+    renderPage(9);
+    expect(screen.queryByRole('button', { name: 'Start Morning Circuit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open in the player' }));
+    expect(openPlayer).toHaveBeenCalled();
+    expect(startRoutine).not.toHaveBeenCalled();
+  });
+
+  it('says so when the routine is not in the list', () => {
+    renderPage(404);
+    expect(screen.getByText("This routine isn't in your list.")).toBeInTheDocument();
+  });
+
+  it('says routines need a connection on a device that never held them', () => {
+    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: true, isFetching: false, updatedAt: 0 });
+    renderPage(7);
+    expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
+    expect(screen.queryByText("This routine isn't in your list.")).toBeNull();
+  });
+});

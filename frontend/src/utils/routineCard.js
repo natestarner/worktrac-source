@@ -69,7 +69,9 @@ export function lastDoneLine(routine, now = new Date()) {
     return { text: times > 0 ? timesText(times) : 'Not done yet', today: false };
   }
   if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return { text: 'Done today', today: true };
-  return { text: `${timesText(times)} · last ${lastDoneWhen(routine.lastDoneAt, now)}`, today: false };
+  // "last Thu" / "last Dec 3, 2025" never splits at 320px, like the numbers (Duet, round 2).
+  const last = `last ${lastDoneWhen(routine.lastDoneAt, now)}`.replace(/ /g, '\u00a0');
+  return { text: `${keepNumbersWithWords(timesText(times))} · ${last}`, today: false };
 }
 
 function timesText(n) {

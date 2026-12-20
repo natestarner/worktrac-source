@@ -64,7 +64,7 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await expect(natePage).toHaveURL(/\/app\/routines$/);
 
     // Nate starts it for both of them, straight past the count-in.
-    await natePage.getByRole('button', { name: 'Start routine' }).click();
+    await natePage.getByRole('button', { name: /^Start / }).click();
     const ask = natePage.getByRole('dialog', { name: "Who's doing this?" });
     // Sam has his own login, so the sheet says he can follow on his own phone (Duet, Dec 17).
     await expect(ask.getByText('Can follow on their own phone.', { exact: true })).toHaveCount(1);

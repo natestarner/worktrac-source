@@ -143,6 +143,29 @@ heights at 320/390, ×3 at 320 before and after a swipe, two columns at 768, Log
 "← Routines" and initials on Strongman Odds' page, the sort check, New routine full width in
 Offline mode, Fran's empty state light and dark, Help's build code.
 
+Result (1adbdf4): **passes.** All 12 round 1 findings fixed; fails 1, 3 and 11 now pass; 163px
+cards accepted. One new low item, fixed with the tests (no third round): at 320 the last line split
+"last" from its day ("Done once · last" / "Thu"). "last" now keeps its day with no-break spaces,
+like the numbers (`routineCard.js#lastDoneLine`).
+
+## Tests (after the clean round)
+
+- The 27 old unit tests rewritten for the card, its ⋯ and sort sheets. Rewriting them caught one
+  regression, fixed: main hid Start on the routine already in this phone's player (Duet, Dec 16),
+  and the new card showed it. The card now takes no Start for it, and the routine page offers
+  "Open in the player" instead of Start for the same routine.
+- New unit tests: `routineCard.test.js` (every helper), `RoutineCard.test.jsx`,
+  `RoutinePage.test.jsx`, the tab bar on a routine page, ReadOnlyWrap keeping the control's own
+  style offline, the per-person sort, and the tie rule (`isBetterRecord`, `beatsPrior`, History's
+  badge). Each new guard was checked red against the old code.
+- Backend: `FamilyRoutineTest` pins `managedByYou` (made by this login, not "may change it").
+- e2e: `routines-list.spec.ts` (card to page from Routines and from Log, sort kept through a
+  reload, search, chips, the empty state, the tie celebrated, the build code in Help) and
+  `parity-routine-page.spec.ts` (the page opens and starts in every mode). Existing specs moved to
+  the card: Start is "Start <name>", and Edit, Copy to…, See report, Delete and Reorder routines
+  live in the ⋯ and sort sheets (`support/routineCards.ts`).
+
 ## Status
 
-Round 2 built; waiting on Duet's test report.
+Round 2 passed. Tests added; next: CI green, squash-merge, deploy to lower, then Duet checks items
+20 and 23 on lower plus a final pass.

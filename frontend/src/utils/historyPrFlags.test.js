@@ -363,3 +363,34 @@ describe('buildHistoryPrFlags', () => {
     });
   });
 });
+
+// One PR rule (Nate, Dec 20, 2026): an est. 1RM tie at a heavier load is a new record, in History's
+// badge as in the celebration and on the PRs board. 100 lb x 8 ties 95 lb x 10 at 126.7.
+describe('buildHistoryPrFlags: an est. 1RM tie goes to the heavier load', () => {
+  const est1rm = (history, sessionId) =>
+    (setTypes(history, sessionId, 1) || []).map((types) => types.includes('est1rm'));
+
+  it('marks the heavier side of a tie as an est. 1RM record', () => {
+    const history = [
+      session(1, '2026-12-01T12:00:00Z', 1, 'Tie Check Press', [{ weight: 95, reps: 10, unit: 'lb' }]),
+      session(2, '2026-12-08T12:00:00Z', 1, 'Tie Check Press', [{ weight: 100, reps: 8, unit: 'lb' }]),
+    ];
+    expect(est1rm(history, 2)).toEqual([true]);
+  });
+
+  it('does not mark the lighter side of a tie', () => {
+    const history = [
+      session(1, '2026-12-01T12:00:00Z', 1, 'Tie Check Press', [{ weight: 100, reps: 8, unit: 'lb' }]),
+      session(2, '2026-12-08T12:00:00Z', 1, 'Tie Check Press', [{ weight: 95, reps: 10, unit: 'lb' }]),
+    ];
+    expect(est1rm(history, 2)).toEqual([false]);
+  });
+
+  it('never marks an exact repeat of the best', () => {
+    const history = [
+      session(1, '2026-12-01T12:00:00Z', 1, 'Tie Check Press', [{ weight: 100, reps: 8, unit: 'lb' }]),
+      session(2, '2026-12-08T12:00:00Z', 1, 'Tie Check Press', [{ weight: 100, reps: 8, unit: 'lb' }]),
+    ];
+    expect(wasPr(history, 2, 1)).toEqual([false]);
+  });
+});
