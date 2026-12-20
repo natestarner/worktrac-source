@@ -56,8 +56,8 @@ All settled with Duet on Dec 20, 2026:
   ("Timed 3").
 - Last done: "Done today"; "last Mon" for 1-6 days; "last Dec 3" within a year; "last Dec 3, 2025"
   after.
-- Initials replace a missing picture on cards only; the dumbbell stays elsewhere, the routine page
-  included.
+- Initials replace a missing picture on cards AND the routine page's strip (Duet, round 1 #12,
+  replacing "cards only"); the dumbbell stays elsewhere (search, Log chips, the page's step rows).
 - One build formatter for Help, App Settings and bug-report diagnostics; locally the checkout's
   commit, or "dev".
 - Top-weight tie (equal weight, more reps): left alone.
@@ -113,6 +113,36 @@ card (24 in `RoutinesTab.test.jsx`: row links, "Reorder routines" on the page; 3
 `ExercisePicker.test.jsx`: tapping the name started the routine). They are rewritten with the
 post-round tests, not before (loop rule: no new tests until a round passes).
 
+Result (79704cb): not clean, 18 of 25. Fails 1, 3, 11. All 12 findings checked as real, none by
+design, none rejected:
+1. Card ~207px at 390 -> 163px: padding 14/14/10, the hand-off's rhythm (2px under the name, 8px
+   to the drawings, 6px to the last line), Start a 36px pill with a 44px target (::before), room
+   under the drawings only when a part repeats. ~150 isn't reachable with these sizes: name 22 +
+   meta 20 + drawings 44 + Start 36 + padding 24 + borders 2 is 148 before any gap.
+2. ×3 lost in the fade / scrolled away -> sticky to the row's right edge, above the fade (now an
+   overlay, not a mask), on the line.
+3. "6 / exercises" -> `keepNumbersWithWords` (main's) on the meta line, card and page.
+4. New routine shrank offline -> `ReadOnlyWrap` replaced the control's style with the offline
+   greying (dropped `flex: 1`); it now merges. Shared fix, every ReadOnlyWrap inside an
+   OfflineDisabledWrap.
+5. Page from Log lit Routines -> TabsNav lights Log for `/app/routines/:id` with `state.from === 'log'`.
+6. Help showed a2d65e4 -> the build code is read when Vite starts; restarted after the commit.
+7. Empty state -> the hand-off's fan (push-up, air squat, plank), heading, line, New routine; the
+   top row steps aside so there's one New routine (tour anchor and e2e names unchanged).
+8. iPad one column -> two-column grid from 720px (the Log page's list too); cards in a row share a
+   height, last lines aligned. The page stays one centred column.
+9. Initials #6f6b62 (4.5:1 on the cream).
+10. Sort sheet: check on the right, `aria-pressed` kept.
+11. Back link "← Routines".
+12. Page strip uses the card's drawings (initials included), first four.
+
+### Round 2 (sent Dec 20, 2026)
+
+Running at http://nate-alienware:3013; Help shows the build. Checked in the browser before sending:
+heights at 320/390, ×3 at 320 before and after a swipe, two columns at 768, Log lit from Log,
+"← Routines" and initials on Strongman Odds' page, the sort check, New routine full width in
+Offline mode, Fran's empty state light and dark, Help's build code.
+
 ## Status
 
-Round 1 built and seeded; waiting on Duet's test report.
+Round 2 built; waiting on Duet's test report.

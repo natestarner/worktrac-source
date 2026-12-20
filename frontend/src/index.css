@@ -1668,13 +1668,29 @@ p.routine-round-rest {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+}
+
+/* The hand-off's rhythm: the meta lines hug the name, the drawings sit a little apart, the last line
+   a little below them (Duet, round 1: the card was ~207px tall at 390px, the target ~150). */
+.routine-card-tags,
+.routine-card-meta,
+.routine-card-who,
+.routine-card-note {
+  margin-top: 2px;
+}
+
+.routine-card .routine-drawings {
+  margin-top: var(--space-2);
+}
+
+.routine-card-above {
+  margin-top: var(--space-2);
 }
 
 /* Tighter than Card's 20px, like the hand-off's card (13px): ~150px tall at 390px rather than ~207
    (Duet, round 1). An outlier to Card's scale, on purpose, for the one list that shows many. */
 .card.routine-card {
-  padding: 14px 14px var(--space-3);
+  padding: 14px 14px 10px;
 }
 
 .routine-card-name {
@@ -1757,8 +1773,9 @@ p.routine-round-rest {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
+  min-height: 36px;
   margin-top: auto; /* two cards side by side are one height: the last lines line up */
+  padding-top: 6px;
 }
 
 .routine-card-last {
@@ -1803,7 +1820,8 @@ p.routine-round-rest {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 40px; /* a dense row's target (design-system.md), the hand-off's ~36px pill */
+  position: relative;
+  min-height: 36px; /* the hand-off's pill; ::before below makes the target 44px */
   padding: 0 var(--space-4) 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-full);
@@ -1813,6 +1831,12 @@ p.routine-round-rest {
   font-weight: var(--weight-bold);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.routine-card-start::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 
 .routine-card-viewonly {
