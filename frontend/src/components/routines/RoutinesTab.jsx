@@ -329,9 +329,11 @@ export default function RoutinesTab() {
         </Card>
       )}
 
-      {/* Explore (Duet loop 2, A): Huddle's own routines, at the top of the tab. Renders nothing
-          until the gallery has a routine to show. */}
-      {!reordering && <ExploreSection />}
+      {/* Explore (Duet loop 2, A): Huddle's own routines. On top only while the person has no
+          routines of their own; below their list once they have one (round 1: at 320px it filled the
+          first screen and hid the person's own routines). Renders nothing until the gallery has a
+          routine to show. */}
+      {!reordering && !loading && !hasList && <ExploreSection owned={routines} />}
 
       {hasList && !reordering && (
         <div className="routines-controls">
@@ -492,6 +494,8 @@ export default function RoutinesTab() {
           ))}
         </div>
       )}
+
+      {hasList && !reordering && <ExploreSection owned={routines} />}
 
       {sortOpen && (
         <Modal title="Sort routines" onClose={() => setSortOpen(false)} align="bottom" width={480}>

@@ -7,8 +7,9 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
-import { refreshRoutineLists } from '../../hooks/useRoutines';
+import { refreshRoutineLists, useRoutines } from '../../hooks/useRoutines';
 import { queryKeys } from '../../api/queryKeys';
 import { addSharedRoutine } from '../../api/shared';
 import { rememberAfterSignIn } from '../../lib/afterSignIn';
@@ -72,7 +73,19 @@ function InAppSharedRoutine({ code }) {
   );
 }
 
+// The tab names the routine once it has loaded (round 1: it read "Huddle · Huddle"). The shell adds no
+// title or heading of its own here (screenTitle.js's OWN_HEADING): PageBody's <h1> is the name.
 function SharedRoutine({ code, signedIn }) {
+  const { routine: shared } = useSharedRoutine(code);
+  return (
+    <>
+      <title>{`${shared?.name || 'Shared routine'} · Huddle`}</title>
+      <SharedRoutineBody code={code} signedIn={signedIn} />
+    </>
+  );
+}
+
+function SharedRoutineBody({ code, signedIn }) {
   const { routine: shared, loading, inactive, busy, unavailable, refetch } = useSharedRoutine(code);
 
   if (loading) {
@@ -97,7 +110,7 @@ function SharedRoutine({ code, signedIn }) {
     return (
       <EmptyState
         icon={IconClipboardList}
-        title="Lots of people are opening this link"
+        title="Too many opens from this network"
         body="Try again in a minute."
         action={<Button onClick={() => refetch()}>Try again</Button>}
       />
@@ -118,18 +131,43 @@ function SharedRoutine({ code, signedIn }) {
   return (
     <>
       <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} />
-      {signedIn ? <AddBar code={code} name={shared.name} /> : <SignUpBar code={code} />}
+      {signedIn ? <SignedInBar code={code} name={shared.name} /> : <SignUpBar code={code} name={shared.name} />}
     </>
   );
 }
 
+// Your own link (the routine is in your own list with this code): nothing to add, so it says so and
+// opens the routine (round 1). Read from the list this device holds; while it hasn't loaded, Add is
+// offered, and Add on your own routine opens it anyway ("Already in your routines").
+function SignedInBar({ code, name }) {
+  const { selfPersonId } = useAccountAccess();
+  const { routines } = useRoutines(selfPersonId);
+  const navigate = useNavigate();
+  const yours = routines.find((r) => r.shareCode === code);
+  if (yours) {
+    return (
+      <div className="routine-page-bar shared-routine-bar">
+        <p className="shared-routine-bar-hint">This is your routine.</p>
+        <div className="shared-routine-bar-buttons">
+          <Button variant="primary" onClick={() => navigate(routinePagePath(yours.id))} style={{ flex: 1 }}>
+            Open
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return <AddBar code={code} name={name} />;
+}
+
 // Signed out: both buttons bring the person back to this link once they're in (afterSignIn.js). A new
 // account lands here before the welcome and tour (Duet, C: they wait until after Add).
-function SignUpBar({ code }) {
+function SignUpBar({ code, name }) {
   const navigate = useNavigate();
   const go = (path) => () => {
     rememberAfterSignIn(`/r/${code}`);
-    navigate(path);
+    // The sign-up page names the routine they're about to add (round 1). Only the name, and only in
+    // this tab's history state: nothing about the link is stored.
+    navigate(path, { state: { sharedRoutineName: name } });
   };
   return (
     <div className="routine-page-bar shared-routine-bar">
@@ -152,7 +190,8 @@ function AddBar({ code, name }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { activePersonId, selectPerson } = useAppState();
+  const { activePersonId, selectPerson, setLastTab } = useAppState();
+  const online = useOnlineStatus();
   const { canWritePerson } = useAccountAccess();
   const { showToast } = useUI();
   const { pending, run } = useGatedMutation();
@@ -162,6 +201,7 @@ function AddBar({ code, name }) {
   // The person on screen first, then everyone else in the household's order.
   const choices = [...writable].sort((a, b) => (b.id === activePersonId) - (a.id === activePersonId));
 
+  const nameOf = (personId) => (people ?? []).find((p) => p.id === personId)?.name;
   const add = run(
     async (personId) => {
       const result = await addSharedRoutine(code, personId);
@@ -172,11 +212,22 @@ function AddBar({ code, name }) {
       queryClient.setQueryData(queryKeys.routines(personId), (list) =>
         Array.isArray(list) && !list.some((r) => r.id === result.routine.id) ? [result.routine, ...list] : list,
       );
-      if (personId !== activePersonId) selectPerson(personId);
+      const copyPath = routinePagePath(result.routine.id);
+      if (personId !== activePersonId) {
+        // Added for someone else: switch to them and open THEIR copy, naming them (round 1). The
+        // switch itself navigates (AppShell goes to the person's last tab), so the copy's page is
+        // made that person's last tab, in the same batch as the switch, rather than navigated to
+        // here and then overridden.
+        const who = nameOf(personId);
+        selectPerson(personId);
+        setLastTab(copyPath);
+        showToast(result.alreadyHad ? `Already in ${who}'s routines.` : `Added ${name} to ${who}'s routines.`);
+        return;
+      }
       showToast(result.alreadyHad ? 'Already in your routines.' : `Added ${name} to your routines.`);
       // A new account that arrived through this link held its welcome until now (Duet, C): opening
       // the copy leaves this page, which is what lifts the hold (AppShell).
-      navigate(routinePagePath(result.routine.id), { replace: true });
+      navigate(copyPath, { replace: true });
     },
     {
       offlineMessage: 'Adding a routine needs a connection.',
@@ -195,11 +246,17 @@ function AddBar({ code, name }) {
   const onAdd = () => (choices.length > 1 ? setChoosing(true) : add(choices[0].id));
   return (
     <div className="routine-page-bar">
-      <OfflineDisabledWrap message="Adding a routine needs a connection.">
-        <Button variant="primary" onClick={onAdd} disabled={pending} aria-label={`Add ${name}`} style={{ flex: 1 }}>
-          Add to my routines
-        </Button>
-      </OfflineDisabledWrap>
+      <div className="shared-routine-add">
+        <OfflineDisabledWrap message="Adding a routine needs a connection.">
+          <Button variant="primary" onClick={onAdd} disabled={pending} aria-label={`Add ${name}`} style={{ width: '100%' }}>
+            Add to my routines
+          </Button>
+        </OfflineDisabledWrap>
+        {/* The reason the button is off, as words under it rather than OfflineDisabledWrap's hover
+            tooltip, which a phone never shows (round 1). The same condition as the wrap's own
+            (useOnlineStatus), not a second one: resilience.md's register row for shared links. */}
+        {!online && <p className="shared-routine-offline">Adding a routine needs a connection.</p>}
+      </div>
       {choosing && (
         <Modal title="Add it for" onClose={() => setChoosing(false)} align="bottom" width={480}>
           <div className="routine-menu" role="group" aria-label="Add it for">

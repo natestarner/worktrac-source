@@ -79,8 +79,24 @@ required checks, (c) the two lower retries after loop 1.
 
 ## Rounds
 
-(none yet)
+- Round 1 (c8acaf0, Dec 20): not passed, nothing critical, every main flow worked. Nate's call:
+  only routines you made yourself can be shared (closes "Shared by Fran" re-sharing and a client
+  sharing a copy of the trainer's program). Seven medium findings and eight low ones, all taken.
+- Round 2 (Dec 20): only-your-own on the server and in the app (Copy to now keeps the original's
+  maker and source); Explore below your own list once you have one, shorter cards, the mark on the
+  plain cover, no scrollbar and an edge fade, "In your routines"; Copy link always (copyText falls
+  back to execCommand over plain http); your own link says "This is your routine" with Open; the
+  offline reason under Add; /dev-login reads the return path; Add for someone else opens their copy
+  and names them; a Shared tag on cards with a live link; the admin page refreshes Explore on its own
+  device; the sign-up page names the routine; the tab title is the routine's name; "Too many opens
+  from this network" and a local per-IP limit of 100,000; 10-Minute Core is ten minutes; the admin
+  count counts distinct exercises; Help's sort/reorder line. Local test data: Duet's round-1
+  "Client Starter (copy)" on Casey was deleted (made before the fix, it still read as Casey's own);
+  Fran's round-1 copy of Pat's Push Day was deleted by the API check.
+- Known, not fixed: Copy to copies made before this branch stamped the copier as maker, so on lower
+  and prod an old copy of someone else's routine can be shared. Nothing records where an old copy
+  came from, so no migration can find them.
 
 ## Status
 
-Round 1 built Dec 20; reporting to Duet.
+Round 2 up Dec 20; waiting on Duet.

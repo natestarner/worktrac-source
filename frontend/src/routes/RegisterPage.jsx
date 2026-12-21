@@ -58,7 +58,12 @@ export default function RegisterPage() {
   // "Use a different email" on the confirm screen comes back here with what was typed, so fixing
   // one letter of an address doesn't mean typing the whole form again. Never the password: it is
   // not carried through router state, and retyping it is the price of starting over.
-  const startOver = useLocation().state?.startOver ?? null;
+  const location = useLocation();
+  const startOver = location.state?.startOver ?? null;
+  // Arrived from a shared routine's Sign up (Duet loop 2, round 1): say which routine they're adding.
+  // Only a name, from this tab's history state; returning to the link is afterSignIn's job.
+  const sharedRoutineName =
+    typeof location.state?.sharedRoutineName === 'string' ? location.state.sharedRoutineName.slice(0, 200) : null;
   const [personName, setPersonName] = useState(startOver?.personName ?? '');
   const [accountName, setAccountName] = useState(startOver?.accountName ?? '');
   const [email, setEmail] = useState(startOver?.email ?? '');
@@ -195,6 +200,11 @@ export default function RegisterPage() {
         {!signingUp && (
         <form onSubmit={handleSubmit}>
 
+        {sharedRoutineName && (
+          <p className="register-shared-routine">
+            Sign up to add <strong>{sharedRoutineName}</strong> to your routines.
+          </p>
+        )}
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>
           {isProIntent ? 'Create your account' : 'Create your household'}
         </h1>

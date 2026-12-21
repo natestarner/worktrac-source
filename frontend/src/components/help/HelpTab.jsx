@@ -532,9 +532,12 @@ export default function HelpTab() {
         <h3 className="help-h3">Putting them in order</h3>
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
-          in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, or one
-          someone copies to you, starts at the top. To change the order, tap the sort button beside
-          the search, then <T>Reorder routines</T>; drag the handles, then tap <T>Done</T>.{' '}
+          in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, one someone
+          copies to you, or one you add from a link starts at the top. The button beside the search
+          shows how the list is sorted (<T>Your order</T>, <T>Recently done</T> or{' '}
+          <T>Name A to Z</T>); tap it to change that. To change your own order, tap it and then{' '}
+          <T>Reorder routines</T> (with two or more routines); drag the handles, then tap{' '}
+          <T>Done</T>.{' '}
           <ChipWait />
         </p>
         <p>
@@ -552,7 +555,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Sharing a routine by link</h3>
         <p>
-          On one of your own routines, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it.{' '}
+          On a routine you made yourself, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it,
+          and its card is marked <strong>Shared</strong> while the link is on.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
           Anyone with the link sees the routine&rsquo;s name, its exercises, their times and step notes,
           and &ldquo;Shared by&rdquo; with your first name and last initial. Nothing else of yours: not
@@ -568,15 +572,17 @@ export default function HelpTab() {
         <p>
           <T>Stop sharing</T> (in the same menu, or in the share sheet) turns the link off at once, and
           anyone who opens it is told it isn&rsquo;t active. Copies already made stay with whoever made
-          them. Deleting the routine turns its link off too. A routine a trainer assigned to you
-          can&rsquo;t be shared.
+          them. Deleting the routine turns its link off too. Only routines you made can be shared: not
+          a copy you added from someone&rsquo;s link or Explore, and not one a trainer assigned you (or
+          a copy of either). Opening your own link shows <T>Open</T> instead of Add.
         </p>
 
         <h3 className="help-h3">Explore</h3>
         <p>
-          When Huddle has routines to suggest, an <strong>Explore</strong> section appears at the top of
-          the <T>Routines</T> tab. Tap one to see every step, then <T>Add to my routines</T> to make it
-          your own, exactly like a shared link. Explore shows as this device last saw it when
+          When Huddle has routines to suggest, an <strong>Explore</strong> section appears on the{' '}
+          <T>Routines</T> tab: at the top while you have no routines, and under your own once you do.
+          Tap one to see every step, then <T>Add to my routines</T> to make it your own, exactly like a
+          shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
         </p>
 

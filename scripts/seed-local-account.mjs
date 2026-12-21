@@ -604,6 +604,15 @@ async function ensureRoutine(token, personId, body) {
   return found ?? createRoutine(token, personId, body);
 }
 
+// Like ensureRoutine, but an existing routine is updated to `body`.
+async function ensureRoutineAs(token, personId, body) {
+  const found = (await listRoutines(token, personId)).find((r) => r.name === body.name);
+  if (!found) return createRoutine(token, personId, body);
+  const res = await call('PUT', `/api/people/${personId}/routines/${found.id}`, { token, body });
+  if (!res.ok) throw new Error(`Updating "${body.name}" failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}
+
 async function ownExercise(token, name, key) {
   const res = await call('POST', '/api/exercises', { token, body: { name, idempotencyKey: key } });
   if (!res.ok) throw new Error(`Creating ${name} failed: ${res.status}`);
@@ -628,10 +637,12 @@ async function seedHuddleExplore() {
       name: 'Huddle Quick Start',
       exercises: [take('Barbell Back Squat'), take('Barbell Bench Press'), take('Plank')].map((e) => step(e)),
     }),
-    await ensureRoutine(token, personId, {
+    // Ten minutes, as its name says: 4 x 2:00 holds with 0:40 between (the last step has no rest).
+    // Written on every run, so a database seeded with the old 4-minute version is corrected.
+    await ensureRoutineAs(token, personId, {
       name: 'Huddle 10-Minute Core',
-      exercises: [take('Plank'), take('Side Plank'), take('Plank')].map((e) =>
-        step(e, { stepMode: 'countdown', durationSeconds: 60, restAfterSeconds: 30 })),
+      exercises: [take('Plank'), take('Side Plank'), take('Plank'), take('Side Plank')].map((e) =>
+        step(e, { stepMode: 'countdown', durationSeconds: 120, restAfterSeconds: 40 })),
       routineType: 'timed',
     }),
   ];

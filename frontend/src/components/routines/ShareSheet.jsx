@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { shareRoutine, stopSharingRoutine } from '../../api/shared';
 import { queryKeys } from '../../api/queryKeys';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { copyText } from '../../lib/copyText';
 import { canShareLink, shareLink } from '../../lib/native';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
@@ -66,14 +67,22 @@ export default function ShareSheet({ routine, personId, onClose }) {
     },
   );
 
-  const canCopy = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function';
+  // Copy link is always offered: where the Clipboard API is missing (plain http) copyText copies the
+  // old way, and if that fails too the link is selected for the person to copy (round 1).
+  const linkRef = useRef(null);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link.url);
+    if (await copyText(link.url)) {
       setNote('Link copied.');
-    } catch {
-      setNote("Couldn't copy. Select the link instead.");
+      return;
     }
+    const selection = typeof window !== 'undefined' ? window.getSelection?.() : null;
+    if (selection && linkRef.current) {
+      const range = document.createRange();
+      range.selectNodeContents(linkRef.current);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    setNote("Couldn't copy. The link is selected: copy it from there.");
   };
   const share = async () => {
     try {
@@ -98,7 +107,9 @@ export default function ShareSheet({ routine, personId, onClose }) {
         {link && (
           <>
             <div className="share-sheet-link">
-              <code aria-label="Routine link">{link.url}</code>
+              <code ref={linkRef} aria-label="Routine link">
+                {link.url}
+              </code>
             </div>
             <div className="share-sheet-actions">
               {canShareLink() && (
@@ -106,12 +117,10 @@ export default function ShareSheet({ routine, personId, onClose }) {
                   Share
                 </Button>
               )}
-              {canCopy && (
-                <Button onClick={copy} style={{ flex: 1 }}>
-                  <IconCopy size={14} />
-                  <span style={{ marginLeft: 6 }}>Copy link</span>
-                </Button>
-              )}
+              <Button onClick={copy} style={{ flex: 1 }}>
+                <IconCopy size={14} />
+                <span style={{ marginLeft: 6 }}>Copy link</span>
+              </Button>
             </div>
             <p className="share-sheet-note" role="status" aria-live="polite">
               {note}

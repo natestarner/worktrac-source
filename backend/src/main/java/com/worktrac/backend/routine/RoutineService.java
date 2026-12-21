@@ -246,7 +246,19 @@ public class RoutineService {
                             access.membersSeeEveryone()).stream().map(Routine::getName).toList())
                     : source.getName();
             // Never Family: a copy, of a family routine too, is a normal one-person routine of its own.
-            Routine copy = new Routine(target, name, access.userId());
+            //
+            // ⚠️ The copy keeps who MADE the routine (the source's creator stamp, not the login copying
+            // it) and, for a copy of a copy that came from a link or Explore, where that came from.
+            // Only routines you made yourself can be shared (Nate, Dec 20, Duet loop 2 round 1), and
+            // with the copier stamped as maker, Copy to would launder anyone's routine into a
+            // shareable one: a client copying their trainer's program, or "Shared by Fran" on a copy
+            // of Pat's. Who may CHANGE the copy is unaffected: it is on the target's own list, and
+            // whoever may write that person may change it (mayChange).
+            Routine copy = new Routine(target, name, source.getCreatedByUserId());
+            if (source.getSourceRoutineId() != null) {
+                copy.markCopiedFrom(source.getSourceRoutineId(), source.getSourceName(),
+                        source.getSourceVersion() == null ? 1 : source.getSourceVersion());
+            }
             // A copy keeps what kind of routine it is and every step's settings (the plan: "Copying a
             // timed routine, to yourself or anyone, keeps every step setting"). Not gated: copying
             // turns nothing on that the original didn't already have.
@@ -566,9 +578,14 @@ public class RoutineService {
      * from the routine's person, so sharing a child's routine would publish the child's name to anyone
      * with the link; a trainer's assigned program is the trainer's to share (Nate, Dec 20).
      */
+    // Only routines you made yourself (Nate, Dec 20): on your own list, made by this login, not assigned
+    // to you, and not a copy that came from someone's link or Explore. Copy to keeps the original's
+    // maker and provenance (copy, above), so a copy of someone else's routine fails here too.
     boolean mayShare(AccountAccess access, Routine routine) {
         return access.isSelf(routine.getPerson().getId())
+                && routine.getCreatedByUserId() != null && routine.getCreatedByUserId().equals(access.userId())
                 && routine.getAssignedByUserId() == null
+                && routine.getSourceRoutineId() == null
                 && mayChange(access, routine);
     }
 

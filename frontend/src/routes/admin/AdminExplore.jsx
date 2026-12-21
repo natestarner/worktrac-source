@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../api/queryKeys';
 import { getAdminExplore, setAdminExploreLogin, setAdminExploreShown } from '../../api/admin';
 import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
@@ -28,6 +30,7 @@ export default function AdminExplore() {
     setEmail(loaded.loginEmail ?? '');
   }, [loaded]);
 
+  const queryClient = useQueryClient();
   async function save(action, message) {
     setBusy(true);
     setFormError('');
@@ -35,6 +38,9 @@ export default function AdminExplore() {
       const next = await action();
       setData(next);
       setEmail(next.loginEmail ?? '');
+      // This device's Explore follows at once (the server drops its own cached gallery on the same
+      // change, ExploreService); everyone else's within the gallery's minute (round 1).
+      queryClient.invalidateQueries({ queryKey: queryKeys.gallery() });
       showToast(message);
     } catch (err) {
       setFormError(err.message || "That didn't save.");

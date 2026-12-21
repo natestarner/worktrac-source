@@ -98,8 +98,10 @@ public class ExploreService {
                 creator.getPhotoFocus()), routines);
     }
 
+    // Made by the Huddle login itself: never a copy it added from someone's link (the same "only your
+    // own" rule as sharing, RoutineService#mayShare).
     private static boolean isCreators(Routine routine, Creator creator) {
-        return creator.getLoginUserId().equals(routine.getCreatedByUserId());
+        return creator.getLoginUserId().equals(routine.getCreatedByUserId()) && routine.getSourceRoutineId() == null;
     }
 
     // ── The admin Explore page ─────────────────────────────────────────────────────────────────
@@ -116,7 +118,7 @@ public class ExploreService {
         List<AdminExploreDto.Row> rows = routineRepository.findInOwnListsOf(creator.getLoginUserId()).stream()
                 .filter(routine -> isCreators(routine, creator))
                 .map(routine -> new AdminExploreDto.Row(routine.getId(), routine.getName(),
-                        routine.getExercises().size(),
+                        (int) routine.getExercises().stream().map(step -> step.getExercise().getId()).distinct().count(),
                         entries.containsKey(routine.getId()) && entries.get(routine.getId()).isShown(),
                         routine.getShareCode() != null))
                 .toList();

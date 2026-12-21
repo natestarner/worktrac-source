@@ -2269,6 +2269,32 @@ p.routine-round-rest {
   gap: var(--space-3);
 }
 
+/* The sign-up page reached from a shared routine names it (round 1). */
+.register-shared-routine {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Add, with the reason it is off written under it while offline (round 1: a tooltip never shows on a
+   phone). */
+.shared-routine-add {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.shared-routine-offline {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
 .share-sheet {
   display: flex;
   flex-direction: column;
@@ -2320,9 +2346,14 @@ p.routine-round-rest {
   margin-bottom: var(--space-5);
 }
 
+/* Below the person's own list (round 1): a block after content, so the rhythm table's block gap. */
+.routines-list ~ .explore {
+  margin-top: var(--space-6);
+}
+
 .explore-cover {
   position: relative;
-  height: 120px;
+  height: 88px;
   margin-top: var(--space-2);
   overflow: hidden;
   border-radius: var(--radius-lg);
@@ -2336,8 +2367,7 @@ p.routine-round-rest {
   display: block;
 }
 
-/* The photo's name sits on a dark fade so it reads on any photo; the plain cover is Huddle's own
-   colour with a white name (4.80:1 on --color-accent-strong). */
+/* The photo's name sits on a dark fade so it reads on any photo. */
 .explore-cover-name {
   position: absolute;
   left: 0;
@@ -2350,33 +2380,83 @@ p.routine-round-rest {
   font-weight: var(--weight-bold);
 }
 
+/* No photo: the brand card's warm dark ground (fixed in both themes, like the workout card) with the
+   mark centred and the name under it, so it reads as Huddle's rather than unfinished (round 1). The
+   mark's hairline is off: this ground is dark in both schemes. */
 .explore-cover--plain {
-  background: var(--color-accent-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  background: linear-gradient(180deg, var(--brand-card-top), var(--brand-card-bottom));
 }
 
 .explore-cover--plain .explore-cover-name {
+  position: static;
+  padding: 0;
   background: none;
-  color: var(--color-accent-contrast);
+  color: var(--brand-card-ink);
+  font-size: var(--text-md);
+}
+
+.explore-cover-mark {
+  display: block;
+}
+
+/* The cards scroll sideways with no scrollbar (as a card's drawings do), and the frame fades the
+   right edge while there is more to see. */
+.explore-row-frame {
+  position: relative;
+  margin-top: var(--space-3);
 }
 
 .explore-row {
   display: flex;
   gap: var(--space-3);
-  margin-top: var(--space-3);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  padding-bottom: var(--space-1);
+  scrollbar-width: none;
+}
+
+.explore-row::-webkit-scrollbar {
+  display: none;
+}
+
+.explore-row-frame--fade::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  background: linear-gradient(to right, transparent, var(--color-bg));
+  pointer-events: none;
 }
 
 .card.explore-card {
   position: relative;
-  flex: 0 0 min(260px, 78%);
-  padding: 14px;
+  flex: 0 0 min(240px, 74%);
+  padding: var(--space-3);
   scroll-snap-align: start;
 }
 
 .explore-card .routine-card-name {
   padding-right: 0;
+}
+
+.explore-card .routine-card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.explore-card-added {
+  margin-top: var(--space-1);
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .explore-card-pictures {
@@ -2386,8 +2466,8 @@ p.routine-round-rest {
 }
 
 .explore-card-pictures .exercise-thumb {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
 }
 
 /* Copy to...'s person checkboxes in the app's colour, not the browser's blue. */

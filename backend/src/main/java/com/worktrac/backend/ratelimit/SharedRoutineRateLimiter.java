@@ -13,21 +13,23 @@ import org.springframework.stereotype.Component;
 // never written anywhere. Add: per login, on top of the per-person routine quota.
 //
 // Per replica, like every limiter here. Codes are 10 base62 characters (ShareCodes), so this is
-// about load, not guessing. Fixed numbers: nobody opening links by hand comes near them.
+// about load, not guessing. The per-IP number is RateLimitProperties' (raised locally); the rest
+// are fixed: nobody opening links by hand comes near them.
 @Component
 public class SharedRoutineRateLimiter {
 
-    public static final int VIEWS_PER_IP_PER_10_MIN = 60;
     public static final int VIEWS_GLOBAL_PER_HOUR = 10_000;
     public static final int ADDS_PER_LOGIN_PER_HOUR = 30;
 
     private final ClockTimeMeter timeMeter;
+    private final int viewsPerIpPer10Min;
     private final Bucket globalViews;
     private final Cache<String, Bucket> viewsByIp;
     private final Cache<Long, Bucket> addsByLogin;
 
-    public SharedRoutineRateLimiter(Clock clock) {
+    public SharedRoutineRateLimiter(Clock clock, RateLimitProperties properties) {
         this.timeMeter = new ClockTimeMeter(clock);
+        this.viewsPerIpPer10Min = properties.getSharedRoutineViewsPerIpPer10Min();
         this.globalViews = bucket(VIEWS_GLOBAL_PER_HOUR, Duration.ofHours(1));
         this.viewsByIp = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(10)).maximumSize(100_000).build();
         this.addsByLogin = Caffeine.newBuilder().expireAfterAccess(Duration.ofHours(1)).maximumSize(100_000).build();
@@ -35,7 +37,7 @@ public class SharedRoutineRateLimiter {
 
     public boolean tryView(String ipAddress) {
         Bucket perIp = viewsByIp.get(ipAddress == null ? "unknown" : ipAddress,
-                key -> bucket(VIEWS_PER_IP_PER_10_MIN, Duration.ofMinutes(10)));
+                key -> bucket(viewsPerIpPer10Min, Duration.ofMinutes(10)));
         return perIp.tryConsume(1) && globalViews.tryConsume(1);
     }
 
