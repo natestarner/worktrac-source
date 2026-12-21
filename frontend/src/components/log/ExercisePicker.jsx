@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'; // useRef: ChipGroup, below
+import { useNavigate } from 'react-router-dom';
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
@@ -6,7 +7,9 @@ import EmptyState from '../shared/EmptyState';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
-import { IconChevronDown, IconDumbbell } from '../shared/icons';
+import { IconChevronDown, IconChevronRight, IconDumbbell, IconPlus } from '../shared/icons';
+import { useHistory } from '../../hooks/useHistory';
+import { favoriteLastLines } from '../../utils/favoriteLastLines';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { starterExercises } from './starterExercises';
@@ -15,10 +18,15 @@ import RoutineCard from '../routines/RoutineCard';
 
 const NO_GROUPS = new Map();
 
-// How many routines the quick-start block offers before it collapses. Routines are full-width
-// rows sitting ABOVE the search field, so this is the number that decides whether the rest of
-// the picker starts below the fold.
+// How many routines the quick-start row offers (Duet loop 4): the first four in the person's own
+// order, in a sideways row, with "All N ›" opening the Routines tab for the rest. A row rather than
+// a stack, so search and favorites are on the first screen.
 const ROUTINE_PREVIEW_COUNT = 4;
+
+// Favorites are a two-column grid (Duet loop 4), bounded by rows like every list here: four rows,
+// the last cell of which is "+ Add your own exercise", until "Show all N favorites".
+const FAVORITE_ROWS = 4;
+const FAVORITE_PREVIEW_COUNT = FAVORITE_ROWS * 2 - 1;
 
 // The Log picker. By default it shows only this person's list -- the exercises they've
 // favorited or logged a set for -- split into two headings: "Favorites" and "Previously
@@ -68,8 +76,8 @@ export default function ExercisePicker({
   // the persisted schema, where it would be a PERSON_DEFAULTS migration for a preference that
   // shouldn't outlive the visit anyway. LogTab keeps this component mounted (hidden) while the
   // search screen is up, so an expanded list is still expanded after Cancel.
-  const [showAllRoutines, setShowAllRoutines] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+  const navigate = useNavigate();
   // "Preview exercise" on a starter, the same sheet search opens. Local: LogTab remounts this
   // picker on a person switch, and a preview never outlives the list it came from.
   const [preview, setPreview] = useState(null);
@@ -80,11 +88,17 @@ export default function ExercisePicker({
   // Default view: favorites first, then everything else the person has logged.
   const favorites = personExercises.filter((e) => e.isFavorite);
   const otherLogged = personExercises.filter((e) => !e.isFavorite);
-  const groups = [];
-  if (favorites.length > 0) groups.push({ id: 'favorites', name: 'Favorites', noun: 'favorites', items: favorites });
-  if (otherLogged.length > 0) {
-    groups.push({ id: 'other', name: 'Previously Logged', noun: 'exercises', items: otherLogged });
-  }
+  const otherGroup =
+    otherLogged.length > 0 ? { id: 'other', name: 'Previously Logged', noun: 'exercises', items: otherLogged } : null;
+
+  // Each favorite's last line, from the History this device already holds: no request of its own
+  // (favoriteLastLines.js).
+  const { history } = useHistory(personId, { fetch: false });
+  const favoriteIds = favorites.map((e) => e.id).join(',');
+  const lastLines = useMemo(
+    () => favoriteLastLines(history, favoriteIds ? favoriteIds.split(',') : []),
+    [history, favoriteIds],
+  );
 
   const showRoutineQuickStart = !hasActiveRoutine && routines.length > 0;
   const hasList = personExercises.length > 0;
@@ -94,7 +108,7 @@ export default function ExercisePicker({
   const starters = hasList ? [] : starterExercises(catalog);
   const startersPending = !hasList && catalogLoading && starters.length === 0;
   const routinesOverflow = routines.length > ROUTINE_PREVIEW_COUNT;
-  const visibleRoutines = showAllRoutines ? routines : routines.slice(0, ROUTINE_PREVIEW_COUNT);
+  const visibleRoutines = routines.slice(0, ROUTINE_PREVIEW_COUNT);
 
   function toggleGroup(id) {
     setExpandedGroups((prev) => {
@@ -109,15 +123,30 @@ export default function ExercisePicker({
     <div>
       {showRoutineQuickStart && (
         <div style={sectionSpacing}>
-          <SectionLabel style={sectionLabelSpacing}>Start a routine</SectionLabel>
+          <div className="picker-section-head" style={sectionLabelSpacing}>
+            <SectionLabel>Start a routine</SectionLabel>
+            {/* The rest are on the Routines tab, opened at its top as a tap on the tab would. */}
+            {routinesOverflow && (
+              <button
+                type="button"
+                className="picker-all-link pressable"
+                onClick={() => navigate('/app/routines')}
+                aria-label={`All ${routines.length} routines`}
+              >
+                All {routines.length}
+                <IconChevronRight size={16} />
+              </button>
+            )}
+          </div>
           {routines
             .filter((r) => joinableGroups.has(String(r.id)))
             .map((r) => (
               <JoinRow key={`join-${r.id}`} group={joinableGroups.get(String(r.id))} personId={personId} routineName={r.name} />
             ))}
           {/* The Routines tab's own card, without its ⋯ (the routines list hand-off): tapping it opens
-              the routine's page ("← Log" back), and its round Start starts it as before. */}
-          <div className="routines-list">
+              the routine's page ("← Log" back), and its round Start starts it as before. A sideways
+              row, the next card peeking in (the drawings' own swipe, Nate Dec 12). */}
+          <div className="picker-routines">
             {visibleRoutines.map((r) => (
               <RoutineCard
                 key={r.id}
@@ -132,14 +161,6 @@ export default function ExercisePicker({
               />
             ))}
           </div>
-          {routinesOverflow && (
-            <ListDisclosure
-              expanded={showAllRoutines}
-              showLabel={`Show all ${routines.length} routines`}
-              collapseLabel="Collapse routines"
-              onToggle={() => setShowAllRoutines((v) => !v)}
-            />
-          )}
         </div>
       )}
 
@@ -162,17 +183,26 @@ export default function ExercisePicker({
 
       {/* Default view: Favorites + Previously Logged. Searching never replaces it: the results are
           a screen of their own, so this is exactly what is here when Cancel comes back. */}
-      {!loading && hasList &&
-        groups.map((group) => (
-          <ChipGroup
-            key={group.id}
-            group={group}
-            catalogById={catalogById}
-            expanded={expandedGroups.has(group.id)}
-            onToggle={() => toggleGroup(group.id)}
-            onSelectExercise={onSelectExercise}
-          />
-        ))}
+      {!loading && favorites.length > 0 && (
+        <FavoriteGrid
+          favorites={favorites}
+          catalogById={catalogById}
+          lastLines={lastLines}
+          expanded={expandedGroups.has('favorites')}
+          onToggle={() => toggleGroup('favorites')}
+          onSelectExercise={onSelectExercise}
+          onAddExercise={() => onAddExercise('')}
+        />
+      )}
+      {!loading && otherGroup && (
+        <ChipGroup
+          group={otherGroup}
+          catalogById={catalogById}
+          expanded={expandedGroups.has(otherGroup.id)}
+          onToggle={() => toggleGroup(otherGroup.id)}
+          onSelectExercise={onSelectExercise}
+        />
+      )}
 
       {/* Nothing favorited or logged yet. The pictured rows are the same component search uses,
           so the first thing a new person taps looks like what they will see when they search.
@@ -210,8 +240,8 @@ export default function ExercisePicker({
         />
       )}
 
-      {/* The Button primitive's secondary, like the top-of-tab actions on History and Routines. */}
-      {!loading && (
+      {/* With favorites it is the grid's last cell instead; one button either way (the tour's anchor). */}
+      {!loading && favorites.length === 0 && (
         <Button onClick={() => onAddExercise('')} data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE} fullWidth>
           + Add your own exercise
         </Button>
@@ -246,6 +276,59 @@ function SearchTrigger({ onOpen }) {
     >
       <span className="search-trigger-placeholder">Search all exercises</span>
     </button>
+  );
+}
+
+// Favorites as a two-column grid (Duet loop 4): each one's picture, name and last line, then
+// "+ Add your own exercise" as the last cell. Bounded at FAVORITE_ROWS rows, alphabetical as the
+// server sends them. Every cell is the same height, so the bound is a row count, as the chips' is.
+function FavoriteGrid({ favorites, catalogById, lastLines, expanded, onToggle, onSelectExercise, onAddExercise }) {
+  const overflowing = favorites.length > FAVORITE_PREVIEW_COUNT;
+  const shown = expanded || !overflowing ? favorites : favorites.slice(0, FAVORITE_PREVIEW_COUNT);
+  return (
+    <div style={sectionSpacing}>
+      <SectionLabel style={sectionLabelSpacing}>Favorites</SectionLabel>
+      <div className="favorite-grid">
+        {shown.map((ex) => {
+          const line = lastLines.get(String(ex.id));
+          return (
+            <button
+              key={ex.id}
+              type="button"
+              className="favorite-tile pressable"
+              // The accessible name is the exercise's name alone, as the chips' is: specs and screen
+              // readers find a favorite by it.
+              aria-label={ex.name}
+              title={ex.name}
+              onClick={() => onSelectExercise(ex.id)}
+            >
+              <ExerciseThumb exercise={catalogById.get(ex.id) ?? ex} />
+              <span className="favorite-tile-text">
+                <span className="favorite-tile-name">{ex.name}</span>
+                {line && <span className="favorite-tile-last">{line}</span>}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="favorite-tile favorite-tile--add pressable"
+          onClick={onAddExercise}
+          data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE}
+        >
+          <IconPlus size={18} />
+          Add your own exercise
+        </button>
+      </div>
+      {overflowing && (
+        <ListDisclosure
+          expanded={expanded}
+          showLabel={`Show all ${favorites.length} favorites`}
+          collapseLabel="Collapse favorites"
+          onToggle={onToggle}
+        />
+      )}
+    </div>
   );
 }
 

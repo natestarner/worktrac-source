@@ -260,9 +260,18 @@ export default function HelpTab() {
         <h3 className="help-h3">Finding the exercise</h3>
         <p>The <T>Log</T> tab opens on your own short list, not the full library:</p>
         <ul>
-          <li><strong>Favorites:</strong> the ones you starred.</li>
+          <li>
+            <strong>Favorites:</strong> the ones you starred, two to a row, each with the best set of
+            the last workout it was in and when (&ldquo;15 lb &times; 8 &middot; today&rdquo;). That line comes
+            from the History already on your phone, so it shows with no signal too. The last tile,{' '}
+            <T>Add your own exercise</T>, makes a new one.
+          </li>
           <li><strong>Previously Logged:</strong> everything else you&rsquo;ve actually done.</li>
         </ul>
+        <p>
+          Above them, <T>Start a routine</T> shows your first four routines in a row you swipe
+          sideways. <T>All</T> beside the heading opens the <T>Routines</T> tab for the rest.
+        </p>
         <p>
           Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
           few common exercises, each with its picture. Tap one to open it. Logging a set is what puts it
@@ -548,9 +557,9 @@ export default function HelpTab() {
           many) narrow the list.
         </p>
         <p>
-          This is worth two minutes if you have more than a handful: the Log picker&rsquo;s{' '}
-          <T>Start a routine</T> shortcut only shows the first four, so the ones you put at the top
-          are the ones waiting for you when you walk in.
+          This is worth two minutes if you have more than a handful: the Log page&rsquo;s{' '}
+          <T>Start a routine</T> row shows the first four in your order, so the ones you put at the top
+          are the ones waiting for you when you walk in. The rest are one tap away under <T>All</T>.
         </p>
 
         <h3 className="help-h3">Sharing a routine by link</h3>
