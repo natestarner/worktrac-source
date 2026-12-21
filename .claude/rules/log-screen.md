@@ -819,6 +819,16 @@ returns is preserved exactly.
   `personExercises` when the cached list lacks the set's exercise (and holds no temp exercise, which
   a refetch would drop). LogTab's refresh on the way back to the picker can be answered before the
   set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
+- **The Log page's top (Duet loop 4): routines in a sideways row, favorites as a grid.** "Start a
+  routine" shows the first four routines (`ROUTINE_PREVIEW_COUNT`) as cards in a scroll-snap row;
+  with more, an "All N" link (`aria-label="All N routines"`) goes to the Routines tab. There is no
+  expand-in-place for routines any more. Favorites are a two-column grid (three from 720px) of
+  pictured tiles, each with its LAST SET from the History already on the device
+  (`utils/favoriteLastLines.js` over `useHistory(personId, { fetch: false })`: no request, and
+  nothing when History isn't held), the "+ Add your own exercise" tile last (it carries the tour's
+  anchor). Past seven favorites, "Show all N favorites" / "Collapse favorites" as before. Previously
+  Logged stays the bounded chip group described above. The tiles keep the picker's order: last set
+  is shown, never sorted by.
 - **Expanded state is local `useState` + `key={activePersonId}` on `<ExercisePicker>`.** The picker
   is NOT unmounted by a person switch on its own (AppShell navigates to that person's `lastTab`,
   usually this one), so without the key one person's expanded list shows on the next person's
@@ -1213,6 +1223,17 @@ the page above the keyboard, so a portrait phone typing a weight is ~390x300, wh
 "landscape". Without the width gate the form's grid column computed to 0px (on prod from July to
 2026-11-27). The same goes for any new height-based query. `log-keyboard-shrink.spec.ts`
 (`@critical`) pins it. `docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`.
+
+### The empty sets column (Duet loop 4, option A)
+
+On the two-column layout only, an exercise with no sets this session shows a quiet placeholder in
+the sets column ("This session", "Nothing logged yet", "{Name}'s sets show up here as you log
+them."; "Your sets" in a one-person household) instead of an empty column. It is
+`.log-sets-empty`, `display: none` outside that media query, so a phone in portrait draws nothing
+new. Not while `sessionSetsQuery.isLoading`, so a slow first read never reads as "nothing". The real
+list is `.log-sets-list`; the placeholder repeats its "This session" heading, so tests that mean "the
+list is showing" must look for `.log-sets-list`, never the heading text. Not a connectivity branch:
+`displaySets` already folds in queued sets, so the swap to the list is the same in every mode.
 
 ## Editable temp rows
 

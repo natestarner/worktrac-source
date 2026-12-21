@@ -114,6 +114,13 @@ celebratory warms.** The obvious brighter reds (`#e8836a`, `#f0907a`) land withi
 `--color-highlight-text` — the same colour to the eye — which would make a failure and a
 celebration indistinguishable. `#e07a5f` clears it at 1.23:1.
 
+### Grounds that stay dark in both themes
+
+The workout card, and since Duet loop 4 a shared link's cover, sit on the brand card's
+`--brand-card-top` / `--brand-card-bottom` gradient with `--brand-card-ink` text in both themes, like
+the home-screen icon. They are deliberately not themed; anything drawn on them (the lockup, the
+drawings' cream tiles) must be chosen for a dark ground, never `prefers-color-scheme`.
+
 ### Personal records are ONE colour, and it is measured against the alert palette
 
 `--color-record-{bg,border,text}` is the single tint every personal record is drawn in, on every
@@ -171,7 +178,13 @@ retired. Spend 700 sparingly or it stops meaning anything — which is exactly w
 
 **At most one `primary` visible per screen.** The History tab previously put "Log a past workout"
 (filled) directly beside "Export data" (outlined) — two equal-weight actions with two different
-treatments and no rule saying what the difference meant. Both are `secondary` now.
+treatments and no rule saying what the difference meant. They became two `secondary` buttons, and
+since Duet loop 4 both live in History's `···` sheet beside the search (rarely used, so they no
+longer take a row above every workout).
+
+**A screen's tools sit in one row: search, then icon buttons, then an accent `+` for "new"** (Duet
+loop 4: Routines' search + sort + New routine, History's search + calendar + `···`). The icon
+buttons are `IconButton` at 44px and keep their old text as `aria-label`.
 
 Minimum heights are the iOS 44px target (`sm` is 40px for dense contexts). The primary navigation
 was ~35px and the Trends switchers ~28px before this.

@@ -573,8 +573,9 @@ export default function HelpTab() {
           your history, your targets or anyone else in your household. <ChipWait />
         </p>
         <p>
-          Someone who opens it can sign up or sign in, then <T>Add to my routines</T> for their own
-          copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
+          to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
+          <T>Add to my routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
           copy they already have. Every plan can share and add.
@@ -705,9 +706,10 @@ export default function HelpTab() {
           </p>
           <p>
             Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
-            page: tap it to open the player again, or swipe it up (or tap the handle) to see what&rsquo;s next,
-            the targets and the checks. Its button does what the moment needs: pause, <T>Done</T>,{' '}
-            <T>Start</T> after a rest between rounds, or the checks so far on a family step. The rest timer stays
+            page: a slim bar with the step, its time and one button. Tap it or swipe it up to open the player
+            again. Its button does what the moment needs: pause, <T>Done</T>, <T>Start</T> after a rest
+            between rounds, or <T>Next</T>; on a family step it shows how many have checked in, and tapping
+            it shows each person&rsquo;s check. The rest timer stays
             out of the way while a routine plays. If Huddle is closed or your phone locks, the routine keeps
             time and opens where the clock says it is now; in the App Store app the phone also tells you each
             step change. A routine left waiting for an hour ends itself.
@@ -916,7 +918,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
-          <T>Log a past workout</T> creates a session on a date you choose, so you can backfill a
+          <T>&middot;&middot;&middot;</T> (beside the search) &rarr; <T>Log a past workout</T> creates a session on a date you choose, so you can backfill a
           workout you did away from your phone. <ChipWait />
         </p>
 
@@ -930,7 +932,7 @@ export default function HelpTab() {
         </Note>
 
         <p>
-          <T>Export data</T> at the top of the tab downloads this person&rsquo;s complete history as a
+          <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T> downloads this person&rsquo;s complete history as a
           CSV. <ChipWait />
         </p>
       </Section>
@@ -1580,7 +1582,7 @@ export default function HelpTab() {
           <p>
             Removing their login leaves their training in your account &mdash; you keep the record
             of the work you did together. <strong>Ask them to export their complete history before
-            you remove their login</strong> (<T>History</T> &rarr; <T>Export data</T>, free on any plan): once it is
+            you remove their login</strong> (<T>History</T> &rarr; <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T>, free on any plan): once it is
             removed they can&rsquo;t sign in to get it, and if they have no other household or
             practice on Huddle, we delete the login itself: its email address, password and Apple or
             Google sign-in. Importing the file into an account of their own needs a paid plan on
@@ -1696,7 +1698,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Getting your data out</h3>
         <ul>
-          <li><T>History</T> &rarr; <T>Export data</T>: a CSV for the person you&rsquo;re viewing.</li>
+          <li><T>History</T> &rarr; <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T>: a CSV for the person you&rsquo;re viewing.</li>
           <li>
             <T>App Settings</T> &rarr; <T>Export all data</T>: every person on the account, one
             file each, zipped together.
