@@ -22,6 +22,8 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList } from '../shared/icons';
 import { authPageStyle } from '../auth/authStyles';
+import { isNativeApp } from '../../lib/native';
+import appStoreBadge from '../../assets/app-store-badge.svg';
 import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
 import { PageBody } from './RoutinePage';
@@ -48,10 +50,6 @@ export default function SharedRoutinePage({ inApp = false }) {
     return (
       <div style={{ ...authPageStyle, alignItems: 'flex-start' }}>
         <div className="shared-routine-public">
-          <picture>
-            <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-            <img src={logoLight} alt="Huddle" className="shared-routine-logo" />
-          </picture>
           <SharedRoutine code={code} signedIn={false} />
         </div>
       </div>
@@ -88,51 +86,99 @@ function SharedRoutine({ code, signedIn }) {
 function SharedRoutineBody({ code, signedIn }) {
   const { routine: shared, loading, inactive, busy, unavailable, refetch } = useSharedRoutine(code);
 
+  // Signed out, the page stands on its own: Huddle's name sits at the top of the cover (Duet loop 4).
+  // The cover is dark in both themes, so the lockup is the one drawn for a dark ground.
+  const logo = signedIn ? null : <img src={logoDark} alt="Huddle" className="shared-cover-logo" />;
   if (loading) {
     return (
+      <>
+      {!signedIn && <PublicLogo />}
       <Card>
         <Skeleton width={200} height={22} style={{ marginBottom: 12 }} />
         <Skeleton width={160} height={14} style={{ marginBottom: 20 }} />
         <Skeleton width="100%" height={120} />
       </Card>
+      </>
     );
   }
   if (inactive) {
     return (
+      <>
+      {!signedIn && <PublicLogo />}
       <EmptyState
         icon={IconClipboardList}
         title="This link isn't active"
         body="Whoever shared it may have stopped sharing it, or the routine is gone."
       />
+      </>
     );
   }
   if (busy) {
     return (
+      <>
+      {!signedIn && <PublicLogo />}
       <EmptyState
         icon={IconClipboardList}
         title="Too many opens from this network"
         body="Try again in a minute."
         action={<Button onClick={() => refetch()}>Try again</Button>}
       />
+      </>
     );
   }
   if (unavailable || !shared) {
     return (
+      <>
+      {!signedIn && <PublicLogo />}
       <EmptyState
         icon={IconClipboardList}
         title="Opening a shared routine needs a connection"
         body="Once it has opened here, it opens without one too."
         action={<Button onClick={() => refetch()}>Try again</Button>}
       />
+      </>
     );
   }
 
   const { routine, exerciseById } = routineFromShared(shared);
   return (
     <>
-      <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} />
+      <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} cover coverLogo={logo} />
+      {!signedIn && <WhatIsHuddle />}
       {signedIn ? <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} /> : <SignUpBar code={code} name={shared.name} />}
     </>
+  );
+}
+
+// The lockup over a page with no cover (a link that isn't active), on the page's own ground.
+function PublicLogo() {
+  return (
+    <picture>
+      <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
+      <img src={logoLight} alt="Huddle" className="shared-routine-logo" />
+    </picture>
+  );
+}
+
+// For someone who has never heard of Huddle (Duet loop 4). The App Store badge is Apple's own, at its
+// 40px minimum with its clear space (Apple's App Store marketing guidelines). Not in the App Store app,
+// which is already Huddle: there it would link to itself. Decided by platform, through lib/native.
+const APP_STORE_URL = 'https://apps.apple.com/us/app/huddle-workout-tracker/id6826555272';
+
+function WhatIsHuddle() {
+  return (
+    <section className="shared-what" aria-labelledby="shared-what-title">
+      <h2 id="shared-what-title" className="shared-what-title">What is Huddle?</h2>
+      <p className="shared-what-body">
+        A workout tracker for the whole family: log sets, run timed routines like this one, and keep
+        everyone&rsquo;s training in one place.
+      </p>
+      {!isNativeApp() && (
+        <a className="shared-what-badge" href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
+          <img src={appStoreBadge} alt="Download on the App Store" height="40" />
+        </a>
+      )}
+    </section>
   );
 }
 
@@ -191,16 +237,20 @@ function SignUpBar({ code, name }) {
     navigate(path, { state: { sharedRoutineName: name } });
   };
   return (
+    // One main button (Duet loop 4): adding it is what someone arriving here came to do, and it starts
+    // with signing up. Someone who already has Huddle signs in instead.
     <div className="routine-page-bar shared-routine-bar">
-      <p className="shared-routine-bar-hint">Sign up or sign in to add your own copy.</p>
       <div className="shared-routine-bar-buttons">
         <Button variant="primary" onClick={go('/register')} style={{ flex: 1 }}>
-          Sign up
-        </Button>
-        <Button onClick={go('/login')} style={{ flex: 1 }}>
-          Sign in
+          Add this routine
         </Button>
       </div>
+      <p className="shared-routine-bar-hint">
+        Already have Huddle?{' '}
+        <button type="button" className="shared-routine-signin pressable" onClick={go('/login')}>
+          Sign in
+        </button>
+      </p>
     </div>
   );
 }

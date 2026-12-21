@@ -83,12 +83,12 @@ describe('SharedRoutinePage', () => {
   describe('signed out', () => {
     beforeEach(() => useAuth.mockReturnValue({ status: 'unauthenticated', people: [] }));
 
-    it('shows the routine, who shared it, and sign up / sign in that come back here', () => {
+    it('shows the routine, who shared it, and Add this routine / Sign in that come back here', () => {
       renderAt('/r/AbCdE12345');
       expect(screen.getByRole('heading', { name: "Pat's Push Day" })).toBeInTheDocument();
       expect(screen.getByText('Shared by Pat')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Add/ })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Add this routine' }));
       expect(screen.getByTestId('where')).toHaveTextContent('/register');
       expect(sessionStorage.getItem('huddle-after-sign-in')).toBe('/r/AbCdE12345');
     });

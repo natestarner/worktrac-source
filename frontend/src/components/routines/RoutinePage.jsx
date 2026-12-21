@@ -117,9 +117,44 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null }) {
   const timed = isTimedRoutine(routine);
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
+
+  if (cover) {
+    // A shared link's page (Duet loop 4): a cover with the routine's own drawings and its name, then
+    // chips for its kind, length and size, and who shared it. The steps are the routine page's own.
+    const chips = [
+      ...(routine.family === true ? [familyWord] : []),
+      ...(timed ? ['Timed'] : []),
+      ...routineMeta(routine).split(' · '),
+    ];
+    return (
+      <>
+        <div className="shared-cover">
+          {coverLogo}
+          {routine.exercises.length > 0 && (
+            <div className="shared-cover-drawings" aria-hidden="true">
+              <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={3} />
+            </div>
+          )}
+          <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
+        </div>
+        <ul className="shared-chips" aria-label="About this routine">
+          {chips.map((chip) => (
+            <li key={chip} className="shared-chip">{chip}</li>
+          ))}
+        </ul>
+        {who && (
+          <div className="routine-page-who shared-by">
+            <span className="shared-by-initial" aria-hidden="true">{(sharedBy ?? '?').charAt(0)}</span>
+            {who}
+          </div>
+        )}
+        <Steps routine={routine} exerciseById={exerciseById} />
+      </>
+    );
+  }
 
   return (
     <>
