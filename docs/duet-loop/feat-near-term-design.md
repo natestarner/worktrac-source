@@ -57,6 +57,82 @@ pinned-offline failed again and passed on retry 2.
   (`retryDelay` cap); `flushOutbox` resumes paused writes and restarts errored ones, never one
   mid-backoff.
 
+## D11 report (for Duet and Nate, before anything is built)
+
+**Recommendation: do not change the retry timing.** The 30 s cap is not what makes this spec flaky,
+and a 5 s cap would not change this test at all. What does fail is the drain itself on a loaded
+lower, against a 15 s budget. Proposed fix: give this spec a longer drain budget (below). That is a
+test change, so per the round rules it waits for a passing round.
+
+### Why the cap is not the cause
+
+- TanStack waits `retryDelay(failureCount)` before each retry, counting from 0: **1 s, 2 s, 4 s, 8 s,
+  16 s, then 30 s**. A 5 s cap changes only the 4th retry onward. The ~3 s lie-fi wait in the trace
+  is the first two retries (1 s + 2 s), the same under any cap of 4 s or more.
+- **Hard-offline and pinned-offline have no backoff at all.** Offline, a write is paused rather than
+  failed, and reconnecting resumes it at once (`flushOutbox`). Both modes failed the same way as
+  lie-fi: three writes still queued after 15 s. Only the drain explains all three modes.
+- The drain: three serial writes (Nate's set, Sam's set, the run's end). Each POST took
+  3.5–6.5 s on lower during the 423-test run (1 vCPU, one replica, many workers), so 10.5–19.5 s in
+  all, against `parity.ts`'s `waitForOutboxDrain(page)` default of 15 s. Online passed because its
+  writes go out one at a time while the spec runs, not all at once at the end.
+
+### Every reader of `retryDelay` and the 30 s cap
+
+| Where | What | Touched by a cap change? |
+|---|---|---|
+| `queryClient.js` LOG_SET | `Math.min(1000 * 2 ** attempt, 30000)` | yes |
+| `queryClient.js` CREATE_EXERCISE | same | yes |
+| `queryClient.js` `durable()` | same, for EDIT_SET, DELETE_SET, SAVE_NOTE, END_WORKOUT, FAVORITE, END_ROUTINE_RUN, START_WORKOUT | yes |
+| `AuthContext.jsx` `RECONNECT_RETRY_MAX_MS` | boot `/me` retry with no snapshot (its own constant, "same shape") | no |
+| Query defaults | reads: `retry: 2`, TanStack's default delay | no |
+| `reachabilityProbe.js` | the pinned-offline heartbeat's own backoff | no |
+
+No unit or e2e test pins the delay (searched for `retryDelay` and `2 ** attempt`).
+
+### History
+
+`git log -S "30000"` and `-S retryDelay` on the frontend: the formula arrived with the outbox in
+#89 (Jul 2026) and has not changed since. #95 and #85 only moved or referenced it. The timing
+changes Nate remembers seesawing are elsewhere: History sync (#343 and its follow-ups), the live
+session's `staleTime`, and the warm.
+
+### If we did cap it anyway (not recommended for this flake)
+
+There is a real but separate effect: after a lie-fi spell longer than ~30 s, a write can sit up to
+30 s in its backoff after the signal comes back, because nothing can cut a TanStack retry's sleep
+short. A 5 s cap would bound that at 5 s. What it costs:
+- **Backend down:** each device retries every 5 s instead of every 30 s, six times the requests
+  against a server that is already struggling. A cold start (~35 s) or a DB outage is met by a
+  steady stream of 503s and aborts.
+- **Many devices:** after a prod outage every queued device retries in lockstep every 5 s, with no
+  jitter. Small today, and a thundering herd as Huddle grows.
+- **Ordering and duplicates:** unchanged. The scope is still serial and every create is
+  idempotency-keyed.
+- **Battery and data:** a small request every 5 s for as long as lie-fi lasts, against every 30 s.
+- **Lie-fi detection:** more frequent failures reach the 3-failure lie-fi banner sooner, which is
+  arguably right, but it changes when "Go offline" is suggested.
+- **Hard offline and pinned:** no change (paused, never retried).
+
+If we want that effect, the narrower answer is jitter plus a lower cap only for the first minute
+after reachability recovers, and it deserves its own change with the latency suite run over it.
+
+### The History-sync hold
+
+Each landed set refreshes History for its person, a scoped one-month sync, which runs beside the
+next queued write. Holding those until the queue drains might take a second or two off a drain on a
+loaded server. It changes sync timing, the area Nate asked us to be careful with, for a test that is
+slow because lower is busy. Not recommended.
+
+### Proof plan (after a passing round)
+
+- `parity.ts`: an optional `drainTimeout` per spec (default stays 15 s); `parity-family-start`
+  sets 45 s, the budget `offline-reads` already uses for a drain.
+- Run `parity-family-start.spec.ts` 10 times green in all four modes locally, then under the
+  750 ms latency proxy (`project_latency_suite_finds_timing_bugs`), which reproduces lower's slow
+  POSTs.
+- The full offline and parity suites, then lower's `e2e-changed` after the deploy.
+
 ## Decisions and pushback
 
 - Dec 21: critique and questions sent to Duet and Nate.
