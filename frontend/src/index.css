@@ -8282,6 +8282,41 @@ button.person-row {
   margin-top: auto;
 }
 
+/* The step's big picture (Duet loop 4). The hero box grows into the stage's spare room, which it
+   is measured for (TimedPlayer's useHeroRoom); its flex basis and min height are 0, so the picture
+   in it never adds to the stage's height. Without a picture it is an empty spacer, and the spacer
+   after the clock matches it, so the name and the clock stay centred as before. */
+.player-hero,
+.player-stage-spacer {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+}
+
+.player-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.player-hero-thumb {
+  display: inline-flex;
+}
+
+.player-hero-thumb .exercise-thumb {
+  width: var(--player-hero-size);
+  height: var(--player-hero-size);
+  border-radius: var(--radius-lg);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* The cream ground at full size is a lot of light in a dark room. */
+  .player-hero-thumb .exercise-thumb {
+    filter: brightness(0.9);
+  }
+}
+
 /* A step's note pill under the name gets 16px to the time (the stage's 8px gap + this), so it never
    crowds it. Only then: a step with no note keeps those 8px for a third person's lane. */
 .player-stage:has(.player-note-pill) > .player-counter {
@@ -9014,7 +9049,8 @@ button.person-row {
    11). Still one row of 30, about 320px, well inside the player's 560px. */
 @media (min-width: 700px) and (min-height: 700px) {
   .player {
-    --player-clock-size: clamp(var(--text-3xl), min(16vw, 11dvh), 128px);
+    max-width: 720px;
+    --player-clock-size: clamp(var(--text-3xl), min(16vw, 11dvh), 150px);
     --player-tick-w: 4px;
     --player-tick-gap: 7px;
     --player-tick-h: 22px;
@@ -9046,5 +9082,63 @@ button.person-row {
 
   .player-lane-list {
     overflow: visible;
+  }
+}
+
+/* A family of three or more on a short screen (under 600px tall: a small phone in a browser, a phone
+   on its side): the rows become one row of compact tiles, circle over name over target, so the
+   controls stay on screen (Duet loop 4). On a step that waits for Done the tile's circle is that
+   person's check, 48px, ringed in their color. */
+@media (max-height: 600px) {
+  .player--crowd .player-lane-list {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .player--crowd .player-lane {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-1);
+    text-align: center;
+  }
+
+  .player--crowd .player-lane-text {
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .player--crowd .player-lane-who {
+    width: 100%;
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  .player--crowd .player-lane-value {
+    font-size: var(--text-base);
+  }
+
+  .player--crowd .player-lane:has(.player-lane-check) .player-lane-avatar {
+    display: none;
+  }
+
+  .player--crowd .player-lane-check {
+    order: -1;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+  }
+
+  .player--crowd .player-lane-check::before {
+    width: 44px;
+    height: 44px;
+    border-color: var(--lane-color, var(--color-border));
+  }
+
+  .player--crowd .player-lane-check--on::before {
+    border-color: var(--color-success);
   }
 }

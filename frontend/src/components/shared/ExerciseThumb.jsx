@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { exerciseImageSrc } from '../../utils/exerciseImage';
+import { exerciseImageSources } from '../../utils/exerciseImage';
 import { IconDumbbell } from './icons';
 
 // An exercise's square thumbnail: its drawing on the cream ground the set was drawn for, or, when it
@@ -18,14 +18,27 @@ import { IconDumbbell } from './icons';
 // `loading="lazy"` + `decoding="async"` with a fixed box: the search screen can draw the whole
 // library at once, and neither the images' download nor their decode may hold up that render or
 // shift the rows when they arrive.
-export default function ExerciseThumb({ exercise }) {
-  const src = exerciseImageSrc(exercise);
-  const [failedSrc, setFailedSrc] = useState(null);
-  const showImage = src && failedSrc !== src;
+//
+// `large` (the player's big picture, Duet loop 4) tries the 512px drawing first, then the 168px one
+// every list draws, then the dumbbell: each failure moves to the next file. It loads at once, since
+// it is the one picture on that screen.
+export default function ExerciseThumb({ exercise, large = false }) {
+  const sources = exerciseImageSources(exercise, { large });
+  const [failed, setFailed] = useState([]);
+  const src = sources.find((s) => !failed.includes(s));
   return (
-    <span className="exercise-thumb" aria-hidden="true" data-thumb={showImage ? 'image' : 'placeholder'}>
-      {showImage ? (
-        <img src={src} alt="" width={56} height={56} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} />
+    <span className="exercise-thumb" aria-hidden="true" data-thumb={src ? 'image' : 'placeholder'}>
+      {src ? (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          width={large ? 512 : 56}
+          height={large ? 512 : 56}
+          loading={large ? 'eager' : 'lazy'}
+          decoding="async"
+          onError={() => setFailed((f) => [...f, src])}
+        />
       ) : (
         <IconDumbbell size={26} />
       )}

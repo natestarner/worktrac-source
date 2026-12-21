@@ -15,7 +15,22 @@
 const IMAGE_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function exerciseImageSrc(exercise) {
+  const key = imageKeyOf(exercise);
+  return key && `${import.meta.env.BASE_URL}exercise-images/${key}.webp`;
+}
+
+// The player's big picture (Duet loop 4): the same drawing at 512px, public/exercise-images-512/,
+// then the 168px file, in the order an <img> should try them. A file this build lacks falls through
+// to the next (ExerciseThumb's onError), and the last failure draws the dumbbell.
+export function exerciseImageSources(exercise, { large = false } = {}) {
+  const key = imageKeyOf(exercise);
+  if (!key) return [];
+  const small = `${import.meta.env.BASE_URL}exercise-images/${key}.webp`;
+  return large ? [`${import.meta.env.BASE_URL}exercise-images-512/${key}.webp`, small] : [small];
+}
+
+function imageKeyOf(exercise) {
   const key = exercise?.imageKey;
   if (typeof key !== 'string' || key.length > 100 || !IMAGE_KEY.test(key)) return null;
-  return `${import.meta.env.BASE_URL}exercise-images/${key}.webp`;
+  return key;
 }

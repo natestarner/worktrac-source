@@ -56,9 +56,10 @@ const pwaPlugin = (mode) => VitePWA({
     // assets/male-*.webp / female-*.webp are js-rich-body-highlighter's OWN default bodies. Its
     // code names them with new URL(..., import.meta.url), so Vite emits them, but the app always
     // passes its own (assets/body-*.webp, with the fitted heads) -- they are never requested.
-    // exercise-images/ (the search thumbnails) are cached as they are seen instead -- see the
-    // runtimeCaching entry below for why they must not be in the install.
-    globIgnores: ['**/native-*.js', 'embed/**', 'assets/male-*.webp', 'assets/female-*.webp', 'exercise-images/**', 'gallery/**'],
+    // exercise-images/ (the search thumbnails) and exercise-images-512/ (the player's big picture)
+    // are cached as they are seen instead -- see the runtimeCaching entries below for why they must
+    // not be in the install.
+    globIgnores: ['**/native-*.js', 'embed/**', 'assets/male-*.webp', 'assets/female-*.webp', 'exercise-images/**', 'exercise-images-512/**', 'gallery/**'],
     navigateFallback: '/index.html',
     // Never hand app-shell HTML to API/health calls; let those hit the network (and fail cleanly
     // offline, which the app handles) instead of being answered with index.html. /embed/ is a
@@ -99,12 +100,27 @@ const pwaPlugin = (mode) => VitePWA({
         // CacheFirst: a cached picture never waits on the network. maxAgeSeconds is how a REDRAWN
         // picture (same key, same file name) reaches a device that already has the old one: within
         // 30 days. One that must show at once gets a new key in a migration instead.
-        // maxEntries sits above the library's size so the library itself is never evicted.
+        // maxEntries sits above the library's size (460 since 2026-12-04; it was 400, under it, until
+        // Duet loop 4) so the library itself is never evicted.
         urlPattern: ({ url }) => url.pathname.startsWith('/exercise-images/'),
         handler: 'CacheFirst',
         options: {
           cacheName: 'exercise-images',
-          expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+          expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+          cacheableResponse: { statuses: [200] },
+        },
+      },
+      {
+        // The player's big picture (public/exercise-images-512/, Duet loop 4): the same drawings at
+        // 512px, ~20 KB each, 9 MB for the set -- far too much to precache, and only the routines a
+        // person plays ever need them. Same rules as the thumbnails above, in a cache of its own so
+        // one set never evicts the other. Offline, one never shown falls back to the 168px file and
+        // then the dumbbell (ExerciseThumb's onError), the same register entry as the thumbnails.
+        urlPattern: ({ url }) => url.pathname.startsWith('/exercise-images-512/'),
+        handler: 'CacheFirst',
+        options: {
+          cacheName: 'exercise-images-512',
+          expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
           cacheableResponse: { statuses: [200] },
         },
       },

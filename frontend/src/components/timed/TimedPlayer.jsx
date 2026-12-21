@@ -75,6 +75,14 @@ const HOLD_TO_UNLOCK_MS = 800;
 const TICKS = 30; // the tick line under the time (hand-off, "Clock", Dec 11)
 const SWEEP_MS = 650; // the ticks refill left to right as a new step starts
 const FLY_MS = 500;
+// The step's big picture takes the room the stage has left (Duet loop 4): about 200px for one person
+// on a 390x844 phone, 120px for a family of three. Below HERO_MIN there is no room for it, and the
+// picture goes back beside the name at 44px. Never wider than HERO_WIDTH of the column, never over
+// HERO_MAX (an iPad).
+const HERO_MIN = 100;
+const HERO_MAX = 340;
+const HERO_WIDTH = 0.6;
+const HERO_GAP = 8;
 
 export default function TimedPlayer() {
   const play = useTimedPlay();
@@ -130,6 +138,9 @@ function Playing() {
   // --- Motion between segments: the next bar's picture flies into place, the ticks refill to
   // full, the lanes slide in one by one (the other way going back). None under reduced motion.
   const nowThumbRef = useRef(null);
+  const heroRef = useRef(null);
+  const heroRoom = useHeroRoom(heroRef);
+  const hero = onStep && heroRoom >= HERO_MIN;
   const nextThumbRef = useRef(null);
   const lanesRef = useRef(null);
   const nextBarRef = useRef(null);
@@ -204,7 +215,7 @@ function Playing() {
     <section
       className={`player${view.paused ? ' player--paused' : ''}${locked ? ' player--locked' : ''}${
         view.people.length > 3 ? ' player--many' : ''
-      }`}
+      }${view.people.length > 2 ? ' player--crowd' : ''}`}
       aria-label="Routine player"
     >
       <header className="player-top">
@@ -246,13 +257,27 @@ function Playing() {
 
       {!following && <StarterPresence play={play} now={now} personOf={personOf} />}
 
-      <div className={`player-stage player-stage--${view.kind}`}>
+      <div
+        className={`player-stage player-stage--${view.kind}${hero ? ' player-stage--hero' : ''}`}
+        style={hero ? { '--player-hero-size': `${heroRoom}px` } : undefined}
+      >
+        {/* The room left over. Holding the big picture when it fits; otherwise empty, and with the
+            spacer after the clock it centres the name and the clock, as before (useHeroRoom). */}
+        <div className="player-hero" ref={heroRef} data-compact={hero ? undefined : 'true'}>
+          {hero && (
+            <span className="player-hero-thumb" ref={nowThumbRef}>
+              <ExerciseThumb exercise={focusRow} large />
+            </span>
+          )}
+        </div>
         <div className="player-now">
           {onStep ? (
             <>
-              <span className="player-now-thumb" ref={nowThumbRef}>
-                <ExerciseThumb exercise={focusRow} />
-              </span>
+              {!hero && (
+                <span className="player-now-thumb" ref={nowThumbRef}>
+                  <ExerciseThumb exercise={focusRow} />
+                </span>
+              )}
               <div className="player-now-text">
                 <h2 className="player-now-name">{nowTitle(view)}</h2>
                 {view.step?.note && (
@@ -281,6 +306,7 @@ function Playing() {
         </div>
 
         <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} following={following} />
+        {!hero && <div className="player-stage-spacer" aria-hidden="true" />}
 
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
@@ -345,6 +371,27 @@ function Playing() {
       )}
     </section>
   );
+}
+
+// How big the step's picture can be: the height of the stage's spare room (the hero box, which grows
+// into it and contributes nothing to the stage's own height, so measuring it cannot feed back), capped
+// by the column's width and HERO_MAX. Without the picture the room is split between the hero box and
+// the spacer after the clock, so it is twice the box. 0 where nothing can measure (jsdom).
+function useHeroRoom(ref) {
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const height = el.clientHeight * (el.dataset.compact ? 2 : 1) - HERO_GAP;
+      setRoom(Math.max(0, Math.floor(Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return room;
 }
 
 // "5 minutes 19 seconds left", for the progress button's spoken name.
@@ -449,7 +496,11 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
           const value = targetText(focusStep?.targets?.[id]) ?? (length || '–');
           const isChecked = checked.has(String(id));
           return (
-            <li key={id} className={`player-lane${isChecked ? ' player-lane--done' : ''}`}>
+            <li
+              key={id}
+              className={`player-lane${isChecked ? ' player-lane--done' : ''}`}
+              style={{ '--lane-color': person.color }}
+            >
               {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
               {together && (
                 <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
