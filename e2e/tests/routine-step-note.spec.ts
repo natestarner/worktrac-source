@@ -16,8 +16,8 @@ async function makeRoutineWithANote(page: Page, request: APIRequestContext, emai
   const me = await (await request.get(`${apiUrl}/api/auth/me`, { headers })).json();
   const personId = me.people[0].id;
   const catalogue = await (await request.get(`${apiUrl}/api/exercises`, { headers })).json();
-  const pushUp = catalogue.find((e: { name: string }) => e.name === 'Push-Up');
-  expect(pushUp, 'the library has Push-Up').toBeTruthy();
+  const pushUp = catalogue.find((e: { name: string }) => e.name === 'Push-up');
+  expect(pushUp, 'the library has Push-up').toBeTruthy();
   const created = await request.post(`${apiUrl}/api/people/${personId}/routines`, {
     headers,
     data: {
@@ -62,10 +62,11 @@ for (const [label, size, underName] of [
       return parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
     });
     expect(noteBox.height).toBeGreaterThan(lineHeight * 1.5);
-    if (underName) {
-      expect(Math.abs(noteBox.x - nameBox.x)).toBeLessThanOrEqual(2);
-    } else {
-      expect(Math.abs(noteBox.x - rowBox.x)).toBeLessThanOrEqual(2);
-    }
+    // Where the note's TEXT starts: its box always begins at the row's edge; on wider screens its
+    // left padding moves the text past the picture to the name.
+    const textLeft = await note.evaluate(
+      (el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft),
+    );
+    expect(Math.abs(textLeft - (underName ? nameBox.x : rowBox.x))).toBeLessThanOrEqual(2);
   });
 }
