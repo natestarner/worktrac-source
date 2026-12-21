@@ -66,6 +66,12 @@ required checks, (c) the two lower retries after loop 1.
 
 - Link previews for /r/{code} (loop 3).
 - Creator updates screens (loop 3); loop 2 only stores version, source routine/version/steps.
+- From Duet's round 3 pass, for loop 3 (low, not fixed):
+  - A renamed copy isn't recognised as already added: the page offers Add again, and pressing it
+    reopens the copy (the server finds it by source routine; the page matches by name).
+  - The share sheet's preview doesn't show the "Shared by" name the link will carry.
+  - Local test data only: Ben's round 2 "Family Legs (copy)" still says "Managed by Nate". Nothing
+    to do on lower.
 
 ## Seeded for testing
 
@@ -101,7 +107,22 @@ required checks, (c) the two lower retries after loop 1.
 - Round 3 (Dec 20): the simpler rule, the share sheet's preview, "In your routines" with Open on a
   shared page you already added, "Add" when the button asks who for. The header's account name at
   320px predates this loop (#708, Dec 13: the name gives way with "…").
+- Round 3 passed (Duet, Dec 20). Step 7, the tests: RoutineShareTest (share, stop, not found,
+  paused sharer, who may share, Add's copy and exercise matching, a second Add, re-sharing a copy,
+  version, Explore), ShareCodes, SharedByName, the rate limiter, the admin route list; frontend
+  tests for the shared page, the share sheet, Explore, copyText, routineFromShared, the return path,
+  the title and refreshRoutineLists; Playwright `parity-routine-sharing` (Share in setup, the page
+  in all four modes, Add after reconnecting) and `routines-save-during-first-load` (fold-in c).
+  Verified red: who-may-share without the trainer rule, refreshRoutineLists without the cancel
+  (unit and Playwright), and the parity spec with the cached copy dropped when the read can't
+  reach the server.
+  - That last check first passed with the copy dropped: a page reopened within the app-wide minute
+    never asked the server. The shared page now checks the link every time it opens
+    (`useSharedRoutine`'s staleTime 0), which also shows a just-stopped link as stopped at once.
+  - One unexplained local failure: the parity spec's hard-offline run once showed "This link isn't
+    active" (a 404 answer) in its first run, beside four other specs. Not reproduced in 41 runs
+    since; the backend logs no 404s. Watching for it in CI.
 
 ## Status
 
-Round 3 up Dec 20; waiting on Duet.
+Round 3 passed Dec 20; tests added, full suites and CI next, then squash-merge and lower.

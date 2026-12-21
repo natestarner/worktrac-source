@@ -16,6 +16,9 @@ export function useSharedRoutine(code) {
     queryKey: queryKeys.sharedRoutine(code),
     queryFn: () => getSharedRoutine(code),
     enabled: !!code,
+    // Checked again every time the page opens: a link stopped a moment ago should say so now, not
+    // after the app-wide minute. The cached copy still shows while the check is out or failing.
+    staleTime: 0,
     // A 404 or 429 is the answer, not a hiccup: asking again can't change it now.
     retry: (count, error) => !(error?.status === 404 || error?.status === 429) && count < 2,
   });

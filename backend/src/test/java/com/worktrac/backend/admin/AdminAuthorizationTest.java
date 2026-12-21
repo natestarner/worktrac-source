@@ -63,7 +63,9 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
             "/api/admin/pending-registrations", "/api/admin/health",
             "/api/admin/registration-events", "/api/admin/registration-alert-settings",
             "/api/admin/contact-messages", "/api/admin/library-videos", "/api/admin/logins",
-            "/api/admin/errors", "/api/admin/page-views"
+            "/api/admin/errors", "/api/admin/page-views",
+            // Duet loop 2: the Explore page (the Huddle login and which of its routines show).
+            "/api/admin/explore"
     };
 
     // Real EmailService constructor builds a live Azure EmailClient -- mocked out so
