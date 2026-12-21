@@ -791,17 +791,15 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   same link; Stop sharing clears it, so sharing again makes a NEW link and the old one stays dead.
   The URL comes from the server (`emailProperties.appUrl`'s origin + `/r/<code>`): inside the app the
   page's own origin is `capacitor://localhost`.
-- **Only routines you made yourself can be shared** (Nate, Dec 20, round 1), `RoutineService#mayShare`,
-  sent as `RoutineDto.canShare`: on the login's own person (`isSelf`), made by this login
-  (`created_by_user_id`), not assigned by a trainer (Q6), not a copy from a link or Explore
-  (`source_routine_id` null), and the login may change it. `shareCode` goes out only to someone who
-  may share. Enforced on the server too (403); the app hides Share.
-- **⚠️ Copy to keeps who MADE the routine** (`RoutineService#copy`: the source's
-  `created_by_user_id`, and a copy-from-a-link's source fields), never the login copying it. With the
-  copier stamped as maker, Copy to laundered anyone's routine into a shareable one ("Shared by Fran"
-  on Pat's routine; a client sharing a copy of the trainer's program). Who may CHANGE the copy is
-  unaffected: it is on the target's list, and whoever may write that person may change it.
-  Copies made before this (Copy to stamped the copier) cannot be told from routines the person made.
+- **Who may share is `RoutineService#mayShare`, sent as `RoutineDto.canShare`**: any routine on the
+  login's own person (`isSelf`) that the login may change, except one a trainer assigned
+  (`assignedByUserId == null`; Q6). A copy from a link, Explore or Copy to may be shared, and reads
+  "Shared by" its sharer (Nate, Dec 20: round 2's "only routines you made" was dropped as too fiddly;
+  Copy to stamps the copier as maker, as it always did). `shareCode` goes out only to someone who may
+  share. Enforced on the server (403); the app hides Share.
+- **Step notes go out with the link** (Nate, Dec 20): they are the routine's cues. The share sheet
+  previews exactly what the link shows, read from the public endpoint itself, so a note is seen
+  before it is sent.
 - **A link is live only while all hold** (`RoutineShareService#findLive`): the code exists, the
   routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
   (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that

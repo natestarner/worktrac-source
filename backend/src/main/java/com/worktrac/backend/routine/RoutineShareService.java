@@ -140,7 +140,7 @@ public class RoutineShareService {
         if (!routineService.mayShare(access, routine)) {
             // 403, not 404: the routine is on this person's list (backend-core.md). The app offers
             // Share only where this allows it (RoutineDto.canShare).
-            throw new ForbiddenException("Only routines in your own list that you made can be shared.");
+            throw new ForbiddenException("Only routines on your own list can be shared, and not one a trainer assigned you.");
         }
         return routine;
     }

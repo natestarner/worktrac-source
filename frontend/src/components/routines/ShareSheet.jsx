@@ -3,6 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { shareRoutine, stopSharingRoutine } from '../../api/shared';
 import { queryKeys } from '../../api/queryKeys';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { useSharedRoutine } from '../../hooks/useSharedRoutine';
+import { formatRestTime } from '../../utils/datetime';
+import { isTimedRoutine, roundsLabel, UNTIL_DONE } from '../../utils/timedSteps';
 import { copyText } from '../../lib/copyText';
 import { canShareLink, shareLink } from '../../lib/native';
 import Button from '../shared/Button';
@@ -127,6 +130,7 @@ export default function ShareSheet({ routine, personId, onClose }) {
             </p>
           </>
         )}
+        {link && <SharePreview code={link.code} />}
         <p className="share-sheet-visibility">
           Anyone with the link sees this routine&rsquo;s name, exercises, times and step notes. Not your history or
           targets.
@@ -139,4 +143,37 @@ export default function ShareSheet({ routine, personId, onClose }) {
       </div>
     </Modal>
   );
+}
+
+// What the link shows, read from the link itself (GET /api/shared/{code}, the page anyone with it
+// opens), so the sharer sees any step note before sending it (round 2: notes stay in shared links).
+// Nothing here while it loads or if the read fails; the visibility line above still says what goes.
+function SharePreview({ code }) {
+  const { routine: shared } = useSharedRoutine(code);
+  if (!shared) return null;
+  const timed = isTimedRoutine(shared);
+  const rounds = roundsLabel(shared);
+  return (
+    <section className="share-preview" aria-label="What the link shows">
+      <div className="share-preview-label">What the link shows</div>
+      <div className="share-preview-name">{shared.name}</div>
+      {rounds && <div className="share-preview-meta">{rounds}</div>}
+      <ol className="share-preview-steps">
+        {(shared.exercises ?? []).map((step, i) => (
+          <li key={i}>
+            <span className="share-preview-step">
+              {step.exerciseName}
+              {timed && stepTime(step) && <span className="share-preview-time">{` · ${stepTime(step)}`}</span>}
+            </span>
+            {step.note && <span className="share-preview-note">{step.note}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function stepTime(step) {
+  if (step.stepMode === UNTIL_DONE) return 'Until done';
+  return step.durationSeconds > 0 ? formatRestTime(step.durationSeconds) : null;
 }

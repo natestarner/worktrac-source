@@ -555,8 +555,9 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Sharing a routine by link</h3>
         <p>
-          On a routine you made yourself, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it,
-          and its card is marked <strong>Shared</strong> while the link is on.{' '}
+          On a routine on your own list, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it,
+          and its card is marked <strong>Shared</strong> while the link is on. The share sheet shows
+          exactly what the link shows, step notes included, before you send it.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
           Anyone with the link sees the routine&rsquo;s name, its exercises, their times and step notes,
           and &ldquo;Shared by&rdquo; with your first name and last initial. Nothing else of yours: not
@@ -572,9 +573,10 @@ export default function HelpTab() {
         <p>
           <T>Stop sharing</T> (in the same menu, or in the share sheet) turns the link off at once, and
           anyone who opens it is told it isn&rsquo;t active. Copies already made stay with whoever made
-          them. Deleting the routine turns its link off too. Only routines you made can be shared: not
-          a copy you added from someone&rsquo;s link or Explore, and not one a trainer assigned you (or
-          a copy of either). Opening your own link shows <T>Open</T> instead of Add.
+          them. Deleting the routine turns its link off too. A copy you added from someone else can be
+          shared on too, and then reads &ldquo;Shared by&rdquo; you. A routine a trainer assigned you
+          can&rsquo;t be shared. Opening your own link, or one you&rsquo;ve already added, shows{' '}
+          <T>Open</T> instead of Add.
         </p>
 
         <h3 className="help-h3">Explore</h3>

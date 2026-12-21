@@ -93,10 +93,15 @@ required checks, (c) the two lower retries after loop 1.
   count counts distinct exercises; Help's sort/reorder line. Local test data: Duet's round-1
   "Client Starter (copy)" on Casey was deleted (made before the fix, it still read as Casey's own);
   Fran's round-1 copy of Pat's Push Day was deleted by the API check.
-- Known, not fixed: Copy to copies made before this branch stamped the copier as maker, so on lower
-  and prod an old copy of someone else's routine can be shared. Nothing records where an old copy
-  came from, so no migration can find them.
+- Round 2 (d945232): every round-1 finding fixed. Nate then simplified sharing (Dec 20): any
+  routine on your own list you may change, except a trainer's assigned one; copies may be shared and
+  read "Shared by" the sharer. Round 2's Copy to change (keep the original's maker) was reverted; it
+  had also made Ben's Copy to of Nate's Family Legs read "Managed by Nate" once made Family. Step
+  notes stay in links, with a preview in the share sheet.
+- Round 3 (Dec 20): the simpler rule, the share sheet's preview, "In your routines" with Open on a
+  shared page you already added, "Add" when the button asks who for. The header's account name at
+  320px predates this loop (#708, Dec 13: the name gives way with "…").
 
 ## Status
 
-Round 2 up Dec 20; waiting on Duet.
+Round 3 up Dec 20; waiting on Duet.

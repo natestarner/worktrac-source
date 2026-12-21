@@ -131,25 +131,32 @@ function SharedRoutineBody({ code, signedIn }) {
   return (
     <>
       <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} />
-      {signedIn ? <SignedInBar code={code} name={shared.name} /> : <SignUpBar code={code} name={shared.name} />}
+      {signedIn ? <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} /> : <SignUpBar code={code} name={shared.name} />}
     </>
   );
 }
 
-// Your own link (the routine is in your own list with this code): nothing to add, so it says so and
-// opens the routine (round 1). Read from the list this device holds; while it hasn't loaded, Add is
-// offered, and Add on your own routine opens it anyway ("Already in your routines").
-function SignedInBar({ code, name }) {
+// Nothing to add (round 1 and round 2), read from the lists this device holds:
+//   your own link (on your own list with this code): "This is your routine." with Open
+//   already added for the person on screen (a copy with this name, marked as from this sharer, the
+//   Explore card's "In your routines" match): "In your routines." with Open
+// While a list hasn't loaded, Add is offered, and Add on a routine you have opens it anyway ("Already
+// in your routines"). A copy you renamed isn't matched; Add opens it then too.
+function SignedInBar({ code, name, sharedBy }) {
   const { selfPersonId } = useAccountAccess();
-  const { routines } = useRoutines(selfPersonId);
+  const { activePersonId } = useAppState();
+  const { routines: ownList } = useRoutines(selfPersonId);
+  const { routines: activeList } = useRoutines(activePersonId);
   const navigate = useNavigate();
-  const yours = routines.find((r) => r.shareCode === code);
-  if (yours) {
+  const yours = ownList.find((r) => r.shareCode === code);
+  const added = yours ? null : activeList.find((r) => r.sourceName === sharedBy && r.name === name);
+  const have = yours ?? added;
+  if (have) {
     return (
       <div className="routine-page-bar shared-routine-bar">
-        <p className="shared-routine-bar-hint">This is your routine.</p>
+        <p className="shared-routine-bar-hint">{yours ? 'This is your routine.' : 'In your routines.'}</p>
         <div className="shared-routine-bar-buttons">
-          <Button variant="primary" onClick={() => navigate(routinePagePath(yours.id))} style={{ flex: 1 }}>
+          <Button variant="primary" onClick={() => navigate(routinePagePath(have.id))} style={{ flex: 1 }}>
             Open
           </Button>
         </div>
@@ -248,8 +255,9 @@ function AddBar({ code, name }) {
     <div className="routine-page-bar">
       <div className="shared-routine-add">
         <OfflineDisabledWrap message="Adding a routine needs a connection.">
+          {/* "Add" when it asks who for: "my routines" isn't true when it may be someone else's. */}
           <Button variant="primary" onClick={onAdd} disabled={pending} aria-label={`Add ${name}`} style={{ width: '100%' }}>
-            Add to my routines
+            {choices.length > 1 ? 'Add' : 'Add to my routines'}
           </Button>
         </OfflineDisabledWrap>
         {/* The reason the button is off, as words under it rather than OfflineDisabledWrap's hover

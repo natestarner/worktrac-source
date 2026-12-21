@@ -98,10 +98,8 @@ public class ExploreService {
                 creator.getPhotoFocus()), routines);
     }
 
-    // Made by the Huddle login itself: never a copy it added from someone's link (the same "only your
-    // own" rule as sharing, RoutineService#mayShare).
     private static boolean isCreators(Routine routine, Creator creator) {
-        return creator.getLoginUserId().equals(routine.getCreatedByUserId()) && routine.getSourceRoutineId() == null;
+        return creator.getLoginUserId().equals(routine.getCreatedByUserId());
     }
 
     // ── The admin Explore page ─────────────────────────────────────────────────────────────────
