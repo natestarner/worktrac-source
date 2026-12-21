@@ -30,6 +30,14 @@
 //   nate+seed-pro@starner.co    Pro trainer (Riley), with client Casey (private by default on Pro)
 //   nate+seed-client@starner.co Casey's client login in Riley's practice
 //   nate+seed-huddle@starner.co Explore's Huddle login (its routines, seedHuddleExplore)
+//   Duet loop 3 (privacy), all clients of Riley's private practice:
+//   nate+seed-client2@starner.co   Jordan, a second private client with her own exercise
+//   nate+seed-removable@starner.co Morgan, in no other household: removing the login deletes it
+//                                  (rerunning the seed makes a fresh one)
+//   nate+seed-twohouse@starner.co  Taylor, also a member of Pat's household: removing either
+//                                  login keeps it
+//   nate+seed-invited@starner.co   Quinn, with an invitation waiting from Pat's household:
+//                                  removing the login keeps it until that invitation expires
 //   nate+huddleadmin@starner.co   Admin (local ADMIN_EMAILS default), Free household
 //
 // Routines (seedNateRoutines, below): twelve on Nate's list covering every case the routine card
@@ -45,6 +53,7 @@
 // Never fatal to `/run-local`: every failure is a warning on stderr and the script exits 0.
 
 import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -80,7 +89,15 @@ const HOUSEHOLDS = [
     ],
   },
   { email: 'nate+seed-free@starner.co', accountName: 'Free Household', personName: 'Fran', plan: 'FREE' },
-  { email: 'nate+seed-plus@starner.co', accountName: 'Plus Household', personName: 'Pat', plan: 'PLUS' },
+  {
+    email: 'nate+seed-plus@starner.co',
+    accountName: 'Plus Household',
+    personName: 'Pat',
+    plan: 'PLUS',
+    // Taylor is also Riley's client (one login, two households). Quinn gets an invitation that is
+    // left waiting (seedLoginRemoval), for the same address Riley's Quinn signs in with.
+    people: [{ name: 'Taylor', memberEmail: 'nate+seed-twohouse@starner.co' }, { name: 'Quinn' }],
+  },
   // Explore's Huddle login (Duet loop 2): its own routines are what Explore can show.
   { email: HUDDLE_EMAIL, accountName: 'Huddle', personName: 'Huddle', plan: 'PLUS' },
   {
@@ -88,7 +105,13 @@ const HOUSEHOLDS = [
     accountName: "Riley's Training",
     personName: 'Riley',
     plan: 'PRO',
-    people: [{ name: 'Casey', memberEmail: 'nate+seed-client@starner.co' }],
+    people: [
+      { name: 'Casey', memberEmail: 'nate+seed-client@starner.co' },
+      { name: 'Jordan', memberEmail: 'nate+seed-client2@starner.co' },
+      { name: 'Morgan', memberEmail: 'nate+seed-removable@starner.co' },
+      { name: 'Taylor', memberEmail: 'nate+seed-twohouse@starner.co' },
+      { name: 'Quinn', memberEmail: 'nate+seed-invited@starner.co' },
+    ],
   },
   {
     email: 'nate+huddleadmin@starner.co',
@@ -701,6 +724,107 @@ async function seedSharing() {
   console.log(`  nate+seed-pro@starner.co   Riley's Old Link stopped: ${oldLink.url} (isn't active)`);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Duet loop 3: privacy fixes and sharing follow-ups.
+//   - Casey and Jordan (Riley's private clients) each have their own exercise, so a probe by id
+//     from one for the other's is the P1 check (it must be "We couldn't find that exercise").
+//   - Quinn's address has an invitation waiting from Pat's household (P3's "kept" case).
+//   - Sign-up records 120 days old and 10 days old for a made-up address (P4): the nightly clean-up
+//     deletes the first and keeps the second.
+//   - Nate's "Cues Circuit", a timed routine with step notes (S1).
+//   - Nate's copy of Pat's Push Day from its link, renamed "Pat's Pushes" (S5).
+// ---------------------------------------------------------------------------------------------
+
+async function seedPrivateClientExercises() {
+  for (const [email, name, key] of [
+    ['nate+seed-client@starner.co', "Casey's Rehab Shoulder Raise", 'seed-casey-rehab'],
+    ['nate+seed-client2@starner.co', "Jordan's Knee Rehab Step-Up", 'seed-jordan-rehab'],
+  ]) {
+    const session = await devSession(email);
+    if (!session) throw new Error(`${email} is not there`);
+    const exercise = await ownExercise(session.token, name, key);
+    console.log(`  ${email.padEnd(30)} own exercise "${name}" (id ${exercise.id})`);
+  }
+}
+
+async function seedLoginRemoval() {
+  const pat = await devSession('nate+seed-plus@starner.co');
+  if (!pat) throw new Error('nate+seed-plus@starner.co is not there');
+  const people = (await call('GET', '/api/people', { token: pat.token })).body;
+  const quinn = people.find((p) => p.name === 'Quinn');
+  if (!quinn) throw new Error("Quinn is not in Pat's household");
+  const logins = await call('GET', '/api/account/logins', { token: pat.token });
+  const held = logins.ok && JSON.stringify(logins.body).includes('nate+seed-invited@starner.co');
+  if (!held) {
+    const res = await call('POST', `/api/account/logins/${quinn.id}/invite`, {
+      token: pat.token,
+      body: { email: 'nate+seed-invited@starner.co' },
+    });
+    if (!res.ok) throw new Error(`Inviting Quinn failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  console.log("  nate+seed-plus@starner.co  Quinn's invitation waiting (nate+seed-invited)");
+}
+
+function databaseName() {
+  const envFile = path.join(REPO_ROOT, '.env.worktree');
+  if (existsSync(envFile)) {
+    const match = readFileSync(envFile, 'utf8').match(/^WORKTREE_SLUG=(\S+)/m);
+    if (match) return `worktrac_${match[1]}`;
+  }
+  return 'worktrac';
+}
+
+// No API writes a sign-up record with a past date, so this goes straight to this worktree's own
+// database on the shared container (scripts/db.sh's credentials, local only).
+async function seedOldSignUpRecords() {
+  const email = 'nate+seed-signup-records@starner.co';
+  const sql = `SET NOCOUNT ON;
+DELETE FROM registration_events WHERE email = N'${email}';
+INSERT INTO registration_events (email, event_type, detail, ip_address, created_at) VALUES
+  (N'${email}', N'REGISTER_STARTED', N'seed: 120 days old, the nightly clean-up deletes it', N'192.0.2.10', DATEADD(day, -120, SYSUTCDATETIME())),
+  (N'${email}', N'REGISTER_STARTED', N'seed: 10 days old, kept', N'192.0.2.11', DATEADD(day, -10, SYSUTCDATETIME()));`;
+  const run = spawnSync('docker', ['exec', 'worktrac-sqlserver', '/opt/mssql-tools18/bin/sqlcmd', '-C',
+    '-S', 'localhost', '-U', 'sa', '-P', 'LocalDev123!', '-d', databaseName(), '-b', '-Q', sql],
+  { encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  if (run.status !== 0) throw new Error(`sqlcmd failed: ${(run.stderr || run.stdout || '').trim()}`);
+  console.log(`  ${email} sign-up records 120 and 10 days old`);
+}
+
+async function seedStepNotesAndRenamedCopy() {
+  const nate = await devSession('nate@starner.co');
+  if (!nate) throw new Error('nate@starner.co is not there');
+  const { take } = catalogFinder((await call('GET', '/api/exercises', { token: nate.token })).body);
+  await ensureRoutineAs(nate.token, nate.person.id, {
+    name: 'Cues Circuit',
+    routineType: 'timed',
+    exercises: [
+      step(take('Barbell Back Squat'), { stepMode: 'until_done', note: 'Brace before you unrack. Knees track over toes.' }),
+      step(take('Push-Up'), { stepMode: 'until_done', restAfterSeconds: 30, note: 'Elbows at 45 degrees.\nFull lockout at the top.' }),
+      step(take('Plank'), { stepMode: 'countdown', durationSeconds: 45, note: 'Squeeze glutes; no sagging hips.' }),
+    ],
+  });
+  console.log('  nate@starner.co            Cues Circuit has step notes');
+
+  const pat = await devSession('nate+seed-plus@starner.co');
+  if (!pat) throw new Error('nate+seed-plus@starner.co is not there');
+  const push = (await listRoutines(pat.token, pat.person.id)).find((r) => r.name === "Pat's Push Day");
+  const code = push?.shareCode;
+  if (!code) throw new Error("Pat's Push Day isn't shared (run the sharing seed first)");
+  const added = await call('POST', `/api/shared/${code}/add`, { token: nate.token, body: { personId: nate.person.id } });
+  if (!added.ok) throw new Error(`Adding Pat's Push Day failed: ${added.status} ${JSON.stringify(added.body)}`);
+  const copy = (await listRoutines(nate.token, nate.person.id)).find((r) => r.id === (added.body.routine?.id ?? added.body.id));
+  if (!copy) throw new Error("Nate's copy of Pat's Push Day isn't on his list");
+  if (copy.name !== "Pat's Pushes") {
+    const body = {
+      name: "Pat's Pushes",
+      exercises: copy.exercises.map((e) => ({ id: e.id, exerciseId: e.exerciseId })),
+    };
+    const res = await call('PUT', `/api/people/${nate.person.id}/routines/${copy.id}`, { token: nate.token, body });
+    if (!res.ok) throw new Error(`Renaming the copy failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  console.log(`  nate@starner.co            Pat's Push Day added from its link and renamed "Pat's Pushes"`);
+}
+
 async function main() {
   console.log(`Seeding local test accounts on ${BASE}...`);
   await requireLocalProfile();
@@ -720,6 +844,10 @@ async function main() {
     ['PR tie exercise', seedTieExercise],
     ['Explore', seedHuddleExplore],
     ['sharing', seedSharing],
+    ['private clients\' exercises', seedPrivateClientExercises],
+    ['login removal', seedLoginRemoval],
+    ['sign-up records', seedOldSignUpRecords],
+    ['step notes and renamed copy', seedStepNotesAndRenamedCopy],
   ]) {
     try {
       await seed();
