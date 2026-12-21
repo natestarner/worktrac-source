@@ -346,7 +346,8 @@ the same index, else **the last set logged today**, else `weight: null`. Three t
   "blank is never a gate").** `exercises.load_type` (V107, `utils/exerciseLoad.js`) is read from
   the CATALOG row, which `LogTab` passes in as `loadType` like the muscles:
   - **`bodyweight`** (pull-ups, planks; set by V108 for the library, chosen on Add exercise for
-    your own): a blank shows as **0** under **"Added"** (`Added (lb)`; "Added weight (lb)" wrapped to two lines on an iPhone), and Log set is one tap.
+    your own): a blank shows as **0** under **"Added"** (`Added (lb)` is the field's name; the
+    visible label drops the unit, which shows once, under the number, Duet loop 4; "Added weight (lb)" wrapped to two lines on an iPhone), and Log set is one tap.
   - **`external`** (the default, and what any unknown or missing value reads as): a blank stays an
     em dash, the box is highlighted (`stepper-value--needed`), **Log set is disabled and reads
     "Enter a weight"**, and the muted line **"Enter 0 for bodyweight"** under it says how to log
@@ -819,6 +820,16 @@ returns is preserved exactly.
   `personExercises` when the cached list lacks the set's exercise (and holds no temp exercise, which
   a refetch would drop). LogTab's refresh on the way back to the picker can be answered before the
   set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
+- **The Log page's top (Duet loop 4): routines in a sideways row, favorites as a grid.** "Start a
+  routine" shows the first four routines (`ROUTINE_PREVIEW_COUNT`) as cards in a scroll-snap row;
+  with more, an "All N" link (`aria-label="All N routines"`) goes to the Routines tab. There is no
+  expand-in-place for routines any more. Favorites are a two-column grid (three from 720px) of
+  pictured tiles, each with its LAST SET from the History already on the device
+  (`utils/favoriteLastLines.js` over `useHistory(personId, { fetch: false })`: no request, and
+  nothing when History isn't held), the "+ Add your own exercise" tile last (it carries the tour's
+  anchor). Past seven favorites, "Show all N favorites" / "Collapse favorites" as before. Previously
+  Logged stays the bounded chip group described above. The tiles keep the picker's order: last set
+  is shown, never sorted by.
 - **Expanded state is local `useState` + `key={activePersonId}` on `<ExercisePicker>`.** The picker
   is NOT unmounted by a person switch on its own (AppShell navigates to that person's `lastTab`,
   usually this one), so without the key one person's expanded list shows on the next person's
@@ -1121,14 +1132,16 @@ is selectable and searchable the moment the modal closes.
 Mechanism and the general form of the rule: `.claude/rules/offline-internals.md`. Post-mortem:
 `docs/incidents/2026-08-19-exercise-create-navigation-lost-online.md`.
 
-## The strip under the name: "About this exercise" + the exercise's actions (2026-11-06)
+## The strip under the name: "About this exercise" + the exercise's actions (2026-11-06; Duet loop 4)
 
-The exercise's picture and its name share the first line (`.exercise-detail-head`, 2026-12-16);
-directly under it, `ExerciseAboutStrip` holds the About
-button (the Vitruvian Man glyph, `IconVitruvian`, at the same 18px as the actions -- it was a
-tiny shaded body until 2026-11-08 -- plus the main muscles' names when there is room), the
-favorite / session-note / customize buttons, and the how-to video slot. Tapping About opens
-`ExerciseAboutSheet` (muscles on a body, front and back). Decided with Nate; plan in the PR.
+The exercise's picture, its name and the favorite star share the first line
+(`.exercise-detail-head`; the star moved up there in Duet loop 4). Directly under it,
+`ExerciseAboutStrip` holds two fixed rows: the About LINE (the Vitruvian Man glyph, the main
+muscles' names or "About this exercise", a chevron), which opens `ExerciseAboutSheet` (muscles on a
+body, front and back), and the labeled 40px actions **How-to / Note / Customize** (`.exercise-action`,
+44px tap area). They were a row of five icons until Duet loop 4. **Each keeps its old accessible name
+as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this session", "Customize
+this exercise"), and shows a short word.
 
 - **Fixed height, and nothing in it waits on data.** It renders synchronously from the props, and
   an exercise with no muscles gets the same box. The steppers sit below it.
@@ -1142,14 +1155,11 @@ favorite / session-note / customize buttons, and the how-to video slot. Tapping 
   every preview open with the same picture beside the muscle names (`.exercise-about-head`; the
   lists stack in one column below a 320px head, where two columns overflowed).
   `parity-log-exercise-pictures.spec.ts` covers chips, head and sheet in all four modes.
-- **The layout follows the strip's own width** (`@container`, index.css), never the device:
-  narrow = five equal slots, no muscle text; wide = the About button takes the spare width.
-- **The video slot is always present, and last, and never empty.** With no video it holds "No
-  how-to video" (`IconPlayOff`, play struck through), which opens the same video sheet saying
-  there is none -- an empty slot read as missing or broken (2026-11-08). The actions never shift
-  sideways between exercises. With one (`exercise.video` on the catalog row, library only,
-  read through `utils/exerciseVideo.js` like the muscles) it holds "Show how-to video", which
-  opens `ExerciseVideoSheet`: the video ALONE. **One icon, one sheet** (decided 2026-11-08): the
+- **No How-to button without a video** (Duet loop 4, approved by Nate; it was a struck-through
+  "No how-to video" icon from 2026-11-08). How-to comes first in the row, so Note and Customize
+  move left on an exercise without one; the row's height never changes. With a video
+  (`exercise.video` on the catalog row, library only, read through `utils/exerciseVideo.js` like the
+  muscles) it opens `ExerciseVideoSheet`: the video ALONE. **One icon, one sheet** (decided 2026-11-08): the
   body opens only the muscles, play only the video. It used to be one sheet, scrolled to the video
   when opened from play -- and on iOS Safari that `scrollIntoView` also scrolled the page behind
   the fixed overlay, leaving the header and its X above the screen with no way back. **Never
@@ -1214,6 +1224,17 @@ the page above the keyboard, so a portrait phone typing a weight is ~390x300, wh
 "landscape". Without the width gate the form's grid column computed to 0px (on prod from July to
 2026-11-27). The same goes for any new height-based query. `log-keyboard-shrink.spec.ts`
 (`@critical`) pins it. `docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`.
+
+### The empty sets column (Duet loop 4, option A)
+
+On the two-column layout only, an exercise with no sets this session shows a quiet placeholder in
+the sets column ("This session", "Nothing logged yet", "{Name}'s sets show up here as you log
+them."; "Your sets" in a one-person household) instead of an empty column. It is
+`.log-sets-empty`, `display: none` outside that media query, so a phone in portrait draws nothing
+new. Not while `sessionSetsQuery.isLoading`, so a slow first read never reads as "nothing". The real
+list is `.log-sets-list`; the placeholder repeats its "This session" heading, so tests that mean "the
+list is showing" must look for `.log-sets-list`, never the heading text. Not a connectivity branch:
+`displaySets` already folds in queued sets, so the swap to the list is the same in every mode.
 
 ## Editable temp rows
 

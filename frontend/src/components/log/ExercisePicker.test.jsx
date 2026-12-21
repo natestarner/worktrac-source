@@ -23,6 +23,10 @@ vi.mock('../../hooks/useAccountAccess', () => ({
   useAccountAccess: () => ({ canWritePerson: () => true, readOnlyMessage: () => '' }),
 }));
 
+// Each favorite's last line reads the History already on the device (useHistory, fetch: false).
+let mockHistory = [];
+vi.mock('../../hooks/useHistory', () => ({ useHistory: () => ({ history: mockHistory }) }));
+
 const NOTHING_HIDDEN = { overflowing: false, firstHiddenIndex: -1 };
 
 function renderPicker(props = {}) {
@@ -204,62 +208,103 @@ describe('ExercisePicker search trigger', () => {
 // The routine quick-start block sits ABOVE the search field, so its length is what decides
 // whether the rest of the picker starts below the fold. Unlike the chip groups this bound is a
 // plain slice, so it is fully testable here.
-describe('ExercisePicker routine quick-start bound', () => {
+describe('ExercisePicker routine quick-start row', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useChipRowOverflow.mockReturnValue(NOTHING_HIDDEN);
   });
 
-  it('shows every routine, and no disclosure, at four or fewer', () => {
+  it('shows every routine, and no "All" link, at four or fewer', () => {
     renderPicker({ routines: routines(4) });
 
     expect(screen.getByText('Routine 4')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^All / })).not.toBeInTheDocument();
   });
 
-  it('shows only the first four beyond that, and names the count in the control', () => {
+  it('shows the first four in the person\u2019s order beyond that, and "All N" opens the Routines tab', () => {
     renderPicker({ routines: routines(14) });
 
     expect(screen.getByText('Routine 4')).toBeInTheDocument();
     expect(screen.queryByText('Routine 5')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show all 14 routines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show all .* routines/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All 14 routines' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/app/routines');
   });
 
-  it('expands to the full list and collapses again', () => {
-    renderPicker({ routines: routines(14) });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 14 routines' }));
-    expect(screen.getByText('Routine 14')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse routines' }));
-    expect(screen.queryByText('Routine 14')).not.toBeInTheDocument();
-    expect(screen.getByText('Routine 4')).toBeInTheDocument();
+  it('lays the cards in one sideways row', () => {
+    const { container } = renderPicker({ routines: routines(6) });
+    expect(container.querySelectorAll('.picker-routines > .routine-card')).toHaveLength(4);
   });
 
-  it('puts the routine disclosure below the routine list', () => {
-    const { container } = renderPicker({ routines: routines(14) });
-
-    const list = container.querySelector('.routines-list');
-    const disclosure = screen.getByRole('button', { name: 'Show all 14 routines' });
-
-    // eslint-disable-next-line no-bitwise
-    expect(list.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  // Starting a routine is the point of the block; collapsing must not have cost the handler. The
-  // card's round Start starts it; its name opens the routine's page (the routines list hand-off).
-  it('still starts a routine revealed by expanding', () => {
+  // The card's round Start starts it; its name opens the routine's page (the routines list hand-off).
+  it('starts a routine from its card, and its name opens the routine', () => {
     const onStartRoutine = vi.fn();
     const onOpenRoutine = vi.fn();
     renderPicker({ routines: routines(14), onStartRoutine, onOpenRoutine });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 14 routines' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start Routine 9' }));
-    expect(onStartRoutine).toHaveBeenCalledWith(expect.objectContaining({ name: 'Routine 9' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Routine 3' }));
+    expect(onStartRoutine).toHaveBeenCalledWith(expect.objectContaining({ name: 'Routine 3' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Routine 9' }));
-    expect(onOpenRoutine).toHaveBeenCalledWith(expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Routine 3' }));
+    expect(onOpenRoutine).toHaveBeenCalledWith(3);
     expect(onStartRoutine).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ExercisePicker favorites grid', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockHistory = [];
+    useChipRowOverflow.mockReturnValue(NOTHING_HIDDEN);
+  });
+
+  it('ends the grid with "+ Add your own exercise", the one such button on the page', () => {
+    const onAddExercise = vi.fn();
+    const { container } = renderPicker({ personExercises: exercises(3, { favorite: true }), onAddExercise });
+
+    const tiles = container.querySelectorAll('.favorite-grid > button');
+    expect(tiles).toHaveLength(4);
+    expect(tiles[3]).toHaveTextContent('Add your own exercise');
+    expect(screen.getAllByRole('button', { name: /Add your own exercise/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '+ Add your own exercise' })).toBe(tiles[3]);
+    fireEvent.click(tiles[3]);
+    expect(onAddExercise).toHaveBeenCalledWith('');
+  });
+
+  it('shows seven, then "Show all N favorites" expands and collapses', () => {
+    renderPicker({ personExercises: exercises(9, { favorite: true }) });
+
+    expect(screen.getByRole('button', { name: 'Exercise 7' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Exercise 8' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 9 favorites' }));
+    expect(screen.getByRole('button', { name: 'Exercise 9' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse favorites' }));
+    expect(screen.queryByRole('button', { name: 'Exercise 9' })).not.toBeInTheDocument();
+  });
+
+  it('offers no disclosure while every favorite fits', () => {
+    renderPicker({ personExercises: exercises(7, { favorite: true }) });
+    expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
+  });
+
+  // From History already on the device: the best set of the newest workout holding it, and when.
+  it('gives a favorite its last line from History on the device, and none without one', () => {
+    mockHistory = [
+      {
+        id: 2,
+        startedAt: new Date().toISOString(),
+        entries: [{ exerciseId: 1, sets: [{ weight: 15, unit: 'lb', reps: 8 }, { weight: 20, unit: 'lb', reps: 5 }] }],
+      },
+      { id: 1, startedAt: '2020-01-01T10:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 50, unit: 'lb', reps: 5 }] }] },
+    ];
+    renderPicker({ personExercises: exercises(2, { favorite: true }) });
+
+    const first = screen.getByRole('button', { name: 'Exercise 1' });
+    expect(first.querySelector('.favorite-tile-last')).toHaveTextContent('20 lb × 5 · today');
+    expect(screen.getByRole('button', { name: 'Exercise 2' }).querySelector('.favorite-tile-last')).toBeNull();
   });
 });
 
@@ -270,16 +315,16 @@ describe('ExercisePicker exercise group bounds', () => {
 
   it('offers no disclosure while everything fits', () => {
     useChipRowOverflow.mockReturnValue(NOTHING_HIDDEN);
-    renderPicker({ personExercises: exercises(3, { favorite: true }) });
+    renderPicker({ personExercises: exercises(3) });
 
     expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
   });
 
   it('offers a disclosure naming the group once chips are cut off', () => {
     useChipRowOverflow.mockReturnValue({ overflowing: true, firstHiddenIndex: 2 });
-    renderPicker({ personExercises: exercises(5, { favorite: true }) });
+    renderPicker({ personExercises: exercises(5) });
 
-    expect(screen.getByRole('button', { name: 'Show all 5 favorites' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show all 5 exercises' })).toBeInTheDocument();
   });
 
   // The label rule from frontend-core.md, pinned rather than remembered: Playwright matches an
@@ -288,14 +333,14 @@ describe('ExercisePicker exercise group bounds', () => {
   it('gives each group a disclosure label that does not contain the other', () => {
     useChipRowOverflow.mockReturnValue({ overflowing: true, firstHiddenIndex: 1 });
     renderPicker({
-      personExercises: [...exercises(3, { favorite: true, prefix: 'Fav' }), ...exercises(4, { prefix: 'Other' })],
+      personExercises: [...exercises(9, { favorite: true, prefix: 'Fav' }), ...exercises(4, { prefix: 'Other' })],
     });
 
     const labels = screen
       .getAllByRole('button', { name: /Show all/ })
       .map((button) => button.textContent);
 
-    expect(labels).toEqual(['Show all 3 favorites', 'Show all 4 exercises']);
+    expect(labels).toEqual(['Show all 9 favorites', 'Show all 4 exercises']);
     expect(labels[0].includes(labels[1])).toBe(false);
     expect(labels[1].includes(labels[0])).toBe(false);
   });
@@ -305,7 +350,7 @@ describe('ExercisePicker exercise group bounds', () => {
   // would be true only to a sighted mouse user.
   it('marks the chips past the cut inert, and only those', () => {
     useChipRowOverflow.mockReturnValue({ overflowing: true, firstHiddenIndex: 2 });
-    renderPicker({ personExercises: exercises(4, { favorite: true }) });
+    renderPicker({ personExercises: exercises(4) });
 
     expect(screen.getByLabelText('Exercise 1')).not.toHaveAttribute('inert');
     expect(screen.getByLabelText('Exercise 2')).not.toHaveAttribute('inert');
@@ -315,17 +360,17 @@ describe('ExercisePicker exercise group bounds', () => {
 
   it('drops the clip and the inert marks when expanded, and restores them on collapse', () => {
     useChipRowOverflow.mockReturnValue({ overflowing: true, firstHiddenIndex: 2 });
-    const { container } = renderPicker({ personExercises: exercises(4, { favorite: true }) });
+    const { container } = renderPicker({ personExercises: exercises(4) });
 
     expect(container.querySelector('.picker-chip-wrap--clipped')).not.toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 4 favorites' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 4 exercises' }));
     expect(container.querySelector('.picker-chip-wrap--clipped')).toBeNull();
     expect(screen.getByLabelText('Exercise 4')).not.toHaveAttribute('inert');
 
     // The control has to survive expansion -- collapsing is the only way back, and the hook
     // reports `overflowing: false` while expanded precisely because nothing is clipped then.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse favorites' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse exercises' }));
     expect(container.querySelector('.picker-chip-wrap--clipped')).not.toBeNull();
     expect(screen.getByLabelText('Exercise 4')).toHaveAttribute('inert');
   });
@@ -334,11 +379,11 @@ describe('ExercisePicker exercise group bounds', () => {
   // decoration on a label, and it sat nowhere near the place the list actually stops.
   it('puts the disclosure below its list, not up beside the section heading', () => {
     useChipRowOverflow.mockReturnValue({ overflowing: true, firstHiddenIndex: 2 });
-    const { container } = renderPicker({ personExercises: exercises(5, { favorite: true }) });
+    const { container } = renderPicker({ personExercises: exercises(5) });
 
     const wrap = container.querySelector('.picker-chip-wrap');
-    const disclosure = screen.getByRole('button', { name: 'Show all 5 favorites' });
-    const heading = screen.getByText('Favorites');
+    const disclosure = screen.getByRole('button', { name: 'Show all 5 exercises' });
+    const heading = screen.getByText('Previously Logged');
 
     // eslint-disable-next-line no-bitwise
     expect(wrap.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -351,14 +396,14 @@ describe('ExercisePicker exercise group bounds', () => {
   // flipping it is what makes collapsing read as the inverse rather than a second control.
   it('points the chevron down while collapsed and up while expanded', () => {
     useChipRowOverflow.mockReturnValue({ overflowing: true, firstHiddenIndex: 2 });
-    renderPicker({ personExercises: exercises(5, { favorite: true }) });
+    renderPicker({ personExercises: exercises(5) });
 
-    const collapsed = screen.getByRole('button', { name: 'Show all 5 favorites' });
+    const collapsed = screen.getByRole('button', { name: 'Show all 5 exercises' });
     expect(collapsed.querySelector('svg')).toHaveStyle({ transform: 'none' });
 
     fireEvent.click(collapsed);
 
-    const expanded = screen.getByRole('button', { name: 'Collapse favorites' });
+    const expanded = screen.getByRole('button', { name: 'Collapse exercises' });
     expect(expanded.querySelector('svg')).toHaveStyle({ transform: 'rotate(180deg)' });
     expect(expanded).toHaveAttribute('aria-expanded', 'true');
   });
@@ -369,7 +414,7 @@ describe('ExercisePicker exercise group bounds', () => {
     useChipRowOverflow.mockReturnValue(NOTHING_HIDDEN);
     const onSelectExercise = vi.fn();
     renderPicker({
-      personExercises: [{ id: 7, name: 'Single-Arm Dumbbell Preacher Curl', isFavorite: true }],
+      personExercises: [{ id: 7, name: 'Single-Arm Dumbbell Preacher Curl', isFavorite: false }],
       onSelectExercise,
     });
 
@@ -389,7 +434,7 @@ describe('ExercisePicker chip pictures', () => {
 
   it('draws a library exercise’s picture from the catalog row, not the person’s row', () => {
     renderPicker({
-      personExercises: [{ id: 5, name: 'Barbell Bench Press', isFavorite: true }],
+      personExercises: [{ id: 5, name: 'Barbell Bench Press', isFavorite: false }],
       catalog: STARTER_CATALOG,
     });
     const chip = screen.getByRole('button', { name: 'Barbell Bench Press' });
@@ -411,7 +456,7 @@ describe('ExercisePicker chip pictures', () => {
   // one text a test or a screen reader finds in it.
   it('keeps the picture out of the chip’s accessible name', () => {
     renderPicker({
-      personExercises: [{ id: 5, name: 'Barbell Bench Press', isFavorite: true }],
+      personExercises: [{ id: 5, name: 'Barbell Bench Press', isFavorite: false }],
       catalog: STARTER_CATALOG,
     });
     const chip = screen.getByRole('button', { name: 'Barbell Bench Press' });

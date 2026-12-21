@@ -46,6 +46,7 @@ import Modal from '../shared/Modal';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
+import { usePlayPeople } from './playPeople';
 import { IconAlert, IconChevronRight, IconMinimize } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
@@ -146,6 +147,7 @@ export default function TimedReview() {
 
   const alone = reviewPeople.length <= 1;
   const nameOf = (personId) => names[String(personId)] ?? 'Someone';
+  const personOf = usePlayPeople();
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
   const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
   const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
@@ -337,6 +339,7 @@ export default function TimedReview() {
                 <PersonPillButton
                   key={p.personId}
                   name={name}
+                  color={personOf(p.personId).color}
                   active={String(p.personId) === String(shown?.personId)}
                   onClick={() => setTab(p.personId)}
                   aria-label={count > 0 ? `${name}, ${plural(count, 'line has', 'lines have')} no numbers yet` : undefined}

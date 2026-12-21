@@ -3,6 +3,7 @@ import { addMemberLogin, loginAs, registerHousehold } from './support/auth';
 import { logSetAt, pickExercise, searchTrigger } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { closePersonSheet, openPersonSheet, personTag } from './support/peopleList';
+import { historyAction, closeHistoryMenu } from './support/history';
 
 // A "trusted" login (AccountRole.MANAGER, made assignable on Plus): a second adult sharing the iPad
 // who logs for themselves AND the kids, but never over the owner's own workouts. TrustedLoginTest
@@ -83,14 +84,16 @@ test.describe('Trusted logins', () => {
     await switchTo(page, 'Leo');
     await page.getByRole('link', { name: 'History' }).click();
     // A positive signal before asserting an absence.
-    await expect(page.getByRole('button', { name: 'Log a past workout' })).toBeEnabled();
+    await expect(await historyAction(page, 'Log a past workout')).toBeEnabled();
+    await closeHistoryMenu(page);
     await expect(page.getByRole('status').filter({ hasText: 'Viewing' })).toHaveCount(0);
 
     // Nate (the owner): read-only, and the sentence says whose they are rather than "only your own".
     await switchTo(page, 'Nate');
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'only Nate can change them' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Log a past workout' })).toBeDisabled();
+    await expect(await historyAction(page, 'Log a past workout')).toBeDisabled();
+    await closeHistoryMenu(page);
   });
 
   // The refusal on the owner's person must be a 403 through the real container -- a 401 would sign

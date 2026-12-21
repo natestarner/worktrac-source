@@ -12,7 +12,7 @@ import { waitForOutboxDrain, waitForQueryCachePersist } from './offline';
 // wrong-but-trusted month would live in -- polling past the persister's 1s throttle.
 //
 // Not a connectivity branch and not sync chrome: it asserts the result, in every mode alike.
-export async function expectHistoryMatchesServer(page: Page, request: APIRequestContext) {
+export async function expectHistoryMatchesServer(page: Page, request: APIRequestContext, { drainTimeout }: { drainTimeout?: number } = {}) {
   // A PR celebration left up by the spec would sit over the tab bar.
   const celebration = prCelebration(page);
   if (await celebration.isVisible()) {
@@ -39,7 +39,7 @@ export async function expectHistoryMatchesServer(page: Page, request: APIRequest
     await expect(page).toHaveURL(/\/app\/history/, { timeout: 2000 });
     await expect(page.getByRole('heading', { name: 'Huddle Handbook' })).toHaveCount(0, { timeout: 2000 });
   }).toPass({ timeout: 15000 });
-  await waitForOutboxDrain(page);
+  await waitForOutboxDrain(page, drainTimeout);
 
   const { apiUrl } = await (await request.get('/config.json')).json();
   const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));

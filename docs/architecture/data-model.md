@@ -319,6 +319,18 @@ who made it, "Created by you" / "Created by Sam", the Configure sheet's wording.
 carries no word like "custom": the same dumbbell is what a library exercise shows when its picture
 can't load, so only the line can say which it is.
 
+**A second, larger set for the player (Duet loop 4).** The timed player draws the exercise up to
+340px tall, where the 168px file is visibly soft. `frontend/public/exercise-images-512/` holds the
+same 460 keys at 512px, re-encoded from `huddle-exercise-thumbnails/final/512/` at the list set's
+quality (WebP q80, lossy alpha 80; ~20 KB each, ~10 MB in all) by
+`scripts/encode-exercise-images-512.py`, which only reads that folder. Only the player asks for
+them (`exerciseImageSources(key, { large: true })`, `ExerciseThumb large`), and it falls back to
+the 168px file, then the dumbbell, through the same `onError` chain. On the web they are cached as
+seen under their own `CacheFirst` entry (`exercise-images-512`, 600 entries), never precached, for
+the reason above; the App Store app ships them all. Lists keep the 168px set. A redrawn picture
+needs both files; nothing checks the 512 set against the keys, because a missing one only falls
+back to the smaller drawing.
+
 ## Search aliases (V95/V96)
 
 Lifters type "OHP", "RDL" and "military press"; the library says "Barbell Overhead Press" and

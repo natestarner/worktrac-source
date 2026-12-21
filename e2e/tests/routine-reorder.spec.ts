@@ -132,14 +132,13 @@ test.describe('Routine reordering', () => {
 
     await expect(page.getByRole('button', { name: 'Echo', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Charlie', exact: true })).toBeVisible();
-    // Fifth in the new order, so it is behind the disclosure rather than on screen.
+    // Fifth in the new order, so it is not in the row; "All 5 routines" goes to the Routines tab,
+    // which lists every one (Duet loop 4: no expand-in-place for routines).
     await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Show all 5 routines' }).click();
-    await expect(page.getByRole('button', { name: 'Delta', exact: true })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Collapse routines' }).click();
-    await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'All 5 routines' }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+    await expect(page.getByRole('button', { name: 'Start Delta', exact: true })).toBeVisible();
   });
 
   // A routine just built is the one about to be used, so it goes on TOP -- of the Routines tab and

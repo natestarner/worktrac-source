@@ -144,17 +144,18 @@ test.describe('the how-to video', () => {
     }
   });
 
-  // No video: play struck through, never an empty slot, and it says so rather than doing nothing.
-  test('an exercise with no video shows play struck through, which says there is none', async ({ page }) => {
+  // No video: no How-to button at all (Duet loop 4, approved by Nate; it was a struck-through play
+  // button), and Note and Customize move left into its place, on a row of the same height.
+  test('an exercise with no video has no How-to button, and the row keeps its height', async ({ page }) => {
     // Hammer Curl's video is taken out of the catalog by giveBenchAVideo.
     await pickExercise(page, NO_VIDEO);
     await expect(page.getByRole('button', { name: /^About this exercise/ })).toBeVisible();
     await expect(page.getByRole('button', { name: WATCH })).toHaveCount(0);
-    await page.getByRole('button', { name: 'No how-to video' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Hammer Curl' });
-    await expect(sheet.getByText('There’s no how-to video for this exercise yet.')).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Play the video' })).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'No how-to video' })).toHaveCount(0);
+    const actions = page.locator('.exercise-strip-actions .exercise-action');
+    await expect(actions).toHaveCount(2);
+    await expect(actions.first()).toHaveAccessibleName(/note/i);
+    const box = await page.locator('.exercise-strip-actions').boundingBox();
+    expect(Math.round(box!.height)).toBeGreaterThanOrEqual(40);
   });
 });

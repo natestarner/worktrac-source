@@ -8,18 +8,20 @@
 // exercise has and whether it carries a note) moved the page 12-14 times in 3,600px of scrolling,
 // up to 120px at once.
 //
-// Fitted in WebKit at iPhone 15 width (2026-11-21) against blocks forced to draw, every case within
-// 2px: 38px per block, 52px per exercise, 31.5px per row of set pills, and 18px per line of note
-// (at most two; it is clamped) plus the 6px gap the note and tag lines each leave.
+// Fitted in WebKit at iPhone 15 width against blocks forced to draw. Re-fitted 2026-12-21 (Duet loop
+// 4: each workout one card, its heading inside it) against 40 of the seeded account's workouts, every
+// one within 0.5px: 54.5px per block, 51.5px per exercise, 31.5px per row of set pills, 18px per line
+// of note (at most two; it is clamped) plus its 6px gap, and 28.5px for a line of tags. The note's
+// per-line step is the 2026-11-21 fit's: the seed holds only one-line notes.
 
-const BLOCK_PX = 38;
-const ENTRY_PX = 52;
+const BLOCK_PX = 54.5;
+const ENTRY_PX = 51.5;
 const PILL_ROW_PX = 31.5;
 const LINE_PX = 18;
 const LINE_GAP_PX = 6;
-// A workout done from a routine names it under the date ("Push Day · 52 min", phase 1d). Measured
-// in WebKit at iPhone 15 width (2026-12-04): the same block is 121px without it and 139px with it.
-export const ROUTINE_LINE_PX = 18;
+const TAG_LINE_PX = 28.5;
+// A workout done from a routine names it above the date ("Push Day · 52 min", phase 1d).
+export const ROUTINE_LINE_PX = 17.5;
 // A typical set pill ("120lb×5") and the 6px gap after it.
 const PILL_SLOT_PX = 78;
 // The average width of a character in the 12px italic note.
@@ -47,7 +49,7 @@ export function estimatedSessionBlockHeight(
   for (const entry of entries) {
     height += ENTRY_PX + PILL_ROW_PX * Math.ceil((entry.sets?.length || 0) / perRow);
     if (entry.note) height += LINE_GAP_PX + LINE_PX * Math.min(2, Math.ceil(entry.note.length / charsPerLine));
-    if (hasTags(entry)) height += LINE_GAP_PX + LINE_PX;
+    if (hasTags(entry)) height += TAG_LINE_PX;
   }
   return Math.round(height);
 }

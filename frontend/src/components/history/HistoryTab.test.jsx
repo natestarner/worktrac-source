@@ -31,6 +31,11 @@ function renderHistoryTab(routerProps) {
   );
 }
 
+// Log a past workout and Export data live in History's ··· menu (Duet loop 4).
+function openHistoryMenu() {
+  fireEvent.click(screen.getByRole('button', { name: 'History actions' }));
+}
+
 describe('HistoryTab session notes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -170,8 +175,27 @@ describe('HistoryTab offline', () => {
     renderHistoryTab();
     await act(async () => {}); // let the background person-exercises (tag map) query settle
 
+    openHistoryMenu();
     expect(screen.getByRole('button', { name: 'Log a past workout' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Export data' })).toBeDisabled();
+  });
+
+  // In the ··· sheet a tooltip never shows to a finger, so the reason is a line under the row (Duet
+  // loop 4 round 2), and the button keeps its exact name with the line as its description.
+  it('says under each action why it is off, in words', async () => {
+    onlineManager.setOnline(false);
+    renderHistoryTab();
+    await act(async () => {});
+
+    openHistoryMenu();
+    const logPast = screen.getByRole('button', { name: 'Log a past workout' });
+    expect(logPast).toHaveTextContent('Needs a connection.');
+    expect(logPast).toHaveAccessibleDescription('Needs a connection.');
+    // Nothing logged yet: that reason wins, since a connection would not change it.
+    expect(screen.getByRole('button', { name: 'Export data' })).toHaveTextContent('Nothing to export yet.');
+
+    act(() => onlineManager.setOnline(true));
+    expect(screen.getByRole('button', { name: 'Log a past workout' })).not.toHaveTextContent('Needs a connection.');
   });
 });
 
@@ -347,15 +371,15 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(mockNavigate).toHaveBeenCalledWith('/app/log', { replace: true });
   });
 
-  it('puts the "Back to" link above "Log a past workout", first on the page', async () => {
+  it('puts the "Back to" link above the History actions, first on the page', async () => {
     renderHistoryTab({
       initialEntries: [
         { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } } },
       ],
     });
     const backLink = await screen.findByRole('button', { name: '← Back to Bench Press' });
-    const logPast = screen.getByRole('button', { name: 'Log a past workout' });
-    expect(backLink.compareDocumentPosition(logPast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const actions = screen.getByRole('button', { name: 'History actions' });
+    expect(backLink.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('does not show a "Back to" link for a plain (non-deep-linked) filter', async () => {
@@ -648,6 +672,7 @@ describe('HistoryTab and the Free-tier window', () => {
     expect(await screen.findByText(/Your full history has 3 more workouts/)).toBeInTheDocument();
     // The export is full-history and unclamped, so a session hidden behind the window is still
     // something to download -- Export data must not read this the same as truly-empty history.
+    openHistoryMenu();
     expect(screen.getByRole('button', { name: 'Export data' })).not.toBeDisabled();
   });
 
@@ -661,6 +686,7 @@ describe('HistoryTab and the Free-tier window', () => {
     renderHistoryTab();
 
     expect(await screen.findByText('No workouts logged yet for Nate.')).toBeInTheDocument();
+    openHistoryMenu();
     expect(screen.getByRole('button', { name: 'Export data' })).toBeDisabled();
   });
 
@@ -887,6 +913,7 @@ describe('HistoryTab when History has never reached this device', () => {
     expect(screen.getByText('History needs a connection')).toBeInTheDocument();
     expect(screen.queryByText(/No workouts logged yet/)).not.toBeInTheDocument();
     // Export reads the server, not this device, so it is not "nothing to export".
+    openHistoryMenu();
     expect(screen.getByRole('button', { name: /Export data/ })).not.toBeDisabled();
   });
 

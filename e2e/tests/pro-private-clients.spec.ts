@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setBillingPlan, setMemberVisibility } from './support/auth';
 import { addOwnExercise, logSetButton, searchFor } from './support/exercises';
 import { addPerson } from './support/people';
+import { historyAction, closeHistoryMenu } from './support/history';
 
 // Pro's promise -- the one printed on the pricing page -- is that a trainer's clients do not see
 // each other. The backend proves the route shapes (MemberPermissionsTest); what only a browser can
@@ -42,7 +43,8 @@ test.describe('Pro — private clients', () => {
 
     // And their own screen is fully live -- private is not read-only.
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByRole('button', { name: 'Log a past workout' })).toBeEnabled();
+    await expect(await historyAction(page, 'Log a past workout')).toBeEnabled();
+    await closeHistoryMenu(page);
   });
 
   test("a client's own exercise stays out of a sibling's catalogue", async ({ page, request }) => {

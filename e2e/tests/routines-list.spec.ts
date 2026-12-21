@@ -87,7 +87,8 @@ test.describe('routines list', () => {
     ]);
     await tab(page, 'Routines').click();
     await expect.poll(() => routineNames(page)).toEqual(['Zorp Alpha', 'Zorp Gamma', 'Zorp Beta']);
-    await expect(page.getByText('3 routines', { exact: true })).toBeVisible();
+    // The count is the search's hint since Duet loop 4 ("Search 3 routines").
+    await expect(page.getByRole('searchbox', { name: 'Search routines' })).toHaveAttribute('placeholder', 'Search 3 routines');
 
     // Name A to Z, kept through a reload.
     const sort = await openRoutineSort(page);
@@ -103,7 +104,7 @@ test.describe('routines list', () => {
     // Search by name, ignoring case.
     await page.getByRole('searchbox', { name: 'Search routines' }).fill('zorp b');
     await expect.poll(() => routineNames(page)).toEqual(['Zorp Beta']);
-    await expect(page.getByText('1 of 3 routines', { exact: true })).toBeVisible();
+    await expect(page.locator('.routines-count')).toHaveText('1 of 3');
     await page.getByRole('button', { name: 'Clear search' }).click();
 
     // A chip shows only when it matches something, with its count; tapping it again lets go.

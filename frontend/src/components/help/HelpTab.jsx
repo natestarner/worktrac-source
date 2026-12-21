@@ -260,9 +260,18 @@ export default function HelpTab() {
         <h3 className="help-h3">Finding the exercise</h3>
         <p>The <T>Log</T> tab opens on your own short list, not the full library:</p>
         <ul>
-          <li><strong>Favorites:</strong> the ones you starred.</li>
+          <li>
+            <strong>Favorites:</strong> the ones you starred, two to a row, each with the best set of
+            the last workout it was in and when (&ldquo;15 lb &times; 8 &middot; today&rdquo;). That line comes
+            from the History already on your phone, so it shows with no signal too. The last tile,{' '}
+            <T>Add your own exercise</T>, makes a new one.
+          </li>
           <li><strong>Previously Logged:</strong> everything else you&rsquo;ve actually done.</li>
         </ul>
+        <p>
+          Above them, <T>Start a routine</T> shows your first four routines in a row you swipe
+          sideways. <T>All</T> beside the heading opens the <T>Routines</T> tab for the rest.
+        </p>
         <p>
           Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
           few common exercises, each with its picture. Tap one to open it. Logging a set is what puts it
@@ -533,9 +542,9 @@ export default function HelpTab() {
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
           in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, one someone
-          copies to you, or one you add from a link starts at the top. The button beside the search
-          shows how the list is sorted (<T>Your order</T>, <T>Recently done</T> or{' '}
-          <T>Name A to Z</T>); tap it to change that. To change your own order, tap it and then{' '}
+          copies to you, or one you add from a link starts at the top. How the list is sorted (
+          <T>Your order</T>, <T>Recently done</T> or <T>Name A to Z</T>) shows in small letters under
+          the search; the arrows button beside the search changes it. To change your own order, tap it and then{' '}
           <T>Reorder routines</T> (with two or more routines); drag the handles, then tap{' '}
           <T>Done</T>.{' '}
           <ChipWait />
@@ -548,9 +557,9 @@ export default function HelpTab() {
           many) narrow the list.
         </p>
         <p>
-          This is worth two minutes if you have more than a handful: the Log picker&rsquo;s{' '}
-          <T>Start a routine</T> shortcut only shows the first four, so the ones you put at the top
-          are the ones waiting for you when you walk in.
+          This is worth two minutes if you have more than a handful: the Log page&rsquo;s{' '}
+          <T>Start a routine</T> row shows the first four in your order, so the ones you put at the top
+          are the ones waiting for you when you walk in. The rest are one tap away under <T>All</T>.
         </p>
 
         <h3 className="help-h3">Sharing a routine by link</h3>
@@ -564,8 +573,9 @@ export default function HelpTab() {
           your history, your targets or anyone else in your household. <ChipWait />
         </p>
         <p>
-          Someone who opens it can sign up or sign in, then <T>Add to my routines</T> for their own
-          copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
+          to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
+          <T>Add to my routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
           copy they already have. Every plan can share and add.
@@ -696,9 +706,10 @@ export default function HelpTab() {
           </p>
           <p>
             Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
-            page: tap it to open the player again, or swipe it up (or tap the handle) to see what&rsquo;s next,
-            the targets and the checks. Its button does what the moment needs: pause, <T>Done</T>,{' '}
-            <T>Start</T> after a rest between rounds, or the checks so far on a family step. The rest timer stays
+            page: a slim bar with the step, its time and one button. Tap it or swipe it up to open the player
+            again. Its button does what the moment needs: pause, <T>Done</T>, <T>Start</T> after a rest
+            between rounds, or <T>Next</T>; on a family step it shows how many have checked in, and tapping
+            it shows each person&rsquo;s check. The rest timer stays
             out of the way while a routine plays. If Huddle is closed or your phone locks, the routine keeps
             time and opens where the clock says it is now; in the App Store app the phone also tells you each
             step change. A routine left waiting for an hour ends itself.
@@ -842,7 +853,7 @@ export default function HelpTab() {
         </p>
         <p>
           <strong>Records look the same everywhere.</strong> The same shapes, in the same single
-          colour, mark a record on the Log tab while you are still lifting &mdash; on the set you
+          color, mark a record on the Log tab while you are still lifting &mdash; on the set you
           just logged, and beside the exercise in <T>Session exercises</T> &mdash; and here
           afterwards. A record marks the set that <em>beat</em> your previous best, so matching your
           best again is not marked a second time.
@@ -907,7 +918,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
-          <T>Log a past workout</T> creates a session on a date you choose, so you can backfill a
+          <T>&middot;&middot;&middot;</T> (beside the search) &rarr; <T>Log a past workout</T> creates a session on a date you choose, so you can backfill a
           workout you did away from your phone. <ChipWait />
         </p>
 
@@ -921,7 +932,7 @@ export default function HelpTab() {
         </Note>
 
         <p>
-          <T>Export data</T> at the top of the tab downloads this person&rsquo;s complete history as a
+          <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T> downloads this person&rsquo;s complete history as a
           CSV. <ChipWait />
         </p>
       </Section>
@@ -951,7 +962,7 @@ export default function HelpTab() {
         <p>
           Some of these do not apply to every exercise. Top weight skips a pull-up and an unweighted
           hold. Best set skips those, and every Time exercise. Reps skips a Time exercise. The row
-          then shows that exercise&rsquo;s best effort in grey, and says why underneath. Those rows
+          then shows that exercise&rsquo;s best effort in gray, and says why underneath. Those rows
           drop to the bottom when you sort by the record, and stay in place under the other two sorts.
         </p>
         <p>
@@ -1007,7 +1018,7 @@ export default function HelpTab() {
         </ul>
         <p>
           Take more than one at once and you get a single celebration listing all of them, not a
-          queue of pop-ups. Each type has its own icon and colour, and the same icons mark the sets
+          queue of pop-ups. Each type has its own icon and color, and the same icons mark the sets
           in History so you can tell at a glance which kind of record each one was.
         </p>
         <p>
@@ -1176,8 +1187,8 @@ export default function HelpTab() {
           leg press has nothing to do with your son&rsquo;s.
         </p>
         <p>
-          The star and note icons sit in the row just under the exercise&rsquo;s name; the rest live
-          behind the <T>Customize</T> button beside them (the one drawn as three sliders).
+          The star sits beside the exercise&rsquo;s name. Under the name, the <T>Note</T> button adds a
+          note for this workout, and the rest live behind <T>Customize</T> beside it.
         </p>
         <p>
           For an exercise your household added, <T>Customize</T> also lets whoever added it, or the
@@ -1186,8 +1197,8 @@ export default function HelpTab() {
           you logged changes. <ChipWait />
         </p>
         <p>
-          The little figure in a circle at the start of that row is about the muscles the exercise
-          works. Tap it to see every one named: the primary muscles and the secondary ones. With the
+          The line just under the name, starting with a little figure in a circle, names the main
+          muscles the exercise works. Tap it, or the exercise&rsquo;s drawing, to see every one named: the primary muscles and the secondary ones. With the
           muscle highlighter on, they are also drawn on a body, front and back: the primary muscles
           in solid red, the secondary ones lighter. It draws a male body until you switch to female
           with the buttons under it. That choice is per person, holds for every exercise, and is saved
@@ -1199,10 +1210,10 @@ export default function HelpTab() {
           muscles are still listed by name; only the drawings are left out.
         </p>
         <p>
-          Every exercise in Huddle&rsquo;s library also has a how-to video: a play button at the
-          end of that row. Tap it and the video opens on its own. When an exercise has no video (one
-          you added yourself, or one whose video was taken off YouTube), the play button there is
-          crossed out. Nothing downloads until you
+          Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
+          beside <T>Note</T>. Tap it and the video opens on its own. When an exercise has no video (one
+          you added yourself, or one whose video was taken off YouTube), there&rsquo;s no{' '}
+          <T>How-to</T> button. Nothing downloads until you
           press play, and it starts with the sound off. Use the player&rsquo;s own controls to turn it
           up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t.
         </p>
@@ -1527,7 +1538,7 @@ export default function HelpTab() {
         <Note title="Assigning a program is just copying a routine">
           <p>
             Build the routine on yourself, then use <T>Copy to&hellip;</T> and pick as many clients
-            as you like. It lands on their Routines tab labelled <em>From you</em>, and from that
+            as you like. It lands on their Routines tab labeled <em>From you</em>, and from that
             moment it is <strong>their</strong> copy &mdash; changing yours afterwards does not
             change theirs, so a tweak you make for one client&rsquo;s knee stays made.
           </p>
@@ -1571,7 +1582,7 @@ export default function HelpTab() {
           <p>
             Removing their login leaves their training in your account &mdash; you keep the record
             of the work you did together. <strong>Ask them to export their complete history before
-            you remove their login</strong> (<T>History</T> &rarr; <T>Export data</T>, free on any plan): once it is
+            you remove their login</strong> (<T>History</T> &rarr; <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T>, free on any plan): once it is
             removed they can&rsquo;t sign in to get it, and if they have no other household or
             practice on Huddle, we delete the login itself: its email address, password and Apple or
             Google sign-in. Importing the file into an account of their own needs a paid plan on
@@ -1687,7 +1698,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Getting your data out</h3>
         <ul>
-          <li><T>History</T> &rarr; <T>Export data</T>: a CSV for the person you&rsquo;re viewing.</li>
+          <li><T>History</T> &rarr; <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T>: a CSV for the person you&rsquo;re viewing.</li>
           <li>
             <T>App Settings</T> &rarr; <T>Export all data</T>: every person on the account, one
             file each, zipped together.
@@ -1949,7 +1960,7 @@ export default function HelpTab() {
               'Tap the ? on that chart. It explains what one mark actually represents.',
             ],
             [
-              'A button is greyed out',
+              'A button is grayed out',
               "You're offline and it's one of the setup actions. Its tooltip says which.",
             ],
             [
@@ -2046,7 +2057,7 @@ export default function HelpTab() {
           control). Keep the exact text and the link; HelpTab.test.jsx pins both. */}
       <p className="help-credits">
         Most exercise drawings in search:{' '}
-        <a {...externalLinkProps('https://repdb.co')}>Exercise data by RepDB (repdb.co)</a>, recoloured
+        <a {...externalLinkProps('https://repdb.co')}>Exercise data by RepDB (repdb.co)</a>, recolored
         for Huddle. The rest were drawn for Huddle to match.
       </p>
     </div>

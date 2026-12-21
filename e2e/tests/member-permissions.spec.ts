@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setMemberVisibility } from './support/auth';
 import { addOwnExercise, backToPicker, pickExercise } from './support/exercises';
+import { historyAction, closeHistoryMenu } from './support/history';
 
 // The modal's field is placeholder "Name" and its confirm button is scoped to the dialog, because
 // "Add" alone also matches controls behind it.
@@ -65,7 +66,8 @@ test.describe('Member logins', () => {
 
     // Their own screen is fully live -- no notice, and the write available.
     await expect(page.getByRole('status').filter({ hasText: 'Viewing' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Log a past workout' })).toBeEnabled();
+    await expect(await historyAction(page, 'Log a past workout')).toBeEnabled();
+    await closeHistoryMenu(page);
 
     // Switching to the sibling: the write control goes read-only, and the reason is on screen in
     // words rather than only as grey (there is no hover on the devices this app targets).
@@ -76,7 +78,8 @@ test.describe('Member logins', () => {
     // Log rather than staying on History -- go back deliberately rather than assuming.
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Viewing Nate' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Log a past workout' })).toBeDisabled();
+    await expect(await historyAction(page, 'Log a past workout')).toBeDisabled();
+    await closeHistoryMenu(page);
   });
 
   // ⚠️ THE ASSERTION THAT CANNOT BE MADE ANYWHERE ELSE.
@@ -249,6 +252,7 @@ test.describe('Member logins', () => {
     await expect(page.locator('.app-chrome').getByRole('button', { name: 'Nate', exact: true })).toHaveCount(0);
     // And their own screen is still fully live.
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByRole('button', { name: 'Log a past workout' })).toBeEnabled();
+    await expect(await historyAction(page, 'Log a past workout')).toBeEnabled();
+    await closeHistoryMenu(page);
   });
 });

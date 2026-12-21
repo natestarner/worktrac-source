@@ -70,11 +70,17 @@ forEachConnectivityMode<{ code: string }>('a shared routine opened once reads th
   },
 
   // Mode-independent: this IS the parity claim.
-  async assert(page) {
+  async assert(page, _state, { mode }) {
     await expect(page.getByText('Shared by Pat', { exact: true })).toBeVisible();
     await expect(page.getByText(BENCH, { exact: true })).toBeVisible();
+    // The cover (Duet loop 4) draws its exercises in every mode: the pictures are app files.
+    await expect(page.getByTestId('routine-drawings').first()).toBeVisible();
     await expect(page.getByRole('button', { name: `Add ${NAME}` })).toBeVisible();
     await expect(page.getByText("This link isn't active")).toHaveCount(0);
+    // Add is online-only, and says so in words where the app knows it is offline (useOnlineStatus:
+    // never under lie-fi, where the server may still answer).
+    const offline = mode === 'hard-offline' || mode === 'pinned-offline';
+    await expect(page.getByText('Adding a routine needs a connection.', { exact: true })).toHaveCount(offline ? 1 : 0);
   },
 
   // Connected again: Add makes the copy and opens it; a second Add opens the same one; the list holds

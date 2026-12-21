@@ -75,6 +75,14 @@ const HOLD_TO_UNLOCK_MS = 800;
 const TICKS = 30; // the tick line under the time (hand-off, "Clock", Dec 11)
 const SWEEP_MS = 650; // the ticks refill left to right as a new step starts
 const FLY_MS = 500;
+// The step's big picture takes the room the stage has left (Duet loop 4): about 200px for one person
+// on a 390x844 phone, 120px for a family of three. Below HERO_MIN there is no room for it, and the
+// picture goes back beside the name at 44px. Never wider than HERO_WIDTH of the column, never over
+// HERO_MAX (an iPad).
+const HERO_MIN = 100;
+const HERO_MAX = 340;
+const HERO_WIDTH = 0.6;
+const HERO_GAP = 8;
 
 export default function TimedPlayer() {
   const play = useTimedPlay();
@@ -130,6 +138,15 @@ function Playing() {
   // --- Motion between segments: the next bar's picture flies into place, the ticks refill to
   // full, the lanes slide in one by one (the other way going back). None under reduced motion.
   const nowThumbRef = useRef(null);
+  const heroRef = useRef(null);
+  // What the big picture already takes of the room (its size and the gap it adds), so the room
+  // measured is the same with and without it; see useHeroRoom.
+  const heroTakenRef = useRef(0);
+  const heroRoom = useHeroRoom(heroRef, heroTakenRef);
+  const hero = onStep && heroRoom >= HERO_MIN;
+  useLayoutEffect(() => {
+    heroTakenRef.current = hero ? heroRoom + HERO_GAP : 0;
+  }, [hero, heroRoom]);
   const nextThumbRef = useRef(null);
   const lanesRef = useRef(null);
   const nextBarRef = useRef(null);
@@ -204,7 +221,7 @@ function Playing() {
     <section
       className={`player${view.paused ? ' player--paused' : ''}${locked ? ' player--locked' : ''}${
         view.people.length > 3 ? ' player--many' : ''
-      }`}
+      }${view.people.length > 2 ? ' player--crowd' : ''}`}
       aria-label="Routine player"
     >
       <header className="player-top">
@@ -246,13 +263,27 @@ function Playing() {
 
       {!following && <StarterPresence play={play} now={now} personOf={personOf} />}
 
-      <div className={`player-stage player-stage--${view.kind}`}>
+      <div
+        className={`player-stage player-stage--${view.kind}${hero ? ' player-stage--hero' : ''}`}
+        style={hero ? { '--player-hero-size': `${heroRoom}px` } : undefined}
+      >
+        {/* The room left over, split between this box and the spacer after the clock, so the picture
+            (when it fits), the name and the clock sit in the middle of the stage (Duet loop 4 round 2:
+            with the picture at the bottom of this box, 200px stood empty above it). useHeroRoom. */}
+        <div className="player-hero" ref={heroRef} />
+        {hero && (
+          <span className="player-hero-thumb" ref={nowThumbRef}>
+            <ExerciseThumb exercise={focusRow} large />
+          </span>
+        )}
         <div className="player-now">
           {onStep ? (
             <>
-              <span className="player-now-thumb" ref={nowThumbRef}>
-                <ExerciseThumb exercise={focusRow} />
-              </span>
+              {!hero && (
+                <span className="player-now-thumb" ref={nowThumbRef}>
+                  <ExerciseThumb exercise={focusRow} />
+                </span>
+              )}
               <div className="player-now-text">
                 <h2 className="player-now-name">{nowTitle(view)}</h2>
                 {view.step?.note && (
@@ -281,6 +312,7 @@ function Playing() {
         </div>
 
         <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} following={following} />
+        <div className="player-stage-spacer" aria-hidden="true" />
 
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
@@ -345,6 +377,28 @@ function Playing() {
       )}
     </section>
   );
+}
+
+// How big the step's picture can be: the height of the stage's spare room, capped by the column's width
+// and HERO_MAX. The spare room is split between the hero box and the spacer after the clock (each grows
+// into it and contributes nothing to the stage's own height, so measuring cannot feed back), so it is
+// twice the box, plus what the picture itself already takes (`takenRef`) when it is showing. 0 where
+// nothing can measure (jsdom).
+function useHeroRoom(ref, takenRef) {
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const height = el.clientHeight * 2 + takenRef.current - HERO_GAP;
+      setRoom(Math.max(0, Math.floor(Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, takenRef]);
+  return room;
 }
 
 // "5 minutes 19 seconds left", for the progress button's spoken name.
@@ -449,7 +503,21 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
           const value = targetText(focusStep?.targets?.[id]) ?? (length || '–');
           const isChecked = checked.has(String(id));
           return (
-            <li key={id} className={`player-lane${isChecked ? ' player-lane--done' : ''}`}>
+            // On a step that waits, the whole tile checks the person (Duet loop 4 round 2: at 320 only the
+            // 48px circle did, a small target mid-workout). A pointer shortcut only: the circle stays the
+            // one control per person for a screen reader and the keyboard, so a click on it is left to it.
+            <li
+              key={id}
+              className={`player-lane${isChecked ? ' player-lane--done' : ''}${checking && !locked ? ' player-lane--tap' : ''}`}
+              style={{ '--lane-color': person.color }}
+              onClick={
+                checking && !locked
+                  ? (e) => {
+                      if (!e.target.closest('.player-lane-check')) play.toggleCheck(id);
+                    }
+                  : undefined
+              }
+            >
               {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
               {together && (
                 <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">

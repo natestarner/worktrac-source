@@ -147,7 +147,9 @@ export type StepperLabel = 'Weight' | 'Reps' | 'Time';
 // The weight row is "Weight (lb)" on a Weight & reps exercise and "Added (lb)" on a bodyweight one
 // (utils/exerciseLoad.js#weightLabel); both are the Weight stepper.
 function stepperRow(page: Page, label: StepperLabel) {
-  return page.locator('.stepper-row').filter({ hasText: label === 'Weight' ? /^(Weight|Added) \(/ : label });
+  // The visible label is "Weight" / "Added" since Duet loop 4 (the unit shows once, under the
+  // number); the field's own name keeps the unit ("Weight (lb)").
+  return page.locator('.stepper-row').filter({ hasText: label === 'Weight' ? /^(Weight|Added)/ : label });
 }
 
 export async function setStepper(page: Page, label: StepperLabel, target: number) {

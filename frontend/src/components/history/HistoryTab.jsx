@@ -36,9 +36,22 @@ import { windowLabel } from '../shared/historyWindowCopy';
 import SetPillRow from '../shared/SetPillRow';
 import PrBadge, { prBadgeLabel, prEntryBadgeTitle, recordLegendEntries, RECORD_LEGEND_LABEL } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
-import { IconCalendar, IconChevronRight, IconDownload, IconInfo, IconNote, IconPlus, IconScroll, IconTrendingUp } from '../shared/icons';
+import IconButton from '../shared/IconButton';
+import {
+  IconCalendar,
+  IconChevronRight,
+  IconDownload,
+  IconEllipsis,
+  IconInfo,
+  IconNote,
+  IconPlus,
+  IconScroll,
+  IconTrendingUp,
+} from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 
 // Whether a searched date ends before the Free window's first visible day, while the server says
 // something IS hidden. Only then is "no workouts that day" possibly untrue. The window start is an
@@ -115,6 +128,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const goBack = useGoBack('/app/log');
   const { activePersonId, startEditingSession } = useAppState();
   const { people, account } = useAuth();
+  const online = useOnlineStatus();
+  const { canWritePerson } = useAccountAccess();
   const { history, loading, isFetching, updatedAt, held, isPaused, isError } = useHistory(activePersonId);
   // History has never reached this device and is not coming right now: its first load is paused
   // (offline) or failing (lie-fi, a struggling backend). `history` is then an empty list, and every
@@ -127,6 +142,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   const filter = useExerciseFilter(initialExerciseFilter);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   // The row whose destination chooser is open, or null -- one modal for the whole list rather
   // than one per row, mirroring PRsTab's identical `navTarget` (see its header comment for why a
   // record/entry now leads two useful places and neither is obviously the default).
@@ -347,6 +363,19 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
     setNavTarget({ exerciseId: entry.exerciseId, exerciseName: entry.exerciseName, sessionId: session.id });
   }, []);
 
+  const showControls = !loading && history.length > 0;
+  const nothingToExport = !unavailable && history.length === 0 && hiddenFromView === 0;
+  // "History actions": named so it contains, and is contained by, no other control's name here.
+  const historyMenuButton = (
+    <IconButton
+      icon={IconEllipsis}
+      label="History actions"
+      className="history-menu-button"
+      aria-haspopup="dialog"
+      onClick={() => setShowMenu(true)}
+    />
+  );
+
   return (
     <div ref={tabRef}>
       <PullToRefresh targetRef={tabRef} onRefresh={refreshAllHistory} />
@@ -362,42 +391,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       {filter.exerciseFilter?.fromLog && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
-      {/* Wraps: at 320px "Log a past workout" and "Export data" don't fit side by side, and Export
-          data stuck out past the screen (Duet, Dec 13). Each then takes the full width. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
-        {/* ReadOnlyWrap nests INSIDE OfflineDisabledWrap so the read-only message wins when both
-            apply -- see ReadOnlyWrap's header. Telling a member this "needs a connection" would
-            send them hunting for signal over something no connection fixes. */}
-        <OfflineDisabledWrap message="Logging a past workout needs a connection.">
-          <ReadOnlyWrap personId={activePersonId}>
-            <button onClick={() => setShowPastSessionModal(true)} className="btn btn-secondary btn-md pressable" style={secondaryButtonStyle}>
-              <IconPlus size={16} />
-              Log a past workout
-            </button>
-          </ReadOnlyWrap>
-        </OfflineDisabledWrap>
-        {/* Deliberately NOT ReadOnlyWrapped. A per-person export is a READ of data the caller can
-            already see, and it follows VIEW server-side (ExportController's personScoped route) --
-            so a member can always take their own workouts out, and can export a sibling they are
-            allowed to see. The whole-household zip is the one that is owner-only; keeping the two
-            apart is what stops "members can see everyone" becoming "any member can walk out with
-            the household's complete history in one click". */}
-        <OfflineDisabledWrap message="Exporting needs a connection.">
-          <Button
-            onClick={() => downloadPersonCsv(activePersonId)}
-            variant="secondary"
-            style={outlineButtonStyle}
-            // hiddenFromView > 0 covers a Free household whose only sessions are past the window --
-            // still nothing on screen, but the export is full-history and unclamped, so there IS
-            // something to download. Mirrors the empty-state split below, not just history.length.
-            disabled={!unavailable && history.length === 0 && hiddenFromView === 0}
-            title={!unavailable && history.length === 0 && hiddenFromView === 0 ? 'Nothing to export yet.' : undefined}
-          >
-            <IconDownload size={16} />
-            Export data
-          </Button>
-        </OfflineDisabledWrap>
-      </div>
+      {/* With no list to search yet, the ··· menu still has a row of its own (Duet loop 4: it holds
+          Log a past workout, which a new person needs most). */}
+      {!showControls && <div className="history-tools-alone">{historyMenuButton}</div>}
 
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -413,7 +409,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           --space-3 apart and the whole block sits --space-6 above the first session, so it reads
           as one toolbar over the list rather than as more list. The legend lives here, not after
           the empty states, because it is a key to the content -- it belongs with the controls. */}
-      {!loading && history.length > 0 && (
+      {showControls && (
         <div style={controlsBlockStyle}>
           <ExerciseFilterBar
             text={filter.text}
@@ -431,6 +427,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             onDateRangeChange={filter.setDateRange}
             workoutCounts={workoutCounts}
             dateBounds={dateBounds}
+            actions={historyMenuButton}
           />
           {hasAnyRecordMark && <RecordLegend />}
         </div>
@@ -554,6 +551,68 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
 
       {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}
 
+      {/* The ··· menu (Duet loop 4): the two actions that were buttons over the list. */}
+      {/* Offline both rows are greyed out by OfflineDisabledWrap, whose reason is only a title tooltip a
+          finger never sees, so the sheet says it under each (Duet loop 4 round 2). The same signal the
+          wrap reads, not a second one; and not for a login that may not write here, whose read-only
+          reason wins (ReadOnlyWrap). */}
+      {showMenu && (
+        <Modal title="History" onClose={() => setShowMenu(false)} align="bottom" width={480}>
+          <div className="routine-menu">
+            {/* ReadOnlyWrap nests INSIDE OfflineDisabledWrap so the read-only message wins when both
+                apply -- see ReadOnlyWrap's header. Telling a member this "needs a connection" would
+                send them hunting for signal over something no connection fixes. */}
+            <OfflineDisabledWrap message="Logging a past workout needs a connection.">
+              <ReadOnlyWrap personId={activePersonId}>
+                <button
+                  type="button"
+                  className="routine-menu-item pressable"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowPastSessionModal(true);
+                  }}
+                  aria-label="Log a past workout"
+                  aria-describedby={!online ? 'history-past-offline' : undefined}
+                >
+                  <span>
+                    <IconPlus size={18} />
+                    Log a past workout
+                  </span>
+                  {!online && canWritePerson(activePersonId) && <small id="history-past-offline">Needs a connection.</small>}
+                </button>
+              </ReadOnlyWrap>
+            </OfflineDisabledWrap>
+            {/* Deliberately NOT ReadOnlyWrapped. A per-person export is a READ of data the caller
+                can already see, and it follows VIEW server-side (ExportController's personScoped
+                route) -- so a member can always take their own workouts out, and can export a
+                sibling they are allowed to see. The whole-household zip is the one that is
+                owner-only; keeping the two apart is what stops "members can see everyone" becoming
+                "any member can walk out with the household's complete history in one click". */}
+            <OfflineDisabledWrap message="Exporting needs a connection.">
+              <button
+                type="button"
+                className="routine-menu-item pressable"
+                onClick={() => {
+                  setShowMenu(false);
+                  downloadPersonCsv(activePersonId);
+                }}
+                // hiddenFromView > 0 covers a Free household whose only sessions are past the
+                // window -- still nothing on screen, but the export is full-history and unclamped,
+                // so there IS something to download. Mirrors the empty-state split below.
+                disabled={nothingToExport}
+                aria-label="Export data"
+              >
+                <span>
+                  <IconDownload size={18} />
+                  Export data
+                </span>
+                {nothingToExport ? <small>Nothing to export yet.</small> : !online && <small>Needs a connection.</small>}
+              </button>
+            </OfflineDisabledWrap>
+          </div>
+        </Modal>
+      )}
+
       {/* The destination chooser -- see PRsTab.jsx's identical `navTarget` modal, which this
           mirrors deliberately: a tapped exercise now leads two useful places (stay here, filtered,
           or jump to its progress chart) and neither is obviously the default. */}
@@ -622,19 +681,20 @@ const SessionBlock = memo(function SessionBlock({
         containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, !!routineLine)}px`,
       }}
     >
-      <div className="history-block-header">
-        <div className="history-block-heading">
-          <div className="history-block-label">{sessionHeaderLabel(session)}</div>
-          {/* The routine it was done from, and how long it took (phase 1d). */}
-          {routineLine && <div className="history-block-routine">{routineLine}</div>}
-        </div>
-        <ReadOnlyWrap personId={activePersonId}>
-          <button onClick={() => onEdit(session)} className="history-edit">
-            Edit
-          </button>
-        </ReadOnlyWrap>
-      </div>
+      {/* One card per workout (Duet loop 4): the routine it was done from (and how long it took,
+          phase 1d), the date and times, Edit top right, then each exercise. */}
       <div className="history-card">
+        <div className="history-card-head">
+          <div className="history-block-heading">
+            {routineLine && <div className="history-block-routine">{routineLine}</div>}
+            <div className="history-block-label">{sessionHeaderLabel(session)}</div>
+          </div>
+          <ReadOnlyWrap personId={activePersonId}>
+            <button onClick={() => onEdit(session)} className="history-edit pressable">
+              Edit
+            </button>
+          </ReadOnlyWrap>
+        </div>
         {entries.map((entry) => {
           const entryTags = tagsByExerciseId.get(entry.exerciseId);
           return (
@@ -790,12 +850,6 @@ function RecordLegend() {
 // Was --color-faint (2.07:1 -- effectively unreadable). Empty-state copy is body text
 // and belongs on --color-muted; see the token comments in index.css.
 
-// "Log a past workout" and "Export data" sit side by side and carry equal weight, but
-// used to be given two different treatments -- one filled on --color-subtle-bg, the other
-// outlined on --color-surface -- with no rule saying what the difference meant. Both are
-// secondary; they now look it. Neither is this screen's primary action.
-const secondaryButtonStyle = { flex: 1 };
-
 // The vertical rhythm (design-system.md's "Vertical rhythm"): controls --space-3 apart, the
 // controls block --space-6 above the list, a heading --space-2 above what it heads, and one session
 // --space-5 above the next. These were 20/18/14/22/10px, none of them the same gap twice.
@@ -810,8 +864,6 @@ const controlsBlockStyle = {
 // objects: React applies an inline style one property at a time, which was ~40% of the script time
 // drawing a page of workouts. Only what differs per workout stays inline: its estimated height
 // (blockHeightEstimate.js).
-
-const outlineButtonStyle = { flex: 1 };
 
 // Floating over the entry's own reserved right-hand padding (.history-entry's padding-right),
 // vertically centered on the WHOLE entry rather than flexed alongside the header line --

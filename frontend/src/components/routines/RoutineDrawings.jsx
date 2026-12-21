@@ -20,7 +20,7 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
   const scrollRef = useRef(null);
   const [fade, setFade] = useState(false);
   let groups = drawingGroups(routine);
-  if (limit != null) groups = firstN(groups, limit);
+  if (limit != null) groups = firstN(groups, limit, exerciseById);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -70,15 +70,16 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
   );
 }
 
-function firstN(groups, n) {
-  const out = [];
-  let left = n;
-  for (const g of groups) {
-    if (left <= 0) break;
-    out.push({ ...g, items: g.items.slice(0, left), repeats: null });
-    left -= g.items.length;
-  }
-  return out;
+// The first n drawings, in the routine's order, preferring exercises that have a picture: a strip
+// this short (the shared page's cover) read as broken with an initials tile beside two drawings (Duet
+// loop 4 round 2). Initials only fill in when fewer than n have one.
+function firstN(groups, n, exerciseById) {
+  const items = groups.flatMap((g) => g.items);
+  const pictured = items.filter((item) => exerciseImageSrc(exerciseById?.get(item.exerciseId)));
+  const chosen = new Set([...new Set([...pictured, ...items])].slice(0, n));
+  return groups
+    .map((g) => ({ ...g, items: g.items.filter((item) => chosen.has(item)), repeats: null }))
+    .filter((g) => g.items.length > 0);
 }
 
 function Drawing({ item, exercise }) {

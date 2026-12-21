@@ -198,6 +198,30 @@ describe('TimedPlayer', () => {
     expect(play.done).toHaveBeenCalled();
   });
 
+  it('checks a person in from anywhere on their tile, once, with one control each (Duet loop 4)', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    setRun(runAt(3, 5_000, { people }));
+    mount();
+    // The name is not a control of its own: still one button per person.
+    fireEvent.click(screen.getByText('Max'));
+    expect(play.toggleCheck).toHaveBeenCalledTimes(1);
+    expect(play.toggleCheck).toHaveBeenCalledWith(8);
+    // The circle inside the tile counts once, not once for itself and once for the tile.
+    fireEvent.click(screen.getByRole('button', { name: 'Nate done' }));
+    expect(play.toggleCheck).toHaveBeenCalledTimes(2);
+    expect(play.toggleCheck).toHaveBeenLastCalledWith(7);
+    // One check per person (the header's "All done" is the run's, not anyone's).
+    expect(screen.getAllByRole('button', { name: /^(Nate|Max) done$/ })).toHaveLength(2);
+  });
+
+  it('a tile checks nobody off on a timed step', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    setRun(runAt(1, 5_000, { people }));
+    mount();
+    fireEvent.click(screen.getByText('Max'));
+    expect(play.toggleCheck).not.toHaveBeenCalled();
+  });
+
   it('names the round, waits on a round rest for Start, and shows the routine once with its repeats', () => {
     const steps = [
       { ...STEPS[0], section: 'main', round: 1, restAfterSeconds: 0 },
