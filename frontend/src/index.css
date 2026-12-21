@@ -6608,9 +6608,17 @@ button.person-row {
 
 .record-legend__items {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-4);
+  /* One line (Duet loop 4); on a narrow phone it scrolls sideways rather than wrapping. */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.record-legend__items::-webkit-scrollbar {
+  display: none;
 }
 
 .record-legend__item {
@@ -6624,18 +6632,6 @@ button.person-row {
   flex-shrink: 0;
 }
 
-@media (max-width: 599px) {
-  .record-legend {
-    align-self: stretch;
-  }
-
-  .record-legend__items {
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-1) var(--space-3);
-  }
-}
 
 /* --- History's workout list (HistoryTab.jsx) and set pills (SetPillRow.jsx) -------------------
 
@@ -6676,6 +6672,32 @@ button.person-row {
   color: var(--color-muted);
 }
 
+/* The workout's own head, inside its card (Duet loop 4): the routine's name over the date and
+   times, Edit on the right. Its height is BLOCK_PX / ROUTINE_LINE_PX in blockHeightEstimate.js. */
+.history-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--color-subtle-bg);
+}
+
+.history-card-head .history-block-label {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: 20px;
+  color: var(--color-text);
+}
+
+/* Under a routine's name the date is the second line, quieter. */
+.history-card-head .history-block-routine + .history-block-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  line-height: 18px;
+  color: var(--color-muted);
+}
+
 /* "Push Day · 52 min" under the date (phase 1d). One line; its height is ROUTINE_LINE_PX in
    blockHeightEstimate.js, so re-measure if it changes. */
 /* min-width: 0 is what lets the routine line's ellipsis work: as a flex item this column was as
@@ -6685,8 +6707,9 @@ button.person-row {
 }
 
 .history-block-routine {
-  font-size: var(--text-sm);
-  line-height: 18px;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: 20px;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -6694,12 +6717,24 @@ button.person-row {
 }
 
 .history-edit {
+  flex: none;
+  min-height: 40px;
+  margin: -10px -8px -10px 0;
+  padding: 0 var(--space-2);
   background: none;
   border: none;
+  border-radius: var(--radius-sm);
   color: var(--color-accent-text);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
+}
+
+/* The ··· with nothing to search yet: alone, at the right. */
+.history-tools-alone {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
 }
 
 .history-card {

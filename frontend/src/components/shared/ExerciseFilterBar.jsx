@@ -32,6 +32,7 @@ export default function ExerciseFilterBar({
   onDateRangeChange,
   workoutCounts,
   dateBounds,
+  actions = null,
 }) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const dateSearch = typeof onDateRangeChange === 'function';
@@ -94,6 +95,8 @@ export default function ExerciseFilterBar({
             <IconCalendar size={20} />
           </button>
         )}
+        {/* The caller's own control at the end of the row (History's ··· menu, Duet loop 4). */}
+        {actions}
       </div>
 
       {showDatePicker && (
