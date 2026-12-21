@@ -849,7 +849,7 @@ class MembershipInviteTest extends AbstractIntegrationTest {
         void revokingSomebodyWithNoLoginSucceedsQuietly() throws Exception {
             revoke(samPersonId, ownerToken).andExpect(status().isNoContent());
 
-            verify(emailService, never()).sendLoginRevoked(anyString(), anyString(), anyString(), anyBoolean());
+            verify(emailService, never()).sendLoginRevoked(anyString(), anyString(), anyString(), anyBoolean(), anyBoolean());
         }
 
         @Test
@@ -967,7 +967,7 @@ class MembershipInviteTest extends AbstractIntegrationTest {
 
             verify(emailService, timeout(2000)).sendLoginRevoked(
                     eq("sam-" + suffix + "@example.com"), anyString(), eq("Nate"),
-                    eq(false));   // false = a real login was removed, not just an invitation
+                    eq(false), anyBoolean());   // false = a real login was removed, not just an invitation
         }
 
         @Test
@@ -978,7 +978,7 @@ class MembershipInviteTest extends AbstractIntegrationTest {
 
             verify(emailService, timeout(2000)).sendLoginRevoked(
                     eq("sam-" + suffix + "@example.com"), anyString(), eq("Nate"),
-                    eq(true));    // true = there was never a login, only an invitation
+                    eq(true), anyBoolean());    // true = there was never a login, only an invitation
         }
     }
 

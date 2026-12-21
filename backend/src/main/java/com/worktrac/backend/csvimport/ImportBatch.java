@@ -35,8 +35,9 @@ public class ImportBatch {
     @JoinColumn(name = "person_id", nullable = false)
     private Person person;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "created_by_user_id", nullable = false)
+    // Null once the login is deleted (V157, Duet loop 3 P3): the row is the household's and outlives it.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id")
     private User createdByUser;
 
     @Column(length = 255)

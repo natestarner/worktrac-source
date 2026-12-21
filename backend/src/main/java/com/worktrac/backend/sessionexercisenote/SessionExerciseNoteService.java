@@ -2,7 +2,7 @@ package com.worktrac.backend.sessionexercisenote;
 
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
-import com.worktrac.backend.exercise.ExerciseRepository;
+import com.worktrac.backend.exercise.ExerciseVisibility;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
@@ -20,18 +20,18 @@ public class SessionExerciseNoteService {
     private final SessionExerciseNoteRepository sessionExerciseNoteRepository;
     private final WorkoutSessionRepository workoutSessionRepository;
     private final WorkoutSessionService workoutSessionService;
-    private final ExerciseRepository exerciseRepository;
+    private final ExerciseVisibility exerciseVisibility;
     private final PersonService personService;
 
     public SessionExerciseNoteService(SessionExerciseNoteRepository sessionExerciseNoteRepository,
                                        WorkoutSessionRepository workoutSessionRepository,
                                        WorkoutSessionService workoutSessionService,
-                                       ExerciseRepository exerciseRepository,
+                                       ExerciseVisibility exerciseVisibility,
                                        PersonService personService) {
         this.sessionExerciseNoteRepository = sessionExerciseNoteRepository;
         this.workoutSessionRepository = workoutSessionRepository;
         this.workoutSessionService = workoutSessionService;
-        this.exerciseRepository = exerciseRepository;
+        this.exerciseVisibility = exerciseVisibility;
         this.personService = personService;
     }
 
@@ -49,7 +49,9 @@ public class SessionExerciseNoteService {
     @Transactional
     public SessionExerciseNoteDto upsertLiveNote(AccountAccess access, Long personId, Long exerciseId, String note) {
         Person person = personService.requireWritablePerson(personId, access);
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        // The id routes' one rule (ExerciseVisibility, Duet loop 3 P1). A durable write: the rule
+        // admits whatever the person's picker could have offered, so a queued note still lands.
+        Exercise exercise = exerciseVisibility.requireUsable(access, person.getId(), exerciseId);
         WorkoutSession session = workoutSessionService.getOrCreateLiveSession(person);
         return upsert(session, exercise, note);
     }
@@ -64,7 +66,7 @@ public class SessionExerciseNoteService {
         // Child-id endpoint: the finder proves the session is in this ACCOUNT, not that the caller
         // may write to the PERSON behind it. See WorkoutSessionService.editSession.
         personService.requireWritablePerson(session.getPerson(), access, "We couldn't find that workout.");
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        Exercise exercise = exerciseVisibility.requireUsable(access, session.getPerson().getId(), exerciseId);
         return upsert(session, exercise, note);
     }
 
@@ -97,15 +99,5 @@ public class SessionExerciseNoteService {
             sessionExerciseNoteRepository.save(new SessionExerciseNote(session, exercise, trimmed));
         }
         return new SessionExerciseNoteDto(session.getId(), exercise.getId(), trimmed);
-    }
-
-    private Exercise requireVisibleExercise(Long accountId, Long exerciseId) {
-        Exercise exercise = exerciseRepository.findById(exerciseId)
-                .orElseThrow(() -> new NotFoundException("We couldn't find that exercise."));
-        boolean visible = exercise.isGlobal() || exercise.getAccount().getId().equals(accountId);
-        if (!visible) {
-            throw new NotFoundException("We couldn't find that exercise.");
-        }
-        return exercise;
     }
 }

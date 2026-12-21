@@ -1,5 +1,6 @@
 package com.worktrac.backend.membership;
 
+import com.worktrac.backend.account.LoginDeletionService;
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountVocab;
 import com.worktrac.backend.account.AccountRepository;
@@ -85,6 +86,7 @@ public class MembershipInviteService {
     private final ApplicationEventPublisher events;
     private final RegistrationAuditService auditService;
     private final Clock clock;
+    private final LoginDeletionService loginDeletion;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public MembershipInviteService(MembershipInviteRepository inviteRepository,
@@ -98,7 +100,8 @@ public class MembershipInviteService {
                                     SubscriptionService subscriptionService,
                                     ApplicationEventPublisher events,
                                     RegistrationAuditService auditService,
-                                    Clock clock) {
+                                    Clock clock,
+                                    LoginDeletionService loginDeletion) {
         this.inviteRepository = inviteRepository;
         this.membershipRepository = membershipRepository;
         this.accountRepository = accountRepository;
@@ -111,6 +114,7 @@ public class MembershipInviteService {
         this.events = events;
         this.auditService = auditService;
         this.clock = clock;
+        this.loginDeletion = loginDeletion;
     }
 
     /**
@@ -705,11 +709,18 @@ public class MembershipInviteService {
             log.info("Pending invite withdrawn for person {} in account {}", personId, accountId);
         }
 
+        // If that was the last household and no invitation is waiting for the address, the login
+        // itself goes (Duet loop 3, P3): its person and workouts stay here. Withdrawing the last
+        // invitation for a login removed earlier counts too. In this transaction, so a revoke that
+        // rolls back deletes nothing.
+        boolean loginDeleted = revokedEmail.map(loginDeletion::deleteIfRemoved).orElse(false);
+
         // Empty means there was nothing to revoke, which is not an error and not worth an email.
         // Inside the transaction, per announce()'s comment.
         boolean wasOnlyAnInvitation = !hadMembership;
         revokedEmail.ifPresent(email -> events.publishEvent(new MembershipRevokedEvent(
-                email, accountNameFor(accountId), ownerNameFor(accountId), wasOnlyAnInvitation)));
+                email, accountNameFor(accountId), ownerNameFor(accountId), wasOnlyAnInvitation,
+                loginDeleted)));
 
         return revokedEmail;
     }

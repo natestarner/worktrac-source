@@ -3,7 +3,9 @@
 Branch: `feat-privacy-and-sharing-fixes` · PR: (draft, see the PR list) ·
 Worktree: `.claude/worktrees/feat-privacy-and-sharing-fixes`
 Brief allows /deploy-to-lower after a clean round: yes
-Migration approved by Nate: none yet. P3 may need one (see Decisions); asked Dec 21.
+Migration approved by Nate: yes, one (Dec 21, "Option 1, migration"): V157, `contact_messages.user_id`
+and `import_batches.created_by_user_id` made nullable, and (Dec 21, "Yes, fold them into V157") the
+exercises / tags creator-stamp foreign keys dropped.
 
 ## Plan (as received, Dec 21, 2026)
 
@@ -37,7 +39,23 @@ dropped as by design. Privacy policy wording OK'd by Nate Dec 21.
 ## Decisions and pushback
 
 - Dec 21: critique and questions sent to Duet (via Nate: this session has no project
-  `send_message` tool). Waiting on answers before building.
+  `send_message` tool).
+- Dec 21, Duet's answers (relayed by Duet's session, with Nate's own "Option 1, migration"):
+  - P3: migration (a). **V157 makes `contact_messages.user_id` and `import_batches.created_by_user_id`
+    nullable; the only migration approved.** Exercises, tags, routines and invites are nulled in
+    code. One confirmation sentence for every login. Delete at Remove plus a nightly sweep (backfill,
+    expired invites), admins excluded. "One config value" = an on/off switch for the rule.
+  - P1: catalogue OR already in the person's own sets / routine steps; everything else 404, rename
+    included; "Added by" blank where reached only through their own data. The unlikely offline case
+    (a set queued against a never-used exercise while the practice turns Private) is accepted.
+  - P2: plan + status; every other field empty, same shape.
+  - P4: blank email and IP on account deletion (and on a P3 delete); delete rows after 90 days.
+  - S3: last seen, then updated. S5: match on `sourceShareCode`. S1, S2, S6, S7 as briefed.
+- Dec 21, found while building P3: nulling a deleted client's creator stamp would show their custom
+  exercises and tags to every client of a private practice (an unstamped row is visible to all,
+  V67). Nate (Dec 21): "Yes, fold them into V157". **V157 also drops FK_exercises_created_by_user and
+  FK_tags_created_by_user**, so the stamp keeps the deleted login's id (never reused); nothing reads
+  the user behind it. Contact messages and import batches are @ManyToOne, so those two are nulled.
 
 ## Out of scope (flagged, not built)
 

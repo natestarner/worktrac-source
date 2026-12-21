@@ -224,7 +224,10 @@ public class StoreBillingController {
                 throw unavailable(e);
             }
         }
-        return subscriptionService.describe(accountId);
+        SubscriptionDto summary = subscriptionService.describe(accountId);
+        // A member's device syncs too (a renewal can surface on any device signed in to the paying
+        // Apple ID), but only billing rights see the whole summary, as on GET /subscription (P2).
+        return currentUser.access().has(Permission.MANAGE_BILLING) ? summary : summary.withoutBillingDetails();
     }
 
     // Where the household's plan is managed, said plainly. For Stripe, plain text with NO link: a link

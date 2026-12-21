@@ -34,6 +34,13 @@ public interface MembershipInviteRepository extends JpaRepository<MembershipInvi
     Optional<MembershipInvite> findPendingFor(@Param("accountId") Long accountId,
                                               @Param("personId") Long personId);
 
+    /**
+     * Is an invitation still waiting for this address, in ANY household? A removed login is kept
+     * while one is (Duet loop 3, P3): accepting it would sign in with that login. An expired one
+     * can never be accepted, so it keeps nothing.
+     */
+    boolean existsByEmailIgnoreCaseAndAcceptedAtIsNullAndExpiresAtAfter(String email, java.time.Instant now);
+
     /** Everything outstanding in a household, for the owner's Logins list. */
     @Query("SELECT i FROM MembershipInvite i WHERE i.account.id = :accountId AND i.acceptedAt IS NULL")
     List<MembershipInvite> findPendingForAccount(@Param("accountId") Long accountId);

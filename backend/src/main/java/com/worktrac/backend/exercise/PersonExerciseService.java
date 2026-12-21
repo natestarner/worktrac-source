@@ -29,28 +29,28 @@ public class PersonExerciseService {
     private final PersonExerciseRepository personExerciseRepository;
     private final PersonExerciseFieldRepository personExerciseFieldRepository;
     private final TagService tagService;
-    private final ExerciseRepository exerciseRepository;
     private final WorkoutSetRepository workoutSetRepository;
     private final PersonService personService;
     private final QuotaService quotaService;
     private final ExerciseAttributionResolver attributionResolver;
+    private final ExerciseVisibility visibility;
 
     public PersonExerciseService(PersonExerciseRepository personExerciseRepository,
                                   PersonExerciseFieldRepository personExerciseFieldRepository,
                                   TagService tagService,
-                                  ExerciseRepository exerciseRepository,
                                   WorkoutSetRepository workoutSetRepository,
                                   PersonService personService,
                                   QuotaService quotaService,
-                                  ExerciseAttributionResolver attributionResolver) {
+                                  ExerciseAttributionResolver attributionResolver,
+                                  ExerciseVisibility visibility) {
         this.personExerciseRepository = personExerciseRepository;
         this.personExerciseFieldRepository = personExerciseFieldRepository;
         this.tagService = tagService;
-        this.exerciseRepository = exerciseRepository;
         this.workoutSetRepository = workoutSetRepository;
         this.personService = personService;
         this.quotaService = quotaService;
         this.attributionResolver = attributionResolver;
+        this.visibility = visibility;
     }
 
     // The person's Log picker: every exercise they've favorited, logged a set for, left a
@@ -84,9 +84,11 @@ public class PersonExerciseService {
             return List.of();
         }
 
-        List<Exercise> visible = exerciseRepository.findAllById(pickerIds).stream()
+        // The id routes' rule (ExerciseVisibility), so a favourite a private client made by probing
+        // another client's exercise id before that rule existed drops out here (Duet loop 3, P1),
+        // while an exercise a trainer put into their own sets or routines stays.
+        List<Exercise> visible = visibility.usableAmong(access, person.getId(), pickerIds).stream()
                 .filter(ex -> !ex.isDeleted())
-                .filter(ex -> ex.isGlobal() || ex.getAccount().getId().equals(access.accountId()))
                 .sorted(Comparator.comparing(Exercise::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         // ⚠️ Resolved ONCE, outside the mapping -- per-row it is an N+1 across the picker.
@@ -100,7 +102,7 @@ public class PersonExerciseService {
     @Transactional
     public PersonExerciseDto setFavorite(AccountAccess access, Long personId, Long exerciseId, boolean favorite) {
         Person person = personService.requireWritablePerson(personId, access);
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        Exercise exercise = visibility.requireUsable(access, person.getId(), exerciseId);
         PersonExercise pe = getOrCreate(person, exercise);
         pe.setFavorite(favorite);
         return PersonExerciseDto.of(exercise, pe, attributionResolver.resolveOne(access, exercise));
@@ -112,7 +114,7 @@ public class PersonExerciseService {
     @Transactional
     public PersonExerciseDto setTags(AccountAccess access, Long personId, Long exerciseId, List<String> tagNames) {
         Person person = personService.requireWritablePerson(personId, access);
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        Exercise exercise = visibility.requireUsable(access, person.getId(), exerciseId);
         Set<Tag> resolved = new HashSet<>();
         if (tagNames != null) {
             for (String name : tagNames) {
@@ -132,7 +134,7 @@ public class PersonExerciseService {
     @Transactional
     public PersonExerciseDto setNote(AccountAccess access, Long personId, Long exerciseId, String note) {
         Person person = personService.requireWritablePerson(personId, access);
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        Exercise exercise = visibility.requireUsable(access, person.getId(), exerciseId);
         PersonExercise pe = getOrCreate(person, exercise);
         String trimmed = note == null ? "" : note.trim();
         pe.setNote(trimmed.isEmpty() ? null : trimmed);
@@ -217,7 +219,7 @@ public class PersonExerciseService {
     @Transactional(readOnly = true)
     public List<PersonExerciseFieldDto> listCustomFields(AccountAccess access, Long personId, Long exerciseId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        requireVisibleExercise(access.accountId(), exerciseId);
+        visibility.requireUsable(access, person.getId(), exerciseId);
         return personExerciseRepository.findByPerson_IdAndExercise_Id(person.getId(), exerciseId)
                 .map(pe -> personExerciseFieldRepository.findByPersonExercise_IdOrderBySortOrderAsc(pe.getId()).stream()
                         .map(PersonExerciseFieldDto::from)
@@ -231,7 +233,7 @@ public class PersonExerciseService {
             throw new IllegalArgumentException("Field name must not be blank");
         }
         Person person = personService.requireWritablePerson(personId, access);
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        Exercise exercise = visibility.requireUsable(access, person.getId(), exerciseId);
         PersonExercise pe = getOrCreate(person, exercise);
         quotaService.requireCustomFieldCapacity(access.accountId(),
                 personExerciseFieldRepository.countByPersonExercise_Id(pe.getId()));
@@ -244,7 +246,7 @@ public class PersonExerciseService {
     public PersonExerciseFieldDto updateCustomField(AccountAccess access, Long personId, Long exerciseId, Long fieldId,
                                                      String name, String value) {
         Person person = personService.requireWritablePerson(personId, access);
-        requireVisibleExercise(access.accountId(), exerciseId);
+        visibility.requireUsable(access, person.getId(), exerciseId);
         PersonExerciseField field = requireField(person, exerciseId, fieldId);
         if (name != null && !name.trim().isEmpty()) {
             field.setName(name.trim());
@@ -258,7 +260,7 @@ public class PersonExerciseService {
     @Transactional
     public void deleteCustomField(AccountAccess access, Long personId, Long exerciseId, Long fieldId) {
         Person person = personService.requireWritablePerson(personId, access);
-        requireVisibleExercise(access.accountId(), exerciseId);
+        visibility.requireUsable(access, person.getId(), exerciseId);
         personExerciseFieldRepository.delete(requireField(person, exerciseId, fieldId));
     }
 
@@ -274,13 +276,4 @@ public class PersonExerciseService {
                 .orElseGet(() -> personExerciseRepository.save(new PersonExercise(person, exercise)));
     }
 
-    private Exercise requireVisibleExercise(Long accountId, Long exerciseId) {
-        Exercise exercise = exerciseRepository.findById(exerciseId)
-                .orElseThrow(() -> new NotFoundException("We couldn't find that exercise."));
-        boolean visible = exercise.isGlobal() || exercise.getAccount().getId().equals(accountId);
-        if (!visible) {
-            throw new NotFoundException("We couldn't find that exercise.");
-        }
-        return exercise;
-    }
 }

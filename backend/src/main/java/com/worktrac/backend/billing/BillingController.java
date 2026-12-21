@@ -66,7 +66,10 @@ public class BillingController {
     @GetMapping("/subscription")
     @RequiresPermission(anyMember = true)
     public SubscriptionDto subscription() {
-        return subscriptionService.describe(currentUser.accountId());
+        SubscriptionDto summary = subscriptionService.describe(currentUser.accountId());
+        // Any login may ask (a paused member's screen and the plan gates read `plan`), but only one
+        // with billing rights is told the rest (Duet loop 3, P2).
+        return currentUser.access().has(Permission.MANAGE_BILLING) ? summary : summary.withoutBillingDetails();
     }
 
     /**

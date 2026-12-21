@@ -120,6 +120,13 @@ public interface AccountMembershipRepository extends JpaRepository<AccountMember
             + "ORDER BY m.createdAt ASC, m.id ASC")
     List<MemberPersonName> findPersonNamesByUser(@Param("accountId") Long accountId);
 
+    // The logins in this household who are STAFF (anything but MEMBER): the owner and assistants.
+    // A private member may see these names on exercises; another client's name never (Duet loop 3,
+    // P1, ExerciseAttributionResolver). Mirrors findVisibleToMember's staff clause.
+    @Query("SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId "
+            + "AND m.accountRole <> com.worktrac.backend.membership.AccountRole.MEMBER")
+    List<Long> findStaffUserIds(@Param("accountId") Long accountId);
+
     void deleteByAccount_Id(Long accountId);
 
     // Test-data cleanup: ONE statement for a whole batch of households. Deliberately not the derived

@@ -39,4 +39,15 @@ public interface RegistrationEventRepository extends JpaRepository<RegistrationE
     boolean existsByEmailAndEventTypeInAndCreatedAtGreaterThanEqual(String email,
                                                                      Collection<RegistrationEventType> eventTypes,
                                                                      Instant since);
+
+    // Forget who a login was (Duet loop 3, P4): when a household is deleted, or a removed login is
+    // deleted (P3), its rows keep their event type and time -- so admin Activity's counts stay right --
+    // and lose the address, the IP, and any detail that quotes the address (a bounce diagnostic often
+    // does). email is NOT NULL (V44), so it becomes blank rather than null. Case-insensitive like
+    // every email comparison here (the column's collation).
+    @Modifying
+    @Query(value = "UPDATE registration_events SET email = '', ip_address = NULL, "
+            + "detail = CASE WHEN detail IS NOT NULL AND CHARINDEX(email, detail) > 0 THEN NULL ELSE detail END "
+            + "WHERE email = :email", nativeQuery = true)
+    int forgetEmail(@Param("email") String email);
 }

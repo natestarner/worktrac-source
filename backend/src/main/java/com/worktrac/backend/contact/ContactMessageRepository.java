@@ -33,6 +33,11 @@ public interface ContactMessageRepository extends JpaRepository<ContactMessage, 
     // other repository there uses one: the derived form loads and removes entities one at a time,
     // which is what made the cleanup exceed the frontend timeout once lower had accumulated
     // hundreds of e2e accounts.
+    /** A deleted login's messages stay with the household and stop naming it (V157). */
+    @Modifying
+    @Query("UPDATE ContactMessage c SET c.user = NULL WHERE c.user.id = :userId")
+    void detachUser(@Param("userId") Long userId);
+
     @Modifying
     @Query("DELETE FROM ContactMessage c WHERE c.account.id IN :accountIds")
     void deleteByAccountIdIn(@Param("accountIds") List<Long> accountIds);

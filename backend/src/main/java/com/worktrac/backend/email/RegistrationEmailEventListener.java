@@ -214,7 +214,7 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
                         RegistrationEventType.MEMBER_ACCEPTED_OWNER_EMAIL_FAILED, "invite accepted (owner)"),
                 email(MEMBER_REVOKED, MembershipRevokedEvent.class, MembershipRevokedEvent::memberEmail,
                         e -> emailService.sendLoginRevoked(e.memberEmail(), e.accountName(), e.ownerName(),
-                                e.wasOnlyAnInvitation()),
+                                e.wasOnlyAnInvitation(), e.loginDeleted()),
                         RegistrationEventType.MEMBER_REVOKED_EMAIL_SENT,
                         RegistrationEventType.MEMBER_REVOKED_EMAIL_FAILED, "login revoked"),
                 email(SECURITY_NOTICE, SecurityNoticeEvent.class, SecurityNoticeEvent::email,

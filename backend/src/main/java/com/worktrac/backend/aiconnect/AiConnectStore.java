@@ -206,6 +206,16 @@ public class AiConnectStore {
                 new MapSqlParameterSource("accountId", accountId));
     }
 
+    /**
+     * A deleted login (LoginDeletionService): every connection it made, in any household, and by
+     * cascade its grants, tokens and usage. A login removed from a household keeps its dead
+     * connection rows there (AiCallerFilter refuses them), so this cannot be scoped to one account.
+     */
+    public void deleteForUser(long userId) {
+        jdbc.update("DELETE FROM ai_connections WHERE user_id = :userId",
+                new MapSqlParameterSource("userId", userId));
+    }
+
     /** Test-data cleanup's bulk form of {@link #deleteForAccount}. */
     public void deleteForAccounts(Collection<Long> accountIds) {
         if (accountIds.isEmpty()) return;

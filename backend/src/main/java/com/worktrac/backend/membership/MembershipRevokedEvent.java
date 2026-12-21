@@ -13,5 +13,8 @@ public record MembershipRevokedEvent(
         String memberEmail,
         String accountName,
         String ownerName,
-        boolean wasOnlyAnInvitation) {
+        boolean wasOnlyAnInvitation,
+        // No household has the login any more, so it was deleted (Duet loop 3, P3). Absent on a
+        // row queued by an older build, which Jackson reads as false: the old wording.
+        boolean loginDeleted) {
 }
