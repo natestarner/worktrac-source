@@ -933,7 +933,8 @@ describe('the playing bar', () => {
     expect(screen.queryByText(/Session in progress/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
     expect(restReadout()).not.toBeInTheDocument();
-    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('var(--playing-bar-height-single)');
+    // The slim bar is the session bar's height (Duet loop 4), so it reserves the same space.
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('var(--session-bar-height)');
 
     fireEvent.click(within(bar).getByRole('button', { name: /Open player/ }));
     expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
@@ -941,17 +942,17 @@ describe('the playing bar', () => {
     expect(mockTimedPlay.togglePause).toHaveBeenCalled();
   });
 
-  it('shows even with no live workout, and opens a tray with the targets and End', () => {
+  // No handle and no tray any more (Duet loop 4): the step, the next one and the time are on the
+  // bar, and everything else is in the player.
+  it('shows even with no live workout, with no tray to open', () => {
     mockTimedPlay = playing();
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     render(<SessionBar />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getByText('Step 1 of 2', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Up next: Plank')).toBeInTheDocument();
-    expect(screen.getByText('Target')).toBeInTheDocument();
-    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    expect(within(bar).getByText('Row')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show more|Show less/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'End routine' })).toBeNull();
   });
 
   // The one button says what the moment needs (the player hand-off).
@@ -976,8 +977,15 @@ describe('the playing bar', () => {
       toggleCheck: vi.fn(),
     };
     render(<SessionBar />);
+    // "1 of 2" opens a sheet with each person's check and nothing else.
     fireEvent.click(screen.getByRole('button', { name: '1 of 2 done. Show checks' }));
-    expect(screen.getByRole('button', { name: /done$/, pressed: true })).toBeInTheDocument();
+    const checks = screen.getByRole('list', { name: 'Checks' });
+    expect(within(checks).getAllByRole('button')).toHaveLength(2);
+    expect(within(checks).getByRole('button', { name: /done$/, pressed: true })).toBeInTheDocument();
+    fireEvent.click(within(checks).getByRole('button', { name: /done$/, pressed: false }));
+    expect(mockTimedPlay.toggleCheck).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '1 of 2 done. Hide checks' }));
+    expect(screen.queryByRole('list', { name: 'Checks' })).toBeNull();
   });
 
   it('says a finished run waits for its review', () => {
@@ -998,14 +1006,9 @@ describe('the playing bar', () => {
   });
 
   // A phone following someone else's run (phase 6): every control is the starter's, so the bar has
-  // no button and its tray no check-ins; Leave sits where End routine would (Duet, Dec 16: its Pause
-  // did nothing).
-  it('on a following phone, has no button, and its tray offers Leave instead of End routine', () => {
-    const openConfirm = vi.fn();
-    useUI.mockImplementation(function useMockUI() {
-      const [endSheet, setEndSheet] = useState(null);
-      return { endSheet, setEndSheet, ...baseUI(), openConfirm };
-    });
+  // no button and no check-ins (Duet, Dec 16: its Pause did nothing). Leave is in the player (Duet
+  // loop 4), and the bar opens it.
+  it('on a following phone, has no button and no checks, and opens the player', () => {
     mockTimedPlay = {
       ...playing({
         seg: 2,
@@ -1026,13 +1029,8 @@ describe('the playing bar', () => {
       expect(within(bar).queryByRole('button', { name })).toBeNull();
     }
     expect(within(bar).queryByRole('button', { name: /Show checks/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.queryByRole('button', { name: 'End routine' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
-    expect(openConfirm).toHaveBeenCalledWith(
-      expect.any(String),
-      mockTimedPlay.leave,
-      expect.objectContaining({ title: 'Leave Intervals?' }),
-    );
+    expect(within(bar).queryByRole('button', { name: 'Leave' })).toBeNull();
+    fireEvent.click(within(bar).getByRole('button', { name: /Open player/ }));
+    expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
   });
 });
