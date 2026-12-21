@@ -59,10 +59,56 @@ dropped as by design. Privacy policy wording OK'd by Nate Dec 21.
 
 ## Out of scope (flagged, not built)
 
+- The Explore gallery is still cached a minute per replica (`ExploreService`), so S3's "asked again
+  on open" shows a change within that minute, not instantly.
+- A copy is recognised by its source's live link code only while the source is shared: once the
+  sharer stops sharing, an old copy falls back to name matching (S5).
+
 ## Seeded for testing
+
+`scripts/seed-local-account.mjs` (rerunnable). Password `password` for every seed login.
+
+| Login | What it is |
+|---|---|
+| nate+seed-pro | Riley, a Pro trainer, private clients |
+| nate+seed-client | Casey, client; own exercise "Casey's Rehab Shoulder Raise" |
+| nate+seed-client2 | Jordan, client; own exercise "Jordan's Knee Rehab Step-Up" |
+| nate+seed-removable | Morgan, client in no other household (removing the login deletes it; rerun the seed to get it back) |
+| nate+seed-twohouse | Taylor, Riley's client and a member of Pat's household |
+| nate+seed-invited | Quinn, Riley's client, with an invitation waiting from Pat's household |
+| nate+seed-plus | Pat; Pat's Push Day shared by link |
+| nate@starner.co | Nate; "Cues Circuit" (timed, step notes) and "Pat's Pushes" (Pat's Push Day added from its link, renamed) |
+| (sign-up records) | nate+seed-signup-records: one record 120 days old, one 10 days old |
 
 ## Rounds
 
+### Round 1 (Dec 21)
+
+Built: P1-P4 (backend 039cab3c), S1-S3, S5, S6 and P3's client copy (6d0e0660), S7 (68398179),
+rules and docs (c2e36458), seed (d82dd0d5). Compile-only, as the loop asks: backend test-compile,
+frontend lint + build, the help export regenerated. API spot check: Jordan renaming Casey's exercise
+by id is a 404 "We couldn't find that exercise"; her own, 200; a client's subscription summary is
+plan + status only, the owner's is whole.
+
+S7, what was found:
+- **parity-routine-builder [pinned-offline]** (lower run 50715936536, and the Dec 18 WebKit
+  nightly): not the app. The test's "Go back online" helper returned at the click, but the banner
+  unpins only after its reachability check answers. The next step reloaded the page, which killed
+  that check, so the app came back still pinned and Save was refused offline. The helper now waits
+  until the pin is off.
+- **The second flaky test on main:** `modal-keyboard-hold` "a dialog whose content grows grows
+  downward" in WebKit, 3 of the last 5 nights (Dec 17, 18, 20), always "the sampler must have run"
+  with exactly 3 frames. Also the test: the nightly WebKit runner draws few frames, and the guard
+  counted them. It now asks that the samples cover the dialog before and after it grew.
+- Also seen, not acted on: `family-routines` "last time's group is ticked" flaked Dec 17-18 and not
+  since (its fix landed Dec 18); everything else flaked at most once in 5 nights.
+
 ## Status
 
-Critique sent Dec 21; waiting on Duet's answers and Nate's call on the P3 migration.
+Round 1 ready for Duet (Dec 21). Waiting on Duet's test report.
+
+After a pass, still to do: tests (a P1 probe over every exercise-id route, an offline-queued set
+against a now-narrowed exercise, P3 remove/sweep/invite cases, P4 retention, P2, the frontend
+items, parity), then full suites and CI. Expect `TestDataCleanupSweepTest` to need V157's two
+now-unconstrained creator columns added to its handled list, and existing tests that expect a
+removed login to survive to change.
