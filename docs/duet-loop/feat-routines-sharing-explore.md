@@ -119,9 +119,19 @@ required checks, (c) the two lower retries after loop 1.
   - That last check first passed with the copy dropped: a page reopened within the app-wide minute
     never asked the server. The shared page now checks the link every time it opens
     (`useSharedRoutine`'s staleTime 0), which also shows a just-stopped link as stopped at once.
-  - One unexplained local failure: the parity spec's hard-offline run once showed "This link isn't
-    active" (a 404 answer) in its first run, beside four other specs. Not reproduced in 41 runs
-    since; the backend logs no 404s. Watching for it in CI.
+  - A real bug the parity spec found: "This link isn't active" on a link shared seconds earlier
+    (twice in 41 runs). Two shares at once each saw no code and each wrote its own; the sheet could
+    show the one that lost. The sheet turns the link on as it opens, and React's development mode
+    runs that twice, so local hit it every time it lost the race; in the app a double tap could.
+    Share now claims the code in one UPDATE (`WHERE share_code IS NULL`) and returns whichever won
+    (`RoutineRepository#claimShareCode`), for Share and Explore's switch. `RoutineShareTest`'s
+    concurrent case gave 5 and 3 different codes for six shares before, one after.
+  - Explore sits on every test account's Routines tab wherever a Huddle login is set (local's seed,
+    and lower once Duet sets it). Three older specs tripped on it: its "Explore" label is now an h2
+    (its cards' h3s skipped a level, axe), and routine-reorder and parity-routine-builder look only at
+    the person's own cards.
+  - The full backend suite found `creators.login_user_id` missing from the test-data cleanup's
+    list; it is SET NULL on delete, so the database handles it.
 
 ## Status
 

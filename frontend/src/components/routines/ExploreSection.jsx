@@ -32,7 +32,10 @@ export default function ExploreSection({ owned = [] }) {
   const added = new Set(owned.filter((r) => r.sourceName === creator.name).map((r) => r.name));
   return (
     <section className="explore" aria-label="Explore">
-      <SectionLabel>Explore</SectionLabel>
+      {/* An h2 so the cards' h3 names don't skip a level under the screen's h1 (axe heading-order). */}
+      <SectionLabel as="h2" className="explore-label">
+        Explore
+      </SectionLabel>
       <CreatorCover creator={creator} />
       <ExploreRow>
         {routines.map((shared) => (

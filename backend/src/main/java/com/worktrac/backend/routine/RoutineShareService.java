@@ -22,6 +22,8 @@ import com.worktrac.backend.membership.MembershipStatus;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.net.URI;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -57,6 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoutineShareService {
 
     private final RoutineRepository routineRepository;
+    @PersistenceContext
+    private EntityManager entityManager;
     private final RoutineService routineService;
     private final RoutineListOrder listOrder;
     private final PersonService personService;
@@ -100,11 +104,8 @@ public class RoutineShareService {
     @Transactional
     public ShareLinkDto share(AccountAccess access, Long personId, Long routineId) {
         Routine routine = shareable(access, personId, routineId);
-        if (routine.getShareCode() == null) {
-            routine.setShare(freshCode(), clock.instant());
-            routineRepository.saveAndFlush(routine);
-        }
-        return new ShareLinkDto(routine.getShareCode(), linkFor(routine.getShareCode()));
+        String code = claimCode(routine);
+        return new ShareLinkDto(code, linkFor(code));
     }
 
     /**
@@ -127,9 +128,16 @@ public class RoutineShareService {
      */
     @Transactional
     public String shareForExplore(Routine routine) {
+        return claimCode(routine);
+    }
+
+    // The routine's link, making one if it has none. Whichever request claims first wins and every
+    // other gets that same code (RoutineRepository#claimShareCode); the entity is re-read so this
+    // transaction sees the winner's code, not its own guess.
+    private String claimCode(Routine routine) {
         if (routine.getShareCode() == null) {
-            routine.setShare(freshCode(), clock.instant());
-            routineRepository.saveAndFlush(routine);
+            routineRepository.claimShareCode(routine.getId(), freshCode(), clock.instant());
+            entityManager.refresh(routine);
         }
         return routine.getShareCode();
     }

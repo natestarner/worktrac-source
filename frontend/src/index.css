@@ -2387,6 +2387,10 @@ p.routine-round-rest {
   margin-bottom: var(--space-5);
 }
 
+.explore-label {
+  margin: 0;
+}
+
 /* Below the person's own list (round 1): a block after content, so the rhythm table's block gap. */
 .routines-list ~ .explore {
   margin-top: var(--space-6);

@@ -21,6 +21,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -227,6 +233,33 @@ class RoutineShareTest extends AbstractIntegrationTest {
         assertThat(again).isNotEqualTo(code);
         open(code).andExpect(status().isNotFound());
         open(again).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("shares sent at once (the sheet opening twice, a double tap) all get the one link that works")
+    void concurrentShares() throws Exception {
+        long id = routine(ownerToken, ownerPersonId, "Zorp Race", libraryExerciseId).get("id").asLong();
+        int n = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<String>> answers = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                answers.add(pool.submit(() -> {
+                    start.await();
+                    return shareCode(ownerToken, ownerPersonId, id);
+                }));
+            }
+            start.countDown();
+            Set<String> codes = new HashSet<>();
+            for (Future<String> answer : answers) {
+                codes.add(answer.get());
+            }
+            assertThat(codes).hasSize(1);
+            open(codes.iterator().next()).andExpect(status().isOk());
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test
