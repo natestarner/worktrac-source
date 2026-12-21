@@ -273,7 +273,18 @@ function buildHistoryCsv() {
   const TOTAL = WEEKS * SESSIONS_PER_WEEK;
   const today = new Date();
 
-  const rows = ['Exercise,Date,Time,Weight,Unit,Reps,Duration (sec)'];
+  const rows = ['Exercise,Date,Time,Weight,Unit,Reps,Duration (sec),Tags,Favorite,Session Note'];
+  // Duet loop 4: every exercise here is a favorite with tags, and some workouts carry a session note
+  // (History shows them, and the Log page's favorites grid shows each one's last set).
+  const EXTRA = {
+    'Barbell Bench Press': 'push;barbell',
+    'Back Squat': 'legs;barbell',
+    'Pull-Up': 'pull',
+    Plank: 'core',
+    'Overhead Press': 'push;barbell',
+    'Push-Up': 'push',
+  };
+  const NOTES = ['"Felt strong, pause reps next week"', '"Left shoulder tight; kept it light"', '"New belt, good bracing"'];
 
   for (let i = 0; i < TOTAL; i++) {
     // i=0 is the OLDEST session (most days ago); i=TOTAL-1 lands on today.
@@ -287,6 +298,11 @@ function buildHistoryCsv() {
     const pullupReps = 5 + Math.floor(i / 4);
     const plankSeconds = 30 + i * 3;
 
+    const note = (exercise) => (i % 5 === 2 && exercise === 'Barbell Bench Press') || (i % 7 === 3 && exercise === 'Back Squat')
+      ? NOTES[i % NOTES.length]
+      : '';
+    const extra = (exercise) => `,${EXTRA[exercise] ?? ''},${EXTRA[exercise] ? 'yes' : ''},${note(exercise)}`;
+
     let minute = 0;
     const nextTime = (hour, incr) => {
       const t = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
@@ -296,17 +312,17 @@ function buildHistoryCsv() {
 
     minute = 0;
     for (const reps of [8, 6, 5]) {
-      rows.push(`Barbell Bench Press,${dateStr},${nextTime(18, 3)},${benchWeight},lb,${reps},`);
+      rows.push(`Barbell Bench Press,${dateStr},${nextTime(18, 3)},${benchWeight},lb,${reps},${extra('Barbell Bench Press')}`);
     }
     minute = 15;
     for (const reps of [8, 6, 5]) {
-      rows.push(`Back Squat,${dateStr},${nextTime(18, 3)},${squatWeight},lb,${reps},`);
+      rows.push(`Back Squat,${dateStr},${nextTime(18, 3)},${squatWeight},lb,${reps},${extra('Back Squat')}`);
     }
     minute = 35;
     for (let s = 0; s < 3; s++) {
-      rows.push(`Pull-Up,${dateStr},${nextTime(18, 2)},,,${pullupReps},`);
+      rows.push(`Pull-Up,${dateStr},${nextTime(18, 2)},,,${pullupReps},${extra('Pull-Up')}`);
     }
-    rows.push(`Plank,${dateStr},18:50:00,,,,${plankSeconds}`);
+    rows.push(`Plank,${dateStr},18:50:00,,,,${plankSeconds}${extra('Plank')}`);
 
     // Two exercises whose biggest day was NOT the last one, every other session. Everything above
     // only ever goes up, so its last session is always its best-volume session too -- which leaves
@@ -319,12 +335,12 @@ function buildHistoryCsv() {
       const pressWeight = i === TOTAL - 2 ? 85 : 95 + Math.floor(i / 8) * 5;
       minute = 0;
       for (const reps of pressSets) {
-        rows.push(`Overhead Press,${dateStr},${nextTime(19, 3)},${pressWeight},lb,${reps},`);
+        rows.push(`Overhead Press,${dateStr},${nextTime(19, 3)},${pressWeight},lb,${reps},${extra('Overhead Press')}`);
       }
       const pushupSets = bigDay ? [30, 25, 25, 20] : i === TOTAL - 2 ? [15, 12] : [20, 18, 15];
       minute = 20;
       for (const reps of pushupSets) {
-        rows.push(`Push-Up,${dateStr},${nextTime(19, 2)},,,${reps},`);
+        rows.push(`Push-Up,${dateStr},${nextTime(19, 2)},,,${reps},${extra('Push-Up')}`);
       }
     }
   }
@@ -873,6 +889,64 @@ async function seedStepNotesAndRenamedCopy() {
   console.log(`  nate@starner.co            Pat's Push Day added from its link and renamed "Pat's Pushes"`);
 }
 
+// Duet loop 4 (near-term design): Nate's six history exercises as favorites with tags (also set by
+// the import on a fresh database; here so a rerun on an older one gets them), a family TIMED routine
+// with an Until done step and a long-named exercise with a long step note, and Morning Circuit
+// shared by link. All rerunnable: favorite and tags are PUTs, the routine is ensureRoutineAs, and
+// sharing a shared routine returns the same link.
+const LONG_EXERCISE = 'Single-Arm Landmine Rotational Press to Overhead Reach with Pause';
+// The longest a step note may be is 200 characters (the server's limit); this one is close to it.
+const LONG_NOTE =
+  'Feet a little wider than your hips. Rotate through your hips, not your lower back, press up and ' +
+  'across, and pause a full second at the top. Lower slowly; switch arms halfway.';
+
+async function seedNearTermDesign() {
+  const nate = await devSession('nate@starner.co');
+  if (!nate) throw new Error('nate@starner.co is not there');
+  const { token } = nate;
+  const nateId = nate.person.id;
+  const catalog = (await call('GET', '/api/exercises', { token })).body;
+  const { take } = catalogFinder(catalog);
+
+  const TAGS = {
+    'Barbell Bench Press': ['push', 'barbell'],
+    'Back Squat': ['legs', 'barbell'],
+    'Pull-Up': ['pull'],
+    Plank: ['core'],
+    'Overhead Press': ['push', 'barbell'],
+    'Push-Up': ['push'],
+  };
+  for (const [name, tags] of Object.entries(TAGS)) {
+    const e = take(name);
+    const fav = await call('PUT', `/api/people/${nateId}/exercises/${e.id}/favorite`, { token });
+    if (!fav.ok) throw new Error(`Favoriting ${name} failed: ${fav.status}`);
+    const tagged = await call('PUT', `/api/people/${nateId}/exercises/${e.id}/tags`, { token, body: { tags } });
+    if (!tagged.ok) throw new Error(`Tagging ${name} failed: ${tagged.status}`);
+  }
+
+  const long = await ownExercise(token, LONG_EXERCISE, 'seed-long-landmine');
+  await ensureRoutineAs(token, nateId, {
+    name: 'Family Timed Night',
+    family: true,
+    routineType: 'timed',
+    rounds: 2,
+    roundRestSeconds: 45,
+    exercises: [
+      step(take('Push-Up'), { section: 'warmup', stepMode: 'countdown', durationSeconds: 60 }),
+      step(long, { section: 'main', stepMode: 'countdown', durationSeconds: 40, restAfterSeconds: 20, note: LONG_NOTE }),
+      step(take('Back Squat'), { section: 'main', stepMode: 'until_done', restAfterSeconds: 30 }),
+      step(take('Plank'), { section: 'main', stepMode: 'countdown', durationSeconds: 45 }),
+      step(take('Pull-Up'), { section: 'cooldown', stepMode: 'until_done' }),
+    ],
+  });
+  console.log('  nate@starner.co            Family Timed Night (family, timed, Until done, long name + note); 6 favorites tagged');
+
+  const circuit = (await listRoutines(token, nateId)).find((r) => r.name === 'Morning Circuit');
+  if (!circuit) throw new Error('Morning Circuit is not on Nate\'s list');
+  const link = await share(token, nateId, circuit);
+  console.log(`  nate@starner.co            Morning Circuit shared: /r/${link.code ?? String(link.url).split('/r/')[1]}`);
+}
+
 async function main() {
   console.log(`Seeding local test accounts on ${BASE}...`);
   await requireLocalProfile();
@@ -897,6 +971,7 @@ async function main() {
     ['staff and a shared practice', seedStaffAndSharedPractice],
     ['sign-up records', seedOldSignUpRecords],
     ['step notes and renamed copy', seedStepNotesAndRenamedCopy],
+    ['near-term design', seedNearTermDesign],
   ]) {
     try {
       await seed();
