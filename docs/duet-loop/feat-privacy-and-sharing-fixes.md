@@ -121,12 +121,36 @@ Seed added: Alex (nate+seed-assistant, Riley's assistant, "Alex's Band Pull-Apar
 (nate+seed-paused-owner) whose member Pax (nate+seed-paused) is paused. Morgan, Taylor and Quinn
 reseeded.
 
+Round 2 PASSED at 9f21864 (Dec 21). Four lows folded into step 7, no new round.
+
+### Step 7 (Dec 21)
+
+Lows:
+1. Admin Activity draws a blank address as *deleted login*.
+2. Help says "History → Export data", like the rest of Help.
+3. Help's members' table: "Yes, any time while you have a login, at no cost".
+4. From 600px wide, a step note starts under the exercise name (phone: full width, as before).
+
+Tests added:
+- `LoginRemovalTest` (new): removal deletes the login and keeps the person, history and exercise;
+  another household keeps it; a waiting invite keeps it until it expires, then the sweep deletes
+  it; an admin is never deleted; sign-up records lose address and IP; records past 90 days are
+  pruned, newer ones kept.
+- `MemberPermissionsTest`: a private client gets 404 on another client's exercise (rename,
+  favorite, log a set) and can use staff's; in a Shared practice one client uses another's (the
+  case Duet couldn't test with one client login); an exercise already logged stays usable when the
+  practice turns private; a member's subscription read names the plan and nothing about payment.
+- `RegistrationEmailEventListenerTest`: F1, both emails, success and failure. Red without the fix
+  (3 of the 4 fail; the fourth checks a kept address).
+- Unit: Activity label, step note under its row, practice wording in the remove confirm.
+- e2e: `routine-step-note.spec.ts` (phone and iPad; the iPad case fails without the indent),
+  `member-invite.spec.ts` asserts the remove dialog's deletion sentence.
+- `AiConnectFlowTest` updated: a removed login's AI connections go with the login, so the sweep
+  finds none. The expected `TestDataCleanupSweepTest` change was not needed.
+
+Suites (local): backend 1,580 / 0 failures; frontend 4,561 passed, lint clean, build ok; e2e 698
+passed + the new spec (6/6 on repeat); service-worker suite 7 + 1 passed; guard scripts pass.
+
 ## Status
 
-Round 2 ready for Duet (Dec 21). Waiting on Duet's test report.
-
-After a pass, still to do: tests (a P1 probe over every exercise-id route, an offline-queued set
-against a now-narrowed exercise, P3 remove/sweep/invite cases, P4 retention, P2, the frontend
-items, parity), then full suites and CI. Expect `TestDataCleanupSweepTest` to need V157's two
-now-unconstrained creator columns added to its handled list, and existing tests that expect a
-removed login to survive to change.
+Step 7 done locally. Next: CI on #730, then squash-merge (deploys lower) and report lower's result.
