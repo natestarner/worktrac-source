@@ -116,6 +116,10 @@ not to make.
   is told they created something that never appears.
 - `seesWholeCatalogue(access)` is `membersSeeEveryone || has(VIEW_OTHER_PEOPLE)` — one predicate, so
   a role added later is covered without a second place branching on roles.
+- **Filtering the LIST is not enough: every route that takes an exercise id applies the same rule**
+  (`ExerciseVisibility`, `backend-core.md`), or a client could read a sibling's exercise name, and
+  who made it, by guessing ids (Duet loop 3, P1). Outside the rule is a 404, never a 403. "Added by"
+  names only staff and yourself to a private client.
 - **Any new account-scoped collection must answer this question before it ships.** Ask: *can a
   private client's own text reach a sibling through this?* Tags answer it like exercises:
   `TagService.list` uses `findVisibleToMember` (no creator, your own, staff's, or applied to one of
@@ -211,7 +215,8 @@ different kind of thing.
   trainer's account" acceptable rather than lock-in. Import remains Plus-gated, so the honest round
   trip is *export free → import needs a paid plan*. **Never write copy promising a client can
   "take it with them"** — that implies a free landing spot which does not exist.
-- **Revoking a login is not destructive**, and deleting the trainer's account deletes the clients'
+- **Revoking a login is not destructive** to training data (a login left in no household is
+  deleted; the person and workouts never are: `member-access.md`), and deleting the trainer's account deletes the clients'
   data. Under Pro that is *other people's* data, so the confirm names the client count.
 
 ## What Team still needs

@@ -252,6 +252,14 @@ diagnostic, the specific rate limiter), not just an event-type label.
   (pre-1.6 security review, 2026-12-02). **Never add a type a real person's outcome depends on**
   (a sign-up starting, a code or email sent or failed, a confirm succeeding, anything `ALERTABLE`).
   `aFloodOfRefusalsIsCappedButARealSignUpIsStillRecorded` (red-checked).
+- **Kept 90 days, then deleted** (`UsageDataRetention`, `app.retention.registration-events-days`,
+  in `DELETE TOP (5000)` batches; Duet loop 3, P4), and **blanked when the login is deleted**
+  (`RegistrationEventRepository.forgetEmail`: email emptied, IP nulled, any detail naming the
+  address nulled). Blanked, not deleted, so the admin Activity counts for the last 90 days still
+  add up. The privacy policy says both ("How long we keep things"); change the two together.
+- **The member-revoke email says when the login itself was deleted**
+  (`MembershipRevokedEvent.loginDeleted` -> `EmailService.sendLoginRevoked`): no Sign in button then,
+  since there is nothing left to sign in to. A queued event from before the field reads false.
 
 ## JWT role claim
 

@@ -649,8 +649,9 @@ public class MembershipInviteService {
      * <p>⚠️ <b>The user row survives too, when it is a way into another household.</b> A credential
      * can belong to several households now, so revoking here must never sign somebody out of
      * somewhere else — the same rule {@code AccountDeletionService} follows. A user left with zero
-     * memberships anywhere is NOT deleted either: they may hold a pending invitation elsewhere, and
-     * their own password-reset flow still has to work.
+     * memberships anywhere and no invitation waiting IS deleted ({@code LoginDeletionService},
+     * Duet loop 3): the credential only, never the person or their training. One with an invitation
+     * still waiting is kept, and the nightly {@code RemovedLoginSweep} deletes it once that expires.
      *
      * <p><b>What this cannot do is reach a device that is offline.</b> A revoked member holding
      * queued writes keeps them until they reconnect, at which point their token resolves to no

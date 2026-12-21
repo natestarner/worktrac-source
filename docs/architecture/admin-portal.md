@@ -120,6 +120,11 @@
   hid one YouTube says is gone. It is sorted by how many people have ever logged each exercise,
   across every household. That count is the one cross-account number on it, a count and never
   who. Adding a video stays a reviewed CSV plus a migration (`docs/exercise-videos/README.md`).
+- **Sign-up records are kept 90 days** (Duet loop 3): `UsageDataRetention` deletes
+  `registration_events` older than `app.retention.registration-events-days` (90) every night, and
+  deleting a login blanks its rows' email and IP (`RegistrationEventRepository.forgetEmail`) rather
+  than deleting them, so the Activity tab's counts for the window stay right. A Signups or
+  Activity figure reaching further back than 90 days reads what is left, which is nothing.
 - **Registration observability (`registration_events` table, `V44__create_registration_events.sql`,
   `com.worktrac.backend.registrationaudit` package) — added 2026-07-31 after a production
   registration silently failed with zero trace anywhere.** Every step of the registration

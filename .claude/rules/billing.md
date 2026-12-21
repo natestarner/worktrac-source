@@ -629,6 +629,15 @@ What the two DO share, and what must stay true of both:
 - **An OWNER is never paused.** They are the only one who can return the household to Plus, so
   pausing them would lock everybody out of the screen that undoes it.
 
+### The subscription summary goes in full only to a login that manages billing
+
+`GET /api/billing/subscription` and `POST /api/billing/store/{store}/sync` are open to every login
+(the paused screen and a member's App Store sync need them), but without `MANAGE_BILLING` they answer
+`SubscriptionDto.withoutBillingDetails()`: the plan and its status (active / paused) and nothing
+else, no renewal date, seats, client count, price or billing source (Duet loop 3, P2). The owner's
+answer is unchanged. A new field on `SubscriptionDto` is owner-only unless it is added to that
+method on purpose.
+
 ## A webhook that does not verify writes at most a capped row
 
 The webhook routes are open to anyone, and a post that fails its signature check (Stripe, or a

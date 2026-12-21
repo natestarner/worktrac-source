@@ -124,9 +124,20 @@ one as a record literal.
     resolves through one `AccountMembershipRepository.findPersonNamesByUser` per list call. Null is
     legitimate — a global row, V67's three null-stamp cases, or a **revoked login**, whose rows lose
     their name because revoke deletes the only membership linking that user to a person here. Every
-    consumer renders that as naming nobody.
+    consumer renders that as naming nobody. Since V157 the stamp may also name a login that no
+    longer EXISTS (a removed login is deleted, `member-access.md`); it reads the same way.
+  - **A member who can't see the whole catalogue learns only staff names and their own**
+    (`ExerciseAttributionResolver`): a sibling client's name never reaches another client.
   - `ExerciseService.list` takes an **`AccountAccess`**, not a bare `accountId`, because its rows
     now carry a per-login answer — same reason `CsvImportService.write` does.
+- **⚠️ Every route that takes an exercise id answers with the picker's rule** (Duet loop 3, P1):
+  `ExerciseVisibility.requireUsable` / `requireAllUsable` / `usableAmong`, backed by
+  `ExerciseRepository.findUsableByMember`. Usable = the library, or the household's own exercise that
+  the person's catalogue shows (whole catalogue, null stamp, theirs, staff's) OR that the person has
+  already logged or has in a routine step. Anything else is a **404**, rename included, never a 403
+  that confirms the id exists. The "already logged" clause is what keeps a set queued offline against
+  an exercise the person could see from being refused after the catalogue narrows. A new route keyed
+  on an exercise id goes through it; a bare `findById` + account check is the bug.
 - **`MembershipDto.ownerName` is resolved for MEMBERS only.** An owner does not need telling who
   the owner is, and resolving it for them would add a query to `/me` — the hottest endpoint in the
   app — for every existing user, all of whom are owners. It is a NAME and nothing more: no email,
