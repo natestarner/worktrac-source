@@ -503,10 +503,20 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
           const value = targetText(focusStep?.targets?.[id]) ?? (length || '–');
           const isChecked = checked.has(String(id));
           return (
+            // On a step that waits, the whole tile checks the person (Duet loop 4 round 2: at 320 only the
+            // 48px circle did, a small target mid-workout). A pointer shortcut only: the circle stays the
+            // one control per person for a screen reader and the keyboard, so a click on it is left to it.
             <li
               key={id}
-              className={`player-lane${isChecked ? ' player-lane--done' : ''}`}
+              className={`player-lane${isChecked ? ' player-lane--done' : ''}${checking && !locked ? ' player-lane--tap' : ''}`}
               style={{ '--lane-color': person.color }}
+              onClick={
+                checking && !locked
+                  ? (e) => {
+                      if (!e.target.closest('.player-lane-check')) play.toggleCheck(id);
+                    }
+                  : undefined
+              }
             >
               {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
               {together && (

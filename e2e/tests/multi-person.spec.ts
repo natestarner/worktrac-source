@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
+import { historyAction } from './support/history';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -190,7 +191,7 @@ test.describe('Multi-person switching', () => {
     // Alex starts logging a past workout.
     await personPill(page, 'Alex').click();
     await page.getByRole('link', { name: 'History' }).click();
-    await page.getByRole('button', { name: 'Log a past workout' }).click();
+    await (await historyAction(page, 'Log a past workout')).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Start adding sets' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('Adding/editing past session')).toBeVisible();

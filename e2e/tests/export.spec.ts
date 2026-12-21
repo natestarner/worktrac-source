@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { pickExercise, prCelebration, tapLogSet } from './support/exercises';
+import { historyAction, closeHistoryMenu } from './support/history';
 
 test.describe('CSV export', () => {
   test('exporting data from History triggers a file download', async ({ page, request }) => {
@@ -14,7 +15,7 @@ test.describe('CSV export', () => {
 
     await page.getByRole('link', { name: 'History' }).click();
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export data' }).click();
+    await (await historyAction(page, 'Export data')).click();
     const download = await downloadPromise;
 
     expect(download.suggestedFilename()).toMatch(/^Casey-workout-data-\d{4}-\d{2}-\d{2}\.csv$/);
@@ -28,9 +29,10 @@ test.describe('CSV export', () => {
     await registerHousehold(page, request, 'Drew');
 
     await page.getByRole('link', { name: 'History' }).click();
-    const historyExport = page.getByRole('button', { name: 'Export data' });
+    const historyExport = await historyAction(page, 'Export data');
     await expect(historyExport).toBeDisabled();
-    await expect(historyExport).toHaveAttribute('title', /nothing to export/i);
+    await expect(historyExport).toContainText('Nothing to export yet.');
+    await closeHistoryMenu(page);
 
     await page.locator('.header-bar').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'App Settings' }).click();
@@ -44,7 +46,8 @@ test.describe('CSV export', () => {
     await prCelebration(page).click({ force: true });
 
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(historyExport).toBeEnabled();
+    await expect(await historyAction(page, 'Export data')).toBeEnabled();
+    await closeHistoryMenu(page);
 
     await page.locator('.header-bar').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'App Settings' }).click();

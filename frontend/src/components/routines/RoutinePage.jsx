@@ -148,7 +148,8 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
         {who && (
           <div className="routine-page-who shared-by">
             <span className="shared-by-initial" aria-hidden="true">{(sharedBy ?? '?').charAt(0)}</span>
-            {who}
+            {/* Its own element, so the words are one text ("Shared by Pat"), not "PShared by Pat". */}
+            <span>{who}</span>
           </div>
         )}
         <Steps routine={routine} exerciseById={exerciseById} />

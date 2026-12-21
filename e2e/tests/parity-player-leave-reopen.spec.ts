@@ -4,9 +4,9 @@ import { addExercisesToRoutine, routineBuilder } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // Leaving the timed routine player and coming back (phase 4). Minimizing never stops the run: the
-// session bar becomes the playing bar (Nate, Dec 7) on every tab, its chevron opens a tray with what
-// is next, its pause pauses the run, and a tap on it opens the player where the run is. Nothing here
-// touches the network, so it is the same with no signal as online.
+// session bar becomes the playing bar (Nate, Dec 7) on every tab: one slim row with what is next and
+// ONE button (Duet loop 4). Its pause pauses the run, and a tap on it, or a swipe up, opens the player
+// where the run is. Nothing here touches the network, so it is the same with no signal as online.
 
 const NAME = 'Zorp Circuit';
 
@@ -19,6 +19,18 @@ async function openTab(page: Page, name: string, url: RegExp) {
 
 function playingBar(page: Page) {
   return page.getByRole('region', { name: 'Routine playing' });
+}
+
+// A drag up from the bar's words, released well above the bar: the bar holds onto the pointer once
+// it has moved, so letting go off the bar still counts (Duet loop 4 round 2).
+async function swipeUp(page: Page) {
+  const box = (await playingBar(page).boundingBox())!;
+  const x = box.x + box.width * 0.35;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x, y - i * 15);
+  await page.mouse.up();
 }
 
 forEachConnectivityMode<void>('the player minimizes to the playing bar and reopens where the run is, in every mode', {
@@ -61,10 +73,12 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     await openTab(page, 'History', /\/app\/history$/);
     await expect(playingBar(page)).toBeVisible();
 
-    // The tray: the step count, what is next.
-    await playingBar(page).getByRole('button', { name: 'Show more' }).click();
-    await expect(playingBar(page).getByText(/Step 1 of 2/)).toBeVisible();
-    await playingBar(page).getByRole('button', { name: 'Show less' }).click();
+    // No tray and no handle any more: one button for the moment, and a swipe up opens the player.
+    await expect(playingBar(page).getByRole('button', { name: 'Show more' })).toHaveCount(0);
+    await swipeUp(page);
+    await expect(page).toHaveURL(/\/app\/play$/);
+    await page.getByRole('region', { name: 'Routine player' }).getByRole('button', { name: 'Minimize player' }).click();
+    await expect(page).toHaveURL(/\/app\/history$/);
 
     // Pause from the bar; the player opens paused, on the same step.
     await playingBar(page).getByRole('button', { name: 'Pause' }).click();

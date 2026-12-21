@@ -267,6 +267,7 @@ describe('ExercisePicker favorites grid', () => {
     expect(tiles).toHaveLength(4);
     expect(tiles[3]).toHaveTextContent('Add your own exercise');
     expect(screen.getAllByRole('button', { name: /Add your own exercise/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '+ Add your own exercise' })).toBe(tiles[3]);
     fireEvent.click(tiles[3]);
     expect(onAddExercise).toHaveBeenCalledWith('');
   });

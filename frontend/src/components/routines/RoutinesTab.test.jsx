@@ -302,6 +302,17 @@ describe('RoutinesTab reordering', () => {
     expect(screen.getByRole('button', { name: 'Reorder: Leg day (3 of 3)' })).toBeInTheDocument();
   });
 
+  // Duet loop 4: an icon button beside the search, and the sort in use as a small label at the end of
+  // the chip row. The label is decoration (the button's name says it), so it is hidden from readers.
+  it('names the sort on its icon button, and shows it as a small label', () => {
+    const { container } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    const button = screen.getByRole('button', { name: 'Sort: Your order' });
+    expect(button).toHaveTextContent('');
+    const label = container.querySelector('.routines-sort-label');
+    expect(label).toHaveTextContent('Your order');
+    expect(label).toHaveAttribute('aria-hidden', 'true');
+  });
+
   // ONE request carrying the whole arrangement, not one per move -- the draft is local until Done.
   it('commits the whole order in a single request on Done', async () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);

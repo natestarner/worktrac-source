@@ -47,8 +47,8 @@ test.describe('endurance exercises', () => {
     await pickExercise(page, 'Wall Sit');
 
     await setHoldSeconds(page, 30);
-    // Wall Sit is a bodyweight exercise, so its weight row reads "Added (lb)".
-    const weight = page.locator('.stepper-row').filter({ hasText: 'Added (lb)' }).locator('.stepper-value');
+    // Wall Sit is a bodyweight exercise, so its weight field is "Added (lb)" (the row reads "Added").
+    const weight = page.getByRole('textbox', { name: 'Added (lb)', exact: true });
     await weight.fill('25');
     await weight.press('Enter');
 

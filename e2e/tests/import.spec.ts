@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, searchTrigger } from './support/exercises';
+import { historyAction } from './support/history';
 
 // Import through the real UI: pick a person, pick a file, confirm what it says, and check the data
 // landed where it was supposed to and nowhere else.
@@ -63,7 +64,7 @@ test.describe('CSV import', () => {
     // Export Casey's data through the same button a person would use.
     await page.getByRole('link', { name: 'History' }).click();
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export data' }).click();
+    await (await historyAction(page, 'Export data')).click();
     const download = await downloadPromise;
     const stream = await download.createReadStream();
     const csv = (await new Response(stream as never).text()).toString();

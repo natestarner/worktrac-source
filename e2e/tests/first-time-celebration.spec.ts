@@ -3,6 +3,7 @@ import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, prCelebration, setStepperPair } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
+import { historyAction } from './support/history';
 
 // THE QUIET FIRST-TIME CARD. A 2026-11-24 walk-through as a brand-new person popped the full-screen
 // "New PR!" on 5 of their first 6 sets. The very first set of an exercise is a starting mark, not a
@@ -89,7 +90,7 @@ test.describe('First-time celebration', () => {
     const d = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000);
     const outOfWindow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     await page.getByRole('link', { name: 'History' }).click();
-    await page.getByRole('button', { name: 'Log a past workout' }).click();
+    await (await historyAction(page, 'Log a past workout')).click();
     const modal = page.getByRole('dialog');
     await modal.locator('input[type="date"]').fill(outOfWindow);
     await modal.locator('input[type="time"]').fill('09:00');

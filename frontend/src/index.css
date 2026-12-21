@@ -8921,6 +8921,10 @@ button.person-row {
   text-align: left;
 }
 
+.player-lane--tap {
+  cursor: pointer;
+}
+
 .player-lane--done {
   background: color-mix(in srgb, var(--color-success) 16%, var(--color-subtle-bg));
 }

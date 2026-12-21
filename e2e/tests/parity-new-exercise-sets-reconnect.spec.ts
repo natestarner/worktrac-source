@@ -57,7 +57,9 @@ async function startRowSampler(page: Page) {
     w.__setRowStop = false;
     const t0 = performance.now();
     const sample = () => {
-      const labels = Array.from(document.querySelectorAll('div')).filter(
+      // The row's "Set N" is a screen-reader span beside the numbered circle since Duet loop 4;
+      // the set's value is still the element after it.
+      const labels = Array.from(document.querySelectorAll('span.sr-only')).filter(
         (el) => el.childElementCount === 0 && /^Set \d+$/.test((el.textContent ?? '').trim()),
       );
       const values = labels.map((el) => (el.nextElementSibling?.textContent ?? '').trim());

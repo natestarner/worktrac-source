@@ -29,6 +29,14 @@ describe('WeightRepsStepper value input', () => {
   // a replacement APPENDS ("tap 135, type 225" produced 135225) instead of replacing it. Focus
   // selecting the whole value is what makes the next keystroke replace it -- this asserts the
   // actual selection range a real keystroke would then type over, not just that some handler ran.
+  it('shows the unit once, under the number, while the field keeps its full name (Duet loop 4)', () => {
+    render(<WeightRepsStepper label="Weight (lb)" unit="lb" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={vi.fn()} />);
+    expect(input('Weight (lb)')).toBeInTheDocument();
+    expect(screen.getByText('Weight', { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText('Weight (lb)', { exact: true })).not.toBeInTheDocument();
+    expect(screen.getAllByText('lb', { exact: true })).toHaveLength(1);
+  });
+
   it('selects the whole prefilled value on focus, so the next keystroke replaces rather than appends', () => {
     render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={vi.fn()} />);
 

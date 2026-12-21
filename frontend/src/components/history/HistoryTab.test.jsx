@@ -179,6 +179,24 @@ describe('HistoryTab offline', () => {
     expect(screen.getByRole('button', { name: 'Log a past workout' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Export data' })).toBeDisabled();
   });
+
+  // In the ··· sheet a tooltip never shows to a finger, so the reason is a line under the row (Duet
+  // loop 4 round 2), and the button keeps its exact name with the line as its description.
+  it('says under each action why it is off, in words', async () => {
+    onlineManager.setOnline(false);
+    renderHistoryTab();
+    await act(async () => {});
+
+    openHistoryMenu();
+    const logPast = screen.getByRole('button', { name: 'Log a past workout' });
+    expect(logPast).toHaveTextContent('Needs a connection.');
+    expect(logPast).toHaveAccessibleDescription('Needs a connection.');
+    // Nothing logged yet: that reason wins, since a connection would not change it.
+    expect(screen.getByRole('button', { name: 'Export data' })).toHaveTextContent('Nothing to export yet.');
+
+    act(() => onlineManager.setOnline(true));
+    expect(screen.getByRole('button', { name: 'Log a past workout' })).not.toHaveTextContent('Needs a connection.');
+  });
 });
 
 describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () => {

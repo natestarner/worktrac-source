@@ -44,6 +44,9 @@ async function openTab(page: Page, name: string, url: RegExp) {
 // Making the routine Family needs a connection (routine CRUD is gated), so the owner builds it
 // online in setup. Everything from the Start tap on runs in the mode.
 forEachConnectivityMode<Record<string, never>>('a family routine starts for everyone ticked, in every mode', {
+  // Three serial writes (each person's set and the run's end), each starting two History syncs:
+  // 11-14 s on a loaded lower, past the 15 s default once a backoff is in it (Duet loop 4, D11).
+  drainTimeout: 45000,
   setup: async (page, request) => {
     const ownerEmail = await registerHousehold(page, request, 'Nate');
     await page.getByRole('button', { name: '+ Add person' }).click();

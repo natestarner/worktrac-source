@@ -113,6 +113,11 @@ export interface ParitySpec<T> {
   // Which modes join the @critical tier that gates every lower deploy (true = all of them). The
   // rest still run before every merge locally and nightly on lower; see e2e-tests.md, "Tiers".
   critical?: boolean | ConnectivityMode[];
+  // How long the drain after reconnecting may take (default 15 s, `waitForOutboxDrain`'s own). Only
+  // for a spec whose drain is legitimately long on a loaded lower: parity-family-start's three
+  // serial writes, each starting two History syncs (Duet loop 4, D11; Nate approved 45 s, Dec 21).
+  // It changes how long the TEST waits, never how the app syncs or retries.
+  drainTimeout?: number;
 }
 
 // Emits one test per mode, each named "<title> [<mode>]" so a failure names the mode directly.
@@ -140,12 +145,12 @@ export function forEachConnectivityMode<T>(title: string, spec: ParitySpec<T>) {
       await handle.restore();
 
       if (spec.afterReconnect) {
-        await waitForOutboxDrain(page);
+        await waitForOutboxDrain(page, spec.drainTimeout);
         await spec.afterReconnect(page, state, ctx);
       }
       // Every parity spec, every mode: once reconnected and drained, the History the app holds is
       // exactly the server's. What the flow did while degraded must never leave it behind for good.
-      await expectHistoryMatchesServer(page, request);
+      await expectHistoryMatchesServer(page, request, { drainTimeout: spec.drainTimeout });
     });
   }
 }

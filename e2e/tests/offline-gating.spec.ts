@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText } from './support/offline';
+import { historyAction, historyMenu } from './support/history';
 
 // PR 3 of offline mode: the outbox count is surfaced ("N changes waiting to sync"), and online-only
 // (Tier 3) actions are gated with OfflineDisabledWrap/useRequireOnline (disabled control + tooltip,
@@ -22,22 +23,26 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
     await expect(page.getByText(/waiting to sync/i)).toBeHidden();
   });
 
-  test('logging a past workout and exporting are disabled offline with a "needs a connection" tooltip', async ({ page, request }) => {
+  // In History's ··· sheet (Duet loop 4): disabled, and the reason is a visible line under each, since
+  // the wrap's title tooltip never shows to a finger.
+  test('logging a past workout and exporting are disabled offline, saying they need a connection', async ({ page, request }) => {
     await registerHousehold(page, request, 'Rowan');
 
     await page.getByRole('link', { name: 'History' }).click();
     await goHardOffline(page);
 
-    const logPast = page.getByRole('button', { name: 'Log a past workout' });
+    const logPast = await historyAction(page, 'Log a past workout');
     await expect(logPast).toBeDisabled();
     await expect(logPast).toHaveAttribute('title', /needs a connection/i);
+    await expect(logPast).toContainText('Needs a connection.');
 
-    const exportButton = page.getByRole('button', { name: 'Export data' });
+    const exportButton = historyMenu(page).getByRole('button', { name: 'Export data', exact: true });
     await expect(exportButton).toBeDisabled();
     await expect(exportButton).toHaveAttribute('title', /needs a connection/i);
 
     await goOnline(page);
     await expect(logPast).toBeEnabled();
+    await expect(logPast).not.toContainText('Needs a connection.');
   });
 
   test('adding a person and creating a routine are disabled offline', async ({ page, request }) => {

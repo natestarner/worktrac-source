@@ -233,6 +233,40 @@ calls.
 
 Checks: `npm test` 4559/4559, lint (no new warnings), build, design and resilience guards.
 
+### Round 2 report (Duet, Dec 21): PASS
+
+Step 7: tests, then squash-merge once CI is green. Folded in one item: at 320 on an Until done
+step, the whole person tile checks them in (`.player-lane--tap`, a pointer shortcut; the circle
+stays the one control per person). Item 10 stays a follow-up. Duet accepted the unit pushback and
+"Search" alone under 375px.
+
+## Test phase (Dec 21)
+
+D11: Nate approved a 45 s drain for `parity-family-start` only (`ParitySpec.drainTimeout`, passed
+to both of the spec's drains; every other spec keeps 15 s). It changes only how long the test
+waits; no app sync or retry timing changed.
+
+New tests:
+- e2e: `parity-person-pills` (selected pill, the others' workout and rest, two colours),
+  `parity-empty-sets-column` (placeholder gives way to the first set; nothing on a phone),
+  `picker-bounds`'s favorites grid (seven and the add tile, Show all / Collapse),
+  `parity-routine-sharing`'s cover drawings and offline Add line, `parity-player-leave-reopen`'s
+  swipe up, `support/history.ts` for the History ··· menu.
+- unit: the whole-tile check, the cover's drawing choice, the unit shown once, the sort icon's
+  label, History's offline reasons.
+
+Moved controls, updated specs: 17 History specs (the ··· menu), the stepper helper ("Weight"),
+the no-video exercise (no How-to button), Previously Logged for the chip bounds, "All N routines",
+the routines count in the search hint, the new-exercise sampler (the "Set N" span).
+
+Two small app fixes the specs found: the "+ Add your own exercise" tile keeps that name
+(`aria-label`; the tour and specs find it by it), and the shared cover's "Shared by Pat" is its own
+element (it read "PShared by Pat").
+
+Runs: the full local suite (701), every failure re-run green; `parity-family-start` 40/40 (10 per
+mode, no retries) and 20/20 behind a 750 ms API delay; `npm test` 4567/4567; build; lint (no new
+warnings); design and resilience guards.
+
 ## Status
 
-Round 2 built and pushed; waiting on Duet's round 2 report. D11 report still waiting on Nate.
+Round 2 passed. Test phase done; next is CI, then the squash-merge to main (lower).

@@ -315,8 +315,12 @@ function FavoriteGrid({ favorites, catalogById, lastLines, expanded, onToggle, o
           className="favorite-tile favorite-tile--add pressable"
           onClick={onAddExercise}
           data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE}
+          // The drawn + is the icon; the name keeps the old button's "+ Add your own exercise",
+          // which specs, Maestro and the tour find it by (frontend-core.md: a restyled control
+          // keeps its name verbatim).
+          aria-label="+ Add your own exercise"
         >
-          <IconPlus size={18} />
+          <IconPlus size={18} aria-hidden="true" />
           Add your own exercise
         </button>
       </div>
