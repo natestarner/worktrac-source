@@ -26,7 +26,7 @@ import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
 import { PageBody } from './RoutinePage';
 import { routinePagePath, ROUTINES_PATH, sharedRoutinePath } from './routineRoutes';
-import { routineFromShared } from './sharedRoutine';
+import { isCopyOf, routineFromShared } from './sharedRoutine';
 
 // A shared routine (Duet loop 2): the routine page's look, "Shared by Pat S.", and the way to get your
 // own copy. One page, two doors:
@@ -138,18 +138,32 @@ function SharedRoutineBody({ code, signedIn }) {
 
 // Nothing to add (round 1 and round 2), read from the lists this device holds:
 //   your own link (on your own list with this code): "This is your routine." with Open
-//   already added for the person on screen (a copy with this name, marked as from this sharer, the
-//   Explore card's "In your routines" match): "In your routines." with Open
+//   already added for the person on screen (a copy made from this link, whatever it's called now;
+//   sharedRoutine.js#isCopyOf, the Explore card's match too): "In your routines." with Open
 // While a list hasn't loaded, Add is offered, and Add on a routine you have opens it anyway ("Already
-// in your routines"). A copy you renamed isn't matched; Add opens it then too.
+// in your routines").
+//
+// Added for someone else, the app switches to them and opens their copy. Until it does, this bar says
+// so (Duet loop 3, S2): the switch makes their list "the person on screen", and the bar read "In your
+// routines." under the adder for a moment before the page changed.
 function SignedInBar({ code, name, sharedBy }) {
   const { selfPersonId } = useAccountAccess();
   const { activePersonId } = useAppState();
   const { routines: ownList } = useRoutines(selfPersonId);
   const { routines: activeList } = useRoutines(activePersonId);
   const navigate = useNavigate();
+  const [handingOffTo, setHandingOffTo] = useState(null);
+  if (handingOffTo) {
+    return (
+      <div className="routine-page-bar shared-routine-bar">
+        <p className="shared-routine-bar-hint" role="status">
+          {handingOffTo.who ? `Opening ${handingOffTo.who}'s copy…` : 'Opening their copy…'}
+        </p>
+      </div>
+    );
+  }
   const yours = ownList.find((r) => r.shareCode === code);
-  const added = yours ? null : activeList.find((r) => r.sourceName === sharedBy && r.name === name);
+  const added = yours ? null : activeList.find((r) => isCopyOf(r, { code, sharedBy, name }));
   const have = yours ?? added;
   if (have) {
     return (
@@ -163,7 +177,7 @@ function SignedInBar({ code, name, sharedBy }) {
       </div>
     );
   }
-  return <AddBar code={code} name={name} />;
+  return <AddBar code={code} name={name} onHandOff={setHandingOffTo} />;
 }
 
 // Signed out: both buttons bring the person back to this link once they're in (afterSignIn.js). A new
@@ -193,7 +207,7 @@ function SignUpBar({ code, name }) {
 
 // Signed in: Add, for the person on screen when this login can log for only them, else a choice of
 // everyone it can log for. Online-only (useGatedMutation); the copy opens when it's made.
-function AddBar({ code, name }) {
+function AddBar({ code, name, onHandOff }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
@@ -226,6 +240,7 @@ function AddBar({ code, name }) {
         // made that person's last tab, in the same batch as the switch, rather than navigated to
         // here and then overridden.
         const who = nameOf(personId);
+        onHandOff?.({ who });
         selectPerson(personId);
         setLastTab(copyPath);
         showToast(result.alreadyHad ? `Already in ${who}'s routines.` : `Added ${name} to ${who}'s routines.`);

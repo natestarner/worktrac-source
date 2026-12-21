@@ -182,7 +182,12 @@ function StepList({ steps, timed, exerciseById }) {
       {steps.map((step, i) => (
         <li key={step.id ?? `${step.exerciseId}-${i}`}>
           <ExerciseThumb exercise={exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }} />
-          <span className="routine-page-step-name">{step.exerciseName}</span>
+          {/* The step note as a second line under the name, in the builder's note style (Duet loop 3,
+              S1): your own routine and a shared one alike, signed in or out. Long notes wrap. */}
+          <div className="routine-page-step-text">
+            <span className="routine-page-step-name">{step.exerciseName}</span>
+            {step.note && <p className="routine-step-setting-line routine-step-setting-note routine-page-step-note">{step.note}</p>}
+          </div>
           {timed && <span className="routine-page-step-time">{stepTime(step)}</span>}
         </li>
       ))}

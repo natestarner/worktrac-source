@@ -1,3 +1,13 @@
+// Is this routine of the person's own a copy of the shared routine behind `code`? (Duet loop 3, S5.)
+// Matched on the source's live link code (RoutineDto.sourceShareCode), so a copy reads "In your
+// routines" whatever it is now called. A list cached before that field existed (it is absent, not
+// null) falls back to round 2's match: the same name, marked as from the same sharer.
+export function isCopyOf(routine, { code, sharedBy, name }) {
+  if (!routine) return false;
+  if ('sourceShareCode' in routine) return routine.sourceShareCode != null && routine.sourceShareCode === code;
+  return routine.sourceName != null && routine.sourceName === sharedBy && routine.name === name;
+}
+
 // A shared routine (SharedRoutineDto) in the shape the routine page draws (RoutinePage's PageBody):
 // the same name, type, rounds and steps, with each step's exercise looked up from a map built here,
 // since the viewer's own catalogue may not hold the sharer's exercises. A shared step carries a NAME,

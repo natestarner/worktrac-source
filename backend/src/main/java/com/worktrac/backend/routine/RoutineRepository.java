@@ -71,6 +71,10 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     boolean existsByShareCode(String shareCode);
 
     /** A person's copy of a shared routine, if they already added it (the oldest, if several). */
+    /** [id, shareCode] for those of these routines that are shared now (S5: a copy's source). */
+    @Query("SELECT r.id, r.shareCode FROM Routine r WHERE r.id IN :ids AND r.shareCode IS NOT NULL")
+    List<Object[]> findShareCodes(@Param("ids") Collection<Long> ids);
+
     Optional<Routine> findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc(Long personId, Long sourceRoutineId);
 
     /**

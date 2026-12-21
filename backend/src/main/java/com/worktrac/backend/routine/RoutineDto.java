@@ -43,6 +43,11 @@ import java.util.List;
  * <p>{@code canShare} and {@code shareCode} (Duet loop 2): whether this login may share it by link, and
  * the live code when it is shared (null for everyone else). {@code sourceName} is the label a copy made
  * with Add carries ("Pat S.", "Huddle"), null on every other routine.
+ *
+ * <p>{@code sourceShareCode} (Duet loop 3, S5): on a copy made with Add, the live link code of the
+ * routine it came from, so a shared page and Explore can say "In your routines" whatever the copy is
+ * now called. The code is all that goes out: never the other household's routine id. Null when that
+ * routine is no longer shared, or this isn't such a copy.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -50,7 +55,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          boolean family, String managedByName, boolean managedByYou, boolean editable,
                          List<Long> lastTogether,
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
-                         boolean canShare, String shareCode, String sourceName) {
+                         boolean canShare, String shareCode, String sourceName,
+                         String sourceShareCode) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -66,7 +72,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
      */
     public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
                                   RoutineRunService.Tally tally, boolean editable, String managedByName,
-                                  boolean managedByYou, boolean seeEachOther, boolean canShare) {
+                                  boolean managedByYou, boolean seeEachOther, boolean canShare,
+                                  String sourceShareCode) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
@@ -87,6 +94,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.isRoundRestUntilReady(),
                 canShare,
                 canShare ? routine.getShareCode() : null,
-                routine.getSourceName());
+                routine.getSourceName(),
+                sourceShareCode);
     }
 }

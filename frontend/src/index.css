@@ -2204,11 +2204,22 @@ p.routine-round-rest {
   height: 40px;
 }
 
-.routine-page-step-name {
+.routine-page-step-text {
   flex: 1;
   min-width: 0;
+}
+
+.routine-page-step-name {
+  display: block;
   font-size: var(--text-base);
   overflow-wrap: anywhere;
+}
+
+/* A step note under its name (Duet loop 3, S1): the builder's note line, wrapping. */
+.routine-page-step-note {
+  margin-top: var(--space-1);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .routine-page-step-time {

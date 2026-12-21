@@ -91,12 +91,21 @@ public class RoutineService {
                 ? Map.of()
                 : routineRunService.tallies(person.getId(), access.accountId());
 
+        // The live link code of each copy's source (S5), one statement for the whole list and only
+        // when there are copies. The code is what the page and Explore match on; the id never leaves.
+        List<Long> sourceIds = routines.stream().map(Routine::getSourceRoutineId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> sourceCodes = sourceIds.isEmpty() ? Map.of()
+                : routineRepository.findShareCodes(sourceIds).stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+
         View view = viewFor(access, person, routines);
         return routines.stream()
                 .map(routine -> toDto(routine, view,
                         routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
                         tallies.get(routine.getId()),
-                        routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId())))
+                        routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId()),
+                        routine.getSourceRoutineId() == null ? null : sourceCodes.get(routine.getSourceRoutineId())))
                 .toList();
     }
 
@@ -513,12 +522,18 @@ public class RoutineService {
 
     private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
                              String managedByName) {
+        return toDto(routine, view, assignedByName, tally, managedByName, null);
+    }
+
+    private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
+                             String managedByName, String sourceShareCode) {
         return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
                 view.mayWritePerson() && mayChange(view.access(), routine), managedByName,
                 routine.getCreatedByUserId() != null
                         && routine.getCreatedByUserId().equals(view.access().userId()),
                 view.access().membersSeeEveryone(),
-                mayShare(view.access(), routine));
+                mayShare(view.access(), routine),
+                sourceShareCode);
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:

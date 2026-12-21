@@ -1402,6 +1402,11 @@ export default function HelpTab() {
             keep seeing it, exactly as before they had a login.
           </p>
           <p>
+            If no other household has their login and no invitation is waiting for them, we delete
+            the login itself: its email address, password and Apple or Google sign-in. The person and
+            their workouts still stay with you.
+          </p>
+          <p>
             One thing to know: if their phone is offline when you remove them, anything they logged
             and haven&rsquo;t synced yet may never arrive. There is no way around that &mdash; their
             phone can&rsquo;t be reached. If it matters, wait until they&rsquo;re back on a
@@ -1478,7 +1483,9 @@ export default function HelpTab() {
           </p>
           <p>
             If your login is removed, your workouts stay in their account &mdash; removing a login
-            does not delete a person or their training.
+            does not delete a person or their training. If you aren&rsquo;t in any other household,
+            we delete your login too (its email address and password), and you can sign up again
+            any time.
           </p>
         </Note>
 
@@ -1563,7 +1570,8 @@ export default function HelpTab() {
         <Note title="If a client leaves you">
           <p>
             Removing their login leaves their training in your account &mdash; you keep the record
-            of the work you did together. They can <strong>export their complete history at any
+            of the work you did together. If they have no other household on Huddle, their login
+            itself is deleted; their training stays. They can <strong>export their complete history at any
             time, at no cost</strong>, and take the file with them. Importing it into an account of
             their own needs a paid plan on their side, which is worth telling them plainly rather
             than promising a free landing spot.
