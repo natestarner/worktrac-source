@@ -2225,6 +2225,14 @@ p.routine-round-rest {
   white-space: pre-line;
 }
 
+/* Wider screens have room to start the note under the exercise's NAME, past the 40px picture and
+   the row's gap; a phone keeps the full width (round 2's low 4). */
+@media (min-width: 600px) {
+  .routine-page-step-note {
+    padding-left: calc(40px + var(--space-3));
+  }
+}
+
 .routine-page-step-time {
   font-size: var(--text-sm);
   color: var(--color-muted);

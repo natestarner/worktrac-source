@@ -1459,7 +1459,7 @@ export default function HelpTab() {
             ['See other people on the account', 'Yes', 'Only if the account is set up that way'],
             ['Remove your login', 'Yes', 'No'],
             ['See or set your password', 'No', 'Yes — it is yours'],
-            ['Export your full history', 'Yes', 'Yes, any time, at no cost'],
+            ['Export your full history', 'Yes', 'Yes, any time while you have a login, at no cost'],
           ]}
         />
 
@@ -1479,7 +1479,7 @@ export default function HelpTab() {
           <p>
             That is worth knowing plainly: if they delete the account, your workouts go with it, and
             we cannot get them back. <strong>You can export your complete history to a CSV file at
-            any time, on any plan, without asking them.</strong> It is on the History screen.
+            any time while you have a login, on any plan, without asking them.</strong> It is on the History screen.
           </p>
           <p>
             If your login is removed, your workouts stay in their account &mdash; removing a login
@@ -1571,7 +1571,7 @@ export default function HelpTab() {
           <p>
             Removing their login leaves their training in your account &mdash; you keep the record
             of the work you did together. <strong>Ask them to export their complete history before
-            you remove their login</strong> (History &rarr; Export, free on any plan): once it is
+            you remove their login</strong> (<T>History</T> &rarr; <T>Export data</T>, free on any plan): once it is
             removed they can&rsquo;t sign in to get it, and if they have no other household or
             practice on Huddle, we delete the login itself: its email address, password and Apple or
             Google sign-in. Importing the file into an account of their own needs a paid plan on

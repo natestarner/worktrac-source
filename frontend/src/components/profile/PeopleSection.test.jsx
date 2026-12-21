@@ -264,6 +264,22 @@ describe('PeopleSection', () => {
     await waitFor(() => expect(listLogins).toHaveBeenCalledTimes(2));
   });
 
+  // Duet loop 3, F6: a practice says practice, and every surface names what a deleted login loses
+  // in the same words (EmailService.LOGIN_PARTS, the handbook).
+  it('says practice on a practice, and names what a deleted login loses as the email does', async () => {
+    renderSection({
+      plan: 'PRO',
+      vocab: { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' },
+    });
+    fireEvent.click(within(await openSheet('Robin')).getByRole('button', { name: 'Remove login' }));
+
+    const [message] = openConfirm.mock.calls[0];
+    expect(message).toMatch(/stay in this practice/);
+    expect(message).toMatch(
+      /If no other practice or household has their login, we delete it: its email address, password and Apple or Google sign-in\./,
+    );
+  });
+
   it('withdraws an invitation, saying the link stops working', async () => {
     renderSection();
     fireEvent.click(within(await openSheet('Alex')).getByRole('button', { name: 'Withdraw invite' }));

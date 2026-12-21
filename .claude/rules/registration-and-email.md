@@ -267,6 +267,7 @@ diagnostic, the specific rate limiter), not just an event-type label.
   putting the address back on the Activity tab after `forgetEmail` had blanked the rest. A new email
   sent to a login that is being deleted needs the same. (The `outbox` row itself still holds the
   address until its 30-day SENT retention; it is admin-only and not shown on Activity.)
+  The admin Activity tab draws a blank address as *deleted login* (`AdminActivity.jsx`).
 
 ## JWT role claim
 
