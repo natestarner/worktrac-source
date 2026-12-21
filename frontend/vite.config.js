@@ -58,12 +58,12 @@ const pwaPlugin = (mode) => VitePWA({
     // passes its own (assets/body-*.webp, with the fitted heads) -- they are never requested.
     // exercise-images/ (the search thumbnails) are cached as they are seen instead -- see the
     // runtimeCaching entry below for why they must not be in the install.
-    globIgnores: ['**/native-*.js', 'embed/**', 'assets/male-*.webp', 'assets/female-*.webp', 'exercise-images/**'],
+    globIgnores: ['**/native-*.js', 'embed/**', 'assets/male-*.webp', 'assets/female-*.webp', 'exercise-images/**', 'gallery/**'],
     navigateFallback: '/index.html',
     // Never hand app-shell HTML to API/health calls; let those hit the network (and fail cleanly
     // offline, which the app handles) instead of being answered with index.html. /embed/ is a
     // static page of its own, framed by the app, and must never be answered with the app shell.
-    navigateFallbackDenylist: [/^\/api\//, /^\/actuator\//, /^\/config\.json$/, /^\/embed\//],
+    navigateFallbackDenylist: [/^\/api\//, /^\/actuator\//, /^\/config\.json$/, /^\/embed\//, /^\/gallery\//],
     runtimeCaching: [
       {
         // Runtime config: serve fresh when online so a changed apiUrl still updates, but fall back

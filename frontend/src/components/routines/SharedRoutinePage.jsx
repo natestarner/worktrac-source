@@ -1,0 +1,290 @@
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
+import { useUI } from '../../context/UIContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { useGoBack } from '../../hooks/useGoBack';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useSharedRoutine } from '../../hooks/useSharedRoutine';
+import { refreshRoutineLists, useRoutines } from '../../hooks/useRoutines';
+import { queryKeys } from '../../api/queryKeys';
+import { addSharedRoutine } from '../../api/shared';
+import { rememberAfterSignIn } from '../../lib/afterSignIn';
+import BackLink from '../shared/BackLink';
+import Button from '../shared/Button';
+import Card from '../shared/Card';
+import EmptyState from '../shared/EmptyState';
+import Modal from '../shared/Modal';
+import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
+import Skeleton from '../shared/Skeleton';
+import { IconClipboardList } from '../shared/icons';
+import { authPageStyle } from '../auth/authStyles';
+import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
+import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
+import { PageBody } from './RoutinePage';
+import { routinePagePath, ROUTINES_PATH, sharedRoutinePath } from './routineRoutes';
+import { routineFromShared } from './sharedRoutine';
+
+// A shared routine (Duet loop 2): the routine page's look, "Shared by Pat S.", and the way to get your
+// own copy. One page, two doors:
+//   /r/:code           the link people are sent. Signed out it stands on its own (no tab bar) with
+//                      Sign up / Sign in, which bring you back here (lib/afterSignIn.js). Signed in, it
+//                      becomes /app/shared/:code.
+//   /app/shared/:code  the same page inside the app, with the tab bar and Back; Explore's cards open it.
+//
+// Nothing of the sharer's is shown beyond the routine itself (SharedRoutineDto). An off or unknown link
+// is "This link isn't active", never an error; too many opens is "try again in a minute"; a link never
+// read on this device with no connection says it needs one (useSharedRoutine, keyed on the read).
+export default function SharedRoutinePage({ inApp = false }) {
+  const { code } = useParams();
+  const { status } = useAuth();
+  const signedIn = status === 'authenticated';
+
+  if (!inApp && signedIn) return <Navigate to={sharedRoutinePath(code)} replace />;
+  if (!inApp) {
+    return (
+      <div style={{ ...authPageStyle, alignItems: 'flex-start' }}>
+        <div className="shared-routine-public">
+          <picture>
+            <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
+            <img src={logoLight} alt="Huddle" className="shared-routine-logo" />
+          </picture>
+          <SharedRoutine code={code} signedIn={false} />
+        </div>
+      </div>
+    );
+  }
+  return <InAppSharedRoutine code={code} />;
+}
+
+function InAppSharedRoutine({ code }) {
+  const goBack = useGoBack(ROUTINES_PATH);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [code]);
+  return (
+    <div className="routine-page">
+      <BackLink onClick={goBack}>&larr; Routines</BackLink>
+      <SharedRoutine code={code} signedIn />
+    </div>
+  );
+}
+
+// The tab names the routine once it has loaded (round 1: it read "Huddle · Huddle"). The shell adds no
+// title or heading of its own here (screenTitle.js's OWN_HEADING): PageBody's <h1> is the name.
+function SharedRoutine({ code, signedIn }) {
+  const { routine: shared } = useSharedRoutine(code);
+  return (
+    <>
+      <title>{`${shared?.name || 'Shared routine'} · Huddle`}</title>
+      <SharedRoutineBody code={code} signedIn={signedIn} />
+    </>
+  );
+}
+
+function SharedRoutineBody({ code, signedIn }) {
+  const { routine: shared, loading, inactive, busy, unavailable, refetch } = useSharedRoutine(code);
+
+  if (loading) {
+    return (
+      <Card>
+        <Skeleton width={200} height={22} style={{ marginBottom: 12 }} />
+        <Skeleton width={160} height={14} style={{ marginBottom: 20 }} />
+        <Skeleton width="100%" height={120} />
+      </Card>
+    );
+  }
+  if (inactive) {
+    return (
+      <EmptyState
+        icon={IconClipboardList}
+        title="This link isn't active"
+        body="Whoever shared it may have stopped sharing it, or the routine is gone."
+      />
+    );
+  }
+  if (busy) {
+    return (
+      <EmptyState
+        icon={IconClipboardList}
+        title="Too many opens from this network"
+        body="Try again in a minute."
+        action={<Button onClick={() => refetch()}>Try again</Button>}
+      />
+    );
+  }
+  if (unavailable || !shared) {
+    return (
+      <EmptyState
+        icon={IconClipboardList}
+        title="Opening a shared routine needs a connection"
+        body="Once it has opened here, it opens without one too."
+        action={<Button onClick={() => refetch()}>Try again</Button>}
+      />
+    );
+  }
+
+  const { routine, exerciseById } = routineFromShared(shared);
+  return (
+    <>
+      <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} />
+      {signedIn ? <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} /> : <SignUpBar code={code} name={shared.name} />}
+    </>
+  );
+}
+
+// Nothing to add (round 1 and round 2), read from the lists this device holds:
+//   your own link (on your own list with this code): "This is your routine." with Open
+//   already added for the person on screen (a copy with this name, marked as from this sharer, the
+//   Explore card's "In your routines" match): "In your routines." with Open
+// While a list hasn't loaded, Add is offered, and Add on a routine you have opens it anyway ("Already
+// in your routines"). A copy you renamed isn't matched; Add opens it then too.
+function SignedInBar({ code, name, sharedBy }) {
+  const { selfPersonId } = useAccountAccess();
+  const { activePersonId } = useAppState();
+  const { routines: ownList } = useRoutines(selfPersonId);
+  const { routines: activeList } = useRoutines(activePersonId);
+  const navigate = useNavigate();
+  const yours = ownList.find((r) => r.shareCode === code);
+  const added = yours ? null : activeList.find((r) => r.sourceName === sharedBy && r.name === name);
+  const have = yours ?? added;
+  if (have) {
+    return (
+      <div className="routine-page-bar shared-routine-bar">
+        <p className="shared-routine-bar-hint">{yours ? 'This is your routine.' : 'In your routines.'}</p>
+        <div className="shared-routine-bar-buttons">
+          <Button variant="primary" onClick={() => navigate(routinePagePath(have.id))} style={{ flex: 1 }}>
+            Open
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return <AddBar code={code} name={name} />;
+}
+
+// Signed out: both buttons bring the person back to this link once they're in (afterSignIn.js). A new
+// account lands here before the welcome and tour (Duet, C: they wait until after Add).
+function SignUpBar({ code, name }) {
+  const navigate = useNavigate();
+  const go = (path) => () => {
+    rememberAfterSignIn(`/r/${code}`);
+    // The sign-up page names the routine they're about to add (round 1). Only the name, and only in
+    // this tab's history state: nothing about the link is stored.
+    navigate(path, { state: { sharedRoutineName: name } });
+  };
+  return (
+    <div className="routine-page-bar shared-routine-bar">
+      <p className="shared-routine-bar-hint">Sign up or sign in to add your own copy.</p>
+      <div className="shared-routine-bar-buttons">
+        <Button variant="primary" onClick={go('/register')} style={{ flex: 1 }}>
+          Sign up
+        </Button>
+        <Button onClick={go('/login')} style={{ flex: 1 }}>
+          Sign in
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Signed in: Add, for the person on screen when this login can log for only them, else a choice of
+// everyone it can log for. Online-only (useGatedMutation); the copy opens when it's made.
+function AddBar({ code, name }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { people } = useAuth();
+  const { activePersonId, selectPerson, setLastTab } = useAppState();
+  const online = useOnlineStatus();
+  const { canWritePerson } = useAccountAccess();
+  const { showToast } = useUI();
+  const { pending, run } = useGatedMutation();
+  const [choosing, setChoosing] = useState(false);
+
+  const writable = (people ?? []).filter((p) => canWritePerson(p.id));
+  // The person on screen first, then everyone else in the household's order.
+  const choices = [...writable].sort((a, b) => (b.id === activePersonId) - (a.id === activePersonId));
+
+  const nameOf = (personId) => (people ?? []).find((p) => p.id === personId)?.name;
+  const add = run(
+    async (personId) => {
+      const result = await addSharedRoutine(code, personId);
+      await refreshRoutineLists(queryClient);
+      // The copy's page reads the list this device holds. If that refresh could not land (a signal
+      // that went after the Add), put the copy the server answered with on top, where it is on the
+      // server, rather than open a page saying it isn't in the list.
+      queryClient.setQueryData(queryKeys.routines(personId), (list) =>
+        Array.isArray(list) && !list.some((r) => r.id === result.routine.id) ? [result.routine, ...list] : list,
+      );
+      const copyPath = routinePagePath(result.routine.id);
+      if (personId !== activePersonId) {
+        // Added for someone else: switch to them and open THEIR copy, naming them (round 1). The
+        // switch itself navigates (AppShell goes to the person's last tab), so the copy's page is
+        // made that person's last tab, in the same batch as the switch, rather than navigated to
+        // here and then overridden.
+        const who = nameOf(personId);
+        selectPerson(personId);
+        setLastTab(copyPath);
+        showToast(result.alreadyHad ? `Already in ${who}'s routines.` : `Added ${name} to ${who}'s routines.`);
+        return;
+      }
+      showToast(result.alreadyHad ? 'Already in your routines.' : `Added ${name} to your routines.`);
+      // A new account that arrived through this link held its welcome until now (Duet, C): opening
+      // the copy leaves this page, which is what lifts the hold (AppShell).
+      navigate(copyPath, { replace: true });
+    },
+    {
+      offlineMessage: 'Adding a routine needs a connection.',
+      errorMessage: "Couldn't add that routine. Try again.",
+      showServerMessage: true,
+    },
+  );
+
+  if (choices.length === 0) {
+    return (
+      <div className="routine-page-bar">
+        <span className="routine-card-viewonly">View only</span>
+      </div>
+    );
+  }
+  const onAdd = () => (choices.length > 1 ? setChoosing(true) : add(choices[0].id));
+  return (
+    <div className="routine-page-bar">
+      <div className="shared-routine-add">
+        <OfflineDisabledWrap message="Adding a routine needs a connection.">
+          {/* "Add" when it asks who for: "my routines" isn't true when it may be someone else's. */}
+          <Button variant="primary" onClick={onAdd} disabled={pending} aria-label={`Add ${name}`} style={{ width: '100%' }}>
+            {choices.length > 1 ? 'Add' : 'Add to my routines'}
+          </Button>
+        </OfflineDisabledWrap>
+        {/* The reason the button is off, as words under it rather than OfflineDisabledWrap's hover
+            tooltip, which a phone never shows (round 1). The same condition as the wrap's own
+            (useOnlineStatus), not a second one: resilience.md's register row for shared links. */}
+        {!online && <p className="shared-routine-offline">Adding a routine needs a connection.</p>}
+      </div>
+      {choosing && (
+        <Modal title="Add it for" onClose={() => setChoosing(false)} align="bottom" width={480}>
+          <div className="routine-menu" role="group" aria-label="Add it for">
+            {choices.map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                className="routine-menu-item pressable"
+                disabled={pending}
+                onClick={() => {
+                  setChoosing(false);
+                  add(person.id);
+                }}
+              >
+                <span>{person.name}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

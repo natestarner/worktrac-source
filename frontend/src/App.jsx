@@ -44,6 +44,7 @@ import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
 import RoutineReport from './components/routines/RoutineReport';
 import RoutinePage from './components/routines/RoutinePage';
+import SharedRoutinePage from './components/routines/SharedRoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
@@ -69,6 +70,7 @@ import AdminPending from './routes/admin/AdminPending';
 import AdminActivity from './routes/admin/AdminActivity';
 import AdminContact from './routes/admin/AdminContact';
 import AdminVideos from './routes/admin/AdminVideos';
+import AdminExplore from './routes/admin/AdminExplore';
 
 export default function App() {
   useEffect(() => {
@@ -181,6 +183,9 @@ export default function App() {
             {/* Where an AI app sends someone to connect Huddle. Unauthenticated: it sends a
                 signed-out person to sign in first, then back here (lib/afterSignIn.js). */}
             <Route path="/connect" element={<ConnectPage />} />
+            {/* A routine someone shared by link (Duet loop 2). Public: signed out it shows the routine
+                with Sign up / Sign in, which come back here; signed in it opens /app/shared/:code. */}
+            <Route path="/r/:code" element={<SharedRoutinePage />} />
             {/* Where Stripe's hosted checkout (the App Store app's US purchase) lands the BROWSER. */}
             <Route path="/checkout-complete" element={<CheckoutCompletePage />} />
             <Route path="/billing-done" element={<BillingDonePage />} />
@@ -218,6 +223,8 @@ export default function App() {
                 {/* A routine's own page (the routines list hand-off): read from the routine list this
                     device holds, so it opens offline and after a reload. */}
                 <Route path="routines/:routineId" element={<RoutinePage />} />
+                {/* A shared routine inside the app: a /r/ link once signed in, and Explore's cards. */}
+                <Route path="shared/:code" element={<SharedRoutinePage inApp />} />
                 <Route path="play" element={<TimedPlayer />} />
                 {/* Following a family routine on your own phone (phase 6): an invitation's push or
                     email, and a routine's Join, open the player in step from here. */}
@@ -247,6 +254,7 @@ export default function App() {
                 <Route path="activity" element={<AdminActivity />} />
                 <Route path="contact" element={<AdminContact />} />
                 <Route path="videos" element={<AdminVideos />} />
+                <Route path="explore" element={<AdminExplore />} />
               </Route>
             </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

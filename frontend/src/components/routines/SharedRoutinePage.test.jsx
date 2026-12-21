@@ -1,0 +1,175 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQuery } from '../../test/queryWrapper';
+import SharedRoutinePage from './SharedRoutinePage';
+import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useUI } from '../../context/UIContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useSharedRoutine } from '../../hooks/useSharedRoutine';
+import { useRoutines } from '../../hooks/useRoutines';
+import { addSharedRoutine } from '../../api/shared';
+
+vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
+vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: vi.fn() }));
+vi.mock('../../hooks/useSharedRoutine', () => ({ useSharedRoutine: vi.fn() }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn(), refreshRoutineLists: vi.fn(async () => {}) }));
+vi.mock('../../hooks/useGatedMutation', () => ({
+  useGatedMutation: () => ({ pending: false, run: (fn) => async (...args) => fn(...args) }),
+}));
+vi.mock('../../api/shared', () => ({ addSharedRoutine: vi.fn() }));
+
+// A shared routine's page (Duet loop 2): the link people are sent (/r/:code) and the same page in the
+// app (/app/shared/:code).
+
+const PUSH = {
+  code: 'AbCdE12345',
+  name: "Pat's Push Day",
+  routineType: 'standard',
+  rounds: 1,
+  sharedBy: 'Pat',
+  exercises: [
+    { exerciseName: 'Barbell Bench Press', trackingType: 'strength', imageKey: null },
+    { exerciseName: 'Sled Push Intervals', trackingType: 'strength', note: 'Low hips' },
+  ],
+};
+
+let showToast;
+let selectPerson;
+let setLastTab;
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+function renderAt(path) {
+  return renderWithQuery(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/r/:code" element={<SharedRoutinePage />} />
+        <Route path="/app/shared/:code" element={<SharedRoutinePage inApp />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+function read(overrides = {}) {
+  return { routine: PUSH, loading: false, inactive: false, busy: false, unavailable: false, refetch: vi.fn(), ...overrides };
+}
+
+describe('SharedRoutinePage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    showToast = vi.fn();
+    selectPerson = vi.fn();
+    setLastTab = vi.fn();
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }], account: {} });
+    useAppState.mockReturnValue({ activePersonId: 7, selectPerson, setLastTab });
+    useUI.mockReturnValue({ showToast });
+    useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: () => true });
+    useOnlineStatus.mockReturnValue(true);
+    useSharedRoutine.mockReturnValue(read());
+    useRoutines.mockReturnValue({ routines: [] });
+  });
+
+  describe('signed out', () => {
+    beforeEach(() => useAuth.mockReturnValue({ status: 'unauthenticated', people: [] }));
+
+    it('shows the routine, who shared it, and sign up / sign in that come back here', () => {
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByRole('heading', { name: "Pat's Push Day" })).toBeInTheDocument();
+      expect(screen.getByText('Shared by Pat')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Add/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+      expect(screen.getByTestId('where')).toHaveTextContent('/register');
+      expect(sessionStorage.getItem('huddle-after-sign-in')).toBe('/r/AbCdE12345');
+    });
+
+    it("says an off link isn't active", () => {
+      useSharedRoutine.mockReturnValue(read({ routine: null, inactive: true }));
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByText("This link isn't active")).toBeInTheDocument();
+    });
+
+    it('says too many opens, with Try again', () => {
+      const refetch = vi.fn();
+      useSharedRoutine.mockReturnValue(read({ routine: null, busy: true, refetch }));
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByText('Too many opens from this network')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(refetch).toHaveBeenCalled();
+    });
+
+    it('says it needs a connection when never read here, never a spinner', () => {
+      useSharedRoutine.mockReturnValue(read({ routine: null, unavailable: true }));
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByText('Opening a shared routine needs a connection')).toBeInTheDocument();
+    });
+  });
+
+  it('signed in, the link becomes the page inside the app', () => {
+    renderAt('/r/AbCdE12345');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/shared/AbCdE12345');
+  });
+
+  it('Add makes the copy, says so and opens it', async () => {
+    addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 22, name: "Pat's Push Day" } });
+    renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: "Add Pat's Push Day" }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/22'));
+    expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7);
+    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to your routines.");
+  });
+
+  it('a second Add says it is already there', async () => {
+    addSharedRoutine.mockResolvedValue({ alreadyHad: true, routine: { id: 22, name: "Pat's Push Day" } });
+    renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: "Add Pat's Push Day" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Already in your routines.'));
+  });
+
+  it('asks who for when the login can add for several people, and opens that person\'s copy', async () => {
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }] });
+    addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 30, name: "Pat's Push Day" } });
+    renderAt('/app/shared/AbCdE12345');
+    const add = screen.getByRole('button', { name: "Add Pat's Push Day" });
+    expect(add).toHaveTextContent(/^Add$/);
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole('button', { name: 'Sam' }));
+    await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8));
+    await waitFor(() => expect(selectPerson).toHaveBeenCalledWith(8));
+    expect(setLastTab).toHaveBeenCalledWith('/app/routines/30');
+    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines.");
+  });
+
+  it('your own link offers Open, not Add', () => {
+    useRoutines.mockReturnValue({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] });
+    renderAt('/app/shared/AbCdE12345');
+    expect(screen.getByText('This is your routine.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/5');
+  });
+
+  it('a routine already added says In your routines, with Open', () => {
+    useRoutines.mockReturnValue({ routines: [{ id: 22, name: "Pat's Push Day", sourceName: 'Pat' }] });
+    renderAt('/app/shared/AbCdE12345');
+    expect(screen.getByText('In your routines.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
+  });
+
+  it('offline, Add is off and says why in words, not a tooltip', () => {
+    useOnlineStatus.mockReturnValue(false);
+    renderAt('/app/shared/AbCdE12345');
+    expect(screen.getByRole('button', { name: "Add Pat's Push Day" })).toBeDisabled();
+    expect(screen.getByText('Adding a routine needs a connection.')).toBeInTheDocument();
+  });
+});

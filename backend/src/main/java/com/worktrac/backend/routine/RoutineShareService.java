@@ -1,0 +1,310 @@
+package com.worktrac.backend.routine;
+
+import com.worktrac.backend.billing.SubscriptionService;
+import com.worktrac.backend.common.ForbiddenException;
+import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.config.EmailProperties;
+import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseDto;
+import com.worktrac.backend.exercise.ExerciseImageRepository;
+import com.worktrac.backend.exercise.ExerciseMuscleResolver;
+import com.worktrac.backend.exercise.ExerciseMuscles;
+import com.worktrac.backend.exercise.ExerciseRepository;
+import com.worktrac.backend.exercise.ExerciseRequest;
+import com.worktrac.backend.exercise.ExerciseService;
+import com.worktrac.backend.explore.Creator;
+import com.worktrac.backend.explore.CreatorRepository;
+import com.worktrac.backend.membership.AccountAccess;
+import com.worktrac.backend.membership.AccountMembership;
+import com.worktrac.backend.membership.AccountMembershipRepository;
+import com.worktrac.backend.membership.AccountRole;
+import com.worktrac.backend.membership.MembershipStatus;
+import com.worktrac.backend.person.Person;
+import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.quota.QuotaService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.net.URI;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Sharing a routine by link, and Add (Duet loop 2, the hand-off's phase 2).
+ *
+ * <p><b>Who may share:</b> {@link RoutineService#mayShare} -- only a routine in the login's own list that
+ * it may change and that no trainer assigned. Sharing again after Stop sharing makes a NEW code, so a
+ * stopped link never comes back.
+ *
+ * <p><b>Whether a link is live:</b> it has the code, and whoever shared it can still use Huddle: a login
+ * paused because its household lost member logins has its links off until the household is Plus
+ * again, and a person whose login has gone has theirs off. A deleted routine takes its code with it.
+ * Off, unknown, deleted and paused all answer the SAME 404, so nobody can tell a link that once
+ * existed from one that never did.
+ *
+ * <p><b>Add</b> makes the person's own copy: the routine's name, type, rounds, sections, step settings
+ * and step notes. Never targets (each person's own weights), the Family switch or "assigned by". Each
+ * exercise is the adder's: a library exercise is used as it is, and anyone's own exercise goes through
+ * ExerciseService's create, which returns a same-named exercise this login can already see (scoped
+ * like the catalogue, so a private Pro client never lands on another client's exercise) or creates
+ * one with the name, measure, load type and muscles and nothing else -- none of the owner's notes,
+ * setup fields or pictures. The copy remembers its source routine, version and steps for loop 3.
+ */
+@Service
+public class RoutineShareService {
+
+    private final RoutineRepository routineRepository;
+    @PersistenceContext
+    private EntityManager entityManager;
+    private final RoutineService routineService;
+    private final RoutineListOrder listOrder;
+    private final PersonService personService;
+    private final QuotaService quotaService;
+    private final ExerciseService exerciseService;
+    private final ExerciseRepository exerciseRepository;
+    private final ExerciseMuscleResolver muscleResolver;
+    private final ExerciseImageRepository imageRepository;
+    private final AccountMembershipRepository membershipRepository;
+    private final SubscriptionService subscriptionService;
+    private final CreatorRepository creatorRepository;
+    private final EmailProperties emailProperties;
+    private final Clock clock;
+
+    public RoutineShareService(RoutineRepository routineRepository, RoutineService routineService,
+                               RoutineListOrder listOrder, PersonService personService, QuotaService quotaService,
+                               ExerciseService exerciseService, ExerciseRepository exerciseRepository,
+                               ExerciseMuscleResolver muscleResolver, ExerciseImageRepository imageRepository,
+                               AccountMembershipRepository membershipRepository,
+                               SubscriptionService subscriptionService, CreatorRepository creatorRepository,
+                               EmailProperties emailProperties, Clock clock) {
+        this.routineRepository = routineRepository;
+        this.routineService = routineService;
+        this.listOrder = listOrder;
+        this.personService = personService;
+        this.quotaService = quotaService;
+        this.exerciseService = exerciseService;
+        this.exerciseRepository = exerciseRepository;
+        this.muscleResolver = muscleResolver;
+        this.imageRepository = imageRepository;
+        this.membershipRepository = membershipRepository;
+        this.subscriptionService = subscriptionService;
+        this.creatorRepository = creatorRepository;
+        this.emailProperties = emailProperties;
+        this.clock = clock;
+    }
+
+    // ── Share and Stop sharing ─────────────────────────────────────────────────────────────────
+
+    /** Shares the routine, or answers with its link when it is already shared. */
+    @Transactional
+    public ShareLinkDto share(AccountAccess access, Long personId, Long routineId) {
+        Routine routine = shareable(access, personId, routineId);
+        String code = claimCode(routine);
+        return new ShareLinkDto(code, linkFor(code));
+    }
+
+    /**
+     * Turns the link off. Idempotent: a routine not shared stays not shared. An Explore routine leaves
+     * Explore with it (Explore cards open the shared page).
+     */
+    @Transactional
+    public void stopSharing(AccountAccess access, Long personId, Long routineId) {
+        Routine routine = shareable(access, personId, routineId);
+        if (routine.getShareCode() != null) {
+            routine.setShare(null, null);
+            routineRepository.saveAndFlush(routine);
+        }
+    }
+
+    /**
+     * Shares a routine for Explore on the admin's say-so (the admin Explore page's switch). The routine
+     * belongs to the creator's login, not the admin, so this skips the "your own list" rule: the
+     * caller has already checked the routine is the creator login's.
+     */
+    @Transactional
+    public String shareForExplore(Routine routine) {
+        return claimCode(routine);
+    }
+
+    // The routine's link, making one if it has none. Whichever request claims first wins and every
+    // other gets that same code (RoutineRepository#claimShareCode); the entity is re-read so this
+    // transaction sees the winner's code, not its own guess.
+    private String claimCode(Routine routine) {
+        if (routine.getShareCode() == null) {
+            routineRepository.claimShareCode(routine.getId(), freshCode(), clock.instant());
+            entityManager.refresh(routine);
+        }
+        return routine.getShareCode();
+    }
+
+    private Routine shareable(AccountAccess access, Long personId, Long routineId) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine routine = routineService.requireVisibleRoutine(access, person, routineId);
+        if (!routineService.mayShare(access, routine)) {
+            // 403, not 404: the routine is on this person's list (backend-core.md). The app offers
+            // Share only where this allows it (RoutineDto.canShare).
+            throw new ForbiddenException("Only routines on your own list can be shared, and not one a trainer assigned you.");
+        }
+        return routine;
+    }
+
+    // A collision is about one in 10^17 per share; the unique index is the backstop for a race.
+    private String freshCode() {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String code = ShareCodes.next();
+            if (!routineRepository.existsByShareCode(code)) {
+                return code;
+            }
+        }
+        throw new IllegalStateException("Could not find an unused share code");
+    }
+
+    /** The link to hand out, on this environment's web app (app.huddle.fitness, app.dev..., or local's). */
+    String linkFor(String code) {
+        return webOrigin() + "/r/" + code;
+    }
+
+    private String webOrigin() {
+        String appUrl = emailProperties.getAppUrl();
+        try {
+            URI uri = URI.create(appUrl);
+            return uri.getScheme() + "://" + uri.getRawAuthority();
+        } catch (RuntimeException e) {
+            return "https://app.huddle.fitness";
+        }
+    }
+
+    // ── The public page ────────────────────────────────────────────────────────────────────────
+
+    /** The routine behind a live link, as anyone sees it. The same 404 for every link that isn't live. */
+    @Transactional(readOnly = true)
+    public SharedRoutineDto view(String code) {
+        return toShared(requireLive(code));
+    }
+
+    Routine requireLive(String code) {
+        return findLive(code).orElseThrow(() -> new NotFoundException("This link isn't active."));
+    }
+
+    Optional<Routine> findLive(String code) {
+        if (!ShareCodes.looksValid(code)) {
+            return Optional.empty();
+        }
+        return routineRepository.findByShareCode(code).filter(this::sharerCanUseHuddle);
+    }
+
+    /** Whether a routine's link is live: it has a code and whoever shared it can use Huddle. */
+    public boolean isLive(Routine routine) {
+        return routine.getShareCode() != null && sharerCanUseHuddle(routine);
+    }
+
+    // The sharer is the routine's person (only your own routines can be shared). Their login must still
+    // exist and not be paused. An owner never pauses, so the plan is read only for anyone else.
+    private boolean sharerCanUseHuddle(Routine routine) {
+        Person person = routine.getPerson();
+        Optional<AccountMembership> membership =
+                membershipRepository.findByAccount_IdAndPerson_Id(person.getAccount().getId(), person.getId());
+        if (membership.isEmpty()) {
+            return false;
+        }
+        AccountRole role = membership.get().getAccountRole();
+        return role == AccountRole.OWNER
+                || MembershipStatus.forRole(role, subscriptionService.entitledPlan(person.getAccount().getId()))
+                        == MembershipStatus.ACTIVE;
+    }
+
+    SharedRoutineDto toShared(Routine routine) {
+        return toShared(routine, creatorOf(routine), imageRepository.byExercise());
+    }
+
+    public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys) {
+        List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
+                .map(step -> {
+                    Exercise exercise = step.getExercise();
+                    StepSettings settings = step.getSettings();
+                    return new SharedRoutineDto.Step(exercise.getName(), exercise.getTrackingType(),
+                            step.getSection(), settings.stepMode(), settings.durationSeconds(),
+                            settings.restAfterSeconds(), settings.note(),
+                            exercise.isGlobal() ? imageKeys.get(exercise.getId()) : null);
+                })
+                .toList();
+        return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
+                routine.getRounds(), routine.getRoundRestSeconds(), routine.isRoundRestUntilReady(),
+                creator.map(Creator::getDisplayName).orElseGet(() -> SharedByName.of(routine.getPerson().getName())),
+                creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
+                        .orElse(null),
+                steps);
+    }
+
+    // A creator's routine is "From Huddle", not the Huddle login's person name. Asked by the routine's
+    // creating login, which is the creator row's login.
+    private Optional<Creator> creatorOf(Routine routine) {
+        return routine.getCreatedByUserId() == null
+                ? Optional.empty()
+                : creatorRepository.findFirstByLoginUserId(routine.getCreatedByUserId());
+    }
+
+    // ── Add ────────────────────────────────────────────────────────────────────────────────────
+
+    @Transactional
+    public AddSharedRoutineResult add(AccountAccess access, String code, Long personId) {
+        Routine source = requireLive(code);
+        Person target = personService.requireWritablePerson(personId, access);
+
+        // Your own routine is already in your list; a second Add opens the copy you have (Duet, B).
+        if (source.getPerson().getId().equals(target.getId())) {
+            return new AddSharedRoutineResult(routineService.single(access, target, source), true);
+        }
+        Optional<Routine> existing =
+                routineRepository.findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc(target.getId(), source.getId());
+        if (existing.isPresent()) {
+            return new AddSharedRoutineResult(routineService.single(access, target, existing.get()), true);
+        }
+
+        quotaService.requireRoutineCapacity(access.accountId(), target.getId(),
+                routineRepository.countByPerson_Id(target.getId()));
+        String label = creatorOf(source).map(Creator::getDisplayName)
+                .orElseGet(() -> SharedByName.of(source.getPerson().getName()));
+
+        // The original name, kept (Duet, D): the card's "From Pat S. · your copy" tells it apart.
+        Routine copy = new Routine(target, source.getName(), access.userId());
+        copy.setRoutineType(source.getRoutineType());
+        copy.setSortOrder(listOrder.topOf(target));
+        copy.setRounds(source.getRounds());
+        copy.setRoundRestSeconds(source.getRoundRestSeconds());
+        copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
+        copy.markCopiedFrom(source.getId(), label, source.getVersion());
+
+        Map<Long, Exercise> adderExercise = new HashMap<>();
+        List<Exercise> used = new ArrayList<>();
+        int order = 0;
+        for (RoutineExercise sourceStep : source.getExercises()) {
+            Exercise exercise = adderExercise.computeIfAbsent(sourceStep.getExercise().getId(),
+                    id -> exerciseForAdder(access, sourceStep.getExercise()));
+            RoutineExercise step = new RoutineExercise(copy, exercise, order++);
+            step.setSettings(sourceStep.getSettings());
+            step.setSection(sourceStep.getSection());
+            step.setSourceStepId(sourceStep.getId());
+            copy.getExercises().add(step);
+            used.add(exercise);
+        }
+        routineRepository.saveAndFlush(copy);
+        routineService.favorite(target, used);
+        return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
+    }
+
+    private Exercise exerciseForAdder(AccountAccess access, Exercise source) {
+        if (source.isGlobal() && !source.isDeleted()) {
+            return source;
+        }
+        ExerciseMuscles muscles = muscleResolver.forExercise(source);
+        ExerciseDto created = exerciseService.add(access, new ExerciseRequest(source.getName(), null,
+                source.getTrackingType(), muscles.primary(), muscles.secondary(), source.getLoadType()));
+        return exerciseRepository.getReferenceById(created.id());
+    }
+}

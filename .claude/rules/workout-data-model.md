@@ -7,6 +7,7 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/stats/**"
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "frontend/src/components/routines/**"
+  - "backend/src/main/java/com/worktrac/backend/explore/**"
   - "frontend/src/utils/timedSteps.js"
   - "frontend/src/utils/timedReview.js"
   - "frontend/src/components/timed/TimedReview.jsx"
@@ -779,3 +780,51 @@ Full narrative: `docs/architecture/follow-along.md`.
   would read as `following` on a server or starter phone one build older (unknown states map to
   FOLLOWING), so a finished person would show as in step; the additive field degrades to a plain
   "Left". `RoutineGroupTest` pins both halves.
+
+## Sharing by link and Explore (Duet loop 2, V153-V156)
+
+Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
+`docs/duet-loop/feat-routines-sharing-explore.md`.
+
+- **A link is `routines.share_code`: 10 random base62 characters** (`ShareCodes`, `SecureRandom`),
+  unique by a filtered index, NULL when not shared. Sharing an already-shared routine returns the
+  same link; Stop sharing clears it, so sharing again makes a NEW link and the old one stays dead.
+  The URL comes from the server (`emailProperties.appUrl`'s origin + `/r/<code>`): inside the app the
+  page's own origin is `capacitor://localhost`.
+- **Who may share is `RoutineService#mayShare`, sent as `RoutineDto.canShare`**: any routine on the
+  login's own person (`isSelf`) that the login may change, except one a trainer assigned
+  (`assignedByUserId == null`; Q6). A copy from a link, Explore or Copy to may be shared, and reads
+  "Shared by" its sharer (Nate, Dec 20: round 2's "only routines you made" was dropped as too fiddly;
+  Copy to stamps the copier as maker, as it always did). `shareCode` goes out only to someone who may
+  share. Enforced on the server (403); the app hides Share.
+- **Step notes go out with the link** (Nate, Dec 20): they are the routine's cues. The share sheet
+  previews exactly what the link shows, read from the public endpoint itself, so a note is seen
+  before it is sent.
+- **A link is live only while all hold** (`RoutineShareService#findLive`): the code exists, the
+  routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
+  (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that
+  says "This link isn't active", never a 403 that tells a stranger something exists.
+- **Add makes the person's own copy and never a second one.** Your own routine, or a copy you already
+  have (`findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc`), is answered with that routine and
+  `alreadyHad: true` (Duet, B; Copy to... still makes another). The copy keeps the original name, the
+  type, rounds and rest, goes on top of the list, and is marked `source_routine_id` / `source_name`
+  ("Nate S.", or the creator's name) / `source_version`, plus each step's `source_step_id`, so
+  loop 3's "an update is available" can compare. None of those are foreign keys: the original may be
+  deleted and the copy stays.
+- **Each step's exercise: a library exercise is used as it is; anything else goes through
+  `ExerciseService.add`**, which finds the adder's own exercise of that name and measure (case-
+  insensitive, scoped like the catalogue) or creates it, and checks the quota after dedup. Never a
+  second matching rule here.
+- **`routines.version` moves only when the routine's CONTENT changes** (`RoutineService#contentOf`
+  compared before and after `update`: name, type, rounds, rest, and each step's exercise, section and
+  settings). A reorder, a target or a favourite does not. A copy's `edited_since_copy` is set the
+  same way. `update_dismissed_version` is loop 3's, unused yet.
+- **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
+  `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
+  set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only
+  while it was created by that login and its link is live; switching it on turns its link on. The
+  gallery is cached for a minute (`ExploreService`).
+- **The public read is rate-limited** (`SharedRoutineRateLimiter`: 60 opens per IP per 10 minutes,
+  10,000 an hour overall, IP from `ClientIpResolver`), and Add 30 per login per hour. Both answer 429.
+  The per-IP number is `app.rate-limit.shared-routine-views-per-ip-per10-min`, raised in the local
+  profile (every phone on a home network is one address there).

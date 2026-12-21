@@ -29,6 +29,7 @@
 //   nate+seed-plus@starner.co   Plus, one person
 //   nate+seed-pro@starner.co    Pro trainer (Riley), with client Casey (private by default on Pro)
 //   nate+seed-client@starner.co Casey's client login in Riley's practice
+//   nate+seed-huddle@starner.co Explore's Huddle login (its routines, seedHuddleExplore)
 //   nate+huddleadmin@starner.co   Admin (local ADMIN_EMAILS default), Free household
 //
 // Routines (seedNateRoutines, below): twelve on Nate's list covering every case the routine card
@@ -64,6 +65,8 @@ const ADMIN_PASSWORD = 'password123';
 // outside local/lower, on a server nothing external can reach.
 const TEST_KEY = process.env.E2E_TEST_SUPPORT_KEY || 'local-dev-only-e2e-test-key-do-not-use-elsewhere';
 
+const HUDDLE_EMAIL = 'nate+seed-huddle@starner.co';
+
 const HOUSEHOLDS = [
   {
     email: 'nate@starner.co',
@@ -78,6 +81,8 @@ const HOUSEHOLDS = [
   },
   { email: 'nate+seed-free@starner.co', accountName: 'Free Household', personName: 'Fran', plan: 'FREE' },
   { email: 'nate+seed-plus@starner.co', accountName: 'Plus Household', personName: 'Pat', plan: 'PLUS' },
+  // Explore's Huddle login (Duet loop 2): its own routines are what Explore can show.
+  { email: HUDDLE_EMAIL, accountName: 'Huddle', personName: 'Huddle', plan: 'PLUS' },
   {
     email: 'nate+seed-pro@starner.co',
     accountName: "Riley's Training",
@@ -581,6 +586,121 @@ async function seedTieExercise() {
   console.log('  nate+seed-plus@starner.co  Tie Check Press ready (never logged)');
 }
 
+// ---------------------------------------------------------------------------------------------
+// Sharing by link and Explore (Duet's loop 2). Rerunnable like the rest: a routine already on the
+// list is reused, sharing is idempotent, and the admin settings are simply set again.
+//   - the Huddle login (nate+seed-huddle@starner.co) with three short routines, two shown in
+//     Explore and one not, set as this environment's Huddle login on the admin Explore page. Its
+//     cover photo waits on Nate's photo: with no /gallery/huddle.webp the plain cover shows.
+//   - Pat (Plus): "Pat's Push Day" shared (with Sled Push Intervals, Pat's own exercise) and
+//     "Pat's Legs" not.
+//   - Fran (Free): her own "Sled Push Intervals", the same name as the one in Pat's shared routine,
+//     so adding Pat's link must use Fran's rather than make a second.
+//   - Riley: "Riley's Old Link", shared and then stopped, so its link says it isn't active.
+// ---------------------------------------------------------------------------------------------
+
+async function ensureRoutine(token, personId, body) {
+  const found = (await listRoutines(token, personId)).find((r) => r.name === body.name);
+  return found ?? createRoutine(token, personId, body);
+}
+
+// Like ensureRoutine, but an existing routine is updated to `body`.
+async function ensureRoutineAs(token, personId, body) {
+  const found = (await listRoutines(token, personId)).find((r) => r.name === body.name);
+  if (!found) return createRoutine(token, personId, body);
+  const res = await call('PUT', `/api/people/${personId}/routines/${found.id}`, { token, body });
+  if (!res.ok) throw new Error(`Updating "${body.name}" failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}
+
+async function ownExercise(token, name, key) {
+  const res = await call('POST', '/api/exercises', { token, body: { name, idempotencyKey: key } });
+  if (!res.ok) throw new Error(`Creating ${name} failed: ${res.status}`);
+  return res.body;
+}
+
+async function share(token, personId, routine) {
+  const res = await call('POST', `/api/people/${personId}/routines/${routine.id}/share`, { token });
+  if (!res.ok) throw new Error(`Sharing "${routine.name}" failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}
+
+async function seedHuddleExplore() {
+  const session = await devSession(HUDDLE_EMAIL);
+  if (!session) throw new Error(`${HUDDLE_EMAIL} is not there`);
+  const { token } = session;
+  const personId = session.person.id;
+  const catalog = (await call('GET', '/api/exercises', { token })).body;
+  const { take } = catalogFinder(catalog);
+  const shown = [
+    await ensureRoutine(token, personId, {
+      name: 'Huddle Quick Start',
+      exercises: [take('Barbell Back Squat'), take('Barbell Bench Press'), take('Plank')].map((e) => step(e)),
+    }),
+    // Ten minutes, as its name says: 4 x 2:00 holds with 0:40 between (the last step has no rest).
+    // Written on every run, so a database seeded with the old 4-minute version is corrected.
+    await ensureRoutineAs(token, personId, {
+      name: 'Huddle 10-Minute Core',
+      exercises: [take('Plank'), take('Side Plank'), take('Plank'), take('Side Plank')].map((e) =>
+        step(e, { stepMode: 'countdown', durationSeconds: 120, restAfterSeconds: 40 })),
+      routineType: 'timed',
+    }),
+  ];
+  const hidden = await ensureRoutine(token, personId, {
+    name: 'Huddle Mobility',
+    exercises: [take('Barbell Deadlift'), take('Barbell Row')].map((e) => step(e)),
+  });
+
+  const admin = await devSession('nate+huddleadmin@starner.co');
+  if (!admin) throw new Error('nate+huddleadmin@starner.co is not there');
+  const login = await call('PUT', '/api/admin/explore/login', { token: admin.token, body: { email: HUDDLE_EMAIL } });
+  if (!login.ok) throw new Error(`Setting the Huddle login failed: ${login.status} ${JSON.stringify(login.body)}`);
+  for (const [routine, on] of [...shown.map((r) => [r, true]), [hidden, false]]) {
+    const res = await call('PUT', `/api/admin/explore/${routine.id}`, { token: admin.token, body: { shown: on } });
+    if (!res.ok) throw new Error(`Explore switch for "${routine.name}" failed: ${res.status}`);
+  }
+  console.log(`  ${HUDDLE_EMAIL.padEnd(30)} Huddle login set; 2 routines in Explore, 1 not`);
+}
+
+async function seedSharing() {
+  const pat = await devSession('nate+seed-plus@starner.co');
+  if (!pat) throw new Error('nate+seed-plus@starner.co is not there');
+  const patCatalog = (await call('GET', '/api/exercises', { token: pat.token })).body;
+  const patFind = catalogFinder(patCatalog);
+  const sled = await ownExercise(pat.token, 'Sled Push Intervals', 'seed-pat-sled-push');
+  const push = await ensureRoutine(pat.token, pat.person.id, {
+    name: "Pat's Push Day",
+    exercises: [step(patFind.take('Barbell Bench Press')), step(sled), step(patFind.take('Push-Up'))],
+  });
+  await ensureRoutine(pat.token, pat.person.id, {
+    name: "Pat's Legs",
+    exercises: [patFind.take('Barbell Back Squat'), patFind.take('Barbell Deadlift')].map((e) => step(e)),
+  });
+  const link = await share(pat.token, pat.person.id, push);
+  console.log(`  nate+seed-plus@starner.co  Pat's Push Day shared: ${link.url} (Pat's Legs not)`);
+
+  const fran = await devSession('nate+seed-free@starner.co');
+  if (!fran) throw new Error('nate+seed-free@starner.co is not there');
+  await ownExercise(fran.token, 'Sled Push Intervals', 'seed-fran-sled-push');
+  console.log('  nate+seed-free@starner.co  Fran has her own Sled Push Intervals');
+
+  const riley = await devSession('nate+seed-pro@starner.co');
+  if (!riley) throw new Error('nate+seed-pro@starner.co is not there');
+  const rileyFind = catalogFinder((await call('GET', '/api/exercises', { token: riley.token })).body);
+  if ((await listRoutines(riley.token, riley.person.id)).some((r) => r.name === "Riley's Old Link")) {
+    console.log("  nate+seed-pro@starner.co   Riley's Old Link already there, its link stopped");
+    return;
+  }
+  const old = await createRoutine(riley.token, riley.person.id, {
+    name: "Riley's Old Link",
+    exercises: [rileyFind.take('Barbell Row'), rileyFind.take('Plank')].map((e) => step(e)),
+  });
+  const oldLink = await share(riley.token, riley.person.id, old);
+  const stop = await call('DELETE', `/api/people/${riley.person.id}/routines/${old.id}/share`, { token: riley.token });
+  if (!stop.ok) throw new Error(`Stopping Riley's link failed: ${stop.status}`);
+  console.log(`  nate+seed-pro@starner.co   Riley's Old Link stopped: ${oldLink.url} (isn't active)`);
+}
+
 async function main() {
   console.log(`Seeding local test accounts on ${BASE}...`);
   await requireLocalProfile();
@@ -598,6 +718,8 @@ async function main() {
     ['routines', seedNateRoutines],
     ['trainer routine', seedTrainerRoutine],
     ['PR tie exercise', seedTieExercise],
+    ['Explore', seedHuddleExplore],
+    ['sharing', seedSharing],
   ]) {
     try {
       await seed();

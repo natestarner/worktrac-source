@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRoutines } from './useRoutines';
+import { refreshRoutineLists, useRoutines } from './useRoutines';
 import { listRoutines } from '../api/routines';
 import { queryKeys } from '../api/queryKeys';
 
@@ -36,5 +36,30 @@ describe('useRoutines', () => {
 
     expect(listRoutines.mock.calls.map(([personId]) => personId).sort()).toEqual([7, 8]);
     expect(client.getQueryData(queryKeys.routines(8))).toEqual([FAMILY_NIGHT]);
+  });
+});
+
+// Loop 1's two lower retries (Duet loop 2, fold-in c): a routine saved straight after sign-up, while
+// the person's list was still on its FIRST load, stayed off the list for a minute. TanStack joins a
+// first load in flight instead of refetching, so the load's answer from before the save stood as
+// fresh. refreshRoutineLists cancels, then invalidates, as refreshHistory does.
+describe('refreshRoutineLists', () => {
+  it('replaces a first load still in flight from before the save, even when that load finishes last', async () => {
+    const { client, wrapper } = setup();
+    let finishStale;
+    listRoutines.mockImplementationOnce(() => new Promise((resolve) => { finishStale = () => resolve([]); }));
+    const SAVED = { id: 9, name: 'Saved', exercises: [] };
+    listRoutines.mockResolvedValue([SAVED]);
+
+    const { result } = renderHook(() => useRoutines(7), { wrapper });
+    await waitFor(() => expect(listRoutines).toHaveBeenCalledTimes(1));
+
+    // The save lands and refreshes the lists while the first load is still out.
+    const refreshed = refreshRoutineLists(client);
+    finishStale();
+    await act(() => refreshed);
+
+    await waitFor(() => expect(result.current.routines).toEqual([SAVED]));
+    expect(client.getQueryData(queryKeys.routines(7))).toEqual([SAVED]);
   });
 });

@@ -134,6 +134,8 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("ai_connection_people.person_id", "cascade"),
             Map.entry("check_ins.person_id", "cascade"),
             Map.entry("check_ins.author_user_id", "set null"),
+            // The Huddle login behind Explore (V155, Duet loop 2): deleting it empties the setting.
+            Map.entry("creators.login_user_id", "set null"),
             Map.entry("login_activity_days.user_id", "cascade"),
             Map.entry("person_exercise.person_id", "cascade"),
             Map.entry("push_devices.user_id", "cascade"),

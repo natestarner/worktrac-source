@@ -36,12 +36,18 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
           {routine.name}
         </button>
       </h3>
-      {(routine.family === true || isTimedRoutine(routine)) && (
+      {(routine.family === true || isTimedRoutine(routine) || routine.shareCode) && (
         <div className="routine-card-tags">
           {routine.family === true && (
             <span className="routine-tag">{capitalize(accountVocab(account?.vocab).group)}</span>
           )}
           {isTimedRoutine(routine) && <span className="routine-tag">Timed</span>}
+          {/* Its link is on (Duet loop 2, round 1). shareCode reaches only someone who may share it. */}
+          {routine.shareCode && (
+            <span className="routine-tag routine-tag--shared" title="Anyone with the link can see it">
+              Shared
+            </span>
+          )}
         </div>
       )}
       <div className="routine-card-meta">{routineMeta(routine)}</div>

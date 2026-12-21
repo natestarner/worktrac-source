@@ -49,6 +49,18 @@ A **clean round** is a report with no real finding left open.
 
 **Stop and report** after 3 rounds without a clean pass, or when running low on usage.
 
+**Report a round as soon as the required checks are green** (the compile checks above, and CI's
+required jobs once a PR exists). Don't wait on the iOS simulator build unless the change touches
+iOS or native code (`frontend/ios/`, `frontend/src/lib/native/`, Capacitor config or plugins).
+
+## Waking Duet
+
+Whenever the builder stops to wait on Duet (questions sent, a round ready, blocked), it also sends a
+short note to the Claude Duet "huddle" project so Duet is woken: `resolve_project_session` for that
+project, then `send_message` with one or two lines (what is waiting and where). The full message
+still goes in the reply as usual. If the session has no such tools, it says so in its message, and
+Nate relays. (From loop 2 on.)
+
 ## Shipping
 
 After a clean round:

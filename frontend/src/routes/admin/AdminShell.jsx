@@ -14,6 +14,7 @@ const TABS = [
   { path: '/admin/activity', label: 'Activity' },
   { path: '/admin/contact', label: 'Contact' },
   { path: '/admin/videos', label: 'Videos' },
+  { path: '/admin/explore', label: 'Explore' },
 ];
 
 // Deliberately its own standalone layout, not the workout app's AppShell/Header/TabsNav --

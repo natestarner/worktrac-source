@@ -51,7 +51,9 @@ async function seedRoutines(page: Page, request: APIRequestContext, names: strin
 // beat after Done. A bare toEqual on the returned array is one-shot and would capture the
 // pre-refetch order -- correct data, read too early.
 async function visibleRoutineOrder(page: Page, names: string[]) {
-  const cards = page.locator('.card');
+  // The person's own cards only: Explore's cards are cards too, and sit on this tab wherever a
+  // Huddle login is set (local's seed, lower).
+  const cards = page.getByTestId('routine-card');
   await expect(cards).toHaveCount(names.length);
   const texts = await cards.allTextContents();
   return texts.map((text) => names.find((name) => text.trim().startsWith(name))).filter(Boolean);

@@ -110,6 +110,39 @@ public class Routine {
     @Column(name = "round_rest_until_ready", nullable = false)
     private boolean roundRestUntilReady;
 
+    // ── Sharing by link and copies made from one (V153, Duet loop 2) ─────────────────────────
+    //
+    // shareCode: the code in /r/{code}, null when not shared. Set by RoutineShareService only; Stop
+    // sharing clears it and sharing again makes a new one, so a stopped link never comes back.
+    // version: goes up when the routine's own content changes (RoutineService#update), never for
+    // targets or list order. The source* fields are set once, by Add, on the copy: where it came
+    // from, the label it was added under, and that routine's version then. None of them is a
+    // foreign key (V153 says why); a missing source only means no updates.
+    @Column(name = "share_code", length = 10)
+    private String shareCode;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "shared_at")
+    private Instant sharedAt;
+
+    @Column(name = "version", nullable = false)
+    private int version = 1;
+
+    @Column(name = "source_routine_id", updatable = false)
+    private Long sourceRoutineId;
+
+    @Column(name = "source_name", length = 100, updatable = false)
+    private String sourceName;
+
+    @Column(name = "source_version")
+    private Integer sourceVersion;
+
+    @Column(name = "update_dismissed_version")
+    private Integer updateDismissedVersion;
+
+    @Column(name = "edited_since_copy", nullable = false)
+    private boolean editedSinceCopy;
+
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
@@ -230,5 +263,58 @@ public class Routine {
     public void markAssignedBy(Long userId, Instant at) {
         this.assignedByUserId = userId;
         this.assignedAt = at;
+    }
+
+    public String getShareCode() {
+        return shareCode;
+    }
+
+    public Instant getSharedAt() {
+        return sharedAt;
+    }
+
+    /** Shares under a new code, or (null) stops sharing. The two always change together. */
+    public void setShare(String code, Instant at) {
+        this.shareCode = code;
+        this.sharedAt = code == null ? null : at;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    /** The routine's own content changed: one more version, and a copy now differs from what was added. */
+    public void markContentChanged() {
+        this.version++;
+        if (sourceRoutineId != null) {
+            this.editedSinceCopy = true;
+        }
+    }
+
+    public Long getSourceRoutineId() {
+        return sourceRoutineId;
+    }
+
+    public String getSourceName() {
+        return sourceName;
+    }
+
+    public Integer getSourceVersion() {
+        return sourceVersion;
+    }
+
+    public Integer getUpdateDismissedVersion() {
+        return updateDismissedVersion;
+    }
+
+    public boolean isEditedSinceCopy() {
+        return editedSinceCopy;
+    }
+
+    /** Set once, by Add, on a copy made from a shared link. */
+    public void markCopiedFrom(Long routineId, String name, int sourceVersion) {
+        this.sourceRoutineId = routineId;
+        this.sourceName = name;
+        this.sourceVersion = sourceVersion;
     }
 }

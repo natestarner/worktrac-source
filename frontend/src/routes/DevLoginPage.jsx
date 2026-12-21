@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { listDevAccounts } from '../api/devLogin';
+import { takeAfterSignIn } from '../lib/afterSignIn';
 import AccountPicker from '../components/auth/AccountPicker';
 import { authCardStyle, authPageStyle, errorBannerStyle } from '../components/auth/authStyles';
 import Button from '../components/shared/Button';
@@ -46,7 +47,9 @@ export default function DevLoginPage() {
         setChoice(needsChoice);
         return;
       }
-      navigate('/app/log');
+      // The saved return path (a shared routine's link), like Log in, so local testing follows the
+      // same path as a real sign-in (Duet loop 2, round 1). /app/log when there is none.
+      navigate(takeAfterSignIn());
     } catch (err) {
       setError(err.message || `Could not sign in as ${email}`);
     }
@@ -57,7 +60,7 @@ export default function DevLoginPage() {
     setSubmitting(true);
     try {
       await chooseAccount(accountId, choice.selectionToken);
-      navigate('/app/log');
+      navigate(takeAfterSignIn());
     } catch (err) {
       setError(err.message || 'That took too long. Pick the login again.');
       setChoice(null);

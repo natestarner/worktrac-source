@@ -55,4 +55,34 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     @Modifying
     @Query("UPDATE Routine r SET r.createdByUserId = NULL WHERE r.createdByUserId IN :userIds")
     void clearCreatorForUsers(@Param("userIds") Collection<Long> userIds);
+
+    // ── Sharing by link (Duet loop 2) ──────────────────────────────────────────────────────────
+
+    Optional<Routine> findByShareCode(String shareCode);
+
+    // Gives a routine a link only if it has none, in one statement: two shares at once (the share sheet
+    // opening twice, a double tap) each saw no code and each wrote its own, so the sheet could show the
+    // code that lost. SQL Server's row lock makes the second UPDATE wait and then match nothing. Returns
+    // the rows changed (0 when another request got there first); read the code back after it.
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Routine r SET r.shareCode = :code, r.sharedAt = :at WHERE r.id = :id AND r.shareCode IS NULL")
+    int claimShareCode(@Param("id") Long id, @Param("code") String code, @Param("at") java.time.Instant at);
+
+    boolean existsByShareCode(String shareCode);
+
+    /** A person's copy of a shared routine, if they already added it (the oldest, if several). */
+    Optional<Routine> findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc(Long personId, Long sourceRoutineId);
+
+    /**
+     * The routines in a login's own lists (its own person in each household it belongs to), in each
+     * list's order: the Huddle login's routines on the admin Explore page.
+     */
+    @Query("SELECT r FROM Routine r, com.worktrac.backend.membership.AccountMembership m "
+            + "WHERE m.user.id = :userId AND r.person.id = m.person.id ORDER BY r.sortOrder ASC, r.id ASC")
+    List<Routine> findInOwnListsOf(@Param("userId") Long userId);
+
+    /** Several routines by id with their steps and exercises, for Explore's cards in one statement. */
+    @Query("SELECT DISTINCT r FROM Routine r LEFT JOIN FETCH r.exercises s LEFT JOIN FETCH s.exercise "
+            + "JOIN FETCH r.person WHERE r.id IN :ids")
+    List<Routine> findWithStepsByIdIn(@Param("ids") Collection<Long> ids);
 }

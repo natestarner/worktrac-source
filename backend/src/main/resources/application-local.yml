@@ -142,6 +142,9 @@ app:
     contact-per-user-per-hour: 100000
     contact-per-ip-per-hour: 100000
     contact-global-per-hour: 100000
+    # Shared-routine page opens per IP (SharedRoutineRateLimiter): every phone on the home network
+    # and every local test is one address here.
+    shared-routine-views-per-ip-per10-min: 100000
   admin:
     emails: ${ADMIN_EMAILS:nate+huddleadmin@starner.co}
   # The one-click /dev-login page (devlogin/DevLoginService). Lists and signs in ONLY these

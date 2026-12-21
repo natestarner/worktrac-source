@@ -173,4 +173,18 @@ public class RateLimitProperties {
     public void setEmailChangePerUserPerHour(int emailChangePerUserPerHour) {
         this.emailChangePerUserPerHour = emailChangePerUserPerHour;
     }
+
+    // Opens of a shared routine's public page per IP per 10 minutes (SharedRoutineRateLimiter). 60 in
+    // every deployed environment; the local profile raises it, because every phone on a home network
+    // and every local test shares one address there (Duet loop 2, round 1: the busy message came up
+    // during testing).
+    private int sharedRoutineViewsPerIpPer10Min = 60;
+
+    public int getSharedRoutineViewsPerIpPer10Min() {
+        return sharedRoutineViewsPerIpPer10Min;
+    }
+
+    public void setSharedRoutineViewsPerIpPer10Min(int sharedRoutineViewsPerIpPer10Min) {
+        this.sharedRoutineViewsPerIpPer10Min = sharedRoutineViewsPerIpPer10Min;
+    }
 }

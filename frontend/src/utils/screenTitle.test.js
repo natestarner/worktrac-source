@@ -35,6 +35,11 @@ describe('screenTitleFor', () => {
     expect(screenTitleFor('/app/help/offline')).toBeNull();
   });
 
+  // A shared routine's page names itself (its routine's name as the <h1> and <title>, Duet loop 2).
+  it('returns null for a shared routine, which renders its own h1', () => {
+    expect(screenTitleFor('/app/shared/AbCdE12345')).toBeNull();
+  });
+
   it('resolves a nested route to its section', () => {
     expect(screenTitleFor('/app/settings/units')).toBe('App settings');
   });

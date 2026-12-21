@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
-import { chooseFromRoutineMenu } from './support/routineCards';
+import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
 // The routine builder (2026-12-04). Its draft is per-person app state written to localStorage
 // synchronously, and adding exercises reads the library already on the device, so building a
@@ -129,7 +129,8 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
     await routineBuilder(page).getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
     await expect(page.getByText(TIMED_NAME, { exact: true })).toBeVisible();
-    await expect(page.getByText('Timed', { exact: true })).toBeVisible();
+    // On the routine's own card: Explore's timed cards carry the same tag wherever it shows.
+    await expect(routineCard(page, TIMED_NAME).getByText('Timed', { exact: true })).toBeVisible();
     await expect(page.getByText('About 11 min · 2 exercises', { exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: '2 exercises: Run, Plank' })).toBeVisible();
     // The copy carries the step note too: open the saved routine and read it back.

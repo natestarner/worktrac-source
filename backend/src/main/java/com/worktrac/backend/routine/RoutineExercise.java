@@ -80,6 +80,10 @@ public class RoutineExercise {
     @Column(name = "note", length = 200)
     private String note;
 
+    // On a copy made with Add (V154): the source routine's step this one came from. No foreign key.
+    @Column(name = "source_step_id")
+    private Long sourceStepId;
+
     protected RoutineExercise() {
     }
 
@@ -162,5 +166,13 @@ public class RoutineExercise {
     /** Warm-up, then main, then cool-down: the order the sections play in. */
     public static int sectionRank(String section) {
         return WARMUP.equals(section) ? 0 : COOLDOWN.equals(section) ? 2 : 1;
+    }
+
+    public Long getSourceStepId() {
+        return sourceStepId;
+    }
+
+    public void setSourceStepId(Long sourceStepId) {
+        this.sourceStepId = sourceStepId;
     }
 }

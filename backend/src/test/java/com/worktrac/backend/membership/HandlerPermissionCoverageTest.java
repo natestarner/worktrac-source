@@ -71,7 +71,14 @@ class HandlerPermissionCoverageTest {
             // is authenticated by what OAuth gives it -- PKCE and the one-time code, the refresh
             // token, a registration limited to Claude's and ChatGPT's callbacks -- and none reads
             // household data. The household-facing half (/api/ai-connect/**) carries annotations.
-            "AiOAuthController");
+            "AiOAuthController",
+            // permitAll GET /api/shared/{code}: a routine somebody shared by link, as anyone with the
+            // link sees it (the code is the credential; nothing household-owned beyond the routine
+            // itself). Rate-limited per IP and globally. Add, POST /api/shared/{code}/add, lives in
+            // RoutineShareController and carries an annotation.
+            "SharedRoutineController",
+            // /api/admin/explore/**, gated to hasRole("ADMIN") at the filter chain like AdminController.
+            "AdminExploreController");
 
     @Test
     void everyApiHandlerDeclaresItsPermissions() throws Exception {

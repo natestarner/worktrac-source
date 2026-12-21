@@ -43,7 +43,8 @@ const TITLES = {
 //
 // Checked BEFORE the fallback below, or `/app/help` would resolve to the generic 'Huddle' and
 // render a second <h1> regardless.
-const OWN_HEADING = ['/app/help'];
+// A shared routine's page (Duet loop 2) draws the routine's name as its <h1> and names the tab after it.
+const OWN_HEADING = ['/app/help', '/app/shared'];
 
 // "Personal records" rather than "PRs" and "Plan and billing" rather than "Plan & billing": this
 // string is read aloud, and a screen reader says "P R s" and "ampersand". The visible tab keeps

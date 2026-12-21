@@ -1,0 +1,71 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQuery } from '../../test/queryWrapper';
+import ExploreSection from './ExploreSection';
+import { useGallery } from '../../hooks/useGallery';
+
+vi.mock('../../hooks/useGallery', () => ({ useGallery: vi.fn() }));
+
+// Explore (Duet loop 2): hidden until the gallery has something; a card opens its shared page.
+
+const CORE = {
+  code: 'CoRe123456',
+  name: 'Huddle 10-Minute Core',
+  routineType: 'timed',
+  rounds: 1,
+  sharedBy: 'Huddle',
+  exercises: [{ exerciseName: 'Plank', trackingType: 'duration', stepMode: 'countdown', durationSeconds: 120 }],
+};
+const START = { code: 'StArT12345', name: 'Huddle Quick Start', routineType: 'standard', rounds: 1, sharedBy: 'Huddle', exercises: [] };
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+function renderExplore(owned) {
+  return renderWithQuery(
+    <MemoryRouter initialEntries={['/app/routines']}>
+      <Routes>
+        <Route path="*" element={<ExploreSection owned={owned} />} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+describe('ExploreSection', () => {
+  beforeEach(() => {
+    useGallery.mockReturnValue({ creator: { key: 'huddle', name: 'Huddle', photoFocus: null }, routines: [CORE, START] });
+  });
+
+  it('is not there at all until the gallery has a routine', () => {
+    useGallery.mockReturnValue({ creator: null, routines: [] });
+    const { container } = renderExplore([]);
+    expect(container.querySelector('.explore')).toBeNull();
+  });
+
+  it('shows the creator and a card per routine, and a card opens the routine page', () => {
+    renderExplore([]);
+    expect(screen.getByText('From Huddle')).toBeInTheDocument();
+    expect(screen.getAllByTestId('explore-card')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Huddle 10-Minute Core' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/shared/CoRe123456');
+  });
+
+  it('marks a routine the person already added', () => {
+    renderExplore([{ id: 4, name: 'Huddle 10-Minute Core', sourceName: 'Huddle' }, { id: 5, name: 'Huddle Quick Start' }]);
+    const cards = screen.getAllByTestId('explore-card');
+    expect(cards[0]).toHaveTextContent('In your routines');
+    // Their own routine of the same name, not from Huddle, is not the copy.
+    expect(cards[1]).not.toHaveTextContent('In your routines');
+  });
+
+  it('falls back to the plain cover when the photo will not load', () => {
+    const { container } = renderExplore([]);
+    const img = container.querySelector('.explore-cover img');
+    expect(img).toHaveAttribute('src', '/gallery/huddle.webp');
+    fireEvent.error(img);
+    expect(container.querySelector('.explore-cover--plain')).not.toBeNull();
+  });
+});
