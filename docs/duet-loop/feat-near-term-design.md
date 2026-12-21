@@ -136,19 +136,60 @@ slow because lower is busy. Not recommended.
 ## Decisions and pushback
 
 - Dec 21: critique and questions sent to Duet and Nate.
+- Dec 21, answers (Nate via Duet): the 512 px set for the player, re-encoded at q80/a80 by a script
+  in this repo that only reads `final/512/` (`scripts/encode-exercise-images-512.py`); D2 a
+  checks-only sheet, a follower's bar has no button, Leave stays in the player; D3 512 -> 168 ->
+  dumbbell, its own cache entry, both caps raised; D4 the copy as proposed; D6 the first four
+  routines, Help reworded, Previously Logged kept, "Show all N" kept for favorites, last sets from
+  History on the device; D7 no How-to without a video; D8 the badge hidden by platform, listing
+  id6826555272. D11: report first (above), and be careful with sync timing.
+- Builder calls the hand-offs left open (Duet, push back if any is wrong):
+  - D8: the cover is on the signed-in page too (the routine's look shouldn't change on sign-in);
+    only the bar under it is unchanged. The badge hides in every app build (`isNativeApp`): there
+    is no Play listing to point an Android app at either. "Shared by" carries a plain initial
+    circle; Explore's Huddle routines show "H" rather than the mark.
+  - D5: Export in the ··· sheet is disabled with "Nothing to export yet." when there is nothing to
+    export, rather than hidden, so the sheet always has the same two rows.
+  - D6: "All N" goes to the Routines tab (no expand in place any more); the add tile sits last in
+    the favorites grid and carries the tour's anchor.
+  - D10: the placeholder waits for the session's sets to load, so a slow read never says "Nothing
+    logged yet" over sets that are coming.
 
 ## Out of scope (flagged, not built)
 
 - Person colors (needs a migration), iPad-sideways two-column player, bottom tabs, marketing site.
+- D11's retry change: not built, per the report above.
 
 ## Seeded for testing
 
-(after round 1 build)
+`node scripts/seed-local-account.mjs` (rerunnable). Nate's household (Nate, Ben with a member
+login, Sam with none), all at /dev-login:
+- 15 routines on Nate's list: one-part timed (Core Finisher), five-part timed (Morning Circuit:
+  warm-up, 3 rounds, cool-down), a family timed routine with an Until done step, the long-named
+  exercise "Single-Arm Landmine Rotational Press to Overhead Reach with Pause" and a long step note
+  (Family Timed Night), a 60-character name, one of 14 exercises, done today, done 12 times, done
+  together, done over a year ago.
+- 6 favorites with tags and recent sets (Bench, Back Squat, Pull-Up, Plank, Overhead Press,
+  Push-Up), 8 weeks of History with records and session notes.
+- Morning Circuit shared by link (the seed prints its /r/ code); Pat's Push Day too.
+- One-person accounts: nate+seed-free (Fran, Free) and nate+seed-plus (Pat, Plus; two more people
+  without the login).
 
 ## Rounds
 
-(none yet)
+### Round 1 (built Dec 21)
+
+D1-D10 built; D11 reported, not built. Checks: `npm test` 4559/4559, `npm run lint` (warnings
+only, none new), `npm run build` (precache 37 entries: the App Store badge is the new one),
+`bash scripts/test-backend.sh unit` 589/589, all five guard scripts. History's block estimate
+re-fitted in WebKit (every measured block within 0.5 px).
+
+e2e specs that will need updating in the test phase (no new tests until a round passes): History's
+two actions now behind "History actions" (17 files), routine-reorder's "Show all 5 routines",
+routines-list's "1 of 3", parity-player-leave-reopen's Show more/less, exercise-video's "No how-to
+video", picker-bounds (favorites are a grid now; the chip bounds apply to Previously Logged).
 
 ## Status
 
-Critique sent; waiting on answers before building.
+Round 1 built and pushed; waiting on Duet's round 1 report and on Nate and Duet reading the D11
+report.
