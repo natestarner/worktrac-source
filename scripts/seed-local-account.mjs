@@ -38,6 +38,13 @@
 //                                  login keeps it
 //   nate+seed-invited@starner.co   Quinn, with an invitation waiting from Pat's household:
 //                                  removing the login keeps it until that invitation expires
+//   nate+seed-assistant@starner.co Alex, Riley's assistant (MANAGER) with a staff-made exercise
+//   Round 2:
+//   nate+seed-pro2@starner.co      Sky, a Pro trainer whose practice is SHARED (clients see each other)
+//   nate+seed-sharedclient@starner.co Drew, Sky's client (sees Eli, who has no login)
+//   nate+seed-paused-owner@starner.co a Free household, so its member login is paused
+//   nate+seed-paused@starner.co    Pax, that paused member
+//   Rerun the seed after removing Morgan, Taylor or Quinn to get them back.
 //   nate+huddleadmin@starner.co   Admin (local ADMIN_EMAILS default), Free household
 //
 // Routines (seedNateRoutines, below): twelve on Nate's list covering every case the routine card
@@ -111,7 +118,23 @@ const HOUSEHOLDS = [
       { name: 'Morgan', memberEmail: 'nate+seed-removable@starner.co' },
       { name: 'Taylor', memberEmail: 'nate+seed-twohouse@starner.co' },
       { name: 'Quinn', memberEmail: 'nate+seed-invited@starner.co' },
+      { name: 'Alex', memberEmail: 'nate+seed-assistant@starner.co' },
     ],
+  },
+  {
+    email: 'nate+seed-pro2@starner.co',
+    accountName: "Sky's Studio",
+    personName: 'Sky',
+    plan: 'PRO',
+    people: [{ name: 'Drew', memberEmail: 'nate+seed-sharedclient@starner.co' }, { name: 'Eli' }],
+  },
+  {
+    // Free, so a member login here is paused (member logins are paid-only): the paused screen.
+    email: 'nate+seed-paused-owner@starner.co',
+    accountName: 'Paused Household',
+    personName: 'Paige',
+    plan: 'FREE',
+    people: [{ name: 'Pax', memberEmail: 'nate+seed-paused@starner.co' }],
   },
   {
     email: 'nate+huddleadmin@starner.co',
@@ -747,6 +770,31 @@ async function seedPrivateClientExercises() {
   }
 }
 
+// Alex is Riley's assistant and adds an exercise (staff-made: every client sees it, "Added by Alex").
+// Sky's practice is switched to Shared, so Drew sees Eli and Sky's exercises without a filter.
+async function seedStaffAndSharedPractice() {
+  const riley = await devSession('nate+seed-pro@starner.co');
+  if (!riley) throw new Error('nate+seed-pro@starner.co is not there');
+  const alex = (await call('GET', '/api/people', { token: riley.token })).body.find((p) => p.name === 'Alex');
+  if (!alex) throw new Error("Alex is not in Riley's practice");
+  const role = await call('PUT', `/api/account/logins/${alex.id}/role`, { token: riley.token, body: { role: 'MANAGER' } });
+  if (!role.ok) throw new Error(`Making Alex an assistant failed: ${role.status} ${JSON.stringify(role.body)}`);
+  const assistant = await devSession('nate+seed-assistant@starner.co');
+  if (!assistant) throw new Error('nate+seed-assistant@starner.co is not there');
+  await ownExercise(assistant.token, "Alex's Band Pull-Apart", 'seed-alex-band');
+  console.log(`  nate+seed-assistant@starner.co Alex is Riley's assistant; own exercise "Alex's Band Pull-Apart"`);
+
+  const sky = await devSession('nate+seed-pro2@starner.co');
+  if (!sky) throw new Error('nate+seed-pro2@starner.co is not there');
+  const shared = await call('PUT', '/api/account/member-visibility', { token: sky.token, body: { membersSeeEveryone: true } });
+  if (!shared.ok) throw new Error(`Sharing Sky's practice failed: ${shared.status} ${JSON.stringify(shared.body)}`);
+  await ownExercise(sky.token, "Sky's Studio Circuit Row", 'seed-sky-row');
+  const drew = await devSession('nate+seed-sharedclient@starner.co');
+  if (!drew) throw new Error('nate+seed-sharedclient@starner.co is not there');
+  await ownExercise(drew.token, "Drew's Ankle Mobility", 'seed-drew-ankle');
+  console.log("  nate+seed-pro2@starner.co  Sky's Studio is Shared; Drew and Sky each have their own exercise");
+}
+
 async function seedLoginRemoval() {
   const pat = await devSession('nate+seed-plus@starner.co');
   if (!pat) throw new Error('nate+seed-plus@starner.co is not there');
@@ -846,6 +894,7 @@ async function main() {
     ['sharing', seedSharing],
     ['private clients\' exercises', seedPrivateClientExercises],
     ['login removal', seedLoginRemoval],
+    ['staff and a shared practice', seedStaffAndSharedPractice],
     ['sign-up records', seedOldSignUpRecords],
     ['step notes and renamed copy', seedStepNotesAndRenamedCopy],
   ]) {

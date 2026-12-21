@@ -260,6 +260,13 @@ diagnostic, the specific rate limiter), not just an event-type label.
 - **The member-revoke email says when the login itself was deleted**
   (`MembershipRevokedEvent.loginDeleted` -> `EmailService.sendLoginRevoked`): no Sign in button then,
   since there is nothing left to sign in to. A queued event from before the field reads false.
+- **An email to a login the same change deleted is audited without its address**
+  (`RegistrationEmailEventListener`'s `auditAs`, `FORGOTTEN`): the member-revoke email when
+  `loginDeleted`, the household-deleted email when `!loginRemains`. The row is still written, so the
+  send's outcome and the counts stay. Round 1 of Duet loop 3 found the revoke email's own SENT row
+  putting the address back on the Activity tab after `forgetEmail` had blanked the rest. A new email
+  sent to a login that is being deleted needs the same. (The `outbox` row itself still holds the
+  address until its 30-day SENT retention; it is admin-only and not shown on Activity.)
 
 ## JWT role claim
 

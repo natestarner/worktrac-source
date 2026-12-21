@@ -16,5 +16,8 @@ public record MembershipRevokedEvent(
         boolean wasOnlyAnInvitation,
         // No household has the login any more, so it was deleted (Duet loop 3, P3). Absent on a
         // row queued by an older build, which Jackson reads as false: the old wording.
-        boolean loginDeleted) {
+        boolean loginDeleted,
+        // "household" or "practice" (AccountVocab), so the email says what the dialog said (round 1's
+        // F6). Null on a row queued before it existed: the email says "household".
+        String accountNoun) {
 }

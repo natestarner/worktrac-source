@@ -2194,6 +2194,13 @@ p.routine-round-rest {
 
 .routine-page-list li {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Picture, name and time on one row; a step note, if any, runs the full width beneath it. */
+.routine-page-step-row {
+  display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 44px;
@@ -2204,20 +2211,16 @@ p.routine-round-rest {
   height: 40px;
 }
 
-.routine-page-step-text {
+.routine-page-step-name {
   flex: 1;
   min-width: 0;
-}
-
-.routine-page-step-name {
-  display: block;
   font-size: var(--text-base);
   overflow-wrap: anywhere;
 }
 
-/* A step note under its name (Duet loop 3, S1): the builder's note line, wrapping. */
+/* A step note under its step (Duet loop 3, S1): the builder's quiet secondary line (muted, small),
+   full width, wrapping, its line breaks kept. */
 .routine-page-step-note {
-  margin-top: var(--space-1);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -2319,6 +2322,8 @@ p.routine-round-rest {
   color: var(--color-muted);
   font-style: italic;
   overflow-wrap: anywhere;
+  /* The note's own line breaks, as the routine page shows them (Duet loop 3, round 1's F5). */
+  white-space: pre-line;
 }
 
 /* The sign-up page reached from a shared routine names it (round 1). */

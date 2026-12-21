@@ -721,7 +721,7 @@ public class MembershipInviteService {
         boolean wasOnlyAnInvitation = !hadMembership;
         revokedEmail.ifPresent(email -> events.publishEvent(new MembershipRevokedEvent(
                 email, accountNameFor(accountId), ownerNameFor(accountId), wasOnlyAnInvitation,
-                loginDeleted)));
+                loginDeleted, AccountVocab.forPlan(subscriptionService.entitledPlan(accountId)).account())));
 
         return revokedEmail;
     }
