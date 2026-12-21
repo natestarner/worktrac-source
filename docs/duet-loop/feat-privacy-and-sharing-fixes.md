@@ -103,9 +103,27 @@ S7, what was found:
 - Also seen, not acted on: `family-routines` "last time's group is ticked" flaked Dec 17-18 and not
   since (its fix landed Dec 18); everything else flaked at most once in 5 nights.
 
+### Round 2 (Dec 21)
+
+Duet's round 1: P1-P3, the offline set, S1, S2, S5, S6 pass; S3 fine. Fixed (c5c2d1a6):
+- F1: the revoke email's SENT row (and the household-deleted email's, the same leak) is written with
+  no address when that login was deleted. Checked locally: removing Morgan leaves no row with the
+  address, and the SENT row reads `[]`. Not changed: the email outbox row keeps the address until
+  its 30-day SENT clean-up (admin-only, needed to send; not on Activity).
+- F2: "If a client leaves you" says to export before the login is removed.
+- F3/F4: the page's step note is the builder's muted small line, full width under the step row.
+- F5: the share preview keeps a note's line breaks.
+- F6: a practice's dialog and email say "practice"; dialog, handbook and email all say "its email
+  address, password and Apple or Google sign-in".
+
+Seed added: Alex (nate+seed-assistant, Riley's assistant, "Alex's Band Pull-Apart"); Sky's Studio
+(nate+seed-pro2, Shared) with Drew (nate+seed-sharedclient) and Eli; a Free household
+(nate+seed-paused-owner) whose member Pax (nate+seed-paused) is paused. Morgan, Taylor and Quinn
+reseeded.
+
 ## Status
 
-Round 1 ready for Duet (Dec 21). Waiting on Duet's test report.
+Round 2 ready for Duet (Dec 21). Waiting on Duet's test report.
 
 After a pass, still to do: tests (a P1 probe over every exercise-id route, an offline-queued set
 against a now-narrowed exercise, P3 remove/sweep/invite cases, P4 retention, P2, the frontend
