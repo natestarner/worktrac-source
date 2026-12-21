@@ -42,7 +42,8 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
-import { IconArrowUpDown, IconCheck, IconChevronDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { IconArrowUpDown, IconCheck, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -97,6 +98,9 @@ export default function RoutinesTab() {
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState(null);
+  // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
+  // 15 rou" reads as broken; the plain word does (Duet loop 4 round 2).
+  const narrow = useMediaQuery('(max-width: 374px)');
   // null = not reordering. An array = the working order, held locally so a background refetch
   // can't yank the list out from under a drag.
   const [draftOrder, setDraftOrder] = useState(null);
@@ -282,6 +286,7 @@ export default function RoutinesTab() {
           onClick={() => openBuilder(null)}
           data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
           style={style}
+          variant={compact ? 'primary' : undefined}
           className={compact ? 'routines-new' : undefined}
           aria-label={compact ? 'New routine' : undefined}
         >
@@ -348,10 +353,12 @@ export default function RoutinesTab() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onClear={() => setQuery('')}
-              placeholder={`Search ${countText(routines.length)}`}
+              placeholder={narrow ? 'Search' : `Search ${countText(routines.length)}`}
               aria-label="Search routines"
               enterKeyHint="search"
             />
+            {/* Icon only (Duet round 1: as text it cut the search hint to "Search 15 rou" at 390px);
+                the sort it names is the small label at the end of the chip row, and in its name. */}
             <button
               type="button"
               className="routines-sort-button pressable"
@@ -359,26 +366,31 @@ export default function RoutinesTab() {
               aria-haspopup="dialog"
               aria-label={`Sort: ${routineSortLabel(routineSort)}`}
             >
-              {routineSortLabel(routineSort)}
-              <IconChevronDown size={16} />
+              <IconArrowUpDown size={18} aria-hidden="true" />
             </button>
             {newRoutineButton(undefined, { compact: true })}
           </div>
-          {chips.length > 0 && (
-            <div className="routines-chips" role="group" aria-label="Filter routines">
-              {chips.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className="routines-chip pressable"
-                  aria-pressed={activeChip === c.id}
-                  onClick={() => setChip(activeChip === c.id ? null : c.id)}
-                >
-                  {c.label} <span className="routines-chip-count">{c.count}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="routines-chip-row">
+            {chips.length > 0 && (
+              <div className="routines-chips" role="group" aria-label="Filter routines">
+                {chips.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className="routines-chip pressable"
+                    aria-pressed={activeChip === c.id}
+                    onClick={() => setChip(activeChip === c.id ? null : c.id)}
+                  >
+                    {c.label} <span className="routines-chip-count">{c.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {/* aria-hidden: the sort button's name already says it. */}
+            <span className="routines-sort-label" aria-hidden="true">
+              {routineSortLabel(routineSort)}
+            </span>
+          </div>
           {/* The count is in the search hint; "3 of 14" only while a search or filter narrows it. The
               live region stays mounted, empty when idle, so a screen reader hears each change. */}
           <div className="routines-count" aria-live="polite">

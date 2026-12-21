@@ -50,6 +50,8 @@ import {
 } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 
 // Whether a searched date ends before the Free window's first visible day, while the server says
 // something IS hidden. Only then is "no workouts that day" possibly untrue. The window start is an
@@ -126,6 +128,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const goBack = useGoBack('/app/log');
   const { activePersonId, startEditingSession } = useAppState();
   const { people, account } = useAuth();
+  const online = useOnlineStatus();
+  const { canWritePerson } = useAccountAccess();
   const { history, loading, isFetching, updatedAt, held, isPaused, isError } = useHistory(activePersonId);
   // History has never reached this device and is not coming right now: its first load is paused
   // (offline) or failing (lie-fi, a struggling backend). `history` is then an empty list, and every
@@ -548,6 +552,10 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}
 
       {/* The ··· menu (Duet loop 4): the two actions that were buttons over the list. */}
+      {/* Offline both rows are greyed out by OfflineDisabledWrap, whose reason is only a title tooltip a
+          finger never sees, so the sheet says it under each (Duet loop 4 round 2). The same signal the
+          wrap reads, not a second one; and not for a login that may not write here, whose read-only
+          reason wins (ReadOnlyWrap). */}
       {showMenu && (
         <Modal title="History" onClose={() => setShowMenu(false)} align="bottom" width={480}>
           <div className="routine-menu">
@@ -563,11 +571,14 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
                     setShowMenu(false);
                     setShowPastSessionModal(true);
                   }}
+                  aria-label="Log a past workout"
+                  aria-describedby={!online ? 'history-past-offline' : undefined}
                 >
                   <span>
                     <IconPlus size={18} />
                     Log a past workout
                   </span>
+                  {!online && canWritePerson(activePersonId) && <small id="history-past-offline">Needs a connection.</small>}
                 </button>
               </ReadOnlyWrap>
             </OfflineDisabledWrap>
@@ -595,7 +606,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
                   <IconDownload size={18} />
                   Export data
                 </span>
-                {nothingToExport && <small>Nothing to export yet.</small>}
+                {nothingToExport ? <small>Nothing to export yet.</small> : !online && <small>Needs a connection.</small>}
               </button>
             </OfflineDisabledWrap>
           </div>

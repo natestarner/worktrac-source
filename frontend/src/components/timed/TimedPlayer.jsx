@@ -139,8 +139,14 @@ function Playing() {
   // full, the lanes slide in one by one (the other way going back). None under reduced motion.
   const nowThumbRef = useRef(null);
   const heroRef = useRef(null);
-  const heroRoom = useHeroRoom(heroRef);
+  // What the big picture already takes of the room (its size and the gap it adds), so the room
+  // measured is the same with and without it; see useHeroRoom.
+  const heroTakenRef = useRef(0);
+  const heroRoom = useHeroRoom(heroRef, heroTakenRef);
   const hero = onStep && heroRoom >= HERO_MIN;
+  useLayoutEffect(() => {
+    heroTakenRef.current = hero ? heroRoom + HERO_GAP : 0;
+  }, [hero, heroRoom]);
   const nextThumbRef = useRef(null);
   const lanesRef = useRef(null);
   const nextBarRef = useRef(null);
@@ -261,15 +267,15 @@ function Playing() {
         className={`player-stage player-stage--${view.kind}${hero ? ' player-stage--hero' : ''}`}
         style={hero ? { '--player-hero-size': `${heroRoom}px` } : undefined}
       >
-        {/* The room left over. Holding the big picture when it fits; otherwise empty, and with the
-            spacer after the clock it centres the name and the clock, as before (useHeroRoom). */}
-        <div className="player-hero" ref={heroRef} data-compact={hero ? undefined : 'true'}>
-          {hero && (
-            <span className="player-hero-thumb" ref={nowThumbRef}>
-              <ExerciseThumb exercise={focusRow} large />
-            </span>
-          )}
-        </div>
+        {/* The room left over, split between this box and the spacer after the clock, so the picture
+            (when it fits), the name and the clock sit in the middle of the stage (Duet loop 4 round 2:
+            with the picture at the bottom of this box, 200px stood empty above it). useHeroRoom. */}
+        <div className="player-hero" ref={heroRef} />
+        {hero && (
+          <span className="player-hero-thumb" ref={nowThumbRef}>
+            <ExerciseThumb exercise={focusRow} large />
+          </span>
+        )}
         <div className="player-now">
           {onStep ? (
             <>
@@ -306,7 +312,7 @@ function Playing() {
         </div>
 
         <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} following={following} />
-        {!hero && <div className="player-stage-spacer" aria-hidden="true" />}
+        <div className="player-stage-spacer" aria-hidden="true" />
 
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
@@ -373,24 +379,25 @@ function Playing() {
   );
 }
 
-// How big the step's picture can be: the height of the stage's spare room (the hero box, which grows
-// into it and contributes nothing to the stage's own height, so measuring it cannot feed back), capped
-// by the column's width and HERO_MAX. Without the picture the room is split between the hero box and
-// the spacer after the clock, so it is twice the box. 0 where nothing can measure (jsdom).
-function useHeroRoom(ref) {
+// How big the step's picture can be: the height of the stage's spare room, capped by the column's width
+// and HERO_MAX. The spare room is split between the hero box and the spacer after the clock (each grows
+// into it and contributes nothing to the stage's own height, so measuring cannot feed back), so it is
+// twice the box, plus what the picture itself already takes (`takenRef`) when it is showing. 0 where
+// nothing can measure (jsdom).
+function useHeroRoom(ref, takenRef) {
   const [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const measure = () => {
-      const height = el.clientHeight * (el.dataset.compact ? 2 : 1) - HERO_GAP;
+      const height = el.clientHeight * 2 + takenRef.current - HERO_GAP;
       setRoom(Math.max(0, Math.floor(Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX))));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, takenRef]);
   return room;
 }
 

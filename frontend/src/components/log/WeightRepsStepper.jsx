@@ -91,6 +91,9 @@ export default function WeightRepsStepper({
   onTypingChange,
   max,
 }) {
+  // The unit shows once, by the number (Duet loop 4 round 2): "Weight (lb)" reads as "Weight" here,
+  // and stays the field's name for screen readers and tests.
+  const shownLabel = unit ? label.replace(` (${unit})`, '') : label;
   // Press-and-hold repeats, via the one hold mechanism (hooks/useHoldRepeat.js). It lives on the
   // primitive rather than at the two call sites so the log screen and EditSetModal cannot drift.
   //
@@ -142,7 +145,7 @@ export default function WeightRepsStepper({
           wraps onto its own line above them, on every row alike. When the controls were free to
           shrink, a label that wrapped narrowed its own row's controls and put its - and + out of
           line with the row below. */}
-      <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>{label}</div>
+      <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>{shownLabel}</div>
       <div className="stepper-controls" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0, marginLeft: 'auto' }}>
         <button
           type="button"

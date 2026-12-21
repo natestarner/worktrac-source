@@ -2039,6 +2039,34 @@ p.routine-round-rest {
   gap: var(--space-2);
 }
 
+/* The chips, and at the row's right end the sort in use, small (Duet loop 4 round 2). */
+.routines-chip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.routines-chip-row .routines-chips {
+  flex: 1;
+  min-width: 0;
+}
+
+.routines-sort-label {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* Icon only: a round 44px target, like the + beside it. */
+.routines-search-row .routines-sort-button {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+
 .routines-chip[aria-pressed='true'] {
   border-color: var(--color-accent);
   background: var(--color-highlight-bg);
@@ -3102,7 +3130,11 @@ button.search-trigger:active {
 }
 
 .picker-routines > .routine-card {
+  /* One width for every card, so the next always peeks in. min-width 0: a card's content (a family
+     card's chips, a long name) set a wider minimum, and the first card ran 360px at 390 with nothing
+     peeking (Duet loop 4 round 2). */
   flex: 0 0 min(80%, 340px);
+  min-width: 0;
   scroll-snap-align: start;
 }
 
@@ -4578,6 +4610,19 @@ button.person-row {
 .exercise-action:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* A small phone: tighter buttons, so the three stay on one row at 320px (Duet loop 4 round 2:
+   Customize wrapped to a row of its own). */
+@media (max-width: 374px) {
+  .exercise-strip-actions {
+    gap: var(--space-1);
+  }
+
+  .exercise-action {
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+  }
 }
 
 .exercise-detail-star {
@@ -6979,15 +7024,11 @@ button.person-row {
   display: flex;
   align-items: center;
   gap: var(--space-1) var(--space-4);
-  /* One line (Duet loop 4); on a narrow phone it scrolls sideways rather than wrapping. */
+  /* One line where it fits (Duet loop 4); on a narrow phone it wraps, each entry whole. Scrolling
+     sideways hid "Volume" behind an icon sliver at 390 and cut "Longest" at 320 (round 2). */
   flex: 0 1 auto;
+  flex-wrap: wrap;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.record-legend__items::-webkit-scrollbar {
-  display: none;
 }
 
 .record-legend__item {
@@ -8720,14 +8761,8 @@ button.person-row {
   width: 100%;
 }
 
-.player-hero {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  overflow: hidden;
-}
-
 .player-hero-thumb {
+  flex: none;
   display: inline-flex;
 }
 
@@ -9477,7 +9512,7 @@ button.person-row {
 @media (min-width: 700px) and (min-height: 700px) {
   .player {
     max-width: 720px;
-    --player-clock-size: clamp(var(--text-3xl), min(16vw, 11dvh), 150px);
+    --player-clock-size: clamp(var(--text-3xl), min(20vw, 13dvh), 150px);
     --player-tick-w: 4px;
     --player-tick-gap: 7px;
     --player-tick-h: 22px;
@@ -9567,5 +9602,67 @@ button.person-row {
 
   .player--crowd .player-lane-check--on::before {
     border-color: var(--color-success);
+  }
+
+  /* ...and everything around the tiles packs closer, so a family of three at 320x568 keeps Pause on
+     screen with no scrolling (Duet loop 4 round 2: the page was 652-692px tall). Half gaps, a smaller
+     clock and ticks, the starter's note on two short lines, a one-line step name, a smaller Pause. */
+  .player--crowd {
+    gap: var(--space-1);
+    padding-top: var(--space-1);
+    --player-clock-size: clamp(var(--text-2xl), min(14vw, 8dvh), 64px);
+    --player-tick-h: 10px;
+    --player-tick-major-h: 16px;
+  }
+
+  .player--crowd .player-stage {
+    gap: var(--space-1);
+  }
+
+  .player--crowd .player-clock-caption {
+    margin-top: 0;
+    font-size: var(--text-xs);
+  }
+
+  .player--crowd .player-presence {
+    padding: 0;
+    gap: 0;
+  }
+
+  .player--crowd .player-presence-head,
+  .player--crowd .player-presence-row {
+    font-size: var(--text-xs);
+  }
+
+  .player--crowd .player-now-name {
+    font-size: var(--text-lg);
+    -webkit-line-clamp: 1;
+  }
+
+  .player--crowd .player-lanes {
+    gap: var(--space-1);
+  }
+
+  .player--crowd .player-lanes-head {
+    min-height: 16px;
+    font-size: var(--text-xs);
+  }
+
+  .player--crowd .player-lane {
+    padding: var(--space-1);
+  }
+
+  .player--crowd .player-lane-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .player--crowd .player-controls {
+    padding-bottom: 0;
+  }
+
+  .player--crowd .player-pause {
+    width: 56px;
+    height: 56px;
   }
 }

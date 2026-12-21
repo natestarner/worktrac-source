@@ -346,7 +346,8 @@ the same index, else **the last set logged today**, else `weight: null`. Three t
   "blank is never a gate").** `exercises.load_type` (V107, `utils/exerciseLoad.js`) is read from
   the CATALOG row, which `LogTab` passes in as `loadType` like the muscles:
   - **`bodyweight`** (pull-ups, planks; set by V108 for the library, chosen on Add exercise for
-    your own): a blank shows as **0** under **"Added"** (`Added (lb)`; "Added weight (lb)" wrapped to two lines on an iPhone), and Log set is one tap.
+    your own): a blank shows as **0** under **"Added"** (`Added (lb)` is the field's name; the
+    visible label drops the unit, which shows once, under the number, Duet loop 4; "Added weight (lb)" wrapped to two lines on an iPhone), and Log set is one tap.
   - **`external`** (the default, and what any unknown or missing value reads as): a blank stays an
     em dash, the box is highlighted (`stepper-value--needed`), **Log set is disabled and reads
     "Enter a weight"**, and the muted line **"Enter 0 for bodyweight"** under it says how to log

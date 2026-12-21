@@ -542,9 +542,9 @@ export default function HelpTab() {
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
           in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, one someone
-          copies to you, or one you add from a link starts at the top. The button beside the search
-          shows how the list is sorted (<T>Your order</T>, <T>Recently done</T> or{' '}
-          <T>Name A to Z</T>); tap it to change that. To change your own order, tap it and then{' '}
+          copies to you, or one you add from a link starts at the top. How the list is sorted (
+          <T>Your order</T>, <T>Recently done</T> or <T>Name A to Z</T>) shows in small letters under
+          the search; the arrows button beside the search changes it. To change your own order, tap it and then{' '}
           <T>Reorder routines</T> (with two or more routines); drag the handles, then tap{' '}
           <T>Done</T>.{' '}
           <ChipWait />

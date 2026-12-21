@@ -159,6 +159,11 @@ slow because lower is busy. Not recommended.
 
 - Person colors (needs a migration), iPad-sideways two-column player, bottom tabs, marketing site.
 - D11's retry change: not built, per the report above.
+- Round 2 item 10 (not from this PR): a timed routine started inside an open manual workout names
+  that workout ("Core Finisher · In progress" on History) even after the run is discarded. The
+  server names it at the start (`RoutineRunService.openAtStart` -> `session.nameRoutineIfUnnamed`)
+  and Discard never clears it. The fix is a backend decision (should a joined workout take the
+  routine's name at all, or only once a set is saved in the run?), so it is a follow-up, not round 2.
 
 ## Seeded for testing
 
@@ -189,7 +194,45 @@ two actions now behind "History actions" (17 files), routine-reorder's "Show all
 routines-list's "1 of 3", parity-player-leave-reopen's Show more/less, exercise-video's "No how-to
 video", picker-bounds (favorites are a grid now; the chip bounds apply to Previously Logged).
 
+### Round 1 report (Duet, Dec 21): not a pass, nothing critical
+
+One checklist failure (the family player at 320x568 scrolled), two mockup differences (the sort
+button, the white +), seven polish items and one older bug. Duet agreed with all four of round 1's
+calls.
+
+### Round 2 (built Dec 21)
+
+1. Family of three at 320x568: everything around the tiles packs closer on a short screen (half
+   gaps, a smaller clock and ticks, the starter's note in small type, a one-line step name, 28px
+   avatars, a 56px Pause), under `.player--crowd` in the `max-height: 600px` block only. Measured in
+   WebKit on every step kind: the page is 568px, Pause's bottom at 560 (was 652-692).
+2. Routines toolbar: sort is a 44px icon button (arrows, named "Sort: Your order"); the sort in use
+   is a small label at the right end of the chip row. The hint fits at 390 ("Search 15 routines",
+   134 of 176px); under 375px it is "Search" (106px of room).
+3. The + is the primary (accent) button.
+4. History's record key wraps, each entry whole, instead of scrolling sideways.
+5. History's ··· sheet says "Needs a connection." under each row offline (not for a login that may
+   not write, whose read-only reason wins). The button keeps its exact name; the line is its
+   description.
+6. The player's stage is centered: the spare room is split above the picture and below the clock
+   (`useHeroRoom` now counts the picture's own size, so it measures the same with or without it).
+   390x844: 88px above and below a 205px picture.
+7. Log landing routine cards are one width (`min-width: 0`): 274px each at 390, the next peeks.
+8. Playing bar: once a drag has moved 8px the bar takes the pointer, so releasing above it still
+   counts; a pointercancel resets. Not at pointerdown, which would steal the button's click.
+   Verified: a mouse drag up opens the player in WebKit and Chromium, and the bar's button still
+   works. (The bar already had `touch-action: pan-x` in `.playing-bar`.)
+9. (a) The cover's three drawings prefer exercises with a picture; initials only fill in.
+   (b) How-to / Note / Customize fit one row at 320 (8px padding under 375px).
+   (c) Pushback, partly: the unit stays UNDER the number, and the label drops it ("Weight", the
+   field's name is still "Weight (lb)"), so it shows once. Beside the number it would widen the
+   88px value box, which holds "225.5" at 34px and sits beside the label; at 390 that would push
+   the label onto its own line.
+   (d) iPad clock: `min(20vw, 13dvh)`, 150px at 820x1180.
+10. Not built; see Out of scope.
+
+Checks: `npm test` 4559/4559, lint (no new warnings), build, design and resilience guards.
+
 ## Status
 
-Round 1 built and pushed; waiting on Duet's round 1 report and on Nate and Duet reading the D11
-report.
+Round 2 built and pushed; waiting on Duet's round 2 report. D11 report still waiting on Nate.
