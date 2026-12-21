@@ -5476,6 +5476,11 @@ button.person-row {
   display: none;
 }
 
+/* The empty sets placeholder (Duet loop 4, option A): shown only by the two-column block below. */
+.log-sets-empty {
+  display: none;
+}
+
 /* --- The session bar (SessionBar.jsx) --------------------------------------
    ONE fixed box at the bottom whose CONTENTS vary, never a stack of fixed siblings. That is
    .app-chrome's rule pointed the other way: siblings cannot know each other's height, and no CSS
@@ -5769,6 +5774,45 @@ button.person-row {
     max-height: 290px;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .log-sets-empty {
+    display: block;
+  }
+
+  .log-sets-placeholder {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 56px;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .log-sets-placeholder-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-full);
+    background: var(--color-subtle-bg);
+    color: var(--color-muted);
+  }
+
+  .log-sets-placeholder-title {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+  }
+
+  .log-sets-placeholder-body {
+    margin-top: 2px;
+    font-size: var(--text-sm);
+    line-height: 18px;
+    color: var(--color-muted);
   }
 }
 

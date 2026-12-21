@@ -63,6 +63,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconNote,
+  IconClipboardList,
   IconPencil,
   IconPin,
   IconSliders,
@@ -1774,6 +1775,29 @@ export default function ExerciseDetail({
         </div>
 
         <div className="log-sets-col">
+          {/* Before the first set, on the two-column layout only, a quiet placeholder where the
+              sets will go (Duet loop 4, the empty sets hand-off, option A). The CSS shows it only
+              inside the media query that makes the two columns, so it can never appear on a
+              stacked layout. Hidden while this session's sets load for the first time (isLoading,
+              never isPending: a disabled query before a workout starts is pending forever, which
+              would hide it exactly when it is needed). "No sets yet" is the Last time card's
+              words, which tests look up, so this says something else. */}
+          {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
+            <div className="log-sets-empty">
+              <div className="log-sets-heading">This session</div>
+              <div className="log-sets-placeholder">
+                <span className="log-sets-placeholder-icon" aria-hidden="true">
+                  <IconClipboardList size={18} />
+                </span>
+                <div>
+                  <div className="log-sets-placeholder-title">Nothing logged yet</div>
+                  <div className="log-sets-placeholder-body">
+                    {activePersonFirstName ? `${activePersonFirstName}'s sets` : 'Your sets'} show up here as you log them.
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           {/* Not gated on `ready` -- displaySets (optimistic rows + sessionSets) is already
               fully available independent of summaryQuery/customFieldsQuery, so a slow/hanging
               past-sets/PR read must never hold back a set the user just logged. Only the summary
@@ -1782,6 +1806,7 @@ export default function ExerciseDetail({
             <>
               <div className="log-sets-heading">This session</div>
               <div
+                className="log-sets-list"
                 style={{
                   background: 'var(--color-surface)',
                   border: '1px solid var(--color-border)',

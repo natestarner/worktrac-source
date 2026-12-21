@@ -113,6 +113,12 @@ function renderExerciseDetail(props = {}) {
   );
 }
 
+// This session's list of sets. Not its "This session" heading: the empty-sets placeholder (Duet
+// loop 4) carries that heading too, on the two-column layout.
+function setsList() {
+  return document.querySelector('.log-sets-list');
+}
+
 describe('ExerciseDetail rest-timer live-vs-retroactive gating', () => {
   let startRestTimer;
 
@@ -1738,11 +1744,11 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
     // Before the click there's no session and nothing to show in "This session" -- the
     // heading only renders once displaySets is non-empty.
-    expect(screen.queryByText('This session')).not.toBeInTheDocument();
+    expect(setsList()).toBeNull();
 
     fireEvent.click(await screen.findByText('Log set'));
 
-    expect(await screen.findByText('This session')).toBeInTheDocument();
+    await waitFor(() => expect(setsList()).not.toBeNull());
     expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
     expect(screen.getByText(/Saving/)).toBeInTheDocument();
 
@@ -1777,13 +1783,13 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     renderWithQuery(<Harness />);
 
     fireEvent.click(await screen.findByText('Log set'));
-    await waitFor(() => expect(screen.getByText('This session')).toBeInTheDocument());
+    await waitFor(() => expect(setsList()).not.toBeNull());
 
     // ExerciseDetail isn't remounted on an exercise switch (LogTab keys it on personId
     // only, matched by this harness's lack of a key) -- switching mid-flight must not show
     // exercise A's still-pending placeholder under exercise B.
     fireEvent.click(screen.getByText('switch'));
-    expect(screen.queryByText('This session')).not.toBeInTheDocument();
+    expect(setsList()).toBeNull();
 
     // Settle exercise A's still-outstanding request so it doesn't leak into a later test;
     // wrapped in act since nothing else here awaits the resulting state update.
@@ -1805,13 +1811,13 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     renderExerciseDetail({ liveSession: null });
 
     fireEvent.click(await screen.findByText('Log set'));
-    expect(await screen.findByText('This session')).toBeInTheDocument();
+    await waitFor(() => expect(setsList()).not.toBeNull());
 
     rejectLog(clientError);
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Weight required', { tone: 'error' }));
     // No manual cleanup code runs here -- the mutation leaving 'pending' status on its own
     // is what drops it from pendingBeforeSession.
-    await waitFor(() => expect(screen.queryByText('This session')).not.toBeInTheDocument());
+    await waitFor(() => expect(setsList()).toBeNull());
   });
 
   // The weight/reps are already known (they're right in the mutation's own variables) the
@@ -2199,7 +2205,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
     await waitFor(() => expect(screen.getByText('135 lb × 8')).toBeInTheDocument());
     expect(showToast).not.toHaveBeenCalled();
-    expect(screen.getByText('This session')).toBeInTheDocument();
+    expect(setsList()).not.toBeNull();
   });
 });
 
@@ -2226,7 +2232,7 @@ describe('ExerciseDetail sets list independent of the summary/PR read', () => {
     listSessionSets.mockResolvedValue([{ id: 201, weight: 135, reps: 8, unit: 'lb' }]);
     renderExerciseDetail({ liveSession: { id: 101 } });
 
-    expect(await screen.findByText('This session')).toBeInTheDocument();
+    await waitFor(() => expect(setsList()).not.toBeNull());
     expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
     // The summary cards, unlike the sets list, legitimately stay in their loading state.
     expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
@@ -2240,7 +2246,7 @@ describe('ExerciseDetail sets list independent of the summary/PR read', () => {
 
     fireEvent.click(await screen.findByText('Log set'));
 
-    expect(await screen.findByText('This session')).toBeInTheDocument();
+    await waitFor(() => expect(setsList()).not.toBeNull());
     expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
     expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
   });
