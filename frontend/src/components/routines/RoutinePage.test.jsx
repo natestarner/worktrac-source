@@ -180,4 +180,24 @@ describe('RoutinePage', () => {
     expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
     expect(screen.queryByText("This routine isn't in your list.")).toBeNull();
   });
+
+  // Duet loop 3: a step note is a quiet line UNDER the step's row (picture, name, time), full
+  // width, with its line breaks kept -- not squeezed beside "Until done".
+  it("puts a step's note under its row, line breaks kept", () => {
+    const noted = {
+      ...circuit,
+      id: 11,
+      exercises: [{ ...circuit.exercises[2], note: 'Elbows at 45 degrees.\nFull lockout at the top.' }],
+    };
+    useRoutines.mockReturnValue({ routines: [noted], loading: false, isFetching: false, updatedAt: 1 });
+    const { container } = renderPage(11);
+
+    const note = container.querySelector('.routine-page-step-note');
+    expect(note.textContent).toBe('Elbows at 45 degrees.\nFull lockout at the top.');
+    const row = container.querySelector('.routine-page-step-row');
+    expect(row).toHaveTextContent('Plank');
+    expect(row).toHaveTextContent('Until done');
+    expect(row.contains(note)).toBe(false);
+    expect(note.parentElement).toBe(row.parentElement);
+  });
 });

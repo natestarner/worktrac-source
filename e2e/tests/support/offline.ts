@@ -144,8 +144,16 @@ export async function waitForQueryCachePersist(page: Page, mustContain: string) 
     .toBe(true);
 }
 
+// Returns once the pin is actually off. "Go back online" unpins only after its reachability probe
+// answers (up to 5s, lib/reachabilityProbe.js), so returning straight after the click let a parity
+// spec's afterReconnect reload kill the probe mid-flight on lower: the app came back still pinned
+// and Save routine was refused offline (parity-routine-builder [pinned-offline], lower run
+// 50715936536, Duet loop 3 S7). A probe that said "not reachable" is clicked again.
 export async function unpinOfflineViaBanner(page: Page) {
-  await goBackOnlineButton(page).click();
+  await expect(async () => {
+    if (await goBackOnlineButton(page).isVisible()) await goBackOnlineButton(page).click();
+    await expect(goBackOnlineButton(page)).toBeHidden({ timeout: 8_000 });
+  }).toPass({ timeout: 40_000 });
 }
 
 // OfflineRecoveryPrompt -- shown only while pinned, once the recovery heartbeat confirms the

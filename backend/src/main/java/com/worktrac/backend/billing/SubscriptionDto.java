@@ -51,6 +51,17 @@ public record SubscriptionDto(
                 billingSource);
     }
 
+    /**
+     * What a login WITHOUT billing rights is told (Duet loop 3, P2): the plan, which decides what the
+     * household can do, and the status. Everything else -- renewal date, interval, seats and their use,
+     * a comp, who bills it -- is the payer's business, and the screens that read it (Billing, the
+     * owner's Delete account) are the owner's. Same shape, other fields empty, so an installed build
+     * reading any of them sees "unknown", never a wrong value (api-compatibility.md).
+     */
+    public SubscriptionDto withoutBillingDetails() {
+        return new SubscriptionDto(plan, status, null, null, false, false, null, null, null);
+    }
+
     // A household with no subscription row. Should be unreachable (registration creates one and
     // V56 backfilled the rest), but a billing screen that 500s because billing has no opinion yet
     // is strictly worse than one that correctly says "Free".

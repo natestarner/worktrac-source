@@ -158,6 +158,8 @@ function SharePreview({ code }) {
       <div className="share-preview-label">What the link shows</div>
       <div className="share-preview-name">{shared.name}</div>
       {rounds && <div className="share-preview-meta">{rounds}</div>}
+      {/* The page's "Shared by" line, so the preview is what the link shows (Duet loop 3, S6). */}
+      {shared.sharedBy && <div className="share-preview-meta">{`Shared by ${shared.sharedBy}`}</div>}
       <ol className="share-preview-steps">
         {(shared.exercises ?? []).map((step, i) => (
           <li key={i}>

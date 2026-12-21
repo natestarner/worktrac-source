@@ -252,6 +252,22 @@ diagnostic, the specific rate limiter), not just an event-type label.
   (pre-1.6 security review, 2026-12-02). **Never add a type a real person's outcome depends on**
   (a sign-up starting, a code or email sent or failed, a confirm succeeding, anything `ALERTABLE`).
   `aFloodOfRefusalsIsCappedButARealSignUpIsStillRecorded` (red-checked).
+- **Kept 90 days, then deleted** (`UsageDataRetention`, `app.retention.registration-events-days`,
+  in `DELETE TOP (5000)` batches; Duet loop 3, P4), and **blanked when the login is deleted**
+  (`RegistrationEventRepository.forgetEmail`: email emptied, IP nulled, any detail naming the
+  address nulled). Blanked, not deleted, so the admin Activity counts for the last 90 days still
+  add up. The privacy policy says both ("How long we keep things"); change the two together.
+- **The member-revoke email says when the login itself was deleted**
+  (`MembershipRevokedEvent.loginDeleted` -> `EmailService.sendLoginRevoked`): no Sign in button then,
+  since there is nothing left to sign in to. A queued event from before the field reads false.
+- **An email to a login the same change deleted is audited without its address**
+  (`RegistrationEmailEventListener`'s `auditAs`, `FORGOTTEN`): the member-revoke email when
+  `loginDeleted`, the household-deleted email when `!loginRemains`. The row is still written, so the
+  send's outcome and the counts stay. Round 1 of Duet loop 3 found the revoke email's own SENT row
+  putting the address back on the Activity tab after `forgetEmail` had blanked the rest. A new email
+  sent to a login that is being deleted needs the same. (The `outbox` row itself still holds the
+  address until its 30-day SENT retention; it is admin-only and not shown on Activity.)
+  The admin Activity tab draws a blank address as *deleted login* (`AdminActivity.jsx`).
 
 ## JWT role claim
 

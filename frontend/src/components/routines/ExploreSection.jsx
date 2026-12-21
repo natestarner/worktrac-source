@@ -7,7 +7,7 @@ import Card from '../shared/Card';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
 import SectionLabel from '../shared/SectionLabel';
-import { routineFromShared } from './sharedRoutine';
+import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
 // Explore (Duet loop 2, A): Huddle's own routines, a section of the Routines tab rather than a tab of
@@ -22,14 +22,13 @@ import { sharedRoutinePath } from './routineRoutes';
 // as last read in every mode; with nothing held it shows nothing, as when nothing is switched on.
 //
 // `owned` is the person's routine list: a card whose routine they already added says "In your
-// routines". Matched by name and where it came from (a copy keeps the original's name and is marked
-// with the creator's name), so a copy they renamed is not marked; Add still opens it then.
+// routines", matched on the link it was added from (sharedRoutine.js#isCopyOf), so a renamed copy is
+// still marked (Duet loop 3, S5).
 export default function ExploreSection({ owned = [] }) {
   const { creator, routines } = useGallery();
   const navigate = useNavigate();
   if (!creator || routines.length === 0) return null;
 
-  const added = new Set(owned.filter((r) => r.sourceName === creator.name).map((r) => r.name));
   return (
     <section className="explore" aria-label="Explore">
       {/* An h2 so the cards' h3 names don't skip a level under the screen's h1 (axe heading-order). */}
@@ -42,7 +41,7 @@ export default function ExploreSection({ owned = [] }) {
           <ExploreCard
             key={shared.code}
             shared={shared}
-            added={added.has(shared.name)}
+            added={owned.some((r) => isCopyOf(r, { code: shared.code, sharedBy: creator.name, name: shared.name }))}
             onOpen={() => navigate(sharedRoutinePath(shared.code))}
           />
         ))}

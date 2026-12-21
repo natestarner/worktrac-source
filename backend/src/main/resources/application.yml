@@ -244,6 +244,15 @@ app:
     routines-per-person: ${APP_QUOTA_ROUTINES_PER_PERSON:100}
     custom-fields-per-exercise: ${APP_QUOTA_CUSTOM_FIELDS_PER_EXERCISE:20}
     sets-per-account: ${APP_QUOTA_SETS_PER_ACCOUNT:500000}
+  retention:
+    # Sign-up and email records (registration_events: an address, an IP) are deleted after this many
+    # days by the nightly cleanup (UsageDataRetention; Duet loop 3, P4). The privacy policy says 90.
+    # Nothing reads further back than 30 days (admin Activity).
+    registration-events-days: ${APP_RETENTION_REGISTRATION_EVENTS_DAYS:90}
+    # A login no household has any more, with no invitation waiting for its address, is deleted
+    # (LoginDeletionService, on revoke and nightly; Duet loop 3, P3). The privacy policy says so.
+    # false turns both off; the workouts it logged stay with their household either way.
+    delete-removed-logins: ${APP_RETENTION_DELETE_REMOVED_LOGINS:true}
   admin:
     # Comma-separated allowlist of admin email addresses -- the real source of truth for
     # who can reach /api/admin/**. Empty by default so an environment with no ADMIN_EMAILS

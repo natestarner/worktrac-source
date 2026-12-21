@@ -267,8 +267,20 @@ public class EmailService {
      * queued offline writes can then never land — see {@code offline-internals.md}. They deserve to
      * know that before they wonder where their sets went.
      */
+    /**
+     * What a deleted login loses, in the same words on every surface: this email, the remove dialog
+     * ({@code PeopleSection}) and the handbook (Duet loop 3, round 1's F6).
+     */
+    static final String LOGIN_PARTS = "its email address, password and Apple or Google sign-in";
+
+    /** "household", or on a practice "practice or household": where else a login can belong. */
+    static String otherPlaces(String accountNoun) {
+        return accountNoun == null || "household".equals(accountNoun) ? "household" : accountNoun + " or household";
+    }
+
     public String sendLoginRevoked(String toEmail, String accountName, String ownerName,
-                                    boolean wasOnlyAnInvitation) {
+                                    boolean wasOnlyAnInvitation, boolean loginDeleted, String accountNoun) {
+        String noun = accountNoun == null || accountNoun.isBlank() ? "household" : accountNoun;
         String heading = wasOnlyAnInvitation
                 ? "Your invitation to " + accountName + " was withdrawn"
                 : "Your login for " + accountName + " was removed";
@@ -276,19 +288,31 @@ public class EmailService {
                 ? ownerName + " withdrew the invitation to join " + accountName + ". Nothing was"
                         + " set up, and there is nothing you need to do."
                 : ownerName + " removed your login for " + accountName + ". Your workouts stay in"
-                        + " that household — they were never yours to take with you — and anything"
+                        + " that " + noun + " — they were never yours to take with you — and anything"
                         + " you logged on a device that was offline may not have synced before"
-                        + " access ended. Your Huddle account and any other households are"
-                        + " unaffected.";
+                        + " access ended. "
+                        + (loginDeleted
+                                ? "You weren't in any other " + otherPlaces(noun) + ", so we deleted your"
+                                        + " Huddle login: " + LOGIN_PARTS + "."
+                                : "Your Huddle account and any other households are unaffected.");
+        if (wasOnlyAnInvitation && loginDeleted) {
+            body = body + " You weren't in any other " + otherPlaces(noun) + ", so we deleted your Huddle"
+                    + " login: " + LOGIN_PARTS + ".";
+        }
 
-        String html = simpleNoticeTemplate
+        // A deleted login gets no "Open Huddle": it would open a sign-in that can only fail
+        // (sendAccountDeleted's rule).
+        String template = loginDeleted
+                ? simpleNoticeTemplate.replaceAll("(?s)<!--CTA-->.*?<!--/CTA-->", "")
+                : simpleNoticeTemplate;
+        String html = template
                 .replace("{{LOGO_URL}}", logoUrl)
                 .replace("{{HEADING}}", escapeHtml(heading))
                 .replace("{{BODY}}", escapeHtml(body))
                 .replace("{{CTA_URL}}", appUrl)
                 .replace("{{CTA_LABEL}}", "Open Huddle");
 
-        return send(toEmail, heading, body + " " + appUrl, html);
+        return send(toEmail, heading, loginDeleted ? body : body + " " + appUrl, html);
     }
 
     // US-style and in UTC: the server does not know the reader's time zone, and a time with no zone

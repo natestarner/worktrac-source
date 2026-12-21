@@ -4,7 +4,7 @@ import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
-import com.worktrac.backend.exercise.ExerciseRepository;
+import com.worktrac.backend.exercise.ExerciseVisibility;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.Person;
@@ -45,7 +45,7 @@ public class WorkoutSetService {
     private final WorkoutSetRepository workoutSetRepository;
     private final WorkoutSessionRepository workoutSessionRepository;
     private final WorkoutSessionService workoutSessionService;
-    private final ExerciseRepository exerciseRepository;
+    private final ExerciseVisibility exerciseVisibility;
     private final AccountRepository accountRepository;
     private final PersonService personService;
     private final StatsService statsService;
@@ -56,14 +56,14 @@ public class WorkoutSetService {
     private final TransactionTemplate readTransaction;
 
     public WorkoutSetService(WorkoutSetRepository workoutSetRepository, WorkoutSessionRepository workoutSessionRepository,
-                              WorkoutSessionService workoutSessionService, ExerciseRepository exerciseRepository,
+                              WorkoutSessionService workoutSessionService, ExerciseVisibility exerciseVisibility,
                               AccountRepository accountRepository, PersonService personService, StatsService statsService,
                               SetMeasures setMeasures, RoutineRunService routineRunService, Clock clock,
                               PlatformTransactionManager transactionManager) {
         this.workoutSetRepository = workoutSetRepository;
         this.workoutSessionRepository = workoutSessionRepository;
         this.workoutSessionService = workoutSessionService;
-        this.exerciseRepository = exerciseRepository;
+        this.exerciseVisibility = exerciseVisibility;
         this.accountRepository = accountRepository;
         this.personService = personService;
         this.statsService = statsService;
@@ -92,7 +92,12 @@ public class WorkoutSetService {
             return duplicate;
         }
         Account account = accountRepository.getReferenceById(access.accountId());
-        Exercise exercise = requireVisibleExercise(access.accountId(), request.exerciseId());
+        // ⚠️ A DURABLE write, so a 404 here discards the set for good. ExerciseVisibility admits
+        // everything the person's picker could have offered (their catalogue, plus anything already in
+        // their own sets or routines), so a set queued against an exercise they could see still lands.
+        // The one accepted gap (Duet loop 3, P1): a set queued against a never-used exercise in the
+        // window where the practice turns Private, or its creator stops being an assistant.
+        Exercise exercise = exerciseVisibility.requireUsable(access, person.getId(), request.exerciseId());
 
         // The set's real logging time: the client's timestamp when supplied (so a delayed/offline
         // sync stays accurate), otherwise now. Computed BEFORE getOrCreateLiveSession so a session
@@ -161,7 +166,7 @@ public class WorkoutSetService {
         Person person = personService.requireWritablePerson(session.getPerson(), access,
                 "We couldn't find that workout.");
         Account account = accountRepository.getReferenceById(access.accountId());
-        Exercise exercise = requireVisibleExercise(access.accountId(), request.exerciseId());
+        Exercise exercise = exerciseVisibility.requireUsable(access, person.getId(), request.exerciseId());
 
         // rest_seconds stays null here (this endpoint is never real-time logging -- see the method
         // doc above), but created_at still honors the client timestamp when supplied.
@@ -374,13 +379,4 @@ public class WorkoutSetService {
         workoutSetRepository.delete(set);
     }
 
-    private Exercise requireVisibleExercise(Long accountId, Long exerciseId) {
-        Exercise exercise = exerciseRepository.findById(exerciseId)
-                .orElseThrow(() -> new NotFoundException("We couldn't find that exercise."));
-        boolean visible = exercise.isGlobal() || exercise.getAccount().getId().equals(accountId);
-        if (!visible) {
-            throw new NotFoundException("We couldn't find that exercise.");
-        }
-        return exercise;
-    }
 }

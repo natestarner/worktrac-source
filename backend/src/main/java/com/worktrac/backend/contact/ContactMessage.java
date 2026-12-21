@@ -38,8 +38,9 @@ public class ContactMessage {
     @JoinColumn(name = "account_id", nullable = false)
     private Account account;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    // Null once the login is deleted (V157, Duet loop 3 P3): the row is the household's and outlives it.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
     private User user;
 
     // Nullable: the active person is a client-side notion and a submission is still meaningful

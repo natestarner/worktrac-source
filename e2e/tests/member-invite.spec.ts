@@ -351,6 +351,11 @@ test.describe('Enabling a member login', () => {
     const confirm = page.getByRole('dialog', { name: "Remove Sam's login?" });
     await expect(confirm).toContainText(/workouts stay/i);
     await expect(confirm).toContainText(/haven't synced/i);
+    // ...and that a login with nowhere else to go is deleted, in the words the email and the
+    // handbook use (Duet loop 3, F6).
+    await expect(confirm).toContainText(
+      'If no other household has their login, we delete it: its email address, password and Apple or Google sign-in.',
+    );
     await confirm.getByRole('button', { name: 'Remove login' }).click();
 
     // Sam is still in the household, with no login -- on the row and in the sheet.

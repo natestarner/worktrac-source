@@ -7,7 +7,7 @@ import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
-import com.worktrac.backend.exercise.ExerciseRepository;
+import com.worktrac.backend.exercise.ExerciseVisibility;
 import com.worktrac.backend.exercise.PersonExerciseService;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 public class RoutineService {
 
     private final RoutineRepository routineRepository;
-    private final ExerciseRepository exerciseRepository;
+    private final ExerciseVisibility exerciseVisibility;
     private final PersonService personService;
     private final PersonExerciseService personExerciseService;
     private final QuotaService quotaService;
@@ -46,7 +46,7 @@ public class RoutineService {
     private final RoutineListOrder listOrder;
     private final Clock clock;
 
-    public RoutineService(RoutineRepository routineRepository, ExerciseRepository exerciseRepository,
+    public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
                            PersonService personService, PersonExerciseService personExerciseService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineTargets targets,
@@ -55,7 +55,7 @@ public class RoutineService {
         this.targets = targets;
         this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
-        this.exerciseRepository = exerciseRepository;
+        this.exerciseVisibility = exerciseVisibility;
         this.personService = personService;
         this.personExerciseService = personExerciseService;
         this.quotaService = quotaService;
@@ -91,12 +91,21 @@ public class RoutineService {
                 ? Map.of()
                 : routineRunService.tallies(person.getId(), access.accountId());
 
+        // The live link code of each copy's source (S5), one statement for the whole list and only
+        // when there are copies. The code is what the page and Explore match on; the id never leaves.
+        List<Long> sourceIds = routines.stream().map(Routine::getSourceRoutineId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> sourceCodes = sourceIds.isEmpty() ? Map.of()
+                : routineRepository.findShareCodes(sourceIds).stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+
         View view = viewFor(access, person, routines);
         return routines.stream()
                 .map(routine -> toDto(routine, view,
                         routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
                         tallies.get(routine.getId()),
-                        routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId())))
+                        routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId()),
+                        routine.getSourceRoutineId() == null ? null : sourceCodes.get(routine.getSourceRoutineId())))
                 .toList();
     }
 
@@ -116,7 +125,7 @@ public class RoutineService {
             requireTimedAllowed(access);
             routine.setRoutineType(Routine.TIMED);
         }
-        List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
+        List<Exercise> exercises = resolveVisibleExercises(access, person.getId(), request.exerciseIds());
         attachExercises(routine, exercises);
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request);
@@ -161,7 +170,7 @@ public class RoutineService {
             routine.setRoutineType(request.routineType());
         }
         routine.setName(request.name().trim());
-        List<Exercise> exercises = resolveVisibleExercises(access.accountId(), request.exerciseIds());
+        List<Exercise> exercises = resolveVisibleExercises(access, routine.getPerson().getId(), request.exerciseIds());
         boolean hadRoundsOrSections = usesRoundsOrSections(routine);
         keepSteps(routine, request.exercises(), exercises);
         writeStepSettings(routine, request);
@@ -225,7 +234,7 @@ public class RoutineService {
 
         // Exercise visibility is account-scoped, not person-scoped, so resolve it once
         // and reuse the same list for every target person instead of re-validating per target.
-        List<Exercise> exercises = resolveVisibleExercises(access.accountId(),
+        List<Exercise> exercises = resolveVisibleExercises(access, sourcePerson.getId(),
                 source.getExercises().stream().map(re -> re.getExercise().getId()).toList());
 
         // The targets as the source person sees them (their own, or on a family routine the creator's
@@ -327,33 +336,14 @@ public class RoutineService {
         exercises.forEach(exercise -> personExerciseService.ensureFavorite(person, exercise));
     }
 
-    // ONE query for the whole list, not one per id. This used to loop findById, so a routine
-    // request carrying N exercise ids issued N selects inside a single transaction -- and with no
-    // cap on the list (now @Size(max = 100) on RoutineRequest) that was an easy way for one
-    // authenticated request to hold a connection from a pool of 10 while it ran thousands of
-    // statements. A saturated pool makes every OTHER household's requests queue past the client's
-    // 15s abort, which an aborted fetch reports as lie-fi -- so one abuser degraded everyone.
-    //
-    // Semantics are deliberately unchanged: any id that is unknown OR belongs to another account
-    // is still an indistinguishable 404, and the caller's ORDER is preserved (it defines the order
-    // a routine is stepped through), which is why this maps over the requested ids rather than
-    // returning whatever order the database handed back.
-    private List<Exercise> resolveVisibleExercises(Long accountId, List<Long> exerciseIds) {
-        Map<Long, Exercise> visibleById = new HashMap<>();
-        for (Exercise exercise : exerciseRepository.findAllById(exerciseIds)) {
-            if (exercise.isGlobal() || exercise.getAccount().getId().equals(accountId)) {
-                visibleById.put(exercise.getId(), exercise);
-            }
-        }
-        List<Exercise> resolved = new ArrayList<>();
-        for (Long exerciseId : exerciseIds) {
-            Exercise exercise = visibleById.get(exerciseId);
-            if (exercise == null) {
-                throw new NotFoundException("We couldn't find that exercise.");
-            }
-            resolved.add(exercise);
-        }
-        return resolved;
+    // The id routes' one rule (ExerciseVisibility, Duet loop 3 P1), for the routine's own person: a
+    // private client may save a step only with an exercise from their catalogue or already in their
+    // own sets or routines -- so editing a routine a trainer assigned, with another client's exercise
+    // in it, still saves. A trainer sees the whole catalogue, so Copy to... works as it always did.
+    // ONE query for the whole list (it once looped findById, N selects per request), any id outside
+    // the rule an indistinguishable 404, and the caller's ORDER kept: it is the step order.
+    private List<Exercise> resolveVisibleExercises(AccountAccess access, Long personId, List<Long> exerciseIds) {
+        return exerciseVisibility.requireAllUsable(access, personId, exerciseIds);
     }
 
     /**
@@ -532,12 +522,18 @@ public class RoutineService {
 
     private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
                              String managedByName) {
+        return toDto(routine, view, assignedByName, tally, managedByName, null);
+    }
+
+    private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
+                             String managedByName, String sourceShareCode) {
         return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
                 view.mayWritePerson() && mayChange(view.access(), routine), managedByName,
                 routine.getCreatedByUserId() != null
                         && routine.getCreatedByUserId().equals(view.access().userId()),
                 view.access().membersSeeEveryone(),
-                mayShare(view.access(), routine));
+                mayShare(view.access(), routine),
+                sourceShareCode);
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:

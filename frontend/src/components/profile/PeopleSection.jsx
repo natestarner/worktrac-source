@@ -87,6 +87,8 @@ export default function PeopleSection({
   // "Trusted" on a family account, "Assistant" on Pro (the user kept Pro's own word).
   const roleWord = managerLabel(vocab);
   const accountNoun = vocab?.account ?? 'household';
+  // Where else a login can belong: on a practice, "practice or household" (EmailService.otherPlaces).
+  const otherPlaces = accountNoun === 'household' ? 'household' : `${accountNoun} or household`;
 
   // What THIS viewer may do on one person. Every rule here is the server's -- a control the server
   // will refuse must not be offered (member-access.md) -- and a row with nothing on it has no sheet.
@@ -219,13 +221,19 @@ export default function PeopleSection({
    *    reached; on reconnect their token resolves to no membership and the session tears down with
    *    those writes undeliverable. There is no server-side fix (offline-internals.md), so the
    *    honest thing is to say so before the owner acts, not after.
+   * 3. The login itself may go (Duet loop 3, P3): with no other household and no invitation waiting,
+   *    the server deletes it. The same sentence for every login, because the owner must not learn
+   *    whether this person is in another household (that would tell them who else uses Huddle).
+   *    What it loses is worded as in the revoke email and the handbook (EmailService.LOGIN_PARTS),
+   *    and a practice says practice (round 1's F6).
    */
   function confirmRemoveLogin(login) {
     const active = login.status === 'ACTIVE';
     const message = active
       ? `${login.personName} and all of their workouts stay in this ${accountNoun} — only their ability `
         + `to sign in goes away. If they're offline right now, anything they haven't synced yet `
-        + `may not make it.`
+        + `may not make it. If no other ${otherPlaces} has their login, we delete it: its email `
+        + `address, password and Apple or Google sign-in.`
       : `The link in their email will stop working.`;
     // Not "Delete": this dialog's whole job is telling the owner nothing is deleted.
     openConfirm(message, () => removeLogin(login), {

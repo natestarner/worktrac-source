@@ -1213,4 +1213,125 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
         }
     }
 
+
+    // Duet loop 3, P1: every route that takes an exercise id answers with the picker's rule
+    // (ExerciseVisibility). A private client probing another client's exercise id gets a 404 --
+    // never a 403, which would confirm it exists -- while staff exercises, a Shared practice and
+    // anything the client already logged stay usable.
+    @Nested
+    @DisplayName("exercise ids follow the picker")
+    class ExerciseIdsFollowThePicker {
+
+        private long createExerciseAs(String token, String name) throws Exception {
+            return json(mockMvc.perform(post("/api/exercises")
+                    .header("Authorization", bearer(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", name)))))
+                    .get("id").asLong();
+        }
+
+        private org.springframework.test.web.servlet.ResultActions rename(String token, long exerciseId, String name)
+                throws Exception {
+            return mockMvc.perform(put("/api/exercises/" + exerciseId)
+                    .header("Authorization", bearer(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", name))));
+        }
+
+        private org.springframework.test.web.servlet.ResultActions logSet(String token, long personId, long exerciseId)
+                throws Exception {
+            return mockMvc.perform(post("/api/people/" + personId + "/live-sets")
+                    .header("Authorization", bearer(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                            Map.of("exerciseId", exerciseId, "weight", 100, "reps", 5))));
+        }
+
+        private List<Long> catalogueIds(String token) throws Exception {
+            List<Long> ids = new ArrayList<>();
+            json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer(token))))
+                    .forEach(row -> ids.add(row.get("id").asLong()));
+            return ids;
+        }
+
+        @Test
+        void aPrivateClientCannotReachAnotherClientsExerciseById() throws Exception {
+            setVisibility(false);
+            String joToken = memberTokenForNewPerson("Jo");
+            long jos = createExerciseAs(joToken, "Jo Rehab Shoulder " + accountId);
+
+            rename(memberToken, jos, "Probed").andExpect(status().isNotFound());
+            mockMvc.perform(put("/api/people/" + memberPersonId + "/exercises/" + jos + "/favorite")
+                            .header("Authorization", bearer(memberToken)))
+                    .andExpect(status().isNotFound());
+            logSet(memberToken, memberPersonId, jos).andExpect(status().isNotFound());
+            assertThat(catalogueIds(memberToken)).doesNotContain(jos);
+
+            // Their own exercise is untouched by the rule.
+            long mine = createExerciseAs(memberToken, "Sam Own Raise " + accountId);
+            rename(memberToken, mine, "Sam Own Raise Renamed " + accountId).andExpect(status().isOk());
+            logSet(memberToken, memberPersonId, mine).andExpect(status().isOk());
+        }
+
+        @Test
+        void aStaffMadeExerciseIsUsableByAPrivateClient() throws Exception {
+            setVisibility(false);
+            long trainers = createExerciseAs(ownerToken, "Trainer Circuit Row " + accountId);
+
+            assertThat(catalogueIds(memberToken)).contains(trainers);
+            logSet(memberToken, memberPersonId, trainers).andExpect(status().isOk());
+        }
+
+        // Duet loop 3 round 2: the case the seed could not show (Sky's practice had one client
+        // login). In a Shared practice one client sees and uses another client's exercise.
+        @Test
+        void inASharedPracticeOneClientUsesAnothersExercise() throws Exception {
+            setVisibility(true);
+            String joToken = memberTokenForNewPerson("Jo");
+            long jos = createExerciseAs(joToken, "Jo Ankle Mobility " + accountId);
+
+            assertThat(catalogueIds(memberToken)).contains(jos);
+            logSet(memberToken, memberPersonId, jos).andExpect(status().isOk());
+        }
+
+        // The clause that keeps an offline-queued set from being refused after the catalogue narrows.
+        @Test
+        void anExerciseAClientAlreadyLoggedStaysUsableWhenThePracticeTurnsPrivate() throws Exception {
+            setVisibility(true);
+            String joToken = memberTokenForNewPerson("Jo");
+            long jos = createExerciseAs(joToken, "Jo Step-Up " + accountId);
+            logSet(memberToken, memberPersonId, jos).andExpect(status().isOk());
+
+            setVisibility(false);
+
+            logSet(memberToken, memberPersonId, jos).andExpect(status().isOk());
+        }
+    }
+
+    // Duet loop 3, P2: any login may read the subscription (a paused member's screen and the plan
+    // gates read `plan`), but only one holding MANAGE_BILLING is told the payer's details.
+    @Nested
+    @DisplayName("the subscription summary")
+    class SubscriptionSummary {
+
+        @Test
+        void aMemberIsToldThePlanAndNothingAboutThePayment() throws Exception {
+            jdbc.update("UPDATE subscriptions SET billing_interval = 'MONTH', "
+                    + "current_period_end = DATEADD(day, 20, SYSUTCDATETIME()) WHERE account_id = ?", accountId);
+
+            JsonNode owners = json(mockMvc.perform(get("/api/billing/subscription")
+                    .header("Authorization", bearer(ownerToken))).andExpect(status().isOk()));
+            JsonNode members = json(mockMvc.perform(get("/api/billing/subscription")
+                    .header("Authorization", bearer(memberToken))).andExpect(status().isOk()));
+
+            assertThat(owners.get("billingInterval").asText()).isEqualTo("MONTH");
+            assertThat(owners.get("currentPeriodEnd").isNull()).isFalse();
+            assertThat(members.get("plan").asText()).isEqualTo(owners.get("plan").asText());
+            assertThat(members.get("status").asText()).isEqualTo(owners.get("status").asText());
+            assertThat(members.get("billingInterval").isNull()).isTrue();
+            assertThat(members.get("currentPeriodEnd").isNull()).isTrue();
+            assertThat(members.get("billingSource").isNull()).isTrue();
+            assertThat(members.get("clientSeats").isNull()).isTrue();
+        }
+    }
 }

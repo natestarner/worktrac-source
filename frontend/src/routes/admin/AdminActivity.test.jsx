@@ -251,4 +251,12 @@ describe('AdminActivity', () => {
     });
     expect(showToast).not.toHaveBeenCalledWith('Deleted all e2e test data.');
   });
+
+  // Duet loop 3: a deleted login's rows keep the event with the address blanked, and say so.
+  it('names a row whose address was forgotten "deleted login"', async () => {
+    listRegistrationEvents.mockResolvedValue([{ ...SAMPLE_EVENTS[0], id: 9, email: '' }]);
+    render(<AdminActivity />);
+
+    expect(await screen.findByText('deleted login')).toBeInTheDocument();
+  });
 });

@@ -42,6 +42,7 @@ public class ExerciseService {
     private final ExerciseVideoRepository videoRepository;
     private final ExerciseAliasRepository aliasRepository;
     private final ExerciseImageRepository imageRepository;
+    private final ExerciseVisibility visibility;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
 
@@ -54,6 +55,7 @@ public class ExerciseService {
                             ExerciseVideoRepository videoRepository,
                             ExerciseAliasRepository aliasRepository,
                             ExerciseImageRepository imageRepository,
+                            ExerciseVisibility visibility,
                             PlatformTransactionManager transactionManager) {
         this.exerciseRepository = exerciseRepository;
         this.accountRepository = accountRepository;
@@ -66,6 +68,7 @@ public class ExerciseService {
         this.videoRepository = videoRepository;
         this.aliasRepository = aliasRepository;
         this.imageRepository = imageRepository;
+        this.visibility = visibility;
         this.writeTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction.setReadOnly(true);
@@ -141,11 +144,9 @@ public class ExerciseService {
                 access.accountId(), access.userId(), name, trackingType);
     }
 
-    // ⚠️ Asks for the PERMISSION, not for the role or the tier. VIEW_OTHER_PEOPLE is what an OWNER
-    // and a MANAGER hold and a private member does not, so this stays correct as roles are added
-    // without becoming a second place that branches on one.
+    // The one predicate lives in ExerciseVisibility, beside the id routes' rule it must agree with.
     private static boolean seesWholeCatalogue(AccountAccess access) {
-        return access.membersSeeEveryone() || access.has(Permission.VIEW_OTHER_PEOPLE);
+        return ExerciseVisibility.seesWholeCatalogue(access);
     }
 
     // ⚠️ NO PERMISSION CHECK LIVES IN HERE, and that is structural rather than an oversight.
@@ -281,7 +282,9 @@ public class ExerciseService {
     // behind it to discard. Never refused for WHAT was sent -- unknown codes are dropped.
     @Transactional
     public ExerciseDto updateMuscles(AccountAccess access, Long exerciseId, ExerciseMusclesRequest request) {
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        // The id routes' one rule (ExerciseVisibility): outside it is a 404, rename included -- a 403
+        // would confirm to a private client that another client's exercise exists (Duet loop 3, P1).
+        Exercise exercise = visibility.requireUsable(access, access.selfPersonId(), exerciseId);
         if (exercise.isGlobal()) {
             throw new ForbiddenException("The muscles of preloaded exercises can't be changed");
         }
@@ -300,7 +303,9 @@ public class ExerciseService {
     // refusal here is honest. An unknown value is read as 'external', never refused.
     @Transactional
     public ExerciseDto updateLoadType(AccountAccess access, Long exerciseId, ExerciseLoadTypeRequest request) {
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        // The id routes' one rule (ExerciseVisibility): outside it is a 404, rename included -- a 403
+        // would confirm to a private client that another client's exercise exists (Duet loop 3, P1).
+        Exercise exercise = visibility.requireUsable(access, access.selfPersonId(), exerciseId);
         if (exercise.isGlobal()) {
             throw new ForbiddenException("The type of a preloaded exercise can't be changed");
         }
@@ -317,7 +322,9 @@ public class ExerciseService {
     // longer fork-on-edit; a global edit attempt is rejected outright.
     @Transactional
     public ExerciseDto update(AccountAccess access, Long exerciseId, ExerciseRequest request) {
-        Exercise exercise = requireVisibleExercise(access.accountId(), exerciseId);
+        // The id routes' one rule (ExerciseVisibility): outside it is a 404, rename included -- a 403
+        // would confirm to a private client that another client's exercise exists (Duet loop 3, P1).
+        Exercise exercise = visibility.requireUsable(access, access.selfPersonId(), exerciseId);
         if (exercise.isGlobal()) {
             throw new ForbiddenException("Preloaded exercises can't be edited -- favorite it, or add your own");
         }

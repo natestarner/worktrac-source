@@ -47,6 +47,15 @@ public class ExerciseAttributionResolver {
     public Map<Long, ExerciseAttribution> resolve(AccountAccess access, List<Exercise> exercises) {
         Map<Long, String> namesByUser =
                 MemberPersonName.toMap(membershipRepository.findPersonNamesByUser(access.accountId()));
+        // A private member may now hold another client's exercise in their own data (a trainer logged it
+        // for them, or copied them a routine with it): the exercise is theirs to use, but whose it was
+        // is not theirs to learn. Only their own name and staff's are kept (Duet loop 3, P1). One
+        // extra query, and only for a private member.
+        if (!ExerciseVisibility.seesWholeCatalogue(access)) {
+            Set<Long> nameable = new HashSet<>(membershipRepository.findStaffUserIds(access.accountId()));
+            nameable.add(access.userId());
+            namesByUser.keySet().retainAll(nameable);
+        }
 
         // The owner holds EDIT_ANY_SHARED_RESOURCE and is exempt from the in-use gate, which is
         // load-bearing rather than incidental: they are the remedy the refusal points at.

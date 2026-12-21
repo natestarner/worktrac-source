@@ -17,6 +17,11 @@ public interface ImportBatchRepository extends JpaRepository<ImportBatch, Long> 
     // batch" -- the same shape as PersonService.requireOwnedPerson.
     Optional<ImportBatch> findByIdAndPerson_Id(Long id, Long personId);
 
+    /** A deleted login's imports stay with the person, undo included, and stop naming it (V157). */
+    @Modifying
+    @Query("UPDATE ImportBatch b SET b.createdByUser = NULL WHERE b.createdByUser.id = :userId")
+    void detachCreator(@Param("userId") Long userId);
+
     // The bulk queries below back ImportBatchCleanup; see that class for why the detaches have to
     // run before the delete. Written as single statements rather than derived deleteBy... methods
     // for the reason spelled out in TestDataCleanupService: a derived delete loads and removes

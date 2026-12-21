@@ -56,6 +56,22 @@ imply otherwise.
 
 The same holds for the Plus pause, one step weaker: it does not even remove the membership.
 
+**A login left with nowhere to go IS deleted (Duet loop 3, V157).** When revoke removes a login's
+last membership and no unexpired invitation is waiting for its email, `LoginDeletionService` deletes
+the `users` row itself: its email, password, Apple / Google links, AI connections and sign-up
+records' address. Only the CREDENTIAL goes; the person and every workout stay exactly as above, and
+their exercises and tags keep their rows with a creator stamp that now names nobody (V157 dropped
+those two FKs; a dangling id reads as "added by nobody", and V67's null-stamp rule is unaffected).
+- **Admins are never deleted** (`app.admin-emails`), and a login with an invitation still waiting is
+  kept until it expires, when `RemovedLoginSweep` (nightly, 05:15 UTC) picks it up. The sweep is
+  also what deleted the logins already orphaned before this shipped.
+- **One switch**: `app.retention.delete-removed-logins` (default on). Off, revoke is
+  membership-only as before.
+- The remove confirm says so for every login ("If no other household has their login, we delete
+  it"), and the revoke email tells the member when theirs was deleted (no "Sign in" button then).
+- A household's deletion goes through the same `LoginDeletionService.delete` for its logins, which
+  also fixed that deletion failing on a login that had sent a Contact Us message or run an import.
+
 ### The ladder has three rungs now, not two
 
 `MANAGER` sits between owner and member: it sees every person and writes every person **except the

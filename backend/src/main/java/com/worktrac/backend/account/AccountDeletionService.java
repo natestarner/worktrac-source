@@ -65,6 +65,7 @@ public class AccountDeletionService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final AiConnectStore aiConnectStore;
+    private final LoginDeletionService loginDeletion;
 
     public AccountDeletionService(AccountMembershipRepository membershipRepository,
                                    MembershipInviteRepository inviteRepository,
@@ -80,7 +81,8 @@ public class AccountDeletionService {
                                   AccountAccessService accountAccessService,
                                   ReconfirmationService reconfirmationService,
                                   UserIdentityRepository identityRepository,
-                                  ApplicationEventPublisher events, AiConnectStore aiConnectStore, Clock clock) {
+                                  ApplicationEventPublisher events, AiConnectStore aiConnectStore, Clock clock,
+                                  LoginDeletionService loginDeletion) {
         this.stripeSubscriptionCanceller = stripeSubscriptionCanceller;
         this.subscriptionRepository = subscriptionRepository;
         this.billingEventRepository = billingEventRepository;
@@ -100,6 +102,7 @@ public class AccountDeletionService {
         this.identityRepository = identityRepository;
         this.events = events;
         this.aiConnectStore = aiConnectStore;
+        this.loginDeletion = loginDeletion;
         this.clock = clock;
     }
 
@@ -258,14 +261,15 @@ public class AccountDeletionService {
         }
         for (Long memberUserId : memberUserIds) {
             if (membershipRepository.countByUser_Id(memberUserId) == 0) {
-                // ⚠️ The login's Apple/Google identities FIRST, by an explicit bulk delete. The
-                // FK cascades in the database, but a re-confirmation earlier in THIS transaction
-                // may have loaded an identity row, and Hibernate refuses to flush a managed
-                // identity whose user was just removed ("references an unsaved transient
-                // instance") -- a 503 from an irreversible action the person had already
-                // confirmed. ReconfirmationFlowTest#aLoginWithNoPasswordDeletesByReconfirming.
-                identityRepository.deleteAllForUser(memberUserId);
-                userRepository.deleteById(memberUserId);
+                // The one way a login is deleted (LoginDeletionService, Duet loop 3): its AI
+                // connections in every household, its support messages and imports elsewhere
+                // (V157), its Apple / Google identities FIRST by an explicit bulk delete (a
+                // re-confirmation earlier in THIS transaction may have loaded one;
+                // ReconfirmationFlowTest#aLoginWithNoPasswordDeletesByReconfirming), and its
+                // sign-up records' address and IP. Before it, a login once removed from another
+                // household where it wrote to support or imported failed this delete: a 503 from
+                // an irreversible action.
+                userRepository.findById(memberUserId).ifPresent(loginDeletion::delete);
             }
         }
         accountRepository.deleteById(accountId);

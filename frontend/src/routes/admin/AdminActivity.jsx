@@ -58,7 +58,9 @@ function EventBadge({ eventType }) {
 
 const COLUMNS = [
   { key: 'createdAt', label: 'Time', render: (row) => formatDateTime(row.createdAt) },
-  { key: 'email', label: 'Email' },
+  // A deleted login's rows keep the event with the address blanked (LoginDeletionService,
+  // RegistrationEmailEventListener's FORGOTTEN), so an empty address is named, not left blank.
+  { key: 'email', label: 'Email', render: (row) => row.email || <em>deleted login</em> },
   { key: 'eventType', label: 'Event', render: (row) => <EventBadge eventType={row.eventType} /> },
   {
     key: 'detail',

@@ -668,7 +668,9 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         JsonNode ownerView = json(mockMvc.perform(get("/api/ai-connect/connections")
                 .header("Authorization", bearer(ownerToken))).andExpect(status().isOk()));
         assertThat(ownerView.get("household")).isEmpty();
-        assertThat(store.revokeConnectionsWithoutMembership(java.time.Instant.now())).isEqualTo(1);
+        // Sam had no other household, so removing the login deleted it, and its AI connections with
+        // it (LoginDeletionService, Duet loop 3): nothing is left for the sweep to end.
+        assertThat(store.revokeConnectionsWithoutMembership(java.time.Instant.now())).isZero();
     }
 
     // ── Codes and refresh tokens ──────────────────────────────────────────────────────────────

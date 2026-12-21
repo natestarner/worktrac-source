@@ -29,12 +29,17 @@ async function dialogSettled(dialog: Locator) {
 // out a jump; samples cannot.
 async function startSampling(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __tops: number[]; __sampling: boolean };
+    const w = window as unknown as { __tops: number[]; __heights: number[]; __sampling: boolean };
     w.__tops = [];
+    w.__heights = [];
     w.__sampling = true;
     const sample = () => {
       const el = document.querySelector('[role="dialog"]');
-      if (el) w.__tops.push(Math.round(el.getBoundingClientRect().top));
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        w.__tops.push(Math.round(rect.top));
+        w.__heights.push(Math.round(rect.height));
+      }
       if (w.__sampling) requestAnimationFrame(sample);
     };
     sample();
@@ -194,12 +199,17 @@ test.describe('a dialog holds still when the keyboard opens', () => {
     await field.fill('');
     await expect.poll(async () => Math.round((await dialog.boundingBox())!.height)).toBeGreaterThan(heightBefore);
     const tops = await stopSampling(page);
+    const heights = await page.evaluate(() => (window as unknown as { __heights: number[] }).__heights);
 
     // Centred, the top rose by half of whatever the list added. Held, it stays put.
     expect(Math.round((await dialog.boundingBox())!.height), 'the content must actually have grown').toBeGreaterThan(
       heightBefore,
     );
-    expect(tops.length, 'the sampler must have run').toBeGreaterThan(3);
+    // The sampler saw the dialog both before and after it grew, so its frames span the change. Not a
+    // frame COUNT: the nightly WebKit runner drew only 3 frames in the whole window (3 of 5 nights,
+    // Dec 17-20), and how many frames a window holds is the runner's frame rate, not the app's.
+    expect(heights.some((h) => h <= heightBefore), 'the sampler must have run before the dialog grew').toBe(true);
+    expect(heights.some((h) => h > heightBefore), 'the sampler must have run after the dialog grew').toBe(true);
     for (const top of tops) expect(top, `the dialog moved, to ${top} from ${before}`).toBe(before);
   });
 });

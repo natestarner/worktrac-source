@@ -214,9 +214,10 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
                         RegistrationEventType.MEMBER_ACCEPTED_OWNER_EMAIL_FAILED, "invite accepted (owner)"),
                 email(MEMBER_REVOKED, MembershipRevokedEvent.class, MembershipRevokedEvent::memberEmail,
                         e -> emailService.sendLoginRevoked(e.memberEmail(), e.accountName(), e.ownerName(),
-                                e.wasOnlyAnInvitation()),
+                                e.wasOnlyAnInvitation(), e.loginDeleted(), e.accountNoun()),
                         RegistrationEventType.MEMBER_REVOKED_EMAIL_SENT,
-                        RegistrationEventType.MEMBER_REVOKED_EMAIL_FAILED, "login revoked"),
+                        RegistrationEventType.MEMBER_REVOKED_EMAIL_FAILED, "login revoked",
+                        e -> e.loginDeleted() ? FORGOTTEN : e.memberEmail()),
                 email(SECURITY_NOTICE, SecurityNoticeEvent.class, SecurityNoticeEvent::email,
                         emailService::sendSecurityNotice,
                         RegistrationEventType.SECURITY_NOTICE_EMAIL_SENT,
@@ -224,7 +225,8 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
                 email(ACCOUNT_DELETED, AccountDeletedEvent.class, AccountDeletedEvent::email,
                         emailService::sendAccountDeleted,
                         RegistrationEventType.ACCOUNT_DELETED_EMAIL_SENT,
-                        RegistrationEventType.ACCOUNT_DELETED_EMAIL_FAILED, "account deleted"),
+                        RegistrationEventType.ACCOUNT_DELETED_EMAIL_FAILED, "account deleted",
+                        e -> e.loginRemains() ? e.email() : FORGOTTEN),
                 email(AI_APP_CONNECTED, AiAppConnectedEvent.class, AiAppConnectedEvent::email,
                         emailService::sendAiAppConnected,
                         RegistrationEventType.AI_APP_CONNECTED_EMAIL_SENT,
@@ -249,14 +251,30 @@ public class RegistrationEmailEventListener implements OutboxHandlerProvider {
     private <E> OutboxHandler<E> email(String name, Class<E> type, Function<E, String> recipient,
                                        EmailSend<E> send, RegistrationEventType sentType,
                                        RegistrationEventType failedType, String description) {
+        return email(name, type, recipient, send, sentType, failedType, description, recipient);
+    }
+
+    /**
+     * An address left out of the audit row: the email went to a login that the same change deleted.
+     * Its sign-up records were blanked when it went ({@code LoginDeletionService}), and the record
+     * of this last email must not bring the address back (Duet loop 3, round 1's F1). The row is
+     * still written, so the Activity tab's counts and the send's outcome stay.
+     */
+    static final String FORGOTTEN = "";
+
+    // auditAs: the address the audit row records, which for a deleted login is FORGOTTEN.
+    private <E> OutboxHandler<E> email(String name, Class<E> type, Function<E, String> recipient,
+                                       EmailSend<E> send, RegistrationEventType sentType,
+                                       RegistrationEventType failedType, String description,
+                                       Function<E, String> auditAs) {
         return new OutboxHandler<>(name, type,
                 event -> {
                     String messageId = send.execute(event);
-                    recordSafely(recipient.apply(event), sentType, null, messageId);
+                    recordSafely(auditAs.apply(event), sentType, null, messageId);
                 },
                 (event, reason) -> {
-                    log.error("Gave up sending {} email to {}: {}", description, recipient.apply(event), reason);
-                    recordSafely(recipient.apply(event), failedType, reason, null);
+                    log.error("Gave up sending {} email: {}", description, reason);
+                    recordSafely(auditAs.apply(event), failedType, reason, null);
                 });
     }
 
