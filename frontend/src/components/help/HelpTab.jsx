@@ -842,7 +842,7 @@ export default function HelpTab() {
         </p>
         <p>
           <strong>Records look the same everywhere.</strong> The same shapes, in the same single
-          colour, mark a record on the Log tab while you are still lifting &mdash; on the set you
+          color, mark a record on the Log tab while you are still lifting &mdash; on the set you
           just logged, and beside the exercise in <T>Session exercises</T> &mdash; and here
           afterwards. A record marks the set that <em>beat</em> your previous best, so matching your
           best again is not marked a second time.
@@ -951,7 +951,7 @@ export default function HelpTab() {
         <p>
           Some of these do not apply to every exercise. Top weight skips a pull-up and an unweighted
           hold. Best set skips those, and every Time exercise. Reps skips a Time exercise. The row
-          then shows that exercise&rsquo;s best effort in grey, and says why underneath. Those rows
+          then shows that exercise&rsquo;s best effort in gray, and says why underneath. Those rows
           drop to the bottom when you sort by the record, and stay in place under the other two sorts.
         </p>
         <p>
@@ -1007,7 +1007,7 @@ export default function HelpTab() {
         </ul>
         <p>
           Take more than one at once and you get a single celebration listing all of them, not a
-          queue of pop-ups. Each type has its own icon and colour, and the same icons mark the sets
+          queue of pop-ups. Each type has its own icon and color, and the same icons mark the sets
           in History so you can tell at a glance which kind of record each one was.
         </p>
         <p>
@@ -1527,7 +1527,7 @@ export default function HelpTab() {
         <Note title="Assigning a program is just copying a routine">
           <p>
             Build the routine on yourself, then use <T>Copy to&hellip;</T> and pick as many clients
-            as you like. It lands on their Routines tab labelled <em>From you</em>, and from that
+            as you like. It lands on their Routines tab labeled <em>From you</em>, and from that
             moment it is <strong>their</strong> copy &mdash; changing yours afterwards does not
             change theirs, so a tweak you make for one client&rsquo;s knee stays made.
           </p>
@@ -1949,7 +1949,7 @@ export default function HelpTab() {
               'Tap the ? on that chart. It explains what one mark actually represents.',
             ],
             [
-              'A button is greyed out',
+              'A button is grayed out',
               "You're offline and it's one of the setup actions. Its tooltip says which.",
             ],
             [
@@ -2046,7 +2046,7 @@ export default function HelpTab() {
           control). Keep the exact text and the link; HelpTab.test.jsx pins both. */}
       <p className="help-credits">
         Most exercise drawings in search:{' '}
-        <a {...externalLinkProps('https://repdb.co')}>Exercise data by RepDB (repdb.co)</a>, recoloured
+        <a {...externalLinkProps('https://repdb.co')}>Exercise data by RepDB (repdb.co)</a>, recolored
         for Huddle. The rest were drawn for Huddle to match.
       </p>
     </div>

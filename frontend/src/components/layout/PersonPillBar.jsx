@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
@@ -9,6 +9,7 @@ import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
 import AddPersonModal from '../shared/AddPersonModal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { usePlayPeople } from '../timed/playPeople';
 
 function initials(name) {
   return name.trim().slice(0, 1).toUpperCase();
@@ -16,57 +17,39 @@ function initials(name) {
 
 // The pill itself, with no data of its own: the person bar's pill (below) and the routine review's
 // person tabs (TimedReview, the review hand-off: "make those person pills the same as the main person
-// tabs") both draw this one, so the two cannot drift. `ring` hangs around the initial circle and
-// `children` follow the name (the bar's live dot, the review's count).
-export function PersonPillButton({ name, active, onClick, ring = null, children, ...rest }) {
+// tabs") both draw this one, so the two cannot drift.
+//
+// The near-term design (Duet loop 4, Dec 21): each person's circle is their colour from the timed
+// player (playPeople.js), so the pill and the player match; the selected pill is RAISED and neutral
+// (surface, the app's shadow, a hairline, full-ink name) and the others sit back in muted text. No
+// person-colour wash and no orange block (Nate, Dec 21): the colour means "who", the raise means
+// "selected", and the orange stays for buttons and the rest ring. Styles are classes in index.css
+// ("Person pills").
+//
+// `ring` hangs around the circle, 2px clear of it (touching, an orange ring vanished into a warm
+// circle). `dot` is the open-workout dot, drawn on the circle's lower corner by CSS but kept AFTER the
+// name in the DOM: the button's accessible name stays "Resting Nate Workout in progress", which e2e
+// specs read. `children` follow the name (the review's count).
+export function PersonPillButton({ name, color, active, onClick, ring = null, dot = null, children, className = '', ...rest }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="pressable"
+      className={`person-pill pressable${active ? ' person-pill--on' : ''}${className ? ` ${className}` : ''}`}
       {...rest}
-      style={{
-        flexShrink: 0,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 'var(--space-2)',
-        minHeight: 44,
-        padding: 'var(--space-2) var(--space-4) var(--space-2) var(--space-2)',
-        borderRadius: 'var(--radius-full)',
-        border: `1px solid ${active ? 'var(--color-accent-strong)' : 'var(--color-border)'}`,
-        background: active ? 'var(--color-accent-strong)' : 'var(--color-surface)',
-        color: active ? 'var(--color-accent-contrast)' : 'var(--color-text)',
-        fontSize: 'var(--text-base)',
-        fontWeight: 'var(--weight-semibold)',
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-      }}
     >
       {/* position: relative purely so the ring can hang OUTSIDE this circle without costing any
           layout -- it paints into the padding the pill already has, so a pill does not resize when
           someone starts resting. */}
-      <span style={{ position: 'relative', display: 'flex', flexShrink: 0 }}>
+      <span className="person-pill-avatar-wrap">
         {ring}
-        <span
-          aria-hidden="true"
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 'var(--radius-full)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 'var(--weight-bold)',
-            background: active ? 'rgba(255,255,255,0.25)' : 'var(--color-subtle-bg)',
-            color: active ? 'var(--color-accent-contrast)' : 'var(--color-muted)',
-          }}
-        >
+        <span aria-hidden="true" className="person-pill-avatar" style={{ background: color }}>
           {initials(name)}
         </span>
       </span>
       {name}
+      {dot}
       {children}
     </button>
   );
@@ -79,6 +62,7 @@ function PersonPill({ person, active, onSelect }) {
   const { restTimers = {} } = useUI();
   const [restEnabled] = useRestTimerPreference(person.id);
   const isLive = !!session;
+  const { color } = usePlayPeople()(person.id);
 
   // EVERY person's ring, not just the active one's -- that is the whole point. In a shared
   // household workout the device sits in front of whoever is lifting, so before this the only
@@ -92,6 +76,7 @@ function PersonPill({ person, active, onSelect }) {
   return (
     <PersonPillButton
       name={person.name}
+      color={color}
       active={active}
       onClick={onSelect}
       ring={
@@ -100,40 +85,33 @@ function PersonPill({ person, active, onSelect }) {
             className={`pill-rest-ring${restDone ? ' pill-rest-ring-done' : ''}`}
             role="img"
             aria-label={restDone ? 'Rest ready' : 'Resting'}
-            style={{
-              '--rest-progress': restProgress,
-              '--rest-ring-fill': active ? 'var(--color-accent-contrast)' : 'var(--color-accent)',
-              '--rest-ring-track': active ? 'var(--rest-ring-track-on-accent)' : undefined,
-            }}
+            style={{ '--rest-progress': restProgress }}
           />
         )
       }
-    >
-      {/* The green dot means "this person has an open workout", and the ring above means "this
+      dot={
+      /* The green dot means "this person has an open workout", and the ring above means "this
           person is resting". Neither subsumes the other: someone mid-SET has a session and no ring,
           rest is transient where a session is an hour, and a person whose rest timer is switched
           off never gets a ring at all. The ring is therefore never green -- green on a pill means
           exactly one thing.
 
           data-testid because three e2e specs used to assert this dot by COUNTING the pill's <span>
-          children, which the ring's wrapper would silently break. */}
-      {isLive && (
-        <span
-          data-testid="live-session-dot"
-          title="Workout in progress"
-          aria-label="Workout in progress"
-          role="img"
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 'var(--radius-full)',
-            background: active ? 'var(--color-accent-contrast)' : 'var(--color-success)',
-            display: 'inline-block',
-            flexShrink: 0,
-          }}
-        />
-      )}
-    </PersonPillButton>
+          children, which the ring's wrapper would silently break.
+
+          On the circle's lower corner, where iOS puts a status badge, with a 2px ring in the colour
+          behind it: that ring is what keeps it apart from a green person colour, so it stays. */
+        isLive && (
+          <span
+            data-testid="live-session-dot"
+            className="person-pill-dot"
+            title="Workout in progress"
+            aria-label="Workout in progress"
+            role="img"
+          />
+        )
+      }
+    />
   );
 }
 
@@ -142,6 +120,7 @@ export default function PersonPillBar() {
   const { activePersonId, selectPerson } = useAppState();
   const { isMember } = useAccountAccess();
   const [showAddPerson, setShowAddPerson] = useState(false);
+  const [pillRowRef, moreRight, measureRow] = useMoreToTheRight([people.length, isMember]);
 
   return (
     <>
@@ -153,15 +132,11 @@ export default function PersonPillBar() {
         // the DOM between the two household-size positions (AppShell.jsx): a plain attribute is
         // remount-safe where a ref registry would need re-registering. See tourSteps.js.
         data-tour-anchor={TOUR_ANCHORS.PEOPLE_BAR}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--space-2)',
-          overflowX: 'auto',
-          background: 'var(--color-surface)',
-          borderBottom: '1px solid var(--color-border)',
-        }}
+        data-more-right={moreRight ? 'true' : undefined}
       >
+        {/* The row scrolls inside the bar, so the bar can draw a fade over its right edge while
+            more pills sit past it (the hand-off: "+ Add person" used to look cut off). */}
+        <div className="person-pill-scroll" ref={pillRowRef} onScroll={measureRow}>
         {people.map((p) => (
           <PersonPill key={p.id} person={p} active={p.id === activePersonId} onSelect={() => selectPerson(p.id)} />
         ))}
@@ -199,8 +174,33 @@ export default function PersonPillBar() {
           </button>
         </OfflineDisabledWrap>
         )}
+        </div>
       </div>
       {showAddPerson && <AddPersonModal onClose={() => setShowAddPerson(false)} />}
     </>
   );
+}
+
+// Whether the pill row has more to show past its right edge: on a resize (a rotation, a pill growing
+// a ring) and on every scroll; re-observed when the pills themselves change (`deps`). Local state is fine across the bar's remount between household sizes
+// (frontend-core.md): it is re-measured on mount.
+function useMoreToTheRight(deps) {
+  const ref = useRef(null);
+  const [more, setMore] = useState(false);
+  const update = () => {
+    const el = ref.current;
+    if (!el) return;
+    setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    update();
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-observe when the pills change
+  }, deps);
+  return [ref, more, update];
 }

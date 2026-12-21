@@ -104,7 +104,7 @@ export function exerciseTrendHelp(metric) {
 // The set list only belongs on the two session totals; on a single-set record it described a line
 // that is not there.
 const GREY_WHEN_IT_DOES_NOT_APPLY =
-  'When this record does not apply, the row shows that exercise’s best effort in grey instead, and says why underneath. Those rows sort last, because there is nothing to rank them on.';
+  'When this record does not apply, the row shows that exercise’s best effort in gray instead, and says why underneath. Those rows sort last, because there is nothing to rank them on.';
 
 const SESSION_BREAKDOWN = {
   // A hold's volume is its time, so the example has to say so. Reps has no hold row at all.

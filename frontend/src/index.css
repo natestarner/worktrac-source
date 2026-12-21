@@ -355,7 +355,6 @@
      than two independent facts. Completion is carried by the ring being FULL,
      plus a brief pulse -- not by a hue change. */
   --rest-ring-track: rgba(28, 27, 25, 0.16);
-  --rest-ring-track-on-accent: rgba(255, 255, 255, 0.35);
 
   /* --- Motion ----------------------------------------------------------
      Durations are short on purpose: this is a tool used mid-set, and anything
@@ -3774,6 +3773,35 @@ button.person-row {
 }
 
 .person-pill-bar {
+  position: relative;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* The fade over the right edge while more pills sit past it (data-more-right, PersonPillBar's
+   useMoreToTheRight). Over the row, never in its flow, and it takes no taps. */
+.person-pill-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 48px;
+  background: linear-gradient(90deg, transparent, var(--color-bg));
+  opacity: 0;
+  transition: opacity var(--dur-base);
+  pointer-events: none;
+}
+
+.person-pill-bar[data-more-right]::after {
+  opacity: 1;
+}
+
+.person-pill-scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-x: auto;
   padding: var(--space-3) var(--space-6);
   padding-left: max(var(--space-6), env(safe-area-inset-left));
   padding-right: max(var(--space-6), env(safe-area-inset-right));
@@ -3784,8 +3812,78 @@ button.person-row {
   scrollbar-width: none;
 }
 
-.person-pill-bar::-webkit-scrollbar {
+.person-pill-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* --- Person pills (PersonPillButton: the person bar and the routine review's tabs) ---------------
+   The near-term design (Duet loop 4): the person's colour circle (playPeople.js), the selected pill
+   raised and NEUTRAL, the others muted. The dot's 2px ring is drawn in the colour behind it
+   (--pill-ground), which is what keeps it apart from a green person colour. */
+.person-pill {
+  --pill-ground: var(--color-bg);
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.person-pill--on {
+  --pill-ground: var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px var(--color-border);
+}
+
+@media (prefers-color-scheme: dark) {
+  .person-pill--on {
+    --pill-ground: var(--color-subtle-bg);
+    background: var(--color-subtle-bg);
+    box-shadow: var(--shadow-1), inset 0 0 0 1px var(--color-border), var(--elevation-hairline);
+  }
+}
+
+.person-pill-avatar-wrap {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.person-pill-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: #fff; /* white on every playPeople colour is 4.5:1 or more (playPeople.js) */
+}
+
+/* On the circle's lower corner, 3px over its edge, out of the row's flow: a pill with an open
+   workout is no wider than one without. Positioned from the pill (the avatar's left padding plus its
+   26px), so it can stay AFTER the name in the DOM for the accessible name. */
+.person-pill-dot {
+  position: absolute;
+  left: calc(var(--space-2) + 26px - 8px);
+  top: calc(50% + 13px - 8px);
+  width: 11px;
+  height: 11px;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  box-shadow: 0 0 0 2px var(--pill-ground);
 }
 
 .tabs-nav-bar {
@@ -5291,9 +5389,12 @@ button.person-row {
    through it. `closest-side` makes 100% resolve to half the square box, so the ring is exactly
    --pill-ring-width thick regardless of the box's size. */
 .pill-rest-ring {
-  --pill-ring-width: 3px;
+  /* Always orange, on the track, 2px clear of the circle (touching, an orange ring vanished into a
+     warm person colour: the hand-off, checked rendered). */
+  --pill-ring-width: 2.5px;
+  --rest-ring-fill: var(--color-accent);
   position: absolute;
-  inset: calc(-1 * var(--pill-ring-width));
+  inset: calc(-1 * (var(--pill-ring-width) + 2px));
   border-radius: var(--radius-full);
   background: conic-gradient(
     var(--rest-ring-fill) calc(var(--rest-progress, 0) * 360deg),
@@ -5346,7 +5447,7 @@ button.person-row {
     padding-bottom: var(--space-1);
   }
 
-  .person-pill-bar {
+  .person-pill-scroll {
     padding-top: var(--space-2);
     padding-bottom: var(--space-2);
   }
@@ -7698,8 +7799,9 @@ button.person-row {
   gap: var(--space-2);
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 0 calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
+  /* Room for the selected pill's shadow, which a scrolling row clips at its edge. */
+  padding: var(--space-2);
 }
 
 .review-pills::-webkit-scrollbar {

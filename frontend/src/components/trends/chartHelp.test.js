@@ -87,10 +87,10 @@ describe('chart help copy', () => {
   // said a Time exercise had no reps and would go grey, which is the longest-time row.
   it('only mentions a grey row on the records that actually skip exercises', () => {
     for (const measure of ['est1rm', 'sessionVolume']) {
-      expect(prRecordHelp(measure).lines.join(' ')).not.toMatch(/in grey/);
+      expect(prRecordHelp(measure).lines.join(' ')).not.toMatch(/in gray/);
     }
     for (const measure of ['heaviest', 'bestSetVolume', 'totalReps']) {
-      expect(prRecordHelp(measure).lines.join(' ')).toMatch(/in grey/);
+      expect(prRecordHelp(measure).lines.join(' ')).toMatch(/in gray/);
     }
   });
 
