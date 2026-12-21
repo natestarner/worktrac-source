@@ -272,7 +272,9 @@ export default function RoutinesTab() {
   // aside. One button either way: e2e and the tour find it by its name and anchor.
   const empty = !loading && !unavailable && routines.length === 0 && !unsaved;
 
-  const newRoutineButton = (style) => (
+  // `compact`: the round orange + at the end of the search row (Duet loop 4), named "New routine"
+  // exactly as the full button is, so e2e and the tour find it either way.
+  const newRoutineButton = (style, { compact = false } = {}) => (
     <OfflineDisabledWrap message="Creating a routine needs a connection.">
       <ReadOnlyWrap personId={activePersonId}>
         <Button
@@ -280,9 +282,11 @@ export default function RoutinesTab() {
           onClick={() => openBuilder(null)}
           data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
           style={style}
+          className={compact ? 'routines-new' : undefined}
+          aria-label={compact ? 'New routine' : undefined}
         >
-          <IconPlus size={16} />
-          New routine
+          <IconPlus size={compact ? 22 : 16} />
+          {!compact && 'New routine'}
         </Button>
       </ReadOnlyWrap>
     </OfflineDisabledWrap>
@@ -295,7 +299,8 @@ export default function RoutinesTab() {
 
           "New routine" has the top row to itself; in reorder mode "Done" takes it as the only
           primary on screen. Reorder routines moved into the sort menu (the hand-off). */}
-      {!empty && (
+      {/* With a list, New routine is the + in the search row; this row is then only reorder's Done. */}
+      {!empty && (reordering || !hasList) && (
         <div style={actionRowStyle}>
           {reordering ? (
             <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
@@ -343,7 +348,7 @@ export default function RoutinesTab() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onClear={() => setQuery('')}
-              placeholder="Search routines"
+              placeholder={`Search ${countText(routines.length)}`}
               aria-label="Search routines"
               enterKeyHint="search"
             />
@@ -357,6 +362,7 @@ export default function RoutinesTab() {
               {routineSortLabel(routineSort)}
               <IconChevronDown size={16} />
             </button>
+            {newRoutineButton(undefined, { compact: true })}
           </div>
           {chips.length > 0 && (
             <div className="routines-chips" role="group" aria-label="Filter routines">
@@ -373,8 +379,10 @@ export default function RoutinesTab() {
               ))}
             </div>
           )}
+          {/* The count is in the search hint; "3 of 14" only while a search or filter narrows it. The
+              live region stays mounted, empty when idle, so a screen reader hears each change. */}
           <div className="routines-count" aria-live="polite">
-            {filtering ? `${shown.length} of ${countText(routines.length)}` : countText(routines.length)}
+            {filtering ? `${shown.length} of ${routines.length}` : ''}
           </div>
         </div>
       )}
