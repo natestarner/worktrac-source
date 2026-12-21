@@ -52,18 +52,17 @@ describe('ExerciseVideoCard', () => {
 });
 
 describe('the video in the strip and the sheet', () => {
-  it('puts the play button in the strip’s last slot', () => {
+  it('puts the How-to button in the strip’s row of actions', () => {
     const onPlay = vi.fn();
     const { container } = render(
       <ExerciseAboutStrip
         muscles={BENCH}
         onOpen={vi.fn()}
-        actions={null}
-        video={<button type="button" onClick={onPlay}>Show how-to video</button>}
+        actions={<button type="button" onClick={onPlay}>Show how-to video</button>}
       />,
     );
-    const slot = container.querySelector('.exercise-strip').lastElementChild;
-    expect(slot.className).toBe('exercise-strip-video');
+    const row = container.querySelector('.exercise-strip-actions');
+    expect(row.firstElementChild.textContent).toBe('Show how-to video');
     fireEvent.click(screen.getByRole('button', { name: 'Show how-to video' }));
     expect(onPlay).toHaveBeenCalledTimes(1);
   });

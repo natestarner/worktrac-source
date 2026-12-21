@@ -23,7 +23,7 @@ describe('ExerciseAboutStrip', () => {
     return { onOpen, ...utils };
   }
 
-  it('opens the sheet from a button that names the muscles', () => {
+  it('opens the sheet from a line that names the muscles', () => {
     const { onOpen } = renderStrip(BENCH);
     fireEvent.click(screen.getByRole('button', { name: 'About this exercise: works Chest, helped by Shoulders and Triceps' }));
     expect(onOpen).toHaveBeenCalledTimes(1);
@@ -39,23 +39,23 @@ describe('ExerciseAboutStrip', () => {
 
     const without = renderStrip(NONE);
     expect(without.container.querySelector('.exercise-strip').children.length).toBe(slots);
-    expect(screen.getByRole('button', { name: 'About this exercise' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'About this exercise' })).toHaveTextContent('About this exercise');
   });
 
-  it('keeps the video slot last', () => {
-    const { container } = renderStrip(BENCH, { video: <button type="button">No how-to video</button> });
-    const strip = container.querySelector('.exercise-strip');
-    expect(strip.lastElementChild.className).toBe('exercise-strip-video');
-    expect(strip.lastElementChild.textContent).toBe('No how-to video');
-  });
-
-  // The About button is an 18px glyph like the actions beside it (2026-11-08), not the shaded body
-  // thumbnail it replaced, which stood taller than its neighbours.
-  it('draws the About button as an 18px glyph, not a body diagram', () => {
+  it('puts the actions in their own row under the About line', () => {
     const { container } = renderStrip(BENCH);
-    const icon = container.querySelector('.exercise-strip-about svg');
-    expect(icon.getAttribute('width')).toBe('18');
-    expect(icon.getAttribute('height')).toBe('18');
+    const strip = container.querySelector('.exercise-strip');
+    expect(strip.firstElementChild.className).toContain('exercise-strip-about');
+    expect(strip.lastElementChild.className).toBe('exercise-strip-actions');
+    expect(strip.lastElementChild.textContent).toBe('Customize this exercise');
+  });
+
+  // The About line's glyph is a small line icon (2026-11-08), not the shaded body thumbnail it
+  // replaced; the body lives only in the sheet.
+  it('draws the About line with a glyph, not a body diagram', () => {
+    const { container } = renderStrip(BENCH);
+    const icon = container.querySelector('.exercise-strip-icon svg');
+    expect(icon.getAttribute('width')).toBe('16');
     expect(container.querySelector('.body-map')).toBeNull();
   });
 });

@@ -69,6 +69,9 @@ import useHoldRepeat from '../../hooks/useHoldRepeat';
 // at its own, and stops there.
 export default function WeightRepsStepper({
   label,
+  // The unit drawn under the number ("lb", "reps"; Duet loop 4). Decoration: the label carries it
+  // for screen readers and tests ("Weight (lb)").
+  unit,
   value,
   displayValue,
   parse,
@@ -162,6 +165,7 @@ export default function WeightRepsStepper({
         >
           &minus;
         </button>
+        <span className={unit ? 'stepper-value-wrap' : 'stepper-value-plain'}>
         {onPick ? (
           <input
             type="text"
@@ -215,6 +219,8 @@ export default function WeightRepsStepper({
         ) : (
           <div className={valueClass}>{displayValue ?? value}</div>
         )}
+        {unit && <span className="stepper-unit" aria-hidden="true">{unit}</span>}
+        </span>
         <button
           type="button"
           onPointerDown={inc.onPointerDown}

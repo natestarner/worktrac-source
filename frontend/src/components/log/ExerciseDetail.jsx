@@ -69,7 +69,6 @@ import {
   IconStar,
   IconStarFilled,
   IconPlay,
-  IconPlayOff,
   IconTrash,
 } from '../shared/icons';
 import Skeleton from '../shared/Skeleton';
@@ -1366,34 +1365,48 @@ export default function ExerciseDetail({
               <ExerciseThumb exercise={exercisePicture} />
             </button>
             <div className="exercise-detail-name">{exercise.name}</div>
-          </div>
-          <div style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-5)' }}>
-          <ExerciseAboutStrip
-            muscles={muscles}
-            onOpen={() => setShowAboutSheet('about')}
-            actions={<>
-            {/* These three were a text glyph and two emoji at three different font sizes,
-                each with a ~20px hit area. As IconButtons they share one 40px target and
-                one stroke weight. The aria-labels are unchanged -- e2e selects the note
-                button by "Edit note for this session". */}
-            {/* Favoriting writes to person_exercise, so it belongs to whoever's screen this is.
-                ReadOnlyWrap nests INSIDE any offline wrapper by convention -- here there is none,
-                because favoriting is a durable outbox write and works offline. */}
+            {/* The star beside the name (Duet loop 4). Favoriting writes to person_exercise, so it
+                belongs to whoever's screen this is. ReadOnlyWrap nests INSIDE any offline wrapper by
+                convention -- here there is none, because favoriting is a durable outbox write. */}
             <ReadOnlyWrap personId={personId}>
               <IconButton
                 onClick={handleToggleFavorite}
                 label={exercise.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                 icon={exercise.isFavorite ? IconStarFilled : IconStar}
                 tone={exercise.isFavorite ? 'accent' : 'default'}
+                className="exercise-detail-star"
               />
             </ReadOnlyWrap>
+          </div>
+          <div style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-5)' }}>
+          <ExerciseAboutStrip
+            muscles={muscles}
+            onOpen={() => setShowAboutSheet('about')}
+            actions={<>
+            {/* Labeled 40px buttons (Duet loop 4), replacing a row of icons. Each keeps its old
+                accessible name verbatim as its aria-label -- e2e selects them by "Show how-to
+                video", "Edit note for this session" and "Customize this exercise" -- and shows a
+                short word. No How-to button without a video.
+                Not wrapped: watching a video is not a write, so it is anyone's to do on any screen.
+                ⚠️ No label here may contain "Done" (or any other label on this screen): Playwright
+                matches names by substring, and "Watch how it's done" broke every spec that clicks
+                the past-workout frame's "Done" the day exercises got real videos. */}
+            {video && (
+              <button type="button" className="exercise-action pressable" onClick={() => setShowAboutSheet('video')} aria-label="Show how-to video">
+                <IconPlay size={16} />
+                How-to
+              </button>
+            )}
             <ReadOnlyWrap personId={personId}>
-            <IconButton
-              onClick={() => setShowSessionNoteModal(true)}
-              label={sessionNote ? 'Edit note for this session' : 'Add a note for this session'}
-              icon={IconNote}
-              tone={sessionNote ? 'accent' : 'default'}
-            />
+              <button
+                type="button"
+                className={`exercise-action pressable${sessionNote ? ' exercise-action--on' : ''}`}
+                onClick={() => setShowSessionNoteModal(true)}
+                aria-label={sessionNote ? 'Edit note for this session' : 'Add a note for this session'}
+              >
+                <IconNote size={16} />
+                Note
+              </button>
             </ReadOnlyWrap>
             {/* Disabled until the exercise exists on the server. Everything behind this button is a
                 Tier-3 write that posts the exercise id straight to `api/*` -- rename, tags, setup
@@ -1416,26 +1429,19 @@ export default function ExerciseDetail({
                 by switching to your own person. Nothing is lost by blocking the entry point --
                 the tags and the standing note are both rendered inline just below. */}
             <ReadOnlyWrap personId={personId}>
-              <IconButton
+              <button
+                type="button"
+                className="exercise-action pressable"
                 onClick={() => setShowConfigureModal(true)}
-                label="Customize this exercise"
-                icon={IconSliders}
+                aria-label="Customize this exercise"
                 disabled={isTempExerciseId(exercise.id)}
                 data-tour-anchor={TOUR_ANCHORS.CUSTOMIZE_EXERCISE}
-              />
+              >
+                <IconSliders size={16} />
+                Customize
+              </button>
             </ReadOnlyWrap>
             </>}
-            // Not wrapped: watching a video is not a write, so it is anyone's to do on any screen.
-            // ⚠️ The label must not contain "Done" (or any other label on this screen): Playwright
-            // matches names by substring, and "Watch how it's done" broke every spec that clicks
-            // the past-workout frame's "Done" the day exercises got real videos.
-            // No video: the same slot shows play struck through, and it opens the same sheet, which
-            // says there isn't one. An empty slot read as missing or broken (2026-11-08).
-            video={video ? (
-              <IconButton onClick={() => setShowAboutSheet('video')} label="Show how-to video" icon={IconPlay} />
-            ) : (
-              <IconButton onClick={() => setShowAboutSheet('video')} label="No how-to video" icon={IconPlayOff} />
-            )}
           />
           </div>
           {exercise.tags?.length > 0 && (
@@ -1630,18 +1636,12 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          <div
-            style={{
-              background: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 'var(--space-5)',
-              marginBottom: 'var(--space-4)',
-            }}
-          >
+          {/* One raised card: the numbers and the button that logs them (Duet loop 4). */}
+          <div className="log-entry-card">
             <div className="stepper-pair" data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
               <WeightRepsStepper
                 label={weightLabel(loadType, defaultUnit)}
+                unit={defaultUnit}
                 highlight={needsWeight}
                 onTypingChange={setWeightTyping}
                 // Null, not 0: "we have no history for this exercise" and "you are lifting
@@ -1672,6 +1672,7 @@ export default function ExerciseDetail({
                   coherent answer for what happens when you let go. Stop, then adjust. */}
               <WeightRepsStepper
                 label={isDuration ? 'Time' : 'Reps'}
+                unit={isDuration ? undefined : 'reps'}
                 value={isDuration ? displayedDuration : shownReps}
                 displayValue={isDuration && displayedDuration != null ? formatRestTime(displayedDuration) : undefined}
                 onPick={isDuration && !holdRunning ? () => setShowDurationPicker(true) : undefined}
@@ -1719,20 +1720,9 @@ export default function ExerciseDetail({
                 something to say, so it costs no permanent space -- and it never moves the primary
                 button under a thumb mid-set, because it appears while the person is adjusting the
                 steppers, not while they are reaching for Log set. */}
+            {/* A small chip in the record tint (Duet loop 4). */}
             {prHint && (
-              <div
-                role="status"
-                style={{
-                  marginBottom: 'var(--space-2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 'var(--space-1)',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 'var(--weight-semibold)',
-                  color: 'var(--color-record-text)',
-                }}
-              >
+              <div role="status" className="pr-hint-chip">
                 {/* The glyph appears only once the draft HAS the record, so the line reads as the
                     same event the row below is about to show -- same icon, same tint. While still
                     counting down it stays text-only; a record glyph over a set you have not done
@@ -1831,9 +1821,12 @@ export default function ExerciseDetail({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', fontWeight: 'var(--weight-normal)', width: 44 }}>
-                          Set {setNumber}
-                        </div>
+                        {/* A numbered circle (Duet loop 4). "Set N" stays the row's text, for screen
+                            readers and for the ~70 specs that find a row by it (and reach the row
+                            through its parent, so both stay direct children here); the circle's
+                            digit is decoration. */}
+                        <span className="set-number-circle" aria-hidden="true">{setNumber}</span>
+                        <span className="sr-only">Set {setNumber}</span>
                         {/* Deliberately one text node. Styling the unit and the "x" down to
                             --color-muted would read better typographically, but it requires
                             splitting this into spans, and ~20 assertions in this component's

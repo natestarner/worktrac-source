@@ -1185,8 +1185,8 @@ export default function HelpTab() {
           leg press has nothing to do with your son&rsquo;s.
         </p>
         <p>
-          The star and note icons sit in the row just under the exercise&rsquo;s name; the rest live
-          behind the <T>Customize</T> button beside them (the one drawn as three sliders).
+          The star sits beside the exercise&rsquo;s name. Under the name, the <T>Note</T> button adds a
+          note for this workout, and the rest live behind <T>Customize</T> beside it.
         </p>
         <p>
           For an exercise your household added, <T>Customize</T> also lets whoever added it, or the
@@ -1195,8 +1195,8 @@ export default function HelpTab() {
           you logged changes. <ChipWait />
         </p>
         <p>
-          The little figure in a circle at the start of that row is about the muscles the exercise
-          works. Tap it to see every one named: the primary muscles and the secondary ones. With the
+          The line just under the name, starting with a little figure in a circle, names the main
+          muscles the exercise works. Tap it, or the exercise&rsquo;s drawing, to see every one named: the primary muscles and the secondary ones. With the
           muscle highlighter on, they are also drawn on a body, front and back: the primary muscles
           in solid red, the secondary ones lighter. It draws a male body until you switch to female
           with the buttons under it. That choice is per person, holds for every exercise, and is saved
@@ -1208,10 +1208,10 @@ export default function HelpTab() {
           muscles are still listed by name; only the drawings are left out.
         </p>
         <p>
-          Every exercise in Huddle&rsquo;s library also has a how-to video: a play button at the
-          end of that row. Tap it and the video opens on its own. When an exercise has no video (one
-          you added yourself, or one whose video was taken off YouTube), the play button there is
-          crossed out. Nothing downloads until you
+          Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
+          beside <T>Note</T>. Tap it and the video opens on its own. When an exercise has no video (one
+          you added yourself, or one whose video was taken off YouTube), there&rsquo;s no{' '}
+          <T>How-to</T> button. Nothing downloads until you
           press play, and it starts with the sound off. Use the player&rsquo;s own controls to turn it
           up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t.
         </p>

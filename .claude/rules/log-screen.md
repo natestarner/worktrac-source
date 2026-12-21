@@ -1121,14 +1121,16 @@ is selectable and searchable the moment the modal closes.
 Mechanism and the general form of the rule: `.claude/rules/offline-internals.md`. Post-mortem:
 `docs/incidents/2026-08-19-exercise-create-navigation-lost-online.md`.
 
-## The strip under the name: "About this exercise" + the exercise's actions (2026-11-06)
+## The strip under the name: "About this exercise" + the exercise's actions (2026-11-06; Duet loop 4)
 
-The exercise's picture and its name share the first line (`.exercise-detail-head`, 2026-12-16);
-directly under it, `ExerciseAboutStrip` holds the About
-button (the Vitruvian Man glyph, `IconVitruvian`, at the same 18px as the actions -- it was a
-tiny shaded body until 2026-11-08 -- plus the main muscles' names when there is room), the
-favorite / session-note / customize buttons, and the how-to video slot. Tapping About opens
-`ExerciseAboutSheet` (muscles on a body, front and back). Decided with Nate; plan in the PR.
+The exercise's picture, its name and the favorite star share the first line
+(`.exercise-detail-head`; the star moved up there in Duet loop 4). Directly under it,
+`ExerciseAboutStrip` holds two fixed rows: the About LINE (the Vitruvian Man glyph, the main
+muscles' names or "About this exercise", a chevron), which opens `ExerciseAboutSheet` (muscles on a
+body, front and back), and the labeled 40px actions **How-to / Note / Customize** (`.exercise-action`,
+44px tap area). They were a row of five icons until Duet loop 4. **Each keeps its old accessible name
+as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this session", "Customize
+this exercise"), and shows a short word.
 
 - **Fixed height, and nothing in it waits on data.** It renders synchronously from the props, and
   an exercise with no muscles gets the same box. The steppers sit below it.
@@ -1142,14 +1144,11 @@ favorite / session-note / customize buttons, and the how-to video slot. Tapping 
   every preview open with the same picture beside the muscle names (`.exercise-about-head`; the
   lists stack in one column below a 320px head, where two columns overflowed).
   `parity-log-exercise-pictures.spec.ts` covers chips, head and sheet in all four modes.
-- **The layout follows the strip's own width** (`@container`, index.css), never the device:
-  narrow = five equal slots, no muscle text; wide = the About button takes the spare width.
-- **The video slot is always present, and last, and never empty.** With no video it holds "No
-  how-to video" (`IconPlayOff`, play struck through), which opens the same video sheet saying
-  there is none -- an empty slot read as missing or broken (2026-11-08). The actions never shift
-  sideways between exercises. With one (`exercise.video` on the catalog row, library only,
-  read through `utils/exerciseVideo.js` like the muscles) it holds "Show how-to video", which
-  opens `ExerciseVideoSheet`: the video ALONE. **One icon, one sheet** (decided 2026-11-08): the
+- **No How-to button without a video** (Duet loop 4, approved by Nate; it was a struck-through
+  "No how-to video" icon from 2026-11-08). How-to comes first in the row, so Note and Customize
+  move left on an exercise without one; the row's height never changes. With a video
+  (`exercise.video` on the catalog row, library only, read through `utils/exerciseVideo.js` like the
+  muscles) it opens `ExerciseVideoSheet`: the video ALONE. **One icon, one sheet** (decided 2026-11-08): the
   body opens only the muscles, play only the video. It used to be one sheet, scrolled to the video
   when opened from play -- and on iOS Safari that `scrollIntoView` also scrolled the page behind
   the fixed overlay, leaving the header and its X above the screen with no way back. **Never
