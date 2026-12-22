@@ -1,6 +1,6 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchTrigger, searchField } from './support/exercises';
+import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchTrigger, searchField, showMyRoutines } from './support/exercises';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
 // confirm the celebration fires, then check every tab renders without error.
@@ -45,12 +45,13 @@ test.describe('Log workout', () => {
     await expect(page.getByText('Barbell Bench Press')).toBeVisible();
 
     await page.getByRole('link', { name: 'Routines' }).click();
+    await showMyRoutines(page);
     await expect(page.getByText('No routines yet.')).toBeVisible();
 
     // App Settings and Profile are both reached via the account-holder dropdown in the
     // header, not a tab.
     await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await page.getByRole('menuitem', { name: 'App settings' }).click();
     await expect(page.getByText('Units')).toBeVisible();
 
     await page.screenshot({ path: 'test-results/app-settings-tab.png' });
@@ -136,8 +137,9 @@ test.describe('Log workout', () => {
     // (load_type, V108), so once the screen knows it has no history the box reads 0 under "Added
     // weight" and a first-ever Pull-up is correct with zero interaction. This used to require
     // opening the keypad and backspacing the prefilled "45" out first.
-    const weightInput = page.getByRole('textbox', { name: 'Added (lb)' });
-    await expect(weightInput).toHaveValue('0');
+    // Since Duet loop 5 (N32) the box itself waits behind "+ Add weight", and the set logs 0.
+    await expect(addWeightButton(page)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveCount(0);
 
     await tapLogSet(page);
     // The first-ever set gets a card of its own (first-time-celebration.spec.ts); the record this
@@ -188,24 +190,24 @@ test.describe('Log workout', () => {
 
     const weightInput = page.getByRole('textbox', { name: 'Added (lb)' });
     const repsInput = page.getByRole('textbox', { name: 'Reps' });
-    await expect(weightInput).toBeVisible();
+    await expect(repsInput).toBeVisible();
 
     // Sampled continuously rather than with a retrying matcher: "eventually not 185" would pass
-    // even if 185 flashed first, and the flash IS the bug. Pull-up has no history, so the honest
-    // answer for this whole window is the em-dash placeholder, or 0 once the History already on the
-    // device says it has never been done (Pull-up is a bodyweight exercise) -- never the bench press
-    // numbers still sitting in the per-person draft.
+    // even if 185 flashed first, and the flash IS the bug. Pull-up has no history and is a
+    // bodyweight exercise, so its weight box stays behind "+ Add weight" for this whole window
+    // (Duet loop 5, N32) -- the bench press's 185 still in the per-person draft would draw it, so
+    // a box at all is the failure, and any number in it other than blank or 0 is too.
     const deadline = Date.now() + 1000;
     while (Date.now() < deadline) {
-      expect(['', '0']).toContain(await weightInput.inputValue());
+      if ((await weightInput.count()) > 0) expect(['', '0']).toContain(await weightInput.inputValue());
       expect(await repsInput.inputValue()).toBe('');
       await page.waitForTimeout(50);
     }
 
     summary.release();
     await expect(repsInput).toHaveValue('8');
-    // Pull-up is a bodyweight exercise: once its (empty) history is known, 0 under "Added".
-    await expect(weightInput).toHaveValue('0');
+    await expect(addWeightButton(page)).toBeVisible();
+    await expect(weightInput).toHaveCount(0);
   });
 
   test('a late summary refetch does not overwrite a weight the person just typed', async ({ page, request }) => {

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
@@ -30,7 +30,7 @@ forEachConnectivityMode<void>('building a routine works the same in every mode, 
   async setup(page, request) {
     await registerHousehold(page, request, 'Odile');
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, ['Barbell Bench Press']);
     // The builder is a full page with no tab bar, so the harness's return to the Log tab needs the
@@ -90,10 +90,10 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)').fill(TIMED_NAME);
     await addExercisesToRoutine(page, ['Run']);
-    await routineBuilder(page).getByRole('checkbox', { name: 'Timed' }).check();
+    await routineBuilder(page).getByRole('switch', { name: 'Timed' }).check();
     await page.goBack();
     await expect(page.getByRole('region', { name: 'Unsaved routine' })).toBeVisible();
   },
@@ -139,7 +139,7 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
     await expect(page.getByLabel('Step note: Run (2 of 3)')).toHaveValue('Easy pace');
     await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     // Back to the list: the builder hides the tab bar the closing History check uses.
-    await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
+    await routineBuilder(page).getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
   },
 });

@@ -90,6 +90,9 @@ export default function WeightRepsStepper({
   // the instant a thumb taps it straight after typing, and the tap would be lost.
   onTypingChange,
   max,
+  // The log screen's entry card labels each value once, by the caption under its number (Duet loop 5,
+  // N32): no row label, and the controls centre. `label` stays the field's accessible name.
+  hideLabel = false,
 }) {
   // The unit shows once, by the number (Duet loop 4 round 2): "Weight (lb)" reads as "Weight" here,
   // and stays the field's name for screen readers and tests.
@@ -109,7 +112,7 @@ export default function WeightRepsStepper({
   const isLarge = size === 'lg';
   // Base class always present -- the landscape rules and the e2e helpers both key off it.
   const btnClass = `stepper-circle-btn${isLarge ? '' : ' stepper-circle-btn-sm'} pressable`;
-  const valueClass = `stepper-value${isLarge ? '' : ' stepper-value-sm'}${onPick ? ' stepper-value-pick' : ''}${highlight ? ' stepper-value--needed' : ''}`;
+  const valueClassBase = `stepper-value${isLarge ? '' : ' stepper-value-sm'}${onPick ? ' stepper-value-pick' : ''}${highlight ? ' stepper-value--needed' : ''}`;
 
   // Uncontrolled while focused (`draft`), controlled by `value` otherwise. A plain
   // controlled input re-renders on every keystroke with the PARSED value, which strips a
@@ -117,6 +120,11 @@ export default function WeightRepsStepper({
   // "12") and makes a decimal impossible to enter digit by digit. Committing only on
   // blur/Enter keeps typing free-form and mirrors the old keypad's explicit "Done".
   const [draft, setDraft] = useState(null);
+  // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
+  const shownLength = String(draft ?? displayValue ?? value ?? '').length;
+  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : '';
+
+  const valueClass = valueClassBase + fitClass;
 
   function commit(raw) {
     setDraft(null);
@@ -133,7 +141,7 @@ export default function WeightRepsStepper({
       style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        justifyContent: hideLabel ? 'center' : 'space-between',
         gap: 'var(--space-3)',
         marginBottom: isLarge ? 'var(--space-5)' : 'var(--space-4)',
         minWidth: 0,
@@ -145,8 +153,13 @@ export default function WeightRepsStepper({
           wraps onto its own line above them, on every row alike. When the controls were free to
           shrink, a label that wrapped narrowed its own row's controls and put its - and + out of
           line with the row below. */}
-      <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>{shownLabel}</div>
-      <div className="stepper-controls" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0, marginLeft: 'auto' }}>
+      {!hideLabel && (
+        <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>{shownLabel}</div>
+      )}
+      <div
+        className="stepper-controls"
+        style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
+      >
         <button
           type="button"
           onPointerDown={dec.onPointerDown}

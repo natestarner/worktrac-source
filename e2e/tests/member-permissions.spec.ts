@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setMemberVisibility } from './support/auth';
 import { addOwnExercise, backToPicker, pickExercise } from './support/exercises';
 import { historyAction, closeHistoryMenu } from './support/history';
+import { appSettingRow, openAppSetting } from './support/appSettings';
 
 // The modal's field is placeholder "Name" and its confirm button is scoped to the dialog, because
 // "Add" alone also matches controls behind it.
@@ -78,8 +79,11 @@ test.describe('Member logins', () => {
     // Log rather than staying on History -- go back deliberately rather than assuming.
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Viewing Nate' })).toBeVisible();
-    await expect(await historyAction(page, 'Log a past workout')).toBeDisabled();
-    await closeHistoryMenu(page);
+    // Nate has logged nothing, so History is its empty state, which offers "Log a past workout" only
+    // to someone who may write this person (Duet loop 5, N31; with history it is the ··· menu's,
+    // greyed). The notice above is the reason in words.
+    await expect(page.getByRole('button', { name: 'Log a workout', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log a past workout', exact: true })).toHaveCount(0);
   });
 
   // ⚠️ THE ASSERTION THAT CANNOT BE MADE ANYWHERE ELSE.
@@ -121,8 +125,7 @@ test.describe('Member logins', () => {
 
     // The owner's own tag, created before switching -- the one a member must never be offered a
     // delete control on.
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await openAppSetting(page, 'Tags');
     await page.getByPlaceholder('New tag name').fill('nate-push');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('nate-push')).toBeVisible();
@@ -131,7 +134,8 @@ test.describe('Member logins', () => {
     await loginAs(page, member.email, member.password);
 
     await page.locator('.header-bar').getByRole('button', { name: /^Sam/ }).click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await page.getByRole('menuitem', { name: 'App settings' }).click();
+    await appSettingRow(page, 'Tags').click();
 
     // Somebody else's tag: visible (it's shared), but no delete control offered at all.
     await expect(page.getByText('nate-push')).toBeVisible();

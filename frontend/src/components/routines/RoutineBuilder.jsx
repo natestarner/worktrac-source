@@ -39,6 +39,7 @@ import {
 } from '../../utils/timedSteps';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
+import Switch from '../shared/Switch';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
@@ -47,7 +48,7 @@ import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
-import { IconChevronRight, IconGripVertical, IconMinus, IconPlus } from '../shared/icons';
+import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from './RoutineParts';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
@@ -127,7 +128,7 @@ export default function RoutineBuilder() {
   const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft } = useAppState();
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
-  const { openConfirm, showToast } = useUI();
+  const { showToast } = useUI();
   const { routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
@@ -238,16 +239,16 @@ export default function RoutineBuilder() {
     goBack();
   }
 
-  // Ask before throwing changes away (Nate, Dec 3); with nothing changed, just go.
+  // Cancel never asks and never throws work away (Duet loop 5, N20): with changes, the draft stays and
+  // the Routines list offers it back ("Unsaved changes", Continue / Discard), which is where
+  // discarding happens. With nothing changed there is nothing to keep, so the draft goes.
   function handleBack() {
     if (!isDraftDirty(draft)) {
       leave();
       return;
     }
-    openConfirm('Your changes to this routine will be lost.', leave, {
-      title: 'Discard changes?',
-      confirmLabel: 'Discard',
-    });
+    leavingRef.current = true;
+    goBack();
   }
 
   function openAddScreen() {
@@ -392,8 +393,8 @@ export default function RoutineBuilder() {
 // list (no card per step), one container per section with its heading above it, and on a routine
 // that repeats, the Workout container gets the accent border, a "Repeats 3 times" strip and the rest
 // between rounds at its foot. A plain routine (one round, no warm-up or cool-down) is one container
-// under "Exercises", as before. Tapping a step opens its editor, a bottom sheet. Save and the total
-// sit in a bar at the bottom of the page.
+// under "Exercises", as before. Tapping a step opens its editor, a bottom sheet. Cancel and Save sit
+// in a bar at the top (Duet loop 5, N20); the total stays in a bar at the bottom of the page.
 function BuilderPage({
   draft,
   showTargets,
@@ -426,6 +427,8 @@ function BuilderPage({
 }) {
   const isEditing = draft.routineId != null;
   const locked = draft.editable === false;
+  // Locked with no targets to set, there is nothing to save.
+  const canSave = !locked || showTargets;
   const timed = !!draft.timed;
   const rounds = roundsOf(draft);
   // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
@@ -530,8 +533,29 @@ function BuilderPage({
 
   return (
     <section aria-label="Routine builder" className="routine-builder">
-      <BackLink onClick={onBack}>&larr; Routines</BackLink>
-      <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
+      {/* The top bar (Duet loop 5, N20): Cancel, the title, Save, where a sheet-shaped page puts
+          them. Cancel goes back to Routines and keeps the draft, as the back link did (the list
+          offers Continue / Discard). Save's name keeps "Save routine" on a new one; the word on
+          screen is the start of it. */}
+      <div className="routine-builder-topbar">
+        <button type="button" className="routine-builder-cancel pressable" onClick={onBack}>
+          {canSave ? 'Cancel' : '← Routines'}
+        </button>
+        <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
+        {canSave ? (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onSave}
+            className="routine-builder-save"
+            aria-label={isEditing ? 'Save' : 'Save routine'}
+          >
+            Save
+          </Button>
+        ) : (
+          <span className="routine-builder-topbar-end" aria-hidden="true" />
+        )}
+      </div>
 
       {/* The routine's own settings: the name, Family, Timed and Rounds, straight on the page (Nate,
           Dec 9: no card around them, and no "Name" label over the field). Locked, a line says who
@@ -557,46 +581,43 @@ function BuilderPage({
             error={nameError ? 'Give this routine a name.' : undefined}
             autoComplete="off"
           />
-          {showFamilySwitch && (
-            <label className="routine-builder-toggle">
-              <input
-                type="checkbox"
-                checked={!!draft.family}
-                onChange={(e) => onFamily(e.target.checked)}
-                aria-label={capitalize(vocab.group)}
-                aria-describedby="routine-family-help"
-              />
-              <span>
-                {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
-                <strong>{capitalize(vocab.group)}</strong>
-                <br />
-                <span id="routine-family-help">
-                  Everyone in the {vocab.account} sees this routine and sets their own targets. Only you, the {vocab.owner}{' '}
-                  and {vocab.manager}s change its steps.
-                </span>
-              </span>
-            </label>
-          )}
-          {showTimedSwitch && (
-            <label className="routine-builder-toggle">
-              <input
-                type="checkbox"
-                checked={timed}
-                onChange={(e) => onTimed(e.target.checked)}
-                aria-label="Timed"
-                aria-describedby="routine-timed-help"
-              />
-              <span>
-                <strong>Timed</strong>
-                <br />
-                <span id="routine-timed-help">Countdowns, rest between steps, and everyone&rsquo;s own targets.</span>
-              </span>
-            </label>
-          )}
-          {familyNeedsShared && (
-            <p className="routine-builder-managed">
-              {capitalize(vocab.group)} routines need {capitalize(vocab.member)} privacy set to Shared.
-            </p>
+          {/* One card of switch rows (N20): each with its hint, the Switch on the right; the privacy
+              line sits in it as muted text with an info icon. */}
+          {(showFamilySwitch || showTimedSwitch || familyNeedsShared) && (
+            <div className="routine-builder-options">
+              {showFamilySwitch && (
+                <div className="routine-builder-switch-row">
+                  <span>
+                    {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
+                    <strong>{capitalize(vocab.group)}</strong>
+                    <span id="routine-family-help" className="routine-builder-switch-hint">
+                      Everyone in the {vocab.account} sees this routine and sets their own targets. Only you, the {vocab.owner}{' '}
+                      and {vocab.manager}s change its steps.
+                    </span>
+                  </span>
+                  <Switch checked={!!draft.family} onChange={onFamily} label={capitalize(vocab.group)} />
+                </div>
+              )}
+              {showTimedSwitch && (
+                <div className="routine-builder-switch-row">
+                  <span>
+                    <strong>Timed</strong>
+                    <span id="routine-timed-help" className="routine-builder-switch-hint">
+                      Countdowns, rest between steps, and everyone&rsquo;s own targets.
+                    </span>
+                  </span>
+                  <Switch checked={timed} onChange={onTimed} label="Timed" />
+                </div>
+              )}
+              {familyNeedsShared && (
+                <p className="routine-builder-privacy">
+                  <IconInfo size={16} />
+                  <span>
+                    {capitalize(vocab.group)} routines need {capitalize(vocab.member)} privacy set to Shared.
+                  </span>
+                </p>
+              )}
+            </div>
           )}
           {showRounds && (
             <div className="routine-rounds">
@@ -689,18 +710,13 @@ function BuilderPage({
         </Button>
       )}
 
-      {/* The bottom bar: the total and Save. Locked with no targets to set, there is nothing to save. */}
-      {(!locked || showTargets || totals) && (
+      {/* The bottom bar: the total, always in reach. Save is in the top bar since N20. */}
+      {totals && (totals.main || totals.sub) && (
         <div className="routine-builder-bar">
           <div className="routine-builder-total">
             {totals?.main && <strong>{totals.main}</strong>}
             {totals?.sub && <span>{totals.main ? totals.sub : capitalize(totals.sub.replace(/^plus /, ''))}</span>}
           </div>
-          {(!locked || showTargets) && (
-            <Button variant="primary" onClick={onSave} className="routine-builder-save">
-              {isEditing ? 'Save' : 'Save routine'}
-            </Button>
-          )}
         </div>
       )}
 

@@ -1,8 +1,9 @@
 // The words and order of a routine card (the routines list hand-off, phase 1; Duet's loop 1, Dec 20,
 // 2026). Pure, so the Routines list, the Log page's "Start a routine" and the routine page all say
 // the same thing about a routine.
-import { COOLDOWN, MAIN, WARMUP, formatRoutineLength, isTimedRoutine, roundsLabel, roundsOf, sectionOf } from './timedSteps';
+import { COOLDOWN, MAIN, WARMUP, isTimedRoutine, roundsLabel, roundsOf, routineTotalLines, sectionOf } from './timedSteps';
 import { localeFormat } from './datetime';
+import { EQUIPMENT, exerciseEquipment } from './exerciseEquipment';
 
 // Exercises in a routine, each counted once however often it plays ("An exercise used twice counts
 // once").
@@ -14,15 +15,26 @@ function exercisesText(n) {
   return n === 1 ? '1 exercise' : `${n} exercises`;
 }
 
-// The line under the name. Timed: "About 24 min · 6 exercises · 3 rounds", where the length says its
-// untimed steps ("About 24 min + 1 untimed", timedSteps.js#formatRoutineLength) and a routine with no
-// countdown at all says "All until done". Standard: "6 exercises", and never rounds: rounds on a
-// standard routine are not played (Nate, Dec 13, RoutineBuilder.jsx), so a card must not promise them.
+// The line under the name, one line on a card (Duet loop 5, N22). Timed: "About 24 min · 6 exercises ·
+// 3 rounds", and a routine with no countdown at all says "All until done". The untimed steps and rests
+// until ready are the routine page's second line (routineMetaExtra), not the card's. Standard:
+// "6 exercises", and never rounds: rounds on a standard routine are not played (Nate, Dec 13,
+// RoutineBuilder.jsx), so a card must not promise them.
 export function routineMeta(routine) {
   const count = exercisesText(exerciseCount(routine));
   if (!isTimedRoutine(routine)) return keepNumbersWithWords(count);
-  const length = formatRoutineLength(routine.exercises, routine) ?? 'All until done';
+  const length = routineTotalLines(routine.exercises, routine).main ?? 'All until done';
   return keepNumbersWithWords([length, count, roundsLabel(routine)].filter(Boolean).join(' · '));
+}
+
+// The routine page's smaller second line on a timed routine: "Plus 1 untimed step and rests until
+// ready", the builder bar's own words (timedSteps.js#routineTotalLines). Null when there is nothing
+// to add, and on a routine with no countdown at all (its first line already says "All until done").
+export function routineMetaExtra(routine) {
+  if (!isTimedRoutine(routine)) return null;
+  const { main, sub } = routineTotalLines(routine.exercises, routine);
+  if (!main || !sub) return null;
+  return keepNumbersWithWords(sub.charAt(0).toUpperCase() + sub.slice(1));
 }
 
 // A line may wrap, but never inside "6 exercises", "3 rounds" or "About 20 min": a number (or
@@ -127,7 +139,7 @@ export function initialsOf(name) {
 export const ROUTINE_SORTS = [
   { id: 'own', label: 'Your order' },
   { id: 'recent', label: 'Recently done' },
-  { id: 'name', label: 'Name A to Z' },
+  { id: 'name', label: 'Name A–Z' },
 ];
 
 export function routineSortLabel(id) {
@@ -148,23 +160,48 @@ export function sortRoutines(routines, sort) {
   return list;
 }
 
-// The filter chips, each shown only when it matches something (Duet, loop 1), with its count.
-// "Family" uses the household's own word (a Pro practice says "Group"), passed in.
-export function routineChips(routines, familyWord = 'Family') {
-  const list = routines ?? [];
-  const chips = [
-    { id: 'family', label: familyWord, test: (r) => r.family === true },
-    { id: 'timed', label: 'Timed', test: (r) => isTimedRoutine(r) },
-    { id: 'trainer', label: 'From a trainer', test: (r) => !r.family && !!r.assignedByName },
-  ];
-  return chips.map((c) => ({ ...c, count: list.filter(c.test).length })).filter((c) => c.count > 0);
+// The search (Duet loop 5, N6: it replaced the Family / Timed / From a trainer chips). It matches the
+// name and the words on a card's tags, ignoring case and accents: "timed", "self-paced", the
+// household's word for a family routine ("Family", or "Group" on Pro, passed in) and "family" itself,
+// and a trainer's name on a routine they assigned.
+export function filterRoutines(routines, { query = '', familyWord = 'Family' } = {}) {
+  const fold = (s) =>
+    String(s ?? '')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLocaleLowerCase();
+  const needle = fold(query.trim());
+  if (!needle) return [...(routines ?? [])];
+  return (routines ?? []).filter((r) => {
+    const words = [r.name, isTimedRoutine(r) ? 'timed' : 'self-paced self paced'];
+    if (r.family === true) words.push(familyWord, 'family');
+    if (!r.family && r.assignedByName) words.push(r.assignedByName);
+    return words.some((w) => fold(w).includes(needle));
+  });
 }
 
-// The search and the chips together. Search is by name, ignoring case and accents.
-export function filterRoutines(routines, { query = '', chip = null, chips = [] } = {}) {
-  const q = query.trim().toLocaleLowerCase();
-  const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-  const needle = fold(q);
-  const test = chips.find((c) => c.id === chip)?.test;
-  return (routines ?? []).filter((r) => (!needle || fold(r.name ?? '').includes(needle)) && (!test || test(r)));
+// What a routine is done with, read from its exercises' names (utils/exerciseEquipment.js; there is no
+// equipment field): "Dumbbell", "Barbell, Dumbbell", "No equipment" when every exercise is bodyweight,
+// or null when it can't tell (Duet loop 5, N12). An exercise it can't place ("Other") says nothing.
+export function routineEquipment(routine, exerciseById) {
+  const ids = new Set(
+    (routine?.exercises ?? []).map((s) => exerciseEquipment(exerciseById?.get(s.exerciseId) ?? { name: s.exerciseName })),
+  );
+  if (ids.size === 0) return null;
+  const named = EQUIPMENT.filter((e) => ids.has(e.id) && e.id !== 'bodyweight' && e.id !== 'other');
+  if (named.length > 0) return named.map((e) => e.name).join(', ');
+  return ids.has('other') ? null : 'No equipment';
+}
+
+// The plain facts line on a brand cover (Explore's cards and a shared routine's page; N12): the
+// first fact is the length (timed) or the size (self-paced), shown in amber, then the kind and what
+// it needs. `full` adds the exercise count and rounds on a timed routine, for the page.
+export function routineFacts(routine, exerciseById, { full = false } = {}) {
+  const timed = isTimedRoutine(routine);
+  const count = exercisesText(exerciseCount(routine));
+  const lead = timed ? routineTotalLines(routine.exercises, routine).main ?? 'All until done' : count;
+  const rest = [timed ? 'Timed' : 'Self-paced'];
+  if (full && timed) rest.push(count, roundsLabel(routine));
+  rest.push(routineEquipment(routine, exerciseById));
+  return { lead: keepNumbersWithWords(lead), rest: rest.filter(Boolean).map(keepNumbersWithWords) };
 }

@@ -25,7 +25,7 @@ async function addPerson(page: Page, name: string) {
 
 async function logout(page: Page) {
   await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 

@@ -136,7 +136,7 @@ describe('TimedPlayer', () => {
     mount();
 
     // The next step's note rides on its name (the player hand-off).
-    fireEvent.click(screen.getByRole('button', { name: 'Done, continue to Row, easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done, continue to Row, Easy pace' }));
     expect(play.done).toHaveBeenCalled();
   });
 
@@ -149,7 +149,7 @@ describe('TimedPlayer', () => {
     expect(screen.getByRole('heading', { name: 'Get ready' })).toBeInTheDocument();
     expect(screen.getByText('Up first: Row')).toBeInTheDocument();
     expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start now Row, easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start now Row, Easy pace' }));
     expect(play.skip).toHaveBeenCalled();
   });
 
@@ -237,7 +237,7 @@ describe('TimedPlayer', () => {
       'Round\u00a02\u00a0of\u00a02\u00a0\u00b7 Step\u00a01\u00a0of\u00a01',
     );
     expect(screen.getByText('Tap Start when you\u2019re ready')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Round 2: Row, easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Round 2: Row, Easy pace' }));
     expect(play.skip).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));

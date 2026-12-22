@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import shared from '../../../shared/record-rules/session-volume-cases.json';
 import {
+  captionVolumeKind,
   crossesSessionVolume,
   formatVolume,
   mergeVolumeKinds,
@@ -126,5 +127,27 @@ describe('formatVolume', () => {
     expect(formatVolume(24, 'reps', 'lb')).toBe('24 reps');
     expect(formatVolume(1, 'reps', 'lb')).toBe('1 rep');
     expect(formatVolume(125, 'seconds', 'kg')).toBe('2:05');
+  });
+});
+
+// Duet loop 5, round 2: a bodyweight day on an exercise that has carried weight totals its reps in
+// its own caption ("30 reps", not "0 lb"); every other day keeps the exercise's kind.
+describe('captionVolumeKind', () => {
+  const bw = [{ weight: 0, reps: 10, unit: 'lb' }, { weight: 0, reps: 20, unit: 'lb' }];
+  const loaded = [{ weight: 25, reps: 10, unit: 'lb' }, { weight: 0, reps: 12, unit: 'lb' }];
+
+  it('counts reps for an all-bodyweight day on a loaded exercise', () => {
+    expect(captionVolumeKind(bw, 'load')).toBe('reps');
+    expect(sessionVolume(bw, captionVolumeKind(bw, 'load'))).toBe(30);
+  });
+
+  it("keeps the exercise's kind for any day with weight in it, and for other kinds", () => {
+    expect(captionVolumeKind(loaded, 'load')).toBe('load');
+    expect(captionVolumeKind(bw, 'reps')).toBe('reps');
+    expect(captionVolumeKind([{ weight: 0, reps: 0, durationSeconds: 40, unit: 'lb' }], 'seconds')).toBe('seconds');
+  });
+
+  it("keeps the exercise's kind for an empty day", () => {
+    expect(captionVolumeKind([], 'load')).toBe('load');
   });
 });

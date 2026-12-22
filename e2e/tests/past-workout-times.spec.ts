@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // The past-session frame's Date / Start / End (PastSessionTimes.jsx). End changes only when a
 // finished workout ended; Date and Start move the whole workout and keep its length. Online-only
@@ -18,7 +18,7 @@ function daysAgo(days: number) {
 
 async function startPastWorkout(page: Page, date: string, time: string) {
   await page.getByRole('link', { name: 'History' }).click();
-  await (await historyAction(page, 'Log a past workout')).click();
+  await openLogPastWorkout(page);
   const modal = page.getByRole('dialog');
   await modal.locator('input[type="date"]').fill(date);
   await modal.locator('input[type="time"]').fill(time);

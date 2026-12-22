@@ -20,7 +20,7 @@ import EmptyState from '../shared/EmptyState';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList } from '../shared/icons';
+import { IconClipboardList, IconPlus } from '../shared/icons';
 import { authPageStyle } from '../auth/authStyles';
 import { isNativeApp } from '../../lib/native';
 import appStoreBadge from '../../assets/app-store-badge.svg';
@@ -308,21 +308,18 @@ function AddBar({ code, name, onHandOff }) {
     },
   );
 
-  if (choices.length === 0) {
-    return (
-      <div className="routine-page-bar">
-        <span className="routine-card-viewonly">View only</span>
-      </div>
-    );
-  }
+  // This login can add it for nobody: no bar (Duet loop 5, N23), as on a routine page it can't change.
+  if (choices.length === 0) return null;
   const onAdd = () => (choices.length > 1 ? setChoosing(true) : add(choices[0].id));
   return (
     <div className="routine-page-bar">
       <div className="shared-routine-add">
         <OfflineDisabledWrap message="Adding a routine needs a connection.">
-          {/* "Add" when it asks who for: "my routines" isn't true when it may be someone else's. */}
+          {/* "Add to routines" in every household (Duet loop 5, N11): with several people it then asks
+              who for. */}
           <Button variant="primary" onClick={onAdd} disabled={pending} aria-label={`Add ${name}`} style={{ width: '100%' }}>
-            {choices.length > 1 ? 'Add' : 'Add to my routines'}
+            <IconPlus size={20} />
+            Add to routines
           </Button>
         </OfflineDisabledWrap>
         {/* The reason the button is off, as words under it rather than OfflineDisabledWrap's hover

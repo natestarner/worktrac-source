@@ -61,11 +61,11 @@ describe('ExploreSection', () => {
     expect(cards[1]).not.toHaveTextContent('In your routines');
   });
 
-  it('falls back to the plain cover when the photo will not load', () => {
+  // Duet loop 5, round 2 (N12, option 3): a small "From Huddle" line with the mark, no cover banner.
+  it('names the creator on one small line, with no cover banner or photo', () => {
     const { container } = renderExplore([]);
-    const img = container.querySelector('.explore-cover img');
-    expect(img).toHaveAttribute('src', '/gallery/huddle.webp');
-    fireEvent.error(img);
-    expect(container.querySelector('.explore-cover--plain')).not.toBeNull();
+    expect(container.querySelector('.explore-from')).toHaveTextContent('From Huddle');
+    expect(container.querySelector('.explore-cover')).toBeNull();
+    expect(container.querySelector('.explore img')).toBeNull();
   });
 });

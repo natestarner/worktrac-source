@@ -12,10 +12,12 @@
     `onlineManager` directly (device-global, `localStorage` key `worktrac-offline-pinned`,
     re-applied at module load so it survives reload before the first query fires). Entered via
     the "Go offline" button on `ConnectionTroubleBanner`; only ever exited by the user (the
-    `OfflineBanner`'s "Go back online" or `OfflineRecoveryPrompt`'s "Resume syncing" — both
-    gated on `probeReachability()` actually succeeding first). Never auto-unpins on its own,
-    even if the connection flickers back — a pin the user set on purpose stays until they lift
-    it.
+    `OfflineBanner`'s "Go back online", gated on `probeReachability()` actually succeeding
+    first, or the Settings toggle). Never auto-unpins on its own, even if the connection flickers
+    back — a pin the user set on purpose stays until they lift it. While pinned, the recovery
+    heartbeat (`useOfflineRecoveryHeartbeat`) adds "Your connection is back." to that same banner
+    once the server answers; it was a second banner with its own "Resume syncing" until Duet
+    loop 5, and the two showed at once.
   - **Lie-fi detection** (`frontend/src/lib/reachabilityMonitor.js`): every request's outcome in
     `api/client.js` feeds a consecutive-failure counter; a real completed response (even a
     4xx/5xx — the server answered) resets it to zero, only a genuine network-level failure
@@ -35,7 +37,7 @@
   so a replay (or a retried/duplicated dispatch) can't double-insert; delete-set treats a replay
   404 as success. `flushOutbox()` (resume paused + re-dispatch terminal-errored) runs on
   reconnect, on regaining tab visibility while online, after login, and from the "Go back
-  online"/"Resume syncing" buttons.
+  online" button.
   - **Retries forever on a transient failure** (`shouldRetryWrite` in `queryClient.js`): a 5xx,
     timeout, or statusless network error backs off (capped at 30s) but never gives up — a
     connectivity problem alone can never be the reason a queued write is lost or silently stops

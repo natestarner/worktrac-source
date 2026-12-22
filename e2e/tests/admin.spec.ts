@@ -2,13 +2,14 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addOwnExercise, pickExercise } from './support/exercises';
 import { openPersonSheet } from './support/peopleList';
+import { openAppSetting } from './support/appSettings';
 
 // App Settings and Profile are both reached via the account-holder dropdown in the
 // header, not a tab -- scope to .header-bar (the only button living there) rather than
 // matching on the primary account holder's name, which varies per test.
-async function openAppSettings(page) {
-  await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'App Settings' }).click();
+// App settings is a list with a page per setting since Duet loop 5 (N14).
+async function openAppSettings(page, setting: string) {
+  await openAppSetting(page, setting);
 }
 
 // People management (edit/remove) lives on Profile, not App Settings.
@@ -32,7 +33,7 @@ test.describe('App Settings', () => {
     await addOwnExercise(page, 'Yoke Carry Press');
     await expect(page.getByText('Yoke Carry Press', { exact: true })).toBeVisible();
 
-    await openAppSettings(page);
+    await openAppSettings(page, 'Tags');
 
     // Tags are managed here.
     await page.getByPlaceholder('New tag name').fill('Conditioning');
@@ -53,7 +54,7 @@ test.describe('App Settings', () => {
     await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toHaveCount(0);
 
     // Switch default unit to kg.
-    await openAppSettings(page);
+    await openAppSettings(page, 'Units');
     await page.getByRole('button', { name: 'kg', exact: true }).click();
     await expect(page.getByText(/Default unit for new sets/)).toBeVisible();
   });
@@ -81,7 +82,7 @@ test.describe('App Settings', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
     // Tag delete confirm text (App Settings).
-    await openAppSettings(page);
+    await openAppSettings(page, 'Tags');
     await page.getByPlaceholder('New tag name').fill('Mobility');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Mobility')).toBeVisible();

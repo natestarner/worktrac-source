@@ -85,7 +85,7 @@ test.describe('Connecting an AI app', () => {
     // Before anything is connected, Settings still says what is available: Claude, ChatGPT and Grok,
     // each with a way to set it up. (That Settings re-asks after a connection is made elsewhere
     // is AiConnectionsSection.test.jsx's job: this visit does not reproduce the stale list.)
-    await page.goto('/app/settings');
+    await page.goto('/app/settings/ai');
     await expect(page.getByTestId('ai-available-app')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Set up Claude' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set up ChatGPT' })).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('Connecting an AI app', () => {
     expect(names.sort()).toEqual(['Nate', 'Zorp Kid']);
 
     // Settings lists it, and Disconnect ends it on the next call.
-    await page.goto('/app/settings');
+    await page.goto('/app/settings/ai');
     const row = page.getByTestId('ai-connection');
     await expect(row).toContainText('Reads: Nate, Zorp Kid');
     await row.getByRole('button', { name: 'Disconnect Zorp Agent (on this computer)' }).click();
@@ -142,7 +142,7 @@ test.describe('Connecting an AI app', () => {
 
     // A member sees their own connection in App Settings, not only the account holder.
     await allowAndCatchCode(memberPage);
-    await memberPage.goto('/app/settings');
+    await memberPage.goto('/app/settings/ai');
     await expect(memberPage.getByTestId('ai-connection')).toContainText('Reads: Zorp Sam');
     await memberContext.close();
   });

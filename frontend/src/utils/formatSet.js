@@ -33,18 +33,39 @@ function isBodyweight(set) {
   return Number(set?.weight) === 0;
 }
 
-// A timed routine's review (phase 5) adds two shapes:
-//   —×10              a weight not recorded (weightNotRecorded): the 0 stored is "unknown", not
-//                     bodyweight, so it never reads "BW"
-//   135lb×8 in 0:50   a rep step's time (elapsedSeconds), after the set
-//   35lb×—            reps not recorded (repsNotRecorded, V148): the 0 stored is "unknown", not a
-//                     failed set
-function repsText(set) {
-  return set?.repsNotRecorded ? '—' : set.reps;
+// A timed routine's review (phase 5) can leave either half unrecorded, and a rep step can carry the
+// time it took (elapsedSeconds). Only what was RECORDED is shown (Duet loop 5, N1):
+//   35lb×12 · 0:40   both halves and the time
+//   35lb · 0:40      weight and time; reps not recorded (repsNotRecorded, V148)
+//   12 reps · 0:40   reps and time; weight not recorded (weightNotRecorded: the 0 stored is
+//                    "unknown", not bodyweight, so it never reads "BW")
+//   0:30             only the time
+// It used to draw the missing halves as dashes ("—×— in 0:30").
+function weightPart(set, spaced) {
+  if (set?.weightNotRecorded) return null;
+  if (isBodyweight(set)) return 'BW';
+  return `${set.weight}${spaced ? ' ' : ''}${set.unit || 'lb'}`;
+}
+
+function repsPart(set) {
+  return set?.repsNotRecorded ? null : set.reps;
 }
 
 function timeTaken(set) {
-  return set?.elapsedSeconds != null && !isHold(set) ? ` in ${formatRestTime(set.elapsedSeconds)}` : '';
+  return set?.elapsedSeconds != null && !isHold(set) ? formatRestTime(set.elapsedSeconds) : null;
+}
+
+function formatLift(set, spaced) {
+  const weight = weightPart(set, spaced);
+  const reps = repsPart(set);
+  const times = spaced ? ' × ' : '×';
+  let main = null;
+  if (weight != null && reps != null) main = `${weight}${times}${reps}`;
+  else if (weight != null) main = weight;
+  else if (reps != null) main = `${reps} ${Number(reps) === 1 ? 'rep' : 'reps'}`;
+  const time = timeTaken(set);
+  if (main && time) return `${main} · ${time}`;
+  return main ?? time ?? '—';
 }
 
 export function formatSet(set) {
@@ -52,10 +73,7 @@ export function formatSet(set) {
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight}${set.unit || 'lb'}×${time}` : time;
   }
-  if (set?.weightNotRecorded) return `—×${repsText(set)}${timeTaken(set)}`;
-  if (set?.repsNotRecorded && isBodyweight(set)) return `BW×—${timeTaken(set)}`;
-  if (isBodyweight(set)) return `BW×${set.reps}${timeTaken(set)}`;
-  return `${set.weight}${set.unit || 'lb'}×${repsText(set)}${timeTaken(set)}`;
+  return formatLift(set, false);
 }
 
 export function formatSetSpaced(set) {
@@ -63,10 +81,7 @@ export function formatSetSpaced(set) {
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight} ${set.unit || 'lb'} × ${time}` : time;
   }
-  if (set?.weightNotRecorded) return `— × ${repsText(set)}${timeTaken(set)}`;
-  if (set?.repsNotRecorded && isBodyweight(set)) return `BW × —${timeTaken(set)}`;
-  if (isBodyweight(set)) return `BW × ${set.reps}${timeTaken(set)}`;
-  return `${set.weight} ${set.unit || 'lb'} × ${repsText(set)}${timeTaken(set)}`;
+  return formatLift(set, true);
 }
 
 // A trainer's PRESCRIBED target, as text. Lives here rather than beside the Log screen for the

@@ -171,6 +171,7 @@ describe('HistoryTab offline', () => {
   });
 
   it('disables "Log a past workout" and "Export data" while offline', async () => {
+    useHistory.mockReturnValue({ loading: false, history: [{ id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T13:00:00Z', entries: [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ weight: 135, reps: 8, unit: 'lb' }] }] }], updatedAt: 1 });
     onlineManager.setOnline(false);
     renderHistoryTab();
     await act(async () => {}); // let the background person-exercises (tag map) query settle
@@ -183,6 +184,7 @@ describe('HistoryTab offline', () => {
   // In the ··· sheet a tooltip never shows to a finger, so the reason is a line under the row (Duet
   // loop 4 round 2), and the button keeps its exact name with the line as its description.
   it('says under each action why it is off, in words', async () => {
+    useHistory.mockReturnValue({ loading: false, history: [{ id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T13:00:00Z', entries: [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ weight: 135, reps: 8, unit: 'lb' }] }] }], updatedAt: 1 });
     onlineManager.setOnline(false);
     renderHistoryTab();
     await act(async () => {});
@@ -191,11 +193,23 @@ describe('HistoryTab offline', () => {
     const logPast = screen.getByRole('button', { name: 'Log a past workout' });
     expect(logPast).toHaveTextContent('Needs a connection.');
     expect(logPast).toHaveAccessibleDescription('Needs a connection.');
-    // Nothing logged yet: that reason wins, since a connection would not change it.
-    expect(screen.getByRole('button', { name: 'Export data' })).toHaveTextContent('Nothing to export yet.');
 
     act(() => onlineManager.setOnline(true));
     expect(screen.getByRole('button', { name: 'Log a past workout' })).not.toHaveTextContent('Needs a connection.');
+  });
+
+  // Duet loop 5, N21: nothing logged yet, so no ··· menu; the empty state carries Log a past workout
+  // itself, gated the same way.
+  it('gives a brand-new person no ··· menu, and greys the empty state\'s Log a past workout offline', async () => {
+    onlineManager.setOnline(false);
+    renderHistoryTab();
+    await act(async () => {});
+
+    expect(screen.queryByRole('button', { name: 'History actions' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log a workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log a past workout' })).toBeDisabled();
+    act(() => onlineManager.setOnline(true));
+    expect(screen.getByRole('button', { name: 'Log a past workout' })).not.toBeDisabled();
   });
 });
 
@@ -686,8 +700,8 @@ describe('HistoryTab and the Free-tier window', () => {
     renderHistoryTab();
 
     expect(await screen.findByText('No workouts logged yet for Nate.')).toBeInTheDocument();
-    openHistoryMenu();
-    expect(screen.getByRole('button', { name: 'Export data' })).toBeDisabled();
+    // Nothing to export, so no ··· menu at all (Duet loop 5, N21).
+    expect(screen.queryByRole('button', { name: 'History actions' })).toBeNull();
   });
 
   it('marks a populated but clipped list as incomplete', async () => {
@@ -743,9 +757,9 @@ describe('HistoryTab record legend', () => {
 
     const key = await screen.findByRole('note');
     expect(key).toHaveAccessibleName(/a clock is a longest time record/);
-    expect(key).toHaveTextContent('Longest time');
-    // The clock sits in the key itself, beside its name. A loaded set's own badge stays a trophy.
-    expect(key.querySelector('[data-glyph="longestTime"]')).toBeInTheDocument();
+    // One line (Duet loop 5, N2): the icons, each named by its title, then the word Records.
+    expect(key).toHaveTextContent(/^Records/);
+    expect(key.querySelector('[title="Longest time"] [data-glyph="longestTime"]')).toBeInTheDocument();
     expect(screen.getByTitle(/Personal record/).querySelector('[data-glyph="est1rm"]')).toBeInTheDocument();
     // The same "?" as every other one: it opens the record-badge sheet in place, and the sheet links
     // on to the handbook (it was a link straight to the handbook until 2026-11-20).

@@ -31,10 +31,44 @@ import { IconChevronDown } from './icons';
 // fontSize MUST stay 16px on the <select>: below that, iOS Safari zooms the viewport on focus and
 // the person has to pinch back out mid-workout. Two e2e specs assert the computed value on other
 // inputs.
-export default function Select({ id, label, value, onChange, options, sizeToLabels, fullWidth = false, style, children }) {
+//
+// `menu` (Duet loop 5, N17): drawn as a menu button, a pill reading "Record  Est. 1RM ▾", with the
+// label inside it and any trailing control (the "?") beside it. Still the native <select> under the
+// drawing, so the platform picker opens as before, and the <label> still names it for assistive
+// tech and every test ("Record", "Sort").
+export default function Select({ id, label, value, onChange, options, sizeToLabels, fullWidth = false, menu = false, style, children }) {
   // A persisted value that no longer names an option (see prSortSpec's fallback) shows the first
   // option, which is also what the native control itself displays in that case.
   const selected = options.find((option) => option.value === value) ?? options[0];
+
+  if (menu) {
+    return (
+      <div className="select select--menu" style={{ ...(fullWidth ? { width: '100%' } : {}), ...style }}>
+        <div className="select-field select-field--menu pressable pressable-subtle">
+          {label && (
+            <label htmlFor={id} className="select-menu-label">
+              {label}
+            </label>
+          )}
+          <span className="select-value" aria-hidden="true">
+            {(sizeToLabels ?? options.map((option) => option.label)).map((sizer) => (
+              <span key={sizer} className="select-value-sizer" data-label={sizer} />
+            ))}
+            <span className="select-value-text">{selected?.label}</span>
+          </span>
+          <IconChevronDown size={16} />
+          <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="select" style={{ ...(fullWidth ? { width: '100%' } : {}), ...style }}>

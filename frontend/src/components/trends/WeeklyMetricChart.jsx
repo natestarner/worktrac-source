@@ -1,6 +1,7 @@
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateAxisFormatter } from '../../utils/datetime';
 import { convertWeight } from '../../utils/formulas';
+import { roundAxis } from './roundAxis';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import ChartHelp from '../shared/ChartHelp';
 import { weeklyMetricHelp } from './chartHelp';
@@ -58,6 +59,7 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
         ? spec.toChart(w[spec.dataKey] ?? 0)
         : w[spec.dataKey],
   }));
+  const axis = roundAxis(Math.max(0, ...data.map((d) => Number(d.metricValue) || 0)));
 
   return (
     <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '16px 12px 8px' }}>
@@ -104,8 +106,12 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
             interval="preserveStartEnd"
           />
           <YAxis
-            domain={[0, 'dataMax']}
+            domain={[0, axis.top]}
+            ticks={axis.ticks}
             allowDecimals={false}
+            // Every tick is drawn: roundAxis keeps them few enough to fit, and recharts' own thinning
+            // dropped the 8 from 0-10 at 390 (Duet loop 5, round 2).
+            interval={0}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={false}
             tickLine={false}

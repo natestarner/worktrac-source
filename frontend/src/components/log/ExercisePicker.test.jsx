@@ -265,7 +265,8 @@ describe('ExercisePicker favorites grid', () => {
 
     const tiles = container.querySelectorAll('.favorite-grid > button');
     expect(tiles).toHaveLength(4);
-    expect(tiles[3]).toHaveTextContent('Add your own exercise');
+    // Drawn as "New exercise / Add your own" (Duet loop 5, N8); the accessible name is unchanged.
+    expect(tiles[3]).toHaveTextContent('New exerciseAdd your own');
     expect(screen.getAllByRole('button', { name: /Add your own exercise/ })).toHaveLength(1);
     expect(screen.getByRole('button', { name: '+ Add your own exercise' })).toBe(tiles[3]);
     fireEvent.click(tiles[3]);
@@ -290,8 +291,8 @@ describe('ExercisePicker favorites grid', () => {
     expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
   });
 
-  // From History already on the device: the best set of the newest workout holding it, and when.
-  it('gives a favorite its last line from History on the device, and none without one', () => {
+  // Drawing and name only (Duet loop 5, N10): the last-set line from History went.
+  it('gives a favorite no last-set line, even with History on the device', () => {
     mockHistory = [
       {
         id: 2,
@@ -303,8 +304,9 @@ describe('ExercisePicker favorites grid', () => {
     renderPicker({ personExercises: exercises(2, { favorite: true }) });
 
     const first = screen.getByRole('button', { name: 'Exercise 1' });
-    expect(first.querySelector('.favorite-tile-last')).toHaveTextContent('20 lb × 5 · today');
-    expect(screen.getByRole('button', { name: 'Exercise 2' }).querySelector('.favorite-tile-last')).toBeNull();
+    expect(first).toHaveTextContent('Exercise 1');
+    expect(first).not.toHaveTextContent('20 lb');
+    expect(first).not.toHaveTextContent('today');
   });
 });
 

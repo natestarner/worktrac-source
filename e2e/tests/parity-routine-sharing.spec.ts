@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine } from './support/exercises';
+import { addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
@@ -37,7 +37,7 @@ forEachConnectivityMode<{ code: string }>('a shared routine opened once reads th
     const sharer = await device.newPage();
     await registerHousehold(sharer, request, 'Pat');
     await sharer.getByRole('link', { name: 'Routines' }).click();
-    await sharer.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(sharer);
     await sharer.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExerciseToRoutine(sharer, BENCH);
     await sharer.getByRole('button', { name: 'Save routine' }).click();

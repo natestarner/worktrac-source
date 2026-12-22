@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnTimedExercise, dismissPrCelebration, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
+import { addedWeightField, addOwnTimedExercise, dismissPrCelebration, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
 import { goHardOffline, goOnline, waitForOutboxDrain } from './support/offline';
 
 // The "This session" list. Scoping to it matters: the Best card above renders the SAME string
@@ -39,7 +39,7 @@ test.describe('endurance exercises', () => {
 
     // Second set: the Time field already reads 1:00, so logging it needs no other interaction.
     // This is the "hold to a target" path -- identical in tap count to logging a bench set.
-    await expect(page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value')).toHaveValue('1:00');
+    await expect(page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value')).toHaveValue('1:00');
   });
 
   test('a weight vest is recorded in the existing weight field, with no new input', async ({ page, request }) => {
@@ -47,8 +47,9 @@ test.describe('endurance exercises', () => {
     await pickExercise(page, 'Wall Sit');
 
     await setHoldSeconds(page, 30);
-    // Wall Sit is a bodyweight exercise, so its weight field is "Added (lb)" (the row reads "Added").
-    const weight = page.getByRole('textbox', { name: 'Added (lb)', exact: true });
+    // Wall Sit is a bodyweight exercise, so its weight field is "Added (lb)", behind "+ Add weight"
+    // until it is asked for (Duet loop 5, N32).
+    const weight = await addedWeightField(page);
     await weight.fill('25');
     await weight.press('Enter');
 
@@ -167,7 +168,7 @@ test.describe('endurance exercises', () => {
     releaseCreate();
     await createDone;
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value'))
+    await expect(page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value'))
       .toHaveValue('0:20');
 
     await tapLogSet(page);
@@ -201,7 +202,7 @@ test.describe('endurance exercises', () => {
     await registerHousehold(page, request, 'Wheeler');
     await pickExercise(page, 'Wall Sit');
 
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     // Read-only is what suppresses the mobile keyboard; without it the picker and the keyboard
     // both appear and fight over the bottom of the screen.
     await expect(time).toHaveAttribute('readonly', '');
@@ -231,7 +232,7 @@ test.describe('endurance exercises', () => {
     await registerHousehold(page, request, 'Cass');
     await pickExercise(page, 'Wall Sit');
 
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     // The field paints blank (an em dash) until the prefill resolves, so capturing the "before"
     // value immediately records "" and this asserts nothing once 0:30 lands a moment later.
     await expect(time).not.toHaveValue('');
@@ -266,7 +267,7 @@ test.describe('endurance exercises', () => {
     await registerHousehold(page, request, 'Zeno');
     await pickExercise(page, 'Wall Sit');
 
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     await expect(time).not.toHaveValue('');
     await time.click();
     const sheet = page.getByRole('dialog');
@@ -293,7 +294,7 @@ test.describe('endurance exercises', () => {
     await registerHousehold(page, request, 'Dex');
     await pickExercise(page, 'Wall Sit');
 
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     await expect(time).toHaveValue('0:30');
 
     // 0:30 -> 0:05 in five presses, each a real 5s step.
@@ -319,7 +320,7 @@ test.describe('endurance exercises', () => {
     await registerHousehold(page, request, 'Hollis');
     await pickExercise(page, 'Wall Sit');
 
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     await expect(time).toHaveValue('0:30');
 
     // Sampled per animation frame, not polled with a retrying matcher. If the repeat ever ran away
@@ -327,9 +328,8 @@ test.describe('endurance exercises', () => {
     // -- so toHaveValue would simply wait the bug out and pass. Only a per-frame record can say
     // "blank was never displayed".
     await page.evaluate(() => {
-      const rows = Array.from(document.querySelectorAll('.stepper-row'));
-      const row = rows.find((r) => r.textContent?.includes('Time'));
-      const input = row?.querySelector('.stepper-value') as HTMLInputElement;
+      // By the field's name: the row has no visible "Time" label since Duet loop 5 (N32).
+      const input = document.querySelector('.stepper-row input[aria-label="Time"]') as HTMLInputElement;
       const w = window as unknown as { __samples: string[]; __raf: number };
       w.__samples = [];
       const sample = () => {
@@ -398,7 +398,7 @@ test.describe('endurance exercises', () => {
     await registerHousehold(page, request, 'Reset');
     await pickExercise(page, 'Wall Sit');
 
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     await expect(time).not.toHaveValue('');
     await time.click();
     const sheet = page.getByRole('dialog');
@@ -425,7 +425,7 @@ test.describe('endurance exercises', () => {
 
     // The field tracks the running timer. Waiting on the value rather than a fixed sleep keeps
     // this off the clock: any tick past zero proves it is counting.
-    const time = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+    const time = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
     await expect(time).not.toHaveValue('0:00', { timeout: 5000 });
 
     await page.getByRole('button', { name: /Stop timer/ }).click();

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 // Rounds and sections (the builder hand-off, Dec 2026): a warm-up and a cool-down that play once,
@@ -12,10 +12,10 @@ test.describe('Routine rounds and sections', () => {
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Circuit');
-    await builder.getByRole('checkbox', { name: 'Timed' }).check();
+    await builder.getByRole('switch', { name: 'Timed' }).check();
 
     // A plain routine is one box under "Exercises"; a warm-up step brings the sections.
     await addExercisesToRoutine(page, ['Plank', 'Run']);

@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { fetchPendingCode, registerHousehold } from './support/auth';
 import { dismissPrCelebration, logSetAt, pickExercise } from './support/exercises';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // Four rough edges a brand-new person hit in the 2026-11-23 walk-through, each a layout or a flow
 // that only a real browser can show (jsdom lays nothing out, and the confirm-email round trip
@@ -75,7 +75,7 @@ test.describe('on a phone', () => {
   test("Log a past workout's date and time stay inside the dialog", async ({ page, request }) => {
     await registerHousehold(page, request, 'Jordan');
     await page.getByRole('link', { name: 'History' }).click();
-    await (await historyAction(page, 'Log a past workout')).click();
+    await openLogPastWorkout(page);
     const dialog = page.getByRole('dialog', { name: 'Log a past workout' });
     await expect(dialog).toBeVisible();
 

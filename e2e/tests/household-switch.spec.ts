@@ -19,7 +19,7 @@ async function openAccountMenu(page: Page) {
 
 async function logout(page: Page) {
   await openAccountMenu(page);
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 
@@ -157,7 +157,7 @@ test.describe('One login, two households', () => {
 
     await openAccountMenu(page);
     await expect(page.getByRole('menuitem', { name: /^Switch to / })).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: 'Logout' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
   });
 });
 

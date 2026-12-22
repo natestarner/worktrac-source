@@ -1,6 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { backToPicker, dismissPrCelebration, pickExercise, tapLogSet, closeSearch, searchFor } from './support/exercises';
+import { addWeightButton, backToPicker, dismissPrCelebration, pickExercise, tapLogSet, closeSearch, searchFor } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // PARITY spec: how a person's FIRST set of an exercise asks for its weight, across online /
@@ -52,7 +52,9 @@ forEachConnectivityMode<void>('a first set asks for a weight only where one is e
     // A bodyweight exercise: 0 under "Added", logged in one tap.
     await backToPicker(page);
     await pickExercise(page, BODYWEIGHT);
-    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveValue('0');
+    // A bodyweight move shows no weight box until "+ Add weight" (Duet loop 5, N32); the set logs 0.
+    await expect(addWeightButton(page)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enter a weight' })).toHaveCount(0);
     await tapLogSet(page);
     await dismissPrCelebration(page);

@@ -75,7 +75,7 @@ test.describe('Connectivity transitions', () => {
     await expect(outboxCountText(page, 1)).toBeVisible();
 
     await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'Logout' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
 
     await expect(page.getByRole('alertdialog', { name: 'Unsynced changes' })).toBeVisible();
     await expect(page.getByText(/1 change hasn.t synced yet/)).toBeVisible();
@@ -91,7 +91,7 @@ test.describe('Connectivity transitions', () => {
     await goOnline(page);
     await waitForOutboxDrain(page);
     await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'Logout' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 });

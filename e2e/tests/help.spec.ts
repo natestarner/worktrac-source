@@ -31,6 +31,14 @@ function contents(page) {
   return page.getByRole('navigation', { name: 'Handbook contents' });
 }
 
+// The sections fold since Duet loop 5 (N18): only the heading of a closed section is on screen, and
+// its body opens from the heading's button (named by the section's title).
+async function openSection(page, title: string) {
+  const fold = page.getByRole('button', { name: title, exact: true });
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+}
+
 test.describe('Handbook', () => {
   test('reaches the handbook from the profile dropdown, directly above Contact Us', async ({ page, request }) => {
     await registerHousehold(page, request, 'Thackeray');
@@ -38,7 +46,7 @@ test.describe('Handbook', () => {
     await page.locator('.header-bar').getByRole('button').click();
     const items = await page.getByRole('menuitem').allTextContents();
     // Adjacency is the claim: answer it yourself, then ask a human.
-    expect(items.indexOf('Contact Us') - items.indexOf('Help')).toBe(1);
+    expect(items.indexOf('Contact us') - items.indexOf('Help')).toBe(1);
 
     await page.getByRole('menuitem', { name: 'Help' }).click();
     await expect(page).toHaveURL(/\/app\/help/);
@@ -114,6 +122,7 @@ test.describe('Handbook', () => {
     // A section from the far end of the page, and a sentence from inside it: the content ships in
     // the bundle rather than being fetched, so none of it depends on the network.
     await expect(page.getByRole('heading', { name: 'Losing the connection' })).toBeVisible();
+    await openSection(page, 'PRs');
     await expect(page.getByText(/estimated 1RM = weight/)).toBeVisible();
 
     await goOnline(page);
@@ -134,6 +143,7 @@ test.describe('Handbook', () => {
     });
     await registerHousehold(page, request, 'Okonkwo');
     await openHelp(page);
+    await openSection(page, 'Setting up your household');
 
     await expect(page.getByRole('heading', { name: 'Put it on your phone' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Huddle from the App Store' })).toHaveAttribute('href', listing);
@@ -142,6 +152,7 @@ test.describe('Handbook', () => {
     // Same household, a fresh load whose /me names no listing: no link, only Add to Home Screen.
     appStoreUrl = null;
     await page.reload();
+    await openSection(page, 'Setting up your household');
     await expect(page.getByRole('heading', { name: 'Put it on your phone' })).toBeVisible();
     await expect(page.getByText(/Add to Home Screen/).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /App Store/ })).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { EXERCISE_METRICS, TIME_METRICS } from '../trends/exerciseMetrics';
 import { WEEKLY_METRICS } from '../trends/weeklyMetrics';
@@ -10,6 +10,8 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../lib/native';
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
+import SearchInput from '../shared/SearchInput';
+import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
 
@@ -56,9 +58,72 @@ const SECTIONS = [
 
 const restCeilingMinutes = REST_CEILING_SECONDS / 60;
 
+// Folded sections (Duet loop 5, N18): one open at a time, every section still in the DOM (so the
+// search, the AI export in helpExport.test.jsx and find-in-page all read the whole handbook), and
+// the section ids still deep links: /app/help#<id> and every in-page #link open that section.
+const HelpFoldContext = createContext({ openId: null, toggle: () => {}, matches: null });
+
+function sectionFromHash(hash) {
+  try {
+    return hash ? decodeURIComponent(hash.slice(1)) : '';
+  } catch {
+    return '';
+  }
+}
+
 export default function HelpTab() {
   const goBack = useGoBack();
   const { hash } = useLocation();
+  const [openId, setOpenId] = useState(() => sectionFromHash(hash) || null);
+  // A router navigation to another section while already on Help (a Link to /app/help#trends)
+  // changes only `hash`, with no hashchange: open that section too, not just scroll to its heading
+  // (Duet loop 5, round 1). Adjusted during render, so the body is drawn before the scroll below.
+  const [openedForHash, setOpenedForHash] = useState(hash);
+  if (hash !== openedForHash) {
+    setOpenedForHash(hash);
+    const section = sectionFromHash(hash);
+    if (SECTIONS.some((s) => s.id === section)) setOpenId(section);
+  }
+  const [query, setQuery] = useState('');
+  // The ids of the sections whose text holds the search, or null while there is no search. Read
+  // from the rendered sections themselves, so the search covers exactly what the page says.
+  const [matches, setMatches] = useState(null);
+  const bodyRef = useRef(null);
+
+  const toggle = useCallback((id) => {
+    setOpenId((current) => (current === id ? null : id));
+    // Closing the section above moves this one up; bring its heading back on screen if it went.
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView?.();
+    });
+  }, []);
+
+  useEffect(() => {
+    const term = query.trim().toLowerCase();
+    if (!term || !bodyRef.current) {
+      setMatches(null);
+      return;
+    }
+    const found = new Set();
+    for (const section of bodyRef.current.querySelectorAll('section.help-section')) {
+      if (section.textContent.toLowerCase().includes(term)) found.add(section.id);
+    }
+    setMatches(found);
+  }, [query]);
+
+  // An in-page link (the contents, a "see Plans" jump) changes only the hash: open that section,
+  // then let the browser's own jump land on it.
+  useEffect(() => {
+    function onHashChange() {
+      const id = sectionFromHash(window.location.hash);
+      if (!id || !SECTIONS.some((s) => s.id === id)) return;
+      setOpenId(id);
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const { startTour } = useUI();
   const auth = useAuth();
   // "Family" on a household, "Group" on Pro: the name the Routines tab shows (Duet, Dec 17).
@@ -105,11 +170,14 @@ export default function HelpTab() {
     }
     if (!id) return;
     const target = document.getElementById(id);
-    if (target) target.scrollIntoView();
+    // Guarded like the app's other scrolls: jsdom has no scrollIntoView, and this runs a frame
+    // later, after a test's own stub may be gone.
+    if (target) requestAnimationFrame(() => target.scrollIntoView?.());
   }, [hash]);
 
   return (
-    <div className="help">
+    <HelpFoldContext.Provider value={{ openId, toggle, matches }}>
+    <div className="help" ref={bodyRef}>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
 
       <h1 className="help-title">Huddle Handbook</h1>
@@ -120,7 +188,7 @@ export default function HelpTab() {
       </p>
 
       <div className="help-orient">
-        <Orient label="One account" text="The whole household shares a single login." />
+        <Orient label="One household" text="Everyone’s under one account. Personal logins are optional on Plus and Pro." />
         <Orient label="Separate logs" text="Everyone is a profile you tap. Nobody's numbers mix." />
         <Orient label="No start button" text="Logging a set starts the workout for you." />
         <Orient label="Signal optional" text="Logging works with no internet and syncs later." />
@@ -137,7 +205,25 @@ export default function HelpTab() {
         </Button>
       </div>
 
-      <Contents />
+      {/* Search (N18): sections whose text holds the words stay, opened; the rest step aside. */}
+      <div className="help-search">
+        <SearchInput
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onClear={() => setQuery('')}
+          placeholder="Search the handbook"
+          aria-label="Search the handbook"
+        />
+        {matches && (
+          <p className="help-search-count" role="status">
+            {matches.size === 0
+              ? 'Nothing in the handbook mentions that.'
+              : `${matches.size} ${matches.size === 1 ? 'section mentions' : 'sections mention'} it.`}
+          </p>
+        )}
+      </div>
+
+      {!matches && <Contents />}
 
       <Section id="setup" title="Setting up your household">
         <p className="help-lede">
@@ -307,10 +393,11 @@ export default function HelpTab() {
           fill in from what you did last time, so a repeat set really is one tap. Press and hold{' '}
           <T>&minus;</T> or <T>+</T> to run through numbers quickly instead of tapping one at a
           time; how big each tap or hold-step is can be set per person in{' '}
-          <T>App Settings</T> &rarr; <T>Steppers</T>.
+          <T>App settings</T> &rarr; <T>Steppers</T>.
         </p>
         <p>
-          Above them sit two cards: <strong>Last time</strong>, showing that session&rsquo;s sets and
+          Each number is labelled once, under it (<T>lb</T> or <T>kg</T>, <T>reps</T>). Above them sit
+          two cards, once you have logged the exercise: <strong>Last time</strong>, showing that session&rsquo;s sets and
           any note you left, and your <strong>best</strong> for this exercise. When your biggest-volume
           workout of the exercise was an earlier one, swipe the <strong>Last time</strong> card (or
           tap the dots in its corner) to see that workout&rsquo;s sets, date and total; the numbers in
@@ -331,8 +418,10 @@ export default function HelpTab() {
           </li>
           <li>
             <strong>Bodyweight</strong> (pull-ups, push-ups, dips) and anything measured in{' '}
-            <strong>time</strong>: the box is called <T>Added</T> and starts at 0, so the first
-            set is one tap. Wearing a vest or a belt? Put its weight there.
+            <strong>time</strong>: there is no weight box at all, so the first set is one tap.
+            Wearing a vest or a belt? Tap <T>+ Add weight</T> for a box labelled{' '}
+            <T>lb added</T> (or kg). It stays once you have used it, and whenever last time had
+            added weight.
           </li>
         </ul>
         <p>After that first set, the numbers fill in from last time as usual.</p>
@@ -401,8 +490,8 @@ export default function HelpTab() {
           ) : null}
         </ul>
         <p>
-          <strong>To turn it off:</strong> account menu &rarr; <T>App Settings</T> &rarr;{' '}
-          <T>Rest Timer</T>. Every person on the account gets their own switch, all on one screen.{' '}
+          <strong>To turn it off:</strong> account menu &rarr; <T>App settings</T> &rarr;{' '}
+          <T>Rest timer</T>. Every person on the account gets their own switch, all on one screen.{' '}
           <ChipWait />
         </p>
 
@@ -542,19 +631,18 @@ export default function HelpTab() {
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
           in the Log picker&rsquo;s shortcut alike. A routine you&rsquo;ve just made, one someone
-          copies to you, or one you add from a link starts at the top. How the list is sorted (
-          <T>Your order</T>, <T>Recently done</T> or <T>Name A to Z</T>) shows in small letters under
-          the search; the arrows button beside the search changes it. To change your own order, tap it and then{' '}
-          <T>Reorder routines</T> (with two or more routines); drag the handles, then tap{' '}
-          <T>Done</T>.{' '}
+          copies to you, or one you add from a link starts at the top. The arrows button beside the
+          search opens <T>Sort routines</T>, with a check beside the one in use. To change your own
+          order, tap it and then <T>Reorder routines</T> (with two or more routines); drag the
+          handles, then tap <T>Done</T>.{' '}
           <ChipWait />
         </p>
         <p>
-          The same button can show them another way on this device: <T>Recently done</T> or{' '}
-          <T>Name A to Z</T>. That only changes how this phone lists them for this person, and{' '}
-          <T>Your order</T> goes back. With more than a few routines, search finds one by name, and
-          the chips under it (<T>{groupWord}</T>, <T>Timed</T>, <T>From a trainer</T>, each with how
-          many) narrow the list.
+          The same sheet can show them another way on this device: <T>Recently done</T> or{' '}
+          <T>Name A–Z</T>. That only changes how this phone lists them for this person, and{' '}
+          <T>Your order</T> goes back. With more than a few routines, search finds one by name, or by{' '}
+          a word on its card such as <T>{groupWord}</T> or <T>Timed</T>. Every card says whether a
+          routine is <strong>Timed</strong> or <strong>Self-paced</strong>.
         </p>
         <p>
           This is worth two minutes if you have more than a handful: the Log page&rsquo;s{' '}
@@ -575,7 +663,7 @@ export default function HelpTab() {
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
-          <T>Add to my routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          <T>Add to routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
           copy they already have. Every plan can share and add.
@@ -591,10 +679,10 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Explore</h3>
         <p>
-          When Huddle has routines to suggest, an <strong>Explore</strong> section appears on the{' '}
-          <T>Routines</T> tab: at the top while you have no routines, and under your own once you do.
-          Tap one to see every step, then <T>Add to my routines</T> to make it your own, exactly like a
-          shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
+          When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
+          <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
+          your own, and on My routines once you do. Tap one to see every step, then{' '}
+          <T>Add to routines</T> to make it your own, exactly like a shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
         </p>
 
@@ -1271,7 +1359,8 @@ export default function HelpTab() {
 
       <Section id="settings" title="Settings">
         <p className="help-lede">
-          Account menu &rarr; <T>App Settings</T>. There isn&rsquo;t much here, on purpose.
+          Account menu &rarr; <T>App settings</T>. There isn&rsquo;t much here, on purpose: a short
+          list, and tapping a setting opens its own page. On and off choices are switches.
         </p>
         <HelpTable
           head={['Setting', 'What it does']}
@@ -1281,8 +1370,8 @@ export default function HelpTab() {
               'Muscle highlighter',
               'Shows the muscles an exercise works shaded on a drawing of the body. Off by default; only the account owner can turn it on, for everyone on the account.',
             ],
-            ['Offline Mode', 'Pins the app offline on this device.'],
-            ['Rest Timer', 'An on/off switch per person, all on one screen.'],
+            ['Offline mode', 'Pins the app offline on this device.'],
+            ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Tags', 'Create and delete the categories you tag exercises with.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
@@ -1700,7 +1789,7 @@ export default function HelpTab() {
         <ul>
           <li><T>History</T> &rarr; <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T>: a CSV for the person you&rsquo;re viewing.</li>
           <li>
-            <T>App Settings</T> &rarr; <T>Export all data</T>: every person on the account, one
+            <T>App settings</T> &rarr; <T>Export all data</T>: every person on the account, one
             file each, zipped together.
           </li>
         </ul>
@@ -1711,7 +1800,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Bringing data in</h3>
         <p>
-          <T>App Settings</T> &rarr; <T>Import data</T> takes a CSV or Excel file: one Huddle
+          <T>App settings</T> &rarr; <T>Import data</T> takes a CSV or Excel file: one Huddle
           exported, or a spreadsheet you kept yourself. You choose whose workouts it is, and you see
           exactly what will be added before anything is saved. Importing is part of{' '}
           <T>Plus</T> (see <a href="#plan">Free and Plus</a>).
@@ -1767,7 +1856,7 @@ export default function HelpTab() {
               against what you already have, so a second import of the same export has nothing to add.
             </li>
             <li>
-              <strong>An import can be undone.</strong> <T>App Settings</T> &rarr;{' '}
+              <strong>An import can be undone.</strong> <T>App settings</T> &rarr;{' '}
               <T>Recent imports</T> &rarr; <T>Undo</T> removes exactly what that file added and puts
               History back as it was.
             </li>
@@ -1787,7 +1876,7 @@ export default function HelpTab() {
           <li>
             In the AI app, add Huddle as a connector. Until Huddle is listed in Claude&rsquo;s and
             ChatGPT&rsquo;s directories, and always for Grok, add it by address: in{' '}
-            <T>App Settings</T> &rarr; <T>Connected AI apps</T>, <T>Set up</T> beside the app shows the
+            <T>App settings</T> &rarr; <T>Connected AI apps</T>, <T>Set up</T> beside the app shows the
             steps and the address to copy.
           </li>
           <li>
@@ -1813,12 +1902,12 @@ export default function HelpTab() {
         <p>
           The people you log workouts for. The account holder can share anyone, a trusted login
           anyone but the account holder, and anyone else only themselves. On Pro, an AI app reads only
-          your own training. Anyone who is included sees it in their own <T>App Settings</T>.
+          your own training. Anyone who is included sees it in their own <T>App settings</T>.
         </p>
 
         <h3 className="help-h3">Seeing and stopping it</h3>
         <p>
-          <T>App Settings</T> &rarr; <T>Connected AI apps</T> lists each connection, whose training
+          <T>App settings</T> &rarr; <T>Connected AI apps</T> lists each connection, whose training
           it reads and how much it has been used. <T>Disconnect</T> ends it straight away. The
           account holder sees every connection in the household and can disconnect any of them.
           Changing your password ends your connections too. If the household leaves Plus, its
@@ -1915,7 +2004,7 @@ export default function HelpTab() {
         </p>
         <p>
           That choice sticks until you undo it, from the banner&rsquo;s <T>Go back online</T> or from{' '}
-          <T>App Settings</T> &rarr; <T>Offline Mode</T>. Huddle checks the server is genuinely
+          <T>App settings</T> &rarr; <T>Offline mode</T>. Huddle checks the server is genuinely
           reachable before it starts syncing again. You can also turn it on ahead of time if you
           already know where you&rsquo;re heading.
         </p>
@@ -1994,14 +2083,14 @@ export default function HelpTab() {
             ],
             [
               'The app shows an error instead of loading',
-              'Tap “Go to login” and sign back in. Nothing you logged is lost; it is saved on the device and syncs once you are back in. Afterward, Contact Us can send along what went wrong automatically.',
+              'Tap “Go to login” and sign back in. Nothing you logged is lost; it is saved on the device and syncs once you are back in. Afterward, Contact us can send along what went wrong automatically.',
             ],
           ]}
         />
 
         <h3 className="help-h3">Reporting something</h3>
         <p>
-          Account menu &rarr; <T>Contact Us</T>. The form shows you exactly what it sends along with
+          Account menu &rarr; <T>Contact us</T>. The form shows you exactly what it sends along with
           your message: which screen you were on, whether you were online, whether anything was
           waiting to sync, and &mdash; if the app ever failed to start &mdash; what it recorded
           about that. So there are no surprises.
@@ -2013,8 +2102,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Which version you have</h3>
         <p>
-          This copy of Huddle is <strong>{APP_BUILD}</strong>. App Settings shows the same under
-          About, and Contact Us sends it with your message, so mention it if you write to us
+          This copy of Huddle is <strong>{APP_BUILD}</strong>. App settings shows the same under
+          About, and Contact us sends it with your message, so mention it if you write to us
           another way.
         </p>
       </Section>
@@ -2061,6 +2150,7 @@ export default function HelpTab() {
         for Huddle. The rest were drawn for Huddle to match.
       </p>
     </div>
+    </HelpFoldContext.Provider>
   );
 }
 
@@ -2123,11 +2213,32 @@ function Contents() {
 }
 
 function Section({ id, title, children }) {
+  const { openId, toggle, matches } = useContext(HelpFoldContext);
+  const searching = matches !== null;
+  // While searching, every matching section is open and the rest are hidden (still in the DOM, so
+  // the next search can read them); otherwise only the one tapped open.
+  const open = searching ? matches.has(id) : openId === id;
   return (
-    <section id={id} className="help-section" aria-labelledby={`${id}-heading`}>
+    <section
+      id={id}
+      className={['help-section', open && 'is-open'].filter(Boolean).join(' ')}
+      aria-labelledby={`${id}-heading`}
+      hidden={searching && !matches.has(id)}
+    >
       <h2 id={`${id}-heading`} className="help-h2">
-        {title}
+        <button
+          type="button"
+          className="help-fold pressable"
+          aria-expanded={open}
+          aria-controls={`${id}-body`}
+          onClick={() => toggle(id)}
+          disabled={searching}
+        >
+          <span>{title}</span>
+          <IconChevronDown size={20} />
+        </button>
       </h2>
+      <div id={`${id}-body`} className="help-section-body" hidden={!open}>
       {children}
       {/* The way back, and deliberately not a floating "back to top" pill: that would be a second
           position:fixed bottom element, and SessionBar already owns that space -- see
@@ -2138,6 +2249,7 @@ function Section({ id, title, children }) {
       <a href="#contents" className="help-back pressable">
         &uarr; Contents
       </a>
+      </div>
     </section>
   );
 }

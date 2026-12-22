@@ -112,7 +112,7 @@ test.describe('billing', () => {
     async ({ page, request }) => {
       const email = await registerHousehold(page, request, 'Nate');
 
-      await page.goto('/app/settings');
+      await page.goto('/app/settings/data');
       await expect(page.getByRole('button', { name: 'Import data' })).toHaveCount(0);
       await expect(page.getByText(/Importing past workouts is part of Plus/)).toBeVisible();
       // ⚠️ Exporting is free on BOTH plans. A household must always be able to take its own data

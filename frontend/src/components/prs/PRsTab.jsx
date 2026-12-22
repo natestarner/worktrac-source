@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrs } from '../../hooks/usePrs';
+import { useExercises } from '../../hooks/useExercises';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
@@ -29,6 +30,7 @@ import ChartHelp from '../shared/ChartHelp';
 import Select from '../shared/Select';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconChevronRight, IconInfo, IconScroll, IconStar, IconTrendingUp } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { windowLabel } from '../shared/historyWindowCopy';
@@ -48,6 +50,12 @@ function PRsTabContent() {
   const { prs, status, loading, isFetching, updatedAt } = usePrs(activePersonId);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
+  // Each row's drawing (N17). The catalog is already on the device; an exercise it doesn't hold yet
+  // draws ExerciseThumb's dumbbell.
+  const { exercises: catalog } = useExercises();
+  const exerciseById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
+  // "New" marks a record set in the last 7 days (N17). Read once per mount, like any "now" on screen.
+  const [newSince] = useState(() => Date.now() - NEW_RECORD_MS);
   const filter = useExerciseFilter();
   // The row whose destination chooser is open, or null. ONE modal for the whole board rather than
   // one per row -- a board can run to dozens of exercises.
@@ -137,13 +145,14 @@ function PRsTabContent() {
               share out whatever is left, so they span the row like the search field below. Record
               never shrinks (its longest label is short); on the narrowest phones Sort gives way
               and ellipsizes instead. */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
             <Select
               id="prs-measure"
               label="Record"
               value={prsMeasure}
               onChange={setPrsMeasure}
               options={PR_MEASURE_OPTIONS}
+              menu
               style={{ flex: '1 0 auto' }}
             >
               {/* Anchored to the picker it explains: three of these five are a single best set and
@@ -158,6 +167,7 @@ function PRsTabContent() {
               onChange={setPrsSort}
               options={prSortOptions(prsMeasure)}
               sizeToLabels={PR_SORT_LABELS_ANY_MEASURE}
+              menu
               style={{ flex: '1 1 auto' }}
             />
           </div>
@@ -219,11 +229,16 @@ function PRsTabContent() {
         />
       )}
 
+      {/* Duet loop 5, N21: the drawings, one line, one filled button to the Log. */}
       {!loading && prs.length === 0 && hiddenFromView === 0 && (
         <EmptyState
-          icon={IconStar}
+          fan={EMPTY_FAN}
           title={`No PRs yet for ${activePersonName}.`}
-          body="Log a set and the board starts filling in."
+          action={
+            <Button variant="primary" onClick={() => navigate('/app/log')}>
+              Log a set
+            </Button>
+          }
         />
       )}
 
@@ -235,8 +250,10 @@ function PRsTabContent() {
         />
       )}
 
+      {/* One grouped list (Duet loop 5, N17): rows under hairlines in one card, each with its
+          drawing, the record large on the right, and "New" on a record from the last 7 days. */}
       {!loading && filteredPrs.length > 0 && (
-        <div style={rowListStyle}>
+        <div className="pr-list">
           {filteredPrs.map((pr) => {
             const tags = tagsByExerciseId.get(pr.exerciseId);
             const entry = measureEntry(pr, prsMeasure);
@@ -255,13 +272,13 @@ function PRsTabContent() {
             // row with no `best` threw, which unmounts the whole tab rather than degrading the one
             // row. The board must render what it can.
             const dateSource = entry?.sessionStartedAt ?? pr.best?.sessionStartedAt;
+            const isNew = !!dateSource && new Date(dateSource).getTime() >= newSince;
             return (
               <button
                 key={pr.exerciseId}
                 data-testid="pr-row"
-                className="pressable"
+                className="pr-row pressable pressable-subtle"
                 onClick={() => setNavTarget(pr)}
-                style={rowButtonStyle}
               >
                 {/* The two columns live in their own nowrap row, separate from the button's own
                     flow. A long exercise name must SHRINK-AND-WRAP inside its column, not push the
@@ -269,11 +286,13 @@ function PRsTabContent() {
                     regardless of name length. See rowMainStyle's comment for why this has to be a
                     nested flex row rather than flex-wrap on the button itself. */}
                 <div style={rowMainStyle}>
-                  <div style={{ minWidth: 0 }}>
+                  <ExerciseThumb exercise={exerciseById.get(pr.exerciseId) ?? { id: pr.exerciseId }} />
+                  <div style={{ minWidth: 0, flex: '1 1 auto' }}>
                     <div style={{ fontSize: 16, fontWeight: 700, overflowWrap: 'anywhere' }}>{pr.exerciseName}</div>
                     {dateSource && (
                       <div style={{ fontSize: 13, color: 'var(--color-muted)', marginTop: 2 }}>
                         {formatDateLabel(toLocalDateStr(dateSource))}
+                        {isNew && <span className="pr-new-tag">New</span>}
                       </div>
                     )}
                     {tags?.length > 0 && (
@@ -294,9 +313,7 @@ function PRsTabContent() {
                     <div style={{ textAlign: 'right', minWidth: 0 }}>
                       {shown ? (
                         <>
-                          <div style={{ fontSize: 18, fontWeight: 'var(--weight-bold)', color: 'var(--color-record-text)' }}>
-                            {shown.value}
-                          </div>
+                          <div className="pr-row-value">{shown.value}</div>
                           {/* A set-level caption only. A session-level one is the whole breakdown and
                               renders full-width below the row instead -- see captionOnOwnLine. */}
                           {!captionOnOwnLine && (
@@ -319,7 +336,7 @@ function PRsTabContent() {
                         // empty case. `title` is the mouse-user bonus, not the mechanism -- this app is
                         // used on an iPad, where hover does not exist.
                         <div title={measureUnavailableTitle(pr, prsMeasure)}>
-                          <div style={{ fontSize: 18, fontWeight: 'var(--weight-bold)', color: 'var(--color-muted)' }}>
+                          <div className="pr-row-value pr-row-value--muted">
                             {fallback ? fallback.value : <>&mdash;</>}
                           </div>
                           <div style={{ fontSize: 13, color: 'var(--color-muted)' }}>
@@ -409,26 +426,9 @@ const rowListStyle = { display: 'flex', flexDirection: 'column', gap: 'var(--spa
 // Was --color-faint (2.07:1 -- effectively unreadable). Empty-state copy is body text
 // and belongs on --color-muted; see the token comments in index.css.
 
-// Plain block, NOT a flex container -- rowMainStyle owns the flex row now. This used to be
-// `display: flex` + `flexWrap: 'wrap'` so the optional session-level caption could take a
-// flexBasis: 100% third line under the two columns, but that same flexWrap let a long exercise
-// name wrap the value/chevron column onto its OWN new line too: flex-wrap decides line breaks
-// from each item's un-shrunk (max-content) width, before flex-shrink ever gets a say, so a name
-// wider than the leftover space pushed the whole right-hand column down and (since a lone item on
-// a `space-between` line sits at its start) left, instead of shrinking the name in place. See
-// rowMainStyle for the fix.
-const rowButtonStyle = {
-  width: '100%',
-  boxSizing: 'border-box',
-  textAlign: 'left',
-  background: 'var(--color-surface)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 16,
-  padding: '18px 20px',
-  cursor: 'pointer',
-  font: 'inherit',
-  color: 'inherit',
-};
+// The row itself (`.pr-row`, index.css) is a plain block, NOT a flex container -- rowMainStyle owns
+// the flex row. A flex-wrap on the button let a long exercise name wrap the value/chevron column
+// onto its own line, since flex-wrap decides line breaks before flex-shrink gets a say.
 
 // The two-column row, `nowrap` (the default) rather than `wrap`: keeping both columns on ONE flex
 // line is what forces the name column to shrink (and its text to wrap internally) instead of the
@@ -441,3 +441,8 @@ const rowMainStyle = {
   justifyContent: 'space-between',
   gap: 12,
 };
+
+const NEW_RECORD_MS = 7 * 24 * 60 * 60 * 1000;
+
+// The empty board's drawings (N21).
+const EMPTY_FAN = ['pull-up', 'barbell-bench-press', 'kettlebell-swing'];

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { pickExercise, prCelebration, tapLogSet } from './support/exercises';
 import { historyAction, closeHistoryMenu } from './support/history';
+import { openAppSetting } from './support/appSettings';
 
 test.describe('CSV export', () => {
   test('exporting data from History triggers a file download', async ({ page, request }) => {
@@ -22,20 +23,18 @@ test.describe('CSV export', () => {
   });
 
   // Offering a control that would only ever produce an empty file reads as unfinished, not as
-  // "nothing here yet". Both export buttons stay disabled until this person -- or, for the
-  // Settings one, anyone in the household -- has actually logged something, then enable
-  // immediately once they do.
-  test('both export buttons stay disabled until something has been logged, then enable', async ({ page, request }) => {
+  // "nothing here yet". Until this person has logged something History offers no ··· menu at all
+  // (Duet loop 5, N31: its empty state has its own Log a workout), and Settings' export -- which
+  // covers anyone in the household -- stays disabled; both are there the moment something is.
+  test('export is not offered until something has been logged, then it is', async ({ page, request }) => {
     await registerHousehold(page, request, 'Drew');
 
     await page.getByRole('link', { name: 'History' }).click();
-    const historyExport = await historyAction(page, 'Export data');
-    await expect(historyExport).toBeDisabled();
-    await expect(historyExport).toContainText('Nothing to export yet.');
-    await closeHistoryMenu(page);
+    // A positive signal first: an absence passes on a page that hasn't drawn yet.
+    await expect(page.getByRole('button', { name: 'Log a workout', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'History actions' })).toHaveCount(0);
 
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await openAppSetting(page, 'Data');
     const settingsExport = page.getByRole('button', { name: 'Export all data' });
     await expect(settingsExport).toBeDisabled();
 
@@ -49,8 +48,7 @@ test.describe('CSV export', () => {
     await expect(await historyAction(page, 'Export data')).toBeEnabled();
     await closeHistoryMenu(page);
 
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await openAppSetting(page, 'Data');
     await expect(settingsExport).toBeEnabled();
   });
 });

@@ -9,6 +9,7 @@ import HistoryWindowModal from '../shared/HistoryWindowModal';
 import PeopleSection from '../profile/PeopleSection';
 import { listLogins } from '../../api/logins';
 import { renderWithQuery } from '../../test/queryWrapper';
+import { chooseProBand, chosenProBand, proBandValues, proPriceLine } from '../../test/proBands';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
@@ -185,8 +186,8 @@ describe("'store' -- In-App Purchase in the App Store app", () => {
     expect(screen.getByText('Monthly: $3.99 / month')).toBeInTheDocument();
     // The web's prices and its savings arithmetic are not shown: the store's points differ.
     expect(screen.queryByText(/\$29 \/ year/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Save 39%/)).not.toBeInTheDocument();
-    expect(screen.getByText('$189.99 / year')).toBeInTheDocument();
+    expect(screen.queryByText(/Save \d+%/)).not.toBeInTheDocument();
+    expect(proPriceLine()).toBe('$189.99 a year');
     expect(screen.getByText(/renews automatically unless you cancel it at least 24 hours/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restore purchases' })).toBeInTheDocument();
     expect(getProducts).toHaveBeenCalledWith(OFFERED.map((p) => p.productId));
@@ -540,8 +541,7 @@ describe('the Pro card chooses its own interval', () => {
     { id: 'huddle.pro.starter.year', displayPrice: '$189.99' },
     { id: 'huddle.pro.unlimited.month', displayPrice: '$148.99' },
   ];
-  const bandOptions = () =>
-    Array.from(screen.getByLabelText('How many clients?').querySelectorAll('option')).map((o) => o.value);
+  const bandOptions = proBandValues;
 
   describe("'store'", () => {
     beforeEach(() => {
@@ -556,7 +556,7 @@ describe('the Pro card chooses its own interval', () => {
       expect(await screen.findByRole('radio', { name: 'Pro monthly' })).toBeChecked();
       expect(screen.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
       expect(bandOptions()).toEqual(['STARTER', 'UNLIMITED']);
-      expect(screen.getByText('$18.99 / month')).toBeInTheDocument();
+      expect(proPriceLine()).toBe('$18.99 a month');
     });
 
     it('buys Unlimited monthly from the Pro card alone', async () => {
@@ -564,8 +564,8 @@ describe('the Pro card chooses its own interval', () => {
       purchase.mockResolvedValue({ result: 'cancelled' });
       renderBilling({ id: 1, plan: 'FREE' });
 
-      fireEvent.change(await screen.findByLabelText('How many clients?'), { target: { value: 'UNLIMITED' } });
-      expect(screen.getByText('$148.99 / month')).toBeInTheDocument();
+      await chooseProBand('UNLIMITED');
+      expect(proPriceLine()).toBe('$148.99 a month');
       fireEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro' }));
 
       await waitFor(() =>
@@ -579,18 +579,18 @@ describe('the Pro card chooses its own interval', () => {
       purchase.mockResolvedValue({ result: 'cancelled' });
       renderBilling({ id: 1, plan: 'FREE' });
 
-      fireEvent.change(await screen.findByLabelText('How many clients?'), { target: { value: 'UNLIMITED' } });
+      await chooseProBand('UNLIMITED');
       fireEvent.click(screen.getByRole('radio', { name: 'Pro yearly' }));
 
       expect(bandOptions()).toEqual(['STARTER']);
       expect(screen.getByText('Unlimited is billed monthly only.')).toBeInTheDocument();
-      expect(screen.getByText('$189.99 / year')).toBeInTheDocument();
+      expect(proPriceLine()).toBe('$189.99 a year');
       fireEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro' }));
       await waitFor(() =>
         expect(prepareStorePurchase).toHaveBeenCalledWith('app-store', { plan: 'PRO', band: 'STARTER', interval: 'YEAR' }));
 
       fireEvent.click(screen.getByRole('radio', { name: 'Pro monthly' }));
-      expect(screen.getByLabelText('How many clients?')).toHaveValue('UNLIMITED');
+      expect(chosenProBand()).toBe('UNLIMITED');
       expect(screen.queryByText(/billed monthly only/)).not.toBeInTheDocument();
     });
 
@@ -611,7 +611,8 @@ describe('the Pro card chooses its own interval', () => {
       getProducts.mockResolvedValue(STORE_PRICES);
       renderBilling({ id: 1, plan: 'FREE' });
 
-      expect(await screen.findByText('$189.99 / year')).toBeInTheDocument();
+      await screen.findByRole('group', { name: 'How many clients?' });
+      await waitFor(() => expect(proPriceLine()).toBe('$189.99 a year'));
       expect(screen.queryByRole('radiogroup', { name: 'Pay monthly or yearly?' })).not.toBeInTheDocument();
     });
   });
@@ -631,7 +632,7 @@ describe('the Pro card chooses its own interval', () => {
       expect(bandOptions()).toEqual(['STARTER', 'STUDIO', 'PRACTICE', 'UNLIMITED']);
       expect(screen.queryByText(/billed monthly only/)).not.toBeInTheDocument();
 
-      fireEvent.change(screen.getByLabelText('How many clients?'), { target: { value: 'UNLIMITED' } });
+      await chooseProBand('UNLIMITED');
       fireEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro' }));
       await waitFor(() =>
         expect(createCheckoutSession).toHaveBeenCalledWith('YEAR', { plan: 'PRO', band: 'UNLIMITED' }));

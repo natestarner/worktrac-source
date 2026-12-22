@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
-import { goHardOffline, goOnline, outboxCountText } from './support/offline';
+import { dismissPrCelebration, pickExercise, tapLogSet, showMyRoutines } from './support/exercises';
+import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { historyAction, historyMenu } from './support/history';
+import { openAppSetting } from './support/appSettings';
 
 // PR 3 of offline mode: the outbox count is surfaced ("N changes waiting to sync"), and online-only
 // (Tier 3) actions are gated with OfflineDisabledWrap/useRequireOnline (disabled control + tooltip,
@@ -24,11 +25,17 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
   });
 
   // In History's ··· sheet (Duet loop 4): disabled, and the reason is a visible line under each, since
-  // the wrap's title tooltip never shows to a finger.
+  // the wrap's title tooltip never shows to a finger. The sheet is there once something is logged
+  // (Duet loop 5, N31), so this logs a set first.
   test('logging a past workout and exporting are disabled offline, saying they need a connection', async ({ page, request }) => {
     await registerHousehold(page, request, 'Rowan');
+    await pickExercise(page, 'Barbell Bench Press');
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await waitForOutboxDrain(page);
 
     await page.getByRole('link', { name: 'History' }).click();
+    await expect(page.getByRole('button', { name: 'History actions' })).toBeVisible();
     await goHardOffline(page);
 
     const logPast = await historyAction(page, 'Log a past workout');
@@ -45,6 +52,23 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
     await expect(logPast).not.toContainText('Needs a connection.');
   });
 
+  // Before anything is logged there is no ··· sheet: the empty state offers Log a past workout itself,
+  // gated the same way (Duet loop 5, N31).
+  test("a brand-new person's empty History greys its Log a past workout offline", async ({ page, request }) => {
+    await registerHousehold(page, request, 'Remy');
+
+    await page.getByRole('link', { name: 'History' }).click();
+    const logPast = page.locator('.empty-state').getByRole('button', { name: 'Log a past workout', exact: true });
+    await expect(logPast).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'History actions' })).toHaveCount(0);
+
+    await goHardOffline(page);
+    await expect(logPast).toBeDisabled();
+
+    await goOnline(page);
+    await expect(logPast).toBeEnabled();
+  });
+
   test('adding a person and creating a routine are disabled offline', async ({ page, request }) => {
     await registerHousehold(page, request, 'Sasha');
     await goHardOffline(page);
@@ -54,6 +78,7 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
     await expect(addPerson).toHaveAttribute('title', /needs a connection/i);
 
     await page.getByRole('link', { name: 'Routines' }).click();
+    await showMyRoutines(page);
     const newRoutine = page.getByRole('button', { name: 'New routine' });
     await expect(newRoutine).toBeDisabled();
     await expect(newRoutine).toHaveAttribute('title', /needs a connection/i);
@@ -64,8 +89,7 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
 
   test('changing the default unit is disabled offline', async ({ page, request }) => {
     await registerHousehold(page, request, 'Ellis');
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await openAppSetting(page, 'Units');
 
     await goHardOffline(page);
     const kgButton = page.getByRole('button', { name: 'kg', exact: true });

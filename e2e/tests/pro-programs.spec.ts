@@ -75,7 +75,7 @@ test.describe('Pro — programs', () => {
     await expect(page.getByText('225 lb')).toBeVisible();
     // The Weight STEPPER specifically -- the same locator setStepper uses, rather than a bare
     // getByRole('spinbutton').first(), which would match whatever number field happens to be first.
-    const weight = page.locator('.stepper-row').filter({ hasText: 'Weight' }).locator('.stepper-value');
+    const weight = page.locator('.stepper-row:has(input[aria-label^="Weight"], input[aria-label^="Added"])').locator('.stepper-value');
     await expect(weight).not.toHaveValue('225');
   });
 

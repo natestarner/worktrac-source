@@ -657,7 +657,7 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
   | `clock_timed` | a Countdown chose when the hold stopped | ranks like any hold (Nate, Dec 8: the review's Time field lets it be lowered, so one left alone was held for all of it) |
   | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
-  | `reps_not_recorded` (V148) | the reps are unknown, stored as 0 (never a failed set) | the same as `weight_not_recorded`; shown as "—" (`formatSet.js#repsText`) |
+  | `reps_not_recorded` (V148) | the reps are unknown, stored as 0 (never a failed set) | the same as `weight_not_recorded`; left out of the set's text, never drawn as 0 ("35 lb · 0:40", `formatSet.js`, Duet loop 5 N1) |
   `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
   V146 (and V148 for `reps_not_recorded`) covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
   plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere

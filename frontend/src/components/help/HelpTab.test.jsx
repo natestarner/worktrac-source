@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HelpTab from './HelpTab';
 import { EXERCISE_METRICS } from '../trends/exerciseMetrics';
@@ -16,9 +16,11 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 const authState = vi.hoisted(() => ({ value: { client: null } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => authState.value }));
 
-function renderHelp() {
+// Sections are folded (Duet loop 5, N18), and a closed one's body is hidden: a test reading a
+// section's headings opens it from the address, as a deep link does.
+function renderHelp(hash = '') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[`/app/help${hash}`]}>
       <HelpTab />
     </MemoryRouter>,
   );
@@ -201,7 +203,7 @@ describe('HelpTab family routines', () => {
 
   it('explains Family to every household, with no early-access label', () => {
     authState.value = { client: null, account: {} };
-    renderHelp();
+    renderHelp('#routines');
     expect(screen.getByRole('heading', { name: 'Family routines' })).toBeInTheDocument();
     expect(screen.getByText(/can start it, but not change it/)).toBeInTheDocument();
     // Phase 2b: starting one asks who is doing it.
@@ -218,7 +220,7 @@ describe('HelpTab timed routines', () => {
 
   it("explains the step settings, everyone's own targets and the player to every household", () => {
     authState.value = { client: null };
-    renderHelp();
+    renderHelp('#routines');
     expect(screen.getByRole('heading', { name: 'Timed routines' })).toBeInTheDocument();
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
     expect(screen.getByText(/you see a dash, never anyone\s+else.s\s+numbers/)).toBeInTheDocument();
@@ -237,5 +239,35 @@ describe('HelpTab timed routines', () => {
     expect(screen.getByText(/counts as held for all of it, longest time included/)).toBeInTheDocument();
     expect(screen.getByText(/never today.s/)).toBeInTheDocument();
     authState.value = { client: null };
+  });
+});
+
+// Duet loop 5 (N18, round 2): the sections fold, so a deep link has to OPEN its section, not just
+// scroll -- including a router link followed while Help is already on screen (a chart's "?" sheet
+// linking to /app/help#trends), which mounts nothing new.
+describe('HelpTab deep links open their section', () => {
+  beforeEach(() => {
+    useUI.mockReturnValue({ startTour: vi.fn() });
+    authState.value = { client: null };
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('opens the section the address names on arrival, and only that one', () => {
+    renderHelp('#trends');
+    expect(screen.getByRole('button', { name: 'Trends' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Routines' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens a section when a router link changes the address while Help is open', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/help']}>
+        <Link to="/app/help#trends">Go to trends help</Link>
+        <HelpTab />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Trends' })).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go to trends help' }));
+    expect(screen.getByRole('button', { name: 'Trends' })).toHaveAttribute('aria-expanded', 'true');
   });
 });

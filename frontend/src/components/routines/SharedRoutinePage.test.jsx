@@ -141,7 +141,8 @@ describe('SharedRoutinePage', () => {
     addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 30, name: "Pat's Push Day" } });
     renderAt('/app/shared/AbCdE12345');
     const add = screen.getByRole('button', { name: "Add Pat's Push Day" });
-    expect(add).toHaveTextContent(/^Add$/);
+    // "Add to routines" in every household; the person is asked after the tap (Duet loop 5, N11).
+    expect(add).toHaveTextContent(/^Add to routines$/);
     fireEvent.click(add);
     fireEvent.click(screen.getByRole('button', { name: 'Sam' }));
     await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8));

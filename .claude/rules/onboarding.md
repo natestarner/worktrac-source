@@ -59,6 +59,16 @@ reasoning — read those before changing the mechanism, not just this list.
 - **The tour's own screen-arrangement is declarative** (`TOUR_STEPS[i].screen`), applied by one
   effect keyed on the step. Don't add an imperative branch for a new step — declarative is what
   makes stepping backward re-arrange for free.
+- **A screen that hides a step's anchor behind a choice must show it during that step.** Routines
+  lands a person with none of their own on Explore (Duet loop 5, N7), where New routine does not
+  exist, so `RoutinesTab` shows My routines while the tour is on the New routine step (it reads
+  `tour.stepIndex` from `UIContext`; nothing is held after). A missing anchor is a silent centred
+  fallback, which is how this shipped unnoticed until `onboarding-tour.spec.ts`'s full walk.
+- **The spotlight remeasures on the BODY's and the content column's (`#main-content`) size.** The
+  body is held at least a screen tall, so content above an anchor going away moves the anchor
+  without resizing the body: a brand-new exercise draws no summary cards (P2) and the spotlight
+  stayed 69px below Weight and reps. A new layout shift that moves an anchor without resizing
+  either needs its own trigger.
 - No branch in this feature reads `useOnlineStatus` or awaits a fetch to decide whether to
   render a step. `parity-onboarding-tour.spec.ts` exists specifically to catch that regression —
   see `.claude/rules/resilience.md`'s mechanism table before adding one.

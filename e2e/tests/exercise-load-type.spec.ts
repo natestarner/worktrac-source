@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnExercise } from './support/exercises';
+import { addOwnExercise, addWeightButton, addedWeightField } from './support/exercises';
 
 // A household's OWN exercise: "Measured in" on Add exercise (Weight & reps, the default; Bodyweight;
 // Time) decides how its first set asks for a weight, and Customize switches Weight & reps <->
@@ -15,7 +15,7 @@ test.describe('your own exercise\'s load type', () => {
     await expect(page.getByRole('textbox', { name: 'Weight (lb)' })).toHaveValue('');
   });
 
-  test('chosen as Bodyweight, the first set starts at 0 under "Added"', async ({ page, request }) => {
+  test('chosen as Bodyweight, the first set needs no weight, and the box opens at 0', async ({ page, request }) => {
     await registerHousehold(page, request, 'Odile');
     await page.getByRole('button', { name: '+ Add your own exercise' }).click();
     await page.getByPlaceholder('Exercise name').fill('Zorp Dip');
@@ -23,7 +23,10 @@ test.describe('your own exercise\'s load type', () => {
     await dialog.getByRole('radio', { name: 'Bodyweight', exact: true }).check();
     await dialog.getByRole('button', { name: 'Add', exact: true }).last().click();
 
-    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveValue('0');
+    // A bodyweight move shows no weight box until "+ Add weight" (Duet loop 5, N32); the set logs 0.
+    await expect(addWeightButton(page)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveCount(0);
+    await expect(await addedWeightField(page)).toHaveValue('0');
     await expect(page.getByRole('button', { name: 'Log set' })).toBeEnabled();
   });
 
@@ -42,7 +45,9 @@ test.describe('your own exercise\'s load type', () => {
     await expect(sheet.getByRole('button', { name: 'Bodyweight', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await sheet.getByRole('button', { name: 'Close' }).click();
 
-    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveValue('0');
+    // A bodyweight move shows no weight box until "+ Add weight" (Duet loop 5, N32); the set logs 0.
+    await expect(addWeightButton(page)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Log set' })).toBeEnabled();
 
     // It stuck on the SERVER, which is what every other device reads. Asked directly rather than by

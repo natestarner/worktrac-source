@@ -1,6 +1,7 @@
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { IconEye } from './icons';
 
 // Says, once and in words, why every control on this screen is greyed out: you are looking at
 // someone else's training.
@@ -44,9 +45,9 @@ export default function ReadOnlyPersonNotice() {
         fontSize: 'var(--text-sm)',
       }}
     >
-      {/* aria-hidden: the sentence beside it already says everything, and an announced glyph
-          would just prefix every reading with "eye". */}
-      <span aria-hidden="true">👀</span>
+      {/* The line eye icon in the muted tone, not an emoji (Duet loop 5, N19). Hidden from screen
+          readers: the sentence beside it already says everything. */}
+      <IconEye size={18} />
       <span>
         {/* Deliberately says what you CAN do, not what is withheld -- the same framing rule
             billing.md applies to the Free-tier window. "Viewing only" reads as a state; "you do

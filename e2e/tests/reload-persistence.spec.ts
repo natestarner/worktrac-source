@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, endWorkout, pickExercise, prCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, endWorkout, pickExercise, prCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 
 function personPill(page, name: string) {
   return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
@@ -23,7 +23,7 @@ test.describe('State survives reload and stays live without a full reload', () =
     await registerHousehold(page, request, 'Drew');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');

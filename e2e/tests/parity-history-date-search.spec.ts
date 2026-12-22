@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { backToPicker, logSetAt, pickExercise, searchTrigger } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // History's "Search by date": tap the calendar beside the search box, pick a day, see only that
 // day's workouts.
@@ -48,7 +48,7 @@ forEachConnectivityMode<{ day: Date }>('History can be searched by date', {
     // when the past session opens. Logging a past workout is online-only (not idempotent), which
     // is why it lives in setup and not in the mode.
     await page.getByRole('link', { name: 'History' }).click();
-    await (await historyAction(page, 'Log a past workout')).click();
+    await openLogPastWorkout(page);
     const modal = page.getByRole('dialog');
     await modal.locator('input[type="date"]').fill(isoDay(day));
     await modal.locator('input[type="time"]').fill('09:00');

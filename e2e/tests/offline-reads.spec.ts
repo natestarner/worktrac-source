@@ -14,7 +14,7 @@ function personPill(page, name: string) {
 // the displayed value each pass makes this immune to that race. '−' is U+2212 (&minus;), not a
 // hyphen, and the stepper's +/- carry no accessible name of their own, so scope by the row label.
 async function setWeight(page, target: number) {
-  const row = page.locator('.stepper-row').filter({ hasText: 'Weight' });
+  const row = page.locator('.stepper-row:has(input[aria-label^="Weight"], input[aria-label^="Added"])');
   const value = row.locator('.stepper-value');
   await expect
     .poll(

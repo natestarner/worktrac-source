@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLANS, PLAN_ORDER, PRO_BANDS, PLUS_BENEFITS, planCopy } from './planCopy';
+import { PLANS, PLAN_ORDER, PRICING, PRO_BANDS, PLUS_BENEFITS, planCopy, yearlyPerMonth, yearlySavings } from './planCopy';
 import { PLAN_FEATURES } from '../../utils/planFeatures';
 
 // This file DESCRIBES tiers; planFeatures.js decides what they grant. Most of what follows is about
@@ -105,5 +105,35 @@ describe('PRO_BANDS', () => {
     for (const band of PRO_BANDS) {
       expect(band.label.toLowerCase()).not.toMatch(/lock|remove|lose|cut off|max/);
     }
+  });
+});
+
+// Duet loop 5, N15: every saving is computed from the configured prices, never typed in, so a price
+// change can never leave a badge promising the old discount.
+describe('yearlySavings and yearlyPerMonth', () => {
+  it("computes Plus's saving from its two prices", () => {
+    expect(yearlySavings('$3.99 / month', '$29 / year')).toBe('Save 39%');
+    expect(PRICING.YEAR.savings).toBe(yearlySavings(PRICING.MONTH.price, PRICING.YEAR.price));
+    expect(PRICING.MONTH.savings).toBeNull();
+  });
+
+  it('computes each Pro band from its own prices, thousands separators included', () => {
+    expect(yearlySavings('$19 / month', '$190 / year')).toBe('Save 17%');
+    expect(yearlySavings('$149 / month', '$1,490 / year')).toBe('Save 17%');
+    for (const band of PRO_BANDS) expect(yearlySavings(band.month, band.year)).toMatch(/^Save \d+%$/);
+  });
+
+  it('says nothing when yearly saves nothing, or a price cannot be read', () => {
+    expect(yearlySavings('$10 / month', '$120 / year')).toBeNull();
+    expect(yearlySavings('$10 / month', '$150 / year')).toBeNull();
+    expect(yearlySavings(null, '$29 / year')).toBeNull();
+    expect(yearlySavings('Free', '$29 / year')).toBeNull();
+    expect(yearlySavings('$0 / month', '$29 / year')).toBeNull();
+  });
+
+  it('puts a yearly price in monthly units', () => {
+    expect(yearlyPerMonth('$29 / year')).toBe('$2.42 a month');
+    expect(yearlyPerMonth('$1,490 / year')).toBe('$124.17 a month');
+    expect(yearlyPerMonth(null)).toBeNull();
   });
 });

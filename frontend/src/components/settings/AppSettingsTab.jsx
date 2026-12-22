@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import SectionLabel from '../shared/SectionLabel';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -20,6 +21,8 @@ import { pinOffline, unpinOffline } from '../../lib/offlineMode';
 import { flattenHistory } from '../../lib/historySync';
 import Button from '../shared/Button';
 import SegmentedToggle from '../shared/SegmentedToggle';
+import Switch from '../shared/Switch';
+import { IconChevronRight } from '../shared/icons';
 import Skeleton from '../shared/Skeleton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -40,7 +43,8 @@ import { useGoBack } from '../../hooks/useGoBack';
 // screen (not one toggle that depends on who's selected).
 export default function AppSettingsTab() {
   const goBack = useGoBack();
-  const { account, people, refreshPeople } = useAuth();
+  const { section: sectionId } = useParams();
+  const { account, people, refreshPeople, client } = useAuth();
   // The derived entitlement, carried in the auth snapshot -- so this reads correctly on a cold
   // offline boot rather than depending on a request that may not have come back. An UNKNOWN plan
   // (a snapshot written before billing shipped, or one written by a NEWER build naming a tier this
@@ -242,189 +246,202 @@ export default function AppSettingsTab() {
   const guardedAddTag = run(handleAddTag, { offlineMessage: 'Adding a tag needs a connection.' });
   const guardedDeleteTag = run(handleDeleteTag, { offlineMessage: 'Deleting a tag needs a connection.' });
 
-  return (
-    <div>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
+  // ── App settings as a list, a page per setting (Duet loop 5, N14) ──────────────────────────
+  // /app/settings lists every setting with its current value; /app/settings/<id> is that setting's
+  // own page with the control and its full explanation. Every control, handler and gate below is
+  // the one this screen always had, moved, not rewritten: offline and owner-only behave as before.
+  // The ids are addresses (Help and other screens may link to one), so don't rename them.
+  const writablePeople = people.filter((person) => canWritePerson(person.id));
+  const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
+  const muscleMapOn = account?.muscleMapEnabled === true;
+  const setByOwner = `Set by the ${vocab.owner}`;
+  const ownerValue = (body) => (
+    <div style={{ fontSize: 15, fontWeight: 600 }}>
+      {body}
+      <span style={{ display: 'block', fontSize: 13, fontWeight: 400, color: 'var(--color-muted)', marginTop: 4 }}>
+        {setByOwner}.
+      </span>
+    </div>
+  );
 
-      <SectionLabel>Units</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
-          Default unit for new sets entered from now on. Sets already logged keep the unit they were recorded in. Changing this never rewrites past numbers.
-        </div>
-        {/* MANAGE_HOUSEHOLD, so owner-only. A member gets the VALUE rather than a greyed-out
-            toggle: the unit is genuinely useful information to them (it is what their own new sets
-            will be recorded in), while a dead switch communicates only that something is broken.
-            Naming who can change it answers the obvious next question in the same breath. */}
-        {!isOwner ? (
-          <div style={{ fontSize: 15, fontWeight: 600 }}>
-            {account?.defaultUnit}
-            <span style={{ display: 'block', fontSize: 13, fontWeight: 400, color: 'var(--color-muted)', marginTop: 4 }}>
-              Set by the {vocab.owner}.
-            </span>
+  const sections = [
+    {
+      id: 'units',
+      title: 'Units',
+      value: account?.defaultUnit ?? unit,
+      ownerOnly: !isOwner,
+      body: (
+        <Card size="dense">
+          <div style={explainStyle}>
+            Default unit for new sets entered from now on. Sets already logged keep the unit they were recorded in. Changing this never rewrites past numbers.
           </div>
-        ) : (
-        <SegmentedToggle
-          ariaLabel="Default unit"
-          fill
-          style={{ maxWidth: 220 }}
-          options={[
-            { value: 'lb', label: 'lb' },
-            { value: 'kg', label: 'kg' },
-          ]}
-          value={account?.defaultUnit}
-          onChange={(unit) => guardedUnitSelect(unit)}
-          disabled={!!pendingUnit || !online}
-          title={online ? undefined : 'Changing units needs a connection.'}
-          pendingValue={pendingUnit}
-        />
-        )}
-      </Card>
-
-      {/* Only on a tier that sells it, and only for the OWNER.
-          - planIncludes, never `plan === 'PRO'`: asking for a feature is what keeps this working
-            when Team arrives with its own answer. See planFeatures.js.
-          - isOwner, never `!isMember`: a MANAGER runs the roster but must not decide whether the
-            clients can see each other. That promise belongs to whoever made it, and the server
-            agrees -- MANAGE_HOUSEHOLD is owner-only.
-          - Hidden rather than disabled for anyone else, matching the rule in member-access.md: a
-            greyed control is for something you could do under other circumstances, and no member
-            or manager ever can. */}
-      {isOwner && planIncludes(account?.plan, 'PRIVATE_MEMBERS') && (
-        <>
-          <SectionLabel>{capitalize(vocab.member)} privacy</SectionLabel>
-          <Card size="dense" style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
-              Private means each {vocab.member} sees only their own workouts. You and your{' '}
-              {vocab.manager}s still see everyone. Shared lets everyone on the {vocab.account} see
-              each other&rsquo;s progress.
-            </div>
+          {/* MANAGE_HOUSEHOLD, so owner-only. A member gets the VALUE rather than a greyed-out
+              toggle: the unit is genuinely useful information to them (it is what their own new
+              sets will be recorded in), while a dead switch communicates only that something is
+              broken. Naming who can change it answers the obvious next question in the same breath. */}
+          {!isOwner ? (
+            ownerValue(account?.defaultUnit)
+          ) : (
             <SegmentedToggle
-              ariaLabel={`${capitalize(vocab.member)} privacy`}
+              ariaLabel="Default unit"
               fill
               style={{ maxWidth: 220 }}
-              options={PRIVACY_OPTIONS.map(({ value, label }) => ({
-                value,
-                label,
-                ariaLabel: `${capitalize(vocab.member)} privacy ${label}`,
-              }))}
-              value={account?.membersSeeEveryone}
-              onChange={(value) => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label)}
-              disabled={!!pendingVisibility || !online}
-              title={online ? undefined : 'Changing this needs a connection.'}
-              pendingValue={PRIVACY_OPTIONS.find((o) => o.label === pendingVisibility)?.value}
+              options={[
+                { value: 'lb', label: 'lb' },
+                { value: 'kg', label: 'kg' },
+              ]}
+              value={account?.defaultUnit}
+              onChange={(next) => guardedUnitSelect(next)}
+              disabled={!!pendingUnit || !online}
+              title={online ? undefined : 'Changing units needs a connection.'}
+              pendingValue={pendingUnit}
             />
-          </Card>
-        </>
-      )}
-
-      {/* Account-wide and OFF by default (V102), decided with Nate 2026-11-08. The wording says why
-          it starts off without calling the drawings mature: they are a gym's muscle chart, and the
-          point is that each household chooses. MANAGE_HOUSEHOLD, so only the owner gets the
-          switch; anyone else gets the value and who sets it, like Units. Every place that would
-          draw a body reads this through hooks/useMuscleMap.js and links back here when it's off. */}
-      <SectionLabel>Muscle highlighter</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
-          Shades the muscles each exercise works on a drawing of the human body, front and back: in
-          About this exercise, in exercise previews and on Trends. It&rsquo;s off by default so each{' '}
-          {vocab.account} can decide whether to show anatomy drawings, which some people prefer to
-          leave out. The muscle names are listed either way.
-        </div>
-        {!isOwner ? (
-          <div style={{ fontSize: 15, fontWeight: 600 }}>
-            {account?.muscleMapEnabled === true ? 'On' : 'Off'}
-            <span style={{ display: 'block', fontSize: 13, fontWeight: 400, color: 'var(--color-muted)', marginTop: 4 }}>
-              Set by the {vocab.owner}.
-            </span>
+          )}
+        </Card>
+      ),
+    },
+    // Only on a tier that sells it, and only for the OWNER.
+    // - planIncludes, never `plan === 'PRO'`: asking for a feature is what keeps this working when
+    //   Team arrives with its own answer. See planFeatures.js.
+    // - isOwner, never `!isMember`: a MANAGER runs the roster but must not decide whether the
+    //   clients can see each other. That promise belongs to whoever made it, and the server agrees
+    //   -- MANAGE_HOUSEHOLD is owner-only.
+    // - Hidden rather than disabled for anyone else, matching the rule in member-access.md: a
+    //   greyed control is for something you could do under other circumstances, and no member or
+    //   manager ever can.
+    isOwner && planIncludes(account?.plan, 'PRIVATE_MEMBERS') && {
+      id: 'privacy',
+      title: `${capitalize(vocab.member)} privacy`,
+      value: account?.membersSeeEveryone ? 'Shared' : 'Private',
+      body: (
+        <Card size="dense">
+          <div style={explainStyle}>
+            Private means each {vocab.member} sees only their own workouts. You and your{' '}
+            {vocab.manager}s still see everyone. Shared lets everyone on the {vocab.account} see
+            each other&rsquo;s progress.
           </div>
-        ) : (
           <SegmentedToggle
-            ariaLabel="Muscle highlighter"
+            ariaLabel={`${capitalize(vocab.member)} privacy`}
             fill
             style={{ maxWidth: 220 }}
-            options={OFF_ON_OPTIONS.map(({ value, label }) => ({ value, label, ariaLabel: `Muscle highlighter ${label}` }))}
-            value={account?.muscleMapEnabled === true}
-            onChange={(value) => guardedMuscleMapSelect(value, OFF_ON_OPTIONS.find((o) => o.value === value).label)}
-            disabled={!!pendingMuscleMap || !online}
+            options={PRIVACY_OPTIONS.map(({ value, label }) => ({
+              value,
+              label,
+              ariaLabel: `${capitalize(vocab.member)} privacy ${label}`,
+            }))}
+            value={account?.membersSeeEveryone}
+            onChange={(value) => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label)}
+            disabled={!!pendingVisibility || !online}
             title={online ? undefined : 'Changing this needs a connection.'}
-            pendingValue={OFF_ON_OPTIONS.find((o) => o.label === pendingMuscleMap)?.value}
+            pendingValue={PRIVACY_OPTIONS.find((o) => o.label === pendingVisibility)?.value}
           />
-        )}
-      </Card>
-
-      <SectionLabel>Offline Mode</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
-          Turn this on if you&rsquo;re somewhere with a bad connection. The app stops trying to reach
-          the server. Everything you log is saved on this device and syncs automatically once
-          you turn it back off.
-        </div>
-        <SegmentedToggle
-          ariaLabel="Offline mode"
-          fill
-          style={{ maxWidth: 220 }}
-          options={OFF_ON_OPTIONS.map(({ value, label }) => ({ value, label, ariaLabel: `Offline mode ${label}` }))}
-          value={offlinePinned}
-          onChange={(value) => (value ? pinOffline() : unpinOffline())}
-        />
-      </Card>
-
-      <SectionLabel>Rest Timer</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 16 }}>
-          After each set, show how long you have been resting, per person, counting up toward a
-          90-second target. Rest between sets is always recorded for Trends either way.
-        </div>
-        {/* ⚠️ The ONE place a person list is filtered client-side. Everywhere else the server's
-            PersonService.list is the only filter, deliberately, so no screen can forget one.
-            This is not a visibility rule -- a member with visibility ON can already see these
-            people everywhere else -- it is a display choice inside an already-visible set: a
-            sibling's rest-timer preference is not information a member needs, and a column of
-            greyed toggles for other people is noise that invites "why can't I change this?".
-            Their own row stays fully interactive: the rest timer is a per-person training
-            preference, and a member turning theirs off mid-workout must not need the owner. */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {people
-            .filter((person) => canWritePerson(person.id))
-            .map((person) => {
-            const personEnabled = person.restTimerEnabled ?? true;
-            const busy = pendingRestPerson === person.id;
-            return (
-              <div key={person.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div style={{ fontSize: 15, fontWeight: 600 }}>{person.name}</div>
-                <SegmentedToggle
-                  ariaLabel={`Rest timer for ${person.name}`}
-                  fill
-                  style={{ width: 160 }}
-                  options={[
-                    // Off | On, like every other on/off choice on this page (read like a switch).
-                    { value: false, label: 'Off', ariaLabel: `Rest timer Off for ${person.name}` },
-                    { value: true, label: 'On', ariaLabel: `Rest timer On for ${person.name}` },
-                  ]}
-                  value={personEnabled}
+        </Card>
+      ),
+    },
+    // Account-wide and OFF by default (V102), decided with Nate 2026-11-08. The wording says why it
+    // starts off without calling the drawings mature: they are a gym's muscle chart, and the point
+    // is that each household chooses. MANAGE_HOUSEHOLD, so only the owner gets the switch; anyone
+    // else gets the value and who sets it, like Units. Every place that would draw a body reads
+    // this through hooks/useMuscleMap.js and links back here (/app/settings/muscles) when it's off.
+    {
+      id: 'muscles',
+      title: 'Muscle highlighter',
+      value: muscleMapOn ? 'On' : 'Off',
+      ownerOnly: !isOwner,
+      body: (
+        <Card size="dense">
+          {isOwner && (
+            <SwitchRow label="Muscle highlighter">
+              <Switch
+                label="Muscle highlighter"
+                checked={muscleMapOn}
+                onChange={(value) => guardedMuscleMapSelect(value, value ? 'On' : 'Off')}
+                disabled={!!pendingMuscleMap || !online}
+                pending={!!pendingMuscleMap}
+                title={online ? undefined : 'Changing this needs a connection.'}
+              />
+            </SwitchRow>
+          )}
+          <div style={explainStyle}>
+            Shades the muscles each exercise works on a drawing of the human body, front and back: in
+            About this exercise, in exercise previews and on Trends. It&rsquo;s off by default so each{' '}
+            {vocab.account} can decide whether to show anatomy drawings, which some people prefer to
+            leave out. The muscle names are listed either way.
+          </div>
+          {!isOwner && ownerValue(muscleMapOn ? 'On' : 'Off')}
+        </Card>
+      ),
+    },
+    {
+      id: 'offline',
+      title: 'Offline mode',
+      value: offlinePinned ? 'On' : 'Off',
+      body: (
+        <Card size="dense">
+          <SwitchRow label="Offline mode">
+            <Switch label="Offline mode" checked={offlinePinned} onChange={(value) => (value ? pinOffline() : unpinOffline())} />
+          </SwitchRow>
+          <div style={explainStyle}>
+            Turn this on if you&rsquo;re somewhere with a bad connection. The app stops trying to reach
+            the server. Everything you log is saved on this device and syncs automatically once
+            you turn it back off.
+          </div>
+        </Card>
+      ),
+    },
+    {
+      id: 'rest',
+      title: 'Rest timer',
+      value: writablePeople.length === 1 ? (restOn ? 'On' : 'Off') : `${restOn} of ${writablePeople.length} on`,
+      body: (
+        <Card size="dense">
+          <div style={{ ...explainStyle, marginBottom: 16 }}>
+            After each set, show how long you have been resting, per person, counting up toward a
+            90-second target. Rest between sets is always recorded for Trends either way.
+          </div>
+          {/* ⚠️ The ONE place a person list is filtered client-side. Everywhere else the server's
+              PersonService.list is the only filter, deliberately, so no screen can forget one.
+              This is not a visibility rule -- a member with visibility ON can already see these
+              people everywhere else -- it is a display choice inside an already-visible set: a
+              sibling's rest-timer preference is not information a member needs, and a column of
+              greyed toggles for other people is noise that invites "why can't I change this?".
+              Their own row stays fully interactive: the rest timer is a per-person training
+              preference, and a member turning theirs off mid-workout must not need the owner. */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {writablePeople.map((person) => (
+              <SwitchRow key={person.id} label={person.name}>
+                <Switch
+                  label={`Rest timer for ${person.name}`}
+                  checked={person.restTimerEnabled ?? true}
                   onChange={(value) => guardedRestTimerToggle(person.id, value)}
-                  disabled={busy || !online}
+                  disabled={pendingRestPerson === person.id || !online}
+                  pending={pendingRestPerson === person.id}
                   title={online ? undefined : 'Changing this needs a connection.'}
                 />
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      <SectionLabel>Steppers</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 16 }}>
-          How far one tap of &minus; or + moves the weight and the time on the Log screen. Press and
-          hold a button to run through the numbers quickly.
-        </div>
-        {/* Filtered exactly like the rest timer above, and for the same reason: how big a jump
-            somebody else takes is not information a member needs, and a column of greyed controls
-            for other people invites "why can't I change this?". Their own stays interactive. */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {people
-            .filter((person) => canWritePerson(person.id))
-            .map((person) => {
+              </SwitchRow>
+            ))}
+          </div>
+        </Card>
+      ),
+    },
+    {
+      id: 'steppers',
+      title: 'Steppers',
+      value:
+        writablePeople.length === 1
+          ? `${Number(writablePeople[0].weightIncrement ?? DEFAULT_WEIGHT_INCREMENT)} ${unit} · ${Number(writablePeople[0].durationIncrementSeconds ?? DEFAULT_DURATION_INCREMENT_SECONDS)}s`
+          : 'Per person',
+      body: (
+        <Card size="dense">
+          <div style={{ ...explainStyle, marginBottom: 16 }}>
+            How far one tap of &minus; or + moves the weight and the time on the Log screen. Press and
+            hold a button to run through the numbers quickly.
+          </div>
+          {/* Filtered exactly like the rest timer, and for the same reason: how big a jump somebody
+              else takes is not information a member needs, and a column of greyed controls for
+              other people invites "why can't I change this?". Their own stays interactive. */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {writablePeople.map((person) => {
               const weight = Number(person.weightIncrement ?? DEFAULT_WEIGHT_INCREMENT);
               const seconds = Number(person.durationIncrementSeconds ?? DEFAULT_DURATION_INCREMENT_SECONDS);
               const busy = pendingStepperPerson === person.id;
@@ -461,165 +478,227 @@ export default function AppSettingsTab() {
                 </div>
               );
             })}
-        </div>
-      </Card>
-
-      {/* In a Card like every other settings group. It was the one section drawn straight on the
-          page, so its chips and field read as loose content between two cards rather than as a
-          group of its own. */}
-      <SectionLabel>Tags</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
-          Shared tags anyone on this account can apply to exercises from an exercise&rsquo;s Customize screen.
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
-          {tagsLoading && [88, 64, 104, 72].map((w, i) => <Skeleton key={i} width={w} height={34} radius={999} />)}
-          {!tagsLoading &&
-            tags.map((t) => (
-              <div key={t.id} style={categoryChipStyle}>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</span>
-                {/* An owner may always delete any tag. A member may delete only one they created
-                    AND that nobody else has applied yet -- the same shape as the (unshipped-to-this-
-                    screen) rename rule, and the server is the one deciding it: `t.deletable` is
-                    TagDto's own answer to "would DELETE succeed for me right now", so this never
-                    re-derives authorship or in-use from raw ids. Hidden rather than disabled -- see
-                    ProfileTab for why a control the server would refuse is not greyed out instead. */}
-                {(!isMember || t.deletable) && (
-                <OfflineDisabledWrap message="Deleting a tag needs a connection.">
-                  <button
-                    onClick={() => openConfirm("It will be removed from every exercise it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
-                    aria-label={`Delete tag ${t.name}`}
-                    style={{ background: 'none', border: 'none', color: 'var(--color-muted)', fontSize: 15, cursor: 'pointer' }}
-                  >
-                    &times;
-                  </button>
-                </OfflineDisabledWrap>
-                )}
-              </div>
-            ))}
-          {!tagsLoading && tags.length === 0 && (
-            <div style={{ fontSize: 13, color: 'var(--color-muted)' }}>No tags yet.</div>
-          )}
-        </div>
-
-        {/* A form, so Enter adds the tag the way it does in any form (1.5 test pass: only the Add
-            button did). The guarded handler is the one path either way, offline refusal included. */}
-        <form
-          style={{ display: 'flex', gap: 'var(--space-2)' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            guardedAddTag();
-          }}
-        >
-          <input
-            value={newTagName}
-            onChange={(e) => {
-              setNewTagName(e.target.value);
-              if (tagNameError) setTagNameError(false);
-            }}
-            placeholder="New tag name"
-            // 16px avoids iOS Safari's input-zoom -- see ExercisePicker.jsx's fontSize comment.
-            // minWidth 0: a text field's default minimum (about 20 characters) pushed Add 6px off
-            // a 320px screen (Duet, Dec 13).
-            style={{
-              flex: 1,
-              minWidth: 0,
-              padding: '12px 14px',
-              border: `1px solid ${tagNameError ? 'var(--color-danger)' : 'var(--color-border)'}`,
-              borderRadius: 'var(--radius-md)',
-              fontSize: 16,
-            }}
-          />
-          <OfflineDisabledWrap message="Adding a tag needs a connection.">
-            <Button variant="dark" type="submit">
-              Add
-            </Button>
-          </OfflineDisabledWrap>
-        </form>
-        {tagNameError && (
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginTop: 6 }}>Enter a tag name.</div>
-        )}
-      </Card>
-
-      {/* Every login, not only the owner: a member can connect an AI app to their own training, and
-          anyone an AI app reads must be able to see it here (the handbook says so). The endpoints
-          behind it are anyMember. */}
-      <AiConnectionsSection />
-
-      {/* The whole Data section is household-wide: the export is EVERY person's history in one
-          file (EXPORT_ACCOUNT_DATA) and the import writes in bulk (IMPORT_DATA). Both are
-          owner-only, and both 403 for a member, so the section is hidden rather than shown with
-          two dead buttons.
-
-          A member is NOT locked out of their own data -- per-person export lives on History and
-          follows VIEW, so they can still take their own workouts out. Keeping the two apart is
-          the point: "members can see everyone" must not quietly become "any member can walk out
-          with the household's complete history in one click". */}
-      {isOwner && (
-      <>
-      <SectionLabel>Data</SectionLabel>
-      <Card size="dense" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 }}>
-          Download a CSV of every set ever logged, for every person on this account. One file per person, zipped together.
-        </div>
-        <OfflineDisabledWrap message="Exporting needs a connection.">
-          <Button
-            onClick={downloadAllPeopleZip}
-            disabled={!anyoneHasLoggedData}
-            title={anyoneHasLoggedData ? undefined : 'Nothing to export yet.'}
-            fullWidth
-          >
-            Export all data
-          </Button>
-        </OfflineDisabledWrap>
-
-        <div style={{ fontSize: 14, color: 'var(--color-muted)', margin: '18px 0 12px' }}>
-          Bring workouts in from a CSV or Excel file: one this app exported, or a spreadsheet of your
-          own. You choose who it belongs to, and see exactly what will be added before anything is saved.
-        </div>
-        {/* Importing is a Plus feature, so a Free household gets the explanation INSTEAD of a
-            button that would 403. Exporting above is deliberately not gated on either plan --
-            every household can always take its own data out. */}
-        {canImport ? (
-          <OfflineDisabledWrap message="Importing needs a connection.">
-            <Button onClick={() => setShowImportModal(true)} fullWidth>
-              Import data
-            </Button>
-          </OfflineDisabledWrap>
-        ) : (
-          <PlusUpsell plan={plan}>Importing past workouts is part of Plus.</PlusUpsell>
-        )}
-
-        {imports.length > 0 && (
-          <div style={{ marginTop: 20, borderTop: '1px solid var(--color-border)', paddingTop: 16 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-muted)', marginBottom: 10 }}>
-              Recent imports
-            </div>
-            {imports.map((batch) => (
-              <div key={batch.id} style={importRowStyle}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {batch.filename || 'Imported file'}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>
-                    {batch.personName} &middot; {formatDateLabel(toLocalDateStr(batch.createdAt))} &middot;{' '}
-                    {batch.setCount} {batch.setCount === 1 ? 'set' : 'sets'}
-                    {batch.undoneAt ? ' \u00b7 undone' : ''}
-                  </div>
-                </div>
-                {!batch.undoneAt && (
-                  <OfflineDisabledWrap message="Undoing an import needs a connection.">
-                    <Button onClick={() => confirmUndoImport(batch)} variant="ghost" size="sm">
-                      Undo
-                    </Button>
-                  </OfflineDisabledWrap>
-                )}
-              </div>
-            ))}
           </div>
-        )}
-      </Card>
-      </>
+        </Card>
+      ),
+    },
+    {
+      id: 'tags',
+      title: 'Tags',
+      value: tagsLoading ? null : String(tags.length),
+      body: (
+        <Card size="dense">
+          <div style={explainStyle}>
+            Shared tags anyone on this account can apply to exercises from an exercise&rsquo;s Customize screen.
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
+            {tagsLoading && [88, 64, 104, 72].map((w, i) => <Skeleton key={i} width={w} height={34} radius={999} />)}
+            {!tagsLoading &&
+              tags.map((t) => (
+                <div key={t.id} style={categoryChipStyle}>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</span>
+                  {/* An owner may always delete any tag. A member may delete only one they created
+                      AND that nobody else has applied yet; the server decides it: `t.deletable` is
+                      TagDto's own answer to "would DELETE succeed for me right now". Hidden rather
+                      than disabled -- see ProfileTab for why. */}
+                  {(!isMember || t.deletable) && (
+                    <OfflineDisabledWrap message="Deleting a tag needs a connection.">
+                      <button
+                        onClick={() => openConfirm("It will be removed from every exercise it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
+                        aria-label={`Delete tag ${t.name}`}
+                        style={{ background: 'none', border: 'none', color: 'var(--color-muted)', fontSize: 15, cursor: 'pointer' }}
+                      >
+                        &times;
+                      </button>
+                    </OfflineDisabledWrap>
+                  )}
+                </div>
+              ))}
+            {!tagsLoading && tags.length === 0 && (
+              <div style={{ fontSize: 13, color: 'var(--color-muted)' }}>No tags yet.</div>
+            )}
+          </div>
+
+          {/* A form, so Enter adds the tag the way it does in any form (1.5 test pass: only the Add
+              button did). The guarded handler is the one path either way, offline refusal included. */}
+          <form
+            style={{ display: 'flex', gap: 'var(--space-2)' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              guardedAddTag();
+            }}
+          >
+            <input
+              value={newTagName}
+              onChange={(e) => {
+                setNewTagName(e.target.value);
+                if (tagNameError) setTagNameError(false);
+              }}
+              placeholder="New tag name"
+              // 16px avoids iOS Safari's input-zoom. minWidth 0: a text field's default minimum
+              // (about 20 characters) pushed Add 6px off a 320px screen (Duet, Dec 13).
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '12px 14px',
+                border: `1px solid ${tagNameError ? 'var(--color-danger)' : 'var(--color-border)'}`,
+                borderRadius: 'var(--radius-md)',
+                fontSize: 16,
+              }}
+            />
+            <OfflineDisabledWrap message="Adding a tag needs a connection.">
+              <Button variant="dark" type="submit">
+                Add
+              </Button>
+            </OfflineDisabledWrap>
+          </form>
+          {tagNameError && (
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginTop: 6 }}>Enter a tag name.</div>
+          )}
+        </Card>
+      ),
+    },
+    // Every login, not only the owner: a member can connect an AI app to their own training, and
+    // anyone an AI app reads must be able to see it here (the handbook says so). Listed only where
+    // the connector is switched on, as the section itself renders nothing otherwise.
+    client?.aiConnections && {
+      id: 'ai',
+      title: 'Connected AI apps',
+      value: null,
+      body: <AiConnectionsSection bare />,
+    },
+    // The whole Data page is household-wide: the export is EVERY person's history in one file
+    // (EXPORT_ACCOUNT_DATA) and the import writes in bulk (IMPORT_DATA). Both are owner-only, and
+    // both 403 for a member, so the page is not listed rather than shown with two dead buttons.
+    //
+    // A member is NOT locked out of their own data -- per-person export lives on History and follows
+    // VIEW. Keeping the two apart is the point: "members can see everyone" must not quietly become
+    // "any member can walk out with the household's complete history in one click".
+    isOwner && {
+      id: 'data',
+      title: 'Data',
+      value: null,
+      body: (
+        <Card size="dense">
+          <div style={explainStyle}>
+            Download a CSV of every set ever logged, for every person on this account. One file per person, zipped together.
+          </div>
+          <OfflineDisabledWrap message="Exporting needs a connection.">
+            <Button
+              onClick={downloadAllPeopleZip}
+              disabled={!anyoneHasLoggedData}
+              title={anyoneHasLoggedData ? undefined : 'Nothing to export yet.'}
+              fullWidth
+            >
+              Export all data
+            </Button>
+          </OfflineDisabledWrap>
+
+          <div style={{ fontSize: 14, color: 'var(--color-muted)', margin: '18px 0 12px' }}>
+            Bring workouts in from a CSV or Excel file: one this app exported, or a spreadsheet of your
+            own. You choose who it belongs to, and see exactly what will be added before anything is saved.
+          </div>
+          {/* Importing is a Plus feature, so a Free household gets the explanation INSTEAD of a
+              button that would 403. Exporting above is deliberately not gated on either plan --
+              every household can always take its own data out. */}
+          {canImport ? (
+            <OfflineDisabledWrap message="Importing needs a connection.">
+              <Button onClick={() => setShowImportModal(true)} fullWidth>
+                Import data
+              </Button>
+            </OfflineDisabledWrap>
+          ) : (
+            <PlusUpsell plan={plan}>Importing past workouts is part of Plus.</PlusUpsell>
+          )}
+
+          {imports.length > 0 && (
+            <div style={{ marginTop: 20, borderTop: '1px solid var(--color-border)', paddingTop: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-muted)', marginBottom: 10 }}>
+                Recent imports
+              </div>
+              {imports.map((batch) => (
+                <div key={batch.id} style={importRowStyle}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {batch.filename || 'Imported file'}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>
+                      {batch.personName} &middot; {formatDateLabel(toLocalDateStr(batch.createdAt))} &middot;{' '}
+                      {batch.setCount} {batch.setCount === 1 ? 'set' : 'sets'}
+                      {batch.undoneAt ? ' \u00b7 undone' : ''}
+                    </div>
+                  </div>
+                  {!batch.undoneAt && (
+                    <OfflineDisabledWrap message="Undoing an import needs a connection.">
+                      <Button onClick={() => confirmUndoImport(batch)} variant="ghost" size="sm">
+                        Undo
+                      </Button>
+                    </OfflineDisabledWrap>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      ),
+    },
+  ].filter(Boolean);
+
+  const open = sectionId ? sections.find((x) => x.id === sectionId) : null;
+
+  return (
+    <div>
+      {open ? (
+        // A setting's own page: back to the list, its name, then its control and explanation.
+        <>
+          <BackLink onClick={goBack}>&larr; App settings</BackLink>
+          <h2 className="settings-detail-title">{open.title}</h2>
+          {open.body}
+        </>
+      ) : (
+        <>
+          <BackLink onClick={goBack}>&larr; Back</BackLink>
+          {/* An unknown address (a link to a page this login doesn't get, like Data for a member)
+              lands here, on the list, rather than on a blank page. */}
+          <nav aria-label="App settings" className="settings-list">
+            {sections.map((section) => (
+              <Link key={section.id} to={`/app/settings/${section.id}`} className="settings-row pressable">
+                <span className="settings-row-text">
+                  <span className="settings-row-name">{section.title}</span>
+                  {section.ownerOnly && <span className="settings-row-sub">{setByOwner}</span>}
+                </span>
+                {section.value != null && <span className="settings-row-value">{section.value}</span>}
+                <IconChevronRight size={18} aria-hidden="true" />
+              </Link>
+            ))}
+          </nav>
+
+          <SectionLabel>Legal</SectionLabel>
+          <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 24 }}>
+            <LegalLinks />
+            {/* A household's page, so only on a family account: a trainer's clients are not their
+                kids. Keyed on the server-derived noun (accountVocab), whose fallback is the family
+                one, so a snapshot from before vocab existed still shows it. */}
+            {vocab.account === 'household' && (
+              <div style={{ marginTop: 6 }}>
+                <FamilySafetyLink>How we keep kids safe</FamilySafetyLink>
+              </div>
+            )}
+          </div>
+
+          {/* The build stamp: the first thing any support conversation needs, so it belongs
+              somewhere you can just go and look. */}
+          <SectionLabel>About</SectionLabel>
+          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)' }}>
+            <div>Huddle · {APP_BUILD}</div>
+            {/* The app's one trademark claim, kept here rather than as a ™ on the sign-in lockup or
+                the header. Same sentence as the marketing footer (marketing.md); ™ becomes ®
+                everywhere together once the registration issues. */}
+            <div style={{ fontSize: 'var(--text-xs)', marginTop: 'var(--space-1)' }}>
+              Huddle™ and the Huddle logo are trademarks of Starner Consulting Co.
+            </div>
+          </div>
+        </>
       )}
 
       {showImportModal && (
@@ -630,38 +709,21 @@ export default function AppSettingsTab() {
           }}
         />
       )}
-
-      <SectionLabel>Legal</SectionLabel>
-      <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 24 }}>
-        <LegalLinks />
-        {/* A household's page, so only on a family account: a trainer's clients are not their
-            kids. Keyed on the server-derived noun (accountVocab), whose fallback is the family
-            one, so a snapshot from before vocab existed still shows it. */}
-        {vocab.account === 'household' && (
-          <div style={{ marginTop: 6 }}>
-            <FamilySafetyLink>How we keep kids safe</FamilySafetyLink>
-          </div>
-        )}
-      </div>
-
-      {/* The build stamp existed already, but the only place anyone could read it was inside Contact
-          Us's "What gets sent" disclosure -- i.e. you had to be filing a bug report, and had to
-          expand a panel, to find out which version you were on. It is the first thing any support
-          conversation needs, so it belongs somewhere you can just go and look. */}
-      <SectionLabel>About</SectionLabel>
-      <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)' }}>
-        <div>Huddle · {APP_BUILD}</div>
-        {/* The app's one trademark claim, kept here rather than as a ™ on the sign-in lockup or
-            the header: the notice does the legal work, and the brand stays clean where people look
-            at it. Same sentence as the marketing footer (marketing.md); ™ becomes ® everywhere
-            together once the registration issues. */}
-        <div style={{ fontSize: 'var(--text-xs)', marginTop: 'var(--space-1)' }}>
-          Huddle™ and the Huddle logo are trademarks of Starner Consulting Co.
-        </div>
-      </div>
     </div>
   );
 }
+
+// A setting's switch with its name beside it (N14).
+function SwitchRow({ label, children }) {
+  return (
+    <div className="settings-switch-row">
+      <span className="settings-switch-label">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+const explainStyle = { fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 };
 
 // Two of these render per person: a row label beside a compact SegmentedToggle.
 function IncrementPills({ rowLabel, options, selected, onSelect, disabled, online }) {
@@ -681,12 +743,7 @@ function IncrementPills({ rowLabel, options, selected, onSelect, disabled, onlin
   );
 }
 
-// The two Off/On choices (muscle highlighter, offline mode) and the privacy pair, in the order each
-// has always been shown.
-const OFF_ON_OPTIONS = [
-  { value: false, label: 'Off' },
-  { value: true, label: 'On' },
-];
+// The privacy pair, in the order it has always been shown. (The Off/On pairs are switches now.)
 const PRIVACY_OPTIONS = [
   { value: false, label: 'Private' },
   { value: true, label: 'Shared' },

@@ -56,7 +56,7 @@ async function logout(page: Page) {
   // against a deployed backend.
   await waitForOutboxDrain(page);
   await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 

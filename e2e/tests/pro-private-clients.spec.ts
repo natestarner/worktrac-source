@@ -104,7 +104,7 @@ test.describe('Pro — private clients', () => {
     await tagAs(sam.email, sam.password, privateTag);
 
     await loginAs(page, alex.email, alex.password);
-    await page.goto('/app/settings');
+    await page.goto('/app/settings/tags');
     // Positive control: Alex adds a tag of their own, which also refetches the list from the server
     // (an API-seeded row can sit behind the warmed cache for its staleTime). Once Alex's tag shows,
     // the list on screen is the server's answer, and Sam's tag must not be in it.
@@ -114,7 +114,7 @@ test.describe('Pro — private clients', () => {
     await expect(page.getByText(privateTag)).toHaveCount(0);
 
     await page.locator('.header-bar').getByRole('button').click();
-    await expect(page.getByRole('menuitem', { name: 'App Settings' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'App settings' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Plan & billing' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 

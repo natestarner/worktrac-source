@@ -10,7 +10,7 @@ import { goHardOffline, goOnline } from './support/offline';
 
 async function openContact(page) {
   await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Contact Us' }).click();
+  await page.getByRole('menuitem', { name: 'Contact us' }).click();
   await expect(page).toHaveURL(/\/app\/contact/);
 }
 
@@ -20,10 +20,10 @@ test.describe('Contact Us', () => {
 
     await page.locator('.header-bar').getByRole('button').click();
     const items = await page.getByRole('menuitem').allTextContents();
-    expect(items).toContain('Contact Us');
-    expect(items.indexOf('Contact Us')).toBeLessThan(items.indexOf('Logout'));
+    expect(items).toContain('Contact us');
+    expect(items.indexOf('Contact us')).toBeLessThan(items.indexOf('Sign out'));
 
-    await page.getByRole('menuitem', { name: 'Contact Us' }).click();
+    await page.getByRole('menuitem', { name: 'Contact us' }).click();
     await expect(page).toHaveURL(/\/app\/contact/);
     await expect(page.getByLabel('Subject')).toBeVisible();
     await expect(page.getByLabel('Details')).toBeVisible();

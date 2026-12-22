@@ -63,7 +63,7 @@ test.describe('duplicate exercises', () => {
 
     // Opened on the suffixed exercise, and it is the timed one -- the second stepper is Time.
     await expect(page.getByText('Ring Hold (Time)', { exact: true })).toBeVisible();
-    await expect(page.locator('.stepper-row').filter({ hasText: 'Time' })).toBeVisible();
+    await expect(page.locator('.stepper-row:has(input[aria-label="Time"])')).toBeVisible();
 
     // Both live in the picker, and they are now told apart at a glance.
     await backToPicker(page);

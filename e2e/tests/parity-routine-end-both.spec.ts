@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -32,7 +32,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     await expect(page.locator('.app-chrome').getByRole('button', { name: 'Sam', exact: true })).toBeVisible();
 
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, BENCH);
     await page.getByRole('button', { name: 'Save routine' }).click();

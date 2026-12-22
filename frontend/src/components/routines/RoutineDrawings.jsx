@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
+import { IconRepeat } from '../shared/icons';
 import { drawingGroups, drawingsLabel, initialsOf } from '../../utils/routineCard';
 
 // A routine's exercises as drawings, in play order, once each (the routines list hand-off). Warm-up and
-// cool-down sit apart with a gap; a Workout that repeats has the builder's orange line under it with
-// "×3" on it. More than fit scroll sideways and fade at the right edge, never "+N" (Nate).
+// cool-down sit apart with a gap; a Workout that repeats has the builder's orange line under it, broken
+// in the middle by a repeat icon and the count (Duet loop 5, N3). More than fit scroll sideways and fade at the right edge, never "+N" (Nate).
 //
 // Every square is cream in both themes (--exercise-art-ground, like ExerciseThumb), so a drawing never
 // floats on a dark card. An exercise with no drawing (your own), or a picture that fails to load (a
@@ -18,6 +19,7 @@ import { drawingGroups, drawingsLabel, initialsOf } from '../../utils/routineCar
 // the card's stretched link so it can be swiped.
 export default function RoutineDrawings({ routine, exerciseById, onOpen, limit = null }) {
   const scrollRef = useRef(null);
+  const repeatsRef = useRef(null);
   const [fade, setFade] = useState(false);
   let groups = drawingGroups(routine);
   if (limit != null) groups = firstN(groups, limit, exerciseById);
@@ -25,7 +27,18 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return undefined;
-    const update = () => setFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+    const update = () => {
+      setFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+      // The count sits in the middle of the part of the round you can SEE, so a round wider than the
+      // card keeps it on screen while it scrolls (N3: the old sticky "×3" did this at the edge).
+      const group = repeatsRef.current;
+      if (group) {
+        const start = Math.max(group.offsetLeft, el.scrollLeft);
+        const end = Math.min(group.offsetLeft + group.offsetWidth, el.scrollLeft + el.clientWidth);
+        const mid = end > start ? (start + end) / 2 - group.offsetLeft : group.offsetWidth / 2;
+        group.style.setProperty('--rep-x', `${Math.round(mid)}px`);
+      }
+    };
     update();
     el.addEventListener('scroll', update, { passive: true });
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
@@ -39,9 +52,7 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
   if (groups.length === 0) return null;
   const repeats = groups.some((g) => g.repeats);
   // The frame holds the row's taps, its name for a screen reader and the fade; the row inside it
-  // scrolls. The fade is an overlay on the frame, not a mask on the row, so the "×3" can sit above
-  // it: it sticks to the row's right edge while the repeating part runs on past it (Duet, round 1:
-  // at 390px it sat faint in the fade, at 320px it scrolled out of sight).
+  // scrolls. The fade is an overlay on the frame, not a mask on the row, so the count can sit above it.
   return (
     <div
       className={['routine-drawings', fade && 'routine-drawings--fade', limit != null && 'routine-drawings--strip']
@@ -56,13 +67,19 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
         {groups.map((group) => (
           <span
             key={group.section}
+            ref={group.repeats ? repeatsRef : undefined}
             className={`routine-drawings-group${group.repeats ? ' routine-drawings-group--repeats' : ''}`}
             aria-hidden="true"
           >
             {group.items.map((item) => (
               <Drawing key={item.exerciseId} item={item} exercise={exerciseById?.get(item.exerciseId)} />
             ))}
-            {group.repeats && <b className="routine-drawings-times">×{group.repeats}</b>}
+            {group.repeats && (
+              <b className="routine-drawings-times">
+                <IconRepeat size={12} />
+                {group.repeats}
+              </b>
+            )}
           </span>
         ))}
       </div>

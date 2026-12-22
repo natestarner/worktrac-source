@@ -19,6 +19,7 @@ import HistoryWindowNotice from '../shared/HistoryWindowNotice';
 import { IconTrendingUp } from '../shared/icons';
 import { rangeReachesPastWindow, windowLabel } from '../shared/historyWindowCopy';
 import Card from '../shared/Card';
+import Button from '../shared/Button';
 
 
 // One placeholder shape per real chart component below (ConsistencyHeatmap, WeeklyMetricChart,
@@ -207,11 +208,16 @@ export default function TrendsTab() {
   // the moment they clicked 4wk. hasAnyHistory is range-independent and separates the two.
   const hasActivityInRange = overview.weeks.some((w) => w.workoutCount > 0);
   if (!hasActivityInRange) {
+    // Someone who has never trained has no range to choose (Duet loop 5, N21): the toggle shows
+    // once there is anything at all, here or behind the Free window.
+    const neverTrained = !overview.hasAnyHistory && hiddenFromView === 0;
     return (
       <div>
-        <div style={rangeRowStyle}>
-          <RangeToggle weeks={trendsRangeWeeks} onChange={setTrendsRange} />
-        </div>
+        {!neverTrained && (
+          <div style={rangeRowStyle}>
+            <RangeToggle weeks={trendsRangeWeeks} onChange={setTrendsRange} />
+          </div>
+        )}
         {/* Three cases now, not two. "Try a wider range" is useless advice to someone on Free whose
             wider ranges are exactly what the window is clipping -- widening the range cannot reach
             what it is hiding, so saying so would send them in a circle. */}
@@ -222,6 +228,16 @@ export default function TrendsTab() {
             body="Earlier training is part of your full history."
             action={windowNotice}
           />
+        ) : neverTrained ? (
+          <EmptyState
+            fan={EMPTY_FAN}
+            title="No workouts logged yet"
+            action={
+              <Button variant="primary" onClick={() => navigate('/app/log')}>
+                Log a workout
+              </Button>
+            }
+          />
         ) : (
           <EmptyState
             icon={IconTrendingUp}
@@ -229,7 +245,7 @@ export default function TrendsTab() {
             body={
               overview.hasAnyHistory
                 ? 'Try a wider range.'
-                : 'Trends will show up here once a few sessions are in the books.'
+                : 'Trends show up here after a few workouts.'
             }
           />
         )}
@@ -277,3 +293,6 @@ export default function TrendsTab() {
     </div>
   );
 }
+
+// The empty Trends' drawings (N21).
+const EMPTY_FAN = ['barbell-back-squat', 'dumbbell-bicep-curl', 'push-up'];

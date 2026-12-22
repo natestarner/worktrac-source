@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { enterReorder, openRoutineMenu, routineCard, routineMenuItem, routineNames } from './support/routineCards';
 
@@ -63,10 +63,10 @@ test.describe('Family routines', () => {
     await addPerson(page, 'Sam');
 
     await routinesTab(page).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Family' })).toHaveCount(1);
-    await expect(page.getByRole('checkbox', { name: 'Timed' })).toHaveCount(1);
+    await expect(page.getByRole('switch', { name: 'Family' })).toHaveCount(1);
+    await expect(page.getByRole('switch', { name: 'Timed' })).toHaveCount(1);
   });
 
   test('the owner shares a routine, and a member sees it locked in their Family group', async ({ page, request }) => {
@@ -80,10 +80,10 @@ test.describe('Family routines', () => {
     await page.locator('.app-chrome').getByRole('button', { name: 'Nate', exact: true }).click();
 
     await routinesTab(page).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Family Night');
     await addExerciseToRoutine(page, BENCH);
-    const family = page.getByRole('checkbox', { name: 'Family' });
+    const family = page.getByRole('switch', { name: 'Family' });
     await expect(family).not.toBeChecked();
     await family.check();
     // Targets show only on a timed routine, and none is yet.

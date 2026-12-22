@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { loginAs, registerHousehold } from './support/auth';
-import { addExerciseToRoutine } from './support/exercises';
+import { addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { failNetwork } from './support/faults';
 
 // A device that has never held this person's routines signs in while every routines request
@@ -17,7 +17,7 @@ const NEED = 'Routines need a connection the first time.';
 test('routines on a new device with none held say they need a connection, never "no routines"', async ({ page, request, browser }) => {
   const email = await registerHousehold(page, request, 'Sloane');
   await page.getByRole('link', { name: 'Routines' }).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
   await addExerciseToRoutine(page, 'Barbell Bench Press');
   await page.getByRole('button', { name: 'Save routine' }).click();

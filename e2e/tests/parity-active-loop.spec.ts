@@ -106,7 +106,7 @@ forEachConnectivityMode<void>("the weight carries forward from today's previous 
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toHaveCount(1);
 
-    const weightRow = page.locator('.stepper-row').filter({ hasText: 'Weight' });
+    const weightRow = page.locator('.stepper-row:has(input[aria-label^="Weight"], input[aria-label^="Added"])');
     await expect
       .poll(async () => {
         const current = Number(await weightRow.locator('.stepper-value').inputValue());
@@ -257,7 +257,7 @@ forEachConnectivityMode<void>('switching exercises never shows the previous one\
   act: async (page) => {
     // Put a distinctive, unmistakably-not-a-default number in the draft, then leave for an
     // exercise that has no history at all. 25 is reachable by stepping, which works in every mode.
-    const weightRow = page.locator('.stepper-row').filter({ hasText: 'Weight' });
+    const weightRow = page.locator('.stepper-row:has(input[aria-label^="Weight"], input[aria-label^="Added"])');
     await expect
       .poll(async () => {
         const current = Number(await weightRow.locator('.stepper-value').inputValue());
@@ -283,7 +283,8 @@ forEachConnectivityMode<void>('switching exercises never shows the previous one\
       const seen = new Set();
       window.__weightSamples = seen;
       const sample = () => {
-        const el = document.querySelector('input[aria-label^="Weight"]');
+        // Either name: the bench press's box is "Weight (lb)", the pull-up's "Added (lb)".
+        const el = document.querySelector('input[aria-label^="Weight"], input[aria-label^="Added"]');
         if (el) seen.add(el.value);
         window.__weightSampler = requestAnimationFrame(sample);
       };
@@ -295,9 +296,10 @@ forEachConnectivityMode<void>('switching exercises never shows the previous one\
   assert: async (page) => {
     // Pull-up has no history in any mode, so the em dash is the one correct answer everywhere.
     await expect(logSetButton(page)).toBeVisible();
-    // Pull-up is a bodyweight exercise: once its (empty) history is known it reads 0 ("Added
-    // (lb)"). The frame sampler below is what proves no other number was ever painted.
-    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveValue('0');
+    // Pull-up is a bodyweight exercise: with no history its weight box waits behind "+ Add weight"
+    // (Duet loop 5, N32). The frame sampler below is what proves no other number was ever painted.
+    await expect(page.getByRole('button', { name: '+ Add weight', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveCount(0);
 
     // ...and it must have been the answer for every frame, not just the one this assertion
     // happened to land on. '25' here is the bench press's draft wearing the pull-up's name.

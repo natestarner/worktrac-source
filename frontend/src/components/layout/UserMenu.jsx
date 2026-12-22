@@ -9,6 +9,19 @@ import { planIncludes } from '../../utils/planFeatures';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { appReviewUrl, openInBrowser } from '../../lib/native';
+import {
+  IconClipboardList,
+  IconCreditCard,
+  IconHelp,
+  IconLock,
+  IconLogOut,
+  IconMail,
+  IconRepeat,
+  IconSliders,
+  IconStar,
+  IconUser,
+  IconUsers,
+} from '../shared/icons';
 
 // `booting` is passed by AppShellSkeleton only. That skeleton renders a REAL Header so the
 // boot paint matches the loaded one pixel-for-pixel -- but the tree it renders is guaranteed to
@@ -177,7 +190,7 @@ export default function UserMenu({ booting = false }) {
               with Profile / App Settings / Plan & billing / Help / Contact Us / Admin Portal /
               Logout / Log out anyway / Cancel, and none of them contains it. */}
           {!isMember && planIncludes(account?.plan, 'ROSTER') && (
-            <MenuItem label={`${capitalize(vocab.member)}s`} onClick={() => go('/app/roster')} />
+            <MenuItem icon={IconUsers} label={`${capitalize(vocab.member)}s`} onClick={() => go('/app/roster')} />
           )}
           {/* Per-PERSON, unlike everything else in this menu -- it opens on whoever is active in
               the person bar, which is how a trainer moves between clients without a second
@@ -196,10 +209,12 @@ export default function UserMenu({ booting = false }) {
               "Notes" already exists elsewhere; Playwright matches accessible names as a substring,
               so the overlap would break unrelated specs. See coaching.md. */}
           {planIncludes(account?.plan, 'CHECK_INS') && (
-            <MenuItem label="Check-ins" onClick={() => go('/app/check-ins')} />
+            <MenuItem icon={IconClipboardList} label="Check-ins" onClick={() => go('/app/check-ins')} />
           )}
-          <MenuItem label="Profile" onClick={() => go('/app/profile')} />
-          <MenuItem label="App Settings" onClick={() => go('/app/settings')} />
+          {/* Icons and sentence case (Duet loop 5, N26): "App settings", "Contact us", and "Sign
+              out" set apart at the bottom. */}
+          <MenuItem icon={IconUser} label="Profile" onClick={() => go('/app/profile')} />
+          <MenuItem icon={IconSliders} label="App settings" onClick={() => go('/app/settings')} />
           {/* "Plan & billing" -- checked against every other label on this screen for the
               substring rule below. It shares none, and crucially it is NOT "Upgrade to Plus":
               that string is the billing screen's own primary button, and a Free household
@@ -207,7 +222,7 @@ export default function UserMenu({ booting = false }) {
               name. The header badge is "Go Plus" for the same reason. */}
           {/* Owner-only: a client or assistant can change nothing here, and a client must not
               read the trainer's renewal date or client count (Pro test pass, 2026-12-05). */}
-          {isOwner && <MenuItem label="Plan & billing" onClick={() => go('/app/billing')} />}
+          {isOwner && <MenuItem icon={IconCreditCard} label="Plan & billing" onClick={() => go('/app/billing')} />}
           {/* Help sits directly above Contact Us so the menu reads as an escalation ladder:
               answer it yourself, then ask a human. Both labels deliberately share no substring
               with Profile / App Settings / Admin Portal / Logout / Log out anyway / Cancel --
@@ -215,14 +230,15 @@ export default function UserMenu({ booting = false }) {
               overlapping label here breaks specs elsewhere on this screen. "Help" is also
               checked against the Trends "?" buttons, whose names are full sentences
               ("What the consistency grid shows") and contain no "help". */}
-          <MenuItem label="Help" onClick={() => go('/app/help')} />
-          <MenuItem label="Contact Us" onClick={() => go('/app/contact')} />
+          <MenuItem icon={IconHelp} label="Help" onClick={() => go('/app/help')} />
+          <MenuItem icon={IconMail} label="Contact us" onClick={() => go('/app/contact')} />
           {/* The App Store's "write a review" page, always on hand beside Contact Us: praise goes
               one way, a problem the other, and neither is gated on the other. Only in the App
               Store app with the listing URL configured (appReviewUrl is null otherwise), so the
               web menu is unchanged. Opens in the App Store app itself, not the in-app sheet. */}
           {reviewUrl && (
             <MenuItem
+              icon={IconStar}
               label="Rate Huddle"
               onClick={() => {
                 setOpen(false);
@@ -233,7 +249,7 @@ export default function UserMenu({ booting = false }) {
           {isAdmin && (
             <>
               <div style={{ borderTop: '1px solid var(--color-border)' }} />
-              <MenuItem label="Admin Portal" onClick={() => go('/admin')} />
+              <MenuItem icon={IconLock} label="Admin Portal" onClick={() => go('/admin')} />
             </>
           )}
           {otherAccounts.length > 0 && (
@@ -246,6 +262,7 @@ export default function UserMenu({ booting = false }) {
               {otherAccounts.map((other) => (
                 <MenuItem
                   key={other.accountId}
+                  icon={IconRepeat}
                   label={`Switch to ${other.accountName}`}
                   disabled={switching}
                   onClick={() => requestSwitch(other)}
@@ -294,7 +311,7 @@ export default function UserMenu({ booting = false }) {
               </div>
             </div>
           ) : (
-            <MenuItem label="Logout" onClick={handleLogout} />
+            <MenuItem icon={IconLogOut} label="Sign out" onClick={handleLogout} muted />
           )}
         </div>
       )}
@@ -325,26 +342,36 @@ const cancelInlineStyle = {
   cursor: 'pointer',
 };
 
-function MenuItem({ label, onClick, disabled = false }) {
+// An icon (decoration, aria-hidden) before the label, which stays the item's whole accessible name.
+// `muted`: Sign out, quieter than the places the menu goes.
+function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, muted = false }) {
   return (
     <button
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
       style={{
-        display: 'block',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'var(--space-3)',
         width: '100%',
+        minHeight: 44,
         textAlign: 'left',
         background: 'none',
         border: 'none',
-        padding: '12px 16px',
+        padding: '10px 16px',
         fontSize: 14,
         fontWeight: 600,
-        color: 'var(--color-text)',
+        color: muted ? 'var(--color-muted)' : 'var(--color-text)',
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : 1,
       }}
     >
+      {ItemIcon && (
+        <span style={{ color: 'var(--color-muted)', display: 'inline-flex' }}>
+          <ItemIcon size={18} />
+        </span>
+      )}
       {label}
     </button>
   );

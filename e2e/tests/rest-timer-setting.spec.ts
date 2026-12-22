@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, prCelebration, tapLogSet } from './support/exercises';
+import { appSettingRow, leaveAppSettings, openAppSetting, openAppSettingsList, setSwitch } from './support/appSettings';
 
 // The rest timer is enabled by default and starts after every live set (see log-workout.spec.ts's
 // PR-celebration test). This covers the Settings screen's rest-timer section: it is household-wide
@@ -25,11 +26,9 @@ test.describe('Rest timer setting', () => {
     await prCelebration(page).click({ force: true }); // dismiss (scrim click)
     await expect(restReadout(page)).toBeVisible();
 
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
-    await expect(page.getByText('Rest Timer')).toBeVisible();
-    await page.getByRole('button', { name: 'Rest timer Off for Nate' }).click();
-    await page.getByRole('button', { name: /Back/ }).click();
+    await openAppSetting(page, 'Rest timer');
+    await setSwitch(page, 'Rest timer for Nate', false);
+    await leaveAppSettings(page);
 
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -38,10 +37,9 @@ test.describe('Rest timer setting', () => {
     await expect(page.getByText(/Session in progress/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
 
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
-    await page.getByRole('button', { name: 'Rest timer On for Nate' }).click();
-    await page.getByRole('button', { name: /Back/ }).click();
+    await openAppSetting(page, 'Rest timer');
+    await setSwitch(page, 'Rest timer for Nate', true);
+    await leaveAppSettings(page);
 
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -57,22 +55,26 @@ test.describe('Rest timer setting', () => {
 
     // Settings shows a toggle for BOTH people at once -- no need to switch the active
     // person to configure someone else's preference.
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
-    await expect(page.getByRole('button', { name: 'Rest timer On for Nate' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Rest timer On for Sam' })).toBeVisible();
+    await openAppSettingsList(page);
+    await expect(appSettingRow(page, 'Rest timer')).toContainText('2 of 2 on');
+    await appSettingRow(page, 'Rest timer').click();
+    const nate = page.getByRole('switch', { name: 'Rest timer for Nate', exact: true });
+    const sam = page.getByRole('switch', { name: 'Rest timer for Sam', exact: true });
+    await expect(nate).toHaveAttribute('aria-checked', 'true');
+    await expect(sam).toHaveAttribute('aria-checked', 'true');
 
     // Turning Sam's off must not affect Nate's.
-    await page.getByRole('button', { name: 'Rest timer Off for Sam' }).click();
-    await expect(page.getByRole('button', { name: 'Rest timer On for Nate' })).toBeVisible();
-    await page.getByRole('button', { name: /Back/ }).click();
+    await setSwitch(page, 'Rest timer for Sam', false);
+    await expect(nate).toHaveAttribute('aria-checked', 'true');
+    await leaveAppSettings(page);
 
     // Confirmed server-side, not per-device: reloading the app keeps Sam's preference off
     // and Nate's on.
     await page.reload();
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
-    await expect(page.getByRole('button', { name: 'Rest timer On for Nate' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Rest timer Off for Sam' })).toBeVisible();
+    await openAppSettingsList(page);
+    await expect(appSettingRow(page, 'Rest timer')).toContainText('1 of 2 on');
+    await appSettingRow(page, 'Rest timer').click();
+    await expect(nate).toHaveAttribute('aria-checked', 'true');
+    await expect(sam).toHaveAttribute('aria-checked', 'false');
   });
 });

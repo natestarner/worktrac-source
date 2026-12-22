@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, pickExercise, prCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, pickExercise, prCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 
 // The load-bearing half of moving the session banner into fixed bottom chrome: the bar must never
 // cover the end of a tab.
@@ -43,6 +43,8 @@ async function openLongTab(page: Page) {
   await page.locator('.header-bar').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Help' }).click();
   await expect(page).toHaveURL(/\/app\/help/);
+  // Its sections fold (Duet loop 5, N18): open the longest one so the page is long on any screen.
+  await page.getByRole('button', { name: 'Routines', exact: true }).click();
   // The handbook keeps laying out after its first paint, so wait until its height holds still:
   // measuring the bottom of a page that is still growing measures nothing.
   await expect
@@ -140,7 +142,7 @@ test.describe('Session bar stacking', () => {
     await registerHousehold(page, request, 'Toasty');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();

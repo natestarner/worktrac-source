@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -41,11 +41,11 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
     await page.locator('.app-chrome').getByRole('button', { name: 'Nate', exact: true }).click();
 
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Family Night');
     await addExerciseToRoutine(page, BENCH);
     await addExerciseToRoutine(page, PRESS);
-    await page.getByRole('checkbox', { name: 'Family' }).check();
+    await page.getByRole('switch', { name: 'Family' }).check();
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Family Night', { exact: true })).toBeVisible();
 

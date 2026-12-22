@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnExercise, dismissPrCelebration, pickExercise, routineBuilder, routinePicker, tapLogSet } from './support/exercises';
+import { addOwnExercise, dismissPrCelebration, pickExercise, routineBuilder, routinePicker, tapLogSet, showMyRoutines } from './support/exercises';
 import { API_ONLY, delayNetwork, failNetwork, failWithStatus } from './support/faults';
 import { troubleBanner, goOfflineButton, goBackOnlineButton, offlineSavedLocallyBanner, outboxCountText, waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
 
@@ -49,6 +49,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
   test('a Tier-3 write does not silently succeed while the backend is erroring, and is not gated (still online)', async ({ page, request }) => {
     await registerHousehold(page, request, 'Rory');
     await page.getByRole('link', { name: 'Routines' }).click();
+    await showMyRoutines(page);
 
     const newRoutineButton = page.getByRole('button', { name: 'New routine' });
     // Not gated -- useRequireOnline/OfflineDisabledWrap only react to navigator.onLine/the pin,
@@ -73,12 +74,15 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     await expect(routineBuilder(page)).toBeVisible();
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Push Day');
     await expect(routineBuilder(page).getByRole('button', { name: /^Reorder: Zorp Erroring Exercise/ })).toBeVisible();
-    await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Discard', exact: true }).click();
-    // Title and body are separate elements since this became an EmptyState, so the sentence can no
-    // longer be matched as one string.
-    await expect(page.getByText('No routines yet.')).toBeVisible();
-    await expect(page.getByText('Build one from your exercise library, then starting a workout is one tap.')).toBeVisible();
+    // Cancel keeps the work as a draft and asks nothing (Duet loop 5, N20); the list's Unsaved
+    // changes card is where it is thrown away.
+    await routineBuilder(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    const draft = page.getByRole('region', { name: 'Unsaved routine' });
+    await draft.getByRole('button', { name: 'Discard', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(draft).toHaveCount(0);
+    await showMyRoutines(page);
+    await expect(page.getByText('No routines yet.', { exact: true })).toBeVisible();
   });
 
   test('tapping "Go offline" from the trouble banner transitions cleanly into elected offline mode', async ({ page, request }) => {
@@ -98,6 +102,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
 
     // Tier-3 gating now applies -- it only reacts to the elected/hard-offline signal, not "trouble".
     await page.getByRole('link', { name: 'Routines' }).click();
+    await showMyRoutines(page);
     await expect(page.getByRole('button', { name: 'New routine' })).toBeDisabled();
 
     faults.stop();

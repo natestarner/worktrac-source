@@ -221,7 +221,7 @@ export default function Modal({
         right: 0,
         top: 'var(--visible-viewport-top, 0px)',
         height: 'var(--visible-viewport-height, 100%)',
-        background: 'rgba(28,27,25,0.45)',
+        background: 'var(--color-scrim)',
         display: 'flex',
         // Centred for the first layout only; held at that spot from then on (see `restTop` above).
         alignItems: isSheet ? 'flex-end' : holding ? 'flex-start' : 'center',
@@ -255,12 +255,12 @@ export default function Modal({
         // and the X with it.
         className="modal-panel"
         style={{
-          background: 'var(--color-surface)',
+          background: 'var(--color-dialog-surface)',
           // In light mode the dimmed scrim is far lighter than --color-surface, so the modal
           // edge reads clearly without help. In dark mode --color-surface is close enough to
           // the scrim-darkened backdrop that the two become indistinguishable -- the same
           // border every card elsewhere already uses fixes it in both themes at once.
-          border: '1px solid var(--color-border)',
+          border: '1px solid var(--color-dialog-border)',
           borderRadius: isSheet ? 'var(--radius-xl) var(--radius-xl) 0 0' : 'var(--radius-xl)',
           // No padding here -- the header and the content wrapper below each own their own
           // padding instead. See the comment on the header for why that split matters.
@@ -319,7 +319,7 @@ export default function Modal({
               alignItems: 'flex-start',
               justifyContent: title ? 'space-between' : 'flex-end',
               gap: 'var(--space-3)',
-              background: 'var(--color-surface)',
+              background: 'var(--color-dialog-surface)',
               padding: 'var(--space-6) var(--space-6) var(--space-2)',
             }}
           >

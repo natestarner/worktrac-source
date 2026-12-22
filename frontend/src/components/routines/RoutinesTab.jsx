@@ -18,13 +18,9 @@ import JoinRow from './JoinRow';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isTimedRoutine } from '../../utils/timedSteps';
 import { builderPath, routineReportPath } from './routineRoutes';
-import {
-  ROUTINE_SORTS,
-  filterRoutines,
-  routineChips,
-  routineSortLabel,
-  sortRoutines,
-} from '../../utils/routineCard';
+import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
+import { useGallery } from '../../hooks/useGallery';
+import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
@@ -44,7 +40,7 @@ import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { IconArrowUpDown, IconCheck, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
-import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
@@ -75,14 +71,20 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 //
 // The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
 // routine's page, Start starts it, and Copy to... / Edit / See report / Delete live in its ⋯
-// (RoutineMenuSheet). Above them: search, the sort menu (Your order, Recently done, Name A to Z, and
-// Reorder routines, which opens the mode below), the filter chips that match something, and a count.
+// (RoutineMenuSheet). Above them: search (which also matches the tag words and a trainer's name, since
+// Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
+// and Reorder routines, which opens the mode below).
+//
+// "My routines | Explore" (Duet loop 5, N7) switches between the person's list and Huddle's gallery.
+// It shows only while the gallery has a routine; someone with no routines of their own opens on
+// Explore, anyone with one on My routines. A list never held on this device (unavailable) is not "no
+// routines": it opens on My routines, which says it needs a connection.
 export default function RoutinesTab() {
   const navigate = useNavigate();
   const { activePersonId, clearRoutineDraft, routineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
-  const { openConfirm, showToast } = useUI();
+  const { openConfirm, showToast, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
@@ -97,7 +99,9 @@ export default function RoutinesTab() {
   const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [chip, setChip] = useState(null);
+  // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
+  const [view, setView] = useState(null);
+  const { routines: galleryRoutines } = useGallery();
   // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
   // 15 rou" reads as broken; the plain word does (Duet loop 4 round 2).
   const narrow = useMediaQuery('(max-width: 374px)');
@@ -131,10 +135,26 @@ export default function RoutinesTab() {
   // shows it (per person, PERSON_DEFAULTS.routineSort).
   const reordering = draftOrder !== null;
   const rows = reordering ? draftOrder : routines;
-  const chips = routineChips(routines, familyWord);
-  const activeChip = chips.some((c) => c.id === chip) ? chip : null;
-  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, chip: activeChip, chips });
-  const filtering = query.trim() !== '' || activeChip !== null;
+  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord });
+  const filtering = query.trim() !== '';
+  const hasExplore = galleryRoutines.length > 0;
+  const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
+  // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
+  // builder is theirs too: Cancel keeps it for the Unsaved changes card here (N20). The landing is
+  // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at
+  // boot, so usually it is) there is no switch and nothing to choose: My routines is held at once,
+  // even while their list is still loading (New routine is already on screen then), and the
+  // gallery arriving adds the switch without moving them. With one, it is held once their
+  // routines have settled (nothing in flight): back from saving a first routine, the list held is
+  // the empty one from before the save until its refetch lands, and holding that would keep them
+  // on Explore beside their new routine. A person switch clears it (the effect below).
+  const landing = hasExplore && noneOfTheirOwn && !unsaved ? 'explore' : 'mine';
+  if (view === null && (!hasExplore || (!loading && !isFetching))) setView(landing);
+  // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
+  // person on Explore, where the step pointed at nothing). It doesn't hold the view: Explore is
+  // still where they land once the tour is done.
+  const touringNewRoutine = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.NEW_ROUTINE;
+  const showing = !hasExplore || reordering || touringNewRoutine ? 'mine' : (view ?? landing);
   const unsavedTitle = unsavedName ?? 'New routine';
 
   // Back from a routine's page comes back to the same place in the list.
@@ -149,7 +169,7 @@ export default function RoutinesTab() {
     setActiveId(null);
     setLiveMessage('');
     setQuery('');
-    setChip(null);
+    setView(null);
     setMenuRoutine(null);
   }, [activePersonId]);
 
@@ -220,7 +240,6 @@ export default function RoutinesTab() {
     setSortOpen(false);
     setRoutineSort('own');
     setQuery('');
-    setChip(null);
     setDraftOrder(routines);
   }
 
@@ -271,14 +290,16 @@ export default function RoutinesTab() {
   }
 
   const activeRoutine = activeId == null ? null : rows.find((r) => r.id === activeId);
-  const hasList = !loading && !unavailable && routines.length > 0;
+  const mine = showing === 'mine';
+  const hasList = mine && !loading && !unavailable && routines.length > 0;
   // Nothing yet: the empty state carries "New routine" itself (the hand-off), so the top row steps
   // aside. One button either way: e2e and the tour find it by its name and anchor.
-  const empty = !loading && !unavailable && routines.length === 0 && !unsaved;
+  const empty = mine && noneOfTheirOwn && !unsaved;
 
   // `compact`: the round orange + at the end of the search row (Duet loop 4), named "New routine"
   // exactly as the full button is, so e2e and the tour find it either way.
-  const newRoutineButton = (style, { compact = false } = {}) => (
+  // `filled`: the empty state's one button is the screen's primary (Duet loop 5, N21).
+  const newRoutineButton = (style, { compact = false, filled = false } = {}) => (
     <OfflineDisabledWrap message="Creating a routine needs a connection.">
       <ReadOnlyWrap personId={activePersonId}>
         <Button
@@ -286,7 +307,7 @@ export default function RoutinesTab() {
           onClick={() => openBuilder(null)}
           data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
           style={style}
-          variant={compact ? 'primary' : undefined}
+          variant={compact || filled ? 'primary' : undefined}
           className={compact ? 'routines-new' : undefined}
           aria-label={compact ? 'New routine' : undefined}
         >
@@ -305,7 +326,21 @@ export default function RoutinesTab() {
           "New routine" has the top row to itself; in reorder mode "Done" takes it as the only
           primary on screen. Reorder routines moved into the sort menu (the hand-off). */}
       {/* With a list, New routine is the + in the search row; this row is then only reorder's Done. */}
-      {!empty && (reordering || !hasList) && (
+      {hasExplore && !reordering && (
+        <SegmentedToggle
+          ariaLabel="Routines or Explore"
+          fill
+          className="routines-view-switch"
+          value={showing}
+          onChange={setView}
+          options={[
+            { label: 'My routines', value: 'mine' },
+            { label: 'Explore', value: 'explore' },
+          ]}
+        />
+      )}
+
+      {mine && !empty && (reordering || !hasList) && (
         <div style={actionRowStyle}>
           {reordering ? (
             <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
@@ -322,7 +357,7 @@ export default function RoutinesTab() {
 
       {/* Continue is NOT gated: going back to the builder is not a write, and the work is on this
           device. Its Save is what needs a connection. */}
-      {unsaved && !reordering && (
+      {mine && unsaved && !reordering && (
         <Card as="section" size="dense" className="routine-draft-card" aria-label="Unsaved routine">
           <div className="routine-draft-text">
             <div className="routine-draft-label">Unsaved changes</div>
@@ -339,11 +374,8 @@ export default function RoutinesTab() {
         </Card>
       )}
 
-      {/* Explore (Duet loop 2, A): Huddle's own routines. On top only while the person has no
-          routines of their own; below their list once they have one (round 1: at 320px it filled the
-          first screen and hid the person's own routines). Renders nothing until the gallery has a
-          routine to show. */}
-      {!reordering && !loading && !hasList && <ExploreSection owned={routines} />}
+      {/* Explore (Duet loop 2, A): Huddle's own routines, the switch's second view (N7). */}
+      {!mine && <ExploreSection owned={routines} />}
 
       {hasList && !reordering && (
         <div className="routines-controls">
@@ -358,7 +390,7 @@ export default function RoutinesTab() {
               enterKeyHint="search"
             />
             {/* Icon only (Duet round 1: as text it cut the search hint to "Search 15 rou" at 390px);
-                the sort it names is the small label at the end of the chip row, and in its name. */}
+                the sort it names is in its name, and checked in its menu (N6: no label beside it). */}
             <button
               type="button"
               className="routines-sort-button pressable"
@@ -370,28 +402,7 @@ export default function RoutinesTab() {
             </button>
             {newRoutineButton(undefined, { compact: true })}
           </div>
-          <div className="routines-chip-row">
-            {chips.length > 0 && (
-              <div className="routines-chips" role="group" aria-label="Filter routines">
-                {chips.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className="routines-chip pressable"
-                    aria-pressed={activeChip === c.id}
-                    onClick={() => setChip(activeChip === c.id ? null : c.id)}
-                  >
-                    {c.label} <span className="routines-chip-count">{c.count}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {/* aria-hidden: the sort button's name already says it. */}
-            <span className="routines-sort-label" aria-hidden="true">
-              {routineSortLabel(routineSort)}
-            </span>
-          </div>
-          {/* The count is in the search hint; "3 of 14" only while a search or filter narrows it. The
+          {/* The count is in the search hint; "3 of 14" only while a search narrows it. The
               live region stays mounted, empty when idle, so a screen reader hears each change. */}
           <div className="routines-count" aria-live="polite">
             {filtering ? `${shown.length} of ${routines.length}` : ''}
@@ -399,7 +410,7 @@ export default function RoutinesTab() {
         </div>
       )}
 
-      {loading && (
+      {mine && loading && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {Array.from({ length: 3 }).map((_, i) => (
             <Card key={i} className="routine-card routine-card--skeleton">
@@ -419,7 +430,7 @@ export default function RoutinesTab() {
         </div>
       )}
 
-      {!loading && unavailable && (
+      {mine && !loading && unavailable && (
         <EmptyState
           icon={IconClipboardList}
           title="Routines need a connection the first time."
@@ -436,8 +447,7 @@ export default function RoutinesTab() {
             ))}
           </div>
           <div className="empty-state-title routines-empty-title">No routines yet.</div>
-          <div className="empty-state-body">Build one from your exercise library, then starting a workout is one tap.</div>
-          {newRoutineButton(undefined)}
+          {newRoutineButton(undefined, { filled: true })}
         </div>
       )}
 
@@ -514,8 +524,6 @@ export default function RoutinesTab() {
           ))}
         </div>
       )}
-
-      {hasList && !reordering && <ExploreSection owned={routines} />}
 
       {sortOpen && (
         <Modal title="Sort routines" onClose={() => setSortOpen(false)} align="bottom" width={480}>

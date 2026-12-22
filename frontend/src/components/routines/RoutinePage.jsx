@@ -10,19 +10,21 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { formatRestTime } from '../../utils/datetime';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
-import { routineMeta, routineWho } from '../../utils/routineCard';
+import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, roundsOf, sectionOf } from '../../utils/timedSteps';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import HuddleMark from '../shared/HuddleMark';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
+import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList } from '../shared/icons';
+import { IconClipboardList, IconLock } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
 import { showsTargets } from './routineDraft';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -32,7 +34,8 @@ import { useRoutineStart } from './useRoutineStart';
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, the name, the meta
 // line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down.
 // A bar at the bottom holds Start and Edit (Your targets for someone following a family routine
-// somebody else manages, on a timed routine only), and nothing to start for someone who can only look.
+// somebody else manages, on a timed routine only). Someone who can only look gets no bar at all (Duet
+// loop 5, N23): the notice at the top already says whose it is.
 //
 // It reads the routine from the list this device already holds (useRoutines), never a request of its
 // own, so it opens offline and after a reload exactly as the list last read it: one code path in every
@@ -48,7 +51,7 @@ export default function RoutinePage() {
   const fromLog = location.state?.from === 'log';
   const goBack = useGoBack(fromLog ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
-  const { account } = useAuth();
+  const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
@@ -103,6 +106,7 @@ export default function RoutinePage() {
             routine={routine}
             personId={activePersonId}
             canWrite={canWritePerson(activePersonId)}
+            ownerName={(people ?? []).find((p) => String(p.id) === String(activePersonId))?.name ?? null}
             familyAccess={hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES)}
             onStart={() => startRoutine(routine)}
             onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
@@ -122,40 +126,48 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   if (cover) {
-    // A shared link's page (Duet loop 4): a cover with the routine's own drawings and its name, then
-    // chips for its kind, length and size, and who shared it. The steps are the routine page's own.
-    const chips = [
-      ...(routine.family === true ? [familyWord] : []),
-      ...(timed ? ['Timed'] : []),
-      ...routineMeta(routine).split(' · '),
-    ];
+    // A shared link's page (Duet loop 4), on the dark brand cover (Duet loop 5, N12, option 3): cream
+    // drawing tiles, the name, who it is by (Huddle's own mark for Huddle's routines), and one plain
+    // facts line with the length in amber, no pill shapes. The steps are the routine page's own.
+    const facts = routineFacts(routine, exerciseById, { full: true });
+    const byHuddle = (sharedBy ?? '').trim().toLowerCase() === 'huddle';
     return (
       <>
         <div className="shared-cover">
           {coverLogo}
           {routine.exercises.length > 0 && (
             <div className="shared-cover-drawings" aria-hidden="true">
-              <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={3} />
+              <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
             </div>
           )}
           <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
+          {who && (
+            <div className="shared-by">
+              {byHuddle ? (
+                <HuddleMark size={18} hairline="transparent" />
+              ) : (
+                <span className="shared-by-initial" aria-hidden="true">{(sharedBy ?? '?').charAt(0)}</span>
+              )}
+              {/* Its own element, so the words are one text ("Shared by Pat"), not "PShared by Pat". */}
+              <span>{byHuddle ? 'By Huddle' : who}</span>
+            </div>
+          )}
+          <p className="shared-cover-facts">
+            <span className="shared-cover-lead">{facts.lead}</span>
+            {facts.rest.map((fact) => ` · ${fact}`).join('')}
+          </p>
         </div>
-        <ul className="shared-chips" aria-label="About this routine">
-          {chips.map((chip) => (
-            <li key={chip} className="shared-chip">{chip}</li>
-          ))}
-        </ul>
-        {who && (
-          <div className="routine-page-who shared-by">
-            <span className="shared-by-initial" aria-hidden="true">{(sharedBy ?? '?').charAt(0)}</span>
-            {/* Its own element, so the words are one text ("Shared by Pat"), not "PShared by Pat". */}
-            <span>{who}</span>
-          </div>
+        {/* Under the dark cover the list needs a heading of its own (Duet loop 5, round 2). */}
+        {routine.exercises.length > 0 && (
+          <SectionLabel as="h2" className="shared-steps-label">
+            Exercises
+          </SectionLabel>
         )}
         <Steps routine={routine} exerciseById={exerciseById} />
       </>
     );
   }
+  const extra = routineMetaExtra(routine);
 
   return (
     <>
@@ -167,13 +179,13 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
         </div>
       )}
       <h1 className="routine-page-title">{routine.name}</h1>
-      {(routine.family === true || timed) && (
-        <div className="routine-card-tags">
-          {routine.family === true && <span className="routine-tag">{familyWord}</span>}
-          {timed && <span className="routine-tag">Timed</span>}
-        </div>
-      )}
+      <div className="routine-card-tags">
+        {routine.family === true && <span className="routine-tag">{familyWord}</span>}
+        <span className="routine-tag">{timed ? 'Timed' : 'Self-paced'}</span>
+      </div>
       <div className="routine-page-meta">{routineMeta(routine)}</div>
+      {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
+      {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {who && <div className="routine-page-who">{who}</div>}
       <Steps routine={routine} exerciseById={exerciseById} />
     </>
@@ -240,12 +252,15 @@ function stepTime(step) {
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
 // session bar sets while it is on screen), full width, at the height of the old Start routine button.
-function PageBar({ routine, personId, canWrite, familyAccess, onStart, onOpenPlayer, onEdit }) {
+function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart, onOpenPlayer, onEdit }) {
+  // Someone else's routine: whose it is, with a lock, where Start would be (Duet loop 5, N23), as the
+  // card does. In flow, not the sticky bar: there is nothing to press.
   if (!canWrite) {
     return (
-      <div className="routine-page-bar">
-        <span className="routine-card-viewonly">View only</span>
-      </div>
+      <p className="routine-page-viewonly">
+        <IconLock size={16} />
+        {ownerName ? `${ownerName}’s routine` : 'View only'}
+      </p>
     );
   }
   const editable = routine.editable !== false;

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 
 // The player after the app is reloaded or killed (phase 4, "When the run is interrupted"). The run
 // is written to the device synchronously on every change and moved on by the wall clock, so a
@@ -16,11 +16,11 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await setEarlyAccess(request, email, 'timed_routines');
   await page.reload();
   await page.getByRole('link', { name: 'Routines' }).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   const builder = routineBuilder(page);
   await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
   await addExercisesToRoutine(page, ['Run', 'Plank']);
-  await builder.getByRole('checkbox', { name: 'Timed' }).check();
+  await builder.getByRole('switch', { name: 'Timed' }).check();
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 

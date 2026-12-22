@@ -47,6 +47,6 @@ test('a phone held upright draws no empty sets column', async ({ page, request }
   await page.setViewportSize({ width: 390, height: 844 });
   await registerHousehold(page, request, 'Imre');
   await pickExercise(page, BENCH);
-  await expect(page.getByText(/^Last time/).first()).toBeVisible();
+  await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
   await expect(page.locator('.log-sets-empty')).toBeHidden();
 });
