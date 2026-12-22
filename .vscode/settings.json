@@ -4,17 +4,17 @@
   "spring-boot.ls.java.home": null,
   "spring-boot.ls.javahome": null,
 
-  "editor.formatOnSave": true,
-  "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
 
   "[java]": {
+    "editor.formatOnSave": true,
     "editor.defaultFormatter": "redhat.java",
     "editor.tabSize": 4
   },
 
   "[yaml]": {
+    "editor.formatOnSave": true,
     "editor.defaultFormatter": "redhat.vscode-yaml",
     "editor.tabSize": 2
   },
@@ -38,10 +38,6 @@
   },
 
   "js/ts.preferences.importModuleSpecifier": "relative",
-
-  "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": "explicit"
-  },
 
   "terminal.integrated.cwd": "${workspaceFolder}",
   "terminal.integrated.defaultProfile.windows": "Git Bash",

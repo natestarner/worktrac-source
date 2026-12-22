@@ -73,9 +73,10 @@ converts into a connectivity state.
 ### B. The server answers, but not with success
 
 The crucial asymmetry: **a fulfilled 5xx does not trip lie-fi.** The server answered, so
-`recordSuccess()` runs and the consecutive-failure counter resets. A cold-starting Container App
-returning 503 is therefore a *different* code path from an unreachable one, not a variant of it.
-Both must work; neither implies the other has been tested.
+`recordSuccess()` runs and the consecutive-failure counter resets. A backend answering 503
+is therefore a *different* code path from an unreachable one, not a variant of it. Both must work;
+neither implies the other has been tested. (A cold start on lower is the unreachable kind: the
+ingress holds the connection ~35s, so the client's 15s abort fires first. Measured 2026-09-02.)
 
 Pool exhaustion is the same shape from the other end. It used to be: Hikari's max is 10, and
 lower/prod set `connection-timeout: 60000`, so under load a request hung past the client's abort and

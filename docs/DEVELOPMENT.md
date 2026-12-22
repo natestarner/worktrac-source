@@ -97,7 +97,7 @@ Why one port is enough, and what had to change for it:
   tests get their own isolated database via Testcontainers, independent of your local stack.
 - `bash scripts/e2e.sh` runs Playwright e2e against **this worktree's own** running stack
   (`E2E_BASE_URL=http://localhost:<FRONTEND_PORT>`) — see the e2e section of
-  `.claude/commands/deploy-to-lower.md` for the full flow.
+  `.claude/skills/deploy-to-lower/local-e2e.md` for the full flow.
 
 ## One-time host setup (optional, for backend test parallelism)
 

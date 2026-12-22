@@ -65,10 +65,15 @@ Nate relays. (From loop 2 on.)
 
 After a clean round:
 
-1. Add tests to the repo's bar (`CLAUDE.md`: any new endpoint or user-facing feature needs
+1. **Review the code.** Duet tests as a user and `main` needs no approvals, so this is the only code
+   review there is. Run `/code-review` on every feature; `/resilience-review` too when writes,
+   caching, connectivity or persisted state change; `/security-review` too when sign-in, billing,
+   sharing links or the AI connector change. Fix what affects correctness or security, and record
+   what you rejected and why in the notes file. If a fix changes what a user sees, Duet retests it.
+2. Add tests to the repo's bar (`CLAUDE.md`: any new endpoint or user-facing feature needs
    coverage, including Playwright e2e; `.claude/rules/*-tests.md`).
-2. Run the local e2e (`cd e2e && bash ../scripts/e2e.sh`) and get CI green on the PR.
-3. **Only if Duet's brief for this feature allows a lower deploy:** run `/deploy-to-lower`, which
+3. Run the local e2e (`cd e2e && bash ../scripts/e2e.sh`) and get CI green on the PR.
+4. **Only if Duet's brief for this feature allows a lower deploy:** run `/deploy-to-lower`, which
    squash-merges the PR and watches the lower deploy to green.
 
 ⚠️ **Merging to `main` is itself a lower deploy** -- `ci.yml`'s `promote-to-lower` runs on every

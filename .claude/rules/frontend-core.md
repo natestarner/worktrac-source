@@ -8,7 +8,7 @@ paths:
 Applies to all frontend source. Full narrative: `docs/architecture/frontend-state.md`,
 `docs/architecture/offline-mode.md` and `docs/architecture/design-system.md`.
 
-Style: JavaScript/React, **2-space** indentation, ESLint + Prettier.
+Style: JavaScript/React, **2-space** indentation, linted by oxlint (`npm run lint`).
 
 ## Styling: use the tokens and the primitives
 

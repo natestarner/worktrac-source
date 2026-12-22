@@ -56,7 +56,7 @@ if [ -f "$SCRIPT_DIR/worktree-env.sh" ]; then
 else
   # Isolated per-worktree stacks aren't wired up yet in this checkout -- fall back to the
   # historical fixed-port flow (assumes you've already started the backend/frontend yourself,
-  # e.g. via `/run-local`, matching .claude/commands/deploy-to-lower.md's e2e section).
+  # e.g. via `/run-local`, matching .claude/skills/deploy-to-lower/local-e2e.md's e2e section).
   echo "scripts/worktree-env.sh not found -- assuming the app is already running on the" >&2
   echo "historical fixed ports (backend :8080, frontend :3000). Start it first if it isn't." >&2
   FRONTEND_PORT="${FRONTEND_PORT:-3000}"
