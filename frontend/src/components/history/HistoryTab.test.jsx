@@ -357,6 +357,9 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
         initialEntries: [{ pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 9, exerciseName: 'Zorp Press' } } }],
       });
 
+    beforeEach(() => useHistoryWindow.mockReturnValue({ historyWindow: { windowStart: null, hiddenSessions: 0, earliestHiddenAt: null } }));
+    afterEach(() => useHistoryWindow.mockReturnValue({ historyWindow: null }));
+
     it('says it is not logged yet, with no "0 of" count, and offers the way back', async () => {
       arrive();
       expect(await screen.findByText('No Zorp Press logged yet.')).toBeInTheDocument();
@@ -373,7 +376,27 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
       arrive();
       expect(await screen.findByText('No exercises match this filter.')).toBeInTheDocument();
       expect(screen.queryByText('No Zorp Press logged yet.')).toBeNull();
+    });
+
+    it('claims nothing before the server has said whether anything is hidden (offline, Free)', async () => {
       useHistoryWindow.mockReturnValue({ historyWindow: null });
+      arrive();
+      expect(await screen.findByText('No exercises match this filter.')).toBeInTheDocument();
+      expect(screen.queryByText('No Zorp Press logged yet.')).toBeNull();
+    });
+
+    it('claims nothing while a set of it is still waiting to sync', async () => {
+      const { queryClient } = arrive();
+      expect(await screen.findByText('No Zorp Press logged yet.')).toBeInTheDocument();
+      await act(async () => {
+        queryClient.getMutationCache().build(
+          queryClient,
+          { mutationKey: ['logSet'] },
+          { status: 'pending', isPaused: true, variables: { personId: 7, tempId: 'optimistic-z', exerciseId: 9, weight: 50, reps: 5, unit: 'lb' } },
+        );
+      });
+      expect(await screen.findByText('No exercises match this filter.')).toBeInTheDocument();
+      expect(screen.queryByText('No Zorp Press logged yet.')).toBeNull();
     });
   });
 

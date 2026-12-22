@@ -35,6 +35,7 @@ describe('ServiceWorkerUpdater', () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(updateSW).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Later' })).toBeDisabled();
   });
 
   it('can be dismissed without reloading (never interrupts a workout)', () => {

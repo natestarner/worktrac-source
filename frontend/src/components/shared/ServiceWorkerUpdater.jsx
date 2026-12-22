@@ -77,6 +77,8 @@ export default function ServiceWorkerUpdater() {
       <button
         type="button"
         className="pressable pressable-subtle"
+        // Once Reload is tapped the page is going, so there is no later to put it off to.
+        disabled={reloading}
         onClick={() => setDismissed(true)}
         style={{
           padding: 'var(--space-2) var(--space-3)',

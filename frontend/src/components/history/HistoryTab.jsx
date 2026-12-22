@@ -5,6 +5,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
@@ -120,6 +121,8 @@ export default function HistoryTab() {
 
   return <HistoryTabContent key={activePersonId} initialExerciseFilter={seed} initialRevealSessionId={revealSeed} />;
 }
+
+const NO_ENTRIES = [];
 
 function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null }) {
   const navigate = useNavigate();
@@ -273,13 +276,25 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   // original copy rather than guessing. Both branches render something honest; only one is a fact.
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
+  // Sets this list doesn't have yet: still queued, or saved since it was fetched.
+  const notYetHere = useSessionEntries({
+    personId: activePersonId,
+    serverEntries: NO_ENTRIES,
+    exercises: NO_ENTRIES,
+    confirmedAfter: updatedAt ?? 0,
+  });
+
   // Filtered to one exercise (and nothing else) with none of it anywhere: "not logged yet", not "nothing
-  // matches". Only where everything they logged is on screen: on Free it may be in the older workouts.
+  // matches". Only where everything they logged is on screen: on Free it may be in the older workouts (so
+  // not while the server hasn't said, `historyWindow` null), and a set just logged may still be queued.
   const neverLogged =
     !loading &&
     history.length > 0 &&
     filteredSessions.length === 0 &&
-    hiddenFromView === 0 &&
+    historyWindow?.hiddenSessions === 0 &&
+    !notYetHere.some(
+      (e) => e.exerciseId === filter.exerciseFilter?.exerciseId || e.exerciseName === filter.exerciseFilter?.exerciseName,
+    ) &&
     filter.exerciseFilter != null &&
     !filter.text.trim() &&
     filter.selectedTagIds.size === 0 &&

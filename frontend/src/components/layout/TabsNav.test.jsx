@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import TabsNav from './TabsNav';
 
 function renderAt(pathname, logPath) {
@@ -33,6 +33,26 @@ describe('TabsNav Log tab', () => {
   it('stays lit on the Log page while its link still names the exercise just left', () => {
     const log = renderAt('/app/log', '/app/log/exercise/42');
     expect(log).toHaveClass('is-active');
+  });
+
+  // Back keeping its place is the browser's own scroll memory: keyboard-scroll.spec.ts.
+  describe('opening a tab at its top', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('scrolls to the top on a tap', () => {
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      renderAt('/app/log');
+      expect(scrollTo).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('link', { name: 'History' }));
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('leaves the page where it is when the tab opens in a new window', () => {
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      renderAt('/app/log');
+      fireEvent.click(screen.getByRole('link', { name: 'History' }), { ctrlKey: true });
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
   });
 
   it('links to the Log page when nothing is passed (the boot skeleton)', () => {

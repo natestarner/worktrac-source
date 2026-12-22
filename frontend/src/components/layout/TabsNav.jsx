@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 
@@ -30,12 +31,23 @@ const TABS = [
 // A routine's page opened from the Log page's "Start a routine" list (`state.from === 'log'`, the
 // same flag its "← Log" reads) is still the Log tab's, so Log stays lit there and Routines doesn't
 // (Duet, round 1).
-// The page is one long document, so a tab opened as far down as the last one had been scrolled. Here and
-// not on every change of route: Back to a list returns to its place in it (routinePageNav.js).
-const openAtTop = () => window.scrollTo(0, 0);
-
 export default function TabsNav({ logPath = '/app/log' }) {
-  const { pathname, state } = useLocation();
+  const location = useLocation();
+  const { pathname, state } = location;
+  // The page is one long document, so a tab opened as far down as the last one had been scrolled. Only
+  // from a tap on a tab: Back to a list returns to its place in it (routinePageNav.js). ⚠️ And only once
+  // the new route is in: the browser saves the page being left's scroll at the push, so scrolling in the
+  // tap itself made Back open that page at its top (same trap as the search screen's, log-screen.md).
+  const tapped = useRef(false);
+  const openAtTop = (e) => {
+    // Opening it in a new browser tab or window leaves this page where it is.
+    tapped.current = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+  };
+  useLayoutEffect(() => {
+    if (!tapped.current) return;
+    tapped.current = false;
+    window.scrollTo(0, 0);
+  }, [location]);
   const routineFromLog = pathname.startsWith('/app/routines/') && state?.from === 'log';
   const onLog = pathname === '/app/log' || pathname.startsWith('/app/log/') || routineFromLog;
   return (

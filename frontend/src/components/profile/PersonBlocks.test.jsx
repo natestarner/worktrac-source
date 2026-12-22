@@ -58,6 +58,17 @@ describe('ColorBlock', () => {
     await waitFor(() => expect(swatch('Violet')).toHaveAccessibleName('Violet, chosen'));
   });
 
+  it('keeps showing a color that was saved when the people list can’t be read back', async () => {
+    setPersonColor.mockResolvedValue({});
+    refreshPeople.mockRejectedValue(new Error('timed out'));
+    render(<ColorBlock person={NATE} />);
+    fireEvent.click(swatch('Plum'));
+    await waitFor(() => expect(refreshPeople).toHaveBeenCalled());
+    await act(async () => {});
+    expect(swatch('Plum')).toHaveAccessibleName('Plum, chosen');
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
   it('says in words why the colors are off without a connection', () => {
     act(() => onlineManager.setOnline(false));
     render(<ColorBlock person={NATE} />);

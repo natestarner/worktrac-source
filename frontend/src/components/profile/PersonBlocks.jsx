@@ -94,11 +94,14 @@ export function ColorBlock({ person }) {
       waiting.current = null;
       const saved = await save(next);
       if (!saved) waiting.current = null;
-      // Failed or not, what the server has is what shows. A read that fails leaves the list as it was.
-      if (!waiting.current) await refreshPeople().catch(() => {});
+      // Failed or not, what the server has is what shows. Saved but not read back (a weak connection), the
+      // color tapped stays: the list still has the old one, and going back to it read as a failed save.
+      if (!waiting.current) {
+        const read = await refreshPeople().then(() => true, () => false);
+        if (!waiting.current && (read || !saved)) setPicked(null);
+      }
     }
     saving.current = false;
-    setPicked(null);
   }
 
   return (
