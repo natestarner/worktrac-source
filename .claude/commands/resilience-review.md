@@ -1,5 +1,6 @@
 ---
 description: Review the current diff against the degraded-conditions contract — the four-axis condition matrix, the mechanism catalog, and the register of sanctioned divergences. Use when the user says "resilience review", "check this against the conditions", "does this work offline", or before shipping a change that touches writes, caching, connectivity, or persisted state.
+effort: high
 ---
 
 # /resilience-review
@@ -40,9 +41,10 @@ For each changed behavior, answer concretely — not "should be fine", but *what
 **A. Reachability** — online; slow-but-alive (past the client's abort); lie-fi (rejected fetches);
 hard offline; **user-pinned offline** (different from hard offline); flapping.
 
-**B. Server answers unsuccessfully** — cold start 503 (**does not trip lie-fi** — a fulfilled
-response resets the counter); DB down (must degrade to queue-and-retry, never sign-out); pool
-exhausted (presents as lie-fi); definitive 4xx.
+**B. Server answers unsuccessfully** — cold start (held ~35s, so the client's 15s
+abort fires first); any fulfilled 5xx (**does not trip lie-fi**, it resets the counter); DB down
+(must degrade to queue-and-retry, never sign-out); pool exhausted (an honest 503 at 10s, inside the
+abort); definitive 4xx.
 
 **C. Client lifecycle** — a reload at the worst instant (the persister is throttled 1s); the SW's
 silent forced reload (always available just after a deploy); storage unavailable; multi-tab;

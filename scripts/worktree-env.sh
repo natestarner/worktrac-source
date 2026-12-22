@@ -32,7 +32,7 @@ _WTENV_REPO_ROOT="$(git rev-parse --show-toplevel)"
 # worktree-env.sh. So it starts protecting the primary checkout only once this reaches main, and a
 # worktree branched from before that stays unguarded. It is a backstop, not a substitute for
 # invoking `bash scripts/<name>.sh` by RELATIVE path from the worktree you mean -- which is what
-# .claude/commands/deploy-to-lower.md already tells you to do.
+# .claude/skills/deploy-to-lower/SKILL.md already tells you to do.
 #
 # Both sides go through `cd ... && pwd` before comparing. On Git Bash these are the SAME directory
 # in two spellings -- `git rev-parse --show-toplevel` returns `C:/Users/...` while `cd && pwd`

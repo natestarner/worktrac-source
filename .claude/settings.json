@@ -18,7 +18,7 @@
       "Bash(npm ci*)",
       "Bash(npx playwright *)",
       "Bash(npx vitest *)",
-      "Bash(npx eslint *)",
+      "Bash(npx oxlint*)",
       "Bash(bash scripts/up.sh*)",
       "Bash(bash scripts/down.sh*)",
       "Bash(bash scripts/status.sh*)",
