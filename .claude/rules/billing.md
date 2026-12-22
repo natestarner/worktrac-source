@@ -53,12 +53,16 @@ Never build on an old `pro` spelling that means Plus. Don't "finish" Team's iner
   query or zero count render nothing.
 - **Copy says what the person HAS**: "show the last 90 days", never "hidden", "locked", "removed".
 - `PastSessionModal` warns, never blocks. `HistoryWindowModal` opens only from an explicit tap.
-- **A plan can pause a LOGIN** (`PAUSED_PLAN`), never data. Nothing is revoked, queued work is
+- **`historyWindow` stays in the offline warm** (`offlineCacheWarm.js`), or a clamped screen looks
+  complete offline.
+- **A plan can pause a LOGIN** (`PAUSED_PLAN`), never data. A paused member reaches only
+  `/api/auth/me`, `/api/billing/subscription` and the export of their own profile. Nothing is revoked, queued work is
   suspended (`MEMBER_LOGIN_PAUSED`), and an OWNER is never paused.
 
 ## Pro bands
 
-- `PlanSku` is the catalog and **its enum name IS the config key**. The client never sends a price id;
+- `PlanSku` is the catalog and **its enum name IS the config key** (repo secrets,
+  the deploy workflow and `backend-env.json`). The client never sends a price id;
   an unsold combination is a 400.
 - `isConfigured()` and `sells(plan)` are separate. A blank env var is unconfigured. Unsold here: 503.
 - **⚠️ A band limits ADDING, never revokes.**
@@ -107,6 +111,8 @@ reads `entitledPlan`.
   503, never a rejection. Read each environment on its own.
 - Only a signed-in OWNER's sync may adopt a purchase naming no household, never into an entitled one.
 - Keep `StoreNotificationRecovery`: Apple's sandbox sends each notification once.
+- A subscription belongs to the STORE ACCOUNT, not a household: after an "already subscribed" or a cancel,
+  `currentStoreSubscription()` decides what the screen says.
 - **Client channels** (`useBillingChannel`): `embedded`, `store`, `none`. The gate lives INSIDE each
   surface. The store prices; no catalog, nothing to buy. On `none`, facts stay and ways to buy go.
 - **Finish a transaction only after our 2xx** (`syncAndFinish`), never through the outbox.

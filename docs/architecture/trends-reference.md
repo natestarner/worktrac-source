@@ -18,12 +18,13 @@ Full narrative: `docs/architecture/trends.md`.
 | active time (Trends' Time, the grid's minutes) | `formulas.js#activeSeconds` | `SetMeasures#activeSeconds` | same file |
 
 - **A timed routine's set can rank for less (phase 5, V145).** A **weight not recorded** ranks for
-  nothing and adds no volume: its stored 0 means "unknown", never bodyweight. A **Countdown's** hold
-  (`clockTimed`) never ranks for Longest time (the clock chose when to stop) but its load still
-  counts. Both are still sets and workouts (Sets, the grid, times done). Every record reader asks
+  nothing and adds no volume: its stored 0 means "unknown", never bodyweight. **Reps not recorded** (V148) work the
+  same way. A **Countdown's** hold (`clockTimed`) ranks like any other hold: Nate decided that on
+  Dec 8, because the review lets the time be lowered. (This section said the opposite until
+  2026-12-22; `formulas.js#ranksOnValue` and `SetMeasures#ranksOnValue` are what the app does.) Both are still sets and workouts (Sets, the grid, times done). Every record reader asks
   `ranksOnValue` / `ranksOnWeight` first: `statsFromHistory.js`, `historyPrFlags.js`,
   `prDetection.js`, `exerciseSummaryFromHistory.js`, `sessionVolume.js` and `StatsService`. A new
-  record reader that skips them crowns a Countdown or an unknown weight. Counts of sets do NOT skip
+  record reader that skips them crowns an unknown weight. Counts of sets do NOT skip
   them: the muscle map reads a digest point's `allSets`, not its ranked `items`.
 - **Active time is a hold's seconds or a rep step's `elapsedSeconds`**, never rest and never how
   long a workout was open.

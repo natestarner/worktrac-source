@@ -4,7 +4,6 @@ paths:
   - ".github/actions/ios-simulator-app/**"
   - "frontend/scripts/ios-*"
   - "scripts/select-xcode.sh"
-  - "scripts/ios-*"
   - "e2e/mobile/**"
   - "frontend/fastlane/**"
   - "frontend/Gemfile*"

@@ -33,7 +33,8 @@ Narrative: `docs/architecture/trends.md`.
 - **Nothing else re-derives these.** Cases are in `shared/record-rules/`, run by both suites, with no
   tolerance: compute exactly, in integers or `BigDecimal`. `ExerciseSummaryDto` thresholds go unrounded.
 - **Every record reader asks `ranksOnValue` / `ranksOnWeight` first**: a weight or reps not recorded
-  ranks for nothing. Set COUNTS don't skip them. Holds a Countdown ended rank like any hold.
+  ranks for nothing. Set COUNTS don't skip them. A hold a Countdown ended (`clockTimed`)
+  ranks like any hold.
 - Active time is time recorded on sets, never rest or how long a workout was open.
 
 **Session volume:** the unit is per exercise over its whole set list (seconds, reps if all at weight 0,

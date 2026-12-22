@@ -7,7 +7,7 @@ paths:
   - "frontend/src/components/prs/**"
   - "frontend/src/components/trends/**"
   - "frontend/src/utils/statsFromHistory*"
-  - "frontend/src/utils/blockHeightEstimate*"
+  - "frontend/src/components/history/blockHeightEstimate*"
 ---
 
 # Frontend cache: invalidation and History
