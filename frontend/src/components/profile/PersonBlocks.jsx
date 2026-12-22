@@ -58,11 +58,13 @@ export function NameBlock({ person, onRename }) {
   );
 }
 
+const COLOR_OFFLINE = 'Changing a color needs a connection.';
+
 /** A tap saves at once; the preview changes with it. */
 export function ColorBlock({ person }) {
   const { refreshPeople } = useAuth();
   const { colorKey } = usePlayPeople()(person.id);
-  const { run } = useGatedMutation();
+  const { online, run } = useGatedMutation();
   // The last color tapped, shown until it is saved (or refused, which puts the saved one back).
   const [picked, setPicked] = useState(null);
   const waiting = useRef(null);
@@ -75,7 +77,7 @@ export function ColorBlock({ person }) {
       return true;
     },
     {
-      offlineMessage: 'Changing a color needs a connection.',
+      offlineMessage: COLOR_OFFLINE,
       errorMessage: "Couldn't save that color.",
     },
   );
@@ -106,7 +108,12 @@ export function ColorBlock({ person }) {
         <PersonCircle personId={person.id} size={48} previewColor={shown.key} />
         <div>
           <strong>{shown.name}</strong>
-          <p>Shows on {person.name}&rsquo;s pill, in routines and on the finish screen.</p>
+          <p>
+            {/* The swatches are off without a connection (a Tier-3 write), and a phone never shows their tooltip. */}
+            {online
+              ? `Shows on ${person.name}’s pill, in routines and on the finish screen.`
+              : COLOR_OFFLINE}
+          </p>
         </div>
       </div>
       <PersonColorGrid value={shown.key} personId={person.id} onPick={pick} />

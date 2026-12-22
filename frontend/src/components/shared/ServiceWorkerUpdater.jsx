@@ -13,6 +13,9 @@ export default function ServiceWorkerUpdater() {
   // moment later (switching person/section/exercise, ending a workout) would have nothing to apply.
   const [dismissed, setDismissed] = useState(false);
 
+  // From the tap until the page goes, which can take a few seconds (RELOAD_FALLBACK_MS).
+  const [reloading, setReloading] = useState(false);
+
   if (!available || dismissed) return null;
 
   return (
@@ -53,7 +56,11 @@ export default function ServiceWorkerUpdater() {
       <button
         type="button"
         className="pressable"
-        onClick={reloadForUpdate}
+        disabled={reloading}
+        onClick={() => {
+          setReloading(true);
+          reloadForUpdate();
+        }}
         style={{
           padding: 'var(--space-2) var(--space-4)',
           borderRadius: 'var(--radius-full)',
@@ -65,7 +72,7 @@ export default function ServiceWorkerUpdater() {
           cursor: 'pointer',
         }}
       >
-        Reload
+        {reloading ? 'Reloading…' : 'Reload'}
       </button>
       <button
         type="button"

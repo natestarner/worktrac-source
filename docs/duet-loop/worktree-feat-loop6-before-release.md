@@ -72,12 +72,18 @@ Measured on this worktree's stack, or on a production build for M1, unless it sa
 
 ## Out of scope (flagged, not built)
 - "Nate is doing this now" staying on Ben's card after a discarded run (live-run timing).
-- The player at 375x667 with three people, one of them with a login, scrolls 29 to 69px even with no
-  note, as it did before this loop. Loop 4's compact tiles apply only up to 600px tall.
+- The AI connect page (`ConnectPage.jsx`, `.ai-person__avatar`) still draws a gray initial. Nate: "Leave
+  it for now". Revisit once Claude and ChatGPT have approved the connector.
+- Seen by Duet, not from this loop: after Save all on a family routine, reloading while "End workout?" is
+  up brings back the old routine card on Log; in a ten-person household the selected pill can be off
+  screen after a refresh; in dark, the hidden skip link's shadow is a faint smudge at the top left.
 
 ## Seeded for testing (rerunnable, `seedPersonColors`)
 - `nate+seed-big@starner.co`: ten people. Theo has no saved color, Iris shares Max's, and Max trained last
   week but not this week.
+- The same household: "Full House Circuit" (family, timed: a long-named timed step, a Done step with
+  targets and a rest, a step with a note), with targets for six people. Max has a login,
+  `nate+seed-bigmember@starner.co`.
 - `nate@starner.co`: "Note and Target Circuit" (family, timed, a note and a target on one step).
 
 ## Rounds
@@ -89,5 +95,50 @@ M2: the picture now also gives back whatever the page has grown past one screen.
 Checked on this stack: the player at five sizes, colors at 320, 390 and 820, light and dark, offline, and
 who may set whose. Frontend unit tests 4592 pass, backend unit tests 589. e2e not run yet.
 
+**Passed Duet's test, Dec 22, with seven small fixes.** Nate, to Duet's trimmed player layout, the three
+privacy lines and the other small fixes: "Send the trimmed one".
+
+### After round 1 (the seven fixes and the tests, Dec 22)
+1. **Player tiles.** From three people, two per row at every size (Nate's idea), under `.player--crowd`
+   only; `player--many`, `player-lanes--grid` and the short-screen tile rules are gone. The check's ring is
+   the person's color and the circle goes on steps with a check. In dark, 10 of the 18 colors were under
+   3:1 as a ring (indigo 2.2), so there the ring is mixed with 20% white: 3.5 or more on all; light is 4.0
+   or more. Targets are written tight there ("187.5lb×10"): spaced, one ran under its check at 320.
+2. **Nothing logged:** no check, no ticks.
+3. **privacy.html:** the three lines, word for word as Duet sent them.
+4. **Record badges sheet:** icon level with the name, the name semibold.
+5. **Reload** reads "Reloading…" and is off until the page goes; Later is unchanged.
+6. **Help, People:** someone with their own sign-in changes theirs in Profile, under You.
+7. **Offline:** "Changing a color needs a connection." takes the place of the line under the color's name.
+   It doesn't cover the Name block.
+
+**Page scroll in px** (nobody in the run has their own login / one person does):
+
+| Screen | People | Done step | Note step | Rest | Long timed step |
+|---|---|---|---|---|---|
+| 320x568 | 3, 4 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 320x568 | 5, 6 | 0 / **27** | 0 / **39** | 6 / **46** | 0 / **27** |
+| 375x553 | 3, 4 | 0 / 0 | 0 / 0 | 0 / 6 | 0 / 0 |
+| 375x553 | 5, 6 | 2 / **42** | 13 / **53** | **20** / **60** | 2 / **42** |
+| 375x667 | 3, 4 | 0 / 0 | 0 / 0 | 0 / 15 | 0 / 0 |
+| 375x667 | 5, 6 | 0 / **35** | 0 / **50** | 10 / **69** | 0 / **41** |
+| 390x844 | 3 to 6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Bold: the last row is partly behind the Next bar at rest, by 8px (375x553 Rest) up to 53px. Pause and the
+controls are on screen in every case. With a login in the run, the lines "You're running this for Max" and
+"Max · Invited, not here yet" take the room.
+
+**Open, for Duet and Nate (not built):** the one smallest change is to put those lines under the tiles
+(`order` on `.player-presence` and `.player-dock`). Tried on six people with a login: nothing is cut any
+more except 375x553 on Rest, by 8px. The page still scrolls as much, to reach those lines.
+
+**Tests.** Frontend unit 4637 pass. Backend: the color tests and the permission suites pass; the rest is
+CI's. e2e, whole suite in Chrome: 711 passed, 3 failed. Two were tests to correct, both since passing: the
+new layout check read the page one frame too early, and `modal-keyboard-hold` assumed Add a person fits a
+560px screen, which it no longer does with its color row (it glides up, as designed). The third,
+`ai-connector`'s member consent, failed once and passed 7 of 7 since; not this loop's code. The changed
+specs also pass in WebKit, and the service worker suite passes. `RoutineBuilder.test.jsx` had a wait that
+could pass too early; fixed.
+
 ## Status
-Round 1 is ready for Duet. Merging waits on a clean round, green CI and Nate.
+Waiting on green CI, then Duet's look at the player and Nate's yes to merge.

@@ -3,6 +3,7 @@ import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
+import { closePersonSheet, openPersonSheet, openProfile } from './support/peopleList';
 
 // The person pills (Duet loop 4): each person's circle is their own color, the selected pill is
 // raised, and another person's open workout and rest show on their pill while someone else holds the
@@ -17,10 +18,25 @@ function pill(page: Page, name: string) {
   return pills(page).getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
+function avatar(page: Page, name: string) {
+  return pill(page, name).locator('.person-pill-avatar');
+}
+
+// utils/personColors.js: the first person's color, and the one picked for Sam below.
+const TERRACOTTA = 'rgb(184, 85, 47)';
+const PLUM = 'rgb(132, 71, 124)';
+
 forEachConnectivityMode<void>('the person pills show who is selected, and the others\u2019 workouts, in every mode', {
   async setup(page, request) {
     await registerHousehold(page, request, 'Nate');
     await addPerson(page, 'Sam'); // adding a person switches to them
+    // Sam's color is a chosen one (Duet loop 6), saved online: it must read the same from the cache.
+    await openProfile(page);
+    const sheet = await openPersonSheet(page, 'Sam');
+    await sheet.getByRole('button', { name: 'Plum', exact: true }).click();
+    await expect(avatar(page, 'Sam')).toHaveCSS('background-color', PLUM);
+    await closePersonSheet(sheet);
+    await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
     await pill(page, 'Nate').click();
     await expect(pill(page, 'Nate')).toHaveAttribute('aria-pressed', 'true');
   },
@@ -41,10 +57,7 @@ forEachConnectivityMode<void>('the person pills show who is selected, and the ot
     // Nate's workout and rest stay on his pill.
     await expect(pill(page, 'Nate')).toHaveAccessibleName(/^Resting Nate Workout in progress$/);
     // Each circle is that person's own color.
-    const colors = await pills(page)
-      .locator('.person-pill-avatar')
-      .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-    expect(colors).toHaveLength(2);
-    expect(colors[0]).not.toBe(colors[1]);
+    await expect(avatar(page, 'Nate')).toHaveCSS('background-color', TERRACOTTA);
+    await expect(avatar(page, 'Sam')).toHaveCSS('background-color', PLUM);
   },
 });

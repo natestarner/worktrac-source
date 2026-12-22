@@ -2,18 +2,13 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { addMemberLogin, loginAs, registerHousehold, setBillingPlan } from './support/auth';
 import { addPerson } from './support/people';
 import { failNetwork } from './support/faults';
+import { goHardOffline, goOnline } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
-import { closePersonSheet, openPersonSheet, peopleList, personTag, signedInRows } from './support/peopleList';
+import { closePersonSheet, openPersonSheet, openProfile, peopleList, personTag, signedInRows } from './support/peopleList';
 
 // Profile's People list (PeopleSection.jsx): one row per person, with how they sign in and what
 // they may do readable without opening anything, and a sheet per person for changing it. It
 // replaced two sections (People and Logins) that listed the same people twice.
-
-async function openProfile(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Profile' }).click();
-  await expect(peopleList(page)).toBeVisible();
-}
 
 async function apiUrlOf(request: APIRequestContext): Promise<string> {
   return (await (await request.get('/config.json')).json()).apiUrl;
@@ -231,4 +226,51 @@ forEachConnectivityMode<void>('the People list lists everyone', {
     // an open dialog covers.
     await closePersonSheet(sheet);
   },
+});
+
+// Everyone's own color (Duet loop 6): picked in their sheet, saved on the tap.
+test.describe('A person\u2019s color', () => {
+  const pillAvatar = (page: Page, name: string) =>
+    page.locator('.person-pill-bar').getByRole('button', { name, exact: true }).locator('.person-pill-avatar');
+
+  test('is saved as it is tapped, shows on their pill, and survives a reload', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Nate');
+    await addPerson(page, 'Sam');
+    await expect(pillAvatar(page, 'Sam')).toHaveCSS('background-color', 'rgb(63, 111, 181)'); // Blue, the next one free
+
+    await openProfile(page);
+    const sheet = await openPersonSheet(page, 'Sam');
+    await expect(sheet.getByRole('button', { name: 'Terracotta, Nate has this' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Olive', exact: true }).click();
+    await expect(sheet.getByRole('button', { name: 'Olive, chosen' })).toBeVisible();
+    await expect(pillAvatar(page, 'Sam')).toHaveCSS('background-color', 'rgb(119, 120, 42)');
+
+    await page.reload();
+    await expect(pillAvatar(page, 'Sam')).toHaveCSS('background-color', 'rgb(119, 120, 42)');
+  });
+
+  test('a member changes their own from the You card', async ({ page, request }) => {
+    const ownerEmail = await registerHousehold(page, request, 'Nate');
+    await addPerson(page, 'Sam');
+    const sam = await addMemberLogin(page, request, ownerEmail, 'Sam');
+    await loginAs(page, sam.email, sam.password);
+    await page.locator('.header-bar').getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'Profile' }).click();
+
+    await page.getByRole('button', { name: 'Change color' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: 'Olive', exact: true }).click();
+    await expect(sheet.getByRole('button', { name: 'Olive, chosen' })).toBeVisible();
+  });
+
+  test('says why it is off without a connection', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Nate');
+    await openProfile(page);
+    const sheet = await openPersonSheet(page, 'Nate');
+    await goHardOffline(page);
+    await expect(sheet.getByText('Changing a color needs a connection.', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Olive', exact: true })).toBeDisabled();
+    await goOnline(page);
+    await expect(sheet.getByRole('button', { name: 'Olive', exact: true })).toBeEnabled();
+  });
 });

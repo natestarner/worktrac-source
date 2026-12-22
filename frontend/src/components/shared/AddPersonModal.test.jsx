@@ -57,6 +57,19 @@ describe('AddPersonModal validation', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('starts on the first color nobody has, and adds with the one chosen instead', async () => {
+    useAuth.mockReturnValue({ refreshPeople, people: [{ id: 1, name: 'Nate', color: 'terracotta' }] });
+    render(<AddPersonModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
+    expect(screen.getByText('Blue')).toBeInTheDocument();
+    expect(screen.getByText('Sam\u2019s color')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Olive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'olive'));
+  });
+
   // Return adds through the browser's implicit submission, which clicks the form's submit button,
   // so Return and a tap share Add's onClick. jsdom doesn't perform implicit submission
   // (dialog-scroll-lock.spec.ts presses Return in a real browser); this pins the shape it needs.

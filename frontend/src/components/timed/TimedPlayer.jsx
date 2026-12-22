@@ -227,8 +227,8 @@ function Playing() {
   return (
     <section
       className={`player${view.paused ? ' player--paused' : ''}${locked ? ' player--locked' : ''}${
-        view.people.length > 3 ? ' player--many' : ''
-      }${view.people.length > 2 ? ' player--crowd' : ''}`}
+        view.people.length > 2 ? ' player--crowd' : ''
+      }`}
       aria-label="Routine player"
     >
       <header className="player-top">
@@ -499,7 +499,7 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
   else if (!view.waits) header = 'Keep going until the timer ends';
 
   return (
-    <div className={`player-lanes${view.people.length > 3 ? ' player-lanes--grid' : ''}`}>
+    <div className="player-lanes">
       {(header || checking) && (
         <div className="player-lanes-head">
           {header && <span>{header}</span>}
@@ -513,11 +513,11 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
       <ul className="player-lane-list" ref={lanesRef} aria-label="Targets">
         {view.people.map((id) => {
           const person = personOf(id);
-          const value = targetText(focusStep?.targets?.[id]) ?? (length || '–');
+          const value = targetText(focusStep?.targets?.[id], { tight: view.people.length > 2 }) ?? (length || '–');
           const isChecked = checked.has(String(id));
           return (
             // On a step that waits, the whole tile checks the person (Duet loop 4 round 2: at 320 only the
-            // 48px circle did, a small target mid-workout). A pointer shortcut only: the circle stays the
+            // circle did, a small target mid-workout). A pointer shortcut only: the circle stays the
             // one control per person for a screen reader and the keyboard, so a click on it is left to it.
             <li
               key={id}
@@ -727,14 +727,15 @@ function Finish() {
   }, [run]);
   const rounds = run.rounds ?? 1;
   const name = run.routineName ?? 'Routine';
-  // Every step skipped: nothing to praise (Duet loop 6).
+  // Every step skipped: nothing to praise, so no check and no ticks either (Duet loop 6).
+  const nothingDone = exercises === 0;
   const title =
-    exercises === 0
+    nothingDone
       ? 'Nothing logged this time'
       : together
         ? 'Nice work, everyone'
         : `Nice work${soloName ? `, ${soloName}` : ''}`;
-  const sub = exercises === 0 ? name : together ? `${name}, finished together` : `${name} complete`;
+  const sub = nothingDone ? name : together ? `${name}, finished together` : `${name} complete`;
   const burst = useMemo(
     () =>
       Array.from({ length: 14 }, (_, i) => ({
@@ -747,16 +748,18 @@ function Finish() {
 
   return (
     <section className="player player-finish" aria-label="Routine finished">
-      <div className="finish-mark" aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          <circle className="finish-halo" cx="60" cy="60" r="56" />
-          <circle className="finish-ring" cx="60" cy="60" r="46" transform="rotate(-90 60 60)" />
-          <path className="finish-check" d="M40 61 L54 75 L81 47" />
-        </svg>
-        {exercises > 0 && burst.map((b, i) => (
-          <span key={i} className="finish-burst" style={{ '--angle': `${b.angle}deg`, background: b.color }} />
-        ))}
-      </div>
+      {!nothingDone && (
+        <div className="finish-mark" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle className="finish-halo" cx="60" cy="60" r="56" />
+            <circle className="finish-ring" cx="60" cy="60" r="46" transform="rotate(-90 60 60)" />
+            <path className="finish-check" d="M40 61 L54 75 L81 47" />
+          </svg>
+          {burst.map((b, i) => (
+            <span key={i} className="finish-burst" style={{ '--angle': `${b.angle}deg`, background: b.color }} />
+          ))}
+        </div>
+      )}
       <h2 className="finish-title">{title}</h2>
       <p className="finish-sub">{sub}</p>
       <dl className="finish-stats">
@@ -781,9 +784,11 @@ function Finish() {
           return (
             <li key={id} aria-label={person.name}>
               <PersonCircle personId={id} size={32} className="player-lane-avatar" />
-              <span className="finish-badge" aria-hidden="true">
-                <IconCheck size={12} />
-              </span>
+              {!nothingDone && (
+                <span className="finish-badge" aria-hidden="true">
+                  <IconCheck size={12} />
+                </span>
+              )}
             </li>
           );
         })}

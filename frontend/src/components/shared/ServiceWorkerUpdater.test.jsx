@@ -25,6 +25,18 @@ describe('ServiceWorkerUpdater', () => {
     expect(updateSW).toHaveBeenCalledWith(true);
   });
 
+  // The page can take a few seconds to go (RELOAD_FALLBACK_MS), and a button that did nothing got tapped again.
+  it('says Reloading and takes no second tap until the page goes', () => {
+    const updateSW = vi.fn();
+    render(<ServiceWorkerUpdater />);
+    act(() => markUpdateAvailable(updateSW));
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    const button = screen.getByRole('button', { name: 'Reloading…' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(updateSW).toHaveBeenCalledTimes(1);
+  });
+
   it('can be dismissed without reloading (never interrupts a workout)', () => {
     const updateSW = vi.fn();
     render(<ServiceWorkerUpdater />);

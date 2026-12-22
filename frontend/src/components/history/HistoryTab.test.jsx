@@ -350,6 +350,33 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(editedSession.entries).toHaveLength(editedSession.id === benchSession1.id ? 2 : 1);
   });
 
+  // Reached from an exercise's own menu: "nothing matches this filter" blamed the filter (Duet loop 6).
+  describe('filtered to an exercise with nothing logged', () => {
+    const arrive = () =>
+      renderHistoryTab({
+        initialEntries: [{ pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 9, exerciseName: 'Zorp Press' } } }],
+      });
+
+    it('says it is not logged yet, with no "0 of" count, and offers the way back', async () => {
+      arrive();
+      expect(await screen.findByText('No Zorp Press logged yet.')).toBeInTheDocument();
+      expect(screen.queryByText('No exercises match this filter.')).toBeNull();
+      expect(screen.queryByText(/^0 of/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show all workouts' }));
+      expect(screen.getAllByText('Bench Press').length).toBeGreaterThan(0);
+    });
+
+    it('claims nothing of the kind while older workouts are hidden (Free)', async () => {
+      useHistoryWindow.mockReturnValue({
+        historyWindow: { windowStart: '2026-03-17T12:00:00Z', hiddenSessions: 12, earliestHiddenAt: '2025-01-02T10:00:00Z' },
+      });
+      arrive();
+      expect(await screen.findByText('No exercises match this filter.')).toBeInTheDocument();
+      expect(screen.queryByText('No Zorp Press logged yet.')).toBeNull();
+      useHistoryWindow.mockReturnValue({ historyWindow: null });
+    });
+  });
+
   it('Clear all restores the full unfiltered list', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
@@ -759,6 +786,10 @@ describe('HistoryTab record legend', () => {
     expect(key).toHaveAccessibleName(/a clock is a longest time record/);
     // One line (Duet loop 5, N2): the icons, each named by its title, then the word Records.
     expect(key).toHaveTextContent(/^Records/);
+    // Under the search, just above the first workout, whose badges it explains (Duet loop 6).
+    const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByLabelText('Search exercises'), key)).toBe(true);
+    expect(follows(key, screen.getAllByText('Bench Press')[0])).toBe(true);
     expect(key.querySelector('[title="Longest time"] [data-glyph="longestTime"]')).toBeInTheDocument();
     expect(screen.getByTitle(/Personal record/).querySelector('[data-glyph="est1rm"]')).toBeInTheDocument();
     // The same "?" as every other one: it opens the record-badge sheet in place, and the sheet links

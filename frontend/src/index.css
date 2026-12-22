@@ -9291,7 +9291,7 @@ button.person-row {
   background: var(--person-color);
 }
 
-/* One lane per person (two columns from 4 people). Every lane always shows at its full height and
+/* One lane per person, two per row from three people (below). Every lane always shows at its full height and
    never scrolls inside itself (Duet, Dec 14): when they don't fit, the player page grows and scrolls
    (.player's min-height). They still never spill over the Next bar and the controls (Nate, Dec 10):
    those come after them in the column. */
@@ -9333,10 +9333,6 @@ button.person-row {
 /* Together, the rows sit closer: three people fit on a phone in a browser (Nate, Dec 11). */
 .player-lane-list:has(> .player-lane + .player-lane) {
   gap: var(--space-1);
-}
-
-.player-lanes--grid .player-lane-list {
-  grid-template-columns: 1fr 1fr;
 }
 
 /* One row per person, as in the hand-off: initial, name, target on the right, check. */
@@ -9429,25 +9425,56 @@ button.person-row {
   background: var(--color-success);
 }
 
-.player--many .player-lane {
-  min-height: 44px;
-  padding: var(--space-1) var(--space-2);
+/* Three people or more: two tiles per row at every screen size, the name over the target (Nate, Dec 22).
+   On a step that waits, the check's ring says whose it is, so the initial circle goes. */
+.player--crowd .player-lane-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.player--crowd .player-lane {
   gap: var(--space-2);
 }
 
-/* Half-width tiles: the name over the target. */
-.player-lanes--grid .player-lane-text {
+.player--crowd .player-lane-text {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
 }
 
-.player-lanes--grid .player-lane-who {
+.player--crowd .player-lane-who {
+  flex: none;
+  max-width: 100%;
   font-size: var(--text-sm);
 }
 
-.player--many .player-lane-value {
+.player--crowd .player-lane-value {
   font-size: var(--text-base);
+  white-space: nowrap;
+}
+
+.player--crowd .player-lane:has(.player-lane-check) .player-lane-avatar {
+  display: none;
+}
+
+/* The check's 44px box is wider than its drawn ring, which is gap enough: "102.5kg×12" fits at 320px. */
+.player--crowd .player-lane:has(.player-lane-check) {
+  gap: 0;
+  padding-right: var(--space-1);
+}
+
+.player--crowd .player-lane-check::before {
+  box-sizing: border-box;
+}
+
+.player--crowd .player-lane-check:not(.player-lane-check--on)::before {
+  border-color: var(--lane-color);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Ten of the 18 colors are under 3:1 as a ring on a dark tile. With this, all are 3.5:1 or more. */
+  .player--crowd .player-lane-check:not(.player-lane-check--on)::before {
+    border-color: color-mix(in srgb, var(--lane-color) 80%, white);
+  }
 }
 
 .player-next-thumb {
@@ -9958,66 +9985,11 @@ button.person-row {
   }
 }
 
-/* A family of three or more on a short screen (under 600px tall: a small phone in a browser, a phone
-   on its side): the rows become one row of compact tiles, circle over name over target, so the
-   controls stay on screen (Duet loop 4). On a step that waits for Done the tile's circle is that
-   person's check, 48px, ringed in their color. */
+/* A family of three or more on a short screen (up to 600px tall: a small phone in a browser, a phone on
+   its side): everything around the tiles packs closer, so a family of three at 320x568 keeps Pause on
+   screen with no scrolling (Duet loop 4 round 2: the page was 652-692px tall). Half gaps, a smaller
+   clock and ticks, the starter's note on two short lines, a one-line step name, a smaller Pause. */
 @media (max-height: 600px) {
-  .player--crowd .player-lane-list {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .player--crowd .player-lane {
-    flex: 1 1 0;
-    min-width: 0;
-    flex-direction: column;
-    gap: 2px;
-    padding: var(--space-2) var(--space-1);
-    text-align: center;
-  }
-
-  .player--crowd .player-lane-text {
-    width: 100%;
-    flex-direction: column;
-    align-items: center;
-    gap: 0;
-  }
-
-  .player--crowd .player-lane-who {
-    width: 100%;
-    font-size: var(--text-sm);
-    text-align: center;
-  }
-
-  .player--crowd .player-lane-value {
-    font-size: var(--text-base);
-  }
-
-  .player--crowd .player-lane:has(.player-lane-check) .player-lane-avatar {
-    display: none;
-  }
-
-  .player--crowd .player-lane-check {
-    order: -1;
-    width: 48px;
-    height: 48px;
-    margin: 0;
-  }
-
-  .player--crowd .player-lane-check::before {
-    width: 44px;
-    height: 44px;
-    border-color: var(--lane-color, var(--color-border));
-  }
-
-  .player--crowd .player-lane-check--on::before {
-    border-color: var(--color-success);
-  }
-
-  /* ...and everything around the tiles packs closer, so a family of three at 320x568 keeps Pause on
-     screen with no scrolling (Duet loop 4 round 2: the page was 652-692px tall). Half gaps, a smaller
-     clock and ticks, the starter's note on two short lines, a one-line step name, a smaller Pause. */
   .player--crowd {
     gap: var(--space-1);
     padding-top: var(--space-1);
@@ -10060,16 +10032,6 @@ button.person-row {
 
   .player--crowd .player-lanes-head {
     min-height: 16px;
-    font-size: var(--text-xs);
-  }
-
-  .player--crowd .player-lane {
-    padding: var(--space-1);
-  }
-
-  .player--crowd .player-lane-avatar {
-    width: 28px;
-    height: 28px;
     font-size: var(--text-xs);
   }
 

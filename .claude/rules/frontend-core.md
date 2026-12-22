@@ -63,7 +63,8 @@ Full reasoning: `docs/architecture/design-system.md`.
   `--color-accent` only for fills behind large bold text, borders, icons and the focus ring.
 - **One set format per place, from `utils/formatSet.js`.** Set pills stay compact ("185lb×5",
   dense rows, and ~40 e2e selectors read them); every caption, title and record line is spaced
-  (`formatSetSpaced`: "185 lb × 5"). Whole-number totals go through `formatWhole` (a shared
+  (`formatSetSpaced`: "185 lb × 5"). One exception: the player's two-per-row tiles write a target tight
+  (`formatTarget(..., { tight: true })`), or it doesn't fit beside its check at 320px. Whole-number totals go through `formatWhole` (a shared
   `Intl.NumberFormat`: "2,400 lb"), never a bare `Math.round`. The 1.5 test pass found all three
   mixed on one screen.
 - **`--color-faint` is not a text colour.** Dividers, inactive glyphs and dashed borders only; body

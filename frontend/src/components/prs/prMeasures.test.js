@@ -94,6 +94,13 @@ describe('measureEntry', () => {
     expect(measureEntry(metric, 'est1rm').value).toBe(257.279154);
   });
 
+  // A bodyweight lift's est. 1RM is a rep count, which a kg household must not see divided by 2.2.
+  it("says whether an est. 1RM is pounds, reps or seconds", () => {
+    expect(measureEntry(loaded, 'est1rm').volumeKind).toBe('load');
+    expect(measureEntry(pullUp, 'est1rm').volumeKind).toBe('reps');
+    expect(measureEntry(plank, 'est1rm').volumeKind).toBe('seconds');
+  });
+
   it('reads the other four straight off measures', () => {
     expect(measureEntry(loaded, 'heaviest')).toMatchObject({ value: 225, reps: 1 });
     expect(measureEntry(loaded, 'sessionVolume')).toMatchObject({ value: 4625, weightLb: null });

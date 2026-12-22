@@ -22,6 +22,8 @@ describe('SummaryCards wording', () => {
     [3, 3, 'Same as last week'],
     [4, 2, '2 more than last week (2)'],
     [1, 3, '2 fewer than last week (3)'],
+    // The tile already says 0 (Duet loop 6).
+    [0, 3, '3 last week'],
   ])('%i workouts this week against %i last reads "%s"', (thisWeek, lastWeek, text) => {
     render(<SummaryCards overview={overview({ workoutsThisWeek: thisWeek, workoutsLastWeek: lastWeek })} defaultUnit="lb" />);
     expect(screen.getByText(text)).toBeInTheDocument();

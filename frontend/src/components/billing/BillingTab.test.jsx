@@ -194,6 +194,17 @@ describe('BillingTab', () => {
     open.mockRestore();
   });
 
+  it('goes back from the payment form to the plans, not off the page', async () => {
+    createCheckoutSession.mockResolvedValue({ clientSecret: 'cs_secret', publishableKey: 'pk_test' });
+    render({ id: 1, plan: 'FREE' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Plus' }));
+    await screen.findByTestId('stripe-embedded-checkout');
+
+    fireEvent.click(screen.getByRole('button', { name: '← Back' }));
+    expect(screen.queryByTestId('stripe-embedded-checkout')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Upgrade to Plus' })).toBeInTheDocument();
+  });
+
   it('mounts Stripe checkout once a session is created', async () => {
     createCheckoutSession.mockResolvedValue({ clientSecret: 'cs_secret', publishableKey: 'pk_test' });
     render({ id: 1, plan: 'FREE' });

@@ -90,6 +90,17 @@ describe('TrendsTab', () => {
     expect(screen.getByText(/no workouts logged yet/i)).toBeInTheDocument();
   });
 
+  it('names the person who has logged nothing, as History does', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }] });
+    useTrendsOverview.mockReturnValue({ overview: emptyRange(false), loading: false });
+    renderWithQuery(
+      <MemoryRouter>
+        <TrendsTab />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('No workouts logged yet for Theo.')).toBeInTheDocument();
+  });
+
   it('tells a lapsed person the RANGE is empty, not that they have never trained', () => {
     // The regression this guards: keying the onboarding copy off the selected range alone told
     // someone with years of history "No workouts logged yet" the moment they clicked 4wk.

@@ -79,6 +79,12 @@ describe('formatTarget', () => {
   });
 
   // "135 lb, as many as you get" is a real prescription, not a half-written one.
+  it("writes a tile's target tight, as a set's pill does", () => {
+    expect(formatTarget({ targetWeight: 187.5, targetReps: 10, targetUnit: 'lb' }, { tight: true })).toBe('187.5lb×10');
+    expect(formatTarget({ targetWeight: 60, targetUnit: 'kg' }, { tight: true })).toBe('60kg');
+    expect(formatTarget({ targetReps: 5 }, { tight: true })).toBe('5 reps');
+  });
+
   it('renders a weight with reps left open', () => {
     expect(formatTarget({ targetWeight: 135, targetUnit: 'lb' })).toBe('135 lb');
   });

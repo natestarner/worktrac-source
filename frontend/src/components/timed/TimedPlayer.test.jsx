@@ -262,6 +262,37 @@ describe('TimedPlayer', () => {
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
   });
 
+  // Every step skipped: no check, no ticks, nothing that reads as a success (Duet loop 6).
+  it('says nothing was logged, with no check and no ticks, when every step was skipped', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    const skipped = { seconds: null, skipped: true, endedAt: Date.now() };
+    const results = { 0: { 7: skipped, 8: skipped }, 1: { 7: skipped, 8: skipped } };
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, people, results }));
+    const { container, unmount } = mount();
+    expect(screen.getByRole('heading', { name: 'Nothing logged this time' })).toBeInTheDocument();
+    expect(container.querySelector('.finish-mark, .finish-badge')).toBeNull();
+    unmount();
+
+    const done = { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true };
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, people, results: { 0: { 7: done, 8: done } } }));
+    const again = mount();
+    expect(again.container.querySelector('.finish-mark')).not.toBeNull();
+    expect(again.container.querySelectorAll('.finish-badge')).toHaveLength(2);
+  });
+
+  it('from three people, writes each target tight and gives each check its person\u2019s color', () => {
+    useAuth.mockReturnValue({
+      people: [{ id: 7, name: 'Nate', color: 'plum' }, { id: 8, name: 'Max', color: 'teal' }, { id: 9, name: 'Lily', color: 'olive' }],
+    });
+    const people = [7, 8, 9].map((personId) => ({ personId, runKey: `k${personId}`, from: 0, to: null }));
+    const steps = [{ ...STEPS[0], stepMode: 'until_done', durationSeconds: null }, STEPS[1]];
+    setRun(runAt(1, 1_000, { people, steps }));
+    mount();
+    expect(screen.getByText('50lb×10')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Routine player' })).toHaveClass('player--crowd');
+    expect(screen.getByRole('button', { name: 'Nate done' }).closest('li').style.getPropertyValue('--lane-color')).toBe('#84477c');
+  });
+
   it('counts the exercises done, not every exercise in the routine (Duet, Dec 11)', () => {
     const results = {
       0: { 7: { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true } },

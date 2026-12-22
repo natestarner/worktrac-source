@@ -58,9 +58,9 @@ export function allChecked(view) {
 }
 
 // One person's own target for a step ("135 lb × 10"), or null.
-export function targetText(target) {
+export function targetText(target, options) {
   if (!target) return null;
-  return formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit });
+  return formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }, options);
 }
 
 // The short line the playing bar shows under the step: "0:42 left", "1:05 so far", "Paused".

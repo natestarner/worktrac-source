@@ -315,7 +315,8 @@ export default function HelpTab() {
 
         <p>
           <strong>Everyone has a color,</strong> shown on their pill, in routines and on the finish
-          screen. Change it from <T>Profile</T> &rarr; <T>People</T>: tap their name, then a color.{' '}
+          screen. Change it from <T>Profile</T> &rarr; <T>People</T>: tap their name, then a color.
+          Someone with their own sign-in changes theirs in <T>Profile</T>, under <T>You</T>.{' '}
           <ChipWait />
         </p>
 
