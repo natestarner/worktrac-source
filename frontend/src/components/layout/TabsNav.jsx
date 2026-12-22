@@ -30,6 +30,10 @@ const TABS = [
 // A routine's page opened from the Log page's "Start a routine" list (`state.from === 'log'`, the
 // same flag its "← Log" reads) is still the Log tab's, so Log stays lit there and Routines doesn't
 // (Duet, round 1).
+// The page is one long document, so a tab opened as far down as the last one had been scrolled. Here and
+// not on every change of route: Back to a list returns to its place in it (routinePageNav.js).
+const openAtTop = () => window.scrollTo(0, 0);
+
 export default function TabsNav({ logPath = '/app/log' }) {
   const { pathname, state } = useLocation();
   const routineFromLog = pathname.startsWith('/app/routines/') && state?.from === 'log';
@@ -44,6 +48,7 @@ export default function TabsNav({ logPath = '/app/log' }) {
               to={logPath}
               data-tour-anchor={tab.tourAnchor}
               aria-current={onLog ? 'page' : undefined}
+              onClick={openAtTop}
               className={['seg-item', onLog && 'is-active', 'pressable'].filter(Boolean).join(' ')}
             >
               {tab.label}
@@ -53,6 +58,7 @@ export default function TabsNav({ logPath = '/app/log' }) {
               key={tab.path}
               to={tab.path}
               data-tour-anchor={tab.tourAnchor}
+              onClick={openAtTop}
               className={({ isActive }) =>
                 ['seg-item', isActive && !routineFromLog && 'is-active', 'pressable'].filter(Boolean).join(' ')
               }

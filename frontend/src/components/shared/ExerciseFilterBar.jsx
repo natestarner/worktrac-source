@@ -182,9 +182,11 @@ export default function ExerciseFilterBar({
               <button onClick={onClearAll} style={clearAllLinkStyle}>
                 Clear all
               </button>
-              <span style={countStyle}>
-                {matchCount} of {totalCount}
-              </span>
+              {totalCount != null && (
+                <span style={countStyle}>
+                  {matchCount} of {totalCount}
+                </span>
+              )}
             </>
           )}
         </div>

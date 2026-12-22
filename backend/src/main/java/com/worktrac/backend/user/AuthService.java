@@ -366,7 +366,7 @@ public class AuthService {
         // whose person was removed -- neither should be unable to sign in.
         Person primaryPerson = membership.getPerson() != null
                 ? membership.getPerson()
-                : personRepository.findByAccount_IdOrderByCreatedAtAsc(account.getId()).stream()
+                : personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(account.getId()).stream()
                         .filter(Person::isPrimary)
                         .findFirst()
                         .orElseThrow(() -> new IllegalStateException("Account has no primary person: " + account.getId()));

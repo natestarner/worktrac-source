@@ -51,6 +51,11 @@ public class Person {
     @Column(name = "duration_increment_seconds", nullable = false)
     private int durationIncrementSeconds = 5;
 
+    // Their color, as a PersonColor key (V158). Null only on a person the version before colors added
+    // during a deploy; the app then shows the color of their place in the household.
+    @Column(length = 20)
+    private String color;
+
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -113,6 +118,14 @@ public class Person {
 
     public void setDurationIncrementSeconds(int durationIncrementSeconds) {
         this.durationIncrementSeconds = durationIncrementSeconds;
+    }
+
+    public String getColor() {
+        return color;
+    }
+
+    public void setColor(PersonColor color) {
+        this.color = color.key();
     }
 
     public Instant getCreatedAt() {

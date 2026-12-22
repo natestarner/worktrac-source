@@ -48,6 +48,7 @@ import {
   stepLengthText,
   targetText,
 } from './playText';
+import PersonCircle from '../shared/PersonCircle';
 import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { FollowerControls, StarterPresence } from './FollowAlong';
@@ -83,6 +84,12 @@ const HERO_MIN = 100;
 const HERO_MAX = 340;
 const HERO_WIDTH = 0.6;
 const HERO_GAP = 8;
+
+// How far a page has grown past the one screen it is laid out for (.player's min-height), in px.
+function overflowOf(page) {
+  const oneScreen = parseFloat(getComputedStyle(page).minHeight);
+  return Number.isFinite(oneScreen) ? Math.max(0, page.offsetHeight - oneScreen) : 0;
+}
 
 export default function TimedPlayer() {
   const play = useTimedPlay();
@@ -317,10 +324,9 @@ function Playing() {
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
 
-      {/* The dock: the Next bar and the controls under it. A box of its own only on a phone held
-          sideways, where the page scrolls (index.css) and the dock stays on screen at the bottom;
-          everywhere else `display: contents`, so the column is laid out exactly as without it.
-          Always rendered, so the controls keep their tree position (HoldToUnlock holds state). */}
+      {/* The dock: the Next bar and the controls under it. It stays on screen at the bottom whenever
+          the page is taller than the screen and scrolls (index.css); where everything fits, that does
+          nothing. Always rendered, so the controls keep their tree position (HoldToUnlock holds state). */}
       <div className="player-dock">
         {/* What comes next, and the way there. The one button that says where a tap goes. Locked, it
             only shows what is next. */}
@@ -384,18 +390,25 @@ function Playing() {
 // into it and contributes nothing to the stage's own height, so measuring cannot feed back), so it is
 // twice the box, plus what the picture itself already takes (`takenRef`) when it is showing. 0 where
 // nothing can measure (jsdom).
+//
+// A step with more under its picture (a note, targets) than the one before squeezes the box to nothing
+// and then grows the PAGE, which the box can't see: it kept the last step's picture and pushed the
+// controls off a small phone (Duet loop 6). So the page is watched too, and the picture gives back
+// whatever the page has grown past one screen.
 function useHeroRoom(ref, takenRef) {
   const [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const page = el.closest('.player');
     const measure = () => {
-      const height = el.clientHeight * 2 + takenRef.current - HERO_GAP;
+      const height = el.clientHeight * 2 + takenRef.current - HERO_GAP - overflowOf(page);
       setRoom(Math.max(0, Math.floor(Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX))));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    observer.observe(page);
     return () => observer.disconnect();
   }, [ref, takenRef]);
   return room;
@@ -520,9 +533,7 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
             >
               {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
               {together && (
-                <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
-                  {person.initial}
-                </span>
+                <PersonCircle personId={id} size={32} className="player-lane-avatar" />
               )}
               <span className="player-lane-text">
                 <span className="player-lane-who">{together ? person.name : 'Target'}</span>
@@ -716,6 +727,14 @@ function Finish() {
   }, [run]);
   const rounds = run.rounds ?? 1;
   const name = run.routineName ?? 'Routine';
+  // Every step skipped: nothing to praise (Duet loop 6).
+  const title =
+    exercises === 0
+      ? 'Nothing logged this time'
+      : together
+        ? 'Nice work, everyone'
+        : `Nice work${soloName ? `, ${soloName}` : ''}`;
+  const sub = exercises === 0 ? name : together ? `${name}, finished together` : `${name} complete`;
   const burst = useMemo(
     () =>
       Array.from({ length: 14 }, (_, i) => ({
@@ -734,12 +753,12 @@ function Finish() {
           <circle className="finish-ring" cx="60" cy="60" r="46" transform="rotate(-90 60 60)" />
           <path className="finish-check" d="M40 61 L54 75 L81 47" />
         </svg>
-        {burst.map((b, i) => (
+        {exercises > 0 && burst.map((b, i) => (
           <span key={i} className="finish-burst" style={{ '--angle': `${b.angle}deg`, background: b.color }} />
         ))}
       </div>
-      <h2 className="finish-title">{together ? 'Nice work, everyone' : `Nice work${soloName ? `, ${soloName}` : ''}`}</h2>
-      <p className="finish-sub">{together ? `${name}, finished together` : `${name} complete`}</p>
+      <h2 className="finish-title">{title}</h2>
+      <p className="finish-sub">{sub}</p>
       <dl className="finish-stats">
         <div>
           <dt>Time</dt>
@@ -761,9 +780,7 @@ function Finish() {
           const person = personOf(id);
           return (
             <li key={id} aria-label={person.name}>
-              <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
-                {person.initial}
-              </span>
+              <PersonCircle personId={id} size={32} className="player-lane-avatar" />
               <span className="finish-badge" aria-hidden="true">
                 <IconCheck size={12} />
               </span>

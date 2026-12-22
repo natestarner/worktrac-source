@@ -319,8 +319,8 @@ public class MembershipInviteService {
      * with a person who was rolled back and cannot fire for them.
      */
     @Transactional
-    public IssuedInvite addAndInvite(AccountAccess access, String personName, String rawEmail) {
-        PersonDto person = personService.add(access, personName);
+    public IssuedInvite addAndInvite(AccountAccess access, String personName, String color, String rawEmail) {
+        PersonDto person = personService.add(access, personName, color);
         return invite(access, person.id(), rawEmail);
     }
 

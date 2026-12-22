@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
+import Skeleton from '../shared/Skeleton';
 import ProviderButtons, { ProviderLogo } from '../auth/ProviderButtons';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -17,7 +18,7 @@ const NAMES = { apple: 'Apple', google: 'Google', test: 'Test provider' };
  * disconnecting one. Every role sees it for their own login (MANAGE_OWN_SIGN_IN_METHODS); there is
  * no way to touch anyone else's, for the reason an owner can't set a member's password.
  *
- * Renders nothing until the methods have loaded, and nothing at all where there is nothing to show
+ * Holds its place while the methods first load, and renders nothing at all where there is nothing to show
  * (no provider configured here and none connected) -- so production, until launch, is unchanged.
  *
  * Both writes are online-only: connecting needs the provider's sheet, and disconnecting MINTS a
@@ -27,10 +28,24 @@ export default function SignInMethodsSection() {
   const { user, disconnectSignInMethod } = useAuth();
   const { showToast, openConfirm } = useUI();
   const queryClient = useQueryClient();
-  const { data } = useSignInMethods();
+  const { data, isLoading } = useSignInMethods();
   const { online, pending, run } = useGatedMutation({ showServerMessage: true });
 
-  if (!data) return null;
+  if (!data) {
+    // Only while the first read is on its way, and only where there will be something to show: the rest
+    // of Profile was pushed down when it landed.
+    const buttons = availableSignInProviders().length;
+    if (!isLoading || buttons === 0) return null;
+    return (
+      <>
+        <SectionLabel>Sign in with</SectionLabel>
+        <div style={cardStyle}>
+          <Skeleton width="70%" height={18} style={{ marginBottom: 'var(--space-3)' }} />
+          <Skeleton height={buttons * 44 + (buttons - 1) * 12} radius={10} />
+        </div>
+      </>
+    );
+  }
   const connected = data.connected ?? [];
   const connectedProviders = connected.map((c) => c.provider);
   const offerable = availableSignInProviders().filter(

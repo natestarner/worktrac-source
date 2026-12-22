@@ -36,7 +36,7 @@ public class AiSharing {
     /** Everyone in the household this login could include in a connection, oldest first. */
     @Transactional(readOnly = true)
     public List<Person> shareablePeople(AccountAccess access) {
-        return personRepository.findByAccount_IdOrderByCreatedAtAsc(access.accountId()).stream()
+        return personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(access.accountId()).stream()
                 .filter(person -> mayShare(person, access))
                 .toList();
     }

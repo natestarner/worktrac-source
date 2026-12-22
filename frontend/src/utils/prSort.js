@@ -77,7 +77,7 @@ export function sortPrRows(rows, sort, measure) {
       // interleave, which is exactly what treating a missing value as a number would do.
       if (!aEntry !== !bEntry) return aEntry ? -1 : 1;
       if (!aEntry) return byName(a, b);
-      // Session volume is measured in each exercise's own unit (pounds, reps or seconds), and 50
+      // Session volume and est. 1RM are measured in each exercise's own unit (pounds, reps or seconds), and 50
       // reps is not "less" than 5000 lb -- it is a different axis. So rows rank within their
       // kind, and the kinds group in VOLUME_KINDS order. Other measures carry no kind.
       const kindOrder = VOLUME_KINDS.indexOf(aEntry.volumeKind) - VOLUME_KINDS.indexOf(bEntry.volumeKind);

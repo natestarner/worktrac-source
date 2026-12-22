@@ -54,17 +54,40 @@ Measured on this worktree's stack, or on a production build for M1, unless it sa
 - "Trusted" on Plus and "Assistant" on Pro: accountVocab.js (settled in the plan).
 
 ## Decisions and pushback
-- Dec 22: critique sent; answers pending. The questions are in "Status".
+- Dec 22: critique sent. Nate: "Yes to both, send it", to the app-link split and the policy wording
+  corrections. Duet agreed with every "by design" above.
+- **App links.** The App Store app no longer claims `/r/*`; Huddle Lower still does. Later one-line
+  change, NOT in this loop: once the iPhone version with the shared routine page is live, add
+  `{ "/": "/r/*" }` to the App Store app's list in `apple-app-site-association.json` and to
+  `appLinks.test.js`.
+- **The Dec 14 decision on the player** is in `frontend/src/index.css`: the `.player` min-height comment
+  ("A MINIMUM, not a height") and the `.player-lanes` comment ("never scrolls inside itself"). So a step
+  that can't fit makes the page scroll, and the Next bar and controls (`.player-dock`) now stay on screen
+  while it does. Loop 4's rule stands: 320x568 with three people and no note doesn't scroll.
+- **Reload (M1)** loses nothing: it is the same page load the update already did. Checked with a set whose
+  request was cut off (kept over the reload, sent itself after) and a running timed routine (carried on).
+- **Tabs already open on prod at this release** run the old Reload: it works for most; on a first visit
+  left open it does nothing, and a plain refresh fixes that.
+- Colors: `PUT /api/people/{id}/color`, same check as the name (`requireWritablePerson`).
 
 ## Out of scope (flagged, not built)
 - "Nate is doing this now" staying on Ben's card after a discarded run (live-run timing).
+- The player at 375x667 with three people, one of them with a login, scrolls 29 to 69px even with no
+  note, as it did before this loop. Loop 4's compact tiles apply only up to 600px tall.
 
-## Seeded for testing
-- Nothing new yet. Loops 1 to 5's seeds are on this worktree's database.
+## Seeded for testing (rerunnable, `seedPersonColors`)
+- `nate+seed-big@starner.co`: ten people. Theo has no saved color, Iris shares Max's, and Max trained last
+  week but not this week.
+- `nate@starner.co`: "Note and Target Circuit" (family, timed, a note and a target on one step).
 
 ## Rounds
-None yet.
+
+### Round 1 (built Dec 22)
+Everything in the plan: person colors with V158, the Records line, M1 to M3, W1 to W7, F1, F2, F3, F4, F8,
+F10, F12, F14 (the "lb"), F17, F18, the three policy pages and the app-link split.
+M2: the picture now also gives back whatever the page has grown past one screen.
+Checked on this stack: the player at five sizes, colors at 320, 390 and 820, light and dark, offline, and
+who may set whose. Frontend unit tests 4592 pass, backend unit tests 589. e2e not run yet.
 
 ## Status
-Nothing built. Waiting on: Nate's yes to the changed policy sentences, including the push ones; M2 at
-320x568 with 3 people; how shared links stay out of the iPhone app on prod.
+Round 1 is ready for Duet. Merging waits on a clean round, green CI and Nate.

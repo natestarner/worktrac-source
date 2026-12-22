@@ -122,8 +122,10 @@ only when all three agree. A missing half produces no error anywhere: the link j
 2. **The site vouches for the app.** `frontend/public/.well-known/apple-app-site-association.json`
    names both app IDs (`R73HV8H48W.fitness.huddle.app` and `….lower`; `R73HV8H48W` is the Apple
    Team ID), because lower and production serve the SAME frontend build; each app's entitlement
-   decides which domain it actually claims. It claims `/join*`, `/app/*` and `/checkout-complete*`
-   only, and `appLinks.test.js` pins both lists.
+   decides which domain it actually claims. Both claim `/join*`, `/app/*` and `/checkout-complete*`;
+   only Huddle Lower claims `/r/*` too. ⚠️ **The App Store app must not claim a page the version people
+   have can't show**: shared routine links stay in the browser until the iPhone version with that page
+   is live, then `/r/*` joins its list (one line, plus `appLinks.test.js`, which pins both).
    - `staticwebapp.config.json` keeps `/.well-known/*` out of the single-page fallback; without that
      exclusion iOS receives `index.html` (`appLinks.test.js` pins it).
    - **The file is stored as `.json` and the extensionless URL Apple fetches is a route `rewrite`

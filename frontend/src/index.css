@@ -3334,6 +3334,11 @@ button.search-trigger:active {
   scroll-snap-align: start;
 }
 
+/* One routine: nothing to peek at beside it, so it fills the row. */
+.picker-routines > .routine-card:only-child {
+  flex-basis: min(100%, 480px);
+}
+
 /* Favorites as a two-column grid (Duet loop 4): picture, name (two lines at most) and the last
    line from History on the device. Every cell is the same height, so FAVORITE_ROWS is exact. */
 .favorite-grid {
@@ -3751,6 +3756,7 @@ button.search-trigger:active {
 .select--menu {
   flex-direction: row;
   align-items: center;
+  max-width: 340px; /* on a wide screen: a pill, not half the column */
 }
 
 .select-field--menu {
@@ -4007,20 +4013,6 @@ button.person-row {
   button.person-row:hover .person-row__edit {
     text-decoration: underline;
   }
-}
-
-.person-row__avatar {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-full);
-  background: var(--color-subtle-bg);
-  color: var(--color-accent-text);
-  font-size: var(--text-base);
-  font-weight: var(--weight-bold);
 }
 
 .person-row__main {
@@ -4376,16 +4368,142 @@ button.person-row {
   flex-shrink: 0;
 }
 
-.person-pill-avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-full);
-  display: flex;
+/* A person's circle, wherever it is drawn (PersonCircle.jsx): their color, their initial in white (4.6:1
+   or more on every color). In dark a hairline just inside the edge keeps the deeper colors apart from the
+   near-black ground. Anything around it (a rest ring, the live dot) sits outside. */
+.person-circle {
+  flex: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-xs);
+  width: var(--person-circle-size);
+  height: var(--person-circle-size);
+  border-radius: var(--radius-full);
+  color: #fff;
+  font-size: max(var(--text-xs), calc(var(--person-circle-size) * 0.42));
   font-weight: var(--weight-bold);
-  color: #fff; /* white on every playPeople colour is 4.5:1 or more (playPeople.js) */
+  line-height: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .person-circle,
+  .color-swatch {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+}
+
+/* The color picker (PersonColorGrid.jsx): five across, one row per group. */
+.color-grid {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  justify-content: space-between;
+  row-gap: var(--space-3);
+}
+
+.color-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  color: #fff;
+  cursor: pointer;
+}
+
+.color-swatch:disabled {
+  cursor: not-allowed;
+}
+
+.color-swatch.color-swatch--on {
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-text);
+}
+
+/* Who already has it. */
+.color-swatch-taken {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+  font-size: 10.5px;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+/* Five 44px circles fill a 320px phone's sheet edge to edge, and the chosen one's ring ran into its
+   neighbours: drawn smaller there, still 44px to tap. */
+@media (max-width: 359px) {
+  .color-grid {
+    grid-template-columns: repeat(5, 36px);
+  }
+
+  .color-swatch {
+    width: 36px;
+    height: 36px;
+  }
+
+  .color-swatch::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+}
+
+@media (min-width: 700px) {
+  .color-grid {
+    grid-template-columns: repeat(5, 52px);
+  }
+
+  .color-swatch {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+/* The chosen color beside its name, above the grid. */
+.color-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.color-preview > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.color-preview p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.color-preview-change {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
 }
 
 /* On the circle's lower corner, 3px over its edge, out of the row's flow: a pill with an open
@@ -4873,6 +4991,11 @@ button.person-row {
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   line-height: 16px;
+}
+
+/* Clear of the ring around an empty weight that is needed. */
+.stepper-value-wrap:has(.stepper-value--needed) .stepper-unit {
+  margin-top: var(--space-1);
 }
 
 /* "1 more rep for a PR": a chip in the record tint, centered over Log set (Duet loop 4). */
@@ -6151,22 +6274,30 @@ button.person-row {
   }
 
   /* WeightRepsStepper is sized for a full-width portrait row. Squeezed into one of
-     two side-by-side grid columns here, that combined width doesn't fit. These no
+     two side-by-side grid columns on a phone held sideways, that combined width doesn't fit;
+     from 1000px (an iPad, a desktop) it does, at the phone's own size (Duet loop 6). These no
      longer need !important: the component moved off inline styles onto the
      .stepper-* classes, so ordinary cascade order is enough to win. */
-  .stepper-pair .stepper-controls {
-    gap: var(--space-2);
+  @media (max-width: 999px) {
+    .stepper-pair .stepper-controls {
+      gap: var(--space-2);
+    }
+
+    .stepper-pair .stepper-value {
+      width: 56px;
+      min-width: 56px;
+      font-size: var(--text-xl);
+    }
+
+    .stepper-pair .stepper-circle-btn {
+      width: 36px;
+      height: 36px;
+    }
   }
 
-  .stepper-pair .stepper-value {
-    width: 56px;
-    min-width: 56px;
-    font-size: var(--text-xl);
-  }
-
-  .stepper-pair .stepper-circle-btn {
-    width: 36px;
-    height: 36px;
+  /* A bodyweight exercise's one stepper sits in the middle of the card, not in the left half. */
+  .stepper-pair > .stepper-row:only-child {
+    grid-column: 1 / -1;
   }
 
   .log-sets-heading {
@@ -7310,8 +7441,8 @@ button.person-row {
   align-items: center;
   align-self: flex-start;
   max-width: 100%;
-  gap: var(--space-2);
-  /* A plain line, no box (Duet loop 5, round 2). The ? keeps its 40px target; the negative block
+  gap: var(--space-1);
+  /* A quiet caption, no box (Duet loops 5 and 6). The ? keeps its 40px target; the negative block
      margin keeps the line only as tall as the icons, as BackLink does. */
   margin-block: calc(var(--space-2) * -1);
   font-size: var(--text-xs);
@@ -7329,7 +7460,6 @@ button.person-row {
 }
 
 .record-legend__word {
-  margin-left: var(--space-1);
   font-weight: var(--weight-semibold);
 }
 
@@ -8253,9 +8383,18 @@ button.person-row {
 }
 
 /* Lock · Back · Pause · Skip · Add time: each a glyph over a word, the pause in the middle. */
-/* See TimedPlayer's dock: no box of its own except on a phone held sideways (below). */
+/* The Next bar and the controls stay on screen when the page is taller than it: a small phone with a note
+   and targets, a phone held sideways (Duet, 2026-12-18 and loop 6). Laid out as the column it sits in, so
+   where the page fits nothing changes. The shadow fills the home indicator's strip under it. */
 .player-dock {
-  display: contents;
+  position: sticky;
+  bottom: env(safe-area-inset-bottom);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  background: var(--color-bg);
+  box-shadow: 0 env(safe-area-inset-bottom) 0 var(--color-bg);
 }
 
 .player-controls {
@@ -8709,17 +8848,6 @@ button.person-row {
   gap: var(--space-1);
   font-weight: var(--weight-semibold);
   color: var(--color-text);
-}
-
-.review-sheet-initial {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-full);
-  background: var(--color-border);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
 }
 
 .review-warn {
@@ -9234,19 +9362,6 @@ button.person-row {
 /* All done sits in the small header row without making it taller. */
 .player-lanes-head .btn {
   margin-block: -12px;
-}
-
-.player-lane-avatar {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
 }
 
 .player-lane-text {
@@ -9834,18 +9949,8 @@ button.person-row {
     height: auto;
   }
 
-  /* ...and the Next bar and the controls stay on screen at the bottom while it does, with End at the
-     top: at 844x389 the player opened with its controls below the fold (Duet, 2026-12-18, F8). */
   .player-dock {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
     padding-top: var(--space-2);
-    padding-bottom: env(safe-area-inset-bottom);
-    background: var(--color-bg);
   }
 
   .player-lane-list {
@@ -9940,6 +10045,10 @@ button.person-row {
     font-size: var(--text-xs);
   }
 
+  .player--crowd .player-now {
+    row-gap: 0;
+  }
+
   .player--crowd .player-now-name {
     font-size: var(--text-lg);
     -webkit-line-clamp: 1;
@@ -9961,6 +10070,7 @@ button.person-row {
   .player--crowd .player-lane-avatar {
     width: 28px;
     height: 28px;
+    font-size: var(--text-xs);
   }
 
   .player--crowd .player-controls {

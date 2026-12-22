@@ -7,6 +7,7 @@ import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconCheck, IconPause, IconPlay } from '../shared/icons';
 import { allChecked, clockText, nowTitle, placeText, stepLine, targetText } from './playText';
+import PersonCircle from '../shared/PersonCircle';
 import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 
@@ -131,9 +132,7 @@ export default function PlayingBar() {
             const isChecked = checked.has(String(id));
             return (
               <li key={id}>
-                <span className="player-lane-avatar" style={{ background: person.color }} aria-hidden="true">
-                  {person.initial}
-                </span>
+                <PersonCircle personId={id} size={32} className="player-lane-avatar" />
                 <span className="playing-bar-checks-who">{person.name}</span>
                 <span className="playing-bar-checks-target">{target}</span>
                 <button

@@ -7,7 +7,7 @@ describe('RECORD_BADGES_HELP', () => {
   // clock); the sheet behind its "?" must explain each by the same name, or the two describe
   // different things.
   it('explains every shape the key shows, by the name the key gives it', () => {
-    const text = RECORD_BADGES_HELP.lines.join(' ');
+    const text = RECORD_BADGES_HELP.lines.map((line) => line.text ?? line).join(' ');
     for (const { label } of recordLegendEntries()) {
       expect(text).toContain(`${label}:`);
     }

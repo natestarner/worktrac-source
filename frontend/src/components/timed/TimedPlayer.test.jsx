@@ -248,7 +248,8 @@ describe('TimedPlayer', () => {
   });
 
   it('celebrates a run that reached its end before the review, never one that was ended', () => {
-    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true }));
+    const results = { 0: { 7: { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true } } };
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, results }));
     const { unmount } = mount();
     expect(screen.getByRole('heading', { name: 'Nice work, Nate' })).toBeInTheDocument();
     expect(screen.getByText('Intervals complete')).toBeInTheDocument();

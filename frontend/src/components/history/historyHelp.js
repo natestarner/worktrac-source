@@ -10,8 +10,8 @@
 // above it); user-facing-help.md lists the rules both depend on, so a change to one is a change to
 // both.
 //
-// The sheet is words only, like every "?" in the app: the key it opens from is right above it and
-// already pairs each shape with its name, which is the name each sentence here starts with.
+// Each badge's line carries its glyph, drawn beside its name (Duet loop 6): the key it opens from is
+// the four shapes alone, so this sheet is where a shape gets its name.
 import { prSpec } from '../trends/exerciseMetrics';
 import { LONGEST_TIME_BADGE_LABEL } from '../shared/PrBadge';
 
@@ -26,10 +26,10 @@ export const RECORD_BADGES_HELP = {
   title: 'Record badges',
   lines: [
     'A badge marks the set that beat your previous best for that exercise. Matching your best again is not marked a second time.',
-    `${heaviest}: the heaviest weight you have lifted on that exercise.`,
-    `${est1rm}: your best single effort on a lift, as an estimated 1RM. On a bodyweight exercise the same trophy means the most reps.`,
-    `${LONGEST_TIME_BADGE_LABEL}: your longest single hold on a Time exercise. It is that exercise's best single effort, so it takes the place of ${est1rm}.`,
-    `${volume}: the most volume in one workout. It sits beside the exercise name rather than on one set, because no single set is the answer.`,
+    { glyph: 'heaviest', text: `${heaviest}: the heaviest weight you have lifted on that exercise.` },
+    { glyph: 'est1rm', text: `${est1rm}: your best single effort on a lift, as an estimated 1RM. On a bodyweight exercise the same trophy means the most reps.` },
+    { glyph: 'longestTime', text: `${LONGEST_TIME_BADGE_LABEL}: your longest single hold on a Time exercise. It is that exercise's best single effort, so it takes the place of ${est1rm}.` },
+    { glyph: 'sessionVolume', text: `${volume}: the most volume in one workout. It sits beside the exercise name rather than on one set, because no single set is the answer.` },
     'The same badges mark a record on the Log tab while you are still lifting, and here afterwards.',
   ],
   more: { label: 'More about History in the Help page', to: '/app/help#history' },

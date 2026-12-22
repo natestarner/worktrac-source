@@ -41,7 +41,7 @@ public class MembershipLoginController {
     public record InviteRequest(@NotBlank @Email String email) {
     }
 
-    public record AddAndInviteRequest(@NotBlank String personName, @NotBlank @Email String email) {
+    public record AddAndInviteRequest(@NotBlank String personName, String color, @NotBlank @Email String email) {
     }
 
     /**
@@ -61,7 +61,7 @@ public class MembershipLoginController {
     @RequiresPermission({Permission.MANAGE_PEOPLE, Permission.MANAGE_LOGINS})
     public PersonLoginDto addAndInvite(@Valid @RequestBody AddAndInviteRequest request) {
         MembershipInvite invite = inviteService
-                .addAndInvite(currentUser.access(), request.personName(), request.email())
+                .addAndInvite(currentUser.access(), request.personName(), request.color(), request.email())
                 .invite();
         return PersonLoginDto.invited(invite.getPerson().getId(), invite.getPerson().getName(),
                 invite.getEmail());

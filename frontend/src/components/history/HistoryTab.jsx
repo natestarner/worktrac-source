@@ -273,6 +273,18 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   // original copy rather than guessing. Both branches render something honest; only one is a fact.
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
+  // Filtered to one exercise (and nothing else) with none of it anywhere: "not logged yet", not "nothing
+  // matches". Only where everything they logged is on screen: on Free it may be in the older workouts.
+  const neverLogged =
+    !loading &&
+    history.length > 0 &&
+    filteredSessions.length === 0 &&
+    hiddenFromView === 0 &&
+    filter.exerciseFilter != null &&
+    !filter.text.trim() &&
+    filter.selectedTagIds.size === 0 &&
+    !filter.dateRange;
+
   // Only the newest workouts are drawn at first, and more as the end of the list scrolls near
   // (useGrowingList.js has the measurements). Everything above reads the whole History.
   const { shown, more, sentinelRef, showThrough } = useGrowingList(filteredSessions.length);
@@ -415,9 +427,6 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           the empty states, because it is a key to the content -- it belongs with the controls. */}
       {showControls && (
         <div style={controlsBlockStyle}>
-          {/* A plain line across the top since Duet loop 5 (N2, round 2), not a boxed pill under
-              the tag chips. */}
-          {hasAnyRecordMark && <RecordLegend />}
           <ExerciseFilterBar
             text={filter.text}
             onTextChange={filter.setText}
@@ -429,13 +438,15 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             onClearAll={filter.clearAll}
             isActive={filter.isActive}
             matchCount={matchedWorkoutCount}
-            totalCount={totalWorkoutCount}
+            totalCount={neverLogged ? null : totalWorkoutCount}
             dateRange={filter.dateRange}
             onDateRangeChange={filter.setDateRange}
             workoutCounts={workoutCounts}
             dateBounds={dateBounds}
             actions={historyMenuButton}
           />
+          {/* Last, just above the first workout, whose badges it explains (Duet loop 6). */}
+          {hasAnyRecordMark && <RecordLegend />}
         </div>
       )}
 
@@ -534,7 +545,19 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
         />
       )}
 
-      {!loading && history.length > 0 && filteredSessions.length === 0 && !dateHasNoWorkouts && (
+      {neverLogged && (
+        <EmptyState
+          icon={IconScroll}
+          title={`No ${filter.exerciseFilter.exerciseName} logged yet.`}
+          action={
+            <Button variant="secondary" size="sm" onClick={filter.clearAll}>
+              Show all workouts
+            </Button>
+          }
+        />
+      )}
+
+      {!loading && history.length > 0 && filteredSessions.length === 0 && !dateHasNoWorkouts && !neverLogged && (
         <EmptyState
           icon={IconScroll}
           title="No exercises match this filter."
@@ -858,15 +881,15 @@ const SessionBlock = memo(function SessionBlock({
 function RecordLegend() {
   return (
     <div role="note" aria-label={RECORD_LEGEND_LABEL} className="record-legend">
-      {/* One line at any width (Duet loop 5, N2): the four record icons, the word Records, then the
-          ?, whose sheet gives each icon its full name. */}
+      {/* A quiet caption, one line at any width: the word Records, the four icons, then the ?, whose
+          sheet gives each icon its name (Duet loops 5 and 6). */}
       <div className="record-legend__items" aria-hidden="true">
+        <span className="record-legend__word">Records</span>
         {recordLegendEntries().map((entry) => (
           <span key={entry.glyph} className="record-legend__item" title={entry.label}>
             <PrBadge glyph={entry.glyph} size={13} />
           </span>
         ))}
-        <span className="record-legend__word">Records</span>
       </div>
       {/* The app's one "?" (ChartHelp). It sits outside the aria-hidden names, so it stays
           reachable. Its accessible name is "How records work" (RECORD_BADGES_HELP.label). */}

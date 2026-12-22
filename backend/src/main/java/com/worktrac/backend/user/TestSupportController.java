@@ -309,7 +309,7 @@ public class TestSupportController {
             return ResponseEntity.notFound().build();
         }
         Optional<Person> person = personRepository
-                .findByAccount_IdOrderByCreatedAtAsc(account.get().getId()).stream()
+                .findByAccount_IdOrderByCreatedAtAscIdAsc(account.get().getId()).stream()
                 .filter(p -> p.getName().equalsIgnoreCase(personName.trim()))
                 .findFirst();
         if (person.isEmpty()) {

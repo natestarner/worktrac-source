@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import TargetField from './TargetField';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
@@ -169,6 +169,11 @@ export default function RoutineBuilder() {
     if (leavingRef.current || !draftElsewhereDirty) return;
     navigate(builderPath(routineDraft.routineId), { replace: true });
   }, [draftElsewhereDirty, routineDraft, navigate]);
+
+  // Opened from a list scrolled down, it would otherwise open part way down too, as a routine's page did.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const [nameError, setNameError] = useState(false);
   const [exercisesError, setExercisesError] = useState(false);

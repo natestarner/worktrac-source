@@ -92,8 +92,11 @@ export default function ExerciseTrendChart({ points, metric, defaultUnit }) {
   }
 
   const spec = metricSpec(metric);
-  // A volume in reps or seconds is not a weight, so a kg household must not scale it by 2.2.
-  const isWeight = metric === 'sessionVolume' ? volumeIsWeight(volumeKindFor(metric, points[0])) : spec.isWeight;
+  // A volume in reps or seconds is not a weight, so a kg household must not scale it by 2.2. Nor is the
+  // est. 1RM of an exercise only ever done at bodyweight: it is a rep count, on a whole-number axis.
+  const isReps = metric === 'est1rm' && points.every((p) => Number(p.weightLb) === 0);
+  const isWeight =
+    metric === 'sessionVolume' ? volumeIsWeight(volumeKindFor(metric, points[0])) : spec.isWeight && !isReps;
   const data = points.map((p) => ({
     ...p,
     weightDisplay: displayWeight(p.weightLb, defaultUnit),

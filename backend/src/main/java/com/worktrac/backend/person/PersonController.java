@@ -40,7 +40,7 @@ public class PersonController {
     @PostMapping
     @RequiresPermission(Permission.MANAGE_PEOPLE)
     public PersonDto add(@Valid @RequestBody AddPersonRequest request) {
-        return personService.add(currentUser.access(), request.name());
+        return personService.add(currentUser.access(), request.name(), request.color());
     }
 
     // Person-scoped, NOT MANAGE_PEOPLE: renaming yourself is a member's own business. Renaming
@@ -48,8 +48,17 @@ public class PersonController {
     // distinction without this handler needing to know which case it is.
     @PatchMapping("/{personId}")
     @RequiresPermission(personScoped = true)
-    public PersonDto rename(@PathVariable Long personId, @Valid @RequestBody AddPersonRequest request) {
+    public PersonDto rename(@PathVariable Long personId, @Valid @RequestBody RenamePersonRequest request) {
         return personService.rename(currentUser.access(), personId, request.name());
+    }
+
+    // Person-scoped with rename's own guard: whoever may rename a person may change their color. Its own
+    // PUT rather than a field on the rename, because an older app renames with a name alone and must not
+    // clear the color.
+    @PutMapping("/{personId}/color")
+    @RequiresPermission(personScoped = true)
+    public PersonDto setColor(@PathVariable Long personId, @Valid @RequestBody PersonColorRequest request) {
+        return personService.setColor(currentUser.access(), personId, request.color());
     }
 
     // Household-wide settings are configured for every person from one screen, so this is keyed on

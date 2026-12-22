@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { applyUpdate, isUpdateAvailable, subscribeUpdateAvailable } from '../../lib/swUpdate';
+import { isUpdateAvailable, reloadForUpdate, subscribeUpdateAvailable } from '../../lib/swUpdate';
 
 // Fallback surface for "a new version is ready" -- AppShell/LogTab's forced-reload triggers
 // (person/section/exercise switch, ending a workout, tab visibility regained) apply a pending
@@ -53,7 +53,7 @@ export default function ServiceWorkerUpdater() {
       <button
         type="button"
         className="pressable"
-        onClick={() => applyUpdate()}
+        onClick={reloadForUpdate}
         style={{
           padding: 'var(--space-2) var(--space-4)',
           borderRadius: 'var(--radius-full)',

@@ -4,12 +4,17 @@ export function listPeople() {
   return apiClient.get('/api/people');
 }
 
-export function addPerson(name) {
-  return apiClient.post('/api/people', { name });
+export function addPerson(name, color) {
+  return apiClient.post('/api/people', { name, color });
 }
 
 export function updatePerson(personId, name) {
   return apiClient.patch(`/api/people/${personId}`, { name });
+}
+
+// `color` is one of utils/personColors.js's keys.
+export function setPersonColor(personId, color) {
+  return apiClient.put(`/api/people/${personId}/color`, { color });
 }
 
 export function removePerson(personId) {

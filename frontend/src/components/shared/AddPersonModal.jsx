@@ -9,6 +9,9 @@ import { queryClient } from '../../lib/queryClient';
 import Modal from './Modal';
 import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
+import { NewPersonCircle } from './PersonCircle';
+import PersonColorGrid from './PersonColorGrid';
+import { colorByKey, nextPersonColor } from '../../utils/personColors';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 
 /**
@@ -21,12 +24,17 @@ import { FIELD_LIMITS } from '../../utils/fieldLimits';
  * invitation. The person bar never passes it: it is a quick switcher, not where logins are managed.
  */
 export default function AddPersonModal({ onClose, offerLogin = false, onAdded }) {
-  const { refreshPeople } = useAuth();
+  const { people, refreshPeople } = useAuth();
   const { selectPerson } = useAppState();
   const { showToast } = useUI();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [nameError, setNameError] = useState(false);
+  // The first color nobody has, until they pick one. The grid stays behind Change: the name field raises
+  // the keyboard, and an open grid would push Add off a small phone.
+  const [pickedColor, setPickedColor] = useState(null);
+  const [choosingColor, setChoosingColor] = useState(false);
+  const color = pickedColor ?? nextPersonColor(people ?? []);
   const { run } = useGatedMutation();
   const inviting = offerLogin && email.trim() !== '';
 
@@ -46,7 +54,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   // create duplicate people. Previously it had neither the gate nor an error path.
   const addPlain = run(
     async (trimmed) => {
-      const person = await addPerson(trimmed);
+      const person = await addPerson(trimmed, color);
       await afterAdd();
       selectPerson(person.id);
       onClose();
@@ -66,7 +74,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   // be a surprise with no reason behind it.
   const addWithLogin = run(
     async (trimmed, address) => {
-      await addAndInviteLogin(trimmed, address);
+      await addAndInviteLogin(trimmed, address, color);
       await afterAdd();
       showToast('Invite sent.');
       onClose();
@@ -91,7 +99,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   }
 
   return (
-    <Modal width={offerLogin ? 380 : 320} onClose={onClose} title="Add a person">
+    <Modal width={offerLogin ? 380 : 360} onClose={onClose} title="Add a person">
       {/* A form so Return in either field adds, the way it does everywhere else. The browser's own
           implicit submission clicks the form's submit button (Add), so Return and a tap take the
           SAME path -- Add's onClick, with Button's double-tap guard. The form only stops the page
@@ -114,6 +122,26 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
       />
       {nameError && (
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginBottom: 16 }}>Enter a name.</div>
+      )}
+      <div className="color-preview">
+        <NewPersonCircle name={name} colorKey={color} size={40} />
+        <div>
+          <strong>{colorByKey(color).name}</strong>
+          <p>{name.trim() ? `${name.trim()}\u2019s color` : 'Their color'}</p>
+        </div>
+        <button
+          type="button"
+          className="color-preview-change pressable"
+          aria-label={choosingColor ? 'Done choosing a color' : 'Change color'}
+          onClick={() => setChoosingColor((open) => !open)}
+        >
+          {choosingColor ? 'Done' : 'Change'}
+        </button>
+      </div>
+      {choosingColor && (
+        <div style={{ marginBottom: 'var(--space-5)' }}>
+          <PersonColorGrid value={color} onPick={setPickedColor} />
+        </div>
       )}
       {offerLogin && (
         <>

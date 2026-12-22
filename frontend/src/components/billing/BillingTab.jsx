@@ -470,7 +470,8 @@ export default function BillingTab() {
 
   return (
     <div>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
+      {/* On the payment form, Back is one step: the plans. */}
+      <BackLink onClick={checkout ? () => setCheckout(null) : goBack}>&larr; Back</BackLink>
 
       {checkout ? (
         <>

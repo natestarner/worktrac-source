@@ -52,7 +52,7 @@ describe('AddPersonModal validation', () => {
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam'));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'terracotta'));
     expect(selectPerson).toHaveBeenCalledWith(5);
     expect(onClose).toHaveBeenCalled();
   });
@@ -106,7 +106,7 @@ describe('AddPersonModal validation', () => {
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam'));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'terracotta'));
     expect(queryClient.getQueryState(queryKeys.roster(undefined)).isInvalidated).toBe(true);
   });
 
@@ -140,7 +140,7 @@ describe('AddPersonModal with a login offered', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Leo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Leo'));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Leo', 'terracotta'));
     expect(addAndInviteLogin).not.toHaveBeenCalled();
   });
 
@@ -156,7 +156,7 @@ describe('AddPersonModal with a login offered', () => {
     fireEvent.change(screen.getByPlaceholderText('them@example.com'), { target: { value: ' dana@example.com ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add and send invite' }));
 
-    await waitFor(() => expect(addAndInviteLogin).toHaveBeenCalledWith('Dana', 'dana@example.com'));
+    await waitFor(() => expect(addAndInviteLogin).toHaveBeenCalledWith('Dana', 'dana@example.com', 'terracotta'));
     expect(addPerson).not.toHaveBeenCalled();
     // Somebody else is being set up to sign in on their own device: the app stays on whoever it was.
     expect(selectPerson).not.toHaveBeenCalled();

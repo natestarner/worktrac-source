@@ -1,7 +1,7 @@
 import { EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
 import { comparableValue, displayWeight, weightLb } from '../../utils/formulas';
 import { formatRestTime } from '../../utils/datetime';
-import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
+import { dtoVolumeKind, formatVolume, volumeKindOf } from '../../utils/sessionVolume';
 import { formatWhole } from '../../utils/formatSet';
 
 // The PRs board's record picker: the five ways one exercise's all-time best can be measured.
@@ -49,6 +49,8 @@ function est1rmEntry(row) {
     reps: best.reps,
     durationSeconds: isHold ? best.durationSeconds : null,
     sessionStartedAt: best.sessionStartedAt,
+    // Seconds, reps or pounds, whichever `value` is (utils/formulas.js#comparableValue).
+    volumeKind: volumeKindOf([best]),
   };
 }
 
@@ -79,7 +81,7 @@ export function measureEntry(row, measure) {
     setCount: entry.setCount ?? 0,
     // Session volume is in the exercise's own unit (utils/sessionVolume.js), so the value is only
     // comparable with rows of the same kind -- prSort.js groups on this. Every other measure here
-    // is pounds or a count across the whole board and carries no kind.
+    // is pounds or a count across the whole board and carries no kind, except est. 1RM's best set.
     volumeKind: key === 'sessionVolume' ? dtoVolumeKind(row) : null,
   };
 }

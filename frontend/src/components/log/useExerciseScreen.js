@@ -36,5 +36,11 @@ export function useExerciseScreen() {
     else navigate(LOG_PATH);
   }, [exerciseId, navigate, setLastLogPath]);
 
-  return { exerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise: goBack };
+  const leaveDeletedExercise = useCallback(() => {
+    // Or the Log tab would keep opening on the exercise that is gone.
+    setLastLogPath(LOG_PATH);
+    goBack();
+  }, [goBack, setLastLogPath]);
+
+  return { exerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise };
 }

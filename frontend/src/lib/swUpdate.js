@@ -37,11 +37,23 @@ export function subscribeUpdateAvailable(listener) {
   return () => listeners.delete(listener);
 }
 
-// Unconditional apply -- used by the banner's manually-clicked "Reload", where the user themselves
-// is the safety check (they wouldn't click it mid-tap on something else).
-export function applyUpdate() {
+function applyUpdate() {
   if (!updateFn) return;
   updateFn(true);
+}
+
+// How long the banner's Reload waits for the new worker to take over before reloading the page itself.
+export const RELOAD_FALLBACK_MS = 3000;
+
+// The banner's Reload. Unconditional: the person tapping it is the safety check (they wouldn't mid-tap
+// on something else). Normally the new worker takes over and the page reloads. On a page no worker
+// controls yet (a first visit left open) that never comes and the button did nothing (Duet loop 6), so
+// the page reloads itself after a moment. Only ever from this tap, never from tryForceUpdate. Nothing is
+// lost by it: it is the same reload, and queued sets, the open workout and a playing routine are on the
+// device.
+export function reloadForUpdate() {
+  applyUpdate();
+  setTimeout(() => window.location.reload(), RELOAD_FALLBACK_MS);
 }
 
 // Guarded apply -- used by the automatic forced-reload triggers (person/section/exercise switch,
