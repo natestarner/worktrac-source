@@ -1,6 +1,6 @@
 # Loop 6: before the release
 
-Branch: `worktree-feat-loop6-before-release` · PR: none yet · Worktree: `.claude/worktrees/feat-loop6-before-release`
+Branch: `worktree-feat-loop6-before-release` · PR: https://github.com/natestarner/worktrac-source/pull/734 (draft) · Worktree: `.claude/worktrees/feat-loop6-before-release`
 Brief allows /deploy-to-lower after a clean round: no (stop at green CI and ask Nate)
 Migration approved by Nate: yes, V158 only (plan, Dec 22: "Yes, add all of it"). A nullable `people.color` plus the backfill; anything more needs a new yes.
 
