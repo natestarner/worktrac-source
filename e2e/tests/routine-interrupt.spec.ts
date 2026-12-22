@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, pickExercise, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, pickExercise, tapLogSet, logSetButton, searchTrigger, startNewRoutine } from './support/exercises';
 
 // Following a routine doesn't lock you into it: you can back out to the exercise picker,
 // log something not on the routine, and then resume the routine at the same position --
@@ -10,7 +10,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await registerHousehold(page, request, 'Drew');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
@@ -56,7 +56,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await registerHousehold(page, request, 'Sasha');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');

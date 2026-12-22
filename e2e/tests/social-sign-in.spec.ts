@@ -26,7 +26,7 @@ async function openDeleteAccount(page: Page) {
 
 async function logout(page: Page) {
   await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 
@@ -78,7 +78,7 @@ test.describe('sign in with Apple or Google', () => {
   test('a password login connects the provider, signs in with it, and disconnects it', async ({ page, request }) => {
     const email = await registerHousehold(page, request, 'Casey');
     await openProfile(page);
-    await page.getByRole('button', { name: 'Connect Test provider' }).click();
+    await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await expect(page.getByText('Test provider connected.', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Disconnect Test provider' })).toBeVisible();
 
@@ -90,7 +90,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: 'Disconnect Test provider' }).click();
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     // A replacement session: still signed in, and offered the provider to connect again.
-    await expect(page.getByRole('button', { name: 'Connect Test provider' })).toBeVisible();
+    await expect(page.getByRole('button', { name: PROVIDER_BUTTON })).toBeVisible();
     await expect(page).toHaveURL(/\/app\/profile/);
 
     // The password still works.

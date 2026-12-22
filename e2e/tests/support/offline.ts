@@ -1,5 +1,6 @@
 import { Page, Request, expect } from '@playwright/test';
 import { API_ONLY } from './faults';
+import { openAppSetting, setSwitch } from './appSettings';
 
 // Hard offline (navigator.onLine flips false) -- what `context.setOffline` drives. Distinct from
 // the manual pin (see pinOfflineViaBanner below): both end up in the same elected-offline mode via
@@ -77,19 +78,14 @@ export async function pinOfflineViaBanner(page: Page) {
 // probeReachability() while this toggle does not. That gap is exactly what hid
 // docs/incidents/2026-07-28-offline-banner-go-back-online.md for so long -- the Settings toggle
 // always worked, so the bug only ever showed on one of the two paths.
-async function openAppSettings(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'App Settings' }).click();
-}
-
 export async function pinOfflineViaSettings(page: Page) {
-  await openAppSettings(page);
-  await page.getByRole('button', { name: 'Offline mode On' }).click();
+  await openAppSetting(page, 'Offline mode');
+  await setSwitch(page, 'Offline mode', true);
 }
 
 export async function unpinOfflineViaSettings(page: Page) {
-  await openAppSettings(page);
-  await page.getByRole('button', { name: 'Offline mode Off' }).click();
+  await openAppSetting(page, 'Offline mode');
+  await setSwitch(page, 'Offline mode', false);
 }
 
 export function goBackOnlineButton(page: Page) {

@@ -230,11 +230,16 @@ export default function ProductTour() {
 
     // The non-obvious one: ExerciseDetail's summary cards swap from skeletons to real content,
     // moving steps 5 and 6's anchors WITHOUT resizing them -- a plain resize/scroll listener
-    // would miss that entirely.
+    // would miss that entirely. The page's content column is watched as well as the body: the body
+    // is held at least a screen tall, so content above an anchor GOING AWAY moves the anchor up
+    // without resizing the body. A brand-new exercise draws no summary cards at all (Duet loop 5,
+    // P2), so its skeleton just leaves, and the spotlight stayed 69px below Weight and reps.
     let observer = null;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(scheduleRemeasure);
       observer.observe(document.body);
+      const content = document.getElementById('main-content');
+      if (content) observer.observe(content);
     }
 
     return () => {

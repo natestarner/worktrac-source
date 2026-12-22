@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // Following a family routine on your own phone (phase 6). Nate starts a timed family routine for
@@ -53,13 +53,13 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await natePage.locator('.person-pill-bar').getByRole('button', { name: /\bNate\b/ }).click();
 
     await openTab(natePage, 'Routines', /\/app\/routines$/);
-    await natePage.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(natePage);
     const builder = routineBuilder(natePage);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     // Two steps that wait for Done, so nothing moves on by itself while Sam's phone is degraded.
     await addExercisesToRoutine(natePage, [BENCH, PRESS]);
-    await builder.getByRole('checkbox', { name: 'Timed' }).check();
-    await builder.getByRole('checkbox', { name: 'Family' }).check();
+    await builder.getByRole('switch', { name: 'Timed' }).check();
+    await builder.getByRole('switch', { name: 'Family' }).check();
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(natePage).toHaveURL(/\/app\/routines$/);
 

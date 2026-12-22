@@ -45,6 +45,25 @@ export async function closeSearch(page: Page) {
 // The routine builder page (2026-12-04): building or editing a routine is its own page, a region
 // named "Routine builder". Scope builder assertions to it -- its add screen reuses the Log search's
 // placeholder ("Search all exercises"), and the Routines list sits behind the same tab.
+// Someone with no routines of their own lands on Explore (Duet loop 5, N7), where there is no "New
+// routine": pick "My routines" first whenever the switch is showing. Choosing it is explicit, so the
+// tab stays there even if the gallery arrives later. Does nothing where My routines is already up.
+export async function showMyRoutines(page: Page) {
+  const mine = page
+    .getByRole('group', { name: 'Routines or Explore' })
+    .getByRole('button', { name: 'My routines', exact: true });
+  await expect(async () => {
+    if ((await mine.isVisible()) && (await mine.getAttribute('aria-pressed')) !== 'true') await mine.click();
+    await expect(page.getByRole('button', { name: 'New routine' })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20000 });
+}
+
+// Opens the routine builder for a new routine from the Routines tab.
+export async function startNewRoutine(page: Page) {
+  await showMyRoutines(page);
+  await page.getByRole('button', { name: 'New routine' }).click();
+}
+
 export function routineBuilder(page: Page) {
   return page.getByRole('region', { name: 'Routine builder' });
 }
@@ -93,11 +112,13 @@ export function logSetButton(page: Page) {
 // the hint under the button says ("Enter 0 for bodyweight"), still logs it. Anywhere else this is
 // just the tap.
 //
-// ⚠️ It waits for the summary cards first ("Last time"), because that is when the screen KNOWS
-// whether there is history: before then nothing is asked (ExerciseDetail's `prefill != null`), so
-// an earlier check would see an enabled button that then flips.
+// ⚠️ It waits for the screen to be ready first, because that is when the screen KNOWS whether
+// there is history: before then nothing is asked (ExerciseDetail's `prefill != null`), so an
+// earlier check would see an enabled button that then flips. It waited for the "Last time" card
+// until Duet loop 5 (P2), which draws no cards on a brand-new exercise; `data-ready` is the same
+// condition those cards drew on.
 export async function tapLogSet(page: Page) {
-  await expect(page.getByText(/^Last time/).first()).toBeVisible();
+  await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
   const asking = page.getByRole('button', { name: 'Enter a weight' });
   const weight = page.getByRole('textbox', { name: /^Weight \(/ });
   const logSet = page.getByRole('button', { name: /^Log set/ });
@@ -147,12 +168,35 @@ export type StepperLabel = 'Weight' | 'Reps' | 'Time';
 // The weight row is "Weight (lb)" on a Weight & reps exercise and "Added (lb)" on a bodyweight one
 // (utils/exerciseLoad.js#weightLabel); both are the Weight stepper.
 function stepperRow(page: Page, label: StepperLabel) {
-  // The visible label is "Weight" / "Added" since Duet loop 4 (the unit shows once, under the
-  // number); the field's own name keeps the unit ("Weight (lb)").
-  return page.locator('.stepper-row').filter({ hasText: label === 'Weight' ? /^(Weight|Added)/ : label });
+  // Found by the field's own name: the Log screen's rows carry no visible label since Duet loop 5
+  // (N32), only a caption under each number.
+  const input = label === 'Weight' ? 'input[aria-label^="Weight"], input[aria-label^="Added"]' : `input[aria-label="${label}"]`;
+  return page.locator(`.stepper-row:has(${input})`);
+}
+
+// A bodyweight move hides its weight box behind "+ Add weight" until it is asked for, or until
+// there is added weight to show (Duet loop 5, N32). Tapping it is what a person does to add a vest,
+// so every helper that types a weight goes through here. Does nothing where the box is showing.
+export function addWeightButton(page: Page) {
+  return page.getByRole('button', { name: '+ Add weight', exact: true });
+}
+
+export async function revealWeight(page: Page) {
+  const add = addWeightButton(page);
+  if (await add.isVisible()) {
+    await add.click();
+    await expect(add).toHaveCount(0);
+  }
+}
+
+// The weight box of a bodyweight move ("Added (lb)"), opened first if it is hidden.
+export async function addedWeightField(page: Page, unit = 'lb') {
+  await revealWeight(page);
+  return page.getByRole('textbox', { name: `Added (${unit})`, exact: true });
 }
 
 export async function setStepper(page: Page, label: StepperLabel, target: number) {
+  if (label === 'Weight') await revealWeight(page);
   const value = stepperRow(page, label).locator('.stepper-value');
 
   await expect
@@ -186,6 +230,7 @@ export async function setStepperPair(page: Page, weight: number, reps: number) {
   await expect
     .poll(
       async () => {
+        await revealWeight(page);
         if (Number(await stepperValue(page, 'Weight').inputValue()) !== weight) {
           await setStepper(page, 'Weight', weight);
         }
@@ -298,7 +343,7 @@ function asClock(totalSeconds: number) {
 // one deterministic step, and it exercises the same keyboard interface that answers the
 // "unrequested overlay over a mouse-and-keyboard session" objection in the app itself.
 export async function setHoldSeconds(page: Page, target: number) {
-  const value = page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+  const value = page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
   const expected = asClock(target);
 
   await expect

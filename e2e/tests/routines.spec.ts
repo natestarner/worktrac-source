@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, prCelebration, routineBuilder, routinePicker, tapLogSet, logSetButton } from './support/exercises';
+import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, prCelebration, routineBuilder, routinePicker, tapLogSet, logSetButton, startNewRoutine, showMyRoutines } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
@@ -15,7 +15,7 @@ test.describe('Routines', () => {
     await registerHousehold(page, request, 'Jordan');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
 
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
 
@@ -62,7 +62,7 @@ test.describe('Routines', () => {
     await registerHousehold(page, request, 'Quinn');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Cycle');
 
     await addExerciseToRoutine(page, 'Barbell Bench Press');
@@ -136,7 +136,7 @@ test.describe('Routines', () => {
     await registerHousehold(page, request, 'Avery');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Drag Day');
 
     await addExerciseToRoutine(page, 'Barbell Bench Press');
@@ -185,7 +185,7 @@ test.describe('Routines', () => {
       await registerHousehold(page, request, 'Casey');
 
       await page.getByRole('link', { name: 'Routines' }).click();
-      await page.getByRole('button', { name: 'New routine' }).click();
+      await startNewRoutine(page);
       await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
 
       const builder = routineBuilder(page);
@@ -233,7 +233,7 @@ test.describe('Routines', () => {
     await registerHousehold(page, request, 'Riley');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Long Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
@@ -288,7 +288,7 @@ test.describe('Routines', () => {
     await registerHousehold(page, request, 'Gray');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Leg Day');
     // A full page, like the Log search: no tab bar under the builder (lower test pass, Dec 4).
     await expect(page.getByRole('link', { name: 'History' })).toBeHidden();
@@ -303,16 +303,17 @@ test.describe('Routines', () => {
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Zorp Leg Day');
     await expect(routineBuilder(page).getByRole('button', { name: 'Reorder: Barbell Back Squat (1 of 1)' })).toBeVisible();
 
-    // Back with changes asks; "Cancel" keeps them.
-    await routineBuilder(page).getByRole('button', { name: '← Routines' }).click();
-    const ask = page.getByRole('dialog', { name: 'Discard changes?' });
-    await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Zorp Leg Day');
+    // Cancel with changes leaves without asking and keeps them (Duet loop 5, N20): the list offers
+    // them again, and Discard there is the one way to throw them away.
+    await routineBuilder(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+    await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toHaveCount(0);
+    await expect(card.getByText('Zorp Leg Day', { exact: true })).toBeVisible();
 
-    await page.goBack();
     await card.getByRole('button', { name: 'Discard', exact: true }).click();
     await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
     await expect(card).toHaveCount(0);
+    await showMyRoutines(page);
     await expect(page.getByText('No routines yet.')).toBeVisible();
   });
 
@@ -323,7 +324,7 @@ test.describe('Routines', () => {
     await registerHousehold(page, request, 'Morgan');
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Push');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();
@@ -345,7 +346,7 @@ test.describe('Routines', () => {
   test('the add screen clears its search with the X', async ({ page, request }) => {
     await registerHousehold(page, request, 'Morgan');
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
 
     const picker = routinePicker(page);
@@ -373,7 +374,7 @@ test.describe('Routines', () => {
 
     await personPill(page, 'Jordan').click();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();

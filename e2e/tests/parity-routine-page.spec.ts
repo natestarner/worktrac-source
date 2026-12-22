@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { routineCard } from './support/routineCards';
 
@@ -23,7 +23,7 @@ forEachConnectivityMode<Record<string, never>>("a routine's page opens and start
   setup: async (page, request) => {
     await registerHousehold(page, request, 'Isla');
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, BENCH);
     await addExerciseToRoutine(page, PRESS);

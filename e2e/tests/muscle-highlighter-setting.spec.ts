@@ -71,15 +71,16 @@ test('the owner turns the muscle highlighter on from the note, and the bodies ap
 
   // The note's link goes to Settings, where the switch is Off.
   await card.getByRole('link', { name: 'Settings page' }).click();
-  await expect(page).toHaveURL(/\/app\/settings/);
+  await expect(page).toHaveURL(/\/app\/settings\/muscles$/);
   await expect(page.getByText(/off by default so each household can decide/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Muscle highlighter Off' })).toHaveAttribute('aria-pressed', 'true');
+  const highlighter = page.getByRole('switch', { name: 'Muscle highlighter', exact: true });
+  await expect(highlighter).toHaveAttribute('aria-checked', 'false');
 
-  await page.getByRole('button', { name: 'Muscle highlighter On' }).click();
-  await expect(page.getByRole('button', { name: 'Muscle highlighter On' })).toHaveAttribute('aria-pressed', 'true');
+  await highlighter.click();
+  await expect(highlighter).toHaveAttribute('aria-checked', 'true');
 
   // Back to Trends: the bodies are drawn.
-  await page.getByRole('button', { name: '← Back' }).click();
+  await page.getByRole('button', { name: '← App settings' }).click();
   await expect(page).toHaveURL(/\/app\/trends/);
   await expect(card.getByRole('img', { name: 'Front of the body, shaded by sets per muscle' })).toBeVisible();
   await expect(card.getByTestId('muscle-map-off')).toHaveCount(0);
@@ -92,6 +93,6 @@ test('the owner turns the muscle highlighter on from the note, and the bodies ap
   await page.getByRole('button', { name: 'Close' }).click();
 
   // It is the account's setting, kept on the server: still on after a reload.
-  await page.goto('/app/settings');
-  await expect(page.getByRole('button', { name: 'Muscle highlighter On' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/app/settings/muscles');
+  await expect(page.getByRole('switch', { name: 'Muscle highlighter', exact: true })).toHaveAttribute('aria-checked', 'true');
 });

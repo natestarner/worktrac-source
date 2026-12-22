@@ -92,8 +92,10 @@ test.describe('Trusted logins', () => {
     await switchTo(page, 'Nate');
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'only Nate can change them' })).toBeVisible();
-    await expect(await historyAction(page, 'Log a past workout')).toBeDisabled();
-    await closeHistoryMenu(page);
+    // Nate has logged nothing: the empty state offers Log a past workout only to someone who may
+    // write this person (Duet loop 5, N31).
+    await expect(page.getByRole('button', { name: 'Log a workout', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log a past workout', exact: true })).toHaveCount(0);
   });
 
   // The refusal on the owner's person must be a 403 through the real container -- a 401 would sign

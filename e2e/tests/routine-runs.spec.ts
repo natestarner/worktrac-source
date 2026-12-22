@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 const BENCH = 'Barbell Bench Press';
@@ -22,7 +22,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await registerHousehold(page, request, 'Tamsin');
 
   await routinesTab(page).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
   await addExerciseToRoutine(page, BENCH);
   await addExerciseToRoutine(page, PRESS);
@@ -105,7 +105,7 @@ test('the routine\'s end sheet names a best set during the run', async ({ page, 
   await registerHousehold(page, request, 'Odile');
 
   await routinesTab(page).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Bench Only');
   await addExerciseToRoutine(page, BENCH);
   await page.getByRole('button', { name: 'Save routine' }).click();
@@ -128,7 +128,7 @@ test('ending a routine and a workout that held more shows the workout card after
   await registerHousehold(page, request, 'Petra');
 
   await routinesTab(page).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Bench Only');
   await addExerciseToRoutine(page, BENCH);
   await page.getByRole('button', { name: 'Save routine' }).click();
@@ -168,7 +168,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
   await registerHousehold(page, request, 'Quill');
 
   await routinesTab(page).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
   await addExerciseToRoutine(page, BENCH);
   await addExerciseToRoutine(page, PRESS);

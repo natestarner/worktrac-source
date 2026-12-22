@@ -1653,8 +1653,10 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {/* One raised card: the numbers and the button that logs them (Duet loop 4). */}
-          <div className="log-entry-card">
+          {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
+              is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
+              since a brand-new exercise draws no cards since P2 (Duet loop 5). */}
+          <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
             <div className="stepper-pair" data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
                   until there is added weight to show (Duet loop 5, N32). */}

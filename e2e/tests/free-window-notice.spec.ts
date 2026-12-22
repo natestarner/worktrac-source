@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // A Free household is told how much more its full history holds, instead of being shown a
 // truncated screen that looks complete.
@@ -27,7 +27,7 @@ function outOfWindowDate(): string {
 // .claude/rules/offline-internals.md).
 async function logAnOutOfWindowWorkout(page: Page) {
   await page.getByRole('link', { name: 'History' }).click();
-  await (await historyAction(page, 'Log a past workout')).click();
+  await openLogPastWorkout(page);
 
   const modal = page.getByRole('dialog');
   await modal.locator('input[type="date"]').fill(outOfWindowDate());
@@ -51,7 +51,7 @@ test.describe('The Free-tier window names the rest of your history', () => {
     await registerHousehold(page, request, 'Jamie');
 
     await page.getByRole('link', { name: 'History' }).click();
-    await (await historyAction(page, 'Log a past workout')).click();
+    await openLogPastWorkout(page);
     const modal = page.getByRole('dialog');
 
     // Today is inside the window, so there is nothing to say yet.
@@ -88,7 +88,7 @@ test.describe('The Free-tier window names the rest of your history', () => {
 
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page.getByText(FULL_HISTORY)).toBeVisible();
-    await expect(page.getByText(/board starts filling in/)).toHaveCount(0);
+    await expect(page.getByText(/^No PRs yet/)).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Trends' }).click();
     await expect(page.getByText(FULL_HISTORY)).toBeVisible();

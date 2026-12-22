@@ -40,7 +40,7 @@ import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { IconArrowUpDown, IconCheck, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
-import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
@@ -84,7 +84,7 @@ export default function RoutinesTab() {
   const { activePersonId, clearRoutineDraft, routineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
-  const { openConfirm, showToast } = useUI();
+  const { openConfirm, showToast, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
@@ -99,7 +99,7 @@ export default function RoutinesTab() {
   const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
-  // 'mine' | 'explore' once the person has chosen; null = the landing rule below.
+  // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
   const [view, setView] = useState(null);
   const { routines: galleryRoutines } = useGallery();
   // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
@@ -139,7 +139,22 @@ export default function RoutinesTab() {
   const filtering = query.trim() !== '';
   const hasExplore = galleryRoutines.length > 0;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
-  const showing = !hasExplore || reordering ? 'mine' : (view ?? (noneOfTheirOwn ? 'explore' : 'mine'));
+  // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
+  // builder is theirs too: Cancel keeps it for the Unsaved changes card here (N20). The landing is
+  // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at
+  // boot, so usually it is) there is no switch and nothing to choose: My routines is held at once,
+  // even while their list is still loading (New routine is already on screen then), and the
+  // gallery arriving adds the switch without moving them. With one, it is held once their
+  // routines have settled (nothing in flight): back from saving a first routine, the list held is
+  // the empty one from before the save until its refetch lands, and holding that would keep them
+  // on Explore beside their new routine. A person switch clears it (the effect below).
+  const landing = hasExplore && noneOfTheirOwn && !unsaved ? 'explore' : 'mine';
+  if (view === null && (!hasExplore || (!loading && !isFetching))) setView(landing);
+  // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
+  // person on Explore, where the step pointed at nothing). It doesn't hold the view: Explore is
+  // still where they land once the tour is done.
+  const touringNewRoutine = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.NEW_ROUTINE;
+  const showing = !hasExplore || reordering || touringNewRoutine ? 'mine' : (view ?? landing);
   const unsavedTitle = unsavedName ?? 'New routine';
 
   // Back from a routine's page comes back to the same place in the list.

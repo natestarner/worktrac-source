@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, searchTrigger } from './support/exercises';
 import { historyAction } from './support/history';
+import { openAppSetting } from './support/appSettings';
 
 // Import through the real UI: pick a person, pick a file, confirm what it says, and check the data
 // landed where it was supposed to and nowhere else.
@@ -22,8 +23,7 @@ async function registerAsPro(page, request, name: string) {
 }
 
 async function openImportModal(page) {
-  await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'App Settings' }).click();
+  await openAppSetting(page, 'Data');
   await page.getByRole('button', { name: 'Import data' }).click();
 }
 
@@ -174,8 +174,7 @@ test.describe('CSV import', () => {
 
   test('the entry point refuses offline, in the offline-gating idiom', async ({ page, request, context }) => {
     await registerAsPro(page, request, 'Casey');
-    await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'App Settings' }).click();
+    await openAppSetting(page, 'Data');
 
     await context.setOffline(true);
 

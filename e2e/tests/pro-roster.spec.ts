@@ -70,7 +70,7 @@ test.describe('Pro — the roster', () => {
 
     await expect(page.getByRole('menuitem', { name: 'Clients' })).toHaveCount(0);
     // The rest of the menu is untouched -- this is one hidden item, not a broken menu.
-    await expect(page.getByRole('menuitem', { name: 'App Settings' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'App settings' })).toBeVisible();
   });
 
   // ⚠️ THE ASSERTION THE SCREEN EXISTS FOR. Somebody who has never logged anything is the MOST

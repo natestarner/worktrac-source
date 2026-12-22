@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
@@ -59,11 +59,11 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
     await personPill(page, 'Nate').click();
 
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Family Night');
     await addExerciseToRoutine(page, BENCH);
     await addExerciseToRoutine(page, PRESS);
-    await page.getByRole('checkbox', { name: 'Family' }).check();
+    await page.getByRole('switch', { name: 'Family' }).check();
     // Saving refreshes every person's list the device holds, Sam's included, so Sam's card has the
     // routine with no signal. Only Nate's list is on screen; Sam's is fetched all the same.
     const fetched = watchRoutineLists(page);

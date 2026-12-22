@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, tapLogSet, logSetButton } from './support/exercises';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // Tags an exercise via its Customize modal, one tag at a time. Submits via the "New tag"
 // input's own Enter handler rather than its "Add" button -- ConfigureExerciseModal has a SECOND
@@ -227,7 +227,7 @@ test.describe('PRs board sorting', () => {
   // the two sorts apart. Retroactive sessions are the only way to get genuinely distinct dates.
   async function logPastPr(page, date: string, exercise: string, weight: number, reps: number) {
     await page.getByRole('link', { name: 'History' }).click();
-    await (await historyAction(page, 'Log a past workout')).click();
+    await openLogPastWorkout(page);
 
     const modal = page.getByRole('dialog');
     await modal.locator('input[type="date"]').fill(date);

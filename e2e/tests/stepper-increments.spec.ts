@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { pickExercise } from './support/exercises';
 import { addPerson } from './support/people';
+import { leaveAppSettings, openAppSetting } from './support/appSettings';
 
 // How far one tap of the Log screen's +/- moves the weight and the time is a per-person preference,
 // configured for every person together in Settings -- the same shape as the rest timer, and for the
@@ -10,10 +11,9 @@ import { addPerson } from './support/people';
 //
 // The defaults are the numbers these steps were hardcoded to before they became a preference, so an
 // account that never opens this screen behaves exactly as it did.
+// Steppers is its own page in App settings since Duet loop 5 (N14).
 async function openAppSettings(page) {
-  await page.locator('.header-bar').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'App Settings' }).click();
-  await expect(page.getByText('Steppers')).toBeVisible();
+  await openAppSetting(page, 'Steppers');
 }
 
 // Clicks a pill and waits for the write to actually land before returning. The pill is
@@ -32,9 +32,9 @@ async function setStepperPill(page, name) {
 }
 
 const weightValue = (page) =>
-  page.locator('.stepper-row').filter({ hasText: 'Weight' }).locator('.stepper-value');
+  page.locator('.stepper-row:has(input[aria-label^="Weight"], input[aria-label^="Added"])').locator('.stepper-value');
 const timeValue = (page) =>
-  page.locator('.stepper-row').filter({ hasText: 'Time' }).locator('.stepper-value');
+  page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value');
 
 test.describe('Stepper increments', () => {
   test('the weight step defaults to 2.5 and follows what Settings is set to', async ({ page, request }) => {
@@ -47,7 +47,7 @@ test.describe('Stepper increments', () => {
 
     await openAppSettings(page);
     await setStepperPill(page, 'Weight step 10 lb for Sloane');
-    await page.getByRole('button', { name: /Back/ }).click();
+    await leaveAppSettings(page);
 
     await expect(weightValue(page)).toHaveValue('2.5');
     await page.getByTitle('Increase Weight (lb)').click();
@@ -63,7 +63,7 @@ test.describe('Stepper increments', () => {
     // A reload throws away every in-memory copy; the value has to come back from the server.
     // It reloads onto Settings, which is where we were, so step back out to the Log tab.
     await page.reload();
-    await page.getByRole('button', { name: /Back/ }).click();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
 
     await pickExercise(page, 'Wall Sit');
     await expect(timeValue(page)).toHaveValue('0:30');
@@ -79,7 +79,7 @@ test.describe('Stepper increments', () => {
 
     await openAppSettings(page);
     await setStepperPill(page, 'Weight step 10 lb for Odessa');
-    await page.getByRole('button', { name: /Back/ }).click();
+    await leaveAppSettings(page);
 
     // Both people get their own controls, on the one screen. Which one is SELECTED is not
     // asserted here -- the pills carry no pressed state -- so the proof is what each person's
@@ -87,7 +87,7 @@ test.describe('Stepper increments', () => {
     await openAppSettings(page);
     await expect(page.getByRole('button', { name: 'Weight step 10 lb for Odessa' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Weight step 2.5 lb for Rune' })).toBeVisible();
-    await page.getByRole('button', { name: /Back/ }).click();
+    await leaveAppSettings(page);
 
     // Explicit rather than assumed: adding a person must not silently decide who is active.
     await page.locator('.person-pill-bar').getByRole('button', { name: 'Odessa', exact: true }).click();

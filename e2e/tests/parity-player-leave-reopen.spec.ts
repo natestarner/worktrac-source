@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // Leaving the timed routine player and coming back (phase 4). Minimizing never stops the run: the
@@ -39,11 +39,11 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, ['Run', 'Plank']);
-    await builder.getByRole('checkbox', { name: 'Timed' }).check();
+    await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
   },

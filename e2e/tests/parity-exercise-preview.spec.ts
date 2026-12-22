@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, logSetAt, routineBuilder, routinePicker, pickExercise, closeSearch, searchFor, searchScreen, searchField } from './support/exercises';
+import { addExerciseToRoutine, logSetAt, routineBuilder, routinePicker, pickExercise, closeSearch, searchFor, searchScreen, searchField, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // "Preview exercise": an exercise's muscles (and how-to video, where it has one) BEFORE choosing
@@ -93,7 +93,7 @@ test.describe('previewing an exercise from elsewhere', () => {
   test('the routine builder shows it from the add screen and from a step, and keeps the routine', async ({ page, request }) => {
     await registerHousehold(page, request, 'Athy');
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Overhead Press');
 

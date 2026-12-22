@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -102,7 +102,7 @@ test.describe('Multi-person switching', () => {
 
     // Log out and back in as the same household -- this IS a fresh login, not a reload.
     await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'Logout' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
 
     await page.getByLabel('Email', { exact: true }).fill(email);
@@ -165,7 +165,7 @@ test.describe('Multi-person switching', () => {
     await expect(page).toHaveURL(/\/app\/trends/);
 
     await page.locator('.header-bar').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'Logout' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
 
     releaseStaleMe();
@@ -191,7 +191,7 @@ test.describe('Multi-person switching', () => {
     // Alex starts logging a past workout.
     await personPill(page, 'Alex').click();
     await page.getByRole('link', { name: 'History' }).click();
-    await (await historyAction(page, 'Log a past workout')).click();
+    await openLogPastWorkout(page);
     await page.getByRole('dialog').getByRole('button', { name: 'Start adding sets' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('Adding/editing past session')).toBeVisible();

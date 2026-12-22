@@ -196,6 +196,40 @@ Compile-only: `npm run lint` (no new warnings), `npx vite build`, all five guard
 Playwright check measured items 8-12 and Help (1440 row 176-1248 = the column; tags 22px at 375;
 both muscle lists' first row at the same y; Help's Trends section expanded; no page errors).
 
+### Step 7 (Dec 22): tests, and what they found
+
+Duet passed round 2 except F3 (the weekly chart's axis), and Nate said yes to step 7: fix F3, add
+the tests, merge once CI is green, no round 3. F3: `roundAxis.js` (a nice-number axis), in
+`fbe5daf7` with the unit tests.
+
+The full e2e suite then found four real bugs, each fixed with a unit test that fails without it:
+
+1. **Routines flipped to Explore under a tap.** N7's landing was recomputed on every render, so
+   Explore arriving after the person's own (empty) list swapped My routines for Explore, taking
+   New routine away mid-tap; and after Cancel the waiting draft was on My routines while the tab
+   landed on Explore. The landing is now HELD (`RoutinesTab`): at once while no Explore switch
+   shows (New routine is already on screen), otherwise once their routines have settled, so back
+   from saving a first routine it waits for the refetch instead of settling on the empty list.
+   **For Duet:** when Explore's list is not on the device yet (it is warmed at boot, so rarely),
+   a person with no routines now stays on My routines and gets the switch when it arrives,
+   rather than being moved to Explore.
+2. **The tour's "New routine" step spotlit nothing**: N7 lands a new person on Explore, which
+   has no New routine. The tab shows My routines while the tour is on that step.
+3. **The tour's spotlight sat 69px below Weight and reps** for a brand-new person: P2 draws no
+   summary cards, so the skeleton above the steppers just leaves, and the body (held a screen
+   tall) never resized, so nothing remeasured. `ProductTour` now also watches the content column.
+4. **The Pro card's Monthly/Yearly radios sat outside their pills** (`.sr-only` is absolute and
+   the pill was not positioned). Taps on the pills always worked; the inputs now sit inside them.
+
+Test changes for the loop's own decisions: App settings pages, the Routines landing
+(`showMyRoutines` / `startNewRoutine`), the Added weight button (N32), P2's no-cards
+(`data-ready` on `.log-entry-card`), N6's chips gone, "Name A–Z", N1's set text, P1's note case,
+N22's card line, folding Help sections, the History empty state (`openLogPastWorkout`).
+
+Checks: full e2e 706 passed / 5 failed, then the 5 fixed and every touched spec rerun (61 passed);
+Vitest 4593 passed; lint (no new warnings: the three on touched files are on main); build; all
+five guard scripts.
+
 ## Status
 
-Round 2 built and waiting for Duet's test pass. Local: http://nate-alienware:3017/dev-login.
+Step 7: tests green locally; pushed for CI. Merging #732 waits on CI and Nate's go.

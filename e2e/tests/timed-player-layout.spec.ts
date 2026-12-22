@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { addPerson } from './support/people';
 
 // Everyone's row in a family run shows at its full height on every screen (Duet, Dec 14). The player
@@ -31,13 +31,13 @@ async function startFamilyRun(page: Page, request: Parameters<typeof registerHou
   await personPill(page, 'Nate').click();
 
   await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   const builder = routineBuilder(page);
   await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
   // A reps step first: it plays Until done, so each person gets a Done check on their row.
   await addExercisesToRoutine(page, ['Barbell Bench Press', 'Plank']);
-  await builder.getByRole('checkbox', { name: 'Timed' }).check();
-  await builder.getByRole('checkbox', { name: 'Family' }).check();
+  await builder.getByRole('switch', { name: 'Timed' }).check();
+  await builder.getByRole('switch', { name: 'Family' }).check();
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 

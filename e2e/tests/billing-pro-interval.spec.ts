@@ -21,6 +21,36 @@ async function openBilling(page: Page) {
   await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeVisible();
 }
 
+// "How many clients?" is a list of band rows since Duet loop 5 (N15): each row is a label around a
+// visually hidden radio, so a row is chosen by tapping it, as a person does, and the choice is read
+// off the radio. The price for the chosen band and period is the one line under the list.
+function bandGroup(page: Page) {
+  return page.getByRole('group', { name: 'How many clients?' });
+}
+
+// The radios are visually hidden inside the switch's pills (N15), so tap the pill, as a person does;
+// a check() aims at the 1px input, which the sticky tab bar covers once the switch is scrolled up.
+async function chooseProInterval(page: Page, label: 'Monthly' | 'Yearly') {
+  await page
+    .getByRole('radiogroup', { name: 'Pay monthly or yearly?' })
+    .locator('label', { hasText: label })
+    .click();
+  await expect(page.getByRole('radio', { name: `Pro ${label.toLowerCase()}` })).toBeChecked();
+}
+
+async function chooseBand(page: Page, name: string) {
+  await bandGroup(page).locator('label', { hasText: name }).click();
+  await expect(bandRadio(page, name)).toBeChecked();
+}
+
+function bandRadio(page: Page, name: string) {
+  return bandGroup(page).getByRole('radio', { name: new RegExp(`^${name}`) });
+}
+
+function proPriceLine(page: Page) {
+  return page.locator('.pro-price-line');
+}
+
 // Stripe is deliberately absent from the e2e suite (see billing.spec.ts). What matters here is what
 // the screen ASKS for, so the request is read and refused; nothing is ever bought.
 async function captureCheckoutRequest(page: Page) {
@@ -42,20 +72,20 @@ test.describe('the Pro card owns its billing period', () => {
       // Pro opens on monthly (for-trainers.html leads with its Monthly column); Plus stays yearly.
       await expect(page.getByRole('radio', { name: 'Pro monthly' })).toBeChecked();
       await expect(page.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
-      await expect(page.getByText('$19 / month', { exact: true })).toBeVisible();
+      await expect(proPriceLine(page)).toHaveText('$19 a month');
 
       // Unlimited -- the band App Review could not find -- is right there on monthly.
-      await page.getByLabel('How many clients?').selectOption('UNLIMITED');
-      await expect(page.getByText('$149 / month', { exact: true })).toBeVisible();
+      await chooseBand(page, 'Unlimited');
+      await expect(proPriceLine(page)).toHaveText('$149 a month');
 
-      await page.getByRole('radio', { name: 'Pro yearly' }).check();
-      await expect(page.getByText('$1,490 / year', { exact: true })).toBeVisible();
-      await expect(page.getByLabel('How many clients?')).toHaveValue('UNLIMITED');
+      await chooseProInterval(page, 'Yearly');
+      await expect(proPriceLine(page)).toHaveText('$1,490 a year · $124.17 a month, billed yearly');
+      await expect(bandRadio(page, 'Unlimited')).toBeChecked();
 
       // The two cards are independent now: moving Plus leaves Pro where the trainer put it.
       await page.getByRole('radio', { name: /^Monthly/ }).check();
       await expect(page.getByRole('radio', { name: 'Pro yearly' })).toBeChecked();
-      await expect(page.getByText('$1,490 / year', { exact: true })).toBeVisible();
+      await expect(proPriceLine(page)).toHaveText('$1,490 a year · $124.17 a month, billed yearly');
 
       await page.getByRole('button', { name: 'Subscribe to Pro' }).click();
       await expect.poll(() => bodies.length).toBe(1);
@@ -72,14 +102,14 @@ test.describe('the Pro card owns its billing period', () => {
     const bodies = await captureCheckoutRequest(page);
 
     await expect(page.getByRole('radio', { name: 'Pro monthly' })).toBeChecked();
-    await page.getByLabel('How many clients?').selectOption('STUDIO');
-    await expect(page.getByText('$39 / month', { exact: true })).toBeVisible();
+    await chooseBand(page, 'Studio');
+    await expect(proPriceLine(page)).toHaveText('$39 a month');
     await page.getByRole('button', { name: 'Subscribe to Pro' }).click();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toEqual({ interval: 'MONTH', plan: 'PRO', band: 'STUDIO' });
 
-    await page.getByRole('radio', { name: 'Pro yearly' }).check();
-    await expect(page.getByText('$390 / year', { exact: true })).toBeVisible();
+    await chooseProInterval(page, 'Yearly');
+    await expect(proPriceLine(page)).toHaveText('$390 a year · $32.50 a month, billed yearly');
     await page.getByRole('button', { name: 'Subscribe to Pro' }).click();
     await expect.poll(() => bodies.length).toBe(2);
     expect(bodies[1]).toEqual({ interval: 'YEAR', plan: 'PRO', band: 'STUDIO' });
@@ -97,10 +127,10 @@ forEachConnectivityMode<void>('the Pro card switches its own billing period', {
     await openBilling(page);
   },
   act: async (page) => {
-    await page.getByRole('radio', { name: 'Pro yearly' }).check();
+    await chooseProInterval(page, 'Yearly');
   },
   assert: async (page) => {
-    await expect(page.getByText('$190 / year', { exact: true })).toBeVisible();
+    await expect(proPriceLine(page)).toHaveText('$190 a year · $15.83 a month, billed yearly');
     await expect(page.getByRole('radio', { name: 'Pro yearly' })).toBeChecked();
     await expect(page.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
   },

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // Starting a TIMED routine opens the player (phase 4; phase 3 opened today's routine flow with the
@@ -39,11 +39,11 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, ['Run', 'Barbell Bench Press']);
-    await builder.getByRole('checkbox', { name: 'Timed' }).check();
+    await builder.getByRole('switch', { name: 'Timed' }).check();
 
     // Run: the cardio default (5:00), 30 seconds' rest after it, and a step note.
     await builder.getByRole('button', { name: 'Details: Run (1 of 2)' }).click();
@@ -60,7 +60,7 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
 
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
-    await expect(page.getByText('About 6 min + 1 untimed · 2 exercises', { exact: true })).toBeVisible();
+    await expect(page.getByText('About 6 min · 2 exercises', { exact: true })).toBeVisible();
   },
 
   async navigate(page) {
@@ -82,8 +82,9 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     const player = page.getByRole('region', { name: 'Routine player' });
     await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
     await expect(player.getByText('Step 1 of 2', { exact: true })).toBeVisible();
-    // The next step carries its note (the player hand-off), and the get-ready shows its target lane.
-    await expect(player.locator('.player-next-name')).toHaveText('Run, easy pace');
+    // The next step carries its note as typed (the player hand-off; Duet loop 5, P1), and the
+    // get-ready shows its target lane.
+    await expect(player.locator('.player-next-name')).toHaveText('Run, Easy pace');
     // The get-ready runs out by itself (10 seconds) and the Run counts down from 5:00, with its note.
     await expect(player.getByRole('heading', { name: 'Run' })).toBeVisible({ timeout: 15_000 });
     await expect(player.getByText('of 5:00', { exact: true })).toBeVisible();
@@ -93,6 +94,6 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     await expect(player.locator('.player-next-name')).toHaveText('Barbell Bench Press');
     // Minimized, the run keeps going in the bar (and the tab bar is back for the History check).
     await player.getByRole('button', { name: 'Minimize player' }).click();
-    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run, easy pace', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run, Easy pace', { exact: true })).toBeVisible();
   },
 });

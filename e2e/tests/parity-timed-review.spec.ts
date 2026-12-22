@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 // Saving a timed routine's review (phase 5). The review waits on the device (the Log tab says so),
@@ -31,11 +31,11 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, ['Plank', 'Barbell Bench Press']);
-    await builder.getByRole('checkbox', { name: 'Timed' }).check();
+    await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
   },
@@ -102,7 +102,8 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.getByText(NAME, { exact: false }).first()).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Plank', { exact: true }).first()).toBeVisible();
-    // The reps typed in, and no weight recorded: never "0 lb × 0".
-    await expect(page.getByText('—×8', { exact: true })).toBeVisible();
+    // The reps typed in, and no weight recorded: never "0 lb × 0". Only what was recorded is shown
+    // (Duet loop 5, N1), with the step's time after it when the player kept one.
+    await expect(page.getByText(/^8 reps( · \d+:\d\d)?$/).first()).toBeVisible();
   },
 });

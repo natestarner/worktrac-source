@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, logSetAt, pickExercise, prCelebration, setStepperPair } from './support/exercises';
+import { addExerciseToRoutine, logSetAt, pickExercise, prCelebration, setStepperPair, startNewRoutine, showMyRoutines } from './support/exercises';
 import { openRoutineSort, routineCard, routineNames } from './support/routineCards';
 
 // The routines list hand-off, phase 1 (Duet's loop 1, Dec 20, 2026): a card per routine that opens
@@ -41,7 +41,7 @@ test.describe('routines list', () => {
   test('a card opens its routine page, from the Routines tab and from the Log page', async ({ page, request }) => {
     await registerHousehold(page, request, 'Wren');
     await tab(page, 'Routines').click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Push');
     await addExerciseToRoutine(page, BENCH);
     await addExerciseToRoutine(page, PRESS);
@@ -78,7 +78,7 @@ test.describe('routines list', () => {
     await expect(page.getByText('1 of 2')).toBeVisible();
   });
 
-  test('sort is remembered per person, and search and chips narrow the list', async ({ page, request }) => {
+  test('sort is remembered per person, and search narrows the list', async ({ page, request }) => {
     await registerHousehold(page, request, 'Odile');
     await seedRoutines(page, request, [
       { name: 'Zorp Beta', exerciseNames: [BENCH] },
@@ -90,15 +90,15 @@ test.describe('routines list', () => {
     // The count is the search's hint since Duet loop 4 ("Search 3 routines").
     await expect(page.getByRole('searchbox', { name: 'Search routines' })).toHaveAttribute('placeholder', 'Search 3 routines');
 
-    // Name A to Z, kept through a reload.
+    // Name A–Z, kept through a reload.
     const sort = await openRoutineSort(page);
     await expect(sort.getByRole('button', { name: 'Your order' })).toHaveAttribute('aria-pressed', 'true');
-    await sort.getByRole('button', { name: 'Name A to Z' }).click();
-    await expect(page.getByRole('button', { name: 'Sort: Name A to Z', exact: true })).toBeVisible();
+    await sort.getByRole('button', { name: 'Name A–Z' }).click();
+    await expect(page.getByRole('button', { name: 'Sort: Name A–Z', exact: true })).toBeVisible();
     await expect.poll(() => routineNames(page)).toEqual(['Zorp Alpha', 'Zorp Beta', 'Zorp Gamma']);
     await page.reload();
     await tab(page, 'Routines').click();
-    await expect(page.getByRole('button', { name: 'Sort: Name A to Z', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sort: Name A–Z', exact: true })).toBeVisible();
     await expect.poll(() => routineNames(page)).toEqual(['Zorp Alpha', 'Zorp Beta', 'Zorp Gamma']);
 
     // Search by name, ignoring case.
@@ -107,20 +107,16 @@ test.describe('routines list', () => {
     await expect(page.locator('.routines-count')).toHaveText('1 of 3');
     await page.getByRole('button', { name: 'Clear search' }).click();
 
-    // A chip shows only when it matches something, with its count; tapping it again lets go.
-    const chips = page.getByRole('group', { name: 'Filter routines' });
-    await expect(chips.getByRole('button')).toHaveCount(1);
-    const timed = chips.getByRole('button', { name: 'Timed 1' });
-    await timed.click();
-    await expect(timed).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => routineNames(page)).toEqual(['Zorp Gamma']);
-    await timed.click();
     await expect.poll(() => routineNames(page)).toEqual(['Zorp Alpha', 'Zorp Beta', 'Zorp Gamma']);
+    // The filter chips are gone (Duet loop 5, N6): search and the sort are the list's controls.
+    await expect(page.getByRole('group', { name: 'Filter routines' })).toHaveCount(0);
   });
 
   test('with no routines, the empty state shows what one looks like and offers New routine', async ({ page, request }) => {
     await registerHousehold(page, request, 'Pell');
     await tab(page, 'Routines').click();
+    // With none of their own they land on Explore (Duet loop 5, N7); the empty state is My routines'.
+    await showMyRoutines(page);
     await expect(page.getByText('No routines yet.', { exact: true })).toBeVisible();
     await expect(page.locator('.routines-empty-fan img')).toHaveCount(3);
     // No search, sort or count over an empty list, and one New routine.
@@ -147,7 +143,8 @@ test.describe('routines list', () => {
 
   test('Help names the build this screen came from', async ({ page, request }) => {
     await registerHousehold(page, request, 'Quill');
-    await page.goto('/app/help');
+    // Help's sections fold (Duet loop 5); the deep link opens "Getting help", where the line is.
+    await page.goto('/app/help#trouble');
     await expect(page.getByText(/^This copy of Huddle is Build [0-9a-f]{7,}\./)).toBeVisible();
   });
 });

@@ -1,7 +1,7 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { goHardOffline, goOnline } from './support/offline';
-import { addExerciseToRoutine } from './support/exercises';
+import { addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { enterReorder, reorderRoutinesButton } from './support/routineCards';
 
 // Routines are listed in the person's own order (routines.sort_order, V61/V62) rather than
@@ -149,7 +149,7 @@ test.describe('Routine reordering', () => {
     await seedRoutines(page, request, ['Alpha', 'Bravo', 'Charlie', 'Delta']);
 
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zulu');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();

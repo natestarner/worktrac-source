@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { addPerson } from './support/people';
 
 // A family timed routine on one device (Nate, Dec 7): the player is the DEVICE's, so minimizing it
@@ -28,12 +28,12 @@ test('minimizing the player minimizes it for everyone doing the routine on this 
   await personPill(page, 'Nate').click();
 
   await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   const builder = routineBuilder(page);
   await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
   await addExercisesToRoutine(page, ['Run', 'Plank']);
-  await builder.getByRole('checkbox', { name: 'Timed' }).check();
-  await builder.getByRole('checkbox', { name: 'Family' }).check();
+  await builder.getByRole('switch', { name: 'Timed' }).check();
+  await builder.getByRole('switch', { name: 'Family' }).check();
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 

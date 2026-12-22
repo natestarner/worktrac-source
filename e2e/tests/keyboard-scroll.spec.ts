@@ -1,7 +1,7 @@
 import { test, expect, Page, Locator } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addPerson } from './support/people';
-import { addExerciseToRoutine, addOwnExercise, backToPicker, logSetButton, searchField, searchFor, searchScreen, searchTrigger } from './support/exercises';
+import { addExerciseToRoutine, addOwnExercise, backToPicker, logSetButton, searchField, searchFor, searchScreen, searchTrigger, startNewRoutine } from './support/exercises';
 
 // What the iPhone keyboard does to scrolling, and the one mechanism that answers it
 // (frontend/src/lib/visibleViewport.js). Reported 2026-11-08, on iPhone Safari and in the App
@@ -495,7 +495,7 @@ test.describe('the exercise search screen', () => {
     // A routine, so the quick-start block sits above the field -- the block whose hiding once
     // moved the field on the first letter typed (2026-11-08).
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByRole('button', { name: 'New routine' }).click();
+    await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
-import { historyAction } from './support/history';
+import { openLogPastWorkout } from './support/history';
 
 // Full "Log a past workout" round trip: create a retroactive session, add and remove
 // sets into it without triggering the live rest timer, edit its date from the "Adding/editing
@@ -22,7 +22,7 @@ test.describe('Log a past workout', () => {
     await page.reload();
 
     await page.getByRole('link', { name: 'History' }).click();
-    await (await historyAction(page, 'Log a past workout')).click();
+    await openLogPastWorkout(page);
 
     const modal = page.getByRole('dialog');
     await modal.locator('input[type="date"]').fill('2026-01-15');

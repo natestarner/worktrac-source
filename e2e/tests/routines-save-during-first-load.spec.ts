@@ -1,6 +1,6 @@
 import { expect, test, type APIResponse } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine } from './support/exercises';
+import { addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { routineCard } from './support/routineCards';
 
 // A routine saved while the person's routine list is still on its FIRST load (Duet loop 2, fold-in
@@ -29,7 +29,7 @@ test('a routine saved during the list\'s first load is on the list', async ({ pa
   await expect.poll(() => held).toBe(true);
 
   await page.getByRole('link', { name: 'Routines' }).click();
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Held');
   await addExerciseToRoutine(page, 'Barbell Bench Press');
   const saved = page.waitForResponse((r) => r.request().method() === 'POST' && /\/routines$/.test(r.url()));
