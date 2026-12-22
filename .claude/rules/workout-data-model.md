@@ -5,826 +5,106 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/sessionexercisenote/**"
   - "backend/src/main/java/com/worktrac/backend/exercise/**"
   - "backend/src/main/java/com/worktrac/backend/stats/**"
-  - "backend/src/main/java/com/worktrac/backend/routine/**"
-  - "frontend/src/components/routines/**"
-  - "backend/src/main/java/com/worktrac/backend/explore/**"
-  - "frontend/src/utils/timedSteps.js"
-  - "frontend/src/utils/timedReview.js"
-  - "frontend/src/components/timed/TimedReview.jsx"
 ---
 
 # Workout data model invariants
 
-Full narrative: `docs/architecture/data-model.md`.
+Each rule's full story and tests are under the same heading in
+`docs/architecture/data-model-reference.md`: **read that section before changing what a rule
+protects.** Library content (muscles, videos, aliases, pictures): `exercise-library.md`. Routines, runs,
+targets, sharing: `routines.md`.
 
-## `workout_sets.rest_seconds` (V17)
+## `workout_sets.rest_seconds`
 
-How long a person rested before a given set. Rule lives in `WorkoutSetService`
-(`logLiveSet`/`logSetIntoSession`/`computeRestSeconds`) and `WorkoutSet.java`. Preserve all of:
+Written by `WorkoutSetService` (`logLiveSet` / `logSetIntoSession` / `computeRestSeconds`).
 
-- **Null unless logged through the live-session endpoint** (`POST /api/people/{personId}/live-sets`
-  → `logLiveSet`). Anything through `POST /api/sessions/{sessionId}/sets` (`logSetIntoSession`)
-  always gets `null`. **Do not gate this on the session's `manual` flag instead** — `manual` only
-  catches the retroactive "Log a past workout" flow and misses an originally-*live* session being
-  resumed via History's "Edit" to append a forgotten set days later, which is equally untrustworthy.
-  Gating on *which endpoint handled the write* catches both, because `logSetIntoSession` is only
-  ever called when the frontend is in explicit "editing a specific existing session" mode
-  (see `frontend/src/components/log/ExerciseDetail.jsx`'s `handleLogSet`).
-- Null for the first set of an exercise in a session.
-- Otherwise computed once at insert time as the gap to the most recent prior set's `created_at`
-  for the **same session + same exercise** — scoped by exercise so supersetting doesn't corrupt it.
-- "Effective logged time" is the client's `clientLoggedAt` when supplied, else the server `Clock`.
-- **Immutable after insert** — `WorkoutSet.restSeconds` has no setter. `editSet` must never touch
-  it; deleting/editing a neighbour never recomputes it.
-- Computed from the injected `Clock`, never `Instant.now()` (see `RestSecondsTest`).
-- **CSV import is a third writer, and it is not an exception to the rule above — it is outside it.**
-  `CsvImportService` sets `restSeconds` straight from the file's `Rest (sec)` column via the
-  `WorkoutSet` constructor. It neither computes nor recomputes anything: it *restores* a recorded
-  fact, exactly as it restores `created_at`. The rule forbids a non-live path *deriving* the value,
-  which would be a fabrication; replaying one the app itself wrote is the opposite.
-  `unit` is imported the same way — from the row, not `account.defaultUnit` — so a `kg` set stays
-  `kg` on an `lb` account. Full reasoning: `docs/architecture/import-export.md`.
+- **Null unless logged through `POST /api/people/{personId}/live-sets`.** `POST
+  /api/sessions/{sessionId}/sets` always stores null. **Gate on the endpoint, not on `manual`**, which
+  misses a live session resumed later through History's Edit.
+- Null for an exercise's first set in a session. Otherwise the gap to the latest prior set of the
+  **same session + same exercise**, computed once at insert.
+- Logged time is `clientLoggedAt` when sent, else the injected `Clock`, never `Instant.now()`.
+- **Immutable**: no setter; edits and deletes never recompute it.
+- CSV import restores the file's value; it never derives one. `unit` also comes from the row.
 
-## Duration-tracked exercises (`exercises.tracking_type`, `workout_sets.duration_seconds`, V46-V50)
+## Duration exercises (`tracking_type`, `duration_seconds`)
 
-An exercise measures either reps or seconds held. `tracking_type` is `'strength' | 'duration'`;
-V46 replaced the never-used `'cardio'` reservation with it.
-
-- **`reps` is `0` on a hold, never null.** A hold genuinely has zero repetitions, and keeping the
-  column `NOT NULL` means volume (`weight * reps`), `totalReps` and every weight-based aggregate
-  stay correct with no null handling. `CK_workout_sets_duration_reps` enforces the pairing.
-- **What marks a row as a hold is its exercise's `tracking_type`, NEVER `reps == 0`** — 0 is also a
-  legal strength value (a failed set). Client-side the marker is `durationSeconds != null`.
-- **`weight` is unchanged**: added load, `0` = bodyweight. A weight vest needs no new field, and
-  `comparableLb`/`bodyweightOnly`/`prSort.isBodyweight` keep their existing meaning.
-- **`Exercise.trackingType` has no setter, deliberately.** Flipping it would reinterpret every set
-  already logged against that exercise. It is set at construction and `ExerciseService.update`
-  (rename) ignores the field.
-- **Ranking a hold uses seconds ALONE** (`SetMeasures#comparableValue`, mirrored in
-  `utils/formulas.js#comparableValue`). Added load deliberately does not enter it — a load-adjusted
-  hold needs the person's bodyweight, which the app doesn't store. "Heaviest load held" is a
-  separate record instead, the same shape as `heaviestWeight` beside `bestEst1rm`.
+- **`reps` is `0` on a hold, never null** (`CK_workout_sets_duration_reps`).
+- **A hold is marked by its exercise's `tracking_type`, NEVER by `reps == 0`** (a failed set).
+  Client-side: `durationSeconds != null`.
+- `weight` is added load; `0` means bodyweight.
+- **`Exercise.trackingType` has no setter**: flipping it would reinterpret logged sets.
+- **A hold ranks on seconds alone** (`SetMeasures#comparableValue`, mirrored in `utils/formulas.js`).
 
 ### ⚠️ `resolveMeasure` must reject as little as possible
 
-`shouldRetryWrite` treats any 4xx outside `{408, 429}` as **terminal**, so every rejection in
-`WorkoutSetService#resolveMeasure` permanently discards a set that may have sat in the durable
-outbox through an entire outage. Only genuinely impossible payloads are refused.
+Any 4xx outside `{408, 429}` permanently discards a set that may have waited out an outage in the
+outbox. Refuse only impossible payloads. A duration exercise sent `reps > 0` with no
+`durationSeconds` stores the reps as seconds (an old cached catalog). **CSV import is deliberately
+stricter**; don't align the two.
 
-**This reasoning does not transfer to CSV import**, and `CsvImportParser` is deliberately stricter.
-The rule exists because a 400 permanently discards a durably-queued write; a synchronous import
-rejecting a row costs nothing, because the person still has the file and the preview names the line
-it could not read. A per-row error report is strictly better there than lenient coercion. Don't
-"align" the two.
+## Load type (`exercises.load_type`)
 
-One recoverable shape is **accepted**: a duration exercise receiving `reps > 0` with no
-`durationSeconds` stores the reps as the duration. That is what a client sends when its cached
-exercise catalog predates V50's conversion of `Plank (sec)` / `Side Plank (sec)` (an offline client
-holds that cache for its whole outage), and those numbers already *were* seconds. Widening the
-rejections here is a data-loss bug, not a strictness improvement.
+A second axis beside `tracking_type`: `external` (default) or `bodyweight`.
 
-## How weight applies to an exercise (`exercises.load_type`, V107/V108)
+- It decides only the Log screen's first set and weight label (`log-entry.md`); records never read it.
+- It HAS a setter (`PUT /api/exercises/{id}/load-type`, gated; library rows refuse).
+- Lenient on write: absent or unknown is `external`, never a 400. A create resolving to an existing
+  row leaves its load type alone.
+- `EXERCISE_KIND_OPTIONS` (the Add screen) stays separate from `MEASURE_OPTIONS`, which writes the
+  duplicate suffix.
 
-A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,
-seconds, one day distance); `load_type` is whether a weight is expected. `'external'` (default) or
-`'bodyweight'` (the number is weight added on top). A future value (`'none'` for a run,
-`'assisted'` for a counterweight machine) is one constant, one CHECK and `utils/exerciseLoad.js`.
+## Log-set idempotency (`client_key`)
 
-- **It decides only the Log screen's first set and the weight box's label** (`log-screen.md`).
-  Records, volume and stats read each set's own weight, never this column.
-- **Unlike `tracking_type` it HAS a setter** (`PUT /api/exercises/{id}/load-type`, gated, the
-  muscles endpoint's "who may"; library rows refuse), because it reinterprets nothing logged.
-- **Lenient everywhere it is written:** a create is durable, so absent or unknown reads as
-  `'external'` (`Exercise.normalizeLoadType`), never a 400. A create that resolves to an existing
-  row leaves its load type alone, like the stamp and the muscles.
-- **Library rows are classified by V108 from a list Nate reviewed**, which THROWS on an unmatched
-  name; `ExerciseLoadTypeTest` pins the bodyweight count. V108 also made every household TIMED
-  exercise `'bodyweight'` (Time always meant "added weight"); household rep exercises stayed
-  `'external'`, the safe reading of "never asked".
-- **The Add exercise screen asks it in the SAME question as the measure** ("Measured in: Weight &
-  reps / Bodyweight / Time", `EXERCISE_KIND_OPTIONS`, a radio row each with its examples since
-  2026-11-26: as one segmented row the three wrapped and ran together on an iPhone), defaulting to Weight & reps with no guessing from
-  the name. That list is deliberately separate from `MEASURE_OPTIONS`, which also writes the
-  `(Reps)`/`(Time)` duplicate suffix: Weight & reps and Bodyweight are one movement family.
+- `findDuplicate` returns the committed set (`isPR = false`), backstopped by a unique filtered index.
+- **An edit is never a re-sent create under the same key**: the new payload is ignored. Always
+  `EDIT_SET` (`docs/incidents/2026-07-30-editing-queued-offline-set.md`).
 
-## Log-set idempotency (`workout_sets.client_key`, V40/V41)
+## Creating an exercise that already exists returns it, never a 409
 
-- `findDuplicate` returns the already-committed set (with `isPR = false`) instead of inserting a
-  second row. Blank/absent key ⇒ no dedup. A unique filtered index backstops the concurrent case.
-- **Correcting a set's weight/reps must never be a re-dispatch of its create under the same
-  `idempotencyKey`** — `findDuplicate` returns the committed row *ignoring the new payload*, so a
-  same-key edit-via-recreate is silently discarded. An edit is always a separate `EDIT_SET` write.
-  See `docs/incidents/2026-07-30-editing-queued-offline-set.md`.
+`ExerciseService.add` order: **`clientKey`, validate `trackingType`, `(visible, name, trackingType)`,
+insert.** Mirrored by `utils/exerciseDuplicates.js`.
 
-## Muscles worked (`muscles`, `exercise_muscles`, V90-V93)
+- **No 409, no unique index on the name**: a rejected create is discarded with every set queued behind
+  its temp id.
+- The lookup returns a `List` (duplicates exist): own account first, then lowest id. Case-insensitive.
+  Global rows count; other accounts never do.
+- Same name with a different measure is a different exercise. Never rename the existing one.
 
-Full narrative: `docs/architecture/data-model.md`, "Muscles worked".
-
-- **A library exercise added by a migration must be described in the same change** (a primary
-  muscle at least). `LibraryExerciseMusclesTest` fails otherwise, and also pins the exact count V93
-  described, so a later rename of a library row must update that test.
-- **The vocabulary changes in three places at once**: a new migration, `shared/muscles/muscles.json`,
-  and `frontend/src/utils/muscles.js`. Never edit V91 to add one.
-- **Muscles go on `ExerciseDto` only**, resolved once per list call by `ExerciseMuscleResolver`,
-  never per row.
-- **`exercises.counts_toward_muscles` (V127) is a second question beside the muscles, never a
-  muscle label.** 0 for stretches and cardio (78 library rows: V128's 76 plus Jump Rope and
-  Battle Ropes): they keep their real muscles for search, filters and the drawing, and their sets
-  count as conditioning on the muscle map (`utils/muscleSets.js`). Set by migration only; a
-  household exercise takes the default 1 and nothing writes it. On `ExerciseDto` as
-  `countsTowardMuscles`; absent (an older cached catalog) reads as true.
-  `LibraryExerciseMusclesTest` pins the 78.
-- **Never make muscles required on a create.** A custom exercise's muscles are optional, and
-  `ExerciseService.add` is a durable write: a 400 for missing or unknown muscles would discard the
-  create and every set queued behind its temp id. An unknown code from a newer client is dropped,
-  not refused — `ExerciseMuscleWriter` normalises, it never validates.
-- **A create writes muscles only on the insert branch.** Like the creator stamp: a replay or a
-  duplicate-name match returns the existing row untouched.
-- **CSV import writes muscles only onto an exercise it CREATES** (`Primary Muscles` /
-  `Secondary Muscles`, by name or code), the insert-branch rule again. An existing exercise, library or
-  household, keeps what it has. Export writes every exercise's, by name, as the two columns after `Est. 1RM`.
-  `docs/architecture/import-export.md`, "Muscles travel with an exercise the import creates".
-- **`PUT /{id}/muscles` is rename's "who may" without rename's 409.** The annotation admits every
-  member; `ExerciseService.updateMuscles`'s `mayEditSharedResource` check is what refuses, and only
-  `MemberPermissionsTest` notices if it goes.
-
-## How-to videos (`exercise_videos`, V94)
-
-Full narrative: `docs/architecture/data-model.md`, "How-to videos".
-
-- **Library exercises only, and rows arrive by MIGRATION**, generated from a reviewed CSV in
-  `docs/exercise-videos/` by `scripts/video-migration.mjs`. There is no API that writes the table.
-  Every read requires `account_id IS NULL`; `ExerciseVideoTest` fails if a household exercise's row
-  is ever sent. `LibraryExerciseVideosTest` fails if the migrated rows differ from the CSVs, so add a
-  CSV and regenerate; never hand-write a video migration. That folder's README records how each
-  batch was found and checked.
-- **An id, never a URL**, on the DTO and in the table (`CK_exercise_videos_video_id`). The client
-  builds the only URLs it uses, and the embed page validates the id again.
-- **`ExerciseVideoChecker` hides and restores on a DEFINITE answer only** (oEmbed 200 -> active;
-  400/401/403/404 -> unavailable). Anything else changes nothing, so a YouTube outage cannot hide
-  every video. It never deletes a row.
-- **Resolved once per list call** (`ExerciseVideoRepository.activeByExercise`), like muscles.
-
-## Search aliases (`exercise_aliases`, V95/V96)
-
-- **Search only.** An alias is never shown as the name, never written to History, and never matched
-  by the duplicate-name check on create (that stays on `exercises.name`): creating "Military Press"
-  makes a custom exercise rather than silently opening the library row.
-- **Library rows, by migration**, matched by exact name; the seed THROWS on a name that matches
-  nothing. `LibraryExerciseAliasesTest` refuses an alias that is another library exercise's name or
-  sits on two exercises, and pins how many exercises the seed describes.
-- **Resolved once per list call** (`ExerciseAliasRepository.byExercise`), like muscles and videos.
-- **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, main muscle 6-8, so a
-  name match always outranks the rest. History's filter (`matchesSearch`) stays name-only.
-- **The server has a copy of the name and alias tiers** (`exercise/ExerciseSearch.java`, for the AI
-  connector, which answers where the app's search can't run). Change the two together:
-  `shared/exercise-search/cases.json` is checked by `exerciseSearch.test.js` and
-  `ExerciseSearchCasesTest`, so a change to one copy alone fails that side (both red-checked).
-
-## Exercise thumbnails (`exercise_images`, V110/V111)
-
-Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
-
-- **Library exercises only, a KEY per row, by migration.** The client builds the only path it uses,
-  `/exercise-images/<key>.webp`, from files in `frontend/public/exercise-images/` (the app bundle),
-  and validates the key again (`utils/exerciseImage.js`). Never a URL in the table or on the DTO.
-- **A table, not a column on `exercises`, deliberately.** Seeding a column UPDATEs every library row,
-  which moves its `row_version`, and History's fingerprint includes the `row_version` of every
-  exercise a month names: every device would re-download its whole History once (`backend-core.md`).
-- **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
-  on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (460: 213 from V111, 103 from V118, 144 from V131).
-- **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
-  `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
-  "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
-  and **no RepDB image may be given to an AI image model** as input or reference.
-- **Missing is a placeholder, never a hole.** No key (a household exercise, a catalog cached before
-  the field) and a file that fails to load (an installed app older than the key; offline on the web,
-  a picture never shown on this device) all draw `ExerciseThumb`'s dumbbell, via its `onError`, never
-  a check of connectivity.
-- **⚠️ Cached as seen on the web, NEVER precached** (`vite.config.js`: `globIgnores` +
-  a `CacheFirst` `runtimeCaching` entry). Precaching the (then) 213 took the service worker's install from 36
-  files to 249 and from ~0.3s to ~1.5s locally, and an install is all-or-nothing, so one picture
-  failing on a weak signal delayed the WHOLE app's offline cold boot; `offline-durability.spec.ts`'s
-  queued-set reload failed every time. The offline placeholder this costs is on `resilience.md`'s
-  register. A redrawn picture under the same key reaches cached devices within 30 days
-  (`maxAgeSeconds`); give it a new key if it must show at once.
-
-## Library growth: a household's own twin wins in search
-
-When the library gains an exercise a household had already made for itself (V98 onwards), the
-picker's search shows the household's row and hides the library one
-(`utils/exerciseSearch.js#searchExercises`, case-insensitive like SQL Server). Their row holds their
-History. Two identical names cannot be told apart, and "own account first" is the rule creating one
-already applies. **Search only**: the server catalogue and the library row are unchanged, and the
-library row stays wherever it already is in someone's list. Never merge or rename either row to
-"fix" it: both may hold sets.
-
-**Adding library exercises:** a migration for the rows, another for their muscles (raise
-`LibraryExerciseMusclesTest`'s count in the same change), one for their aliases, a video CSV, and
-one for their images with each file in `frontend/public/exercise-images/` (raise
-`LibraryExerciseImagesTest`'s count).
-Every name-matched seed must throw on a name that matches nothing.
-
-## Creating an exercise that already exists returns it -- never a 409
-
-`ExerciseService.add` resolves in a fixed order: **`clientKey` -> validate `trackingType` ->
-`(visible to account, name, trackingType)` -> insert.** A match on the third step returns the
-existing row. The client applies the identical rule before it dispatches
-(`utils/exerciseDuplicates.js`); the server is the backstop for what a cache cannot see -- two
-devices creating offline, or a create sent against a stale catalog snapshot.
-
-- **Do not express this as a 409, and do not add a unique index on the name.** A definitive 4xx is
-  the only thing that ends a durable write's retries (`shouldRetryWrite`), so a rejected create is
-  discarded permanently -- together with every set already queued behind it against a temp exercise
-  id that would then never resolve. A 200 carrying the existing row is what lets that temp id map
-  onto something real.
-- **The name lookup returns a `List`, not an `Optional`.** Nothing prevented duplicate names before
-  this, so accounts already hold rows that match; a single-result query would throw
-  `NonUniqueResultException` on exactly the data this exists to stop growing. Ordering (own account
-  before global, then lowest id) is in the query, and mirrors the client's `preferredMatch`.
-- **Matching is case-insensitive on both sides.** SQL Server's default collation is, so the client
-  lowercases to agree; a case-sensitive client check would let "bench press" through and then
-  silently resolve to the existing row on sync.
-- **A global (preloaded) exercise counts as a duplicate**, so sets land on the canonical row rather
-  than a private fork. The scoping mirrors `findVisibleToAccount`; it must never match across
-  accounts.
-- **Known gap, accepted:** the server does not apply the client's `(Time)`/`(Reps)` suffix, so two
-  devices creating the same name offline with *different* measures still converge to two rows
-  sharing a name. It needs a genuine cross-device offline race, it is no worse than the old
-  behaviour, and the alternative -- the server renaming what the client asked for -- is worse.
-
-Same-name-different-measure is a *different exercise*, and only the name is disambiguated. Never
-rename the existing one to match: it already has sets and PRs against it, and rename is an
-online-only write. `V50__convert_seconds_exercises_to_duration.sql` made the same call.
-
-## The import stamp (`import_batch_id`, V53-V55)
-
-`workout_sets`, `workout_sessions` and `session_exercise_notes` each carry a nullable
-`import_batch_id`. Null means "logged in the app", which is the honest answer rather than
-"unknown". Preserve all of:
-
-- **Only a session the import CREATED is stamped**, never one it appended rows to. Undo deletes
-  stamped-and-now-empty sessions, so stamping an appended-to session would delete a workout that
-  was already there.
-- **Every undo query is scoped by person AND batch.** "Rows with this stamp belong to this person"
-  is an app-layer invariant nothing in the schema enforces, and these are deletes. `ImportUndoTest`
-  forges the invariant on purpose and requires the delete to refuse anyway.
-- **The foreign keys are `NO ACTION` and must stay so.** `workout_sets` already reaches `people` by
-  two routes (directly, and via `workout_sessions ON DELETE CASCADE`); a third cascading path is
-  the multiple-cascade-path configuration SQL Server rejects outright.
-- **That makes the deletion order circular** — sets before batches, batches before people, but
-  deleting people is what deletes the sets. `ImportBatchCleanup` resolves it by clearing the stamps
-  first and deleting batches second. `AccountDeletionService` **and** `TestDataCleanupService` both
-  go through it; the latter runs after every local e2e run, so missing it breaks the whole suite's
-  teardown rather than anything that looks like import.
-
-## Exercise notes — two independent features, don't conflate
-
-- **Persistent note** (`person_exercise.note`, V35) — standing per-person reminder, every session.
-- **Session note** (`session_exercise_notes`, V36) — scoped to one workout, keyed
-  `(session_id, exercise_id)`. Two write paths mirror the live/session split above.
-- **Both: a blank/whitespace-only save deletes the row** rather than storing an empty string, so
-  "has a note" is testable by row presence alone. Don't special-case empty strings downstream.
-
-## Two tag writers, and they must keep disagreeing
-
-`PersonExerciseService.setTags` **replaces** a person's whole tag set for an exercise — correct for
-the tag editor, where the list on screen is the intended end state.
-`applyImportedPersonalization` **unions** instead, and likewise writes a note only where there is
-none and never clears a favorite.
-
-An import must never remove personalization it didn't put there: the file may be months old, and
-the only thing it can honestly claim is what it *contains*, never the absence of anything. Two
-writers with different semantics on one relation is exactly what gets "simplified" into one — this
-one is deliberate.
-
-## Picker membership — `PersonExerciseService.listForPerson`
-
-**Every** personalization type `PersonExercise` can hold must put the exercise in the person's
-picker: favorite, note, tags, custom fields. This has now broken twice (notes, then tags +
-custom fields). **Any new per-person personalization field needs the same treatment** — ask "if
-someone does only this, with nothing else, will they ever see it again?" Without it the frontend
-falls back to the account-wide catalog DTO, which carries none of these fields, and the change is
-invisible forever. See `docs/incidents/2026-08-05-exercise-personalization-picker-gap.md`.
-
-## `routines.sort_order` (V61/V62) — the person's own arrangement
-
-Routines are listed by `sort_order`, not `created_at`. The old ordering was **oldest first**, which
-put the routine someone built first (and most likely abandoned) at the top of both the Routines tab
-and the Log picker's quick-start block, and their current program at the bottom.
-
-- **The list's finder (`findListedFor`) fetches every routine's steps and their exercises in its one
-  statement**: every caller maps them, and lazily that was a SELECT per routine and per exercise.
-  `RoutineListQueryCostTest` requires the same statement count for 2 routines as for 7, and for 1
-  family routine as for 7. Add a per-routine read to the list and it fails.
-- **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
-  it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
-  direction as `sort_order`, so an assertion over a freshly-created list passes just as happily
-  against a column stuck at 0. The only case that discriminates is **creating after a reorder** —
-  that is what `RoutineControllerTest`'s ordering tests do, and the first drafts of them were
-  vacuous without it.
-- **Every insert path assigns a position, and a new routine goes on TOP** (Nate, 2026-12-03; it
-  appended until then). `create` takes `min - 1` over the whole list (V140's placed rows too); `copy` takes the **target** person's `min - 1`,
-  not the source's — easy to miss, because `copy` builds the `Routine` directly rather than going
-  through `create`. Positions therefore run negative as routines are added; that is fine, nothing
-  reads them but `ORDER BY`, and reorder renumbers from 0.
-- **A copy onto the routine's OWN person is renamed, server-side** (`RoutineService.copyName`,
-  Nate, 2026-12-04): "Push Day (copy)", then "(copy 2)", "(copy 3)", the first number not already
-  taken in that person's list (case-insensitive, as SQL Server compares). A copy of a copy counts on
-  from the original ("Push Day (copy) (copy)" never happens), a near-limit name gives up its end,
-  never the suffix (`NAME_MAX` 200). A copy to anyone else keeps the name: in their list there is
-  nothing to tell it apart from. Done in the service, not the client, so every caller (the app, a
-  future AI tool) names it the same way.
-- **Reorder takes the person's WHOLE list, and refuses anything else.** `PUT
-  /api/people/{personId}/routines/order` requires the id set to match that person's LIST exactly
-  (their routines and the family routines they see, V140); a partial or duplicated list is a 400 (`IllegalArgumentException`). A partial list has no
-  correct interpretation — the omitted routines would keep positions that now collide — and
-  silently renumbering around it is worse than refusing. Terminal 4xx is right here because this is
-  an online-gated write with no outbox behind it.
-- **It is its own endpoint, not an overload of `update`.** `RoutineRequest` carries `name` +
-  `exerciseIds`, so reordering through it would rewrite every routine's exercise membership to move
-  one row.
-- **`RoutineDto` deliberately does not expose `sortOrder`.** Order is implied by array position;
-  widening the DTO would put a new field into every persisted query cache for no gain (the axis-D
-  case in `resilience.md`).
-- **V62 backfills from `created_at`**, so every existing household saw exactly the order it saw
-  before the feature shipped, and nothing moved until someone chose to move it. A migration that
-  reordered people's routines as a side effect of shipping reordering would be the worst possible
-  introduction to it.
-
-### The reorder UI is a MODE, and the gate is on the way in
-
-`RoutinesTab` swaps the row actions for grip handles behind a `Reorder routines` toggle, holds the
-working order as a **local draft**, and commits **one** PUT on `Done` — the same
-local-rows-then-save shape as the routine builder's draft (below).
-
-- **A mode, not always-visible handles.** A row already carries Copy to… / Edit / Delete / Start
-  routine, and a fifth control is too many on a phone; a mode also gives exactly **one** control to
-  `OfflineDisabledWrap` instead of a handle per row.
-- **Routine CRUD is Tier-3, so the gate is on opening the mode**, not on `Done`. Refusing at
-  `Done`, after someone has arranged a dozen routines, would throw the arrangement away.
-- **A failed commit keeps the mode open with the draft intact.** `useGatedMutation` has already
-  shown the toast; `run` resolves `undefined` for both an offline refusal and a failed write, which
-  is exactly the signal needed. Same call `ImportDataModal` makes by staying open on failure.
-- **An unchanged order writes nothing.** Opening the mode and closing it again is not a write, and
-  skipping it also stops the gate refusing a no-op offline, which would read as "reordering is
-  broken".
-- **Switching people abandons the draft.** `RoutinesTab` is not remounted on a person switch, so
-  without the reset one person's half-finished arrangement would show on another's list — and
-  `Done` would commit it against the wrong `personId`.
-- **Reuse the routine builder's dnd-kit setup verbatim** (it has the same one): listeners on the grip handle via
-  `setActivatorNodeRef` (never the row — this is a full scrolling tab, so a row-wide activator
-  fights every scroll gesture), `POINTER_SENSOR_OPTIONS` hoisted to module scope (`useSensor`
-  memoizes on object identity), and hand-rolled arrow keys rather than dnd-kit's `KeyboardSensor`
-  (which derives the next slot from measured rects jsdom never lays out).
-
-### The routine builder is a PAGE, and everything on it is the person's draft
-
-Building and editing a routine happen on `RoutineBuilder.jsx` (`/app/routines/new`,
-`/app/routines/:id/edit`), with a second screen for adding exercises at `…/add`
-(`RoutineExercisePicker.jsx`); routes in `routineRoutes.js`. It replaced `RoutineFormModal`, a
-dialog that held the routine, the search and its results in one scrolling panel (Nate, 2026-12-03).
-
-- **Everything on the page is `PERSON_DEFAULTS.routineDraft`** (`routineDraft.js` is its shape and
-  every change to it, all pure), never component state. Saving is Tier-3 and not idempotent, so a
-  refused save must leave the work where it was -- the `checkInDraft` pairing in `frontend-core.md`.
-  It is also what carries the work through the trip to the add screen, a reload, an app switch and
-  `tryForceUpdate`'s silent reload, which can land on ANY navigation, that trip included. Only
-  what a reload may forget is local: which rows are open, a drag in progress, the save errors.
-- **Every change goes through `UPDATE_ROUTINE_DRAFT`, a function of the CURRENT draft**, applied in
-  the reducer (two quick changes must each see the other), and an unreadable stored draft
-  (`isUsableDraft`) is no draft, never a throw.
-- **One draft per person, and one with changes is never replaced without asking.** The Routines
-  list shows it ("Unsaved changes", Continue / Discard); New routine or Edit on another routine
-  asks first; and the builder sends a route naming a different routine back to the dirty draft's
-  own. Continue is not gated: going back to the page is not a write. Deleting the routine a draft
-  belongs to clears the draft.
-- **Rows are OCCURRENCES with their own keys**, never exercise ids: a routine may repeat an
-  exercise. Keys are never reused, and `nextKey` is persisted with the draft.
-- **Targets are the active person's OWN, and ride along on every save** (phase 2a,
-  `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
-  save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
-  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
-  routine (`routineDraft.js#showsTargets`) -- see "Family
-  routines" below.
-- **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
-  `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
-  that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
-  arrival.
-- **Every builder screen hides the app's chrome like the Log search** (`AppShell`'s
-  `app-shell--searching`, keyed on `builderRouteFromPath`): New, Edit and Add exercises alike, so a
-  phone shows the steps rather than the header, person bar, tabs and workout bar (lower test pass,
-  2026-12-04; only the add screen did before). "← Routines" is the way out. With no person bar on
-  screen, a person switch cannot land mid-build.
-- **New routine over an unsaved NEW routine asks** ("Discard changes?"), like Edit on another
-  routine; Cancel keeps it for the Unsaved changes card's Continue. The Log tab's "Start a routine"
-  list marks a routine with unsaved edits ("Unsaved edits"), because starting it runs the saved one.
-- **Each step shows the exercise's picture** (`ExerciseThumb` at 38px since the compact rows, between grip and
-  name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
-  winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,
-  and letting it win blanked both for every library exercise the person had favorited or logged.
-  The own list only fills in an exercise the catalog hasn't brought back yet (`RoutineBuilder.test.jsx`,
-  "step pictures", verified red).
-- **Equipment is read from the exercise's name** (`utils/exerciseEquipment.js`): there is no
-  equipment field. A library exercise whose name doesn't say is in its by-name list, which the
-  test checks against the library's picture files.
-
-## Routine runs and stable step ids (phase 1d, V133-V136)
-
-Full narrative: `docs/architecture/data-model.md`, "Routine runs".
-
-- **A routine's steps keep their ids across an edit.** `RoutineService#keepSteps` matches each
-  requested row to an existing step by its `id` (the builder sends `RoutineExerciseDto.id` back),
-  then an id-less row (a new step, or every row from a build before ids) claims the first unclaimed
-  step of the same exercise. It used to clear and rebuild, which gave every step a new id on every
-  save. **Never go back to clear-and-rebuild**: the sets logged at a step and the report hang off
-  the id. An id that is not this routine's step, or names another exercise, is a new step, never a
-  400 (a stale draft would hit it).
-- **The DEVICE names a run** (`PERSON_DEFAULTS.routineRun.key`, minted by `startRoutine`), so
-  starting a routine needs no connection. Every live set carries `routineRun` on its durable
-  variables (`LogSetRequest.routineRun`); the server opens `routine_runs` the first time it sees the
-  key (`RoutineRunService#attach`), so a run logged offline is opened by whichever of its sets lands
-  first. Ending it is one queued `END_ROUTINE_RUN` (`PUT /routine-runs/{key}/end`), sent by ONE
-  watcher in `AppStateProvider` whenever a person's run key goes away. Don't add a second end call
-  at a call site.
-- **`routineRun` can never refuse a set.** Every problem with it (blank or long key, another
-  person's key, a step that is not the routine's, a deleted routine) keeps the set and drops only
-  the bad part. A 4xx here would discard a queued set (`resolveMeasure`'s rule). A key race is
-  answered like a set-key race (`answeringConcurrentCopies`, `UX_routine_runs_client_key`).
-- **Live sets only.** A set added to a past workout (`logSetIntoSession`) joins no run, for the
-  same reason it gets no `rest_seconds`. `workout_sets.routine_run_id` is `updatable = false`.
-- **Routine and step ids are soft references** (no FK): History outlives a deleted routine or
-  step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
-  name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
-  `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
-- **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
-  `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
-  It was the time the request arrived, so an End queued with no signal stretched History's time
-  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
-  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
-  the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
-  first set, and by any training after "End routine only". Showing the run's own length in History
-  would need the run's times in History's DTO, fingerprint and covering indexes.
-- **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
-  `endedAt`, the past-session frame's End field). Only the end moves; the start, the sets and
-  `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
-  before the start, in the future, more than 24 hours after the start (`MAX_EDITED_LENGTH`), or on
-  a workout still in progress (409). The end may equal the start: that is a past workout with no
-  length. The End tap stays the default end; the app never infers one from the last set (#702 was
-  closed for that: a set added from History is stamped when it was added, so "the last set" can be
-  days after the workout).
-- **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
-  `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
-  (`utils/routineRuns.js#nthTimeOf`).
-- **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
-  `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
-  `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
-  the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
-  `RoutineRunFreeWindowTest`, verified red without the clamp.
-- **V136 re-covers V84's indexes** with the new mapped columns (`StatsCostTest`,
-  `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
-  covering it.
-
-## Family routines and everyone's own targets (phase 2a, V137-V139)
-
-Full narrative: `docs/architecture/data-model.md`, "Family routines". Plan: the Claude Doc "Huddle:
-timed and cardio steps in routines", Phase 2.
-
-- **`routines.is_family` shares a routine with the household; everything personal stays with its
-  person.** A family routine is on every person's list in the account, marked with a Family tag and
-  placed wherever that person put it (`RoutineRepository#findListedFor`,
-  `RoutineListOrder#listFor`; no Family group since Nate, Dec 6), but only where members see each other
-  (`AccountAccess.membersSeeEveryone`): on a Pro practice with private clients nothing is shared and
-  the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
-  for workout data. The one cross-person read is the routine itself, the same shape as a
-  household's own exercises.
-- **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
-  (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
-  Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
-  member's attempt to change steps, name, Family or delete is a **403**; reading it is fine.
-  `RoutineDto.editable` is the server's own precomputed answer, so the app never offers what it
-  would refuse (`member-access.md`). Pinned by `FamilyRoutineTest` (verified red without the check).
-- **`created_by_user_id` is NO ACTION, cleared before a login is deleted** (`AccountDeletionService`,
-  `TestDataCleanupService`: `clearCreatorForUsers`), because `assigned_by_user_id` already cascades
-  to `users` and SQL Server refuses a second cascade path. A null creator names nobody and is
-  changeable by the owner and the routine's own person.
-- **`RoutineRequest.family` is a `Boolean`: null means "leave it as it is"**, which is what every
-  build before 2a sends. Turning it ON needs `EarlyAccessFeature.FAMILY_ROUTINES` (RELEASED to every household in Huddle 2.0 (`released = true`, free on every plan; Nate, Dec 13); the switch stays as a kill switch)
-  and shared visibility (409 otherwise); turning it off never does. A copy is never Family.
-- **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
-  one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
-  programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
-  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
-  (no FK: the step cascades, and `people` already reaches routines another way), so
-  `PersonService.remove` deletes a removed person's targets itself.
-- **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
-  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
-  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
-  person their own.
-- **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
-  own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
-  not change the routine. Neither ever touches another person's row. A step id that isn't the
-  routine's is skipped, not refused (a stale page).
-- **Each person orders their own list, family routines included (V140).** A routine's place has
-  ONE home per list: `routines.sort_order` in its own person's list, a `routine_list_positions` row
-  (person, routine) in anyone else's. Never put a second copy of either anywhere else.
-  **`RoutineListOrder` is the only class that reads or writes a position**, like `RoutineTargets` for
-  targets; `RoutineService` keeps the guards and the DTOs and calls both.
-  - **Becoming Family writes a row on top of every other person's list** (`RoutineListOrder#placeForHousehold`, from
-    create and from update turning it on); **turning Family off deletes the routine's rows**; the
-    routine's delete cascades; `PersonService.remove` deletes the person's rows (`person_id` is a soft
-    reference, for V139's reason). A person with no row (added to the household after it was shared)
-    sees it on top, newest first, until they arrange their list.
-  - **`RoutineListOrder#topOf` is the head of the WHOLE list** (own routines and placed rows), or a new
-    routine would land below a family routine someone moved up.
-  - **Reorder takes the whole list, family routines included, and refuses anything else** (400).
-    Every build sends the whole list it shows, so a build from before family routines still matches.
-  - `FamilyRoutineTest`'s "one list, each person's own order" block pins all of it (verified red with
-    the positions ignored and with the person cleanup removed). `family-routines.spec.ts` proves it in
-    a browser.
-- **Copy names "(copy)" when the target's list already shows the source** (their own routine, or a
-  family routine they can see), and carries the target person's own targets where they had set
-  some, else the source person's view of them.
-- **The app offers Family and Your targets only where `FAMILY_ROUTINES` is on** (`utils/earlyAccess.js`).
-  Since 2.0 that is every household: `/me`'s `earlyAccess` lists released features too, so the
-  gates stay in the code and follow the server's flag.
-- **Target fields show only on a TIMED routine** (Nate, Dec 6: hidden on routines that aren't
-  timed, exposed on timed ones). `routineDraft.js#showsTargets` is the one predicate (the routine's
-  or the draft's type, `timedSteps.js#isTimedRoutine`), used by the builder and the Routines list's
-  Set targets. Only the FIELDS are hidden: every target still loads,
-  rides along on save, and `PUT .../targets` and the Log screen's Target line are unchanged. A
-  family routine somebody else manages therefore offers no way into the builder on a plain routine
-  (its card lists the steps; Start, Copy to... and the report remain).
-
-## Runs done together (phase 2b, V141)
-
-Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
-
-- **Each person has their OWN run; a group key ties them.** Never one shared `routine_runs` row:
-  `person_id` cascades from `people` and `workout_sets.routine_run_id` is NO ACTION, so removing one
-  person would break everyone else's sets. The device mints `groupKey` once at Start
-  (`AppStateContext#startRoutineTogether`), and each person's run key separately.
-- **`groupKey` is lenient like the rest of `routineRun`** (`cleanKey`): blank or too long is
-  dropped, never a 4xx. It is stored once, at the run's open (`updatable = false`).
-- **Who took part = runs with that group key THAT HAVE A SET**, read inside the account
-  (`tallyByRoutine`'s join, `findTogetherWith`). Ticked but logged nothing is not taking part; a
-  forged or colliding key in another household names nobody. `FamilyRoutineRunTest` pins both
-  (each account check verified red).
-- **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
-  run started alone; empty if never done, and empty where members can't see each other). The app
-  ticks it, filtered to who this login can still log for.
-- **The sheet reads the routine from the LIVE list and follows `lastTogether` until a box is touched**
-  (`useRoutineStart`'s `askingNow`, `WhoIsDoingThisSheet`'s `chosenByHand`). Opened straight after a
-  reload it starts from the list restored off the device, which can predate the last run's other sets;
-  the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
-  the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
-- **The report's `people` is the person first, then the others by name; only the person where
-  members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
-- **History is unchanged on purpose**: naming the others there would put another person's data
-  into History's fingerprint.
-- **The question shows only when all hold:** the routine is Family, the household has
-  `FAMILY_ROUTINES`, members see each other, and this login can write two or more people
-  (`useRoutineStart#asksWho`). Every other start is the one-person start it always was.
-
-## Timed routines (phase 3, V142-V143)
-
-Full narrative: `docs/architecture/data-model.md`, "Timed routines". Plan: the Claude Doc "Huddle:
-timed and cardio steps in routines", Phase 3.
-
-- **`routines.routine_type` is a TYPE (`standard` | `timed`), not a flag** like `is_family`:
-  Family is a property any routine can have, Timed is what kind of routine it is (the player and
-  its review are its own code). Default `standard`, so no existing row changed.
-- **A step's SHARED settings live on the step** (`routine_exercises`: `step_mode`
-  `countdown`/`until_done`, `duration_seconds`, `rest_after_seconds`, `note`); each person's weight
-  and reps stay in `routine_step_targets`. `StepSettings` normalizes on the way in (blank note, 0
-  rest, unknown mode -> null), and a time is kept on an Until done step so switching back loses
-  nothing. One row is one set: there is no sets count, and doing an exercise twice is two steps
-  (the builder's Duplicate, a copy with no step id).
-- **Turning Timed ON needs `EarlyAccessFeature.TIMED_ROUTINES` (409 otherwise; RELEASED to every household in Huddle 2.0 (`released = true`, free on every plan; Nate, Dec 13); the switch stays as a kill switch)**;
-  turning it off never does, and a timed routine stays timed (and openable) if the household
-  loses it. Unlike Family it needs no shared visibility.
-- **`RoutineRequest.routineType` null means an older build**: the server keeps the routine's type
-  AND every kept step's settings (`RoutineService#writeStepSettings` returns at once). Never let a
-  request that sent no type write settings, or an older build saving a timed routine wipes every
-  step's time. A build that sends the type sends every step's settings, by position, and they
-  replace what was there. `TimedRoutineTest`'s OlderBuilds block (verified red).
-- **Timed off keeps the settings, hidden.** The draft and the request carry them either way, so
-  turning Timed back on loses nothing. Copy keeps the type and every step's settings.
-- **The defaults are applied by the app, at the moment a step is in a timed routine**
-  (`timedSteps.js#withStepDefaults`: cardio 5:00 Countdown, any other Time exercise 0:30 Countdown,
-  a rep exercise Until done; no rest, no note). A step with any mode keeps it. Cardio is the
-  library's names (`LIBRARY_CARDIO`, checked against the picture files) plus a household exercise
-  with the Cardio muscle: there is no cardio field.
-- **No rest after the last step**: not offered, not counted, not shown on the Log screen
-  (`timedSteps.js#restAfter`). A last step's stored rest is kept, hidden, in case it moves up.
-- **A Countdown with no time is marked "No time set" in the warning colour (plain words, never a pill: it read as a button)**, and starting the routine warns once
-  (`useRoutineStart`, "Start anyway") and runs those steps as Until done. Nothing is saved.
-- **`timedSteps.js` is the one place these rules live** (the total, the summary, the Target line),
-  so the builder, the Routines list, the start and the Log screen can never disagree.
-- **The step note is a FOURTH note concept**, so it is always labelled "Step note", never just
-  "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
-  shown to everyone doing that step.
-
-## Timed routines: the review and save (phase 5, V144-V146, V148)
-
-The player logs nothing; its review turns each person's step results into sets
-(`utils/timedReview.js`, `components/timed/TimedReview.jsx`). Plan doc: "Huddle: timed and cardio
-steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
+## Sets and workouts from a timed routine
 
 - **A review's set goes into the RUN's workout, never "the live one"**
-  (`WorkoutSessionService#sessionForRoutineSet`; Nate, Dec 7: "a routine that was completed days in
-  the past shouldn't be saved to the current day's workout"). The review can sit on the device for
-  days. Order: the run's own workout (`routine_runs.workout_session_id`, V144) if the set falls
-  within AUTOCLOSE of it (an ended one is stretched to the set); else the live workout, unless the set
-  is from BEFORE it began; else a new workout at the set's time, already ended if a live one exists or
-  it is stale. Same person lock as `getOrCreateLiveSession`. A set with no run never comes here.
-  `TimedRoutineSaveTest` pins each branch. **Never "simplify" it back to the live workout.**
-  A set that carries the run's key but lands OUTSIDE the run's workout (past AUTOCLOSE of it: a hand
-  set logged the next morning while the review still waits) is kept outside the run and names
-  nothing (`RoutineRunService#attach`; Duet run, Dec 8: it renamed that morning's workout).
-- **The client must never promote that answer to the live workout.** `LOG_SET`'s and
-  `START_WORKOUT`'s `onSettled` write `liveSession` only for a session with `endedAt == null` that
-  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). The review then
-  shows the routine's end sheet only when the run is in the person's open workout
-  (`TimedReview#runInLiveWorkout`), else a "Routine saved to History." toast.
-- **Starting a timed routine starts the workout** (`POST /people/{id}/sessions/live/start`, the
-  durable `START_WORKOUT` write from `TimedPlayContext#start`): it opens or joins the live workout and
-  ties the run to it. An already open workout is joined, never replaced.
-- **Three set columns (V145), each with one meaning:**
-  | Column | Means | Records / volume |
-  |---|---|---|
-  | `elapsed_seconds` | how long a REP step took in the player | counts as active time (Trends' Time, the grid); never a hold's time |
-  | `clock_timed` | a Countdown chose when the hold stopped | ranks like any hold (Nate, Dec 8: the review's Time field lets it be lowered, so one left alone was held for all of it) |
-  | `weight_not_recorded` | the weight is unknown, stored as 0 | ranks for nothing and adds no volume (`ranksOnValue` / `ranksOnWeight`); still a set and a workout |
-  | `reps_not_recorded` (V148) | the reps are unknown, stored as 0 (never a failed set) | the same as `weight_not_recorded`; left out of the set's text, never drawn as 0 ("35 lb · 0:40", `formatSet.js`, Duet loop 5 N1) |
-  `SetMeasures` and `formulas.js` mirror each other, pinned by `shared/record-rules/set-measures-cases.json`;
-  V146 (and V148 for `reps_not_recorded`) covers the columns in the set indexes the stats loads use. **Deviation from the plan:** the
-  plan stored a rep step's time in `duration_seconds`; that column means "a hold" everywhere
-  (`isHold`, ranking, the Time stepper), so it got its own column. CSV export and import carry
-  all four as the file's last columns, imported through `recordTimedStep` (`import-export.md`).
-- **Discard ends the workout the routine opened (`freshWorkout`) while nothing is in it**
-  (`lib/endWorkout.js#liveWorkoutHasSets`: queued, in History, or seeded on the Log), through the
-  same `endWorkoutNow` the end sheet uses. Anything it can't rule out counts as a set.
-- **The player and review hide the status banners** (`AppShell`, the play route): the page is sized
-  to exactly one screen, and banners above it pushed the controls below the fold.
-- **Weight and reps come ONLY from each person's OWN target** in the routine, else 0 weight for a
-  bodyweight or timed exercise, else not recorded. **Never their last set** (Nate, Dec 11, after
-  TestFlight: filling numbers in from History "is more hurtful than helpful"; `lastSetOn` was
-  removed). Never another person's
-  target, and never the creator's reps a family routine hands someone with none (`ownTarget: false`):
-  `playSteps.js` drops those, so the player shows nothing for that person (Duet run, Dec 8: Max was
-  saved Nate's 10 reps and earned a PR for them).
-- **An unknown number is MARKED, never required (the review hand-off, Nate, Dec 11).** Save always
-  saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
-  `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
-  bodyweight), and never a gate on Save.
-- **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
-  Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
-  step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips
-  it. `clientLoggedAt` is the step's own end time, so rest and History order stay honest.
-- **One review waits at a time, on the device, and is never saved without the person.** It lives in
-  the persisted run (`timedRunV1`, status `review`, edits in `run.review`); `persistedCompatibility`
-  pins a review-state run from before edits existed.
+  (`WorkoutSessionService#sessionForRoutineSet`): the run's workout if within AUTOCLOSE; else the live
+  one unless the set is from before it began; else a new one at the set's time. A run's set outside
+  that window stays outside the run. `TimedRoutineSaveTest` pins each branch.
+- **`routineRun` on a set can never refuse the set**: drop the bad part, keep the set. Live sets only.
+- **Set columns, each with one meaning:** `elapsed_seconds` (time a REP step took, never a hold's),
+  `clock_timed` (a Countdown ended the hold; ranks normally), `weight_not_recorded` and
+  `reps_not_recorded` (unknown, stored as 0; rank for nothing, add no volume, never drawn as 0).
+  `SetMeasures` and `formulas.js` mirror each other (`shared/record-rules/set-measures-cases.json`).
+- **A new mapped column on `WorkoutSet` or `WorkoutSession` needs a migration covering it in the
+  indexes** (`StatsCostTest`, `HistorySyncCostTest`).
 
-## Rounds and sections (the builder hand-off, V147)
+## Ending a workout
 
-Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design: the artifact
-"Huddle routine builder hand-off" (Duet, Dec 2026).
+- Ending keeps the device's tap time (`endedAt`), clamped between the start and now.
+- An end can be corrected later (`PATCH /api/sessions/{id}`): only the end moves. Refused before the
+  start, in the future, over 24 hours long, or while in progress. **Never infer an end from the last
+  set.**
 
-- **`routines.rounds` (1-10, default 1), `round_rest_seconds` (null or 0-3599) and
-  `round_rest_until_ready` (BIT) are the Workout's repeats and the rest between them;
-  `routine_exercises.section` (`warmup` | `main` | `cooldown`, default `main`) is where a step
-  plays.** A warm-up and cool-down play once; the Workout plays `rounds` times; the round rest runs
-  after each round but the last. Nothing rests between sections, and the last step of a section
-  has no rest (`timedSteps.js#restAfter` takes the next step).
-- **Every reader takes steps in section order**: the server stores them that way
-  (`RoutineRequest#inSectionOrder`, a stable sort) and the draft sorts on load
-  (`routineDraft.js#inSectionOrder`), so an older build that reordered across a heading cannot
-  interleave them for long.
-- **Null means "leave it" for an older build**: rounds, the rest and the until-ready flag are each
-  written only when sent, and sections only when some row sends one (`sendsSections`). Going back
-  to 1 round keeps the rest, hidden; the stored value is never cleared by the stepper.
-- **Starting to use rounds or sections needs `TIMED_ROUTINES` (409; released in 2.0)**; a routine that
-  already has them keeps them without it, and a request that leaves them as they were is never
-  refused (`RoutineService#writeRoundsAndSections`: the check runs only when the routine did not
-  use them before). Copy carries all of it. `RoutineRoundsSectionsTest` pins each case.
-- **The total is one rule** (`timedSteps.js#routineTotal`): Warm-up + rounds x (Workout steps +
-  their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts every time it plays
-  (Nate, Dec 13); until ready adds no time and says "rests until ready". The builder's bar and the Routines list use it.
-- **Rounds and sections show only on a Timed routine** (Nate, Dec 13). A standard routine keeps
-  whatever it already has, hidden, and turning Timed off hides them again without clearing them.
-- **The Family switch's absence is explained**: where members can't see each other
-  (`membersSeeEveryone === false`), the builder says "Family routines need {Member} privacy set to
-  Shared" instead of the switch silently missing.
-- **A family routine's own targets never show the creator's numbers**: no placeholder, and the hint
-  says the player shows a dash until you set your own (matches the player).
-- **The player expands rounds into one step per round** (`playSteps.js`, the player hand-off), so
-  each round is its own row in the review, its own set and its own idempotency key.
-- **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be
-  added there too, or it never leaves the device (the rounds were dropped there at first;
-  `api/routines.test.js`).
-- **Builder UI** (the hand-off, adjusted with Nate on Dec 9): the settings (name with no label,
-  Family, Timed, Rounds in matching boxes) sit on the page under a hairline, with no card; compact
-  rows (grip, picture, name, summary, chevron), one container per section under a bare heading
-  (no "Plays once"), the repeating Workout in an accent box with "Repeats N times" and the round
-  rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
-  `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
-  Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`), and with headings
-  shown an arrow at a section's edge goes into the NEXT section even when it is empty (it has no
-  heading on screen, so a step moved out could never come back; Duet, Dec 13). The review's headings
-  are bare too (no "Plays once", Dec 13).
-  The page is one 560px column, like the player and its review (Duet, Dec 11), and "Use for all
-  steps" says what it did on a line under it in the sheet ("Rest 0:30 set on 4 steps."), never a
-  toast: Modal paints over toasts, so one played out unseen under the sheet.
-- **The builder bar keeps room above it for the Undo toast** (`.routine-builder-bar`'s
-  `margin-top`): the toast floats just above the sticky bar, and without the room it sat on "Add
-  exercises", the last thing on the page (Duet, Dec 13). Change the toast's height or offset, or the
-  bar's, and re-check at 375px.
-- **Known: the step sheet jitters when the keyboard opens in Safari.** A centred Modal jittered
-  too (tried Dec 9), so it is not only the sheet chasing `--visible-viewport-*`; not yet
-  diagnosed on a device. Nate kept the sheet for its width.
+## The import stamp (`import_batch_id`)
 
+- **Only a session the import CREATED is stamped**, or undo would delete an existing workout.
+- **Every undo query is scoped by person AND batch** (`ImportUndoTest`).
+- The foreign keys stay `NO ACTION`. Deletion order is circular, so `AccountDeletionService` **and**
+  `TestDataCleanupService` go through `ImportBatchCleanup`.
 
-## Following a family routine on your own phone (phase 6, V149-V151)
+## Personalization
 
-Full narrative: `docs/architecture/follow-along.md`.
-
-- **The starter's phone owns the clock; the server only RELAYS it.** `routine_groups` holds one
-  published snapshot per group (`state`, the run as the starter's phone sees it, in server time,
-  `utils/groupRun.js#snapshotOf`) with a `version` that only moves forward
-  (`RoutineGroupService#publish` ignores an older one). Never move timing onto the server: the
-  run is wall-clock on every phone, and a joined phone that loses the connection keeps playing from
-  its own copy.
-- **The step log lives in the snapshot, not in a table.** Each step's result travels with the run
-  (`stepLogOf`), so a joined phone rebuilds its person's results from it. A separate step-log table
-  would be a second record of the same facts.
-- **Each person still has their OWN run and their own sets, exactly as in phase 2b.** A joined
-  phone starts its person's run under the key the starter's phone minted for them (the snapshot's
-  person) and the same `groupKey`, so taking part, "Nth time" and the report are unchanged.
-- **The hand-off ends nobody's routine.** When a person follows on their own phone, the starter's
-  phone marks them `away` and calls `handOffRoutineRun(personId, runKey)`: their routine fields
-  clear on this device and the key goes on `PERSON_DEFAULTS.handedOffRuns`, which the one
-  `END_ROUTINE_RUN` watcher skips. Clearing the fields any other way would queue an END for a run
-  that is still going on the other phone. `AppStateContext.routineRun.test.jsx` pins it (red without
-  the skip).
-- **Invitations are sent once per person per group** (`routine_group_members.invited_at`), push
-  when the login has a working address (`push_devices`), else email (`RoutineInviteDelivery`).
-  Only a run started on a phase-6 build invites (`run.group.invited === false` at Start): a family
-  run restored from an older build is published but invites nobody.
-- **Every read and write is account-scoped and person-checked** like every routine endpoint: a
-  group is found by (account, key), and checking in requires a person this login may log for.
-- **"Finished on their own" is a column beside `left`, never a fourth follow state**
-  (`routine_group_members.finished_at`, V151). A check-in of `left` with `finished: true` stamps it
-  once; any later check-in that is not `left` (rejoining) clears it with `left_at`. A new state value
-  would read as `following` on a server or starter phone one build older (unknown states map to
-  FOLLOWING), so a finished person would show as in step; the additive field degrades to a plain
-  "Left". `RoutineGroupTest` pins both halves.
-
-## Sharing by link and Explore (Duet loop 2, V153-V156)
-
-Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
-`docs/duet-loop/feat-routines-sharing-explore.md`.
-
-- **A link is `routines.share_code`: 10 random base62 characters** (`ShareCodes`, `SecureRandom`),
-  unique by a filtered index, NULL when not shared. Sharing an already-shared routine returns the
-  same link; Stop sharing clears it, so sharing again makes a NEW link and the old one stays dead.
-  The URL comes from the server (`emailProperties.appUrl`'s origin + `/r/<code>`): inside the app the
-  page's own origin is `capacitor://localhost`.
-- **Who may share is `RoutineService#mayShare`, sent as `RoutineDto.canShare`**: any routine on the
-  login's own person (`isSelf`) that the login may change, except one a trainer assigned
-  (`assignedByUserId == null`; Q6). A copy from a link, Explore or Copy to may be shared, and reads
-  "Shared by" its sharer (Nate, Dec 20: round 2's "only routines you made" was dropped as too fiddly;
-  Copy to stamps the copier as maker, as it always did). `shareCode` goes out only to someone who may
-  share. Enforced on the server (403); the app hides Share.
-- **Step notes go out with the link** (Nate, Dec 20): they are the routine's cues. The share sheet
-  previews exactly what the link shows, read from the public endpoint itself, so a note is seen
-  before it is sent.
-- **A link is live only while all hold** (`RoutineShareService#findLive`): the code exists, the
-  routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
-  (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that
-  says "This link isn't active", never a 403 that tells a stranger something exists.
-- **Add makes the person's own copy and never a second one.** Your own routine, or a copy you already
-  have (`findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc`), is answered with that routine and
-  `alreadyHad: true` (Duet, B; Copy to... still makes another). The copy keeps the original name, the
-  type, rounds and rest, goes on top of the list, and is marked `source_routine_id` / `source_name`
-  ("Nate S.", or the creator's name) / `source_version`, plus each step's `source_step_id`, so
-  loop 3's "an update is available" can compare. None of those are foreign keys: the original may be
-  deleted and the copy stays.
-- **Each step's exercise: a library exercise is used as it is; anything else goes through
-  `ExerciseService.add`**, which finds the adder's own exercise of that name and measure (case-
-  insensitive, scoped like the catalogue) or creates it, and checks the quota after dedup. Never a
-  second matching rule here.
-- **`routines.version` moves only when the routine's CONTENT changes** (`RoutineService#contentOf`
-  compared before and after `update`: name, type, rounds, rest, and each step's exercise, section and
-  settings). A reorder, a target or a favourite does not. A copy's `edited_since_copy` is set the
-  same way. `update_dismissed_version` is loop 3's, unused yet.
-- **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
-  `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
-  set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only
-  while it was created by that login and its link is live; switching it on turns its link on. The
-  gallery is cached for a minute (`ExploreService`).
-- **The public read is rate-limited** (`SharedRoutineRateLimiter`: 60 opens per IP per 10 minutes,
-  10,000 an hour overall, IP from `ClientIpResolver`), and Add 30 per login per hour. Both answer 429.
-  The per-IP number is `app.rate-limit.shared-routine-views-per-ip-per10-min`, raised in the local
-  profile (every phone on a home network is one address there).
+- **Two notes, never conflated:** the persistent note (`person_exercise.note`) and the session note
+  (`session_exercise_notes`). A blank save deletes the row.
+- **Two tag writers that must disagree:** `setTags` replaces; `applyImportedPersonalization` unions,
+  writes a note only where there is none, and never clears a favorite.
+- **Every personalization type must put the exercise in the picker** (`listForPerson`). For a new field
+  ask: if someone does only this, will they see it again?
+  (`docs/incidents/2026-08-05-exercise-personalization-picker-gap.md`)
