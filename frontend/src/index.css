@@ -2534,6 +2534,10 @@ p.routine-round-rest {
    as cream tiles, its name, who it is by and one plain facts line, on the brand card's dark ground in
    both themes (like the workout card, deliberately not themed), Huddle's name on top when the page
    stands on its own. The steps start under it, on the first screen at 390x844. */
+.shared-steps-label {
+  margin: 0 0 var(--space-2);
+}
+
 .shared-cover {
   display: flex;
   flex-direction: column;
@@ -2830,6 +2834,8 @@ p.routine-round-rest {
 /* An Explore card on the brand cover (Duet loop 5, N12 option 3): dark in both themes, cream tiles,
    cream name, the first fact in amber. The whole card opens the routine (N9). */
 .explore-card {
+  display: flex;
+  flex-direction: column;
   flex: 0 0 min(250px, 78%);
   padding: var(--space-4);
   border-radius: var(--radius-xl);
@@ -2868,7 +2874,11 @@ p.routine-round-rest {
 }
 
 .explore-card-facts {
-  margin: var(--space-1) 0 0;
+  /* The cards in a row share one height (the tallest's): the facts line, and "In your routines"
+     under it, sit at the foot of every card, so a short name leaves room above them rather than an
+     empty strip at the bottom (Duet loop 5, round 2). */
+  margin: auto 0 0;
+  padding-top: var(--space-1);
   color: var(--brand-card-muted);
   font-size: var(--text-sm);
 }

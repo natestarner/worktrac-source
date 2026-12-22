@@ -131,7 +131,10 @@ builder Cancel no longer asks (routines.spec "Discard changes?" in the builder, 
 the Routines list's own Discard stays); the Explore "From Huddle" line (ExploreSection.test should
 still pass); a routine page you can't change shows the lock line (new coverage); the weekly chart's
 whole-number axis (roundAxis cases); Help opens a section on router navigation; the bodyweight
-caption (`captionVolumeKind`).
+caption (`captionVolumeKind`). From the follow-up: `OfflineRecoveryPrompt` and its test are gone
+(`support/offline.ts#recoveryPrompt` now finds the banner's "Your connection is back."; nothing else
+used it), so OfflineBanner.test wants a case for that line; the shared page's "Exercises" label
+(check specs that `getByText('Exercises')` there: the facts line says "6 exercises").
 
 ## Rounds
 
@@ -172,6 +175,19 @@ Duet's round 1: 26 of 35 passed. Fixed:
 12. **Shared page at 320x700**: below 760px tall the Add/Open bar ends the page instead of riding
     over the cover and the first step (measured signed in: the two-line bar covered 545-648 of
     700). Taller screens keep it sticky, with a hairline above it now.
+
+Duet's follow-up, folded into round 2:
+
+13. **Explore cards** share one height; each card is now a column with its facts line (and "In your
+    routines") pinned to the foot, so a short name leaves room above the footer rather than an empty
+    strip under it. Not seen locally: the seeded account has no Explore shelf, so this is checked on
+    the CSS only.
+14. **Offline mode + "Looks like you're back online"**: the second green banner is gone. While
+    pinned, the same heartbeat (unchanged timing) now adds "Your connection is back." to the one
+    offline banner, beside its Go back online, which already did what "Resume syncing" did.
+    Measured: one status region reading "Offline. … / Your connection is back. / Go back online".
+    `docs/architecture/offline-mode.md` and `offlineMode.js`'s comment updated.
+15. **Shared page**: an "Exercises" label over the list, under the dark cover.
 
 Left alone, per Duet: P4 (dropped); Ben's card showing "Nate is doing this now" for 6+ minutes
 (live-run timing, out of bounds this loop). Stripe checkout and "Continue with" get checked on lower.

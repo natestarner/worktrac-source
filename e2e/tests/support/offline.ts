@@ -156,14 +156,10 @@ export async function unpinOfflineViaBanner(page: Page) {
   }).toPass({ timeout: 40_000 });
 }
 
-// OfflineRecoveryPrompt -- shown only while pinned, once the recovery heartbeat confirms the
-// server is reachable again. Never auto-resumes; the user must tap through.
+// The offline banner's "Your connection is back." -- shown only while pinned, once the recovery
+// heartbeat confirms the server is reachable again. Never auto-resumes; the user taps Go back online.
 export function recoveryPrompt(page: Page) {
-  return page.getByText(/you’re back online/i);
-}
-
-export function resumeSyncingButton(page: Page) {
-  return page.getByRole('button', { name: 'Resume syncing' });
+  return page.getByText('Your connection is back.', { exact: true });
 }
 
 export function outboxCountText(page: Page, n: number) {

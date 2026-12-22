@@ -8,8 +8,8 @@ const MAX_DELAY_MS = 60000;
 // While manually pinned offline, periodically checks whether the server is actually reachable
 // again, backing off up to a minute between checks so a still-dead connection isn't hammered.
 // Deliberately never flips the app back online itself -- see offlineMode.js's "recovery never
-// auto-flips" design -- it only reports "reachable" so OfflineRecoveryPrompt can ask the user to
-// confirm. Shares its probe (lib/reachabilityProbe.js) with the offline banner's "Go back online"
+// auto-flips" design -- it only reports "reachable" so OfflineBanner can say so beside its "Go back
+// online" button. Shares its probe (lib/reachabilityProbe.js) with the offline banner's "Go back online"
 // button, which does the same check on demand instead of on a timer.
 export function useOfflineRecoveryHeartbeat() {
   const pinned = useOfflinePin();

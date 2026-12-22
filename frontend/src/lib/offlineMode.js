@@ -59,7 +59,7 @@ export function pinOffline() {
 }
 
 // Never called automatically on "looks reachable again" -- see useOfflineRecoveryHeartbeat.js.
-// Only the user (via the recovery prompt or the Settings toggle) unpins, so a flaky connection
+// Only the user (via the banner's Go back online or the Settings toggle) unpins, so a flaky connection
 // can't flap the app in and out of offline mode on its own.
 export function unpinOffline() {
   if (!pinned) return;

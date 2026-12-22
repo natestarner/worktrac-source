@@ -30,7 +30,6 @@ import ConnectionTroubleBanner from '../components/shared/ConnectionTroubleBanne
 import UpdateAppBanner from '../components/shared/UpdateAppBanner';
 import { useRestNotifications } from '../hooks/useRestNotifications';
 import { useStoreTransactions } from '../hooks/useStoreTransactions';
-import OfflineRecoveryPrompt from '../components/shared/OfflineRecoveryPrompt';
 import ErrorBoundary from '../components/shared/ErrorBoundary';
 import ReadOnlyPersonNotice from '../components/shared/ReadOnlyPersonNotice';
 import NoActivePersonScreen from '../components/shared/NoActivePersonScreen';
@@ -322,7 +321,6 @@ export default function AppShell() {
           <OfflineBanner />
           <ConnectionTroubleBanner />
           <UpdateAppBanner />
-          <OfflineRecoveryPrompt />
         </>
       )}
       {/* Only what is doing real work stays on screen. All three bars used to travel together as

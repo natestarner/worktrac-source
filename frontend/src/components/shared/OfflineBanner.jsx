@@ -5,6 +5,7 @@ import { useOfflinePin } from '../../hooks/useOfflinePin';
 import { useOutboxCount, getUnsyncedWriteCount } from '../../hooks/useOutboxCount';
 import { useOutboxItems, discardOutboxItem } from '../../hooks/useOutboxItems';
 import { useJustSynced } from '../../hooks/useJustSynced';
+import { useOfflineRecoveryHeartbeat } from '../../hooks/useOfflineRecoveryHeartbeat';
 import { useUI } from '../../context/UIContext';
 import { unpinOffline } from '../../lib/offlineMode';
 import { clearOutboxMutations } from '../../lib/queryClient';
@@ -28,6 +29,10 @@ export default function OfflineBanner() {
   const pinned = useOfflinePin();
   const queued = useOutboxCount();
   const justSynced = useJustSynced(online, queued);
+  // While Offline mode is on, the heartbeat says when the server answers again. It is said HERE,
+  // beside "Go back online": a second green banner ("Looks like you're back online", with its own
+  // Resume syncing) stood under this one and both showed at once (Duet loop 5, round 2).
+  const reachableAgain = useOfflineRecoveryHeartbeat();
   const [showOutbox, setShowOutbox] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
 
@@ -116,6 +121,7 @@ export default function OfflineBanner() {
             </>
           )}
         </span>
+        {pinned && reachableAgain && !checkFailed && <span>Your connection is back.</span>}
         {pinned && (
           <Button
             onClick={handleGoBackOnline}

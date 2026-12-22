@@ -32,7 +32,6 @@ vi.mock('../components/shared/PRCelebration', () => ({ default: () => null }));
 vi.mock('../components/layout/SessionBar', () => ({ default: () => null }));
 vi.mock('../components/shared/OfflineBanner', () => ({ default: () => null }));
 vi.mock('../components/shared/ConnectionTroubleBanner', () => ({ default: () => null }));
-vi.mock('../components/shared/OfflineRecoveryPrompt', () => ({ default: () => null }));
 // ProductTour's own dependency graph (two catalog hooks, react-router's navigate, focus/scroll
 // management) is covered by ProductTour.test.jsx -- here only WHEN it mounts matters, so it's
 // stubbed to a marker like the chrome bars above.

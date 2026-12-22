@@ -22,6 +22,7 @@ import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
+import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconLock } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
@@ -156,6 +157,12 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
           </p>
         </div>
+        {/* Under the dark cover the list needs a heading of its own (Duet loop 5, round 2). */}
+        {routine.exercises.length > 0 && (
+          <SectionLabel as="h2" className="shared-steps-label">
+            Exercises
+          </SectionLabel>
+        )}
         <Steps routine={routine} exerciseById={exerciseById} />
       </>
     );
