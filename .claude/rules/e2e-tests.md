@@ -264,7 +264,7 @@ Full narrative: `docs/architecture/testing.md`.
 - **Attribute before fixing.** Lower is shared and deploys queue, so a failure in a given run may
   belong to an earlier-queued merge — and the job checks out this repo's default branch unpinned,
   so the specs that ran can be newer than the image they ran against. See the attribution protocol
-  in `.claude/commands/deploy-to-lower.md`.
+  in `.claude/skills/deploy-to-lower/lower-failures.md`.
 
 ## WebKit: the same suite in Safari's engine, at iPhone size
 

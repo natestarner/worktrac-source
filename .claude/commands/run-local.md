@@ -129,7 +129,7 @@ app. Don't tear them down at the end of this command; use `/stop-local` for that
   pick the change up.
 - This command only starts the app for manual browsing. It does not run the test suites or
   Playwright e2e — for that, see `mvn verify`, `npm test`, and `scripts/e2e.sh` /
-  `.claude/commands/deploy-to-lower.md`.
+  `.claude/skills/deploy-to-lower/local-e2e.md`.
 - `bash scripts/doctor.sh` and `bash scripts/status.sh` are useful for diagnosing "why didn't
   this come up" without re-running the whole stack.
 - The seeded household is real data in this worktree's own database, not a fixture reset on every
