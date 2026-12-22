@@ -40,8 +40,12 @@
              patched release itself. Patch-only bump inside the same 11.0.x line, so no
              servlet-API or cross-module compatibility concern.
              These landed in Trivy's DB on 2026-09-03 and failed `docker-build` on every
-             push from that moment; nothing in this repo changed to cause them. -->
-        <tomcat.version>11.0.25</tomcat.version>
+             push from that moment; nothing in this repo changed to cause them.
+             CVE-2026-118028 (tomcat-embed-core, CRITICAL, fixed in 11.0.29; RewriteValve
+             [F]/[G]/[R] rules did not stop processing): bumped again, the same patch-only shape.
+             Landed in Trivy's DB on 2026-12-22 and failed the PR image scan, which
+             promote-to-lower waits on; nothing in this repo changed to cause it. -->
+        <tomcat.version>11.0.29</tomcat.version>
         <!-- CVE-2026-68497 (tools.jackson.core:jackson-databind, HIGH, fixed in 3.1.6): a JSON
              string bound to an XML Duration/XMLGregorianCalendar is parsed with no length guard, so
              one multi-megabyte request can burn minutes of CPU. Override Spring Boot 4.1.1's managed
