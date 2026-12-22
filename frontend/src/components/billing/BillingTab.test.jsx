@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BillingTab from './BillingTab';
 import { listLogins } from '../../api/logins';
 import { renderWithQuery } from '../../test/queryWrapper';
+import { chooseProBand, chosenProBand, proPriceLine } from '../../test/proBands';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import {
@@ -483,9 +484,7 @@ describe('BillingTab Pro upgrade', () => {
   it('sends the Pro tier and the chosen band to checkout', async () => {
     renderTab();
 
-    fireEvent.change(await screen.findByLabelText('How many clients?'), {
-      target: { value: 'PRACTICE' },
-    });
+    await chooseProBand('PRACTICE');
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro' }));
 
     await waitFor(() =>
@@ -497,8 +496,11 @@ describe('BillingTab Pro upgrade', () => {
   it('starts on the smallest band', async () => {
     renderTab();
 
-    expect(await screen.findByLabelText('How many clients?')).toHaveValue('STARTER');
-    expect(screen.getByText('$19 / month')).toBeInTheDocument();
+    await screen.findByRole('group', { name: 'How many clients?' });
+    expect(chosenProBand()).toBe('STARTER');
+    expect(proPriceLine()).toBe('$19 a month');
+    // Each band shows its own price on its row (N15).
+    expect(screen.getByText('$19 / mo')).toBeInTheDocument();
   });
 
   // ── The Pro card owns its own interval ──────────────────────────────────────────────────────
@@ -520,11 +522,21 @@ describe('BillingTab Pro upgrade', () => {
     renderTab();
 
     fireEvent.click(await screen.findByRole('radio', { name: 'Pro yearly' }));
-    expect(screen.getByText('$190 / year')).toBeInTheDocument();
+    expect(proPriceLine()).toMatch(/^\$190 a year · .*, billed yearly$/);
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro' }));
 
     await waitFor(() =>
       expect(createCheckoutSession).toHaveBeenCalledWith('YEAR', { plan: 'PRO', band: 'STARTER' }));
+  });
+
+  // N15: the saving beside Yearly is computed from the chosen band's own prices.
+  it("marks Yearly with the chosen band's computed saving", async () => {
+    renderTab();
+
+    const yearly = await screen.findByRole('radio', { name: 'Pro yearly' });
+    expect(yearly.closest('label')).toHaveTextContent('Save 17%');
+    await chooseProBand('UNLIMITED');
+    expect(screen.getByRole('radio', { name: 'Pro yearly' }).closest('label')).toHaveTextContent('Save 17%');
   });
 
   // ⚠️ The two cards are NOT linked any more. Each half fails against the old shared interval.
@@ -533,7 +545,7 @@ describe('BillingTab Pro upgrade', () => {
 
     fireEvent.click(await screen.findByRole('radio', { name: /^Monthly/ }));
     expect(screen.getByRole('radio', { name: 'Pro monthly' })).toBeChecked();
-    expect(screen.getByText('$19 / month')).toBeInTheDocument();
+    expect(proPriceLine()).toBe('$19 a month');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Pro yearly' }));
     // Plus is still monthly: changing Pro moved nothing on the Plus card.
@@ -547,11 +559,11 @@ describe('BillingTab Pro upgrade', () => {
   it('Unlimited is reachable on the Pro card at either interval on the web', async () => {
     renderTab();
 
-    fireEvent.change(await screen.findByLabelText('How many clients?'), { target: { value: 'UNLIMITED' } });
-    expect(screen.getByText('$149 / month')).toBeInTheDocument();
+    await chooseProBand('UNLIMITED');
+    expect(proPriceLine()).toBe('$149 a month');
     fireEvent.click(screen.getByRole('radio', { name: 'Pro yearly' }));
-    expect(screen.getByLabelText('How many clients?')).toHaveValue('UNLIMITED');
-    expect(screen.getByText('$1,490 / year')).toBeInTheDocument();
+    expect(chosenProBand()).toBe('UNLIMITED');
+    expect(proPriceLine()).toMatch(/^\$1,490 a year/);
   });
 
   it('still sends Plus from the Plus button', async () => {
@@ -662,7 +674,7 @@ describe('BillingTab Pro upgrade', () => {
       await screen.findByText('Huddle Plus');
 
       fireEvent.click(screen.getByRole('radio', { name: 'Pro yearly' }));
-      expect(screen.getByText('$190 / year')).toBeInTheDocument();
+      expect(proPriceLine()).toMatch(/^\$190 a year/);
       fireEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro' }));
 
       await waitFor(() =>

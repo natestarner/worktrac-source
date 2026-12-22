@@ -340,26 +340,23 @@ describe('RoutineBuilder: saving', () => {
 });
 
 describe('RoutineBuilder: leaving', () => {
+  // The top bar's Cancel (Duet loop 5, N20).
   it('leaves at once when nothing changed', () => {
     renderAt('/app/routines/9/edit');
-    fireEvent.click(screen.getByRole('button', { name: '← Routines' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(openConfirm).not.toHaveBeenCalled();
     expect(screen.getByText('Routines list')).toBeInTheDocument();
   });
 
-  it('asks before discarding changes, and keeps them if the answer is no', () => {
+  // Cancel never asks and never throws work away (Duet loop 5, N20): the draft stays for the Routines
+  // list's "Unsaved changes" card (Continue / Discard).
+  it('with changes, leaves without asking and keeps the draft for the Routines list', () => {
     renderAt('/app/routines/9/edit');
     fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day 2' } });
-    fireEvent.click(screen.getByRole('button', { name: '← Routines' }));
-    expect(openConfirm).toHaveBeenCalledWith('Your changes to this routine will be lost.', expect.any(Function), {
-      title: 'Discard changes?',
-      confirmLabel: 'Discard',
-    });
-    expect(builder()).toBeInTheDocument();
-
-    act(() => openConfirm.mock.calls[0][1]());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(openConfirm).not.toHaveBeenCalled();
     expect(screen.getByText('Routines list')).toBeInTheDocument();
-    expect(__routineStore.draft()).toBeNull();
+    expect(__routineStore.draft()).toMatchObject({ name: 'Push day 2' });
   });
 });
 
@@ -514,7 +511,7 @@ describe('RoutineBuilder: family routines', () => {
   it('offers nothing new to a household without early access', () => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: household });
     renderAt('/app/routines/9/edit');
-    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Family' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
   });
@@ -522,7 +519,7 @@ describe('RoutineBuilder: family routines', () => {
   it('the Family switch is saved with the routine', async () => {
     withEarlyAccess();
     renderAt('/app/routines/9/edit');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Family' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Family' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
     expect(updateRoutine.mock.calls[0][2].family).toBe(true);
@@ -531,13 +528,13 @@ describe('RoutineBuilder: family routines', () => {
   it('no Family switch with one person, or where people cannot see each other', () => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] }, people: [household[0]] });
     const { unmount } = renderAt('/app/routines/new');
-    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Family' })).not.toBeInTheDocument();
     expect(screen.queryByText(/privacy set to Shared/)).not.toBeInTheDocument();
     unmount();
     __routineStore.reset();
     withEarlyAccess({ membersSeeEveryone: false, vocab: { member: 'client', group: 'group' } });
     renderAt('/app/routines/new');
-    expect(screen.queryByRole('checkbox', { name: 'Group' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Group' })).not.toBeInTheDocument();
     // Saying why, rather than a switch silently missing (Duet, Dec 11), in the practice's words.
     expect(screen.getByText('Group routines need Client privacy set to Shared.')).toBeInTheDocument();
   });
@@ -546,8 +543,8 @@ describe('RoutineBuilder: family routines', () => {
   it('names the switch in the account\u2019s words: Group on Pro', async () => {
     withEarlyAccess({ vocab: { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant', group: 'group' } });
     renderAt('/app/routines/9/edit');
-    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Group' }));
+    expect(screen.queryByRole('switch', { name: 'Family' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
     expect(updateRoutine.mock.calls[0][2].family).toBe(true);
@@ -559,7 +556,7 @@ describe('RoutineBuilder: family routines', () => {
     expect(within(builder()).getByRole('heading', { name: 'Family Night' })).toBeInTheDocument();
     expect(screen.getByText(/Nate manages this routine\./)).toBeInTheDocument();
     expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Family' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Family' })).not.toBeInTheDocument();
     expect(stepNames()).toEqual([]);
     expect(screen.queryByRole('button', { name: /^Remove: / })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add exercises/ })).not.toBeInTheDocument();
@@ -662,7 +659,7 @@ describe('RoutineBuilder: timed routines', () => {
 
   it('offers no Timed switch without early access', () => {
     renderAt('/app/routines/9/edit');
-    expect(screen.queryByRole('checkbox', { name: 'Timed' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Timed' })).not.toBeInTheDocument();
   });
 
   it('turning Timed on gives every step its default, and saves a timed routine', async () => {
@@ -673,7 +670,7 @@ describe('RoutineBuilder: timed routines', () => {
       refetch: vi.fn(),
     });
     renderAt('/app/routines/9/edit');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     // Cardio 5:00, any other Time exercise 0:30, a rep exercise Until done; no rest.
     expect(screen.getByText('About 6 min')).toBeInTheDocument();
     expect(screen.getByText('plus 2 untimed steps')).toBeInTheDocument();
@@ -692,7 +689,7 @@ describe('RoutineBuilder: timed routines', () => {
   it('opens a timed routine with its summaries, its rest rows and its total', () => {
     withTimedAccess();
     renderAt('/app/routines/20/edit');
-    expect(screen.getByRole('checkbox', { name: 'Timed' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Timed' })).toBeChecked();
     expect(screen.getByText('About 9 min')).toBeInTheDocument();
     expect(screen.getByText('plus 2 untimed steps')).toBeInTheDocument();
     expect(screen.getByText('6:00 · Easy pace')).toBeInTheDocument();
@@ -753,7 +750,7 @@ describe('RoutineBuilder: timed routines', () => {
   it('turning Timed off hides the settings and keeps them', async () => {
     withTimedAccess();
     renderAt('/app/routines/20/edit');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     expect(screen.queryByText(/untimed steps/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Rest 1:00 after/ })).not.toBeInTheDocument();
     openStep('Run (1 of 3)');
@@ -768,7 +765,7 @@ describe('RoutineBuilder: timed routines', () => {
   it('keeps a timed routine timed without early access, with the switch to turn it off', () => {
     renderAt('/app/routines/20/edit');
     expect(screen.getByText('About 9 min')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Timed' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Timed' })).toBeChecked();
   });
 });
 
@@ -901,10 +898,10 @@ describe('RoutineBuilder: rounds and sections', () => {
     expect(screen.queryByRole('group', { name: 'Warm-up' })).not.toBeInTheDocument();
     expect(screen.getByText('Exercises')).toBeInTheDocument();
     // Turning Timed on brings both back, as they were.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     expect(screen.getByRole('group', { name: 'Rounds' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Warm-up' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     const request = await savedRequest();
     expect(request).toMatchObject({ routineType: 'standard', rounds: 3 });
     expect(request.exercises.map((e) => e.section)).toEqual(['warmup', 'main', 'main', 'cooldown']);

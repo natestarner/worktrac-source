@@ -19,9 +19,10 @@ const auth = vi.hoisted(() => ({ client: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 const LISTING = 'https://apps.apple.com/us/app/huddle-workout-tracker/id6826555272';
 
-function renderHelp() {
+// Sections are folded (Duet loop 5, N18): open the one under test from the address, as a deep link does.
+function renderHelp(hash = '#setup') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[`/app/help${hash}`]}>
       <HelpTab />
     </MemoryRouter>
   );

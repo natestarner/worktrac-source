@@ -98,7 +98,7 @@ describe('UserMenu', () => {
       useAuth.mockReturnValue({ people: [], logout: vi.fn(), isAdmin: false, client: { appStoreUrl: LISTING } });
       renderMenu();
       openMenu();
-      expect(screen.getByRole('menuitem', { name: 'Contact Us' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Contact us' })).toBeInTheDocument();
       expect(screen.queryByRole('menuitem', { name: 'Rate Huddle' })).not.toBeInTheDocument();
     });
 
@@ -227,21 +227,21 @@ describe('UserMenu', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/admin', { state: { from: '/' } });
   });
 
-  it('offers Contact Us above Logout and navigates with the originating screen', () => {
+  it('offers Contact us above Sign out and navigates with the originating screen', () => {
     useAuth.mockReturnValue({ people: [], logout: vi.fn(), isAdmin: false });
     renderMenu();
     openMenu();
 
     const items = screen.getAllByRole('menuitem').map((el) => el.textContent);
-    expect(items).toContain('Contact Us');
-    expect(items.indexOf('Contact Us')).toBeLessThan(items.indexOf('Logout'));
+    expect(items).toContain('Contact us');
+    expect(items.indexOf('Contact us')).toBeLessThan(items.indexOf('Sign out'));
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Contact Us' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Contact us' }));
     // The `from` is what lets a bug report say which screen it came from.
     expect(mockNavigate).toHaveBeenCalledWith('/app/contact', { state: { from: '/' } });
   });
 
-  it('offers Help directly above Contact Us, so self-serve comes before asking a human', () => {
+  it('offers Help directly above Contact us, so self-serve comes before asking a human', () => {
     useAuth.mockReturnValue({ people: [], logout: vi.fn(), isAdmin: false });
     renderMenu();
     openMenu();
@@ -249,7 +249,7 @@ describe('UserMenu', () => {
     const items = screen.getAllByRole('menuitem').map((el) => el.textContent);
     // Adjacency, not just order: the two belong together as an escalation ladder, and a new
     // item slipped between them would break that reading without failing a looser assertion.
-    expect(items.indexOf('Contact Us') - items.indexOf('Help')).toBe(1);
+    expect(items.indexOf('Contact us') - items.indexOf('Help')).toBe(1);
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
     expect(mockNavigate).toHaveBeenCalledWith('/app/help', { state: { from: '/' } });
@@ -276,7 +276,7 @@ describe('UserMenu', () => {
     renderMenu();
     openMenu();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Logout' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalledOnce();
   });
 
@@ -288,7 +288,7 @@ describe('UserMenu', () => {
 
     renderMenu();
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Logout' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
 
     // The warning appears and logout is NOT called yet -- no silent data loss.
     expect(screen.getByText(/synced yet/i)).toBeInTheDocument();
@@ -314,7 +314,7 @@ describe('UserMenu', () => {
 
     renderMenu();
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Logout' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
 
     expect(screen.getByText(/synced yet/i)).toBeInTheDocument();
     expect(logout).not.toHaveBeenCalled();
@@ -339,7 +339,7 @@ describe('UserMenu', () => {
 
     fireEvent.click(trigger);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Logout' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument();
   });
 
   it('is armed once boot is done', () => {
@@ -348,7 +348,7 @@ describe('UserMenu', () => {
 
     expect(screen.getByRole('button', { name: /Account/ })).toBeEnabled();
     openMenu();
-    expect(screen.getByRole('menuitem', { name: 'Logout' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
   });
 
   // Switching household. The account menu is the only way in, so what it offers -- and what it says

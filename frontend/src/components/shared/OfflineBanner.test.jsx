@@ -298,6 +298,29 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
     expect(screen.queryByRole('button', { name: 'Go back online' })).not.toBeInTheDocument();
   });
 
+  // Duet loop 5 (round 2 follow-up): the background heartbeat's "reachable" is a line in this banner,
+  // beside its button, never a second prompt -- and it never unpins by itself.
+  it('says the connection is back once the heartbeat reaches the server, and stays pinned', async () => {
+    vi.useFakeTimers();
+    try {
+      probeReachability.mockResolvedValue(false);
+      renderBanner();
+      expect(screen.queryByText('Your connection is back.')).not.toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(screen.queryByText('Your connection is back.')).not.toBeInTheDocument();
+
+      probeReachability.mockResolvedValue(true);
+      await act(() => vi.advanceTimersByTimeAsync(10000));
+      expect(screen.getByText('Your connection is back.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Go back online' })).toBeInTheDocument();
+      expect(isOfflinePinned()).toBe(true);
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leaves offline mode once the probe confirms the server is reachable', async () => {
     probeReachability.mockResolvedValue(true);
     renderBanner();

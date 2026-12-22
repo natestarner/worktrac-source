@@ -1,6 +1,7 @@
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateAxisFormatter } from '../../utils/datetime';
 import { convertWeight } from '../../utils/formulas';
+import { roundAxis } from './roundAxis';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import ChartHelp from '../shared/ChartHelp';
 import { weeklyMetricHelp } from './chartHelp';
@@ -108,6 +109,9 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
             domain={[0, axis.top]}
             ticks={axis.ticks}
             allowDecimals={false}
+            // Every tick is drawn: roundAxis keeps them few enough to fit, and recharts' own thinning
+            // dropped the 8 from 0-10 at 390 (Duet loop 5, round 2).
+            interval={0}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={false}
             tickLine={false}
@@ -122,22 +126,4 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
       </ResponsiveContainer>
     </div>
   );
-}
-
-// Round ticks with the top rounded up (Duet loop 5, N25): 0, 10, 20, 30, 40 rather than whatever
-// recharts derives from the tallest bar. Four or five steps of 1, 2, 2.5 or 5 times a power of ten;
-// an empty range keeps a 0-4 axis so the chart still has a scale.
-function roundAxis(max) {
-  if (!(max > 0)) return { top: 4, ticks: [0, 1, 2, 3, 4] };
-  // Up to five steps, each a round whole number: 2.5 only from 25 up, so a count of workouts never
-  // reads 0, 2.5, 5, 7.5, 10 (Duet loop 5, round 1).
-  const rough = max / 5;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const multipliers = power >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10];
-  const step = multipliers.map((m) => m * power).find((s) => s >= rough);
-  const wholeStep = Math.max(1, step);
-  const top = Math.ceil(max / wholeStep) * wholeStep;
-  const ticks = [];
-  for (let t = 0; t <= top + 1e-9; t += wholeStep) ticks.push(Math.round(t * 100) / 100);
-  return { top, ticks };
 }

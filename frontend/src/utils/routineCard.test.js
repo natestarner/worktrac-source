@@ -7,7 +7,6 @@ import {
   initialsOf,
   keepNumbersWithWords,
   lastDoneLine,
-  routineChips,
   routineMeta,
   routineSortLabel,
   routineWho,
@@ -161,7 +160,9 @@ describe('sorting', () => {
   });
 });
 
-describe('chips and search', () => {
+// Duet loop 5, N6: the search replaced the Family / Timed / From a trainer chips, so it also matches
+// the words on a card's tags.
+describe('search', () => {
   const routines = [
     { id: 1, name: 'Family Legs', family: true },
     { id: 2, name: 'Morning Circuit', routineType: 'timed' },
@@ -169,20 +170,17 @@ describe('chips and search', () => {
     { id: 4, name: 'Crème Brûlée Burner' },
   ];
 
-  it('offers a chip only when something matches, with its count and the household\'s word', () => {
-    expect(routineChips(routines, 'Group').map((c) => [c.id, c.label, c.count])).toEqual([
-      ['family', 'Group', 1],
-      ['timed', 'Timed', 1],
-      ['trainer', 'From a trainer', 1],
-    ]);
-    expect(routineChips([routines[3]])).toEqual([]);
-  });
-
-  it('searches by name ignoring case and accents, and narrows to a chip', () => {
-    const chips = routineChips(routines);
+  it('searches by name ignoring case and accents', () => {
     expect(filterRoutines(routines, { query: 'creme' }).map((r) => r.id)).toEqual([4]);
     expect(filterRoutines(routines, { query: 'CIRC' }).map((r) => r.id)).toEqual([2]);
-    expect(filterRoutines(routines, { chip: 'trainer', chips }).map((r) => r.id)).toEqual([3]);
-    expect(filterRoutines(routines, { query: 'legs', chip: 'timed', chips })).toEqual([]);
+    expect(filterRoutines(routines, { query: '   ' }).map((r) => r.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("matches a card's tags: timed, self-paced, the household's word and a trainer's name", () => {
+    expect(filterRoutines(routines, { query: 'timed' }).map((r) => r.id)).toEqual([2]);
+    expect(filterRoutines(routines, { query: 'self-paced' }).map((r) => r.id)).toEqual([1, 3, 4]);
+    expect(filterRoutines(routines, { query: 'group', familyWord: 'Group' }).map((r) => r.id)).toEqual([1]);
+    expect(filterRoutines(routines, { query: 'family', familyWord: 'Group' }).map((r) => r.id)).toEqual([1]);
+    expect(filterRoutines(routines, { query: 'riley' }).map((r) => r.id)).toEqual([3]);
   });
 });

@@ -17,6 +17,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/usePrs', () => ({ usePrs: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
 vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -302,7 +303,7 @@ describe('PRsTab sorting', () => {
     givenBoard([]);
     renderPRsTab();
 
-    await waitFor(() => expect(screen.getByText(/board starts filling in/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('No PRs yet for Nate.')).toBeInTheDocument());
     expect(screen.queryByLabelText('Sort')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Record')).not.toBeInTheDocument();
   });
@@ -513,7 +514,9 @@ describe('PRsTab and the Free-tier window', () => {
 
     renderPRsTab();
 
-    expect(await screen.findByText(/board starts filling in/)).toBeInTheDocument();
+    expect(await screen.findByText('No PRs yet for Nate.')).toBeInTheDocument();
+    // Duet loop 5, N21: one line and one button to the Log, no body text.
+    expect(screen.getByRole('button', { name: 'Log a set' })).toBeInTheDocument();
   });
 
   // The board itself is the misleading part: every row is a real record, just not necessarily the

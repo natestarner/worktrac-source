@@ -141,7 +141,7 @@ describe('ExerciseAboutSheet', () => {
     expect(screen.getByTestId('muscle-map-off')).toHaveTextContent(
       'Want to see these muscles on a body diagram? Turn on the muscle highlighter on the Settings page.',
     );
-    expect(screen.getByRole('link', { name: 'Settings page' })).toHaveAttribute('href', '/app/settings');
+    expect(screen.getByRole('link', { name: 'Settings page' })).toHaveAttribute('href', '/app/settings/muscles');
     expect(screen.getByText('Primary muscles')).toBeTruthy();
     expect(screen.getByText('Triceps')).toBeTruthy();
   });

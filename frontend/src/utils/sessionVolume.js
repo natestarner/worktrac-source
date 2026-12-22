@@ -48,6 +48,15 @@ export function volumeKindOf(sets) {
   return list.every(isUnloaded) ? 'reps' : 'load';
 }
 
+// The unit one past workout's caption totals in, on the Log screen's pager. Usually the exercise's
+// own kind; but a day of only bodyweight sets on an exercise that has carried weight reads as "0 lb"
+// in that kind, which says nothing (Duet loop 5, round 1), so that day's caption counts its reps.
+// DISPLAY ONLY: the record and its ranking keep the exercise's one kind (sessionVolume above, and
+// SessionVolume.java). Never feed this to a record check.
+export function captionVolumeKind(sets, kind) {
+  return kind === 'load' && volumeKindOf(sets) === 'reps' ? 'reps' : kind;
+}
+
 // Combine the kind of one set list with the kind of more sets from the same exercise -- e.g. the
 // server's answer over synced history plus today's still-unsynced sets. Equivalent to
 // volumeKindOf(a ∪ b) without needing the sets behind `a`: seconds wins outright (it is a property

@@ -16,8 +16,12 @@ import { getHistory, getHistoryWindow } from '../../api/sessions';
 // is per-person but shown for everyone at once, persisted account-side (not localStorage).
 // Link is needed now that the Free-tier import prompt offers a route to the billing screen. A
 // plain anchor keeps this mock as thin as it was -- the test asserts the href, not routing.
+// App settings is a list with a page per setting (Duet loop 5, N14): renderTab(id) opens one, as
+// /app/settings/<id> does, and renderTab() is the list.
+const mockRoute = { section: undefined };
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useParams: () => ({ section: mockRoute.section }),
   Link: ({ to, children, ...rest }) => (
     <a href={to} {...rest}>
       {children}
@@ -41,7 +45,8 @@ vi.mock('../../hooks/useTags', () => ({ useTags: vi.fn() }));
 
 // The Data card participates in the query cache (an undo invalidates everything derived from
 // sets), so the component needs a provider. One helper rather than a wrapper repeated per test.
-function renderTab() {
+function renderTab(section) {
+  mockRoute.section = section;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -68,7 +73,7 @@ describe('AppSettingsTab tag management', () => {
   afterEach(() => onlineManager.setOnline(true));
 
   it('shows an error and does not add a tag when the name is blank', async () => {
-    renderTab();
+    renderTab('tags');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
@@ -80,7 +85,7 @@ describe('AppSettingsTab tag management', () => {
   });
 
   it('creates a tag once a name is provided', async () => {
-    renderTab();
+    renderTab('tags');
 
     fireEvent.change(screen.getByPlaceholderText('New tag name'), { target: { value: 'Legs' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -90,7 +95,7 @@ describe('AppSettingsTab tag management', () => {
   });
 
   it('no longer renders an exercises section', () => {
-    renderTab();
+    renderTab('tags');
     expect(screen.queryByRole('button', { name: '+ Add exercise' })).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Search all exercises to add')).not.toBeInTheDocument();
   });
@@ -172,13 +177,13 @@ describe('AppSettingsTab rest timer toggle', () => {
   afterEach(() => onlineManager.setOnline(true));
 
   it('renders a toggle for every person and configures each independently', async () => {
-    renderTab();
+    renderTab('rest');
 
-    // A per-person toggle for each household member, all shown at once.
-    expect(screen.getByRole('button', { name: 'Rest timer Off for Nate' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rest timer On for Sam' })).toBeInTheDocument();
+    // A per-person switch for each household member, all shown at once (Duet loop 5, N14).
+    expect(screen.getByRole('switch', { name: 'Rest timer for Nate' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Rest timer for Sam' })).toBeChecked();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rest timer Off for Nate' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Rest timer for Nate' }));
 
     await waitFor(() => expect(setRestTimerPreference).toHaveBeenCalledWith(7, false));
     expect(setRestTimerPreference).not.toHaveBeenCalledWith(8, expect.anything());
@@ -204,18 +209,18 @@ describe('AppSettingsTab offline mode toggle', () => {
   });
 
   it('is a device-wide setting, not scoped to any person', () => {
-    renderTab();
-    expect(screen.getByRole('button', { name: 'Offline mode Off' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Offline mode On' })).toBeInTheDocument();
+    renderTab('offline');
+    expect(screen.getByRole('switch', { name: 'Offline mode' })).not.toBeChecked();
   });
 
   it('pins the app offline when switched on, and back on when switched off', () => {
-    renderTab();
+    renderTab('offline');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Offline mode On' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Offline mode' }));
     expect(isOfflinePinned()).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Offline mode' })).toBeChecked();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Offline mode Off' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Offline mode' }));
     expect(isOfflinePinned()).toBe(false);
   });
 });
@@ -239,20 +244,24 @@ describe('AppSettingsTab offline gating', () => {
   afterEach(() => onlineManager.setOnline(true));
 
   it('disables the unit, rest-timer, and tag controls but leaves the Offline Mode toggle itself enabled', () => {
-    renderTab();
-
+    renderTab('units');
     expect(screen.getByRole('button', { name: 'lb' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Rest timer On for Nate' })).toBeDisabled();
+    cleanup();
+    renderTab('rest');
+    expect(screen.getByRole('switch', { name: 'Rest timer for Nate' })).toBeDisabled();
+    cleanup();
+    renderTab('tags');
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    cleanup();
 
     // The Offline Mode toggle itself is the one control that must keep working offline --
     // it's how someone gets back online, and it's a purely local setting either way.
-    expect(screen.getByRole('button', { name: 'Offline mode Off' })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Offline mode On' })).not.toBeDisabled();
+    renderTab('offline');
+    expect(screen.getByRole('switch', { name: 'Offline mode' })).not.toBeDisabled();
   });
 
   it('does not call the API when clicking a disabled unit button', () => {
-    renderTab();
+    renderTab('units');
 
     fireEvent.click(screen.getByRole('button', { name: 'lb' }));
 
@@ -269,7 +278,7 @@ describe('AppSettingsTab offline gating', () => {
         people: [],
         refreshPeople: vi.fn(),
       });
-      renderTab();
+      renderTab('data');
 
       expect(screen.queryByRole('button', { name: 'Import data' })).not.toBeInTheDocument();
       expect(screen.getByText(/Importing past workouts is part of Plus/)).toBeInTheDocument();
@@ -282,7 +291,7 @@ describe('AppSettingsTab offline gating', () => {
         people: [],
         refreshPeople: vi.fn(),
       });
-      renderTab();
+      renderTab('data');
 
       expect(screen.getByRole('button', { name: 'Import data' })).toBeInTheDocument();
       expect(screen.queryByText(/part of Plus/)).not.toBeInTheDocument();
@@ -297,7 +306,7 @@ describe('AppSettingsTab offline gating', () => {
         people: [],
         refreshPeople: vi.fn(),
       });
-      renderTab();
+      renderTab('data');
 
       expect(screen.getByRole('button', { name: 'Export all data' })).toBeInTheDocument();
     });
@@ -310,7 +319,7 @@ describe('AppSettingsTab offline gating', () => {
         people: [],
         refreshPeople: vi.fn(),
       });
-      renderTab();
+      renderTab('data');
 
       expect(screen.getByRole('button', { name: 'Import data' })).toBeInTheDocument();
     });
@@ -341,31 +350,39 @@ describe('AppSettingsTab as a member', () => {
 
   // The value is genuinely useful to them -- it is what their own new sets get recorded in --
   // while a dead switch communicates only that something is broken.
-  // Two "Set by the household owner." lines: Units and the muscle highlighter.
+  // On the list, two rows say so: Units and the muscle highlighter (Duet loop 5, N14).
   it('shows the household unit as a value, not a toggle', async () => {
     renderTab();
-    expect(await screen.findAllByText('Set by the household owner.')).toHaveLength(2);
+    expect(await screen.findAllByText('Set by the household owner')).toHaveLength(2);
+    cleanup();
+    renderTab('units');
+    expect(await screen.findByText('Set by the household owner.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'kg' })).not.toBeInTheDocument();
   });
 
   it('shows the muscle highlighter as a value, not a toggle', async () => {
-    renderTab();
-    await screen.findByText('Muscle highlighter');
-    expect(screen.queryByRole('button', { name: 'Muscle highlighter On' })).not.toBeInTheDocument();
+    renderTab('muscles');
+    await screen.findByText('Set by the household owner.');
+    expect(screen.queryByRole('switch', { name: 'Muscle highlighter' })).not.toBeInTheDocument();
   });
 
   // A sibling's rest-timer preference is not information a member needs, and their own row must
   // stay live -- turning the timer off mid-workout must not require the owner.
   it('shows only their own rest-timer row, still interactive', async () => {
-    renderTab();
+    renderTab('rest');
     await screen.findAllByText('Samuel');
     expect(screen.queryByText('Nate')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Rest timer Off for Samuel')).toBeEnabled();
+    expect(screen.getByRole('switch', { name: 'Rest timer for Samuel' })).toBeEnabled();
   });
 
+  // No Data row on the list, and its address lands on the list rather than on the page.
   it('hides the whole-household export and import section', async () => {
     renderTab();
-    await screen.findAllByText('Samuel');
+    expect(await screen.findByRole('link', { name: /^Units/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Data/ })).not.toBeInTheDocument();
+    cleanup();
+    renderTab('data');
+    expect(await screen.findByRole('link', { name: /^Units/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export all data' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Import data' })).not.toBeInTheDocument();
   });
@@ -375,7 +392,7 @@ describe('AppSettingsTab as a member', () => {
   // DELETE succeed for me right now" (TagDto), so the client never re-derives that from raw ids.
   it('hides the delete control on a tag they cannot delete', async () => {
     useTags.mockReturnValue({ tags: [{ id: 1, name: 'Push', deletable: false }], isLoading: false });
-    renderTab();
+    renderTab('tags');
     expect(await screen.findByText('Push')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete tag Push' })).not.toBeInTheDocument();
   });
@@ -383,7 +400,7 @@ describe('AppSettingsTab as a member', () => {
   // The one they made, and nobody else has applied yet.
   it('shows the delete control on a tag the member may delete', async () => {
     useTags.mockReturnValue({ tags: [{ id: 1, name: 'Push', deletable: true }], isLoading: false });
-    renderTab();
+    renderTab('tags');
     expect(await screen.findByText('Push')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete tag Push' })).toBeInTheDocument();
   });
@@ -417,7 +434,7 @@ describe('AppSettingsTab member visibility', () => {
 
   it("offers the owner of a Pro account both states, in the account's own words", () => {
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
-    renderTab();
+    renderTab('privacy');
 
     expect(screen.getByText('Client privacy')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Client privacy Private' })).toBeInTheDocument();
@@ -426,7 +443,7 @@ describe('AppSettingsTab member visibility', () => {
 
   it('sends the new value when the owner switches to Shared', async () => {
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
-    renderTab();
+    renderTab('privacy');
 
     fireEvent.click(screen.getByRole('button', { name: 'Client privacy Shared' }));
 
@@ -437,7 +454,7 @@ describe('AppSettingsTab member visibility', () => {
   // same guard handleUnitSelect has.
   it('does not re-send the state the account is already in', () => {
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
-    renderTab();
+    renderTab('privacy');
 
     fireEvent.click(screen.getByRole('button', { name: 'Client privacy Private' }));
 
@@ -451,14 +468,14 @@ describe('AppSettingsTab member visibility', () => {
   // a control that 403s.
   it('does not offer it to a manager', () => {
     signedInAs('MANAGER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
-    renderTab();
+    renderTab('privacy');
 
     expect(screen.queryByText('Client privacy')).not.toBeInTheDocument();
   });
 
   it('does not offer it to a member', () => {
     signedInAs('MEMBER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
-    renderTab();
+    renderTab('privacy');
 
     expect(screen.queryByText('Client privacy')).not.toBeInTheDocument();
   });
@@ -467,7 +484,7 @@ describe('AppSettingsTab member visibility', () => {
   // that is a promise Free and Plus make, enforced server-side with a 409.
   it('does not offer it on a family tier, even to the owner', () => {
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PLUS', membersSeeEveryone: true, vocab: null });
-    renderTab();
+    renderTab('privacy');
 
     expect(screen.queryByText(/privacy$/)).not.toBeInTheDocument();
   });
@@ -499,7 +516,7 @@ describe('AppSettingsTab stepper increments', () => {
   afterEach(() => onlineManager.setOnline(true));
 
   it('configures each person independently, and sends the untouched increment back unchanged', async () => {
-    renderTab();
+    renderTab('steppers');
 
     expect(screen.getByRole('button', { name: 'Weight step 10 lb for Nate' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Time step 15s for Sam' })).toBeInTheDocument();
@@ -514,7 +531,7 @@ describe('AppSettingsTab stepper increments', () => {
   });
 
   it("changing the time keeps that person's own weight increment", async () => {
-    renderTab();
+    renderTab('steppers');
 
     fireEvent.click(screen.getByRole('button', { name: 'Time step 10s for Sam' }));
 
@@ -527,7 +544,7 @@ describe('AppSettingsTab stepper increments', () => {
       people: [{ id: 7, name: 'Nate' }],
       refreshPeople,
     });
-    renderTab();
+    renderTab('steppers');
 
     fireEvent.click(screen.getByRole('button', { name: 'Time step 30s for Nate' }));
 
@@ -536,7 +553,7 @@ describe('AppSettingsTab stepper increments', () => {
 
   it('is gated offline like every other Tier-3 setting', async () => {
     onlineManager.setOnline(false);
-    renderTab();
+    renderTab('steppers');
 
     const pill = screen.getByRole('button', { name: 'Weight step 5 lb for Nate' });
     expect(pill).toBeDisabled();
@@ -568,7 +585,7 @@ describe('AppSettingsTab "Export all data" enablement', () => {
     getHistory.mockResolvedValue([]);
     getHistoryWindow.mockResolvedValue({ hiddenSessions: 0 });
     withPeople([{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }]);
-    renderTab();
+    renderTab('data');
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export all data' })).toBeDisabled());
   });
@@ -577,7 +594,7 @@ describe('AppSettingsTab "Export all data" enablement', () => {
     getHistory.mockImplementation((personId) => Promise.resolve(personId === 8 ? [{ id: 1 }] : []));
     getHistoryWindow.mockResolvedValue({ hiddenSessions: 0 });
     withPeople([{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }]);
-    renderTab();
+    renderTab('data');
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export all data' })).not.toBeDisabled());
   });
@@ -589,7 +606,7 @@ describe('AppSettingsTab "Export all data" enablement', () => {
     getHistory.mockResolvedValue([]);
     getHistoryWindow.mockResolvedValue({ hiddenSessions: 1 });
     withPeople([{ id: 7, name: 'Nate' }]);
-    renderTab();
+    renderTab('data');
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export all data' })).not.toBeDisabled());
   });
@@ -623,48 +640,52 @@ describe('AppSettingsTab muscle highlighter', () => {
   // A snapshot from before the setting has no field at all: that is off, its default.
   it('reads as Off for an account that predates the setting, and says why it starts off', () => {
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PLUS' });
-    renderTab();
+    renderTab('muscles');
 
-    expect(screen.getByRole('button', { name: 'Muscle highlighter Off' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Muscle highlighter On' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('switch', { name: 'Muscle highlighter' })).not.toBeChecked();
     expect(screen.getByText(/off by default so each household can decide/)).toBeInTheDocument();
   });
 
   it('sends the new value when the owner turns it on, then refreshes the account', async () => {
     const refreshPeople = signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PLUS', muscleMapEnabled: false });
-    renderTab();
+    renderTab('muscles');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Muscle highlighter On' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Muscle highlighter' }));
 
     await waitFor(() => expect(setMuscleMap).toHaveBeenCalledWith(true));
     await waitFor(() => expect(refreshPeople).toHaveBeenCalled());
   });
 
-  it('does not re-send the state the account is already in', () => {
+  // A switch has no "tap the state it is already in", so the old same-value guard has nothing to
+  // test; what stays true is that it reads the account's value.
+  it('reads On for an account that has it on, and turning it off sends false', async () => {
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PLUS', muscleMapEnabled: true });
-    renderTab();
+    renderTab('muscles');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Muscle highlighter On' }));
-
-    expect(setMuscleMap).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch', { name: 'Muscle highlighter' })).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Muscle highlighter' }));
+    await waitFor(() => expect(setMuscleMap).toHaveBeenCalledWith(false));
   });
 
   // The server refuses it (MANAGE_HOUSEHOLD is owner-only), so a manager gets the value instead.
   it('does not offer the switch to a manager', () => {
     signedInAs('MANAGER', { defaultUnit: 'lb', plan: 'PRO', muscleMapEnabled: true });
-    renderTab();
+    renderTab('muscles');
 
-    expect(screen.queryByRole('button', { name: 'Muscle highlighter Off' })).not.toBeInTheDocument();
-    // Two: the muscle highlighter and the default unit (MANAGE_HOUSEHOLD, which a manager -- a
-    // family's trusted member -- does not hold either, so it shows the value, not the switch).
-    expect(screen.getAllByText('Set by the household owner.')).toHaveLength(2);
+    expect(screen.queryByRole('switch', { name: 'Muscle highlighter' })).not.toBeInTheDocument();
+    expect(screen.getByText('Set by the household owner.')).toBeInTheDocument();
+    // On the list, two rows: the muscle highlighter and the default unit (MANAGE_HOUSEHOLD, which a
+    // manager -- a family's trusted member -- does not hold either, so it shows the value).
+    cleanup();
+    renderTab();
+    expect(screen.getAllByText('Set by the household owner')).toHaveLength(2);
   });
 
   it('needs a connection to change', () => {
     onlineManager.setOnline(false);
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PLUS', muscleMapEnabled: false });
-    renderTab();
+    renderTab('muscles');
 
-    expect(screen.getByRole('button', { name: 'Muscle highlighter On' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Muscle highlighter' })).toBeDisabled();
   });
 });

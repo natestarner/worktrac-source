@@ -2635,16 +2635,33 @@ describe('ExerciseDetail weight prefill', () => {
     await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 0, reps: 8 })));
   });
 
-  // A first-ever pull-up is right with no interaction at all.
-  it('starts a bodyweight exercise at 0 under "Added", one tap to log', async () => {
+  // A first-ever pull-up is right with no interaction at all. Its weight field is hidden behind
+  // "+ Add weight" (Duet loop 5, N32), and the set logs at 0.
+  it('starts a bodyweight exercise with reps only, one tap to log at 0', async () => {
     getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
 
     renderWithQuery(<Harness loadType="bodyweight" />);
 
-    await waitFor(() => expect(screen.getByLabelText('Added (lb)')).toHaveValue('0'));
-    expect(await screen.findByText('Most reps')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '+ Add weight' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Added (lb)')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
     await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 0, reps: 8 })));
+  });
+
+  it('"+ Add weight" shows the Added field at 0, and it logs what is dialled', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+
+    renderWithQuery(<Harness loadType="bodyweight" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add weight' }));
+    const added = await screen.findByLabelText('Added (lb)');
+    expect(added).toHaveValue('0');
+    expect(screen.queryByRole('button', { name: '+ Add weight' })).toBeNull();
+    fireEvent.focus(added);
+    fireEvent.change(added, { target: { value: '25' } });
+    fireEvent.blur(added);
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 25, reps: 8 })));
   });
 
   // Typing a number and tapping straight away: the tap is what blurs (and so commits) the field,

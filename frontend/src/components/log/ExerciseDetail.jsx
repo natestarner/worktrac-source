@@ -27,6 +27,7 @@ import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions'
 import { comparableValue, computePrefillDraft, convertWeight, epley, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
+  captionVolumeKind,
   crossesSessionVolume,
   formatVolume,
   latchedVolume,
@@ -2099,14 +2100,6 @@ const cardLabelStyle = {
   letterSpacing: 'var(--tracking-label)',
   marginBottom: 'var(--space-1)',
 };
-
-// The unit a page's caption totals in. Usually the exercise's own kind; but a day of only
-// bodyweight sets on an exercise that has carried weight is read as "0 lb" under it, which says
-// nothing (Duet loop 5, round 1). That day's caption counts its reps instead. Display only: the
-// record and its ranking keep the exercise's one kind (sessionVolume.js).
-function captionVolumeKind(sets, kind) {
-  return kind === 'load' && volumeKindOf(sets) === 'reps' ? 'reps' : kind;
-}
 
 // The note left on the last session, under its sets on the "Last time" card -- in both the plain
 // card and the paged one, so it lives here once.

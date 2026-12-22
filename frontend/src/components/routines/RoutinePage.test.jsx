@@ -151,10 +151,12 @@ describe('RoutinePage', () => {
     expect(screen.getByText('Managed by Sam')).toBeInTheDocument();
   });
 
-  it('shows View only for someone this login cannot log for', () => {
+  // Whose it is, with a lock, where Start would be (Duet loop 5, N23, round 2).
+  it("shows the owner's routine with a lock for someone this login cannot log for", () => {
     useAccountAccess.mockReturnValue({ canWritePerson: () => false });
-    renderPage(7);
-    expect(screen.getByText('View only')).toBeInTheDocument();
+    const { container } = renderPage(7);
+    expect(container.querySelector('.routine-page-viewonly')).toHaveTextContent('Nate’s routine');
+    expect(container.querySelector('.routine-page-viewonly svg')).not.toBeNull();
     expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull();
   });
 

@@ -92,7 +92,9 @@ describe('RoutineCard', () => {
     const { container } = render(
       <RoutineCard routine={circuit} personId={7} exerciseById={exerciseById} onOpen={vi.fn()} onStart={vi.fn()} />,
     );
-    expect(container.querySelector('.routine-drawings-times')).toHaveTextContent('×3');
+    // A repeat icon and the count on the orange line (Duet loop 5, N3).
+    expect(container.querySelector('.routine-drawings-times')).toHaveTextContent(/^3$/);
+    expect(container.querySelector('.routine-drawings-times svg')).not.toBeNull();
     expect(container.querySelectorAll('.routine-drawings-group')).toHaveLength(2);
     expect(screen.getByText('Timed')).toBeInTheDocument();
   });
@@ -102,11 +104,25 @@ describe('RoutineCard', () => {
     expect(container.querySelector('.routine-drawings-times')).toBeNull();
   });
 
-  it('shows View only, and no Start, for someone this login cannot log for', () => {
+  // Whose it is, with a lock, where Start would be (Duet loop 5, N23).
+  it("shows the owner's routine with a lock, and no Start, for someone this login cannot log for", () => {
     useAccountAccess.mockReturnValue({ canWritePerson: () => false });
-    renderCard();
-    expect(screen.getByText('View only')).toBeInTheDocument();
+    const { container } = renderCard();
+    expect(container.querySelector('.routine-card-viewonly')).toHaveTextContent('Sam’s routine');
+    expect(container.querySelector('.routine-card-viewonly svg')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Start Push day' })).toBeNull();
+  });
+
+  it('says View only when the person is not one this device knows by name', () => {
+    useAccountAccess.mockReturnValue({ canWritePerson: () => false });
+    const { container } = renderCard({ personId: 99 });
+    expect(container.querySelector('.routine-card-viewonly')).toHaveTextContent('View only');
+  });
+
+  it('tags every routine with how it plays: Self-paced unless Timed (N5)', () => {
+    renderCard();
+    expect(screen.getByText('Self-paced')).toBeInTheDocument();
+    expect(screen.queryByText('Timed')).toBeNull();
   });
 
   // The routine already in this phone's player: its row opens it, and Start would start it over.
@@ -120,7 +136,8 @@ describe('RoutineCard', () => {
     expect(screen.queryByRole('button', { name: 'More: Push day' })).toBeNull();
   });
 
-  it('names who manages a family routine and shows who did it together last time', () => {
+  // No initials circles (Duet loop 5, N4): History keeps the names.
+  it('names who manages a family routine, with no faces of who did it together', () => {
     const family = {
       ...pushDay,
       family: true,
@@ -133,8 +150,8 @@ describe('RoutineCard', () => {
     const { container } = renderCard({ routine: family });
     expect(screen.getByText('Family')).toBeInTheDocument();
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
-    expect([...container.querySelectorAll('.routine-card-faces i')].map((i) => i.textContent)).toEqual(['N', 'S']);
-    expect(container.querySelector('.routine-card-last')).toHaveTextContent('Done today · with Nate and Sam');
+    expect(container.querySelector('.routine-card-faces')).toBeNull();
+    expect(container.querySelector('.routine-card-last')).toHaveTextContent(/^Done today$/);
   });
 
   it('shows the Join or in-player row the caller passes, above the last line', () => {

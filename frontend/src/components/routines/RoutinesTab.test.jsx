@@ -302,15 +302,14 @@ describe('RoutinesTab reordering', () => {
     expect(screen.getByRole('button', { name: 'Reorder: Leg day (3 of 3)' })).toBeInTheDocument();
   });
 
-  // Duet loop 4: an icon button beside the search, and the sort in use as a small label at the end of
-  // the chip row. The label is decoration (the button's name says it), so it is hidden from readers.
-  it('names the sort on its icon button, and shows it as a small label', () => {
+  // Duet loop 4: an icon button beside the search. Loop 5 (N6) took the chips, and the label beside
+  // them with it: the sort in use is in the button's name.
+  it('names the sort on its icon button, with no label and no chips beside it', () => {
     const { container } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     const button = screen.getByRole('button', { name: 'Sort: Your order' });
     expect(button).toHaveTextContent('');
-    const label = container.querySelector('.routines-sort-label');
-    expect(label).toHaveTextContent('Your order');
-    expect(label).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.routines-sort-label')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Filter routines' })).toBeNull();
   });
 
   // ONE request carrying the whole arrangement, not one per move -- the draft is local until Done.
