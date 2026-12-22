@@ -95,7 +95,7 @@ export default function HelpTab() {
     // Closing the section above moves this one up; bring its heading back on screen if it went.
     requestAnimationFrame(() => {
       const el = document.getElementById(id);
-      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView();
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView?.();
     });
   }, []);
 
@@ -170,7 +170,9 @@ export default function HelpTab() {
     }
     if (!id) return;
     const target = document.getElementById(id);
-    if (target) requestAnimationFrame(() => target.scrollIntoView());
+    // Guarded like the app's other scrolls: jsdom has no scrollIntoView, and this runs a frame
+    // later, after a test's own stub may be gone.
+    if (target) requestAnimationFrame(() => target.scrollIntoView?.());
   }, [hash]);
 
   return (
