@@ -155,29 +155,34 @@ pipeline or infra configuration; if you can't reach it, say so.
 ## Deeper context
 
 Detailed subsystem invariants live in `.claude/rules/*.md` and **load automatically** when you
-touch matching files — you don't need to open them manually. Full narratives are in `docs/`:
+touch matching files. Each is short on purpose: **before changing what a rule protects, read its section
+in the `*-reference.md` file** (`docs/architecture/` unless a path is given). A code comment that cites
+a rule section you can't find in the rule means that file too.
 
 | Topic | Auto-loading rule | Full narrative |
 |---|---|---|
-| **Degraded-conditions contract (all code)** | `resilience.md` | `docs/architecture/resilience.md` |
-| Backend-wide (person scoping, `Clock`, error handling) | `backend-core.md` | — |
-| Workout data model (`rest_seconds`, idempotency, notes, picker) | `workout-data-model.md` | `docs/architecture/data-model.md` |
-| CSV/Excel import & export (round trip, dedup, undo) | `workout-data-model.md` | `docs/architecture/import-export.md` |
-| Registration, auth & the async email pipeline | `registration-and-email.md` | `docs/architecture/admin-portal.md` |
-| Admin portal | `admin-portal.md` | `docs/architecture/admin-portal.md` |
+| **Degraded-conditions contract (all code)** | `resilience.md` | `resilience.md` |
+| Backend-wide (person scoping, `Clock`, error handling), who may do what | `backend-core.md`, `backend-access.md` | `backend-reference.md` |
+| Workout data model, exercise library, routines | `workout-data-model.md`, `exercise-library.md`, `routines.md` | `data-model.md`, `data-model-reference.md` |
+| CSV/Excel import & export (round trip, dedup, undo) | `workout-data-model.md` | `import-export.md` |
+| Registration, email, tokens, invites | `registration-and-email.md`, `auth-sessions.md` | `registration-reference.md` |
+| Member logins, Apple / Google sign-in | `member-access.md`, `social-sign-in.md` | `member-access-reference.md`, `social-sign-in-reference.md` |
+| Admin portal | `admin-portal.md` | `admin-portal.md` |
 | Flyway migrations | `flyway-tsql.md` | — |
-| Frontend state (per-person isolation, query cache) | `frontend-core.md` | `docs/architecture/frontend-state.md` |
-| History sync (fingerprinted months, the rowversion fingerprint) | `backend-core.md`, `frontend-core.md` | `docs/architecture/history-sync.md` |
-| Design system (tokens, primitives, contrast, motion) | `frontend-core.md` | `docs/architecture/design-system.md` |
-| Offline mode & the durable outbox | `offline-internals.md` | `docs/architecture/offline-mode.md` |
-| Log screen (`ExerciseDetail.jsx`) | `log-screen.md` | — |
-| Trends & stats (bodyweight lifts, ranges, chart rules) | `trends.md` | `docs/architecture/trends.md` |
-| Billing, plans & entitlement (Stripe, the four-tier split) | `billing.md` | `docs/architecture/billing.md` |
-| AI connector (Claude/ChatGPT over MCP, its OAuth, the sharing rule) | `ai-connector.md` | `docs/architecture/ai-connector.md` |
-| Coaching tiers (Pro now, Team next): roles, client privacy, vocabulary | `coaching.md` | — |
-| End-user handbook (what the in-app help page asserts) | `user-facing-help.md` | — |
+| Frontend state, query cache, boot | `frontend-core.md`, `frontend-cache.md`, `frontend-boot.md` | `frontend-state.md`, `frontend-reference.md` |
+| History sync (fingerprinted months, the rowversion fingerprint) | `backend-history.md`, `frontend-cache.md` | `history-sync.md` |
+| Design system (tokens, primitives, contrast, motion) | `frontend-styling.md` | `design-system.md` |
+| Offline mode & the durable outbox | `offline-internals.md` | `offline-mode.md`, `offline-reference.md` |
+| Log screen, records, picker, timed player | `log-screen.md`, `log-entry.md`, `log-records.md`, `exercise-picker.md`, `timed-player.md` | `log-screen.md` |
+| Trends & stats (bodyweight lifts, ranges, chart rules) | `trends.md` | `trends.md`, `trends-reference.md` |
+| Billing, plans & entitlement (Stripe, App Store, the four tiers) | `billing.md` | `billing.md`, `billing-reference.md` |
+| AI connector (Claude/ChatGPT over MCP, its OAuth, the sharing rule) | `ai-connector.md` | `ai-connector.md` |
+| Coaching tiers (Pro now, Team next): roles, client privacy, vocabulary | `coaching.md` | `coaching-reference.md` |
+| End-user handbook (what the in-app help page asserts) | `user-facing-help.md` | `handbook-reference.md` |
+| iOS app, its CI and releases | `native-apps.md`, `native-ci.md` | `native-apps.md`, `native-apps-reference.md` |
+| Marketing site | `marketing.md` | `docs/marketing-site.md`, `marketing-reference.md` |
 | First-run guided tour & welcome modal | `onboarding.md` | — |
-| Backend / frontend / e2e testing | `backend-tests.md`, `frontend-tests.md`, `e2e-tests.md` | `docs/architecture/testing.md` |
+| Backend / frontend / e2e testing | `backend-tests.md`, `frontend-tests.md`, `e2e-tests.md` | `testing.md`, `e2e-reference.md` |
 
 Past bugs that were expensive to find — read the relevant one before changing that area:
 `docs/incidents/` (indexed in its `README.md`).
@@ -190,7 +195,7 @@ Route new documentation to the **narrowest** place that fits:
 
 | What you're adding | Where it goes |
 |---|---|
-| An invariant a future change must not break | The matching `.claude/rules/*.md` — add `paths:` frontmatter so it only loads for relevant files |
+| An invariant a future change must not break | One or two lines in the matching `.claude/rules/*.md`, with `paths:` frontmatter; the story goes in its `*-reference.md` |
 | Narrative, rationale, or design discussion | `docs/architecture/` |
 | A post-mortem for a bug that was hard to find | A new `docs/incidents/YYYY-MM-DD-slug.md` + a row in its `README.md` |
 | A rule that genuinely applies to **every** task | Here — and only then |

@@ -1,0 +1,63 @@
+---
+paths:
+  - "backend/src/main/java/com/worktrac/backend/exercise/**"
+  - "frontend/src/utils/muscles*"
+  - "frontend/src/utils/muscleSets*"
+  - "frontend/src/utils/exerciseSearch*"
+  - "frontend/src/utils/exerciseImage*"
+  - "frontend/src/utils/exerciseVideo*"
+  - "frontend/public/exercise-images/**"
+  - "shared/muscles/**"
+  - "shared/exercise-search/**"
+  - "docs/exercise-videos/**"
+---
+
+# The exercise library: muscles, videos, aliases, pictures
+
+Full story and tests: `docs/architecture/data-model-reference.md` (same headings) and
+`docs/architecture/data-model.md`.
+
+**Adding library exercises** takes, in one change: a migration for the rows; one for their muscles
+(raise `LibraryExerciseMusclesTest`'s count); one for aliases; a video CSV; one for images, each file
+in `frontend/public/exercise-images/` (raise `LibraryExerciseImagesTest`'s count). Every name-matched
+seed THROWS on a name that matches nothing. Load types are seeded the same way
+(`ExerciseLoadTypeTest`).
+
+All of these resolve **once per list call**, never per row, and go on `ExerciseDto`.
+
+## Muscles
+
+- The vocabulary changes in three places at once: a new migration, `shared/muscles/muscles.json`,
+  `frontend/src/utils/muscles.js`. Never edit V91.
+- **Never require muscles on a create**, or refuse an unknown code: it is a durable write, and a 400
+  loses it. `ExerciseMuscleWriter` normalizes.
+- Written only on the insert branch, by a create or an import. An existing exercise keeps its own.
+- `counts_toward_muscles` is a separate question, set by migration only: 0 for stretches and cardio,
+  which keep their muscles but count as conditioning. Absent reads as true.
+- `PUT /{id}/muscles`: `mayEditSharedResource` is what refuses (`MemberPermissionsTest`).
+
+## Videos
+
+- Library only, by migration generated from `docs/exercise-videos/` with `scripts/video-migration.mjs`.
+  Never hand-write one. Reads require `account_id IS NULL`.
+- **An id, never a URL**, validated again by the embed page.
+- `ExerciseVideoChecker` hides or restores on a DEFINITE answer only, and never deletes.
+
+## Aliases and search
+
+- **Search only**: never shown as the name, written to History, or matched by the duplicate check.
+- Ranking: name tiers, then alias, then main muscle. History's filter is name-only.
+- **Two copies** (`exerciseSearch.js`, `ExerciseSearch.java`) change together, checked by
+  `shared/exercise-search/cases.json`.
+- A household's own exercise hides its library twin in search only. Never merge or rename either row.
+
+## Pictures
+
+- Library only, a KEY per row (never a URL), in its own table: a column on `exercises` would move every
+  `row_version` and make every device re-download History.
+- Every library exercise has one, and every file has a key.
+- **Keep the Help screen's "Exercise data by RepDB (repdb.co)" link** (license), and **never give a
+  RepDB image to an AI image model**.
+- Missing or failed draws `ExerciseThumb`'s dumbbell through `onError`, never a connectivity check.
+- **⚠️ Cached as seen on the web, NEVER precached**: it delays the whole app's offline boot. A redrawn
+  picture needs a new key to show at once.
