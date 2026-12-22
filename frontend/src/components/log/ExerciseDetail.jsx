@@ -832,6 +832,9 @@ export default function ExerciseDetail({
   // exercise", which is false. Reps gets a null state for the same reason weight has one: an
   // honest blank beats another exercise's rep count.
   const [weightTyping, setWeightTyping] = useState(false);
+  // Which exercise "+ Add weight" was tapped on (N32): by id, since a routine swaps the exercise
+  // without remounting this screen.
+  const [addWeightFor, setAddWeightFor] = useState(null);
   const shownWeightOrBlank = userOwnsDraft ? weightDraft : (prefill?.weight ?? null);
   // ## A first set asks for its weight according to the exercise's load type (decided 2026-11-24)
   //
@@ -861,7 +864,12 @@ export default function ExerciseDetail({
   // logs 0. That keeps Log set from ever being a button over a request that will not succeed.
   // A number being typed counts: it commits on blur, which the tap on Log set itself causes, so the
   // button must already be enabled when that tap lands (`log-workout.spec.ts`, "no blur first").
-  const needsWeight = !bodyweightLoad && blankIsKnown && shownWeight == null && !weightTyping;  const shownReps = userOwnsDraft ? repsDraft : (prefill?.reps ?? null);
+  const needsWeight = !bodyweightLoad && blankIsKnown && shownWeight == null && !weightTyping;
+  // N32 (Duet loop 5): on a bodyweight move the weight stepper ("lb added") is hidden behind
+  // "+ Add weight" until it is asked for on this exercise, or there is added weight to show (a
+  // prefill from last time, or a typed value). Hidden, the weight logs as 0, as a blank always has.
+  const showWeightStepper = !bodyweightLoad || addWeightFor === exercise.id || (shownWeight ?? 0) > 0;
+  const shownReps = userOwnsDraft ? repsDraft : (prefill?.reps ?? null);
   const shownDuration = userOwnsDraft ? durationDraft : (prefill?.durationSeconds ?? null);
 
   // Everything that has to produce a NUMBER -- stepping, and the logged value itself -- reads
@@ -1528,7 +1536,10 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {ready && (
+          {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
+              and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
+              the first best. */}
+          {ready && (lastSession || effectiveBest) && (
             <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
               <div
                 className={canShowBestVolume ? 'summary-card summary-card--paged' : 'summary-card'}
@@ -1640,9 +1651,13 @@ export default function ExerciseDetail({
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). */}
           <div className="log-entry-card">
             <div className="stepper-pair" data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
+              {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
+                  until there is added weight to show (Duet loop 5, N32). */}
+              {showWeightStepper && (
               <WeightRepsStepper
                 label={weightLabel(loadType, defaultUnit)}
-                unit={defaultUnit}
+                unit={bodyweightLoad ? `${defaultUnit} added` : defaultUnit}
+                hideLabel
                 highlight={needsWeight}
                 onTypingChange={setWeightTyping}
                 // Null, not 0: "we have no history for this exercise" and "you are lifting
@@ -1662,6 +1677,7 @@ export default function ExerciseDetail({
                 atMin={weightValue <= 0}
                 max={FIELD_LIMITS.maxWeight}
               />
+              )}
               {/* The second stepper is the whole feature: same control, same layout, only its
                   meaning changes with the exercise. A hold shows m:ss -- the same shape the timer
                   and every set row use, so a duration never changes format between entering it
@@ -1674,6 +1690,7 @@ export default function ExerciseDetail({
               <WeightRepsStepper
                 label={isDuration ? 'Time' : 'Reps'}
                 unit={isDuration ? undefined : 'reps'}
+                hideLabel
                 value={isDuration ? displayedDuration : shownReps}
                 displayValue={isDuration && displayedDuration != null ? formatRestTime(displayedDuration) : undefined}
                 onPick={isDuration && !holdRunning ? () => setShowDurationPicker(true) : undefined}
@@ -1697,6 +1714,15 @@ export default function ExerciseDetail({
                 repeatOnHold={!holdRunning}
               />
             </div>
+            {!showWeightStepper && (
+              <div className="add-weight-row">
+                <ReadOnlyWrap personId={personId}>
+                  <button type="button" className="add-weight-link pressable" onClick={() => setAddWeightFor(exercise.id)}>
+                    + Add weight
+                  </button>
+                </ReadOnlyWrap>
+              </div>
+            )}
             {/* Directly under the field it fills -- the timer is a hands-free way to enter a
                 number, not a second way to log a set. Stopping writes the elapsed seconds into the
                 draft and nothing else; "Log set" below stays the one primary action on every

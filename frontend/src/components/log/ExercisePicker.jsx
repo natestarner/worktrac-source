@@ -8,8 +8,6 @@ import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { IconChevronDown, IconChevronRight, IconDumbbell, IconPlus } from '../shared/icons';
-import { useHistory } from '../../hooks/useHistory';
-import { favoriteLastLines } from '../../utils/favoriteLastLines';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { starterExercises } from './starterExercises';
@@ -91,14 +89,6 @@ export default function ExercisePicker({
   const otherGroup =
     otherLogged.length > 0 ? { id: 'other', name: 'Previously Logged', noun: 'exercises', items: otherLogged } : null;
 
-  // Each favorite's last line, from the History this device already holds: no request of its own
-  // (favoriteLastLines.js).
-  const { history } = useHistory(personId, { fetch: false });
-  const favoriteIds = favorites.map((e) => e.id).join(',');
-  const lastLines = useMemo(
-    () => favoriteLastLines(history, favoriteIds ? favoriteIds.split(',') : []),
-    [history, favoriteIds],
-  );
 
   const showRoutineQuickStart = !hasActiveRoutine && routines.length > 0;
   const hasList = personExercises.length > 0;
@@ -187,7 +177,6 @@ export default function ExercisePicker({
         <FavoriteGrid
           favorites={favorites}
           catalogById={catalogById}
-          lastLines={lastLines}
           expanded={expandedGroups.has('favorites')}
           onToggle={() => toggleGroup('favorites')}
           onSelectExercise={onSelectExercise}
@@ -282,7 +271,10 @@ function SearchTrigger({ onOpen }) {
 // Favorites as a two-column grid (Duet loop 4): each one's picture, name and last line, then
 // "+ Add your own exercise" as the last cell. Bounded at FAVORITE_ROWS rows, alphabetical as the
 // server sends them. Every cell is the same height, so the bound is a row count, as the chips' is.
-function FavoriteGrid({ favorites, catalogById, lastLines, expanded, onToggle, onSelectExercise, onAddExercise }) {
+// Drawing and name only (Duet loop 5, N10: the last-set line under each went); a long name wraps to two
+// lines. The add tile is a solid tile like its neighbors, a soft orange square with + where the drawing
+// goes (N8).
+function FavoriteGrid({ favorites, catalogById, expanded, onToggle, onSelectExercise, onAddExercise }) {
   const overflowing = favorites.length > FAVORITE_PREVIEW_COUNT;
   const shown = expanded || !overflowing ? favorites : favorites.slice(0, FAVORITE_PREVIEW_COUNT);
   return (
@@ -290,7 +282,6 @@ function FavoriteGrid({ favorites, catalogById, lastLines, expanded, onToggle, o
       <SectionLabel style={sectionLabelSpacing}>Favorites</SectionLabel>
       <div className="favorite-grid">
         {shown.map((ex) => {
-          const line = lastLines.get(String(ex.id));
           return (
             <button
               key={ex.id}
@@ -305,7 +296,6 @@ function FavoriteGrid({ favorites, catalogById, lastLines, expanded, onToggle, o
               <ExerciseThumb exercise={catalogById.get(ex.id) ?? ex} />
               <span className="favorite-tile-text">
                 <span className="favorite-tile-name">{ex.name}</span>
-                {line && <span className="favorite-tile-last">{line}</span>}
               </span>
             </button>
           );
@@ -320,8 +310,13 @@ function FavoriteGrid({ favorites, catalogById, lastLines, expanded, onToggle, o
           // keeps its name verbatim).
           aria-label="+ Add your own exercise"
         >
-          <IconPlus size={18} aria-hidden="true" />
-          Add your own exercise
+          <span className="favorite-tile-plus" aria-hidden="true">
+            <IconPlus size={22} />
+          </span>
+          <span className="favorite-tile-text">
+            <span className="favorite-tile-name">New exercise</span>
+            <span className="favorite-tile-sub">Add your own</span>
+          </span>
         </button>
       </div>
       {overflowing && (

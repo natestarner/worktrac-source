@@ -30,7 +30,11 @@ Full reasoning: `docs/architecture/design-system.md`.
   Copy to... stopped closing on Escape (1.5 test pass). A hidden label took the button's
   accessible name away while it saved. The click guard is a ref in `Button.jsx`; Playwright counts
   `aria-disabled` as disabled, so e2e clicks still wait a save out. Every App Settings choice is
-  `SegmentedToggle` (six hand-rolled copies, one of which told a screen reader what was selected).
+  `SegmentedToggle` (six hand-rolled copies, one of which told a screen reader what was selected),
+  **except an on/off choice, which is the `Switch` primitive** (`role="switch"`, Duet loop 5, N14).
+  App settings is a list (`/app/settings`) with a page per setting (`/app/settings/<id>`: units,
+  privacy, muscles, offline, rest, steppers, tags, ai, data); the ids are addresses other screens
+  link to, so don't rename them.
 - **Every "← Back" link is a `BackLink`, and its `onClick` is `useGoBack()`**, never a bare
   `navigate(-1)`. That does nothing when the screen is the first entry in history (the App Store
   app relaunching on the screen iOS killed it on, a deep link in a fresh tab); `useGoBack` goes to

@@ -26,7 +26,7 @@ import PlanChooser from './PlanChooser';
 import ProIntervalChooser from './ProIntervalChooser';
 import EmbeddedCheckout from './EmbeddedCheckout';
 import PlusCelebration from './PlusCelebration';
-import { PLUS_BENEFITS, PRO_ADDITIONS, PRO_BANDS, planCopy } from './planCopy';
+import { PLUS_BENEFITS, PRO_ADDITIONS, PRO_BANDS, planCopy, yearlyPerMonth, yearlySavings } from './planCopy';
 import { accountVocab } from '../../utils/accountVocab';
 import { isPaidPlan, planIncludes } from '../../utils/planFeatures';
 import BackLink from '../shared/BackLink';
@@ -997,8 +997,18 @@ function ProUpgradeCard({
   const other = intervals.find((iv) => iv !== shown);
   const elsewhere = other ? PRO_BANDS.filter((b) => !sold(b, shown) && sold(b, other)) : [];
   const unit = shown === 'YEAR' ? 'year' : 'month';
+  const shortUnit = shown === 'YEAR' ? 'yr' : 'mo';
   // In the store channel the price is the store's own string; on the web, PRO_BANDS' `month`/`year`.
-  const price = prices ? `${prices({ plan: 'PRO', band: selected.id, interval: shown })} / ${unit}` : selected[unit];
+  const amountOf = (b) => (prices ? prices({ plan: 'PRO', band: b.id, interval: shown }) : b[unit].split(' / ')[0]);
+  // The price line under the bands (Duet loop 5, N15): "$190 a year · $15.83 a month, billed
+  // yearly" on the web; the store's own price alone in the app, with no arithmetic on it.
+  const priceLine = prices
+    ? `${amountOf(selected)} a ${unit}`
+    : shown === 'YEAR'
+      ? `${amountOf(selected)} a year · ${yearlyPerMonth(selected.year)}, billed yearly`
+      : `${amountOf(selected)} a month`;
+  // The saving on the Yearly tag, from the selected band's two web prices. None in the store channel.
+  const savings = prices ? null : yearlySavings(selected.month, selected.year);
 
   return (
     <>
@@ -1014,23 +1024,34 @@ function ProUpgradeCard({
           other, and shows you who has stopped showing up.
         </p>
 
-        <label htmlFor="pro-band" style={{ ...mutedLineStyle, display: 'block', marginBottom: 'var(--space-1)' }}>
-          How many clients?
-        </label>
-        <select
-          id="pro-band"
-          value={selected.id}
-          onChange={(event) => onBandChange(event.target.value)}
-          style={bandSelectStyle}
-        >
-          {bands.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name} &mdash; {option.label}
-            </option>
-          ))}
-        </select>
+        {/* Monthly | Yearly first, then the bands as rows with their price (Duet loop 5, N15). */}
+        <ProIntervalChooser value={shown} onChange={onIntervalChange} intervals={intervals} savings={savings} />
 
-        <ProIntervalChooser value={shown} onChange={onIntervalChange} intervals={intervals} />
+        <fieldset className="pro-bands">
+          <legend className="pro-bands-legend">How many clients?</legend>
+          {bands.map((option) => {
+            const on = option.id === selected.id;
+            return (
+              <label key={option.id} className={`pro-band pressable${on ? ' is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="pro-band"
+                  value={option.id}
+                  checked={on}
+                  onChange={() => onBandChange(option.id)}
+                  className="sr-only"
+                />
+                <span className="pro-band-text">
+                  <span className="pro-band-name">{option.name}</span>
+                  <span className="pro-band-label">{option.label}</span>
+                </span>
+                <span className="pro-band-price">
+                  {amountOf(option)} / {shortUnit}
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
         {elsewhere.length > 0 && (
           <p style={{ ...mutedLineStyle, fontSize: 'var(--text-sm)', marginTop: 'var(--space-2)' }}>
             {elsewhere.map((b) => b.name).join(' and ')} {elsewhere.length === 1 ? 'is' : 'are'} billed{' '}
@@ -1038,7 +1059,7 @@ function ProUpgradeCard({
           </p>
         )}
 
-        <p style={{ ...planHeadingStyle, marginTop: 'var(--space-3)' }}>{price}</p>
+        <p className="pro-price-line">{priceLine}</p>
 
         <BenefitList benefits={PRO_ADDITIONS} />
 
@@ -1061,19 +1082,6 @@ function ProUpgradeCard({
 
 // Monthly first on the Pro card, matching for-trainers.html's price table (Monthly | Yearly).
 const PRO_INTERVAL_ORDER = ['MONTH', 'YEAR'];
-
-const bandSelectStyle = {
-  width: '100%',
-  minHeight: 44,
-  padding: '0 var(--space-2)',
-  // 16px, or iOS Safari zooms the viewport on focus -- the same rule every input in this app
-  // follows (frontend-core.md).
-  fontSize: 'var(--text-md)',
-  color: 'var(--color-text)',
-  background: 'var(--color-surface)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 'var(--radius-md)',
-};
 
 const cardStyle = {
   background: 'var(--color-surface)',

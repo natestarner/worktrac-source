@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGallery } from '../../hooks/useGallery';
-import { routineMeta } from '../../utils/routineCard';
-import { isTimedRoutine } from '../../utils/timedSteps';
-import Card from '../shared/Card';
+import { routineFacts } from '../../utils/routineCard';
+import { exerciseImageSrc } from '../../utils/exerciseImage';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
-import SectionLabel from '../shared/SectionLabel';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
-// Explore (Duet loop 2, A): Huddle's own routines, a section of the Routines tab rather than a tab of
-// its own: on top while the person has no routines, below their list once they have one
-// (RoutinesTab; round 1). Hidden entirely until the gallery has a routine switched on (GET /api/gallery
-// answers with none), so a household never sees an empty shelf.
+// Explore (Duet loop 2, A): Huddle's own routines. Since Duet loop 5 (N7) it is the Routines tab's
+// second view, behind its "My routines | Explore" switch, which shows only while the gallery has a
+// routine switched on (GET /api/gallery answers with none), so a household never sees an empty shelf.
 //
 // The creator's cover is their photo at /gallery/<key>.webp, cropped to the box (object-fit: cover)
 // around the creator's own focus point; with no photo for that key (or one that fails to load) it is a
@@ -31,10 +28,9 @@ export default function ExploreSection({ owned = [] }) {
 
   return (
     <section className="explore" aria-label="Explore">
-      {/* An h2 so the cards' h3 names don't skip a level under the screen's h1 (axe heading-order). */}
-      <SectionLabel as="h2" className="explore-label">
-        Explore
-      </SectionLabel>
+      {/* An h2 so the cards' h3 names don't skip a level under the screen's h1 (axe heading-order).
+          Visually the switch above already says Explore. */}
+      <h2 className="sr-only">Explore</h2>
       <CreatorCover creator={creator} />
       <ExploreRow>
         {routines.map((shared) => (
@@ -98,28 +94,35 @@ function CreatorCover({ creator }) {
   );
 }
 
-// A card in the list's style (name, tags, meta, the first pictures), without Start or ⋯: it isn't the
-// person's routine until they add it. The whole card opens the routine's page.
+// A card on the dark brand cover (Duet loop 5, N12, option 3): three cream drawing tiles, the name and
+// a plain facts line with the length (or size) in amber, Timed or Self-paced, and the equipment. No
+// Start or ⋯: it isn't the person's routine until they add it.
+//
+// A tap or click ANYWHERE on it opens the routine's page (N9). The handler is on the card, and the
+// name's button (the keyboard's and a screen reader's way in) has none of its own, so its click
+// bubbles to the card once. The card holds no other control, so nothing else can be swallowed.
 function ExploreCard({ shared, added, onOpen }) {
   const { routine, exerciseById } = routineFromShared(shared);
-  const firstFour = [...exerciseById.values()].slice(0, 4);
+  const exercises = [...exerciseById.values()];
+  const tiles = [...exercises.filter((e) => exerciseImageSrc(e)), ...exercises.filter((e) => !exerciseImageSrc(e))].slice(0, 3);
+  const facts = routineFacts(routine, exerciseById);
   return (
-    <Card className="explore-card" data-testid="explore-card">
-      <h3 className="routine-card-name">
-        <button type="button" className="routine-card-open" onClick={onOpen}>
-          {routine.name}
-        </button>
-      </h3>
-      <div className="routine-card-meta">
-        {isTimedRoutine(routine) && <span className="routine-tag">Timed</span>}
-        <span>{routineMeta(routine)}</span>
-      </div>
-      {added && <div className="explore-card-added">In your routines</div>}
+    <div className="explore-card pressable" data-testid="explore-card" onClick={onOpen}>
       <div className="explore-card-pictures" aria-hidden="true">
-        {firstFour.map((exercise) => (
+        {tiles.map((exercise) => (
           <ExerciseThumb key={exercise.id} exercise={exercise} />
         ))}
       </div>
-    </Card>
+      <h3 className="explore-card-name">
+        <button type="button" className="explore-card-open">
+          {routine.name}
+        </button>
+      </h3>
+      <p className="explore-card-facts">
+        <span className="explore-card-lead">{facts.lead}</span>
+        {facts.rest.map((fact) => ` · ${fact}`).join('')}
+      </p>
+      {added && <div className="explore-card-added">In your routines</div>}
+    </div>
   );
 }

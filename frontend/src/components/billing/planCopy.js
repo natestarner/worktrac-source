@@ -13,19 +13,45 @@
 // worse than an unadvertised feature, and is exactly why export is absent from every benefit list
 // below (it is free on every tier, so selling it would be false).
 
+// The dollars in a price string: '$1,490 / year' -> 1490.
+export function priceAmount(price) {
+  const n = Number(String(price ?? '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// What paying yearly saves against twelve monthly payments, from the two prices themselves (Duet
+// loop 5, N15): 'Save 39%' for $29 against $3.99, 'Save 17%' for $190 against $19. Computed, never
+// typed, so a price change can't leave a stale percentage beside it. Web prices only: the App Store's
+// are rounded to its own price points, so the store channel shows none (PlanChooser, ProUpgradeCard).
+export function yearlySavings(monthPrice, yearPrice) {
+  const month = priceAmount(monthPrice);
+  const year = priceAmount(yearPrice);
+  if (!month || !year) return null;
+  const percent = Math.round((1 - year / (month * 12)) * 100);
+  return percent > 0 ? `Save ${percent}%` : null;
+}
+
+// The yearly price in monthly units, so both options compare on one axis: '$2.42 a month' for $29.
+export function yearlyPerMonth(yearPrice) {
+  const year = priceAmount(yearPrice);
+  return year ? `$${(year / 12).toFixed(2)} a month` : null;
+}
+
+const PLUS_YEAR = '$29 / year';
+const PLUS_MONTH = '$3.99 / month';
+
 export const PRICING = {
   YEAR: {
     id: 'YEAR',
     label: 'Yearly',
-    price: '$29 / year',
-    // The annual plan priced in monthly units, so both options compare on one axis. 29 / 12.
-    equivalent: '$2.42 a month',
-    savings: 'Save 39%',
+    price: PLUS_YEAR,
+    equivalent: yearlyPerMonth(PLUS_YEAR),
+    savings: yearlySavings(PLUS_MONTH, PLUS_YEAR),
   },
   MONTH: {
     id: 'MONTH',
     label: 'Monthly',
-    price: '$3.99 / month',
+    price: PLUS_MONTH,
     equivalent: null,
     savings: null,
   },

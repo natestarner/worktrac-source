@@ -84,7 +84,7 @@ export default function SignInMethodsSection() {
               <div style={hintStyle}>
                 {onlyWayIn
                   ? 'Your only way to sign in. Set a password before disconnecting it.'
-                  : `Connected ${formatDate(c.connectedAt)}`}
+                  : `Connected · since ${formatDate(c.connectedAt)}`}
               </div>
             </div>
             {!onlyWayIn && (
@@ -111,7 +111,9 @@ export default function SignInMethodsSection() {
             <OfflineDisabledWrap message="Connecting needs a connection.">
               <ProviderButtons
                 only={offerable}
-                verb="Connect"
+                // "Continue with Apple / Google", the providers' own wording (Duet loop 5, N27);
+                // Google's rendered button draws its continue_with text to match.
+                verb="Continue with"
                 disabled={!online || pending}
                 onToken={connect}
                 onError={(err) => showToast(err?.signInFailure ? err.message : "Couldn't reach the sign-in service. Try again.")}

@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom';
 // contains "Settings", and Playwright matches accessible names as a case-insensitive substring.
 export default function MuscleMapOffNote({ muscleMap, link = true }) {
   const settings = link ? (
-    <Link to="/app/settings" className="muscle-map-off-link">
+    <Link to="/app/settings/muscles" className="muscle-map-off-link">
       Settings page
     </Link>
   ) : (

@@ -9,8 +9,10 @@ import { useId } from 'react';
 // monthly only, vanished outright. A trainer reading the Pro card should never need to know that a
 // control in somebody else's card changes their price.
 //
-// Compact on purpose: the band select above it already carries the decision, and the price line
-// below says what this choice costs -- repeating prices in the options would be a third copy.
+// Drawn as the app's segmented switch (Duet loop 5, N15), with the yearly saving as a small tag on
+// Yearly where one is passed (the web only; the store channel passes none). Still a real radio
+// group under the look: the inputs are visually hidden, not removed, so arrow keys, one tab stop and
+// the radios' names all stay as they were.
 //
 // ⚠️ LABELS. Each radio's accessible name is "Pro monthly" / "Pro yearly", not the visible
 // "Monthly" / "Yearly": the Plus card's radios are named "Monthly: $3.99 / month" and
@@ -23,63 +25,36 @@ import { useId } from 'react';
 // interval entirely); with only one there is nothing to choose and nothing is rendered.
 const LABELS = { MONTH: 'Monthly', YEAR: 'Yearly' };
 
-export default function ProIntervalChooser({ value, onChange, intervals }) {
+export default function ProIntervalChooser({ value, onChange, intervals, savings = null }) {
   const headingId = useId();
   if (intervals.length < 2) return null;
   return (
-    <div style={{ marginTop: 'var(--space-3)' }}>
-      <div id={headingId} style={headingStyle}>
+    <div role="radiogroup" aria-labelledby={headingId} className="seg seg-fill pro-interval">
+      <span id={headingId} className="sr-only">
         Pay monthly or yearly?
-      </div>
-      <div role="radiogroup" aria-labelledby={headingId} style={groupStyle}>
-        {intervals.map((id) => {
-          const selected = value === id;
-          return (
-            <label
-              key={id}
-              className="pressable"
-              style={{
-                ...optionStyle,
-                border: `1px solid ${selected ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                background: selected ? 'var(--color-subtle-bg)' : 'transparent',
-                fontWeight: selected ? 'var(--weight-semibold)' : 'var(--weight-normal)',
-              }}
-            >
-              <input
-                type="radio"
-                name="pro-billing-interval"
-                value={id}
-                checked={selected}
-                onChange={() => onChange(id)}
-                aria-label={`Pro ${LABELS[id].toLowerCase()}`}
-                style={{ accentColor: 'var(--color-accent)' }}
-              />
-              <span>{LABELS[id]}</span>
-            </label>
-          );
-        })}
-      </div>
+      </span>
+      {intervals.map((id) => {
+        const selected = value === id;
+        return (
+          <label key={id} className={['seg-item', selected && 'is-active', 'pressable'].filter(Boolean).join(' ')}>
+            <input
+              type="radio"
+              name="pro-billing-interval"
+              value={id}
+              checked={selected}
+              onChange={() => onChange(id)}
+              aria-label={`Pro ${LABELS[id].toLowerCase()}`}
+              className="sr-only"
+            />
+            <span>{LABELS[id]}</span>
+            {id === 'YEAR' && savings && (
+              <span className="pro-interval-save" aria-hidden="true">
+                {savings}
+              </span>
+            )}
+          </label>
+        );
+      })}
     </div>
   );
 }
-
-const headingStyle = {
-  color: 'var(--color-muted)',
-  marginBottom: 'var(--space-1)',
-};
-
-const groupStyle = {
-  display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: 'var(--space-2)',
-};
-
-const optionStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 'var(--space-2)',
-  minHeight: 44,
-  padding: '0 var(--space-3)',
-  borderRadius: 'var(--radius-md)',
-  cursor: 'pointer',
-};

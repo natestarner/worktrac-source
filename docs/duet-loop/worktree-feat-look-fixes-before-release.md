@@ -56,19 +56,84 @@ that posts to the "huddle" project, so Nate relays).
   ask Nate unless he says otherwise.
 - **L1.** Read-only investigation of `logLiveSet`'s statements and the retry path; finding goes
   here, no code change.
+- Dec 21, Duet's answers (relayed): N15 no saving badge on iPhone this loop (native price field is
+  next iOS build's follow-up); the Plus "Save 39%" is now computed from `planCopy.js` too. N17 real
+  selects drawn as menu buttons. N32 keeps the accessible name "Added (lb)". Merge waits for Nate's
+  separate step-7 go. My calls approved: N14 Switch + rule update, per-setting addresses, N27
+  labels, the N7 first-load case, L1 read-only.
+- Built-in calls: N12's cover also on the shared-link page and Explore. N20's Cancel keeps the
+  draft (the list still offers Continue / Discard); "Save" keeps "Save routine" as its accessible
+  name on a new routine. N18 Help sections fold one at a time; all content stays in the DOM
+  (`hidden`), so search, the help export and `#anchor` links still work (a hash opens its section).
 
 ## Out of scope (flagged, not built)
 
 - N13, N16 (bottom-tabs work).
 
+## L1 finding (read-only, no change)
+
+Lower's logs, 2026-12-21 16:42 UTC (the e2e run against web/2026-12-21T16:11): six
+`POST /api/people/{id}/live-sets` answered **503** after 1-12s, each a SQL Server **1205 deadlock
+victim on `insert into workout_sets`** (Hibernate `LockAcquisitionException` ->
+`CannotAcquireLockException`). Four different e2e accounts; in the account I traced (uid 199171)
+nothing else of that household was writing at the time, so the other side of each deadlock was
+**another household's set save** at the same second, not a family member's.
+
+- Path: `writeLiveSet` -> `getOrCreateLiveSession` / `sessionForRoutineSet` (both first take
+  `lockPersonForLiveSession`: UPDLOCK+HOLDLOCK on the person's own `people` row, so households never
+  wait on each other there) -> `insertSetAndDetectPr` (PR read, INSERT, PR read). The INSERT is the
+  victim every time. Under RCSI the reads take no locks, so the conflict is between the INSERTs'
+  own locks (index keys/pages of `workout_sets`' covering and filtered indexes, plus the FK checks'
+  shared locks), held for seconds on a busy lower DB. That is the same shape as the 2026-08-13
+  incident (page locks cover rows the query never touched).
+- **The retry covers it.** `GlobalExceptionHandler.handleDataAccess` answers any
+  `DataAccessException` with 503; `shouldRetryWrite` treats 5xx as transient; the outbox replays
+  under the same idempotency key. In the traced case the third attempt landed (200, 10.3s), about
+  20s after the tap. Nothing is lost; the set shows as queued meanwhile.
+- Not proven yet: which index/resource each deadlock graph names. Next step if Nate wants it: read
+  the deadlock graphs (Azure SQL's `sys.fn_xe_telemetry_blob_target_read_file('dl', ...)`, needs
+  master-db read on lower) before changing anything. backend-core.md says not to add a backend retry;
+  any fix would be to the insert's locking, and needs Nate's yes.
+
+## P4 (does not reproduce on this branch)
+
+Measured at 390x844 with a family timed routine playing (a Playwright script against the local stack): Routines'
+last card's Start ends at 741px, the bar starts at 791px; Explore, Log, 844x390 and 1024x768 all
+leave the end of the page above the bar. The reservation (`--bottom-bar-height`, set by SessionBar
+whenever the player runs) and `.app-shell`'s padding (+40px) are intact. The only change: the
+playing bar's row now uses `--column-width` like every other column (N30). Need from Duet: the
+screen, width and browser where the Start was covered.
+
 ## Seeded for testing
 
-- (to come)
+`node scripts/seed-local-account.mjs` (rerunnable), sign in at `/dev-login`:
+- `nate@starner.co`: Plus, Nate/Ben/Sam, ~8 weeks of History, 12 routines (Family Timed Night,
+  Morning Circuit shared, Cues Circuit with step notes, Pat's Pushes added from a link).
+- `nate+seed-free@starner.co` (Fran): no History, so History, PRs and Trends show the new empty
+  states; Free billing shows both plan cards with computed savings.
+- `nate+seed-member@starner.co` (Ben's member login): read-only person notice (N19), no
+  "Log a past workout" for people he can't write (N31).
+- `nate+seed-huddle@starner.co`: the Explore login.
+
+## Step-7 test updates expected (not done: compile-only rounds)
+
+ExercisePicker.test (`.favorite-tile-last` gone); BillingTab / billingChannels tests and
+`billing-pro-interval` e2e (`How many clients?` is now a radio list, not a select); ~40 e2e UserMenu
+refs (Logout -> Sign out, App Settings -> App settings, Contact Us -> Contact us);
+social-sign-in.spec ("Connect Test provider"); builder specs (no "← Routines" when there is
+something to save, Save at the top, Timed/Family are switches); Help specs (sections fold); History
+empty-state and ··· menu specs; PRs row and filter specs; Trends empty specs; App settings specs
+(list + per-setting pages); regenerate `huddle-help.json` (helpExport.test) for the new Help text.
 
 ## Rounds
 
-(none yet)
+### Round 1 (Dec 21)
+
+All 35 built; compile-only: `npm run lint` (warnings only, none new of note), `npx vite build`,
+all five guard scripts green. A Playwright smoke over History, PRs, Trends, Routines, the builder,
+Help (+ search), App settings and Billing, light and dark, 390px and 1440px, had no page errors;
+at 1440 the logo, person pills, tabs and content all start at the same x (N30).
 
 ## Status
 
-Worktree and notes file created 2026-12-21; waiting for Duet's pasted plan before the critique.
+Round 1 built and waiting for Duet's test pass. Local: http://nate-alienware:3017/dev-login.

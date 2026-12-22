@@ -231,6 +231,8 @@ export default function App() {
                 <Route path="follow/:groupKey" element={<FollowPage />} />
                 <Route path="trends" element={<TrendsTab />} />
                 <Route path="settings" element={<AppSettingsTab />} />
+                {/* A setting's own page (Duet loop 5, N14). */}
+                <Route path="settings/:section" element={<AppSettingsTab />} />
                 <Route path="profile" element={<ProfileTab />} />
                 {/* Eagerly imported like every other route -- see frontend-core.md on why this app
                     has no React.lazy: a route that must fetch a chunk is a worse failure shape

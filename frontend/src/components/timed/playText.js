@@ -109,7 +109,8 @@ export function stepLine(step) {
   if (!step) return '';
   const name = step.exerciseName ?? 'Step';
   const note = (step.note ?? '').trim();
-  return note ? `${name}, ${note.charAt(0).toLowerCase()}${note.slice(1)}` : name;
+  // The note as typed (Duet loop 5, P1: lowercasing it turned "QA note" into "qA note").
+  return note ? `${name}, ${note}` : name;
 }
 
 // A step's length for a lane with no target, as m:ss ("0:30", "5:00"): the clock's, the plan's and the

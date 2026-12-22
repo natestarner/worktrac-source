@@ -391,9 +391,13 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       {filter.exerciseFilter?.fromLog && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
-      {/* With no list to search yet, the ··· menu still has a row of its own (Duet loop 4: it holds
-          Log a past workout, which a new person needs most). */}
-      {!showControls && <div className="history-tools-alone">{historyMenuButton}</div>}
+      {/* With no list to search yet, the ··· menu still has a row of its own when there is
+          something behind it: workouts outside the Free window (Export data), or a History not yet
+          downloaded. A brand-new person gets none (Duet loop 5, N21): their empty state carries
+          Log a past workout itself. */}
+      {!showControls && !loading && (unavailable || hiddenFromView > 0) && (
+        <div className="history-tools-alone">{historyMenuButton}</div>
+      )}
 
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -479,11 +483,27 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           `No workouts logged yet for {Name}.` as a single text node, and several of them guard past
           incidents (free-window-notice, offline-reads, offline-cache-warming, import). Splitting
           the sentence across title and body would break every one of them for a cosmetic gain. */}
+      {/* Duet loop 5, N21: the drawings, that one line, one filled button to the Log, and a quiet
+          Log a past workout under it (gated like the menu's, and only for someone who may write
+          here). */}
       {!loading && !unavailable && history.length === 0 && hiddenFromView === 0 && (
         <EmptyState
-          icon={IconScroll}
+          fan={EMPTY_FAN}
           title={`No workouts logged yet for ${activePersonName}.`}
-          body={`Every workout ${activePersonName} logs lands here, newest first.`}
+          action={
+            <>
+              <Button variant="primary" onClick={() => navigate('/app/log')}>
+                Log a workout
+              </Button>
+              {canWritePerson(activePersonId) && (
+                <OfflineDisabledWrap message="Logging a past workout needs a connection.">
+                  <button type="button" className="empty-state-link pressable" onClick={() => setShowPastSessionModal(true)}>
+                    Log a past workout
+                  </button>
+                </OfflineDisabledWrap>
+              )}
+            </>
+          }
         />
       )}
 
@@ -562,6 +582,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             {/* ReadOnlyWrap nests INSIDE OfflineDisabledWrap so the read-only message wins when both
                 apply -- see ReadOnlyWrap's header. Telling a member this "needs a connection" would
                 send them hunting for signal over something no connection fixes. */}
+            {/* Only for someone who may log here (Duet loop 5, N31): viewing another person, the
+                sheet holds Export data alone. */}
+            {canWritePerson(activePersonId) && (
             <OfflineDisabledWrap message="Logging a past workout needs a connection.">
               <ReadOnlyWrap personId={activePersonId}>
                 <button
@@ -578,10 +601,11 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
                     <IconPlus size={18} />
                     Log a past workout
                   </span>
-                  {!online && canWritePerson(activePersonId) && <small id="history-past-offline">Needs a connection.</small>}
+                  {!online && <small id="history-past-offline">Needs a connection.</small>}
                 </button>
               </ReadOnlyWrap>
             </OfflineDisabledWrap>
+            )}
             {/* Deliberately NOT ReadOnlyWrapped. A per-person export is a READ of data the caller
                 can already see, and it follows VIEW server-side (ExportController's personScoped
                 route) -- so a member can always take their own workouts out, and can export a
@@ -832,13 +856,15 @@ const SessionBlock = memo(function SessionBlock({
 function RecordLegend() {
   return (
     <div role="note" aria-label={RECORD_LEGEND_LABEL} className="record-legend">
+      {/* One line at any width (Duet loop 5, N2): the four record icons, the word Records, then the
+          ?, whose sheet gives each icon its full name. */}
       <div className="record-legend__items" aria-hidden="true">
         {recordLegendEntries().map((entry) => (
-          <span key={entry.glyph} className="record-legend__item">
+          <span key={entry.glyph} className="record-legend__item" title={entry.label}>
             <PrBadge glyph={entry.glyph} size={13} />
-            {entry.label}
           </span>
         ))}
+        <span className="record-legend__word">Records</span>
       </div>
       {/* The app's one "?" (ChartHelp). It sits outside the aria-hidden names, so it stays
           reachable. Its accessible name is "How records work" (RECORD_BADGES_HELP.label). */}
@@ -878,3 +904,6 @@ const exerciseChevronHitZoneStyle = {
   right: 0,
   transform: 'translateY(-50%)',
 };
+
+// The empty History's drawings (N21).
+const EMPTY_FAN = ['barbell-bench-press', 'barbell-back-squat', 'barbell-deadlift'];

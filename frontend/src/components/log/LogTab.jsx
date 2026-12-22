@@ -540,7 +540,8 @@ export default function LogTab() {
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
           expanded state and the past-session frame keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
-      {!routinesLoading && routines.length === 0 && !routineBannerDismissed && (
+      {/* On the Log landing only, never over an exercise or its sheets (Duet loop 5, N29). */}
+      {!selectedExerciseId && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
         <div
           style={{
             background: 'var(--color-surface)',

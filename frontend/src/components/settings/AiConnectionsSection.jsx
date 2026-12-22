@@ -46,7 +46,8 @@ const APPS = [
   { kind: 'grok', name: 'Grok' },
 ];
 
-export default function AiConnectionsSection() {
+// `bare`: on its own App settings page (Duet loop 5, N14), whose heading already names it.
+export default function AiConnectionsSection({ bare = false }) {
   const { client, account } = useAuth();
   const enabled = Boolean(client?.aiConnections);
   const queryClient = useQueryClient();
@@ -85,7 +86,7 @@ export default function AiConnectionsSection() {
 
   return (
     <>
-      <SectionLabel>Connected AI apps</SectionLabel>
+      {!bare && <SectionLabel>Connected AI apps</SectionLabel>}
       <Card size="dense" style={{ marginBottom: 24 }}>
         <p style={introStyle}>
           {/* Pro has AI_CONNECTIONS without AI_HOUSEHOLD_SHARING: a connection reads only your own

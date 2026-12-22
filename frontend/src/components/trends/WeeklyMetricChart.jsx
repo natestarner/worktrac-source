@@ -58,6 +58,7 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
         ? spec.toChart(w[spec.dataKey] ?? 0)
         : w[spec.dataKey],
   }));
+  const axis = roundAxis(Math.max(0, ...data.map((d) => Number(d.metricValue) || 0)));
 
   return (
     <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '16px 12px 8px' }}>
@@ -104,7 +105,8 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
             interval="preserveStartEnd"
           />
           <YAxis
-            domain={[0, 'dataMax']}
+            domain={[0, axis.top]}
+            ticks={axis.ticks}
             allowDecimals={false}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={false}
@@ -120,4 +122,19 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
       </ResponsiveContainer>
     </div>
   );
+}
+
+// Round ticks with the top rounded up (Duet loop 5, N25): 0, 10, 20, 30, 40 rather than whatever
+// recharts derives from the tallest bar. Four or five steps of 1, 2, 2.5 or 5 times a power of ten;
+// an empty range keeps a 0-4 axis so the chart still has a scale.
+function roundAxis(max) {
+  if (!(max > 0)) return { top: 4, ticks: [0, 1, 2, 3, 4] };
+  const rough = max / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= rough);
+  const wholeStep = Math.max(1, step);
+  const top = Math.ceil(max / wholeStep) * wholeStep;
+  const ticks = [];
+  for (let t = 0; t <= top + 1e-9; t += wholeStep) ticks.push(Math.round(t * 100) / 100);
+  return { top, ticks };
 }
