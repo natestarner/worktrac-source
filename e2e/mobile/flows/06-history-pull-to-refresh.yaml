@@ -23,5 +23,7 @@ name: History's pull to refresh
 - waitForAnimationToEnd:
     timeout: 10000
 - assertVisible: '.*Barbell Bench Press.*'
-- assertVisible: 'Export data'
+# The ··· menu ("History actions", which holds Export data since #731) shows only for a History
+# with something in it (Duet loop 5, N31), so it still standing means the list survived the refresh.
+- assertVisible: 'History actions'
 - assertNotVisible: "Huddle couldn't load"
