@@ -1,0 +1,104 @@
+---
+paths:
+  - "frontend/src/components/**"
+  - "frontend/src/index.css"
+  - "frontend/src/lib/visibleViewport*"
+  - "frontend/src/lib/focusTrap*"
+---
+
+# Frontend styling, chrome and dialogs
+
+Full story, measurements and tests: `docs/architecture/frontend-reference.md` (same headings) and
+`docs/architecture/design-system.md`.
+
+## Use the tokens and the primitives
+
+**A raw literal in a component is the bug**: every value is a token in `frontend/src/index.css`.
+
+- **Primitives first** (`components/shared/`): `Button`, `Card`, `Input`, `SearchInput` (every search
+  field), `IconButton`, `SectionLabel`, `EmptyState`, `BackLink`, `SegmentedToggle` (settings
+  choices), `Switch` (on/off). At most **one** `variant="primary"` per screen.
+- **A `Button` mid-action is `aria-disabled` + `aria-busy`, never `disabled`**, and its label goes
+  transparent, never `visibility: hidden`: otherwise focus drops out of the dialog and Escape dies.
+- **A child never sets `visibility: visible`**: it shows through a hidden ancestor.
+- **"← Back" is `BackLink` with `useGoBack()`**, never a bare `navigate(-1)`.
+- App settings pages are `/app/settings/<id>`; the ids are addresses, so don't rename them.
+- **Interactive things carry `className="pressable"`** and reach 44px (40px in dense rows). Press
+  feedback and the focus ring are global.
+- Vertical gaps follow the rhythm table in `design-system.md`. Shared components have no outer margin.
+- **Accents:** `--color-accent-text` for text, `--color-accent-strong` for small filled buttons,
+  `--color-accent` only for fills behind large bold text, borders, icons and focus ring (it fails AA
+  as small text). Don't "correct" it to the mark's orange. **`--color-faint` is not a text color**;
+  use `--color-muted`.
+- **Inputs stay at `--text-md` (16px)**, or iOS zooms on focus.
+- Shadows pair with the hairline: `var(--shadow-3), var(--elevation-hairline)`.
+- Guard `:hover` with `@media (hover: hover)`. Fixed chrome needs `env(safe-area-inset-*)`.
+- **Screen-filling boxes use `var(--viewport-min-height)`, never `100vh`** (build-enforced).
+
+**The brand mark:** never recolor its four circles (cream is not a surface token). Geometry lives once
+in `huddleMarkGeometry.js`. A ground that stays light in both schemes passes `hairline` explicitly. The
+wordmark in `AnimatedLockup` is static, its first render is the finished logo, and its hit area is the
+resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/README.md` first.
+
+## Sticky chrome (top)
+
+- `AppShell` renders **one** sticky box (`.app-chrome`), a contiguous run ending at the tab bar. The
+  person bar appears only at 2+ people; the lockup is never in it.
+- `.refresh-indicator-slot` and the `::after` hairline are positioned on its bottom edge: keep them in.
+- Menus hanging out of the header use `--z-header-menu`, above `--z-app-chrome`, or the chrome eats
+  their clicks.
+- Crossing 1↔2 people remounts `PersonPillBar`; new local state there must survive or not matter.
+- Pixels are proven only in `sticky-chrome.spec.ts`; jsdom has no layout.
+
+## Bottom chrome (`SessionBar`)
+
+- **One `position: fixed` box, never stacked siblings.** Its height never changes when the timer
+  starts, and it **reserves** its space.
+- **The bar itself sets `--bottom-bar-height` on `document.documentElement`**: `ServiceWorkerUpdater`
+  and `Toast` need it too. Tests must check that the END of a scrolling page clears the bar.
+- Phone status is two lines but ONE string. Past target reads "0:22 over", in words.
+- **While a timed routine plays, the bar IS the mini player** (`PlayingBar.jsx`): same place and
+  height, one button, no tray. Don't add a second fixed bar.
+- **"End workout" opens ONE sheet (`EndWorkoutSheet`)**; open state is UIContext's `endSheet`, shared
+  with the routine form (`log-screen.md`).
+  - The card and its headline are live while asking and **CAPTURED at the End tap, never recounted**.
+  - The rating ask and `tryForceUpdate` run when the sheet CLOSES after the End; the rating COUNT is
+    at the tap. Every exit after the End is `onClose`, every one before it `onCancel`.
+  - The sheet keeps one position in SessionBar's tree, or ending remounts it.
+  - `workoutHeadline.js` only chooses among the folds' answers; no arithmetic of its own.
+
+## Modals
+
+- **Every dialog goes through `Modal.jsx` and never closes on a backdrop tap.** Exits: X, a footer
+  button, Escape. Every modal has a title and a way to close. `onClose` drives X and Escape.
+- `openConfirm`: the title asks the question, the message states only the consequence.
+- The X is named "Close"; no other control in the dialog may contain that word.
+- **The page is locked by CSS** (`body:has([data-scroll-lock])`); never write `overflow` on the body.
+- Closing returns focus to the opener, else `#main-content`; never let it fall to `<body>`.
+- **The scrim is sized to the VISIBLE viewport** (`--visible-viewport-*`), not `inset: 0`.
+- **A centered dialog is centered once, then HELD** (`restTop`). Don't go back to
+  `alignItems: center` on an open dialog.
+- **The panel has no padding**; the sticky header and the content wrapper own theirs. No negative
+  margins, and keep the gap below the header on the plain wrapper
+  (`docs/incidents/2026-08-10-sticky-modal-header-clips-first-field.md`).
+- `PRCelebration` is deliberately not a `Modal`: it persists until dismissed, has its own focus trap,
+  and **keeps its scrim tap**.
+
+## Keyboard and scrolling: one mechanism (`lib/visibleViewport.js`)
+
+- `trackVisibleViewport(scrim)` publishes **on that scrim only**. ⚠️ Never on the root or app-wide:
+  every keyboard frame would restyle the page.
+- `revealFocusedField` is the one reveal. On the page it runs only in the native app.
+- A screen about one text field is a SCREEN, not an overlay (`exercise-picker.md`).
+- **History/PRs search:** the keyboard closes on Search or a tap outside, **never on a drag** (Safari
+  blanks the list). SessionBar is `display: none` while the field has focus.
+- `--sticky-chrome-clearance` is measured from `.app-chrome`, not guessed.
+
+## Freshness
+
+- Cached views paint at once; skeletons only on a genuine first load.
+- **A transient indicator must not move content.** `RefreshIndicator` is portalled into the chrome's
+  slot, resolved in an effect, with an always-mounted `.sr-only` live region. No reserved slot, no
+  in-flow pill.
+- `OfflineDataNotice` stays in flow and shows both `dataUpdatedAt` and `useOutboxCount`. It must share
+  no phrase with the banner's "N changes waiting to sync".
