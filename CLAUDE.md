@@ -7,11 +7,10 @@ household, with **each person's data kept fully separate**. Optimized for iPad a
 during workouts.
 
 ## Tech Stack
-- Frontend: React (JavaScript), Vite, TanStack Query — served by Azure Static Web Apps
+- Frontend: React (JavaScript), Vite, TanStack Query
 - Backend: Java 25, Spring Boot 4.x, Maven
 - Database: Azure SQL (SQL Server); local dev uses SQL Server in Docker
-- CI/CD: GitHub Actions, GitHub Container Registry (GHCR)
-- Hosting: Azure Container Apps (backend), Azure Static Web Apps (frontend)
+- CI/CD: GitHub Actions, GHCR. Hosting: Azure Container Apps (backend), Static Web Apps (frontend)
 
 ## Key Directories
 - `frontend/` — the app, at `app.huddle.fitness`; its API is `api.huddle.fitness` (lower:
@@ -127,11 +126,8 @@ doesn't collide. Check first before anything not worktree-scoped:
 
 ## Environment
 - Spring profiles: `local` for development, `lower` for lower env, `production` for prod.
-- **Local SQL Server is on host port 1434, not 1433.** This machine already runs another
-  project's `inttime-sqlserver` on 1433, so `worktrac-sqlserver` is mapped `-p 1434:1433` and
-  `application-local.yml` points at `localhost:1434`. Don't "fix" this back to 1433.
-  **All worktrees share this one container** — isolation comes from each using its own *database*
-  on it, not separate containers.
+- **Local SQL Server is on host port 1434, not 1433** (another project's container holds 1433). Don't
+  "fix" it back. All worktrees share the one `worktrac-sqlserver` container.
 - Every worktree gets its own ports and database; the primary `main` worktree keeps `:8080`/`:3000`.
   Design + troubleshooting: `docs/DEVELOPMENT.md`.
 - **Always start dev servers with `scripts/up.sh` (or `/run-local`), and give Nate the Tailscale
@@ -202,6 +198,5 @@ Route new documentation to the **narrowest** place that fits:
 | A post-mortem for a bug that was hard to find | A new `docs/incidents/YYYY-MM-DD-slug.md` + a row in its `README.md` |
 | A rule that genuinely applies to **every** task | Here — and only then |
 
-**Never paste subsystem detail back into this file.** If it exceeds ~250 lines, content is in the
-wrong tier. Every rule file must carry `paths:` frontmatter — one without it loads unconditionally
-and defeats the purpose.
+**Never paste subsystem detail back into this file.** Every rule file must carry `paths:` frontmatter,
+or it loads on every request.
