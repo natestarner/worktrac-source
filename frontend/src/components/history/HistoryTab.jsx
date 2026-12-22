@@ -415,6 +415,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           the empty states, because it is a key to the content -- it belongs with the controls. */}
       {showControls && (
         <div style={controlsBlockStyle}>
+          {/* A plain line across the top since Duet loop 5 (N2, round 2), not a boxed pill under
+              the tag chips. */}
+          {hasAnyRecordMark && <RecordLegend />}
           <ExerciseFilterBar
             text={filter.text}
             onTextChange={filter.setText}
@@ -433,7 +436,6 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             dateBounds={dateBounds}
             actions={historyMenuButton}
           />
-          {hasAnyRecordMark && <RecordLegend />}
         </div>
       )}
 

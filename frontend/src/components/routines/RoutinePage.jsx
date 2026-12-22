@@ -23,7 +23,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList } from '../shared/icons';
+import { IconClipboardList, IconLock } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
 import { showsTargets } from './routineDraft';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -50,7 +50,7 @@ export default function RoutinePage() {
   const fromLog = location.state?.from === 'log';
   const goBack = useGoBack(fromLog ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
-  const { account } = useAuth();
+  const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
@@ -105,6 +105,7 @@ export default function RoutinePage() {
             routine={routine}
             personId={activePersonId}
             canWrite={canWritePerson(activePersonId)}
+            ownerName={(people ?? []).find((p) => String(p.id) === String(activePersonId))?.name ?? null}
             familyAccess={hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES)}
             onStart={() => startRoutine(routine)}
             onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
@@ -244,8 +245,17 @@ function stepTime(step) {
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
 // session bar sets while it is on screen), full width, at the height of the old Start routine button.
-function PageBar({ routine, personId, canWrite, familyAccess, onStart, onOpenPlayer, onEdit }) {
-  if (!canWrite) return null;
+function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart, onOpenPlayer, onEdit }) {
+  // Someone else's routine: whose it is, with a lock, where Start would be (Duet loop 5, N23), as the
+  // card does. In flow, not the sticky bar: there is nothing to press.
+  if (!canWrite) {
+    return (
+      <p className="routine-page-viewonly">
+        <IconLock size={16} />
+        {ownerName ? `${ownerName}’s routine` : 'View only'}
+      </p>
+    );
+  }
   const editable = routine.editable !== false;
   const targets = !editable && familyAccess && showsTargets(routine);
   return (

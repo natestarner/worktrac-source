@@ -129,9 +129,12 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
 // an empty range keeps a 0-4 axis so the chart still has a scale.
 function roundAxis(max) {
   if (!(max > 0)) return { top: 4, ticks: [0, 1, 2, 3, 4] };
-  const rough = max / 4;
+  // Up to five steps, each a round whole number: 2.5 only from 25 up, so a count of workouts never
+  // reads 0, 2.5, 5, 7.5, 10 (Duet loop 5, round 1).
+  const rough = max / 5;
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= rough);
+  const multipliers = power >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10];
+  const step = multipliers.map((m) => m * power).find((s) => s >= rough);
   const wholeStep = Math.max(1, step);
   const top = Math.ceil(max / wholeStep) * wholeStep;
   const ticks = [];

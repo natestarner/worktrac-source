@@ -432,7 +432,6 @@ export default function RoutinesTab() {
             ))}
           </div>
           <div className="empty-state-title routines-empty-title">No routines yet.</div>
-          <div className="empty-state-body">Build one from your exercise library, then starting a workout is one tap.</div>
           {newRoutineButton(undefined, { filled: true })}
         </div>
       )}

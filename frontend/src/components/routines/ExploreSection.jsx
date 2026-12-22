@@ -12,9 +12,8 @@ import { sharedRoutinePath } from './routineRoutes';
 // second view, behind its "My routines | Explore" switch, which shows only while the gallery has a
 // routine switched on (GET /api/gallery answers with none), so a household never sees an empty shelf.
 //
-// The creator's cover is their photo at /gallery/<key>.webp, cropped to the box (object-fit: cover)
-// around the creator's own focus point; with no photo for that key (or one that fails to load) it is a
-// plain cover with the Huddle mark and the creator's name. A card opens the routine's shared page,
+// A small "From Huddle" line (the mark and the creator's name) heads the cards. A card opens the
+// routine's shared page,
 // where Add makes the person's own copy. Read from the warmed gallery (offlineCacheWarm), so it shows
 // as last read in every mode; with nothing held it shows nothing, as when nothing is switched on.
 //
@@ -31,7 +30,7 @@ export default function ExploreSection({ owned = [] }) {
       {/* An h2 so the cards' h3 names don't skip a level under the screen's h1 (axe heading-order).
           Visually the switch above already says Explore. */}
       <h2 className="sr-only">Explore</h2>
-      <CreatorCover creator={creator} />
+      <CreatorLine creator={creator} />
       <ExploreRow>
         {routines.map((shared) => (
           <ExploreCard
@@ -73,24 +72,15 @@ function ExploreRow({ children }) {
   );
 }
 
-function CreatorCover({ creator }) {
-  const [failed, setFailed] = useState(false);
-  const src = /^[a-z0-9-]{1,40}$/.test(creator.key ?? '') ? `/gallery/${creator.key}.webp` : null;
-  const showPhoto = src && !failed;
+// "From Huddle" as one small line at the top of the view (Duet loop 5, N12, Nate's option 3): the
+// mark and the creator's name. It replaced an 88px cover (a photo, or the mark on the brand ground),
+// which pushed the cards down for a label.
+function CreatorLine({ creator }) {
   return (
-    <div className={`explore-cover${showPhoto ? '' : ' explore-cover--plain'}`}>
-      {!showPhoto && <HuddleMark size={48} hairline="transparent" className="explore-cover-mark" />}
-      {showPhoto && (
-        <img
-          src={src}
-          alt=""
-          decoding="async"
-          style={{ objectPosition: creator.photoFocus || '50% 50%' }}
-          onError={() => setFailed(true)}
-        />
-      )}
-      <span className="explore-cover-name">{`From ${creator.name}`}</span>
-    </div>
+    <p className="explore-from">
+      <HuddleMark size={18} className="explore-from-mark" />
+      <span>{`From ${creator.name}`}</span>
+    </p>
   );
 }
 

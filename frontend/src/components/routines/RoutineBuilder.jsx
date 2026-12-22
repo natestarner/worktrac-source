@@ -128,7 +128,7 @@ export default function RoutineBuilder() {
   const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft } = useAppState();
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
-  const { openConfirm, showToast } = useUI();
+  const { showToast } = useUI();
   const { routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
@@ -239,16 +239,16 @@ export default function RoutineBuilder() {
     goBack();
   }
 
-  // Ask before throwing changes away (Nate, Dec 3); with nothing changed, just go.
+  // Cancel never asks and never throws work away (Duet loop 5, N20): with changes, the draft stays and
+  // the Routines list offers it back ("Unsaved changes", Continue / Discard), which is where
+  // discarding happens. With nothing changed there is nothing to keep, so the draft goes.
   function handleBack() {
     if (!isDraftDirty(draft)) {
       leave();
       return;
     }
-    openConfirm('Your changes to this routine will be lost.', leave, {
-      title: 'Discard changes?',
-      confirmLabel: 'Discard',
-    });
+    leavingRef.current = true;
+    goBack();
   }
 
   function openAddScreen() {

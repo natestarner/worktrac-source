@@ -232,7 +232,6 @@ export default function TrendsTab() {
           <EmptyState
             fan={EMPTY_FAN}
             title="No workouts logged yet"
-            body="Trends will show up here once a few sessions are in the books."
             action={
               <Button variant="primary" onClick={() => navigate('/app/log')}>
                 Log a workout
@@ -246,7 +245,7 @@ export default function TrendsTab() {
             body={
               overview.hasAnyHistory
                 ? 'Try a wider range.'
-                : 'Trends will show up here once a few sessions are in the books.'
+                : 'Trends show up here after a few workouts.'
             }
           />
         )}

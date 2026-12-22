@@ -75,6 +75,15 @@ export default function HelpTab() {
   const goBack = useGoBack();
   const { hash } = useLocation();
   const [openId, setOpenId] = useState(() => sectionFromHash(hash) || null);
+  // A router navigation to another section while already on Help (a Link to /app/help#trends)
+  // changes only `hash`, with no hashchange: open that section too, not just scroll to its heading
+  // (Duet loop 5, round 1). Adjusted during render, so the body is drawn before the scroll below.
+  const [openedForHash, setOpenedForHash] = useState(hash);
+  if (hash !== openedForHash) {
+    setOpenedForHash(hash);
+    const section = sectionFromHash(hash);
+    if (SECTIONS.some((s) => s.id === section)) setOpenId(section);
+  }
   const [query, setQuery] = useState('');
   // The ids of the sections whose text holds the search, or null while there is no search. Read
   // from the rendered sections themselves, so the search covers exactly what the page says.
@@ -161,7 +170,7 @@ export default function HelpTab() {
     }
     if (!id) return;
     const target = document.getElementById(id);
-    if (target) target.scrollIntoView();
+    if (target) requestAnimationFrame(() => target.scrollIntoView());
   }, [hash]);
 
   return (

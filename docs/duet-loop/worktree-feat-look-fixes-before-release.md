@@ -95,7 +95,7 @@ nothing else of that household was writing at the time, so the other side of eac
   master-db read on lower) before changing anything. backend-core.md says not to add a backend retry;
   any fix would be to the insert's locking, and needs Nate's yes.
 
-## P4 (does not reproduce on this branch)
+## P4 (does not reproduce on this branch; dropped by Duet after round 1)
 
 Measured at 390x844 with a family timed routine playing (a Playwright script against the local stack): Routines'
 last card's Start ends at 741px, the bar starts at 791px; Explore, Log, 844x390 and 1024x768 all
@@ -125,6 +125,14 @@ something to save, Save at the top, Timed/Family are switches); Help specs (sect
 empty-state and ··· menu specs; PRs row and filter specs; Trends empty specs; App settings specs
 (list + per-setting pages); regenerate `huddle-help.json` (helpExport.test) for the new Help text.
 
+Added by round 2: the empty-state bodies that went (PRsTab.test `/board starts filling in/`,
+free-window-notice.spec, intermittent-errors.spec's Routines text, RoutinesTab.test's empty body);
+builder Cancel no longer asks (routines.spec "Discard changes?" in the builder, RoutineBuilder.test;
+the Routines list's own Discard stays); the Explore "From Huddle" line (ExploreSection.test should
+still pass); a routine page you can't change shows the lock line (new coverage); the weekly chart's
+whole-number axis (roundAxis cases); Help opens a section on router navigation; the bodyweight
+caption (`captionVolumeKind`).
+
 ## Rounds
 
 ### Round 1 (Dec 21)
@@ -134,6 +142,44 @@ all five guard scripts green. A Playwright smoke over History, PRs, Trends, Rout
 Help (+ search), App settings and Billing, light and dark, 390px and 1440px, had no page errors;
 at 1440 the logo, person pills, tabs and content all start at the same x (N30).
 
+### Round 2 (Dec 21)
+
+Duet's round 1: 26 of 35 passed. Fixed:
+
+1. **N12 Explore**: the gray "From Huddle" banner is gone; a small "From Huddle" line (18px mark)
+   sits under the header row (Nate's option 3). The cover photo and its `onError` went with it, so
+   that sentence left `resilience.md`'s register row.
+2. **N20 builder Cancel** keeps the draft with no question (the notes said so; the code asked
+   "Discard changes?"). A changed draft stays as the Routines list's "Unsaved changes" card.
+3. **N25** weekly chart axis: whole-number steps below 10 (1, 2, 5, 10), so 0-10 workouts reads
+   0, 2, 4, 6, 8, 10; 2.5 steps only from 10 up.
+4. **N2 History** records key: a plain line (icons, "Records", ?) across the top of the controls,
+   above the tag chips, no box.
+5. **N23** someone else's routine page: the lock and "Nate's routine" where Start would be.
+6. **N21** empty states: titles only on PRs and Routines; Trends says "Trends show up here after a
+   few workouts." ("in the books" gone).
+7. **N18 Help**: a router link to `/app/help#trends` while on Help opens that section, not just
+   scrolls (adjusted during render, so no new effect).
+8. **N30 at 1440**: the Log page's routine row no longer bleeds past the column; from 900px it stops
+   at the column edge with a 32px fade.
+9. **N22**: the Log row's card tags stay on one line; Shared gives way there (it is still on the
+   Routines tab and the routine page).
+10. **About sheet**: side by side, the two lists share their heading row (subgrid), so the names
+    start level when "Secondary muscles" wraps.
+11. **Bodyweight last time**: a page's caption totals reps when that day's sets were all
+    bodyweight, even on an exercise that has carried weight ("Dec 22 · 30 reps", not "0 lb").
+    Display only; the volume record keeps the exercise's one kind.
+12. **Shared page at 320x700**: below 760px tall the Add/Open bar ends the page instead of riding
+    over the cover and the first step (measured signed in: the two-line bar covered 545-648 of
+    700). Taller screens keep it sticky, with a hairline above it now.
+
+Left alone, per Duet: P4 (dropped); Ben's card showing "Nate is doing this now" for 6+ minutes
+(live-run timing, out of bounds this loop). Stripe checkout and "Continue with" get checked on lower.
+
+Compile-only: `npm run lint` (no new warnings), `npx vite build`, all five guard scripts green; a
+Playwright check measured items 8-12 and Help (1440 row 176-1248 = the column; tags 22px at 375;
+both muscle lists' first row at the same y; Help's Trends section expanded; no page errors).
+
 ## Status
 
-Round 1 built and waiting for Duet's test pass. Local: http://nate-alienware:3017/dev-login.
+Round 2 built and waiting for Duet's test pass. Local: http://nate-alienware:3017/dev-login.

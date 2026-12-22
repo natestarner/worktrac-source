@@ -1886,6 +1886,18 @@ p.routine-round-rest {
   gap: var(--space-1) var(--space-2);
 }
 
+/* In the Log page's row the card is narrow: the tags stay on one line (Duet loop 5, round 1: Family,
+   Timed and Shared wrapped at 375). Shared is the routine's owner's detail, still on the Routines tab
+   and the routine page, so it gives way here. */
+.picker-routines .routine-card-tags {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.picker-routines .routine-tag--shared {
+  display: none;
+}
+
 .routine-card-meta,
 .routine-card-who,
 .routine-card-note {
@@ -2465,6 +2477,16 @@ p.routine-round-rest {
   min-height: 52px;
 }
 
+.routine-page-viewonly {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
 /* --- Sharing by link and Explore (Duet loop 2) ------------------------------------------------------
    SharedRoutinePage (the /r/ link standing on its own, signed out), ShareSheet and ExploreSection. */
 .shared-routine-public {
@@ -2484,6 +2506,16 @@ p.routine-round-rest {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+/* A short screen (Duet loop 5, round 1: 320x700 signed in): the app's chrome, the session bar and
+   this two-line bar left ~330px, and the bar sat over the cover and the first step. There the bar
+   ends the page instead of riding over it. */
+@media (max-height: 760px) {
+  .shared-routine-bar {
+    position: static;
+  }
 }
 
 .shared-routine-bar-hint {
@@ -2748,57 +2780,20 @@ p.routine-round-rest {
   margin-top: var(--space-6);
 }
 
-.explore-cover {
-  position: relative;
-  height: 88px;
-  margin-top: var(--space-2);
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--color-subtle-bg);
-}
-
-.explore-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* The photo's name sits on a dark fade so it reads on any photo. */
-.explore-cover-name {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: var(--space-6) var(--space-4) var(--space-3);
-  background: linear-gradient(to top, color-mix(in srgb, var(--color-dark) 70%, transparent), transparent);
-  color: var(--color-toast-text);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-}
-
-/* No photo: the brand card's warm dark ground (fixed in both themes, like the workout card) with the
-   mark centred and the name under it, so it reads as Huddle's rather than unfinished (round 1). The
-   mark's hairline is off: this ground is dark in both schemes. */
-.explore-cover--plain {
+/* "From Huddle": one small line heading the cards (Duet loop 5, N12, option 3). */
+.explore-from {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  background: linear-gradient(180deg, var(--brand-card-top), var(--brand-card-bottom));
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
-.explore-cover--plain .explore-cover-name {
-  position: static;
-  padding: 0;
-  background: none;
-  color: var(--brand-card-ink);
-  font-size: var(--text-md);
-}
-
-.explore-cover-mark {
+.explore-from-mark {
   display: block;
+  flex-shrink: 0;
 }
 
 /* The cards scroll sideways with no scrollbar (as a card's drawings do), and the frame fades the
@@ -3307,6 +3302,17 @@ button.search-trigger:active {
 
 .picker-routines::-webkit-scrollbar {
   display: none;
+}
+
+/* Wider than the column (N30, Duet loop 5 round 1): the panel's edge is no longer the screen's, so
+   the row stops at the content's edge and fades there instead of running 24px past it. */
+@media (min-width: 900px) {
+  .picker-routines {
+    margin-inline: 0;
+    padding-inline: 0;
+    scroll-padding-inline: 0;
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--space-8)), transparent);
+  }
 }
 
 .picker-routines > .routine-card {
@@ -4964,7 +4970,20 @@ button.person-row {
 @container (min-width: 320px) {
   .exercise-about-head .exercise-about-lists {
     grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
+    gap: 0 var(--space-4);
+  }
+
+  /* Side by side, the two headings share a row (subgrid), so when "Secondary muscles" wraps at 390
+     its names still start level with the primary ones (Duet loop 5, round 1). */
+  .exercise-about-head .exercise-about-list {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-content: start;
+  }
+
+  .exercise-about-head .exercise-about-list h3 {
+    align-self: end;
   }
 }
 
@@ -7282,9 +7301,9 @@ button.person-row {
   align-self: flex-start;
   max-width: 100%;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  background: var(--color-subtle-bg);
-  border-radius: var(--radius-md);
+  /* A plain line, no box (Duet loop 5, round 2). The ? keeps its 40px target; the negative block
+     margin keeps the line only as tall as the icons, as BackLink does. */
+  margin-block: calc(var(--space-2) * -1);
   font-size: var(--text-xs);
   color: var(--color-muted);
 }

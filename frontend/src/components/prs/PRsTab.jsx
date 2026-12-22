@@ -234,7 +234,6 @@ function PRsTabContent() {
         <EmptyState
           fan={EMPTY_FAN}
           title={`No PRs yet for ${activePersonName}.`}
-          body="Log a set and the board starts filling in."
           action={
             <Button variant="primary" onClick={() => navigate('/app/log')}>
               Log a set
