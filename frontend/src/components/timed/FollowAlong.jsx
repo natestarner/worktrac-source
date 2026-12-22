@@ -3,7 +3,6 @@ import {
   STARTER_SILENT_MS,
   followerLines,
   followerStatusText,
-  runningForText,
   starterGoneNote,
   starterQuietText,
   starterSilenceMs,
@@ -44,7 +43,8 @@ export function FollowerControls({ play, view, now }) {
   );
 }
 
-// The STARTER's phone: who was invited, who joined on their own phone, and where each one is.
+// The STARTER's phone, under the names: who was invited, who joined on their own phone, and where each
+// one is. No line above them: "You're running this for Max" left out everyone else in the run (Nate, Dec 22).
 // Nothing when the group knows nobody. Only ever on the phone that started the run: a phone that went
 // its own way runs its own clock but is not the starter, and listed itself ("On Max's phone" on Max's
 // phone; Duet, Dec 16).
@@ -53,10 +53,8 @@ export function StarterPresence({ play, now, personOf }) {
   if (play.role !== 'starter' || !group?.view) return null;
   const lines = followerLines(group.view, run, { heardAt: group.heardAt, now, nameOf: (id) => personOf(id).name });
   if (lines.length === 0) return null;
-  const heading = runningForText(lines);
   return (
     <section className="player-presence" aria-label="On their own phones">
-      {heading && <p className="player-presence-head">{heading}</p>}
       <ul className="player-presence-list">
         {lines.map((line) => (
           <li key={line.personId} className={`player-presence-row player-presence-row--${rowTone(line)}`}>

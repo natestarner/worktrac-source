@@ -321,15 +321,6 @@ export function followerLines(view, run, { heardAt, now, nameOf }) {
     });
 }
 
-// "You're running this for Sam and Alex": everyone this phone's taps drive, from Start. Someone
-// invited and not here yet is in this phone's run (on its lanes) until they join, and following once
-// they have, so they are named throughout; the header used to wait for the join, which read as the
-// starter not running it for anyone (Duet, Dec 17). Someone who left or went their own way is not.
-export function runningForText(lines) {
-  const names = lines.filter((l) => l.state === 'following' || l.state === 'invited').map((l) => l.name);
-  return names.length ? `You're running this for ${namesText(names)}` : null;
-}
-
 // A following phone: how long since the starter's phone was last heard from, by the server (its
 // `starterSeenAt`) plus however long since this phone last heard the server. Before any answer, since
 // the phone started following (`since`).

@@ -76,14 +76,14 @@ for (const others of [['Sam'], ['Sam', 'Alex']]) {
       expect(list.scroll, at).toBeLessThanOrEqual(list.client + 1);
       expect(list.overflowY, at).toBe('visible');
 
-      // From three people: two per row at every size, an odd last one in the left half (Nate, Dec 22).
-      if (everyone.length > 2) {
-        // offsetLeft/Top, not the drawn box: the tiles slide in as each step starts.
-        const tiles = await lanes
-          .getByRole('listitem')
-          .evaluateAll((els) => (els as HTMLElement[]).map((el) => ({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth })));
-        expect(tiles[1].y, at).toBe(tiles[0].y);
-        expect(tiles[1].x, at).toBeGreaterThan(tiles[0].x);
+      // Two per row at every size, an odd last one in the left half (Nate, Dec 22).
+      // offsetLeft/Top, not the drawn box: the tiles slide in as each step starts.
+      const tiles = await lanes
+        .getByRole('listitem')
+        .evaluateAll((els) => (els as HTMLElement[]).map((el) => ({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth })));
+      expect(tiles[1].y, at).toBe(tiles[0].y);
+      expect(tiles[1].x, at).toBeGreaterThan(tiles[0].x);
+      if (tiles.length > 2) {
         expect(tiles[2].y, at).toBeGreaterThan(tiles[0].y);
         expect(tiles[2].x, at).toBe(tiles[0].x);
         expect(Math.abs(tiles[2].width - tiles[0].width), at).toBeLessThanOrEqual(1);
@@ -108,14 +108,12 @@ for (const others of [['Sam'], ['Sam', 'Alex']]) {
       await expect(clock, at).toBeInViewport();
     }
 
-    // Nate's rule (loop 4): three people and no note fit a 320x568 phone with nothing to scroll.
-    if (everyone.length === 3) {
-      await page.setViewportSize({ width: 320, height: 568 });
-      // Polled: the step's picture gives back its room a frame after the screen shrinks.
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
-        .toBeLessThanOrEqual(0);
-    }
+    // Nate's rule (loop 4): two or three people and no note fit a 320x568 phone with nothing to scroll.
+    await page.setViewportSize({ width: 320, height: 568 });
+    // Polled: the step's picture gives back its room a frame after the screen shrinks.
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+      .toBeLessThanOrEqual(0);
 
     // With room to spare (a desktop window), the player is still one screen: nothing to scroll.
     await page.setViewportSize(SIZES[SIZES.length - 1]);

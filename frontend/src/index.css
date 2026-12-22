@@ -8608,13 +8608,6 @@ button.person-row {
   padding: var(--space-1) 0;
 }
 
-.player-presence-head {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
 .player-presence-list {
   display: flex;
   flex-wrap: wrap;
@@ -9291,7 +9284,7 @@ button.person-row {
   background: var(--person-color);
 }
 
-/* One lane per person, two per row from three people (below). Every lane always shows at its full height and
+/* One lane per person, two per row for a family (below). Every lane always shows at its full height and
    never scrolls inside itself (Duet, Dec 14): when they don't fit, the player page grows and scrolls
    (.player's min-height). They still never spill over the Next bar and the controls (Nate, Dec 10):
    those come after them in the column. */
@@ -9330,12 +9323,12 @@ button.person-row {
   flex: none;
 }
 
-/* Together, the rows sit closer: three people fit on a phone in a browser (Nate, Dec 11). */
+/* Together, the tiles sit closer (Nate, Dec 11). */
 .player-lane-list:has(> .player-lane + .player-lane) {
   gap: var(--space-1);
 }
 
-/* One row per person, as in the hand-off: initial, name, target on the right, check. */
+/* The lane alone on the player: name, target on the right. A family's tiles are .player--crowd's, below. */
 .player-lane {
   display: flex;
   align-items: center;
@@ -9425,7 +9418,7 @@ button.person-row {
   background: var(--color-success);
 }
 
-/* Three people or more: two tiles per row at every screen size, the name over the target (Nate, Dec 22).
+/* Two people or more: two tiles per row at every screen size, the name over the target (Nate, Dec 22).
    On a step that waits, the check's ring says whose it is, so the initial circle goes. */
 .player--crowd .player-lane-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -9985,10 +9978,10 @@ button.person-row {
   }
 }
 
-/* A family of three or more on a short screen (up to 600px tall: a small phone in a browser, a phone on
-   its side): everything around the tiles packs closer, so a family of three at 320x568 keeps Pause on
-   screen with no scrolling (Duet loop 4 round 2: the page was 652-692px tall). Half gaps, a smaller
-   clock and ticks, the starter's note on two short lines, a one-line step name, a smaller Pause. */
+/* A family on a short screen (up to 600px tall: a small phone in a browser, a phone on its side):
+   everything around the tiles packs closer, so a family of three at 320x568 keeps Pause on screen with
+   no scrolling (Duet loop 4 round 2: the page was 652-692px tall). Half gaps, a smaller clock and ticks,
+   smaller lines for people on their own phones, a one-line step name, a smaller Pause. */
 @media (max-height: 600px) {
   .player--crowd {
     gap: var(--space-1);
@@ -10012,7 +10005,6 @@ button.person-row {
     gap: 0;
   }
 
-  .player--crowd .player-presence-head,
   .player--crowd .player-presence-row {
     font-size: var(--text-xs);
   }

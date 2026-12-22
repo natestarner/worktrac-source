@@ -987,8 +987,8 @@ save (phase 5), so in-player logging can later go through the same save path. It
   starter's phone it offers "Continue on your own" (`goOwnWay`): the run becomes this phone's, and
   the starter's phone shows "Left at step N".
 - **The starter's phone keeps everyone in view** (`StarterPresence`, only when `play.role ===
-  'starter'`: a phone that went its own way listed itself, Duet Dec 16): "You're running this for
-  Sam and Alex" (from Start: invited people are named too, Duet Dec 17), and a line per person from `groupRun.js#followerLines`: "Invited, not here yet",
+  'starter'`: a phone that went its own way listed itself, Duet Dec 16): under the names, in the markup
+  too, from Start (Duet Dec 17), a line per person and no sentence above them (Nate, Dec 22), from `groupRun.js#followerLines`: "Invited, not here yet",
   "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4", "Finished on their own"
   (V151) or "Not connected" (10s without a check-in), in body text with a dot per state. They
   leave this phone's run (`away`: off the lanes, the Who's in it sheet says "On their own phone",

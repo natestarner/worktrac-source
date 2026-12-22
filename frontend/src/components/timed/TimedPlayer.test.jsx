@@ -159,7 +159,7 @@ describe('TimedPlayer', () => {
     setRun(runAt(1, 1_000, { people, steps }));
     mount();
     const lanes = screen.getByRole('list', { name: 'Targets' });
-    expect(lanes).toHaveTextContent('Nate50 lb × 10');
+    expect(lanes).toHaveTextContent('Nate50lb×10');
     expect(lanes).toHaveTextContent('Max\u2013');
   });
 
@@ -280,11 +280,18 @@ describe('TimedPlayer', () => {
     expect(again.container.querySelectorAll('.finish-badge')).toHaveLength(2);
   });
 
-  it('from three people, writes each target tight and gives each check its person\u2019s color', () => {
+  it('alone, keeps the one full row and the spaced target', () => {
+    setRun(runAt(1, 1_000));
+    mount();
+    expect(screen.getByRole('region', { name: 'Routine player' })).not.toHaveClass('player--crowd');
+    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
+  });
+
+  it('from two people, writes each target tight and gives each check its person\u2019s color', () => {
     useAuth.mockReturnValue({
-      people: [{ id: 7, name: 'Nate', color: 'plum' }, { id: 8, name: 'Max', color: 'teal' }, { id: 9, name: 'Lily', color: 'olive' }],
+      people: [{ id: 7, name: 'Nate', color: 'plum' }, { id: 8, name: 'Max', color: 'teal' }],
     });
-    const people = [7, 8, 9].map((personId) => ({ personId, runKey: `k${personId}`, from: 0, to: null }));
+    const people = [7, 8].map((personId) => ({ personId, runKey: `k${personId}`, from: 0, to: null }));
     const steps = [{ ...STEPS[0], stepMode: 'until_done', durationSeconds: null }, STEPS[1]];
     setRun(runAt(1, 1_000, { people, steps }));
     mount();
@@ -317,9 +324,9 @@ describe('TimedPlayer', () => {
     mount();
 
     expect(screen.getByText('Nate')).toBeInTheDocument();
-    expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText('50lb×10')).toBeInTheDocument();
     expect(screen.getByText('Max')).toBeInTheDocument();
-    expect(screen.getByText('30 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText('30lb×10')).toBeInTheDocument();
   });
 
   it('pauses, skips, goes back and adds time through the run', () => {
@@ -489,8 +496,11 @@ describe('following a family routine on your own phone (phase 6)', () => {
       view: { serverNow: now, members: [{ personId: 8, followState: 'following', seg: 1, lastSeenAt: now, joinedAt: now }] },
     };
     mount();
-    expect(screen.getByText("You're running this for Max")).toBeInTheDocument();
-    expect(screen.getByText("On Max's phone · Step 1")).toBeInTheDocument();
+    const row = screen.getByText("On Max's phone · Step 1");
+    // After the names and before the Next bar, in the order it is read out too (Duet loop 6).
+    expect(document.querySelector('.player-stage').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.player-dock').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.queryByText(/running this for/)).toBeNull();
     expect(screen.getByRole('button', { name: 'End' })).toBeInTheDocument();
   });
 });

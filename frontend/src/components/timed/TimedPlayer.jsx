@@ -62,8 +62,8 @@ import askToLeave from './askToLeave';
 // Top to bottom: End | the routine's name over "Round 2 of 3 · Step 3 of 5" | people, minimize; the
 // named-parts progress bar (a button: it opens the whole routine, to read, never to jump); what is on
 // now (picture, name, note); the clock and its tick line (or, on a step that waits for Done, the count-up
-// counter with each person's check-in dot); one lane per person with their own target; the Next bar;
-// the transport controls.
+// counter with each person's check-in dot); one lane per person with their own target; where anyone on
+// their own phone is; the Next bar; the transport controls.
 //
 // Leaving it -- the minimize button, Back, a tab -- never stops anything: the run plays on, the mini
 // player (SessionBar) carries it, and tapping it comes back here. There is one way to stop, End, and
@@ -227,7 +227,7 @@ function Playing() {
   return (
     <section
       className={`player${view.paused ? ' player--paused' : ''}${locked ? ' player--locked' : ''}${
-        view.people.length > 2 ? ' player--crowd' : ''
+        together ? ' player--crowd' : ''
       }`}
       aria-label="Routine player"
     >
@@ -267,8 +267,6 @@ function Playing() {
           <span className="player-progress-left">{leftShortText(view)}</span>
         </span>
       </button>
-
-      {!following && <StarterPresence play={play} now={now} personOf={personOf} />}
 
       <div
         className={`player-stage player-stage--${view.kind}${hero ? ' player-stage--hero' : ''}`}
@@ -323,6 +321,8 @@ function Playing() {
 
         <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
       </div>
+
+      {!following && <StarterPresence play={play} now={now} personOf={personOf} />}
 
       {/* The dock: the Next bar and the controls under it. It stays on screen at the bottom whenever
           the page is taller than the screen and scrolls (index.css); where everything fits, that does
@@ -513,7 +513,7 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
       <ul className="player-lane-list" ref={lanesRef} aria-label="Targets">
         {view.people.map((id) => {
           const person = personOf(id);
-          const value = targetText(focusStep?.targets?.[id], { tight: view.people.length > 2 }) ?? (length || '–');
+          const value = targetText(focusStep?.targets?.[id], { tight: together }) ?? (length || '–');
           const isChecked = checked.has(String(id));
           return (
             // On a step that waits, the whole tile checks the person (Duet loop 4 round 2: at 320 only the

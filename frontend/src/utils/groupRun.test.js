@@ -14,7 +14,6 @@ import {
   namesText,
   parseSnapshot,
   rejoinGroup,
-  runningForText,
   starterGoneNote,
   starterQuietText,
   starterSilenceMs,
@@ -306,7 +305,6 @@ describe('what each phone says about the others', () => {
     const own = { ...view, members: [{ personId: 2, followState: 'own', seg: 3, lastSeenAt: at(99_000), joinedAt: at(1) }] };
     const [line] = followerLines(own, starterRun(), { heardAt: 0, now: 0, nameOf });
     expect(line.text).toBe('On their own · Step 3');
-    expect(runningForText([line])).toBeNull();
   });
 
   it('says "Finished on their own" for someone who left having reached the end alone (V151)', () => {
@@ -322,20 +320,15 @@ describe('what each phone says about the others', () => {
     expect(lines[0].text).toBe('Not connected');
   });
 
-  it('says who the starter is running it for: those following and those invited', () => {
-    const lines = followerLines(view, starterRun(), { heardAt: 0, now: 0, nameOf });
-    expect(runningForText(lines)).toBe("You're running this for Sam, Alex and Max");
-    expect(runningForText([])).toBeNull();
+  it('joins names into a sentence', () => {
+    expect(namesText(['A'])).toBe('A');
     expect(namesText(['A', 'B', 'C'])).toBe('A, B and C');
   });
 
-  it('names someone invited from Start, before they join (Duet, Dec 17)', () => {
+  it('shows someone invited from Start, before they join (Duet, Dec 17)', () => {
     const invited = { ...view, members: [{ personId: 2, followState: null, invitedAt: at(1) }] };
     const lines = followerLines(invited, starterRun(), { heardAt: 0, now: 0, nameOf });
     expect(lines[0].text).toBe('Invited, not here yet');
-    expect(runningForText(lines)).toBe("You're running this for Sam");
-    const left = { ...view, members: [{ personId: 2, followState: 'left', seg: 2, lastSeenAt: at(1), joinedAt: at(1) }] };
-    expect(runningForText(followerLines(left, starterRun(), { heardAt: 0, now: 0, nameOf }))).toBeNull();
   });
 
   it('measures the starter\'s silence from the server, plus time since this phone heard it', () => {
