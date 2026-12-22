@@ -40,11 +40,9 @@ cd frontend && npm run lint && npm test   # oxlint, then frontend tests (both re
   (`npm run lint`, part of `frontend-ci`).
 - **SQL is T-SQL, not MySQL/Postgres** — applies to migrations and native queries alike:
   `IDENTITY(1,1)` not `AUTO_INCREMENT`, `NVARCHAR` not `VARCHAR`, `BIT` not `BOOLEAN`, `GETDATE()`
-  not `NOW()`, `DATETIME2` not `TIMESTAMP`, `TOP(n)` not `LIMIT n`, `ISNULL()` not `IFNULL()`
-  (`COALESCE()` works too).
-- CORS is configured globally in `CorsConfig.java` — do not add `@CrossOrigin` to individual
-  controllers. Allowed origins come from the `CORS_ALLOWED_ORIGINS` environment variable, not
-  hardcoded values.
+  not `NOW()`, `DATETIME2` not `TIMESTAMP`, `TOP(n)` not `LIMIT n`, `ISNULL()` not `IFNULL()`.
+- CORS is configured globally in `CorsConfig.java`, from the `CORS_ALLOWED_ORIGINS` environment
+  variable. Don't add `@CrossOrigin` to controllers.
 - Database schema changes go in Flyway migration files, never manual DDL.
 - Never set `spring.jpa.hibernate.ddl-auto` to anything other than `validate`.
 - Every query must filter by the active person — see "Deeper context" below.
@@ -133,8 +131,7 @@ doesn't collide. Check first before anything not worktree-scoped:
 - **Always start dev servers with `scripts/up.sh` (or `/run-local`), and give Nate the Tailscale
   URL it prints, never localhost:** `http://nate-alienware:<FRONTEND_PORT>`, with
   `http://100.118.31.23:<FRONTEND_PORT>` as the fallback. He tests from his phone. The dev server
-  listens on every interface and the app reaches the API through Vite's `/api` proxy, so that one
-  port is all a phone needs (`docs/DEVELOPMENT.md`, "Opening it from your phone").
+  listens on every interface (`docs/DEVELOPMENT.md`, "Opening it from your phone").
 - **NEVER commit passwords, tokens, or connection strings to code.**
 - Production is always warm (`min-replicas=1`); lower scales to 0, so cold starts happen there. Both
   databases are Basic tier. Sizes and scale rules live in the deploy repo's `infra/`.
