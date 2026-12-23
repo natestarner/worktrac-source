@@ -91,17 +91,11 @@ export default function SignInMethodsSection() {
       <div style={cardStyle}>
         {connected.map((c) => (
           <div key={c.provider} style={rowStyle}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <ProviderLogo provider={c.provider} size={18} />
-                <span>{NAMES[c.provider] ?? c.provider}</span>
-              </div>
-              <div style={hintStyle}>
-                {onlyWayIn
-                  ? 'Your only way to sign in. Set a password before disconnecting it.'
-                  : `Connected · since ${formatDate(c.connectedAt)}`}
-              </div>
-            </div>
+            <ProviderAbout provider={c.provider}>
+              {onlyWayIn
+                ? 'Your only way to sign in. Set a password before disconnecting it.'
+                : `Connected · since ${formatDate(c.connectedAt)}`}
+            </ProviderAbout>
             {!onlyWayIn && (
               <OfflineDisabledWrap message="Disconnecting needs a connection.">
                 <button
@@ -119,8 +113,8 @@ export default function SignInMethodsSection() {
           </div>
         ))}
         {offerable.length > 0 && (
-          <div style={{ marginTop: connected.length > 0 ? 'var(--space-4)' : 0 }}>
-            <div style={{ ...hintStyle, marginBottom: 'var(--space-3)' }}>
+          <div className="provider-offer">
+            <div className="provider-offer-hint">
               Sign in with one tap. Your password keeps working too.
             </div>
             <OfflineDisabledWrap message="Connecting needs a connection.">
@@ -129,6 +123,7 @@ export default function SignInMethodsSection() {
                 // "Continue with Apple / Google", the providers' own wording (Duet loop 5, N27);
                 // Google's rendered button draws its continue_with text to match.
                 verb="Continue with"
+                describe={(provider) => <ProviderAbout provider={provider}>Not connected</ProviderAbout>}
                 disabled={!online || pending}
                 onToken={connect}
                 onError={(err) => showToast(err?.signInFailure ? err.message : "Couldn't reach the sign-in service. Try again.")}
@@ -138,6 +133,19 @@ export default function SignInMethodsSection() {
         )}
       </div>
     </>
+  );
+}
+
+// A provider's mark, name and state: the left half of its row, connected or not.
+function ProviderAbout({ provider, children }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+        <ProviderLogo provider={provider} size={18} />
+        <span>{NAMES[provider] ?? provider}</span>
+      </div>
+      <div style={hintStyle}>{children}</div>
+    </div>
   );
 }
 

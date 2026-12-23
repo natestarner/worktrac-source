@@ -27,6 +27,7 @@ import jakarta.persistence.PersistenceContext;
 import java.net.URI;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -219,7 +220,16 @@ public class RoutineShareService {
     }
 
     SharedRoutineDto toShared(Routine routine) {
-        return toShared(routine, creatorOf(routine), imageRepository.byExercise());
+        return toShared(routine, creatorOf(routine), imageRepository.forExercises(exerciseIds(List.of(routine))));
+    }
+
+    /** Every exercise these routines use, for {@link ExerciseImageRepository#forExercises}. */
+    public static List<Long> exerciseIds(Collection<Routine> routines) {
+        return routines.stream()
+                .flatMap(routine -> routine.getExercises().stream())
+                .map(step -> step.getExercise().getId())
+                .distinct()
+                .toList();
     }
 
     public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys) {
@@ -230,7 +240,7 @@ public class RoutineShareService {
                     return new SharedRoutineDto.Step(exercise.getName(), exercise.getTrackingType(),
                             step.getSection(), settings.stepMode(), settings.durationSeconds(),
                             settings.restAfterSeconds(), settings.note(),
-                            exercise.isGlobal() ? imageKeys.get(exercise.getId()) : null);
+                            imageKeys.get(exercise.getId()));
                 })
                 .toList();
         return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
@@ -304,7 +314,8 @@ public class RoutineShareService {
         }
         ExerciseMuscles muscles = muscleResolver.forExercise(source);
         ExerciseDto created = exerciseService.add(access, new ExerciseRequest(source.getName(), null,
-                source.getTrackingType(), muscles.primary(), muscles.secondary(), source.getLoadType()));
+                source.getTrackingType(), muscles.primary(), muscles.secondary(), source.getLoadType(),
+                imageRepository.forExercise(source.getId())));
         return exerciseRepository.getReferenceById(created.id());
     }
 }

@@ -20,6 +20,11 @@
  *                           timed routine starts a workout). Off by default, so pointing this at the
  *                           production reviewer account changes nothing.
  *
+ *   AI_APPS=1               also capture Settings' "Connected AI apps" (read-only). Needs a household on
+ *                           Plus with Claude, ChatGPT and Grok all connected to its owner, each
+ *                           sharing Alex, Sam and Jordan. It stops rather than capture an app that
+ *                           isn't connected, or the Plus upsell.
+ *
  * The routine scenes (Huddle 2.0) need the family timed routine demo-household.mjs writes
  * ("Saturday Circuit"; --family-routine adds it to an account already seeded). The builder scene is
  * read-only; the player scene starts it for all three, captures the first circuit step, then ends it
@@ -49,6 +54,7 @@ const FRONTEND = process.env.FRONTEND || 'http://localhost:3001';
 const OUT = process.argv[2] || './app-store-shots';
 const { EMAIL, PASSWORD } = process.env;
 const ALLOW_WRITES = process.env.ALLOW_WRITES === '1';
+const AI_APPS = process.env.AI_APPS === '1';
 const DEVICES = {
   iphone63: { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   iphone: { viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
@@ -117,11 +123,12 @@ async function capture(device) {
       await page.waitForTimeout(400);
     }
   };
-  // The Routines list's card for the family routine (each routine is a .card titled by its name).
-  const routineCard = () => page.locator('.card').filter({ has: page.locator('.routine-card-title', { hasText: ROUTINE }) });
+  // The Routines list's card for the family routine: its name opens the routine's page, and Start
+  // is named for the routine.
+  const routineCard = () => page.getByTestId('routine-card').filter({ has: page.getByRole('button', { name: ROUTINE, exact: true }) });
   const openExercise = async (name) => {
     await tab('Log');
-    const backToPicker = page.getByRole('button', { name: /All exercises/ });
+    const backToPicker = page.getByRole('button', { name: '← Log' });
     if (await backToPicker.isVisible()) await backToPicker.click();
     await page.getByRole('button', { name, exact: true }).first().click();
     await page.getByRole('button', { name: /^Log set/ }).waitFor();
@@ -174,34 +181,53 @@ async function capture(device) {
   await shot('05-prs');
 
   await tab('History');
-  await park(page.getByText(/ · \d{1,2}:\d{2} [AP]M$/).first(), 12);
+  await park(page.locator('.history-block-label').first(), 12);
   await shot('06-history');
 
   await tab('Log');
-  const backToPicker = page.getByRole('button', { name: /All exercises/ });
+  const backToPicker = page.getByRole('button', { name: '← Log' });
   if (await backToPicker.isVisible()) await backToPicker.click();
   await shot('07-start-workout');
 
   // The routine builder: the warm-up, the Workout repeating 3 times with its round rest, the
   // cool-down. Alex made it, so it opens in his builder.
   await tab('Routines');
-  await routineCard().getByRole('button', { name: 'Edit', exact: true }).click();
+  await routineCard().getByRole('button', { name: ROUTINE, exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.waitForURL(/\/app\/routines\/\d+\/edit/);
   // Scrolled to the steps (Nate, 2026-12-13): the name and settings above them say little; the
   // warm-up, the repeating block and the cool-down are the picture.
   await settle();
   await page.locator('.routine-section-head, .routine-builder-section').first().evaluate((el) => {
-    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16);
+    const bar = document.querySelector('.routine-builder-topbar')?.getBoundingClientRect().height ?? 0;
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bar - 16);
   });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${device}-09-routine-builder.png` });
   console.log(`${device}-09-routine-builder.png`);
-  await page.getByRole('button', { name: '\u2190 Routines' }).first().click();
-  await page.waitForURL(/\/app\/routines$/);
+  // Nothing was changed, so Cancel leaves without a draft, back to the page it was opened from.
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.waitForURL(/\/app\/routines(\/\d+)?$/);
 
+  if (AI_APPS) await aiAppsScene();
   if (ALLOW_WRITES) await routinePlayerScene();
   if (ALLOW_WRITES) await writeScenes();
   await ctx.close();
+
+  // Settings' own page for the AI connections. Never presses Set up or Disconnect.
+  async function aiAppsScene() {
+    await page.goto(`${FRONTEND}/app/settings/ai`);
+    await page.getByRole('heading', { name: 'Connected AI apps' }).waitFor();
+    await settle();
+    const rows = await page.getByTestId('ai-connection').allInnerTexts();
+    const ready = rows.length === 3 && ['Claude', 'ChatGPT', 'Grok'].every((app) =>
+      rows.some((row) => row.includes(app) && ['Alex', 'Sam', 'Jordan'].every((name) => row.includes(name))));
+    if (!ready) throw new Error('connect Claude, ChatGPT and Grok to this account first, each sharing Alex, Sam and Jordan');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await park(page.getByRole('heading', { name: 'Connected AI apps' }), 12);
+    await shot('11-ai-apps');
+    await tab('Log');
+  }
 
   async function routinePlayerScene() {
     const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
@@ -216,7 +242,7 @@ async function capture(device) {
       }
     }
     await tab('Routines');
-    await routineCard().getByRole('button', { name: 'Start routine' }).click();
+    await routineCard().getByRole('button', { name: `Start ${ROUTINE}` }).click();
     const ask = page.getByRole('dialog', { name: "Who's doing this?" });
     for (const name of ['Sam', 'Jordan']) await ask.getByRole('checkbox', { name }).check();
     await ask.getByRole('button', { name: 'Start for 3' }).click();
@@ -263,6 +289,9 @@ async function capture(device) {
       for (const [w, r] of device === 'iphone63' ? WORKING_SETS.slice(0, 1) : WORKING_SETS) await logSet(w, r);
       // A minute on the rest clock reads as the middle of a workout; a few seconds reads as a demo.
       await page.waitForTimeout(72_000);
+      // Logging scrolls the page to reach the button. Panel 2 of app-store-photo-panels.mjs crops the
+      // person row out of this capture at a fixed place, so it is always taken from the top.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await shot('01-log-mid-workout');
 
       await logSet(...RECORD_SET);

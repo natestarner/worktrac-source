@@ -1,0 +1,12 @@
+{
+  "icons": [
+    { "key": "icon-initials", "name": "Initials" },
+    { "key": "icon-dumbbell", "name": "Dumbbell" },
+    { "key": "icon-barbell", "name": "Barbell" },
+    { "key": "icon-kettlebell", "name": "Kettlebell" },
+    { "key": "icon-machine", "name": "Machine" },
+    { "key": "icon-bodyweight", "name": "Body" },
+    { "key": "icon-cardio", "name": "Cardio" },
+    { "key": "icon-timer", "name": "Timer" }
+  ]
+}

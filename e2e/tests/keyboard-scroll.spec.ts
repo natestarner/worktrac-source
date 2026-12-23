@@ -54,42 +54,6 @@ async function expectWithin(inner: Locator, top: number, bottom: number, label: 
   expect(b.y + b.height, `${label}: bottom edge is below the visible area`).toBeLessThanOrEqual(bottom + 1);
 }
 
-// Whether the app's SAVED query cache (one JSON string under 'worktrac-query-cache' in idb-keyval's
-// store, as historyConvergence.ts reads it) holds a person's exercise by this name under its real,
-// synced id -- what a reload will restore.
-async function savedPersonExercisesHold(page: Page, name: string): Promise<boolean> {
-  return page.evaluate(
-    (wanted) =>
-      new Promise<boolean>((resolve) => {
-        const open = indexedDB.open('keyval-store');
-        open.onerror = () => resolve(false);
-        open.onsuccess = () => {
-          try {
-            const get = open.result.transaction('keyval', 'readonly').objectStore('keyval').get('worktrac-query-cache');
-            get.onerror = () => resolve(false);
-            get.onsuccess = () => {
-              if (!get.result) return resolve(false);
-              const queries = JSON.parse(get.result).clientState?.queries ?? [];
-              resolve(
-                queries.some(
-                  (q: { queryKey?: unknown[]; state?: { data?: unknown } }) =>
-                    q.queryKey?.[0] === 'person-exercises' &&
-                    Array.isArray(q.state?.data) &&
-                    (q.state!.data as { id: unknown; name: string }[]).some(
-                      (e) => e.name === wanted && typeof e.id === 'number',
-                    ),
-                ),
-              );
-            };
-          } catch {
-            resolve(false);
-          }
-        };
-      }),
-    name,
-  );
-}
-
 async function twoPersonHousehold(page: Page, request: Parameters<typeof registerHousehold>[1]) {
   await registerHousehold(page, request, 'Jordan');
   // Two people put the person bar INSIDE the sticky chrome: the taller (~141px) case the old fixed
@@ -406,12 +370,6 @@ test.describe('the exercise search screen', () => {
     // Forward reopens it; a reload keeps it; checking History and tapping Log comes back to it.
     await page.goForward();
     await expect(logSetButton(page)).toBeVisible();
-    // A reload restores the query cache as last SAVED, and the save is throttled to once a second, so
-    // wait for the new exercise to be in it. Reloading inside that second restores a list from before
-    // the exercise existed, which looks fresh and is not refetched for up to a minute -- a gap in
-    // the cache, not in the route (the Log page showed with the URL still naming the exercise; the
-    // same lookup failed the same way when the open exercise was app state). Failed 2 of ~7 full runs.
-    await expect.poll(() => savedPersonExercisesHold(page, 'Zorp Squat'), { timeout: 10000 }).toBe(true);
     await page.reload();
     await expect(logSetButton(page)).toBeVisible();
     await page.getByRole('link', { name: 'History' }).click();

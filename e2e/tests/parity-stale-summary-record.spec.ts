@@ -1,7 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, endWorkout, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
-import { delayNetwork } from './support/faults';
+import { delayNetwork, failNetwork } from './support/faults';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -132,4 +132,36 @@ forEachConnectivityMode<Record<string, never>>('no false record against a best o
   navigate: reopenChinUp,
   act: (page) => logReps(page, 11),
   assert: expectNoRecord,
+});
+
+// The same card when the device is ONLINE for the workout but its History refreshes fail, and the
+// signal then goes. The set is saved, so it is no longer in the outbox, and History never learned of
+// it: "Last time" showed the workout before the one just finished until the connection came back.
+// It now also reads the sets this page saved that its History does not hold yet
+// (exerciseSummaryFromHistory.js#historyWithSavedSets). Measured on the unfixed code: every mode fails.
+let release: () => void = () => {};
+const HISTORY_SYNC = /\/api\/people\/\d+\/history\/sync/;
+
+forEachConnectivityMode<Record<string, never>>('Last time shows a workout whose History refreshes all failed', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Stale');
+    await workout(page, 10);
+    // Still failing in the mode under test, so only the saved set itself can supply the 12. Let go
+    // at the end of `assert`, so the parity harness can compare History with the server.
+    const history = await failNetwork(page, HISTORY_SYNC);
+    const summary = await failNetwork(page, SUMMARY);
+    release = () => {
+      history.stop();
+      summary.stop();
+    };
+    await workout(page, 12);
+    return {};
+  },
+  navigate: reopenChinUp,
+  act: async () => {},
+  assert: async (page) => {
+    await expect(page.getByText('BW×12', { exact: true })).toBeVisible();
+    await expect(page.getByText('BW×10', { exact: true })).toHaveCount(0);
+    release();
+  },
 });

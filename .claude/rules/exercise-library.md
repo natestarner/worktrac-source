@@ -5,6 +5,11 @@ paths:
   - "frontend/src/utils/muscleSets*"
   - "frontend/src/utils/exerciseSearch*"
   - "frontend/src/utils/exerciseImage*"
+  - "frontend/src/utils/exerciseIcons*"
+  - "frontend/src/utils/exerciseMatch*"
+  - "frontend/src/components/shared/ExerciseIconArt*"
+  - "frontend/src/components/exercise/*Picture*"
+  - "shared/exercise-pictures/**"
   - "frontend/src/utils/exerciseVideo*"
   - "frontend/public/exercise-images/**"
   - "shared/muscles/**"
@@ -53,9 +58,15 @@ All of these resolve **once per list call**, never per row, and go on `ExerciseD
 
 ## Pictures
 
-- Library only, a KEY per row (never a URL), in its own table: a column on `exercises` would move every
+- A KEY per row (never a URL), in its own table: a column on `exercises` would move every
   `row_version` and make every device re-download History.
-- Every library exercise has one, and every file has a key.
+- Every library exercise has one, and every file has a key. Library rows change by migration only.
+- **A household's own exercise borrows one**: a library drawing's key, or a simple icon's (`icon-…`, no
+  file, drawn by `ExerciseIconArt`). The icon list lives in `ExercisePictures.java`, `exerciseIcons.js`
+  and `shared/exercise-pictures/icons.json`, and changes in all three.
+- **A create ignores an unknown key, never refuses it** (durable write). `PUT /{id}/picture` may refuse.
+- The suggested picture and muscles come from one ranker, `closestExercises`: movement words decide,
+  equipment only breaks ties.
 - **Keep the Help screen's "Exercise data by RepDB (repdb.co)" link** (license), and **never give a
   RepDB image to an AI image model**.
 - Missing or failed draws `ExerciseThumb`'s dumbbell through `onError`, never a connectivity check.

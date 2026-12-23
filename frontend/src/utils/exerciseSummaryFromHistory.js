@@ -16,6 +16,37 @@ export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSes
   };
 }
 
+// `history` with sets it has not caught up with yet: `saved` is [{ session, set }], each straight from
+// a save's own response (hooks/useHistoryWithSavedSets.js decides which ones History lacks). A set of
+// a workout History already holds joins it; any other workout goes in by its start, newest first, the
+// order every reader here relies on.
+//
+// Hands back `history` itself when there is nothing to add, so the usual case recomputes nothing, and
+// never writes to it: it is the query cache's own value.
+export function historyWithSavedSets(history, exerciseId, saved) {
+  if (!saved?.length) return history;
+  const bySession = new Map();
+  for (const { session, set } of saved) {
+    if (!bySession.has(session.id)) bySession.set(session.id, { session, sets: [] });
+    bySession.get(session.id).sets.push(set);
+  }
+  const merged = (history || []).map((session) => {
+    const added = bySession.get(session.id);
+    if (!added) return session;
+    bySession.delete(session.id);
+    const entries = findEntry(session, exerciseId)
+      ? session.entries.map((e) => (e.exerciseId === exerciseId ? { ...e, sets: [...e.sets, ...added.sets] } : e))
+      : [...session.entries, { exerciseId, sets: added.sets, note: null }];
+    return { ...session, entries };
+  });
+  for (const { session, sets } of bySession.values()) {
+    const row = { id: session.id, startedAt: session.startedAt, entries: [{ exerciseId, sets, note: null }] };
+    const at = merged.findIndex((s) => Date.parse(s.startedAt) < Date.parse(session.startedAt));
+    merged.splice(at === -1 ? merged.length : at, 0, row);
+  }
+  return merged;
+}
+
 function findEntry(session, exerciseId) {
   return session.entries.find((e) => e.exerciseId === exerciseId);
 }

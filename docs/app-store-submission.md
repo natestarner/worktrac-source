@@ -63,6 +63,16 @@ with the name; Apple routes by the numeric id and redirects, so the existing lin
 > Everybody in the house gets their own log at no cost, with no ads. Huddle Plus adds your lifetime
 > history, all-time records, importing past workouts, and personal logins for anyone who wants one.
 
+### What's New (2.2.0, approved by Nate 2026-12-23, not submitted yet)
+
+> Share a routine with a link: anyone can open it, and people with Huddle can add their own copy.
+> Routines have a new look, with a page for each one that shows its exercises, times and pictures.
+> Everyone now has their own color, exercise pictures are bigger, and History has a key that
+> explains your records.
+
+It replaces 2.1.0 (live since 2026-12-19), whose notes already announced following a family routine
+on your own phone. Don't mention Explore: it is hidden in production.
+
 ### What's New (the version with the About layer, 2026-11)
 
 > Every exercise now shows the muscles it works, and many have a how-to video. Search the library
@@ -179,8 +189,9 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
   are what gets uploaded.
 - **The photo-led set (2026-11-19) replaces those captioned panels for the iPhone.** It comes from
   `e2e/tools/app-store-photo-panels.mjs`: a licensed family photo opens the set, then the raw
-  captures above inside Apple's own iPhone frame, on a warm charcoal ground. Seven panels: every
-  set / log for anyone / progress chart / PR celebration / every best / no signal / muscles. Nate
+  captures above inside Apple's own iPhone frame, on a warm charcoal ground. Nine panels since
+  2.2 (Nate approved the order 2026-12-23): every set / log for anyone / family routine player /
+  AI apps / PR celebration / progress chart / every best / no signal / muscles. Nate
   chose every element of it side by side; the tool's header records each choice so nobody
   "fixes" one back. Upload its **`iphone63-*`** (the required 6.3" slot) and **`ipad-*`** files.
   - **Three inputs live outside the repo, and must stay outside: it is public.** The photo is Adobe
@@ -190,7 +201,8 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
     are Apple's "iPhone 18 Pro Max - Black - Portrait.png" (`Bezel-iPhone-18.dmg`) and
     "iPad Pro (M5) 13" - Space Black - Portrait.png" (`Bezel-iPad-Pro-(M5).dmg`), from
     developer.apple.com/design/resources, Product Bezels; open a `.dmg` with 7-Zip on Windows
-    (it writes the iPad file's `"` as `_`). Each frame's screen opening is exactly its capture's
+    (it writes the iPad file's `"` as `_`). **They are kept at
+    `../screenshots/apple-device-frames/` beside the repo: look there before downloading them again.** Each frame's screen opening is exactly its capture's
     size, so the captures drop in at 1:1.
   - **Apple's frames are for the App Store listing only.** Their license grants them "solely for
     creating mock-ups of user interfaces designed for use in software products that run only on"
@@ -201,9 +213,14 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
     (the tool only adds a shadow).
   - Run it from `e2e/` against a `raw/` folder from `app-store-shots.mjs`:
     `HERO_PHOTO=<jpg> PHONE_BEZEL=<png> TABLET_BEZEL=<png> node tools/app-store-photo-panels.mjs <raw> <out>`.
-  - The iPad has no progress-chart capture, so its two Trends captures swap jobs: panel 3 uses
-    `ipad-08-muscles` (its lower half is the est.-1RM trend line) and panel 7 uses
-    `ipad-04-trends-overview` (Nate chose this on 2026-11-20 so panel 3 shows a rising line).
+  - The iPad has no progress-chart capture, so its two Trends captures swap jobs: the progress
+    chart panel uses `ipad-08-muscles` (its lower half is the est.-1RM trend line) and the muscles
+    panel uses `ipad-04-trends-overview` (Nate chose this on 2026-11-20 so the first shows a rising
+    line).
+  - The AI panel is opt-in at both steps: `AI_APPS=1` for the captures, `AI_PANEL=1` for the panels.
+    The demo account needs Plus, with Claude, ChatGPT and Grok connected and reading Alex, Sam and
+    Jordan, or the capture stops with an error. Its headline names the apps in plain text only and
+    says "with Huddle Plus". Without `AI_PANEL=1` the set has eight panels.
   - Panel 2's lifted person switcher is a crop of each log capture at fixed coordinates. After any
     change to the app's header or person pills, re-check that it still frames the row.
 - **Header** (version page → Header and Search Results → Header) comes from

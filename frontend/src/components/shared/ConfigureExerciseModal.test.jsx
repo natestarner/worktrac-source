@@ -1,9 +1,9 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfigureExerciseModal from './ConfigureExerciseModal';
 import { setPersistentNote } from '../../api/notes';
-import { setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles } from '../../api/exercises';
+import { setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles, updateExercisePicture } from '../../api/exercises';
 
 // "Measured in" in Customize: Weight & reps <-> Bodyweight for the household's own REP exercises,
 // saved on tap (an online-only edit), never offered for a library exercise or a timed one (an
@@ -73,6 +73,80 @@ describe('ConfigureExerciseModal load type', () => {
     renderWith({ ...MY_DIP, trackingType: 'duration' });
     expect(screen.queryByRole('button', { name: 'Bodyweight' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Weight & reps' })).toBeNull();
+  });
+});
+
+// The picture of one of the household's own exercises: an online-only edit saved on choosing, handing
+// the server's row back so the caller can update the cached catalog.
+describe('ConfigureExerciseModal picture', () => {
+  const showToast = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    useUI.mockReturnValue({ showToast });
+  });
+  afterEach(() => onlineManager.setOnline(true));
+
+  const MINE = { id: 9, name: 'Strict Squat', trackingType: 'strength', isGlobal: false, createdByYou: true, renamable: true };
+  function renderWith(exercise, accountAccess = { isMember: false, ownerName: null }) {
+    access.current = accountAccess;
+    const onPictureSaved = vi.fn();
+    render(
+      <ConfigureExerciseModal
+        exercise={exercise}
+        personId={1}
+        exerciseId={exercise.id}
+        customFields={[]}
+        onClose={vi.fn()}
+        onFieldsChanged={vi.fn()}
+        onTagsChanged={vi.fn()}
+        imageKey="air-squat"
+        onPictureSaved={onPictureSaved}
+      />,
+    );
+    return onPictureSaved;
+  }
+  const row = () => screen.getByRole('button', { name: 'Picture' });
+
+  it('saves the picture chosen and hands back the saved row', async () => {
+    const updated = { id: 9, imageKey: 'barbell-back-squat' };
+    updateExercisePicture.mockResolvedValue(updated);
+    const onPictureSaved = renderWith(MINE);
+    expect(row()).toHaveAccessibleDescription('Air Squat');
+
+    fireEvent.click(row());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Barbell Back Squat' })[0]);
+
+    expect(row()).toHaveAccessibleDescription('Barbell Back Squat');
+    // Still focusable while its own save runs, so Escape keeps working.
+    expect(row()).toHaveFocus();
+    await waitFor(() => expect(updateExercisePicture).toHaveBeenCalledWith(9, 'barbell-back-squat'));
+    await waitFor(() => expect(onPictureSaved).toHaveBeenCalledWith(updated));
+  });
+
+  it('goes back to the saved picture, and says so, when the save fails', async () => {
+    updateExercisePicture.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }));
+    renderWith(MINE);
+    fireEvent.click(row());
+    fireEvent.click(screen.getByRole('button', { name: 'Kettlebell' }));
+    await waitFor(() => expect(row()).toHaveAccessibleDescription('Air Squat'));
+    expect(showToast).toHaveBeenCalledWith("Your picture didn't save. Try again.", { tone: 'error' });
+  });
+
+  it('does not open offline', () => {
+    onlineManager.setOnline(false);
+    renderWith(MINE);
+    expect(row()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(row());
+    expect(screen.queryByRole('heading', { name: 'Choose a picture' })).toBeNull();
+  });
+
+  it("is not offered on a library exercise, or to a member on somebody else's", () => {
+    renderWith({ id: 1, name: 'Hammer Curl', isGlobal: true });
+    expect(screen.queryByRole('button', { name: 'Picture' })).toBeNull();
+    cleanup();
+    renderWith({ ...MINE, createdByYou: false, createdByName: 'Nate' }, { isMember: true, ownerName: 'Nate' });
+    expect(screen.queryByRole('button', { name: 'Picture' })).toBeNull();
   });
 });
 
@@ -235,6 +309,16 @@ vi.mock('../../api/exercises', () => ({
   updateExercise: vi.fn(),
   updateExerciseMuscles: vi.fn(),
   updateExerciseLoadType: vi.fn(),
+  updateExercisePicture: vi.fn(),
+}));
+
+vi.mock('../../hooks/useExercises', () => ({
+  useExercises: () => ({
+    exercises: [
+      { id: 101, name: 'Air Squat', isGlobal: true, imageKey: 'air-squat' },
+      { id: 102, name: 'Barbell Back Squat', isGlobal: true, imageKey: 'barbell-back-squat' },
+    ],
+  }),
 }));
 
 vi.mock('../../api/notes', () => ({

@@ -83,8 +83,34 @@ describe('HistoryTab session notes', () => {
 
     renderHistoryTab();
 
-    expect(await screen.findByText('Push Day · 52 min')).toBeInTheDocument();
+    expect(await screen.findByText('Push Day')).toBeInTheDocument();
+    expect(screen.getByText(/ · 52 min$/)).toBeInTheDocument();
     expect(document.querySelectorAll('.history-block-routine')).toHaveLength(1);
+    expect(screen.queryByText('Also in this workout')).not.toBeInTheDocument();
+  });
+
+  // Nate, 2026-12-23: exercises logged outside the routine, which happens a lot in a self-paced one.
+  it('groups what was added on the day under its own label, after the routine', async () => {
+    const entry = (exerciseId, exerciseName, routineName) => ({
+      exerciseId, exerciseName, routineName, sets: [{ weight: 50, reps: 8, unit: 'lb' }], note: null,
+    });
+    useHistory.mockReturnValue({
+      loading: false,
+      history: [
+        {
+          id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T12:52:00Z', routineName: 'Push Day',
+          entries: [entry(1, 'Bench Press', 'Push Day'), entry(2, 'Bicep Curl', null), entry(3, 'Overhead Press', 'Push Day')],
+        },
+      ],
+    });
+
+    renderHistoryTab();
+
+    await screen.findByText('Bench Press');
+    const card = document.querySelector('.history-card').textContent;
+    const order = ['Push Day', 'Bench Press', 'Overhead Press', 'Also in this workout', 'Bicep Curl'].map((t) => card.indexOf(t));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
   });
 
   it('omits the note line for an entry with no note', async () => {
@@ -633,10 +659,11 @@ describe('HistoryTab search by date', () => {
     it('names both dates in its heading, so finding it under the second day does not look wrong', async () => {
       renderHistoryTab();
       await screen.findByText('Overhead Press');
-      const expected = `Jul 3, ${formatTime(lateNight.startedAt)} – Jul 4, ${formatTime(lateNight.endedAt)}`;
+      const expected = `${formatTime(lateNight.startedAt)} – Jul 4, ${formatTime(lateNight.endedAt)} · 1 h 10 min`;
+      expect(screen.getByText('Friday, Jul 3')).toBeInTheDocument();
       expect(screen.getByText(expected)).toBeInTheDocument();
       // A same-day workout keeps the one-date form.
-      expect(screen.getByText(`Jul 8 · ${formatTime(july8.startedAt)}–${formatTime(july8.endedAt)}`)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Wednesday, Jul 8' })).toBeInTheDocument();
     });
   });
 
@@ -651,7 +678,7 @@ describe('HistoryTab search by date', () => {
     useHistory.mockReturnValue({ loading: false, history: [quick] });
     renderHistoryTab();
     await screen.findByText('Deadlift');
-    expect(screen.getByText(`Jul 8 · ${formatTime(quick.startedAt)}`)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^${formatTime(quick.startedAt)}`))).toBeInTheDocument();
   });
 
   it('on Free, a day before the window says it may be in the full history, not that nothing happened', async () => {

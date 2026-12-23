@@ -6,7 +6,7 @@ vi.mock('../api/routineGroups', () => ({
 }));
 
 import { checkInRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
-import { FOLLOW_INTERVAL_MS, SYNC_INTERVAL_MS, clockOffset, publishRun, watchRun } from './groupRunSync';
+import { FOLLOW_INTERVAL_MS, SYNC_INTERVAL_MS, clockOffset, closeRun, publishRun, watchRun } from './groupRunSync';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -133,5 +133,25 @@ describe('publishRun / watchRun', () => {
     resolve({});
     await vi.advanceTimersByTimeAsync(0);
     expect(onView).not.toHaveBeenCalled();
+  });
+});
+
+describe('closeRun', () => {
+  const body = { status: 'review', version: 9 };
+
+  it('sends the last word again until the group has it, then stops', async () => {
+    publishRoutineGroup
+      .mockRejectedValueOnce(new Error('no signal'))
+      .mockResolvedValueOnce({ status: 'review', serverNow: null });
+    closeRun('g1', body);
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 4);
+    expect(publishRoutineGroup.mock.calls).toEqual([['g1', body], ['g1', body]]);
+  });
+
+  it('stops at a definitive answer', async () => {
+    publishRoutineGroup.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
+    closeRun('g1', body);
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 4);
+    expect(publishRoutineGroup).toHaveBeenCalledTimes(1);
   });
 });

@@ -54,6 +54,8 @@ it works in all four connectivity modes.
 - **"Last time" is merged by RECENCY** (`mergeLastSessionWithHistory`; a tie keeps the summary's
   copy). It must return one of its two inputs, never a new object, or the prefill effect loops. The
   effect's `userOwnsDraft` early return keeps a late history off a typed value.
+- **Read History here through `useHistoryWithSavedSets`**, not `useHistory`: it folds in sets the server
+  confirmed that a failed or paused refresh hasn't brought yet, or "Last time" is a workout behind.
 - Accepted cost: after the best is deleted or lowered, `history` can stay high until it refetches, so
   a real record between the two goes uncelebrated.
 

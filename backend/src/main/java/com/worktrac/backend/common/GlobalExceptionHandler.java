@@ -6,6 +6,7 @@ import com.worktrac.backend.registrationaudit.RegistrationAuditService;
 import com.worktrac.backend.registrationaudit.RegistrationEventType;
 import com.worktrac.backend.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import org.hibernate.exception.JDBCConnectionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -190,7 +191,11 @@ public class GlobalExceptionHandler {
     // confirm-email answered "something went wrong on our end" while lower's pool was saturated
     // (Duet, Dec 18; the Dec 16/17 "Connection is not available" entries). The client retries both
     // the same way; the 503 is the honest answer and files it under DATABASE on the Errors tab.
-    @ExceptionHandler({DataAccessException.class, CannotCreateTransactionException.class})
+    //
+    // JDBCConnectionException is Hibernate's own name for it, when nothing on the way out translated it
+    // to a Spring one (#645: a pool timeout in register). Only that one: any other PersistenceException,
+    // a constraint violation say, is a bug and not "try again".
+    @ExceptionHandler({DataAccessException.class, CannotCreateTransactionException.class, JDBCConnectionException.class})
     public ResponseEntity<ApiError> handleDataAccess(RuntimeException ex, HttpServletRequest request) {
         log.error("Database access error", ex);
         recordIfRegistrationRoute(request, "Database access error: " + ex.getMessage());

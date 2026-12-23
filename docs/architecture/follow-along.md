@@ -154,6 +154,10 @@ cached can say where it is now. What matters is that nothing degrades into a lie
 - The follow page is gated on a live read; only a definitive 404 says "isn't running". A read that
   could not reach Huddle says so, with Try again (the ConnectPage pattern).
 - Join appears only while the live list of running groups answers.
+- **A discarded or finished run is reported until the server has it** (`groupRunSync.js#closeRun`):
+  the starter's phone sends its last state again until the group reads as in review, so a lost request
+  can't leave "is doing this now" on everyone else's phone. It stops on a refusal, on sign-out and when
+  the app closes; the server's own staleness limit covers what is left.
 - A late answer after `stop()` is dropped (`groupRunSync.js`), so leaving can't be undone by a
   request already on the wire.
 

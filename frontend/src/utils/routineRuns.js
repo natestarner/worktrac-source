@@ -54,10 +54,30 @@ export function nthTimeOf(routine, runKey) {
   return routine.lastRunKey && routine.lastRunKey === runKey ? done : done + 1;
 }
 
-// History's routine line for a workout: "Push Day · 52 min", or just the name while the workout
-// is still running. Null for a workout done without a routine.
-export function routineLineFor(session) {
-  if (!session?.routineName) return null;
-  const length = formatRunLength(secondsBetween(session.startedAt, session.endedAt));
-  return length ? `${session.routineName} · ${length}` : session.routineName;
+// A workout's exercises as History groups them: [{ kind, name, entries }], in this order --
+//   'routine'  one per routine done in the workout, in the order they were first logged, under its name
+//   'added'    the exercises logged in the same workout but in no routine, last
+//   'plain'    one list. Under nothing when none of its exercises was in a routine (`routineName` null),
+//              even if the workout carries a routine's name: one was started, and only other exercises were
+//              logged. Under the workout's routine name when they don't say (`routineName` missing:
+//              History cached by a build before it)
+//
+// `entries` may be fewer than the workout's (a search), so what kind of workout it is comes from
+// `session.entries`: a search that leaves only an added exercise must still say it was added.
+export function groupByRoutine(session, entries) {
+  const all = session?.entries ?? [];
+  if (!all.some((e) => e.routineName)) {
+    const unknown = all.every((e) => e.routineName === undefined);
+    return entries.length ? [{ kind: 'plain', name: (unknown && session?.routineName) || null, entries }] : [];
+  }
+  const routines = new Map();
+  const added = [];
+  for (const entry of entries) {
+    if (!entry.routineName) added.push(entry);
+    else if (routines.has(entry.routineName)) routines.get(entry.routineName).push(entry);
+    else routines.set(entry.routineName, [entry]);
+  }
+  const groups = [...routines].map(([name, list]) => ({ kind: 'routine', name, entries: list }));
+  if (added.length) groups.push({ kind: 'added', name: null, entries: added });
+  return groups;
 }

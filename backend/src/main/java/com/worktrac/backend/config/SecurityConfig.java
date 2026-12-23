@@ -6,6 +6,7 @@ import com.worktrac.backend.security.JwtAuthenticationFilter;
 import com.worktrac.backend.security.TokenAuthenticator;
 import com.worktrac.backend.security.RequestDiagnosticsFilter;
 import com.worktrac.backend.security.RequestSizeLimitFilter;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration
 @EnableWebSecurity
@@ -35,6 +37,8 @@ public class SecurityConfig {
                                                      RequestLimitProperties requestLimitProperties,
                                                      AdminProperties adminProperties,
                                                      LoginActivityRecorder loginActivityRecorder,
+                                                     @Qualifier("handlerExceptionResolver")
+                                                     HandlerExceptionResolver exceptionResolver,
                                                      // On in lower only -- see RequestDiagnosticsFilter.
                                                      @Value("${app.request-log.enabled:false}") boolean logEveryRequest)
             throws Exception {
@@ -153,7 +157,8 @@ public class SecurityConfig {
                 // reaches a controller is still tagged with its correlation id in the logs. Same
                 // "must be positioned relative to an already-registered filter" constraint as
                 // above, hence relative to AuthRequestLoggingFilter rather than to the chain head.
-                .addFilterBefore(new JwtAuthenticationFilter(tokenAuthenticator, adminProperties, loginActivityRecorder),
+                .addFilterBefore(new JwtAuthenticationFilter(tokenAuthenticator, adminProperties, loginActivityRecorder,
+                                exceptionResolver),
                         UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new AuthRequestLoggingFilter(), JwtAuthenticationFilter.class)
                 .addFilterBefore(new RequestDiagnosticsFilter(logEveryRequest), AuthRequestLoggingFilter.class)

@@ -314,6 +314,33 @@ class RoutineShareTest extends AbstractIntegrationTest {
                 .get("canShare").asBoolean()).isTrue();
     }
 
+    @Test
+    @DisplayName("a picture chosen for your own exercise shows on the shared page and comes with the copy")
+    void aChosenPictureIsShared() throws Exception {
+        long sled = exercise(ownerToken, "Zorp Pictured Sled");
+        long rope = exercise(ownerToken, "Zorp Plain Rope");
+        mockMvc.perform(put("/api/exercises/" + sled + "/picture")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"imageKey\":\"icon-kettlebell\"}")).andExpect(status().isOk());
+        String code = shareCode(ownerToken, ownerPersonId,
+                routine(ownerToken, ownerPersonId, "Zorp Pictures", sled, rope, libraryExerciseId).get("id").asLong());
+
+        JsonNode shown = json(open(code).andExpect(status().isOk())).get("exercises");
+        assertThat(shown.get(0).get("imageKey").asText()).isEqualTo("icon-kettlebell");
+        assertThat(shown.get(1).get("imageKey").isNull()).isTrue();
+        assertThat(shown.get(2).get("imageKey").isNull()).isFalse();
+
+        json(add(franToken, code, franPersonId).andExpect(status().isOk()));
+        for (JsonNode e : json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer(franToken))))) {
+            if (e.get("name").asText().equals("Zorp Pictured Sled")) {
+                assertThat(e.get("imageKey").asText()).isEqualTo("icon-kettlebell");
+                return;
+            }
+        }
+        throw new AssertionError("Fran has no copy of the sled");
+    }
+
     // ── Add ─────────────────────────────────────────────────────────────────────────────────
 
     @Test
