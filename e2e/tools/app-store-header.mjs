@@ -18,7 +18,7 @@
  *
  * 2026-11-21: Nate chose this layout ("round 6, option 2") after six rounds of side-by-side mock-ups:
  *   - A warm CREAM ground, matching the app icon (the four circles on white), with the icon's four
- *     circles behind the photo at low opacity. Dark ink, "family's" in the brand's accessible rust.
+ *     circles behind the photo at low opacity. Dark ink, "everyone's" in the brand's accessible rust.
  *   - The family of four in a rounded card on the right. The photo's dark gym ceiling cannot fade
  *     into cream (tried on the panels 2026-11-20: it always reads as a dark block), so the photo is
  *     CONTAINED in a shape, never faded into the ground.
@@ -133,7 +133,7 @@ await page.setContent(`<!doctype html><meta charset="utf-8">
   .safe { position: absolute; left: ${SAFE.x}px; top: ${SAFE.y}px; height: ${SAFE.h}px;
     display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
   .safe img { height: 132px; margin-bottom: 40px; }
-  h1 { color: #1c1b19; font-size: 160px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  h1 { color: #1c1b19; font-size: 146px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
   em { font-style: normal; color: #8a3f20; }
   /* Apple's frame, unmodified; the capture sits behind its screen opening. */
   .dev { position: absolute; left: ${PHONE.cx - FRAME.w / 2}px; top: ${PHONE.top}px; width: ${FRAME.w}px; height: ${FRAME.h}px;
@@ -155,7 +155,7 @@ ${circles}
 <div class="card"></div>
 <div class="dev"><div class="scr"><div class="sbar"><span>9:41</span><span class="batt"></span></div><img class="shot" src="${logShot}"></div>
   <img class="frame" src="${bezelUrl}" alt=""></div>
-<div class="safe"><img src="${lockup}" alt="Huddle"><h1>The whole<br><em>family’s</em><br>workout</h1></div>
+<div class="safe"><img src="${lockup}" alt="Huddle"><h1>One screen,<br><em>everyone’s</em><br>workout</h1></div>
 </div>
 <div class="debug" style="left:${SAFE.x}px;top:${SAFE.y}px;width:${SAFE.w}px;height:${SAFE.h}px;outline:6px dashed #d0021b"></div>
 <div class="debug" style="left:${IPHONE_VISIBLE.x}px;top:0;width:${IPHONE_VISIBLE.w}px;height:${H}px;outline:6px dashed #00b7ff"></div>`);

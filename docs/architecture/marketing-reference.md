@@ -9,7 +9,11 @@ Full narrative: `docs/marketing-site.md`.
 
 ## Two audiences, two pages — and the guard now reads both
 
-The homepage converts **families**; `for-trainers.html` converts **trainers**. Diluting one page
+The homepage converts **people who lift in the same room**: couples, lifting partners and families.
+`for-trainers.html` converts **trainers**. Until 2026-12-23 the homepage spoke to families only; Nate
+widened it, with the App Store listing, because the app fits more than families. The
+basement photo and story stay. It must never sound like a social app, so avoid "train together",
+"share" and "community" in headlines. Diluting one page
 three ways, or hiding two-thirds of it behind a JS audience switcher, trades a working page for one
 competing for three sets of keywords.
 

@@ -54,7 +54,7 @@ if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=.
 // and point every page's og:image / twitter:image at it.
 // Declared up here, not beside ogImage(): the scenes run from top-level code above that function,
 // so a const declared below them is still uninitialised when the og scene reads it.
-const OG_IMAGE = 'og-image-2026-12.png';
+const OG_IMAGE = 'og-image-2026-12-2.png';
 const SCENES = (process.env.SCENES || 'trends,muscles,workout,routine,offline,og').split(',');
 for (const writer of ['workout', 'routine']) {
   if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
@@ -432,7 +432,7 @@ async function ogImage() {
 </style>
 <i style="left:770px;top:150px;width:420px;height:420px;background:#E8734A"></i>
 <i style="left:980px;top:40px;width:330px;height:330px;background:#F2A65A"></i>
-<div class="copy"><img src="${lockup}" alt=""><h1>One screen, the whole family’s workout.</h1><p>Track and celebrate your PRs together.</p></div>
+<div class="copy"><img src="${lockup}" alt=""><h1>One screen, everyone’s workout.</h1><p>Free for everyone in the house.</p></div>
 <div class="phone"><div class="screen"><span class="island"></span><img src="${phone}"></div></div>`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: join(ASSETS, OG_IMAGE) });

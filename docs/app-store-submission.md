@@ -7,19 +7,30 @@ submission time.
 
 ## Listing (checklist 10.3)
 
+**This is the listing for the version after 2.2.0**, approved by Nate on 2026-12-23. Until that version
+ships, the App Store shows the older one ("Huddle: Family Workout Tracker" / "Celebrate your PRs
+together"). The matching marketing site wording goes live the same day.
+
 | Field | Draft | Limit |
 |---|---|---|
-| Name | Huddle: Family Workout Tracker | 30 / 30 |
-| Subtitle | Celebrate your PRs together | 27 / 30 |
+| Name | Huddle: Workout Tracker | 23 / 30 |
+| Subtitle | One screen, everyone's workout | 30 / 30 |
 | Category | Health & Fitness (secondary: none) | |
-| Keywords | `lifting,weightlifting,strength,sets,reps,PR,1RM,training,fitness,offline,kids,coach,routine,barbell` | 99 / 100 |
-| Promotional text | Log a set in two taps, switch between everyone in the house, and keep logging with no signal. Your whole history, PRs and trends, on one screen. | 144 / 170 |
+| Keywords | `family,couples,partner,gym,home,lifting,strength,sets,reps,PR,1RM,offline,kids,coach,routine,barbell` | 100 / 100 |
+| Promotional text | Prop up one iPad and trade places. Tap a name to log, or start a timed routine and let one clock run it for everyone. Free for the whole house, with no ads. | 156 / 170 |
 | Support URL | https://huddle.fitness/support.html (public, so it works signed out; Stripe's support URL is the same page) | |
 | Marketing URL | https://huddle.fitness | |
 | Privacy Policy URL | https://huddle.fitness/privacy.html | |
 
 Keywords deliberately repeat no word from the name or subtitle (Apple already indexes those) and
 lean on what people search for that the name doesn't say.
+
+**Why the message widened (2026-12-23).** The app fits more than families, so the listing
+now speaks to anyone who lifts in the same room: couples, lifting partners, parents and teens.
+"Family" stays in the keywords. Two limits on the wording: it must never look or sound like a social
+app (avoid "train together", "share", "community"), and never claim to be the only app that switches
+between people on one device, because others do. What we didn't find elsewhere is a timed routine that
+runs for the whole group, and everyone included free.
 
 **Name and subtitle changed with 1.1.0 (2026-11-10).** 1.0 shipped as "Huddle: Workout Tracker" /
 "Gym log for the whole family". "Family" moved into the name because it is what sets Huddle apart,
@@ -30,38 +41,55 @@ with the name; Apple routes by the numeric id and redirects, so the existing lin
 
 ### Description
 
-> One screen, the whole family's workout.
+> One screen, everyone's workout.
 >
-> Huddle is a workout log built for people who train together. Tap a name to switch between
-> everyone in the house: each person keeps their own log, history, records and rest timer, and
-> nobody's numbers get mixed up with anybody else's.
+> Huddle is the workout log for people who lift in the same room: couples, lifting partners,
+> parents and teens. Prop up an iPad or a phone where you can all see it. Tap a name, log the set,
+> and trade places. Everyone keeps their own weights, history, records and rest timer.
+>
+> ONE CLOCK FOR EVERYONE
+> Build a routine with a warm-up, rounds that repeat and a cool-down, then start it once for the
+> whole group. One clock keeps time, each person sees their own weight and reps under their name,
+> and everyone's sets land in their own history.
 >
 > LOG A SET IN TWO TAPS
-> Weight and reps prefill from last time, so most sets are one tap and go. What you did last
+> Weight and reps fill in from last time, so most sets are one tap and go. What you did last
 > session is right there on the screen.
 >
+> SEE WHO'S READY
+> A ring around a name means their rest timer is still running. When it fills, they're ready to
+> go. No more asking whose turn it is.
+>
 > WORKS WITH NO SIGNAL
-> Basement gym? Every set, edit and note saves on your phone first and syncs the moment you're
-> back, in order and without ever double-logging. Your history, PRs and routines stay readable the
-> whole time.
+> Basement gym? Every set, edit and note saves on your device first and syncs when you're back
+> online, without double-logging. Your history, records and routines stay readable the whole time.
 >
-> RECORDS THAT CELEBRATE
-> Huddle tracks your best estimated 1RM, the heaviest you've ever lifted, and your biggest single
-> workout for every exercise, and celebrates each one as it happens. Every record names the sets
-> behind it.
+> KNOW WHEN YOU BEAT YOUR BEST
+> Huddle tracks your best estimated 1RM, your heaviest weight and your biggest single workout for
+> every exercise, and celebrates each record as it happens.
 >
-> BUILT FOR THE PHONE IN YOUR HAND
-> A "rest's up" notification when your phone is locked between sets, the screen kept awake during a
-> workout, haptics when you hit a PR, and your data exported through the share sheet.
+> SEE YOUR PROGRESS
+> Charts for every lift, a consistency calendar, and the muscles you've trained lately, for each
+> person.
 >
-> KNOW WHAT EVERY LIFT WORKS
-> Tap the figure beside any exercise to see the muscles it works, and watch a how-to video where
-> there is one. Search the library of 200+ exercises by name or by muscle, and preview one before
-> you add it. Turn on the muscle highlighter and Trends shades the muscles your training has hit.
+> BUILT FOR IPHONE AND IPAD
+> A "rest's up" notification when your phone is locked, a screen that stays awake during a
+> workout, and your data exported whenever you want it.
 >
-> FREE FOR THE WHOLE FAMILY
-> Everybody in the house gets their own log at no cost, with no ads. Huddle Plus adds your lifetime
-> history, all-time records, importing past workouts, and personal logins for anyone who wants one.
+> FREE FOR EVERYONE IN THE HOUSE
+> Everybody gets their own log and routines at no cost, with no ads. Free shows your last 90 days
+> of history. Huddle Plus adds your lifetime history, all-time records, importing past workouts,
+> personal logins for anyone who wants one, Trusted logins so another adult can log for everyone,
+> and questions about your training answered by Claude, ChatGPT or Grok. You choose whose workouts
+> it can see.
+>
+> SUBSCRIPTIONS
+> Huddle Plus and Huddle Pro are auto-renewing subscriptions, charged to your Apple Account. They
+> renew automatically unless you cancel at least 24 hours before the end of the period; manage or
+> cancel them in your Apple Account settings.
+>
+> Terms of Use: https://huddle.fitness/terms.html
+> Privacy Policy: https://huddle.fitness/privacy.html
 
 ### What's New (2.2.0, approved by Nate 2026-12-23, not submitted yet)
 
@@ -223,6 +251,10 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
     says "with Huddle Plus". Without `AI_PANEL=1` the set has eight panels.
   - Panel 2's lifted person switcher is a crop of each log capture at fixed coordinates. After any
     change to the app's header or person pills, re-check that it still frames the row.
+  - **The order since 2026-12-23** (Nate approved it): one screen, trade places, one clock, no signal,
+    PR celebration, progress chart, PRs, muscles, AI apps. AI goes last because it needs Plus. The log
+    capture has Alex and Sam both mid-workout, so both names show a rest ring; the script logs those
+    sets and removes them again.
 - **Header** (version page → Header and Search Results → Header) comes from
   `e2e/tools/app-store-header.mjs`: 21:9, 3840 x 1646. The lockup and a short headline sit inside
   the art safe area from Apple's own template (1646 x 661, centred), and the tool refuses to render
@@ -230,8 +262,8 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
   - **Redone 2026-11-21: cream, the family of four, and an angled phone.** Nate chose it after six
     rounds of side-by-side mock-ups (the charcoal two-phone header merged in #562 never shipped). A
     cream ground that matches the app icon (the four circles on white), the icon's circles faint
-    behind the photo, and the headline "The whole family's workout" in dark ink with "family's" in
-    rust. On the right, the family of four (Adobe Stock #509656928, from the same shoot as the
+    behind the photo, and a headline in dark ink with one word in rust: "One screen, everyone's workout"
+    since 2026-12-23 ("The whole family's workout" before). On the right, the family of four (Adobe Stock #509656928, from the same shoot as the
     screenshot-1 photo) in a rounded card, with the real log screen in Apple's iPhone frame rising
     at an angle over its lower-left corner.
   - **Run:** `FAMILY_PHOTO=<jpg> PHONE_BEZEL=<png> node tools/app-store-header.mjs <raw> <out>`. Both
@@ -247,8 +279,8 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
   - **Search Results is left empty on purpose**: without that asset, the first three screenshots
     show in search, and those sell the app better than one banner. Every asset is RGB with no alpha
     channel, as Apple requires.
-- **Store order is the file number.** Only the first two or three show in search results: logging,
-  the PR celebration, then the strength chart.
+- **Store order is the file number.** Only the first two or three show in search results: one screen,
+  trading places, then one clock for everyone.
 - **`08-muscles`** (added 2026-11-09) is Sam's Trends "Muscles worked" card. It draws bodies only
   while the account's muscle highlighter is on (Settings → App settings; on for both demo accounts
   since 2026-11-09), and Sam's body choice is made by the script in its own browser, since that

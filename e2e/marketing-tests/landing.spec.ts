@@ -18,8 +18,8 @@ test.describe('marketing landing page', () => {
     // duplicated it rather than adding to it, so it was cut, not relocated as-is; assert each
     // where it actually lives now.
     const h1 = page.getByRole('heading', { level: 1 });
-    await expect(h1).toContainText("whole family's workout");
-    await expect(page.locator('.hero__lead')).toContainText('celebrate your PRs together');
+    await expect(h1).toContainText("everyone's workout");
+    await expect(page.locator('.hero__lead')).toContainText('people who lift in the same room');
     // Two "Start free" CTAs above the fold on desktop (nav + hero); more further down.
     await expect(page.getByRole('link', { name: 'Start free' }).first()).toBeVisible();
     await expect(page).toHaveTitle(/Huddle/);

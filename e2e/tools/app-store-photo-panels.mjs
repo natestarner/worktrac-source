@@ -36,8 +36,10 @@
  *  - On the iPhone the lifted switcher stays the phone's width, with "+ Add person" cut off at its
  *    own right edge: "and more people" without the strip breaking out. On the iPad the row is
  *    short enough that the whole button shows, as it does in the app.
- *  - Order and the two newer panels (the concepts sheet, Dec 13): the routine player third, so it
- *    shows in search results, then the AI panel. The AI apps are named in plain text, smaller than
+ *  - Order and headlines (2026-12-23, the "One screen, everyone's workout" listing): the first three
+ *    show in search results, so they carry one idea: people in one room, one screen. The AI panel is
+ *    last because it needs Plus. Nothing may sound like a social app ("watch each other" went for
+ *    that). The AI apps are named in plain text, smaller than
  *    Huddle's own words: no logos in the caption art and no picture of their apps (Apple 5.2.1, the
  *    makers' brand rules). The panel says "Huddle Plus" because Apple wants paid features marked
  *    (2.3.2). Its two questions are word for word from marketing/ai.html, as plain text.
@@ -62,25 +64,25 @@ const url = (p) => pathToFileURL(resolve(p)).href;
 // (whose lower half is the est.-1RM trend line) carries "make progress", and the overview
 // (calendar, weekly bars, then the muscles card) carries "every muscle" (Nate, 2026-11-20).
 const PANELS = [
-  { scene: '01-every-set', hero: true },
-  { scene: '02-log-for-anyone', shot: '01-log-mid-workout', switcher: true,
-    title: 'Log a set for<br><em>anyone</em> in the house', sub: 'Switch people with one tap.' },
+  { scene: '01-one-screen', hero: true },
+  { scene: '02-trade-places', shot: '01-log-mid-workout', switcher: true,
+    title: 'Tap a name.<br><em>Trade places.</em>', sub: 'Switch people without losing<br>anyone&rsquo;s place.' },
   // Raised on the phone so the third person's target shows whole, right under a caption about targets.
-  { scene: '03-routine-player', shot: '10-routine-player', raised: true,
-    title: 'One routine,<br><em>the whole crew</em>', sub: 'Everyone&rsquo;s own targets.' },
-  { scene: '04-ai-apps', shot: '11-ai-apps', ai: true,
-    title: 'Ask AI about<br><em>your training</em>', sub: 'Connect Claude, ChatGPT or Grok<br>with Huddle Plus. Read-only.',
-    questions: ['How has my squat changed since the summer?', 'What personal records did I set this month?'] },
+  { scene: '03-one-clock', shot: '10-routine-player', raised: true,
+    title: 'One clock,<br><em>everyone&rsquo;s weights</em>', sub: 'Start a timed routine<br>for the whole group.' },
+  { scene: '04-no-signal', shot: '06-history',
+    title: 'Works with<br><em>no signal</em>', sub: 'Sets save on your phone first,<br>then sync.' },
   { scene: '05-pr-celebration', shot: '02-pr-celebration',
     title: 'Celebrate<br><em>every PR</em>', sub: 'Records spotted the moment<br>you lift them.' },
   { scene: '06-progress-chart', shot: { phone: '03-progress-chart', tablet: '08-muscles' },
-    title: 'Watch each other<br><em>make progress</em>', sub: 'Charts and personal bests<br>for every person.' },
+    title: 'Everyone&rsquo;s<br><em>own progress</em>', sub: 'Charts and personal bests<br>for every person.' },
   { scene: '07-prs', shot: '05-prs',
     title: 'Every best,<br><em>in one place</em>', sub: 'Recomputed from<br>your actual sets.' },
-  { scene: '08-no-signal', shot: '06-history',
-    title: 'Works with<br><em>no signal</em>', sub: 'Sets save on your phone first,<br>then sync.' },
-  { scene: '09-muscles', shot: { phone: '08-muscles', tablet: '04-trends-overview' },
+  { scene: '08-muscles', shot: { phone: '08-muscles', tablet: '04-trends-overview' },
     title: 'Every muscle,<br><em>counted</em>', sub: 'Sets per muscle,<br>shaded on the body.' },
+  { scene: '09-ai-apps', shot: '11-ai-apps', ai: true,
+    title: 'Ask AI about<br><em>your training</em>', sub: 'Connect Claude, ChatGPT or Grok<br>with Huddle Plus. Read-only.',
+    questions: ['How has my squat changed since the summer?', 'What personal records did I set this month?'] },
 ].filter((p) => AI_PANEL || !p.ai);
 
 // One layout per device family. `frame` is Apple's PNG and where its screen opening sits; the raw
@@ -89,7 +91,7 @@ const PANELS = [
 const FAMILIES = {
   phone: {
     prefix: 'iphone', bezel: PHONE_BEZEL, W: 1320, H: 2868,
-    frame: { w: 1470, h: 3000, x: 75, y: 66, radius: 190 }, scale: 0.8027, top: 780, asksTop: 1010, raisedTop: 660,
+    frame: { w: 1470, h: 3000, x: 75, y: 66, radius: 190 }, scale: 0.8027, top: 780, asksTop: 1010, raisedTop: 710,
     // iOS draws a status bar the web capture doesn't have, so the capture starts below it.
     sbar: { h: 162, font: 54, pad: '0 96px 0 150px', sig: [70, 44], wifi: [62, 44], batt: [78, 38, 4], gap: 16 },
     type: { pad: 200, heroPad: 330, lockup: 196, lockupGap: 70, h1: 146, h2: 124, sub: 64, subGap: 48 },
@@ -132,8 +134,8 @@ const html = (L, H, shots, bars) => {
   const panel = (p, i) => p.hero
     ? `<section class="panel hero" style="left:${i * W}px">
         <img class="lockup" src="${lockup}" alt="Huddle">
-        <h1>Every set.<br>Every rep.<br><em>Everyone.</em></h1>
-        <p class="sub">Celebrate your PRs together.</p></section>`
+        <h1>One screen,<br><em>everyone&rsquo;s<br>workout</em></h1>
+        <p class="sub">Everyone keeps their own weights,<br>history and records.</p></section>`
     : `<section class="panel${p.switcher ? ' switcher' : ''}${p.questions ? ' asks' : ''}${p.raised ? ' raised' : ''}${i > 1 ? ' glow' : ''}" style="left:${i * W}px">
         <h2>${p.title}</h2><p class="sub">${p.sub}</p>
         ${p.questions ? `<div class="questions">${p.questions.map((q) => `<span>${q}</span>`).join('')}</div>` : ''}
