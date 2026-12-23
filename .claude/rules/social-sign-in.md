@@ -12,6 +12,7 @@ paths:
   - "frontend/src/components/auth/useSigningIn.js"
   - "frontend/src/routes/ConfirmEmailPage.jsx"
   - "frontend/src/components/auth/ProviderButtons.jsx"
+  - "frontend/src/components/profile/SignInMethodsSection.jsx"
   - "frontend/src/lib/native/socialSignIn.js"
   - "frontend/src/lib/lastSignInMethod.js"
   - "frontend/src/routes/LoginPage.jsx"
@@ -79,6 +80,8 @@ second overlay.
 
 - One matched set: white outlined pills. On the web Apple matches Google's box (44px, at most 400px
   wide); in the app both are `btn-lg`.
+- **Profile's card is one row per provider from 720px** (`ProviderButtons`' `describe`): name and state
+  left, button right in 300px. On a phone the buttons stack, words hidden.
 - **The Terms line sits under the name step's Create button**, and exactly one is on screen.
 - Failures go through `signInFailure(provider, code)`: plain words, the code small underneath. A cancel
   says nothing.

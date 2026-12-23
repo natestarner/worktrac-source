@@ -6533,6 +6533,71 @@ button.person-row {
   gap: var(--space-2);
 }
 
+/* Google draws its own button in here, at the width this box had when it was drawn. */
+.provider-google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+/* Profile's "Sign in with" card. On a phone the buttons stack under one line of words, as on the sign-in
+   screens. On a wide screen that left a 400px button floating in the middle of the card, so each
+   provider is a row like a connected one: its name and "Not connected" left, its button right. */
+.provider-button-about {
+  display: none;
+}
+
+.provider-offer-hint {
+  margin: 2px 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+/* After the connected ones. */
+* + .provider-offer {
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 720px) {
+  * + .provider-offer {
+    margin-top: 0;
+  }
+
+  .provider-offer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  /* The line about passwords closes the card instead of splitting its rows. */
+  .provider-offer > .provider-offer-hint {
+    order: 1;
+    margin: 0;
+  }
+
+  .provider-button-slot--described {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .provider-button-slot--described > .provider-button-about {
+    display: block;
+    min-width: 0;
+  }
+
+  .provider-button-slot--described > .provider-button-action {
+    flex: none;
+    width: 300px;
+  }
+
+  /* Right-aligned even when Google drew its button wider than this, on a narrower screen. */
+  .provider-button-slot--described .provider-google-button {
+    justify-content: flex-end;
+  }
+}
+
 .provider-last-used {
   display: flex;
   align-items: center;

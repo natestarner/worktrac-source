@@ -33,9 +33,13 @@ import { SIGN_IN_METHOD_NAMES as LABELS } from '../../lib/lastSignInMethod';
  * screen readers, voice control and every test. Under the button, never on it: Apple's guidelines
  * constrain what may be drawn on Sign in with Apple, and on the web Google's button is Google's own
  * iframe, which nothing of ours can go inside or over without covering it.
+ *
+ * `describe` (Profile only) returns what to say about a provider beside its button. On a wide screen
+ * each provider is then a row, words left and button right; on a phone the words are hidden and the
+ * buttons stack as everywhere else (index.css, .provider-button-slot--described).
  */
 export default function ProviderButtons({
-  onToken, onError, disabled = false, only, verb = 'Continue with', size = 'default', lastUsed = null,
+  onToken, onError, disabled = false, only, verb = 'Continue with', size = 'default', lastUsed = null, describe,
 }) {
   const providers = useMemo(() => {
     const all = availableSignInProviders();
@@ -58,26 +62,29 @@ export default function ProviderButtons({
         .map((provider) => {
           const badgeId = lastUsed === provider ? `provider-last-used-${provider}` : undefined;
           return (
-            <div key={provider} className="provider-button-slot">
-              {provider === 'google' && googleUsesRenderedButton() ? (
-                <GoogleRenderedButton
-                  verb={verb}
-                  disabled={disabled}
-                  describedBy={badgeId}
-                  onToken={(token) => onToken('google', token)}
-                  onUnavailable={() => setUnavailable((list) => [...list, 'google'])}
-                />
-              ) : (
-                <ProviderButton
-                  provider={provider}
-                  verb={verb}
-                  size={matchGoogle ? 'google' : size}
-                  disabled={disabled}
-                  describedBy={badgeId}
-                  onToken={onToken}
-                  onError={onError}
-                />
-              )}
+            <div key={provider} className={`provider-button-slot${describe ? ' provider-button-slot--described' : ''}`}>
+              {describe && <div className="provider-button-about">{describe(provider)}</div>}
+              <div className="provider-button-action">
+                {provider === 'google' && googleUsesRenderedButton() ? (
+                  <GoogleRenderedButton
+                    verb={verb}
+                    disabled={disabled}
+                    describedBy={badgeId}
+                    onToken={(token) => onToken('google', token)}
+                    onUnavailable={() => setUnavailable((list) => [...list, 'google'])}
+                  />
+                ) : (
+                  <ProviderButton
+                    provider={provider}
+                    verb={verb}
+                    size={matchGoogle ? 'google' : size}
+                    disabled={disabled}
+                    describedBy={badgeId}
+                    onToken={onToken}
+                    onError={onError}
+                  />
+                )}
+              </div>
               {badgeId && (
                 <span id={badgeId} className="provider-last-used" data-testid="provider-last-used">
                   <ClockIcon />
@@ -173,12 +180,10 @@ function GoogleRenderedButton({ verb, disabled, describedBy, onToken, onUnavaila
   return (
     <div
       ref={ref}
+      className="provider-google-button"
       aria-label={`${verb} Google`}
       aria-describedby={describedBy}
       style={{
-        display: 'flex',
-        justifyContent: 'center',
-        minHeight: 44,
         // Google's iframe document is light-only. When an iframe's color-scheme differs from the
         // page's, browsers paint an opaque canvas-colour backdrop behind it -- a white box around
         // the button in dark mode (seen in iOS Safari and Chromium). Matching its scheme keeps it
