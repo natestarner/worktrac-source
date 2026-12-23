@@ -1,9 +1,13 @@
 name: CI — Build, Test & Promote to Lower
 
+# A branch is checked by its PR, not by its pushes: with both, every commit on an open PR ran all of
+# this twice, side by side, and only the PR's run counts (it is the required one, and the one
+# resolve-tested-build promotes). Open a draft PR to get a branch checked.
 on:
-  push:                          # Runs on push to ANY branch
+  push:
+    branches: [main]
   pull_request:
-    branches: [main]             # Also runs when a PR targets main
+    branches: [main]
 
 env:
   GHCR_REGISTRY: ghcr.io
@@ -30,8 +34,14 @@ jobs:
   # ──────────────────────────────────────────────
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
+      # This exact backend already passed its whole suite (backend-ci left the artifact that says so).
+      backend_tested: ${{ steps.backend.outputs.tested }}
+      backend_tested_name: ${{ steps.backend.outputs.name }}
       frontend: ${{ steps.filter.outputs.frontend }}
       marketing: ${{ steps.filter.outputs.marketing }}
       # Whether this change touches anything that ships -- or the pipeline that ships it, which
@@ -53,6 +63,7 @@ jobs:
             backend:
               - 'backend/**'
               - 'shared/**'
+              - 'scripts/backend-test-shard.sh'
             frontend:
               - 'frontend/**'
               - 'shared/**'
@@ -66,6 +77,19 @@ jobs:
             pipeline:
               - '.github/workflows/ci.yml'
               - 'scripts/resolve-tested-build.sh'
+              - 'scripts/tested-before.sh'
+              - 'scripts/backend-test-shard.sh'
+
+      # A PR re-tests its whole diff on every push, so a marketing-only update to a PR that also
+      # touched the backend ran all of the backend's tests again on identical code (PR 740). The paths
+      # are everything that decides the result: the code, the shared rule fixtures, and how CI runs it.
+      - name: Has this exact backend already passed?
+        id: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          bash scripts/tested-before.sh backend-tested
+          backend shared .github/workflows/ci.yml scripts/backend-test-shard.sh scripts/check-jdk-alignment.sh
 
   # ──────────────────────────────────────────────
   # Job 0b: The degraded-conditions contract (.claude/rules/resilience.md) -- the app must behave
@@ -141,18 +165,30 @@ jobs:
         run: bash scripts/resolve-tested-build.sh
 
   # ──────────────────────────────────────────────
-  # Job 1: Build and test the backend
+  # Job 1: Build and test the backend, split across three runners
+  #
+  # Each shard is a whole `mvn verify` over a third of the test classes, with its own JVM and its own
+  # SQL Server container: classes still never run side by side in one JVM (backend-tests.md says why
+  # they can't). scripts/backend-test-shard.sh decides the split and proves every class ran.
+  #
+  # Real work when a PR changed the backend and this exact backend hasn't passed before, and on main
+  # unless main is promoting the build its PR already tested (resolve-tested-build). The steps are what
+  # is gated, never the job: GitHub skips everything downstream of a skipped job, at any distance, and
+  # docker-build and promote-to-lower are downstream of this one.
   # ──────────────────────────────────────────────
-  backend-ci:
+  backend-tests:
+    name: backend-tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     needs: [changes, resolve-tested-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      RUN_REAL: ${{ (github.ref == 'refs/heads/main' && needs.resolve-tested-build.outputs.fast != 'true') || (github.ref != 'refs/heads/main' && needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tested != 'true') }}
     defaults:
       run:
         working-directory: ./backend
-    # Real work on a branch/PR whose backend changed, and on main unless main is promoting the
-    # build its PR already tested (resolve-tested-build) -- then this exact code has passed here.
-    env:
-      RUN_REAL: ${{ (github.ref == 'refs/heads/main' && needs.resolve-tested-build.outputs.fast != 'true') || (github.ref != 'refs/heads/main' && needs.changes.outputs.backend == 'true') }}
 
     steps:
       - name: Checkout source
@@ -175,23 +211,45 @@ jobs:
 
       - name: Run tests
         if: env.RUN_REAL == 'true'
-        run: mvn verify -B
+        run: |
+          bash ../scripts/backend-test-shard.sh list ${{ matrix.shard }} 3 > "$RUNNER_TEMP/shard.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/shard.txt") test classes on this shard"
+          mvn verify -B -Dsurefire.includesFile="$RUNNER_TEMP/shard.txt"
 
-      - name: Build JAR (skip tests — already ran)
+      - name: Every class on this shard ran
         if: env.RUN_REAL == 'true'
-        run: mvn package -DskipTests -B
+        run: bash ../scripts/backend-test-shard.sh verify ${{ matrix.shard }} 3
 
-      - name: Upload JAR artifact
-        if: env.RUN_REAL == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: backend-jar
-          path: backend/target/*.jar
-          retention-days: 1
-
-      - name: No backend changes — skipping build/test
+      - name: Nothing to test
         if: env.RUN_REAL != 'true'
-        run: echo "No backend/** changes in this push, or main is promoting the build its PR already tested; skipping build and tests."
+        run: echo "No backend changes, this exact backend already passed (see the changes job), or main is promoting the build its PR tested."
+
+  # The required check: one name for the three shards. Runs whatever they concluded, because a skipped
+  # required check counts as passed.
+  backend-ci:
+    runs-on: ubuntu-latest
+    needs: [changes, resolve-tested-build, backend-tests]
+    if: ${{ always() }}
+    env:
+      RAN_REAL: ${{ (github.ref == 'refs/heads/main' && needs.resolve-tested-build.outputs.fast != 'true') || (github.ref != 'refs/heads/main' && needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tested != 'true') }}
+    steps:
+      - name: Every backend shard passed
+        run: |
+          echo "backend-tests: ${{ needs.backend-tests.result }}"
+          [ "${{ needs.backend-tests.result }}" = "success" ]
+
+      # What tested-before.sh looks for. Written only after a real pass, never after a skip, so its 7
+      # days always count from an actual run.
+      - name: Record that this exact backend passed
+        if: env.RAN_REAL == 'true'
+        run: echo "$GITHUB_SHA" > backend-tested.txt
+      - uses: actions/upload-artifact@v7
+        if: env.RAN_REAL == 'true'
+        with:
+          name: ${{ needs.changes.outputs.backend_tested_name }}
+          path: backend-tested.txt
+          retention-days: 7
+          overwrite: true
 
   # ──────────────────────────────────────────────
   # Job 2: Build and test the frontend
@@ -354,40 +412,28 @@ jobs:
   # keeps only the newest 30 versions, and an image per PR push would age out the one production
   # runs within days.
   #
+  # The PR's image builds beside the tests (docker-build-pr): it goes nowhere until resolve-tested-build
+  # has seen both green, so waiting for the tests first only made the PR slower. Main's push does wait.
+  #
   # On main: push the PR's image when resolve-tested-build proved this is the same code, otherwise
   # build it here as before. Both paths push the same two tags and then run the same blocking scan
   # and code-scanning upload, so a CVE published between the PR and the merge still stops the
   # deploy, exactly as it always has.
   # ──────────────────────────────────────────────
-  docker-build:
+  docker-build-pr:
     runs-on: ubuntu-latest
-    needs: [changes, resolve-tested-build, backend-ci]
-    if: (github.event_name == 'pull_request' && needs.changes.outputs.deployable == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    permissions:
-      packages: write
-      contents: read
-      security-events: write
-      actions: read
-    env:
-      FAST: ${{ needs.resolve-tested-build.outputs.fast == 'true' }}
-      ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    outputs:
-      image_tag: ${{ steps.meta.outputs.tags }}
-      short_sha: ${{ steps.vars.outputs.short_sha }}
+    needs: [changes]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.deployable == 'true'
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
 
-      - name: Set short SHA and tree
+      - name: Set tree
         id: vars
-        run: |
-          echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> $GITHUB_OUTPUT
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> $GITHUB_OUTPUT
 
-      # ── PR: build, scan, keep as an artifact ──
       - name: Build image (PR)
-        if: github.event_name == 'pull_request'
         uses: docker/build-push-action@v7
         with:
           context: ./backend
@@ -399,7 +445,6 @@ jobs:
       # warning on the PR. The main scan stays the gate and the only code-scanning upload, so
       # code scanning keeps tracking main exactly as before.
       - name: Scan image for vulnerabilities (PR)
-        if: github.event_name == 'pull_request'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: worktrac-backend:tested
@@ -409,13 +454,11 @@ jobs:
           version: 'v0.72.0'
 
       - name: Save image (PR)
-        if: github.event_name == 'pull_request'
         run: docker save worktrac-backend:tested | gzip -1 > "$RUNNER_TEMP/backend-image.tar.gz"
 
       # The name carries the tree, which is resolve-tested-build's proof that this image IS the
       # code main is about to ship, not merely this PR's.
       - name: Upload image artifact (PR)
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: backend-image-${{ steps.vars.outputs.tree }}
@@ -423,9 +466,30 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-      # ── main: push the tested image, or build it ──
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: [resolve-tested-build, backend-ci]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      packages: write
+      contents: read
+      security-events: write
+      actions: read
+    env:
+      FAST: ${{ needs.resolve-tested-build.outputs.fast == 'true' }}
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tags }}
+      short_sha: ${{ steps.vars.outputs.short_sha }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set short SHA
+        id: vars
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
       - name: Log in to GHCR
-        if: env.ON_MAIN == 'true'
         uses: docker/login-action@v4
         with:
           registry: ${{ env.GHCR_REGISTRY }}
@@ -433,7 +497,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push the image the PR tested
-        if: env.ON_MAIN == 'true' && env.FAST == 'true'
+        if: env.FAST == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ needs.resolve-tested-build.outputs.image_artifact }}
@@ -451,7 +515,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        if: env.ON_MAIN == 'true' && env.FAST != 'true'
+        if: env.FAST != 'true'
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.GHCR_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -460,7 +524,7 @@ jobs:
             type=raw,value=latest
 
       - name: Build and push Docker image
-        if: env.ON_MAIN == 'true' && env.FAST != 'true'
+        if: env.FAST != 'true'
         uses: docker/build-push-action@v7
         with:
           context: ./backend
@@ -468,7 +532,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
 
       - name: Scan Docker image for vulnerabilities
-        if: env.ON_MAIN == 'true'
         # Pinned to a full commit SHA rather than a mutable tag — verify this is still
         # current before relying on it long-term (see Section 17.3 of the setup guide).
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -490,7 +553,7 @@ jobs:
 
       - name: Upload Trivy scan results to GitHub Security
         uses: github/codeql-action/upload-sarif@v4
-        if: always() && env.ON_MAIN == 'true'
+        if: always()
         with:
           sarif_file: 'trivy-results.sarif'
           category: 'container-scanning'

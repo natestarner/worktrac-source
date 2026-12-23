@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.TestPropertySource;
@@ -47,6 +48,7 @@ import java.util.concurrent.Executor;
 @SpringBootTest
 @ActiveProfiles("local")
 @Tag("integration")
+@Import(FastPasswordHashing.class)
 // The outbox, for tests: ONE attempt and no background poll. A test that stubs a send to fail then
 // sees the final outcome (the FAILED audit row) at once, as it always did, and no retry fires
 // minutes later into some other test's stubbing -- the cross-thread Mockito hazard backend-tests.md

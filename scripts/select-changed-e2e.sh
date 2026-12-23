@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Picks the e2e tests a lower deploy should run IN ADDITION to @critical: every test in a spec file
-# that changed since the last lower deploy that went green -- or that imports a file that changed
-# (a shared helper under e2e/tests/support/, say). Used by worktrac-deploy's deploy-lower.yml
+# that changed since the last lower deploy that went green. A changed shared helper does not select the
+# specs that import it (e2e/scripts/changed-specs.mjs says why). Used by worktrac-deploy's deploy-lower.yml
 # `e2e-changed` job; see e2e-tests.md, "Tiers".
 #
-# Selection is by spec FILE (e2e/scripts/changed-specs.mjs, which follows imports), passed to
+# Selection is by spec FILE (e2e/scripts/changed-specs.mjs), passed to
 # `playwright test <files>`. Not Playwright's own `--only-changed`: that attributes each test to the
 # file where test() is CALLED, which for every parity spec is support/parity.ts, so it skipped a
 # changed parity spec's parity tests (2 of the file's 6 on its first real run, 2026-10-31).
@@ -14,7 +14,7 @@
 # tests, so they stay selected until a deploy passes with them.
 #
 # Burn-in: a new test that passes once can still be flaky, and on lower that surfaces later as
-# nightly noise. So a small selection runs each test 3 times; a large one (a shared-helper change)
+# nightly noise. So a small selection runs each test 3 times; a large one
 # runs once, so one broad change can't triple a deploy.
 #
 # Run from a FULL clone of worktrac-source (fetch-depth: 0 -- the ref must be in history), with
@@ -53,7 +53,7 @@ git cat-file -e "$base^{commit}" 2>/dev/null \
 
 cd "$(git rev-parse --show-toplevel)/e2e"
 specs=$(node scripts/changed-specs.mjs "$base")
-[ -n "$specs" ] || nothing "no spec, and no file a spec imports, changed since ${base::7}"
+[ -n "$specs" ] || nothing "no spec changed since ${base::7}"
 if [ "$specs" = "ALL" ]; then
   files=""
   what="the whole suite (the Playwright config or the e2e packages changed)"
