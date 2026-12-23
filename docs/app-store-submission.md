@@ -63,7 +63,7 @@ with the name; Apple routes by the numeric id and redirects, so the existing lin
 > Everybody in the house gets their own log at no cost, with no ads. Huddle Plus adds your lifetime
 > history, all-time records, importing past workouts, and personal logins for anyone who wants one.
 
-### What's New (2.2.0, draft 2026-12-23, not submitted)
+### What's New (2.2.0, approved by Nate 2026-12-23, not submitted yet)
 
 > Share a routine with a link: anyone can open it, and people with Huddle can add their own copy.
 > Routines have a new look, with a page for each one that shows its exercises, times and pictures.
