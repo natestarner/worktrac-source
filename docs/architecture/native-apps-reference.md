@@ -62,7 +62,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
-| `showLiveActivity(content)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
+| `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
 **Web Apple's popup must open inside the tap** (`socialSignIn.js#webApple`): iPhone Safari blocks a
@@ -210,6 +210,10 @@ the workout bar.
 - **A locked phone.** iOS freezes the page, so nothing can change the card. It counts by itself, and iOS
   redraws it once, at `staleAt`. A Countdown then shows what is next and "Open Huddle to carry on"; a rest
   shows the time past its target. The 2-second grace keeps an awake phone from flashing that at each step.
+- **The coming steps** (`routineCardsAhead`) go to the native side with every change. Its timer puts each on the
+  card on time for as long as the process runs. Without a workout session iOS stops the process too, so this only
+  helps with one: on Nate's phone (2026-12-23, iOS 26+) a session kept the app running every second while
+  locked, but the page stayed frozen.
 - **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
   their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
   runs again, because only running code can end a card and keep the Dynamic Island until then.

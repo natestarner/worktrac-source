@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IDLE_END_MS, createRun, done, end, pause, skip } from '../../utils/timedPlay';
-import { MAX_RESTING, STALE_GRACE_MS, namesText, restContent, routineContent } from './liveActivityContent';
+import { MAX_RESTING, STALE_GRACE_MS, namesText, restContent, routineCardsAhead, routineContent } from './liveActivityContent';
 
 const T0 = Date.UTC(2026, 11, 23, 17, 0, 0);
 const NAMES = { 1: 'Nate', 2: 'Max', 3: 'Lily' };
@@ -138,4 +138,25 @@ describe('the rest card', () => {
 
 it('joins names the way a sentence does', () => {
   expect([[], ['A'], ['A', 'B'], ['A', 'B', 'C']].map(namesText)).toEqual(['', 'A', 'A and B', 'A, B and C']);
+});
+
+describe('the coming steps, for the native side', () => {
+  it('goes on to each step as the clock would, up to one that waits for Done', () => {
+    const at = T0 + 4000;
+    const ahead = routineCardsAhead(begun(run([PLANK, step('Squat', 30), PUSH_UP, PLANK])), { nameOf });
+    expect(ahead.map((a) => [a.at, a.content.title])).toEqual([
+      [at + 45_000, 'Squat · 0:30'],
+      [at + 75_000, 'Push-up · 12 reps'],
+    ]);
+    expect(ahead[0].content).toMatchObject({ startAt: at + 45_000, endAt: at + 75_000 });
+  });
+
+  it('ends with the review, and has nothing for a paused, waiting or finished run', () => {
+    const playing = begun(run([PLANK]));
+    expect(routineCardsAhead(playing).map((a) => a.content.kind)).toEqual(['review']);
+    expect(routineCardsAhead(pause(playing, T0 + 5000))).toEqual([]);
+    expect(routineCardsAhead(begun(run([PUSH_UP])))).toEqual([]);
+    expect(routineCardsAhead(end(playing, T0 + 20_000))).toEqual([]);
+    expect(routineCardsAhead(null)).toEqual([]);
+  });
 });

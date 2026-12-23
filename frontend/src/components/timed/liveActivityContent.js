@@ -14,7 +14,7 @@
 
 import { REST_CEILING_SECONDS } from '../../utils/restTarget';
 import { formatRestTime } from '../../utils/datetime';
-import { REVIEW, SEGMENT, idleSince, IDLE_END_MS, partsOf, viewOf } from '../../utils/timedPlay';
+import { REVIEW, SEGMENT, catchUp, idleSince, IDLE_END_MS, partsOf, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
 import { PLAY_PATH } from './playRoutes';
 import { clockText, nowTitle, placeText, stepLengthText, stepLine, targetText } from './playText';
@@ -108,6 +108,28 @@ export function routineContent(run, { nameOf = () => null, following = false } =
       ? 'Open Huddle to carry on'
       : line(nextName ? next : 'Last step done', nextName ? 'Open Huddle to carry on' : 'Open Huddle to save it'),
   };
+}
+
+/**
+ * What the card should say at each step change still to come, as [{ at, content }], until a step that
+ * waits for a tap or the end of the routine. The native side applies these by itself whenever the phone
+ * keeps Huddle running with this page frozen. The same walk the player makes when it is looked at again.
+ */
+export function routineCardsAhead(run, options) {
+  const ahead = [];
+  let current = run;
+  for (let at = nextChangeAt(current); at != null; at = nextChangeAt(current)) {
+    current = catchUp(current, at);
+    ahead.push({ at, content: routineContent(current, options) });
+  }
+  return ahead;
+}
+
+// When the step or rest under way ends by itself, or null: paused, over, or waiting for a tap.
+function nextChangeAt(run) {
+  if (!run || run.status === REVIEW || run.pausedAt != null) return null;
+  const { totalMs } = viewOf(run, run.segStartedAt);
+  return totalMs == null ? null : run.segStartedAt + totalMs;
 }
 
 /**

@@ -30,7 +30,7 @@ it('puts the card up with a rest, sends nothing for the clock, and takes it down
   const timer = rest();
   ctx.restTimers = { 1: timer };
   rerender();
-  expect(showLiveActivity).toHaveBeenCalledWith(expect.objectContaining({ title: 'Rest · Nate', path: '/app/log/exercise/5' }));
+  expect(showLiveActivity).toHaveBeenCalledWith(expect.objectContaining({ title: 'Rest · Nate', path: '/app/log/exercise/5' }), []);
   ctx.restTimers = { 1: { ...timer, elapsed: 2 } };
   rerender();
   expect(showLiveActivity).toHaveBeenCalledTimes(1);
@@ -43,7 +43,10 @@ it('shows the routine over anyone resting', () => {
   ctx.restTimers = { 2: rest() };
   ctx.run = createRun({ key: 'k', routineId: 1, routineName: 'R', steps: STEPS, people: [{ personId: 1 }], now: Date.now() });
   renderHook(() => useLiveActivity());
-  expect(showLiveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: 'routine', title: 'Get ready' }));
+  expect(showLiveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: 'routine', title: 'Get ready' }), [
+    { at: expect.any(Number), content: expect.objectContaining({ title: 'Plank · 0:45' }) },
+    { at: expect.any(Number), content: expect.objectContaining({ kind: 'review' }) },
+  ]);
 });
 
 it('leaves out someone whose rest timer is off', () => {

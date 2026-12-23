@@ -32,8 +32,14 @@ it('does nothing at all on the web', async () => {
 
 it('hands iOS the card as text, with when it goes stale', async () => {
   const content = { key: 'run-k', title: 'Plank', staleAt: 5 };
-  await showLiveActivity(content);
-  expect(env.calls.show).toHaveBeenCalledWith({ key: 'run-k', staleAt: 5, content: JSON.stringify(content) });
+  const later = { key: 'run-k', title: 'Rest' };
+  await showLiveActivity(content, [{ at: 3, content: later }]);
+  expect(env.calls.show).toHaveBeenCalledWith({
+    key: 'run-k',
+    staleAt: 5,
+    content: JSON.stringify(content),
+    ahead: [{ at: 3, key: 'run-k', staleAt: 0, content: JSON.stringify(later) }],
+  });
   await endLiveActivity();
   expect(env.calls.end).toHaveBeenCalled();
 });

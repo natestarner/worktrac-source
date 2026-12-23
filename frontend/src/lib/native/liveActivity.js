@@ -22,12 +22,20 @@ function plugin() {
 
 const available = () => isNativeApp() && nativePlatform() === 'ios';
 
-/** Shows the card, or changes the one already up. */
-export async function showLiveActivity(content) {
+const asCall = (content) => ({ key: content.key, staleAt: content.staleAt ?? 0, content: JSON.stringify(content) });
+
+/**
+ * Shows the card, or changes the one already up. `ahead` is what it should say later, [{ at, content }]:
+ * the native side makes those changes on time while the phone lets it run, page or no page.
+ */
+export async function showLiveActivity(content, ahead = []) {
   if (!available()) return;
   try {
     // As text: the card's fields are read once, by the Swift type both the app and the widget share.
-    await plugin().show({ key: content.key, staleAt: content.staleAt ?? 0, content: JSON.stringify(content) });
+    await plugin().show({
+      ...asCall(content),
+      ahead: ahead.map(({ at, content: later }) => ({ at, ...asCall(later) })),
+    });
   } catch (error) {
     console.warn('[live-activity] could not show:', error?.message ?? error);
   }

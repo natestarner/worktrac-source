@@ -33,16 +33,11 @@ public class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
             return
         }
-        guard let key = call.getString("key"),
-              let data = call.getString("content")?.data(using: .utf8) else {
-            call.reject("key and content are required")
-            return
-        }
         do {
-            let state = try JSONDecoder().decode(HuddleActivityAttributes.ContentState.self, from: data)
-            let staleAt = call.getDouble("staleAt") ?? 0
+            let now = try LiveActivityCard.Face(call.options)
+            let ahead = try (call.options["ahead"] as? [[AnyHashable: Any]] ?? []).map { try LiveActivityCard.Face($0) }
             Task { @MainActor in
-                LiveActivityCard.shared.show(key: key, state: state, staleDate: staleAt > 0 ? staleAt.asDate : nil)
+                LiveActivityCard.shared.show(now, ahead: ahead)
                 call.resolve()
             }
         } catch {
@@ -71,6 +66,26 @@ final class LiveActivityCard {
 
     private typealias Card = Activity<HuddleActivityAttributes>
 
+    /// One thing for the card to say, and when to say it (now, without `at`).
+    struct Face {
+        let key: String
+        let state: HuddleActivityAttributes.ContentState
+        let staleDate: Date?
+        let at: Date?
+
+        /// As lib/native/liveActivity.js writes it. JavaScript numbers arrive as NSNumber.
+        init(_ fields: [AnyHashable: Any]) throws {
+            guard let key = fields["key"] as? String, let text = fields["content"] as? String else {
+                throw CocoaError(.coderValueNotFound)
+            }
+            self.key = key
+            state = try JSONDecoder().decode(HuddleActivityAttributes.ContentState.self, from: Data(text.utf8))
+            let staleAt = (fields["staleAt"] as? NSNumber)?.doubleValue ?? 0
+            staleDate = staleAt > 0 ? staleAt.asDate : nil
+            at = (fields["at"] as? NSNumber)?.doubleValue.asDate
+        }
+    }
+
     /// For LockedPhoneTestPlugin only.
     nonisolated static let changed = Notification.Name("HuddleLiveActivityChanged")
 
@@ -80,14 +95,41 @@ final class LiveActivityCard {
     /// stays away. The next routine or rest gets a card again.
     private var shownKey: String?
     private var dismissedKey: String?
+    /// The step changes still to come, soonest first. The page moves the card itself while it runs; these
+    /// are for when iOS keeps this process going with the page frozen, which only a workout session does.
+    private var ahead: [Face] = []
+    private var timer: Timer?
 
-    func show(key: String, state: HuddleActivityAttributes.ContentState, staleDate: Date?) {
+    func show(_ face: Face, ahead: [Face]) {
         asked = true
-        enqueue { await self.apply(key: key, state: state, staleDate: staleDate) }
+        self.ahead = ahead
+        enqueue { await self.apply(key: face.key, state: face.state, staleDate: face.staleDate) }
+        waitForNext()
+    }
+
+    private func waitForNext() {
+        timer?.invalidate()
+        timer = nil
+        guard let next = ahead.first?.at else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: max(0, next.timeIntervalSinceNow), repeats: false) { _ in
+            Task { @MainActor in LiveActivityCard.shared.moveOn() }
+        }
+    }
+
+    /// Straight to the latest change that is due: the process may have been stopped across several.
+    private func moveOn() {
+        var due: Face?
+        while let first = ahead.first, let at = first.at, at.timeIntervalSinceNow <= 0.05 { due = ahead.removeFirst() }
+        if let due = due {
+            enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate) }
+        }
+        waitForNext()
     }
 
     func end() {
         asked = true
+        ahead = []
+        waitForNext()
         enqueue { await self.endAll() }
     }
 
