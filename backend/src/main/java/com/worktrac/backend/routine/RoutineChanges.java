@@ -1,0 +1,201 @@
+package com.worktrac.backend.routine;
+
+import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.routine.RoutineUpdateDto.Detail;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * A copy against the routine it was made from: which steps are the same step, and what differs. Pure, so
+ * the change list a person reads and the update they then accept come from one matching.
+ */
+final class RoutineChanges {
+
+    private final Routine copy;
+    private final Routine source;
+    // By the source's position: the copy's step for it, or null for a new one.
+    private final List<RoutineExercise> kept;
+
+    private RoutineChanges(Routine copy, Routine source, List<RoutineExercise> kept) {
+        this.copy = copy;
+        this.source = source;
+        this.kept = kept;
+    }
+
+    /**
+     * A copy's step is matched by the source step it was added from. A source step with none left (the
+     * person removed it and added the exercise back, or the creator did) takes a copy step that belongs
+     * to no current source step and has the same exercise by name and measure, so its weights are kept.
+     */
+    static RoutineChanges between(Routine copy, Routine source) {
+        Set<Long> sourceStepIds = new HashSet<>();
+        source.getExercises().forEach(step -> sourceStepIds.add(step.getId()));
+        Map<Long, RoutineExercise> bySourceStep = new HashMap<>();
+        List<RoutineExercise> unclaimed = new ArrayList<>();
+        for (RoutineExercise step : copy.getExercises()) {
+            Long from = step.getSourceStepId();
+            if (from == null || !sourceStepIds.contains(from) || bySourceStep.putIfAbsent(from, step) != null) {
+                unclaimed.add(step);
+            }
+        }
+        List<RoutineExercise> kept = new ArrayList<>();
+        for (RoutineExercise sourceStep : source.getExercises()) {
+            RoutineExercise match = bySourceStep.get(sourceStep.getId());
+            if (match == null) {
+                match = unclaimed.stream()
+                        .filter(step -> sameExercise(step.getExercise(), sourceStep.getExercise()))
+                        .findFirst().orElse(null);
+                unclaimed.remove(match);
+            }
+            kept.add(match);
+        }
+        return new RoutineChanges(copy, source, kept);
+    }
+
+    private static boolean sameExercise(Exercise a, Exercise b) {
+        return a.getName().trim().equalsIgnoreCase(b.getName().trim())
+                && Objects.equals(a.getTrackingType(), b.getTrackingType());
+    }
+
+    /** The copy's step for the source's step at this position, or null when it is new to the copy. */
+    RoutineExercise keptAt(int position) {
+        return kept.get(position);
+    }
+
+    List<RoutineExercise> removed() {
+        Set<RoutineExercise> staying = new HashSet<>(kept);
+        return copy.getExercises().stream().filter(step -> !staying.contains(step)).toList();
+    }
+
+    /**
+     * The name an update gives the copy: the creator's, unless the person has changed the copy. Whether
+     * the name was one of their changes isn't recorded, so on an edited copy it is taken to be theirs.
+     */
+    String nameAfter() {
+        return copy.isEditedSinceCopy() ? copy.getName() : source.getName();
+    }
+
+    /** What changes about the routine itself. Rounds only where they are played: a timed routine. */
+    List<Detail> routineDetails() {
+        List<Detail> out = new ArrayList<>();
+        add(out, "name", copy.getName(), nameAfter());
+        add(out, "type", copy.getRoutineType(), source.getRoutineType());
+        if (source.isTimed()) {
+            int rounds = copy.isTimed() ? copy.getRounds() : 1;
+            add(out, "rounds", String.valueOf(rounds), String.valueOf(source.getRounds()));
+            if (source.getRounds() > 1) {
+                add(out, "roundRest", rounds > 1 ? roundRest(copy) : null, roundRest(source));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Added, changed and moved steps in the order they will play, then removed ones. {@code imageKeys}
+     * holds both routines' exercises.
+     */
+    List<RoutineUpdateDto.Step> steps(Map<Long, String> imageKeys) {
+        List<RoutineUpdateDto.Step> out = new ArrayList<>();
+        Set<Integer> moved = moved();
+        for (int i = 0; i < kept.size(); i++) {
+            RoutineExercise to = source.getExercises().get(i);
+            RoutineExercise from = kept.get(i);
+            List<Detail> details = stepDetails(from, to);
+            String kind = from == null ? RoutineUpdateDto.ADDED
+                    : !details.isEmpty() ? RoutineUpdateDto.CHANGED
+                    : moved.contains(i) ? RoutineUpdateDto.MOVED : null;
+            // A step that both changed and moved says so in its details.
+            if (RoutineUpdateDto.CHANGED.equals(kind) && moved.contains(i)) {
+                add(details, "position", String.valueOf(oldIndex(i) + 1), String.valueOf(i + 1));
+            }
+            if (kind != null) {
+                out.add(step(kind, from == null ? to : from, i + 1, details, imageKeys));
+            }
+        }
+        removed().forEach(step -> out.add(step(RoutineUpdateDto.REMOVED, step, null, List.of(), imageKeys)));
+        return out;
+    }
+
+    private static RoutineUpdateDto.Step step(String kind, RoutineExercise step, Integer position,
+                                              List<Detail> details, Map<Long, String> imageKeys) {
+        Exercise exercise = step.getExercise();
+        return new RoutineUpdateDto.Step(kind, exercise.getName(), imageKeys.get(exercise.getId()), position, details);
+    }
+
+    // Times, rests and sections are shown only where they are played: on a timed routine. A copy that
+    // was not timed until now has none to compare, so the "type" line says it for every step at once.
+    private List<Detail> stepDetails(RoutineExercise from, RoutineExercise to) {
+        List<Detail> out = new ArrayList<>();
+        StepSettings now = from == null ? StepSettings.NONE : from.getSettings();
+        StepSettings then = to.getSettings();
+        if (source.isTimed() && (from == null || copy.isTimed())) {
+            add(out, "section", from == null ? RoutineExercise.MAIN : from.getSection(), to.getSection());
+            add(out, "time", from == null ? null : time(now), time(then));
+            add(out, "rest", number(now.restAfterSeconds()), number(then.restAfterSeconds()));
+        }
+        add(out, "note", now.note(), then.note());
+        return out;
+    }
+
+    private static String time(StepSettings settings) {
+        return StepSettings.COUNTDOWN.equals(settings.stepMode()) && settings.durationSeconds() != null
+                ? String.valueOf(settings.durationSeconds()) : StepSettings.UNTIL_DONE;
+    }
+
+    private static String roundRest(Routine routine) {
+        return routine.isRoundRestUntilReady() ? "until_ready" : number(routine.getRoundRestSeconds());
+    }
+
+    private static String number(Integer value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static void add(List<Detail> out, String field, String from, String to) {
+        if (!Objects.equals(from, to)) {
+            out.add(new Detail(field, from, to));
+        }
+    }
+
+    // The fewest kept steps that have to move to turn the copy's order into the source's: those outside
+    // the longest run already in order. Dragging one step to the top is one move, not everyone else's.
+    private Set<Integer> moved() {
+        List<Integer> positions = new ArrayList<>();
+        for (int i = 0; i < kept.size(); i++) {
+            if (kept.get(i) != null) {
+                positions.add(i);
+            }
+        }
+        int n = positions.size();
+        int[] length = new int[n];
+        int[] previous = new int[n];
+        Arrays.fill(previous, -1);
+        int last = -1;
+        for (int i = 0; i < n; i++) {
+            length[i] = 1;
+            for (int j = 0; j < i; j++) {
+                if (oldIndex(positions.get(j)) < oldIndex(positions.get(i)) && length[j] + 1 > length[i]) {
+                    length[i] = length[j] + 1;
+                    previous[i] = j;
+                }
+            }
+            if (last < 0 || length[i] >= length[last]) {
+                last = i;
+            }
+        }
+        Set<Integer> moved = new HashSet<>(positions);
+        for (int i = last; i >= 0; i = previous[i]) {
+            moved.remove(positions.get(i));
+        }
+        return moved;
+    }
+
+    private int oldIndex(int position) {
+        return copy.getExercises().indexOf(kept.get(position));
+    }
+}

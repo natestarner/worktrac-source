@@ -122,7 +122,8 @@ public class SecurityConfig {
                         // A shared routine's public page (Duet loop 2): GET only, the routine behind a
                         // live link and nothing else of anyone's, rate-limited per IP and globally. See
                         // SharedRoutineController. Add (POST .../add) stays authenticated.
-                        .requestMatchers(HttpMethod.GET, "/api/shared/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/shared/*", "/api/shared/*/preview",
+                                "/api/shared/*/preview.jpg").permitAll()
                         // The AI connector's OAuth and discovery endpoints (aiconnect/AiOAuthController).
                         // Called by Claude's and ChatGPT's own servers, which hold no Huddle session: each
                         // checks what it needs itself (PKCE, the code, the refresh token). /mcp is NOT

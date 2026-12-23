@@ -17,12 +17,17 @@ function personPill(page: Page, name: string) {
   return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
-// Every person's routines list the app fetches, by person id.
-function watchRoutineLists(page: Page) {
+// Every person's routines list the app fetches that already has `routine` on it, by person id. A list asked
+// for before the save can still be on its way when the save is tapped, and counting it sent the test
+// offline before Sam's new list had landed (lower, 2026-12-23).
+function watchRoutineLists(page: Page, routine: string) {
   const fetched = new Set<string>();
-  page.on('response', (response) => {
+  page.on('response', async (response) => {
     const match = response.url().match(/\/api\/people\/(\d+)\/routines$/);
-    if (match && response.request().method() === 'GET' && response.ok()) fetched.add(match[1]);
+    if (!match || response.request().method() !== 'GET' || !response.ok()) return;
+    // A fetch the save cancelled has no body to read.
+    const body = await response.text().catch(() => '');
+    if (body.includes(routine)) fetched.add(match[1]);
   });
   return fetched;
 }
@@ -66,10 +71,14 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
     await page.getByRole('switch', { name: 'Family' }).check();
     // Saving refreshes every person's list the device holds, Sam's included, so Sam's card has the
     // routine with no signal. Only Nate's list is on screen; Sam's is fetched all the same.
-    const fetched = watchRoutineLists(page);
+    const fetched = watchRoutineLists(page, 'Family Night');
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Family Night', { exact: true })).toBeVisible();
-    await expect.poll(() => fetched.size, { message: "both people's routines lists refetched after the save" }).toBe(2);
+    await expect.poll(() => fetched.size, {
+      message: "both people's routines lists refetched after the save",
+      // One request can use its full 15 s timeout before the app asks again.
+      timeout: 30_000,
+    }).toBe(2);
     return {};
   },
 

@@ -311,6 +311,26 @@ public class Routine {
         return editedSinceCopy;
     }
 
+    /**
+     * This copy now matches its source at {@code version} (RoutineUpdateService). {@code stillEdited}:
+     * something of the person's own was kept (the name they gave it), so the next update says so too.
+     */
+    public void markUpdatedFromSource(int version, boolean stillEdited) {
+        this.sourceVersion = version;
+        this.editedSinceCopy = stillEdited;
+    }
+
+    /** "Keep mine": no update line until the source moves past this version. */
+    public void dismissUpdate(int version) {
+        this.updateDismissedVersion = version;
+    }
+
+    /** Whether the source's version is newer than the one copied and the last one dismissed. */
+    public boolean isBehind(int version) {
+        return sourceVersion != null && version > sourceVersion
+                && (updateDismissedVersion == null || version > updateDismissedVersion);
+    }
+
     /** Set once, by Add, on a copy made from a shared link. */
     public void markCopiedFrom(Long routineId, String name, int sourceVersion) {
         this.sourceRoutineId = routineId;
