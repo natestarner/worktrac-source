@@ -92,7 +92,7 @@ note, button and save; `ExerciseService.add` repeats the rule server-side (`work
   full string. An icon button keeps the old text as its `aria-label`, verbatim.
 - Don't split a string a test looks up into spans: RTL's `getByText` joins only direct text nodes.
 - **One set format per place** (`utils/formatSet.js`): pills compact ("185lb×5"), sentences spaced
-  (`formatSetSpaced`), totals through `formatWhole`, never a bare `Math.round`.
+  (`formatSetSpaced`; the player's two-per-row tiles stay tight, or they run under the check), totals through `formatWhole`, never a bare `Math.round`.
 - **Dates go through `localeFormat`** (`utils/datetime.js`), never `toLocale*String` with options.
 
 **Never `return null` from a routed component** if nothing else would be on screen: an empty `#root`

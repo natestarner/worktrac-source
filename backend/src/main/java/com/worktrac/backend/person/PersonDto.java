@@ -10,8 +10,11 @@ import java.math.BigDecimal;
 // people a family routine started from this login invites to follow on their own phone
 // (RoutineGroupService#invite), so "Who's doing this?" can say so, offline too. Only the household list
 // (PersonService#list) knows; the single-person answers say false, and nothing reads it from them.
+//
+// color: a PersonColor key, or null for a person with none saved (the app then goes by their place).
 public record PersonDto(Long id, String name, boolean isPrimary, boolean restTimerEnabled,
-                        BigDecimal weightIncrement, int durationIncrementSeconds, boolean hasOwnLogin) {
+                        BigDecimal weightIncrement, int durationIncrementSeconds, boolean hasOwnLogin,
+                        String color) {
 
     public static PersonDto from(Person person) {
         return from(person, false);
@@ -19,6 +22,6 @@ public record PersonDto(Long id, String name, boolean isPrimary, boolean restTim
 
     public static PersonDto from(Person person, boolean hasOwnLogin) {
         return new PersonDto(person.getId(), person.getName(), person.isPrimary(), person.isRestTimerEnabled(),
-                person.getWeightIncrement(), person.getDurationIncrementSeconds(), hasOwnLogin);
+                person.getWeightIncrement(), person.getDurationIncrementSeconds(), hasOwnLogin, person.getColor());
     }
 }

@@ -6,6 +6,8 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import AddPersonModal from '../shared/AddPersonModal';
+import PersonCircle from '../shared/PersonCircle';
+import { ColorBlock, NameBlock, sheetHeadingStyle } from './PersonBlocks';
 import { IconChevronRight, IconPlus } from '../shared/icons';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useUI } from '../../context/UIContext';
@@ -14,7 +16,6 @@ import { removePerson, updatePerson } from '../../api/people';
 import { planIncludes } from '../../utils/planFeatures';
 import { planCopy } from '../billing/planCopy';
 import { accountVocab, managerLabel } from '../../utils/accountVocab';
-import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
 
 /**
@@ -396,9 +397,7 @@ function PersonRow({ person, login, roleWord, onOpen }) {
   const detail = loginDetail(login);
   const content = (
     <>
-      <span className="person-row__avatar" aria-hidden="true">
-        {person.name.trim().charAt(0).toUpperCase()}
-      </span>
+      <PersonCircle personId={person.id} size={40} />
       <span className="person-row__main">
         <span className="person-row__name">
           <span>{person.name}</span>
@@ -442,7 +441,7 @@ function PersonRow({ person, login, roleWord, onOpen }) {
 
 /**
  * Everything that can be changed about one person, grouped by what it changes: their name, their
- * login, and -- apart and last -- removing them. Every control is the same gated write it was on the
+ * color, their login, and -- apart and last -- removing them. Every control is the same gated write it was on the
  * old two-section screen; only where it sits has changed.
  *
  * ⚠️ "Remove login" and "Remove {name}" are both in here, in separate blocks with separate
@@ -467,48 +466,15 @@ function PersonSheet({
   onRemoveLogin,
   onRemovePerson,
 }) {
-  const [name, setName] = useState(person.name);
-  const [nameError, setNameError] = useState(false);
-  const changed = name.trim() !== person.name;
-
-  function saveName() {
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setNameError(true);
-      return undefined;
-    }
-    return onRename(trimmed);
-  }
-
   return (
     // initialFocus="dialog": landing on the Name field would raise the keyboard on an iPhone every
     // time the sheet opens, and most visits are to look or to flip Trusted, not to rename.
     <Modal width={420} onClose={onClose} title={person.name} initialFocus="dialog">
       {can.rename && (
-        <section className="person-sheet__block" aria-label="Name">
-          <SectionLabel as="h3" style={sheetHeadingStyle}>Name</SectionLabel>
-          <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'flex-start' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <input
-                aria-label="Name"
-                className="input"
-                value={name}
-                maxLength={FIELD_LIMITS.personName}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (nameError) setNameError(false);
-                }}
-                style={nameError ? { borderColor: 'var(--color-danger)' } : undefined}
-              />
-              {nameError && <div style={fieldErrorStyle}>Enter a name.</div>}
-            </div>
-            <OfflineDisabledWrap message="Renaming a person needs a connection.">
-              <Button size="md" onClick={saveName} disabled={!changed}>
-                Save
-              </Button>
-            </OfflineDisabledWrap>
-          </div>
-        </section>
+        <>
+          <NameBlock person={person} onRename={onRename} />
+          <ColorBlock person={person} />
+        </>
       )}
 
       <section className="person-sheet__block" aria-label="Login">
@@ -759,18 +725,6 @@ const introStyle = {
 
 const introNoteStyle = {
   margin: 'var(--space-2) 0 0',
-};
-
-// A heading inside the sheet: SectionLabel's own recipe, without the page-level top margin.
-const sheetHeadingStyle = {
-  margin: '0 0 var(--space-2)',
-};
-
-const fieldErrorStyle = {
-  marginTop: 6,
-  fontSize: 12,
-  fontWeight: 600,
-  color: 'var(--color-danger)',
 };
 
 // Matches ImportDataModal's field label rather than the uppercase treatment on the auth pages.

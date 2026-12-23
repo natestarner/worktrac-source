@@ -146,7 +146,7 @@ public class RoutineListOrder {
         Set<Long> alreadyPlaced = positionRepository.findByRoutineId(routine.getId()).stream()
                 .map(RoutineListPosition::getPersonId)
                 .collect(Collectors.toSet());
-        for (Person other : personRepository.findByAccount_IdOrderByCreatedAtAsc(routine.getPerson().getAccount().getId())) {
+        for (Person other : personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(routine.getPerson().getAccount().getId())) {
             if (!other.getId().equals(ownerId) && !alreadyPlaced.contains(other.getId())) {
                 positionRepository.save(new RoutineListPosition(other.getId(), routine.getId(), topOf(other)));
             }

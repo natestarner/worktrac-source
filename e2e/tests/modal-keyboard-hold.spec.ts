@@ -117,15 +117,16 @@ test.describe('a dialog holds still when the keyboard opens', () => {
     const before = Math.round((await dialog.boundingBox())!.y);
 
     await startSampling(page);
-    // The keyboard arrives: the app's window ends at its top edge.
-    await page.setViewportSize({ width: PHONE.width, height: 560 });
+    // The keyboard arrives: the app's window ends at its top edge. Low enough that the dialog still
+    // fits above it with its 24px inset (it is 284px tall, from 280, since it shows a color).
+    await page.setViewportSize({ width: PHONE.width, height: 590 });
     const tops = await stopSampling(page);
 
-    // Centred, it would have risen by half of 284px on this very frame. Held, it never moves.
+    // Centred, it would have risen by half of 254px on this very frame. Held, it never moves.
     expect(tops.length, 'the sampler must have run').toBeGreaterThan(3);
     for (const top of tops) expect(top, `the dialog moved, to ${top} from ${before}`).toBe(before);
     const box = (await dialog.boundingBox())!;
-    expect(box.y + box.height, 'the dialog fits above the keyboard').toBeLessThanOrEqual(560);
+    expect(box.y + box.height, 'the dialog fits above the keyboard').toBeLessThanOrEqual(590);
 
     // ...and the keyboard going away leaves it where it is too.
     await startSampling(page);

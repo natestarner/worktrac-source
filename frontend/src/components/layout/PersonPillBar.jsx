@@ -9,18 +9,14 @@ import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
 import AddPersonModal from '../shared/AddPersonModal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
-import { usePlayPeople } from '../timed/playPeople';
-
-function initials(name) {
-  return name.trim().slice(0, 1).toUpperCase();
-}
+import PersonCircle from '../shared/PersonCircle';
 
 // The pill itself, with no data of its own: the person bar's pill (below) and the routine review's
 // person tabs (TimedReview, the review hand-off: "make those person pills the same as the main person
 // tabs") both draw this one, so the two cannot drift.
 //
-// The near-term design (Duet loop 4, Dec 21): each person's circle is their colour from the timed
-// player (playPeople.js), so the pill and the player match; the selected pill is RAISED and neutral
+// The near-term design (Duet loop 4, Dec 21): each person's circle is their own color
+// (PersonCircle), so the pill and the player match; the selected pill is RAISED and neutral
 // (surface, the app's shadow, a hairline, full-ink name) and the others sit back in muted text. No
 // person-colour wash and no orange block (Nate, Dec 21): the colour means "who", the raise means
 // "selected", and the orange stays for buttons and the rest ring. Styles are classes in index.css
@@ -30,7 +26,7 @@ function initials(name) {
 // circle). `dot` is the open-workout dot, drawn on the circle's lower corner by CSS but kept AFTER the
 // name in the DOM: the button's accessible name stays "Resting Nate Workout in progress", which e2e
 // specs read. `children` follow the name (the review's count).
-export function PersonPillButton({ name, color, active, onClick, ring = null, dot = null, children, className = '', ...rest }) {
+export function PersonPillButton({ personId, name, active, onClick, ring = null, dot = null, children, className = '', ...rest }) {
   return (
     <button
       type="button"
@@ -44,9 +40,7 @@ export function PersonPillButton({ name, color, active, onClick, ring = null, do
           someone starts resting. */}
       <span className="person-pill-avatar-wrap">
         {ring}
-        <span aria-hidden="true" className="person-pill-avatar" style={{ background: color }}>
-          {initials(name)}
-        </span>
+        <PersonCircle personId={personId} size={26} className="person-pill-avatar" />
       </span>
       {name}
       {dot}
@@ -62,7 +56,6 @@ function PersonPill({ person, active, onSelect }) {
   const { restTimers = {} } = useUI();
   const [restEnabled] = useRestTimerPreference(person.id);
   const isLive = !!session;
-  const { color } = usePlayPeople()(person.id);
 
   // EVERY person's ring, not just the active one's -- that is the whole point. In a shared
   // household workout the device sits in front of whoever is lifting, so before this the only
@@ -75,8 +68,8 @@ function PersonPill({ person, active, onSelect }) {
 
   return (
     <PersonPillButton
+      personId={person.id}
       name={person.name}
-      color={color}
       active={active}
       onClick={onSelect}
       ring={

@@ -74,7 +74,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - **Joining REPLACES the link's history entry**, or Minimize's Back joins again and reopens the player.
 - After 10s without the starter it says it can't reach them, never "still going" while paused; after
   60s it offers "Continue on your own" (`goOwnWay`).
-- The starter's phone names everyone (`StarterPresence`, `followerLines`), only when `play.role ===
+- The starter's phone lists who is on their own phone, under the names and with no sentence above
+  (`StarterPresence`, `followerLines`), only when `play.role ===
   'starter'`. People who follow or left are `away`: off its lanes, skipped by Finish, and its review
   saves and discards nothing for them.
 - "Can follow on their own phone." needs `hasOwnLogin`, only on a routine that plays.

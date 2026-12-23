@@ -11,6 +11,13 @@ export function peopleList(page: Page): Locator {
   return page.getByTestId('people-list');
 }
 
+/** Profile, from the account menu, once its People list is on screen (an owner's or a trusted login's). */
+export async function openProfile(page: Page): Promise<void> {
+  await page.locator('.header-bar').getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Profile' }).click();
+  await expect(peopleList(page)).toBeVisible();
+}
+
 /** Each row's at-a-glance login line: "Signs in as …" for everyone holding a login. */
 export function signedInRows(page: Page): Locator {
   return peopleList(page).getByText(/^Signs in as /);

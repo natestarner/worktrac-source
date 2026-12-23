@@ -64,11 +64,17 @@ Full reasoning: `docs/architecture/design-system.md`.
   `--color-accent` only for fills behind large bold text, borders, icons and the focus ring.
 - **One set format per place, from `utils/formatSet.js`.** Set pills stay compact ("185lb×5",
   dense rows, and ~40 e2e selectors read them); every caption, title and record line is spaced
-  (`formatSetSpaced`: "185 lb × 5"). Whole-number totals go through `formatWhole` (a shared
+  (`formatSetSpaced`: "185 lb × 5"). One exception: the player's two-per-row tiles write a target tight
+  (`formatTarget(..., { tight: true })`), or it doesn't fit beside its check at 320px. Whole-number totals go through `formatWhole` (a shared
   `Intl.NumberFormat`: "2,400 lb"), never a bare `Math.round`. The 1.5 test pass found all three
   mixed on one screen.
 - **`--color-faint` is not a text colour.** Dividers, inactive glyphs and dashed borders only; body
   copy and empty states use `--color-muted`.
+- **A person's circle is `PersonCircle`, by `personId`** (Duet loop 6). Its color is `people.color`, one
+  of the 18 in `utils/personColors.js`, and `usePlayPeople` is where a screen that needs the hex itself
+  asks. Never pick a color by someone's place in a list: it moved whenever somebody was removed. The
+  place is only the fallback for a person saved with none. The keys are also `PersonColor.java`'s, in
+  the same order; each hex clears 4.5:1 under white, so a new one must too.
 - **Never recolour the mark's four circles** (`#E8734A` orange, `#F2A65A` amber, `#F2EDE1`
   cream, `#B5542D` rust). **Cream is one of them, not a surface token** — it was
   `var(--color-surface)` once and rendered a near-black hole in dark mode. The geometry lives once,

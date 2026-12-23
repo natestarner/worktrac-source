@@ -99,6 +99,24 @@ async function twoPersonHousehold(page: Page, request: Parameters<typeof registe
 }
 
 test.describe('the keyboard and scrolling', () => {
+  // Scrolling to the top in the tap itself did both at once: the browser had saved the page being left at 0.
+  test('a tab opens at its top, and Back returns to where the last one was', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Nate');
+    await page.setViewportSize({ width: 390, height: 420 });
+    const tabs = page.getByLabel('Sections');
+    const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await expect.poll(scrollY).toBe(150);
+
+    // dispatchEvent: a real click would first scroll the tab bar into view.
+    await tabs.getByRole('link', { name: 'Routines' }).dispatchEvent('click');
+    await expect(page).toHaveURL(/\/app\/routines$/);
+    await expect.poll(scrollY).toBe(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/app\/log$/);
+    await expect.poll(scrollY).toBe(150);
+  });
+
   test('a dialog fits above the keyboard in the app, header and first field visible', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jordan');
     await page.setViewportSize(KEYBOARD_UP);

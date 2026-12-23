@@ -97,9 +97,12 @@ export function formatSetSpaced(set) {
 //   135 lb        a weight, reps left open
 //   5 reps        reps, weight left open
 //   null          no target at all -- render nothing, not an empty row
-export function formatTarget({ targetWeight, targetReps, targetUnit } = {}) {
-  const weight = targetWeight == null ? null : `${Number(targetWeight)} ${targetUnit || 'lb'}`;
-  if (weight && targetReps != null) return `${weight} × ${targetReps}`;
+//
+// `tight` writes it as a set's pill does ("187.5lb×10"), for a narrow tile.
+export function formatTarget({ targetWeight, targetReps, targetUnit } = {}, { tight = false } = {}) {
+  const space = tight ? '' : ' ';
+  const weight = targetWeight == null ? null : `${Number(targetWeight)}${space}${targetUnit || 'lb'}`;
+  if (weight && targetReps != null) return `${weight}${space}×${space}${targetReps}`;
   if (weight) return weight;
   if (targetReps != null) return `${targetReps} ${targetReps === 1 ? 'rep' : 'reps'}`;
   return null;

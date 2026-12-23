@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   POLL_INTERVAL_MS,
   __resetSwUpdateForTests,
-  applyUpdate,
+  RELOAD_FALLBACK_MS,
   isUpdateAvailable,
   markUpdateAvailable,
+  reloadForUpdate,
   startUpdatePolling,
   subscribeUpdateAvailable,
   tryForceUpdate,
@@ -38,18 +39,22 @@ describe('swUpdate', () => {
     });
   });
 
-  describe('applyUpdate', () => {
-    it('calls the stashed update function with true', () => {
+  describe('reloadForUpdate', () => {
+    it('hands over to the new version, and reloads the page itself if that never happens', () => {
+      vi.useFakeTimers();
+      const reload = vi.fn();
+      vi.stubGlobal('location', { reload });
       const updateSW = vi.fn();
       markUpdateAvailable(updateSW);
 
-      applyUpdate();
+      reloadForUpdate();
 
       expect(updateSW).toHaveBeenCalledWith(true);
-    });
-
-    it('is a no-op when nothing has been marked available', () => {
-      expect(() => applyUpdate()).not.toThrow();
+      expect(reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(RELOAD_FALLBACK_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
   });
 

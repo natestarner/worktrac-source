@@ -44,6 +44,10 @@
 //   nate+seed-sharedclient@starner.co Drew, Sky's client (sees Eli, who has no login)
 //   nate+seed-paused-owner@starner.co a Free household, so its member login is paused
 //   nate+seed-paused@starner.co    Pax, that paused member
+//   nate+seed-big@starner.co       Plus, ten people (Duet loop 6): Theo has no saved color, Iris has the
+//                                  same one as Max, and Max worked out last week but not this week. "Full House
+//                                  Circuit" is a timed family routine with targets for the first six
+//   nate+seed-bigmember@starner.co Max's member login there
 //   Rerun the seed after removing Morgan, Taylor or Quinn to get them back.
 //   nate+huddleadmin@starner.co   Admin (local ADMIN_EMAILS default), Free household
 //
@@ -135,6 +139,17 @@ const HOUSEHOLDS = [
     personName: 'Paige',
     plan: 'FREE',
     people: [{ name: 'Pax', memberEmail: 'nate+seed-paused@starner.co' }],
+  },
+  {
+    // Duet loop 6: ten people, for a crowded color picker (seedPersonColors sets Theo's and Iris's).
+    email: 'nate+seed-big@starner.co',
+    accountName: 'Big Household',
+    personName: 'Dana',
+    plan: 'PLUS',
+    people: [
+      { name: 'Max', memberEmail: 'nate+seed-bigmember@starner.co' },
+      ...['Lily', 'Owen', 'Ava', 'Theo', 'Iris', 'Leo', 'Nora', 'Jack'].map((name) => ({ name })),
+    ],
   },
   {
     email: 'nate+huddleadmin@starner.co',
@@ -847,11 +862,16 @@ DELETE FROM registration_events WHERE email = N'${email}';
 INSERT INTO registration_events (email, event_type, detail, ip_address, created_at) VALUES
   (N'${email}', N'REGISTER_STARTED', N'seed: 120 days old, the nightly clean-up deletes it', N'192.0.2.10', DATEADD(day, -120, SYSUTCDATETIME())),
   (N'${email}', N'REGISTER_STARTED', N'seed: 10 days old, kept', N'192.0.2.11', DATEADD(day, -10, SYSUTCDATETIME()));`;
+  runSql(sql);
+  console.log(`  ${email} sign-up records 120 and 10 days old`);
+}
+
+// For the few states no request can make. This worktree's own database only.
+function runSql(sql) {
   const run = spawnSync('docker', ['exec', 'worktrac-sqlserver', '/opt/mssql-tools18/bin/sqlcmd', '-C',
     '-S', 'localhost', '-U', 'sa', '-P', 'LocalDev123!', '-d', databaseName(), '-b', '-Q', sql],
   { encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
   if (run.status !== 0) throw new Error(`sqlcmd failed: ${(run.stderr || run.stdout || '').trim()}`);
-  console.log(`  ${email} sign-up records 120 and 10 days old`);
 }
 
 async function seedStepNotesAndRenamedCopy() {
@@ -947,6 +967,78 @@ async function seedNearTermDesign() {
   console.log(`  nate@starner.co            Morning Circuit shared: /r/${link.code ?? String(link.url).split('/r/')[1]}`);
 }
 
+// Duet loop 6: the color cases, last week's workouts with none this week, and a timed step with a note
+// AND a target. A rerun puts all of it back.
+async function seedPersonColors() {
+  const dana = await devSession('nate+seed-big@starner.co');
+  if (!dana) throw new Error('nate+seed-big@starner.co is not there');
+  const { token } = dana;
+  const people = (await call('GET', '/api/people', { token })).body;
+  const id = (name) => people.find((p) => p.name === name).id;
+
+  const same = await call('PUT', `/api/people/${id('Iris')}/color`, { token, body: { color: people.find((p) => p.name === 'Max').color } });
+  if (!same.ok) throw new Error(`Setting Iris's color failed: ${same.status}`);
+  // What the version before colors leaves behind when it adds someone mid-deploy.
+  runSql(`UPDATE people SET color = NULL WHERE id = ${Number(id('Theo'))}`);
+
+  // Last week by the app's own week (it starts on Monday), whatever day this runs. Importing the same
+  // rows again adds nothing; a later week adds that week's.
+  const day = (weekday) => {
+    const d = new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 + weekday);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  };
+  const rows = [0, 2, 4].flatMap((weekday, i) =>
+    [10, 8, 8].map((reps, set) => `Barbell Bench Press,${day(weekday)},17:0${set * 3}:00,${95 + i * 5},lb,${reps},`));
+  const imported = await call('POST', `/api/people/${id('Max')}/import`, {
+    token,
+    body: { csv: `Exercise,Date,Time,Weight,Unit,Reps,Duration (sec)\n${rows.join('\n')}\n`, filename: 'seed-last-week.csv' },
+  });
+  if (!imported.ok) throw new Error(`Importing Max's last week failed: ${imported.status}`);
+  console.log('  nate+seed-big@starner.co   ten people; Theo has no saved color, Iris shares Max\'s, Max trained last week only');
+
+  // A timed step with a long name, then a Done step with targets, then one with a note as well.
+  const long = await ownExercise(token, LONG_EXERCISE, 'seed-big-long-landmine');
+  const { take: takeBig } = catalogFinder((await call('GET', '/api/exercises', { token })).body);
+  await ensureRoutineAs(token, dana.person.id, {
+    name: 'Full House Circuit',
+    family: true,
+    routineType: 'timed',
+    exercises: [
+      step(long, { section: 'main', stepMode: 'countdown', durationSeconds: 60 }),
+      step(takeBig('Barbell Back Squat'), { section: 'main', stepMode: 'until_done', restAfterSeconds: 60 }),
+      step(takeBig('Barbell Bench Press'), { section: 'main', stepMode: 'until_done', note: LONG_NOTE }),
+    ],
+  });
+  const house = (await listRoutines(token, dana.person.id)).find((x) => x.name === 'Full House Circuit');
+  for (const [name, weight] of [['Dana', 135], ['Max', 187.5], ['Lily', 95], ['Owen', 225], ['Ava', 102.5], ['Theo', 65]]) {
+    const saved = await call('PUT', `/api/people/${id(name)}/routines/${house.id}/targets`, {
+      token,
+      body: { targets: house.exercises.slice(1).map((e) => ({ stepId: e.id, targetWeight: weight, targetReps: 10, targetUnit: 'lb' })) },
+    });
+    if (!saved.ok) throw new Error(`Setting ${name}'s targets failed: ${saved.status}`);
+  }
+  console.log('  nate+seed-big@starner.co   Full House Circuit (family, timed, targets for six)');
+
+  const nate = await devSession('nate@starner.co');
+  if (!nate) throw new Error('nate@starner.co is not there');
+  const { take } = catalogFinder((await call('GET', '/api/exercises', { token: nate.token })).body);
+  await ensureRoutineAs(nate.token, nate.person.id, {
+    name: 'Note and Target Circuit',
+    family: true,
+    routineType: 'timed',
+    exercises: [
+      step(take('Plank'), { section: 'warmup', stepMode: 'countdown', durationSeconds: 120 }),
+      step(take('Barbell Bench Press'), {
+        section: 'main', stepMode: 'until_done', targetSets: 1, targetReps: 10, targetWeight: 135,
+        note: 'Keep elbows tucked at forty-five degrees and drive your feet down',
+      }),
+      step(take('Plank'), { section: 'main', stepMode: 'countdown', durationSeconds: 45 }),
+    ],
+  });
+  console.log('  nate@starner.co            Note and Target Circuit (family, timed, a note and a target on one step)');
+}
+
 async function main() {
   console.log(`Seeding local test accounts on ${BASE}...`);
   await requireLocalProfile();
@@ -972,6 +1064,7 @@ async function main() {
     ['sign-up records', seedOldSignUpRecords],
     ['step notes and renamed copy', seedStepNotesAndRenamedCopy],
     ['near-term design', seedNearTermDesign],
+    ['person colors', seedPersonColors],
   ]) {
     try {
       await seed();

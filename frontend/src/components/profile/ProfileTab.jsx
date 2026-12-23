@@ -12,6 +12,10 @@ import PeopleSection from './PeopleSection';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import PersonCircle from '../shared/PersonCircle';
+import { OwnPersonSheet } from './PersonBlocks';
+import { usePlayPeople } from '../timed/playPeople';
+import { colorByKey } from '../../utils/personColors';
 
 export default function ProfileTab() {
   const { user, account, people, refreshPeople } = useAuth();
@@ -29,7 +33,13 @@ export default function ProfileTab() {
   const self = people.find((p) => String(p.id) === String(selfPersonId));
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
+  const [editingSelf, setEditingSelf] = useState(false);
   const { showToast } = useUI();
+  const personOf = usePlayPeople();
+  // Somebody with their own login changes their own name and color here: a plain member never sees the
+  // People list. The owner's are changed there. Both rows open the one sheet, which works offline (its
+  // own controls say when they need a connection).
+  const canEditSelf = isNotOwner && self != null && canWritePerson(self.id);
   return (
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
@@ -42,7 +52,23 @@ export default function ProfileTab() {
           It answers "who do I ask?", and it is what makes the refusals elsewhere actionable. */}
       <SectionLabel>{isNotOwner ? 'You' : 'Account holder'}</SectionLabel>
       <div style={cardStyle}>
-        <Field label="Name" value={isNotOwner ? self?.name : primary?.name} />
+        <Field
+          label="Name"
+          value={isNotOwner ? self?.name : primary?.name}
+          action={canEditSelf && <ChangeButton label="Change name" onClick={() => setEditingSelf(true)} />}
+        />
+        {canEditSelf && (
+          <Field
+            label="Color"
+            value={(
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                <PersonCircle personId={self.id} size={24} />
+                {colorByKey(personOf(self.id).colorKey).name}
+              </span>
+            )}
+            action={<ChangeButton label="Change color" onClick={() => setEditingSelf(true)} />}
+          />
+        )}
         {/* AccountRole spelled out in the same plain language the People list and the handbook use
             ("Enable login", never "OWNER"/"MEMBER") -- this is the one place a person can just
             look up which they are, rather than inferring it from which controls are missing. */}
@@ -66,15 +92,7 @@ export default function ProfileTab() {
           last={!isNotOwner}
           action={(
             <OfflineDisabledWrap message="Changing your email needs a connection.">
-              <button
-                type="button"
-                onClick={() => setShowChangeEmail(true)}
-                style={changeLinkStyle}
-                aria-label="Change email"
-                className="pressable"
-              >
-                Change
-              </button>
+              <ChangeButton label="Change email" onClick={() => setShowChangeEmail(true)} />
             </OfflineDisabledWrap>
           )}
         />
@@ -169,6 +187,7 @@ export default function ProfileTab() {
       )}
 
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
+      {editingSelf && canEditSelf && <OwnPersonSheet person={self} onClose={() => setEditingSelf(false)} />}
       {showChangeEmail && (
         <ChangeEmailModal
           isNotOwner={isNotOwner}
@@ -180,6 +199,23 @@ export default function ProfileTab() {
         />
       )}
     </div>
+  );
+}
+
+// The visible word is "Change" and the name says what, so each stays unique to a selector.
+function ChangeButton({ label, onClick, disabled, title, style }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      style={{ ...changeLinkStyle, ...style }}
+      aria-label={label}
+      className="pressable"
+    >
+      Change
+    </button>
   );
 }
 

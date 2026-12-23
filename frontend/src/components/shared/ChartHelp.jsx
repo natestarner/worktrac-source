@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import IconButton from './IconButton';
 import Modal from './Modal';
 import { IconHelp } from './icons';
+import PrBadge from './PrBadge';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 // Below this width the explanation rises as a bottom sheet; above it, the same dialog sits centred.
@@ -33,7 +34,8 @@ const COMPACT = '(max-width: 599px)';
 //
 // `help` is { label, title, lines[], more? }. `label` is the button's accessible name (the labels on
 // one screen must not contain one another: Playwright matches names as substrings -- chartHelp.js).
-// `lines` are paragraphs. `more`, optional, is { label, to }: a link to the handbook section that
+// `lines` are paragraphs; one that explains a record badge is `{ glyph, name, text }` and shows that
+// badge's icon level with its name. `more`, optional, is { label, to }: a link to the handbook section that
 // says the rest, for an explanation too long to live in a sheet. The copy is data rather than
 // children so it can sit beside the definition it describes and be unit tested without a render.
 //
@@ -59,11 +61,22 @@ export default function ChartHelp({ help }) {
           initialFocus="dialog"
         >
           <div style={bodyStyle}>
-            {help.lines.map((line) => (
-              <p key={line} style={lineStyle}>
-                {line}
-              </p>
-            ))}
+            {help.lines.map((line) =>
+              typeof line === 'string' ? (
+                <p key={line} style={lineStyle}>
+                  {line}
+                </p>
+              ) : (
+                <div key={line.glyph} style={glyphLineStyle}>
+                  <span aria-hidden="true" style={glyphStyle}>
+                    <PrBadge glyph={line.glyph} size={16} />
+                  </span>
+                  <p style={lineStyle}>
+                    <strong style={glyphNameStyle}>{line.name}:</strong> {line.text}
+                  </p>
+                </div>
+              ),
+            )}
             {help.more && (
               <Link to={help.more.to} onClick={close} className="pressable" style={moreStyle}>
                 {help.more.label}
@@ -102,6 +115,12 @@ const bodyStyle = { display: 'flex', flexDirection: 'column', gap: 'var(--space-
 // Body copy in a dialog, not caption text in a tooltip: --text-sm at a comfortable line height,
 // in --color-muted like every other explanatory paragraph (never --color-faint).
 const lineStyle = { margin: 0, fontSize: 'var(--text-sm)', lineHeight: 1.55, color: 'var(--color-muted)' };
+
+const glyphLineStyle = { display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)' };
+
+const glyphNameStyle = { color: 'var(--color-text)', fontWeight: 'var(--weight-semibold)' };
+
+const glyphStyle = { flex: 'none', display: 'inline-flex', marginTop: 2 };
 
 const moreStyle = {
   alignSelf: 'flex-start',

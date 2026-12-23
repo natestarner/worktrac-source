@@ -19,8 +19,8 @@ export function listLogins() {
  * orphan roster entry per attempt, each a billable client seat, with no undo available on this
  * side. See MembershipInviteService.addAndInvite.
  */
-export function addAndInviteLogin(personName, email) {
-  return apiClient.post('/api/account/logins', { personName, email });
+export function addAndInviteLogin(personName, email, color) {
+  return apiClient.post('/api/account/logins', { personName, email, color });
 }
 
 export function inviteLogin(personId, email) {

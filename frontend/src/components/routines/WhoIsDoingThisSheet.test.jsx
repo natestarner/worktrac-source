@@ -2,6 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import WhoIsDoingThisSheet, { OWN_PHONE_HINT, busyHint, startLabel } from './WhoIsDoingThisSheet';
 
+// The circles read their color from the signed-in household.
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ people: [] }) }));
+
 const PEOPLE = [
   { id: 7, name: 'Nate' },
   { id: 8, name: 'Max' },

@@ -30,6 +30,9 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
   `--color-accent` only for fills behind large bold text, borders, icons and focus ring (it fails AA
   as small text). Don't "correct" it to the mark's orange. **`--color-faint` is not a text color**;
   use `--color-muted`.
+- **A person's circle is `PersonCircle`, by `personId`**; `usePlayPeople` for the hex itself. The color is
+  saved to them (`people.color`), never picked by place in a list. Keys match `PersonColor.java`'s, in
+  its order; each hex clears 4.5:1 under white.
 - **Inputs stay at `--text-md` (16px)**, or iOS zooms on focus.
 - Shadows pair with the hairline: `var(--shadow-3), var(--elevation-hairline)`.
 - Guard `:hover` with `@media (hover: hover)`. Fixed chrome needs `env(safe-area-inset-*)`.

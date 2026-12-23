@@ -134,9 +134,13 @@ describe('the web host serves the link-ownership file', () => {
   // The claimed paths are the app's screens plus the two entry points emails and Stripe link to;
   // anything else (the marketing pages, /login on a laptop) stays in the browser.
   it('names both apps under the team, and claims only the app paths', () => {
-    const [details] = aasa.applinks.details;
-    expect(details.appIDs).toEqual(['R73HV8H48W.fitness.huddle.app', 'R73HV8H48W.fitness.huddle.app.lower']);
-    expect(details.components.map((c) => c['/'])).toEqual(['/join*', '/r/*', '/app/*', '/checkout-complete*']);
+    const claims = aasa.applinks.details.map((d) => [d.appIDs, d.components.map((c) => c['/'])]);
+    expect(claims).toEqual([
+      // ⚠️ No /r/* yet: the App Store app out now has no page for a shared routine, so its links open in
+      // the browser. Add '/r/*' here and in the file once the iPhone version that has one is live.
+      [['R73HV8H48W.fitness.huddle.app'], ['/join*', '/app/*', '/checkout-complete*']],
+      [['R73HV8H48W.fitness.huddle.app.lower'], ['/join*', '/r/*', '/app/*', '/checkout-complete*']],
+    ]);
   });
 
   // Password AutoFill: without both halves the app's login screen never offers the password saved

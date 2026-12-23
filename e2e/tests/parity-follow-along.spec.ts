@@ -72,9 +72,8 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await ask.getByRole('button', { name: 'Start for 2' }).click();
     await player(natePage).getByRole('button', { name: new RegExp(`^Start now ${BENCH}`) }).click();
     await expect(player(natePage).getByRole('heading', { name: BENCH })).toBeVisible();
-    // Nate's phone names who it is running this for from Start, before Sam has joined (Duet, Dec 17).
-    await expect(player(natePage).getByText("You're running this for Sam", { exact: true })).toBeVisible({ timeout: 15000 });
-    await expect(player(natePage).getByText('Sam · Invited, not here yet', { exact: true })).toBeVisible();
+    // Nate's phone shows Sam from Start, before Sam has joined (Duet, Dec 17).
+    await expect(player(natePage).getByText('Sam · Invited, not here yet', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // Sam's own phone: Join on the routine opens the player in step, with only Leave.
     await loginAs(page, sam.email, sam.password);
@@ -91,9 +90,8 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await expect(player(page).getByRole('button', { name: 'End', exact: true })).toHaveCount(0);
     await expect(player(page).getByRole('button', { name: 'Pause' })).toHaveCount(0);
 
-    // Nate's phone sees Sam on his own phone, and is running it for him.
-    await expect(player(natePage).getByText("You're running this for Sam", { exact: true })).toBeVisible({ timeout: 15000 });
-    await expect(player(natePage).getByText(/^On Sam's phone/)).toBeVisible();
+    // Nate's phone sees Sam on his own phone.
+    await expect(player(natePage).getByText(/^On Sam's phone/)).toBeVisible({ timeout: 15000 });
 
     // Past the first step's 5 seconds, Nate taps Done: the bench counts for Sam too, on Sam's phone.
     await natePage.waitForTimeout(6000);

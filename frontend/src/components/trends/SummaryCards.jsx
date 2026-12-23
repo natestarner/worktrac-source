@@ -14,6 +14,8 @@ function weekDeltaText(thisWeek, lastWeek) {
   const diff = thisWeek - lastWeek;
   if (diff === 0) return lastWeek === 0 ? 'None last week either' : 'Same as last week';
   if (lastWeek === 0) return 'None last week';
+  // The tile's own number already says none this week.
+  if (thisWeek === 0) return `${lastWeek} last week`;
   const n = Math.abs(diff);
   return `${n} ${diff > 0 ? 'more' : 'fewer'} than last week (${lastWeek})`;
 }

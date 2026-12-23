@@ -91,6 +91,11 @@ mkdir -p "$LOG_DIR"
 #     deliberately left alone: it already escapes, and changing its launch is what got the
 #     PowerShell Start-Process attempt reverted twice.
 #
+# 2026-12-22 -- the 0xC000013A exits, found. detach-launch.js leaves the supervisor with no console, so
+# Windows gave the cmd.exe it starts a new, VISIBLE terminal window, and closing that window (or a Ctrl+C
+# landing in it) killed Vite. supervise-server.js now passes windowsHide. A full e2e run then finished with
+# the server still up.
+#
 # SUPERSEDED by the 2026-08-18 block above, kept because the measurement in it is still true and
 # still worth knowing: a full suite at 11 workers drove Windows commit to 98.8% of a 49.59 GB limit
 # while free physical RAM still read 4.3 GB -- so free RAM is the wrong instrument for memory

@@ -179,14 +179,14 @@ public class PersonService {
                 .filter(m -> m.getPerson() != null && !m.getUser().getId().equals(access.userId()))
                 .map(m -> m.getPerson().getId())
                 .collect(Collectors.toSet());
-        return personRepository.findByAccount_IdOrderByCreatedAtAsc(access.accountId()).stream()
+        return personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(access.accountId()).stream()
                 .filter(person -> access.has(Permission.VIEW_OTHER_PEOPLE) || access.isSelf(person.getId()))
                 .map(person -> PersonDto.from(person, withLogins.contains(person.getId())))
                 .toList();
     }
 
     @Transactional
-    public PersonDto add(AccountAccess access, String name) {
+    public PersonDto add(AccountAccess access, String name, String color) {
         Long accountId = access.accountId();
         // The ceiling is plan-derived: a household tier is bounded by what a family is, a Pro
         // account by the band it bought. Both come off the already-resolved AccountAccess, so this
@@ -194,7 +194,11 @@ public class PersonService {
         quotaService.requirePersonCapacity(accountId, personRepository.countByAccount_Id(accountId),
                 access.accountPlan(), access.clientSeats());
         Account account = accountRepository.getReferenceById(accountId);
-        Person person = personRepository.save(new Person(account, name.trim(), false));
+        Person person = new Person(account, name.trim(), false);
+        person.setColor(color != null
+                ? PersonColor.fromKey(color)
+                : PersonColor.nextFor(personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(accountId)));
+        personRepository.save(person);
         return PersonDto.from(person);
     }
 
@@ -205,6 +209,14 @@ public class PersonService {
     public PersonDto rename(AccountAccess access, Long personId, String name) {
         Person person = requireWritablePerson(personId, access);
         person.setName(name.trim());
+        return PersonDto.from(person);
+    }
+
+    // Rename's guard: the color is part of how the person shows up, like their name.
+    @Transactional
+    public PersonDto setColor(AccountAccess access, Long personId, String color) {
+        Person person = requireWritablePerson(personId, access);
+        person.setColor(PersonColor.fromKey(color));
         return PersonDto.from(person);
     }
 

@@ -10,7 +10,9 @@ import java.util.Optional;
 
 public interface PersonRepository extends JpaRepository<Person, Long> {
 
-    List<Person> findByAccount_IdOrderByCreatedAtAsc(Long accountId);
+    // Oldest first, the id settling a tie: a person with no color saved shows the one of their place
+    // here, so the place has to be the same on every read (and the same as V158's backfill).
+    List<Person> findByAccount_IdOrderByCreatedAtAscIdAsc(Long accountId);
 
     // Quota enforcement (QuotaService). A COUNT rather than list().size() so the row data
     // never crosses the wire just to be measured.

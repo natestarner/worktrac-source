@@ -52,9 +52,22 @@ describe('AddPersonModal validation', () => {
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam'));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'terracotta'));
     expect(selectPerson).toHaveBeenCalledWith(5);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('starts on the first color nobody has, and adds with the one chosen instead', async () => {
+    useAuth.mockReturnValue({ refreshPeople, people: [{ id: 1, name: 'Nate', color: 'terracotta' }] });
+    render(<AddPersonModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
+    expect(screen.getByText('Blue')).toBeInTheDocument();
+    expect(screen.getByText('Sam\u2019s color')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Olive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'olive'));
   });
 
   // Return adds through the browser's implicit submission, which clicks the form's submit button,
@@ -106,7 +119,7 @@ describe('AddPersonModal validation', () => {
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam'));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'terracotta'));
     expect(queryClient.getQueryState(queryKeys.roster(undefined)).isInvalidated).toBe(true);
   });
 
@@ -140,7 +153,7 @@ describe('AddPersonModal with a login offered', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Leo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Leo'));
+    await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Leo', 'terracotta'));
     expect(addAndInviteLogin).not.toHaveBeenCalled();
   });
 
@@ -156,7 +169,7 @@ describe('AddPersonModal with a login offered', () => {
     fireEvent.change(screen.getByPlaceholderText('them@example.com'), { target: { value: ' dana@example.com ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add and send invite' }));
 
-    await waitFor(() => expect(addAndInviteLogin).toHaveBeenCalledWith('Dana', 'dana@example.com'));
+    await waitFor(() => expect(addAndInviteLogin).toHaveBeenCalledWith('Dana', 'dana@example.com', 'terracotta'));
     expect(addPerson).not.toHaveBeenCalled();
     // Somebody else is being set up to sign in on their own device: the app stays on whoever it was.
     expect(selectPerson).not.toHaveBeenCalled();

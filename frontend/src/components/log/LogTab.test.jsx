@@ -142,6 +142,7 @@ function baseAppState(overrides = {}) {
     routineIndex: 0,
     routineLoggedSteps: [],
     editingSession: null,
+    setLastLogPath: vi.fn(),
     startRoutine: vi.fn(),
     jumpToRoutineIndex: vi.fn(),
     nextExerciseInRoutine: vi.fn(),

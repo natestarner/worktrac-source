@@ -201,7 +201,7 @@ class AccountDeletionTest extends AbstractIntegrationTest {
                         .content(deleteAccountBody("DELETE")))
                 .andExpect(status().isNoContent());
 
-        assertTrue(personRepository.findByAccount_IdOrderByCreatedAtAsc(accountId).isEmpty());
+        assertTrue(personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(accountId).isEmpty());
         assertFalse(userRepository.existsByEmail(email));
         assertTrue(accountRepository.findById(accountId).isEmpty());
         // subscriptions has a NO ACTION FK to accounts (V56), so this row is not merely tidy-up:
@@ -256,8 +256,8 @@ class AccountDeletionTest extends AbstractIntegrationTest {
         // Account B is completely untouched -- its person, custom exercise/tag, and account
         // row must all still be reachable via its own token.
         assertTrue(accountRepository.findById(accountIdB).isPresent());
-        assertEquals(1, personRepository.findByAccount_IdOrderByCreatedAtAsc(accountIdB).size());
-        assertEquals(personIdB, personRepository.findByAccount_IdOrderByCreatedAtAsc(accountIdB).get(0).getId());
+        assertEquals(1, personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(accountIdB).size());
+        assertEquals(personIdB, personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(accountIdB).get(0).getId());
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isOk());

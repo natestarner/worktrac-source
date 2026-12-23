@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { applyUpdate, isUpdateAvailable, subscribeUpdateAvailable } from '../../lib/swUpdate';
+import { isUpdateAvailable, reloadForUpdate, subscribeUpdateAvailable } from '../../lib/swUpdate';
 
 // Fallback surface for "a new version is ready" -- AppShell/LogTab's forced-reload triggers
 // (person/section/exercise switch, ending a workout, tab visibility regained) apply a pending
@@ -12,6 +12,9 @@ export default function ServiceWorkerUpdater() {
   // only hides THIS banner. It must NOT clear `available`, or a forced-reload trigger firing a
   // moment later (switching person/section/exercise, ending a workout) would have nothing to apply.
   const [dismissed, setDismissed] = useState(false);
+
+  // From the tap until the page goes, which can take a few seconds (RELOAD_FALLBACK_MS).
+  const [reloading, setReloading] = useState(false);
 
   if (!available || dismissed) return null;
 
@@ -53,7 +56,11 @@ export default function ServiceWorkerUpdater() {
       <button
         type="button"
         className="pressable"
-        onClick={() => applyUpdate()}
+        disabled={reloading}
+        onClick={() => {
+          setReloading(true);
+          reloadForUpdate();
+        }}
         style={{
           padding: 'var(--space-2) var(--space-4)',
           borderRadius: 'var(--radius-full)',
@@ -65,11 +72,13 @@ export default function ServiceWorkerUpdater() {
           cursor: 'pointer',
         }}
       >
-        Reload
+        {reloading ? 'Reloading…' : 'Reload'}
       </button>
       <button
         type="button"
         className="pressable pressable-subtle"
+        // Once Reload is tapped the page is going, so there is no later to put it off to.
+        disabled={reloading}
         onClick={() => setDismissed(true)}
         style={{
           padding: 'var(--space-2) var(--space-3)',

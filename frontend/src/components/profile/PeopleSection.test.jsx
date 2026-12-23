@@ -13,7 +13,9 @@ vi.mock('../../api/logins', () => ({
   unlockLogin: vi.fn(),
   setLoginRole: vi.fn(),
 }));
-vi.mock('../../api/people', () => ({ removePerson: vi.fn(), updatePerson: vi.fn() }));
+vi.mock('../../api/people', () => ({ removePerson: vi.fn(), updatePerson: vi.fn(), setPersonColor: vi.fn() }));
+// The circles read their color from the signed-in household.
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ people: [], refreshPeople: vi.fn() }) }));
 
 const showToast = vi.fn();
 // Runs the confirm callback immediately AND records the message, so a test can assert both the

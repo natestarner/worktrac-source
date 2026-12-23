@@ -17,6 +17,7 @@ import com.worktrac.backend.common.TooManyRequestsException;
 import com.worktrac.backend.common.UnauthorizedException;
 import com.worktrac.backend.config.EmailProperties;
 import com.worktrac.backend.person.Person;
+import com.worktrac.backend.person.PersonColor;
 import com.worktrac.backend.person.PersonDto;
 import com.worktrac.backend.person.PersonRepository;
 import com.worktrac.backend.ratelimit.RegistrationRateLimiter;
@@ -306,7 +307,9 @@ public class RegistrationService {
 
         Account account = accountRepository.save(new Account(accountName));
         User user = userRepository.save(new User(email, passwordHash));
-        Person person = personRepository.save(new Person(account, personName, true));
+        Person newPerson = new Person(account, personName, true);
+        newPerson.setColor(PersonColor.TERRACOTTA);
+        Person person = personRepository.save(newPerson);
         // The registrant owns the household they just created, and IS its primary person. This is
         // the only place an OWNER membership is created from scratch -- every other membership
         // comes from an invite (phase 7), which can only ever mint a MEMBER.

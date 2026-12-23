@@ -30,9 +30,9 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   the follow page, which rejoins at the current step (the steps missed counted as skipped) or, if
   the routine is over or out of reach, offers "Back to your review". Opening the invitation again
   does the same.
-- **The starter's phone.** "You're running this for Sam and Alex" from Start (everyone invited or
-  following: before they join they are on this phone's lanes, so its taps drive them either way;
-  Duet, Dec 17), and a line per person:
+- **The starter's phone.** Under the names, a line per person with their own sign-in, from Start
+  (Duet, Dec 17). No sentence above them: "You're running this for Max" left out everyone else in the
+  run, and Nate asked what it meant (Dec 22):
   "Invited, not here yet", "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4",
   "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
   accent on their own, grey not here). Only the phone that started the run shows it; a phone that

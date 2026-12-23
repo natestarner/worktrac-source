@@ -108,7 +108,9 @@ export default function TrendsTab() {
     setTrendsExerciseMetric,
     bodyFigure,
   } = useAppState();
-  const { account } = useAuth();
+  const { account, people } = useAuth();
+  const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
+  const nothingLogged = personName ? `No workouts logged yet for ${personName}.` : 'No workouts logged yet';
   const muscleMap = useMuscleMap();
   const location = useLocation();
   const navigate = useNavigate();
@@ -231,7 +233,7 @@ export default function TrendsTab() {
         ) : neverTrained ? (
           <EmptyState
             fan={EMPTY_FAN}
-            title="No workouts logged yet"
+            title={nothingLogged}
             action={
               <Button variant="primary" onClick={() => navigate('/app/log')}>
                 Log a workout
@@ -241,7 +243,7 @@ export default function TrendsTab() {
         ) : (
           <EmptyState
             icon={IconTrendingUp}
-            title={overview.hasAnyHistory ? `No workouts in the ${rangeEmptyLabel(trendsRangeWeeks)}` : 'No workouts logged yet'}
+            title={overview.hasAnyHistory ? `No workouts in the ${rangeEmptyLabel(trendsRangeWeeks)}` : nothingLogged}
             body={
               overview.hasAnyHistory
                 ? 'Try a wider range.'

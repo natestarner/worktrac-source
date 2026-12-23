@@ -190,7 +190,7 @@ export default function HelpTab() {
       <div className="help-orient">
         <Orient label="One household" text="Everyone’s under one account. Personal logins are optional on Plus and Pro." />
         <Orient label="Separate logs" text="Everyone is a profile you tap. Nobody's numbers mix." />
-        <Orient label="No start button" text="Logging a set starts the workout for you." />
+        <Orient label="Just start logging" text="Logging a set starts the workout for you." />
         <Orient label="Signal optional" text="Logging works with no internet and syncs later." />
       </div>
 
@@ -311,6 +311,13 @@ export default function HelpTab() {
         <p>
           <strong>To switch:</strong> tap their name in that bar. Once there are two or more of you,
           it stays pinned to the top of the screen while you scroll.
+        </p>
+
+        <p>
+          <strong>Everyone has a color,</strong> shown on their pill, in routines and on the finish
+          screen. Change it from <T>Profile</T> &rarr; <T>People</T>: tap their name, then a color.
+          Someone with their own sign-in changes theirs in <T>Profile</T>, under <T>You</T>.{' '}
+          <ChipWait />
         </p>
 
         <h3 className="help-h3">What the dots and rings mean</h3>
@@ -936,7 +943,7 @@ export default function HelpTab() {
           effort (an estimated 1RM, or the most reps on a bodyweight exercise), and a clock for the
           longest time on a Time exercise. A whole-workout record sits next to the exercise name
           rather than on one set, because no single set is the answer to &ldquo;most volume&rdquo;.
-          A key above the list names each shape, and its ? says a little more. See{' '}
+          The Records line above the list shows the four shapes, and its ? names each one. See{' '}
           <a href="#prs">PRs</a> for what each one means.
         </p>
         <p>
@@ -1246,9 +1253,9 @@ export default function HelpTab() {
               dots on the same date label.
             </li>
             <li>
-              <strong>A green dot is a personal record</strong>, judged by the rules in the{' '}
+              <strong>A larger dot is a personal record</strong>, judged by the rules in the{' '}
               <Jump to="prs">PRs</Jump> section, whatever metric you&rsquo;re currently viewing. So a
-              green dot is not always the highest point on the chart in front of you.
+              larger dot is not always the highest point on the chart in front of you.
             </li>
             <li>
               <strong>Dots are spaced evenly.</strong> The gap between two of them shows how many
@@ -1462,7 +1469,7 @@ export default function HelpTab() {
             ['See everyone in the household', 'Add or remove people'],
             ['Add an exercise or tag to the shared list, or delete their own unused tag', 'Delete a shared exercise, or a tag someone else added or uses'],
             ['Rename an exercise they added, until someone else logs it', 'Rename one somebody else added'],
-            ['Rename their own name and rest timer', 'Change the household name or units'],
+            ['Change their own name and color (Profile, under You) and their rest timer', 'Change the household name or units'],
             ['Change their own email and password', 'Import, export everything, or see billing'],
           ]}
         />

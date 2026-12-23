@@ -14,6 +14,9 @@ import { WEEKLY_METRIC_OPTIONS, countNoun, weeklyMetricSpec, weeklyMetricTitle }
 //
 // The metric table itself now lives in weeklyMetrics.js -- see the note there for why.
 
+// Each bar is a week named by its first day, so always a date: "Today" under a week read as one day.
+const weekFormatter = (weekStarts) => dateAxisFormatter(weekStarts, new Date(), { relative: false });
+
 // Exported for tests only. The chart body around it can't be asserted in jsdom (recharts'
 // ResponsiveContainer has no layout there -- see .claude/rules/trends.md), but the tooltip is
 // plain DOM, and it's where the crash was.
@@ -38,7 +41,7 @@ export function ChartTooltip({ active, payload, metric, defaultUnit }) {
         boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
       }}
     >
-      <div style={{ fontWeight: 700, marginBottom: 2 }}>{dateAxisFormatter([point.weekStart])(point.weekStart)}</div>
+      <div style={{ fontWeight: 700, marginBottom: 2 }}>{weekFormatter([point.weekStart])(point.weekStart)}</div>
       <div style={{ color: 'var(--color-muted)' }}>
         {reading}
       </div>
@@ -99,7 +102,7 @@ export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defau
         <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
           <XAxis
             dataKey="weekStart"
-            tickFormatter={dateAxisFormatter(weeks.map((w) => w.weekStart))}
+            tickFormatter={weekFormatter(weeks.map((w) => w.weekStart))}
             tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
             axisLine={{ stroke: 'var(--color-border)' }}
             tickLine={false}

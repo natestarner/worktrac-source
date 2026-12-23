@@ -83,13 +83,15 @@ export function formatDateLabel(localDateStr) {
 // A chart's date axis: "Mar 4" while everything plotted is this year, "Mar 4, 2024" on every tick
 // once anything is not. Without the year a five-year chart labelled 2022 and 2025 alike (Duet,
 // 2026-12-18). All or none, so two ticks never read as if they were in different years by accident.
-export function dateAxisFormatter(localDateStrs, now = new Date()) {
+//
+// `relative: false` never says Today or Yesterday, for dates that name a whole week (the weekly chart).
+export function dateAxisFormatter(localDateStrs, now = new Date(), { relative = true } = {}) {
   const thisYear = String(now.getFullYear());
   const withYear = localDateStrs.some((s) => typeof s === 'string' && !s.startsWith(thisYear));
-  if (!withYear) return formatDateLabel;
+  if (!withYear && relative) return formatDateLabel;
   return (localDateStr) => {
     const [yy, mm, dd] = localDateStr.split('-').map(Number);
-    return localeFormat(new Date(yy, mm - 1, dd), MONTH_DAY_YEAR);
+    return localeFormat(new Date(yy, mm - 1, dd), withYear ? MONTH_DAY_YEAR : MONTH_DAY);
   };
 }
 

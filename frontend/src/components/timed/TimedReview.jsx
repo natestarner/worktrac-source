@@ -46,7 +46,7 @@ import Modal from '../shared/Modal';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
-import { usePlayPeople } from './playPeople';
+import PersonCircle from '../shared/PersonCircle';
 import { IconAlert, IconChevronRight, IconMinimize } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
@@ -147,7 +147,6 @@ export default function TimedReview() {
 
   const alone = reviewPeople.length <= 1;
   const nameOf = (personId) => names[String(personId)] ?? 'Someone';
-  const personOf = usePlayPeople();
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
   const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
   const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
@@ -338,8 +337,8 @@ export default function TimedReview() {
               return (
                 <PersonPillButton
                   key={p.personId}
+                  personId={p.personId}
                   name={name}
-                  color={personOf(p.personId).color}
                   active={String(p.personId) === String(shown?.personId)}
                   onClick={() => setTab(p.personId)}
                   aria-label={count > 0 ? `${name}, ${plural(count, 'line has', 'lines have')} no numbers yet` : undefined}
@@ -399,6 +398,7 @@ export default function TimedReview() {
             .filter(Boolean)
             .join(' · ')}
           who={alone ? null : nameOf(openPerson.personId)}
+          personId={openPerson.personId}
           split={splitsWeight(run, openPerson.personId, openLine)}
           onChange={(indexes, patch) => change(openPerson.personId, indexes, patch)}
           onSplit={(split) => changeLine(openPerson.personId, openLine.key, { split })}
@@ -487,7 +487,7 @@ function ReviewLine({ line, exercise, who, onOpen }) {
 
 // The sheet for one person's exercise: the builder's step sheet, holding the weight (once for every
 // round, or per round), each round's check and reps or time, and turning the whole exercise off.
-function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, onSplit }) {
+function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onClose, onSplit }) {
   // Which round's time picker is open: nothing a reload must keep.
   const [timeFor, setTimeFor] = useState(null);
   const rounds = line.rounds;
@@ -565,9 +565,7 @@ function ReviewSheet({ line, exercise, context, who, split, onChange, onClose, o
           <>
             {who && (
               <span className="review-sheet-who">
-                <span className="review-sheet-initial" aria-hidden="true">
-                  {who.trim().charAt(0).toUpperCase()}
-                </span>
+                <PersonCircle personId={personId} size={20} />
                 {who}
               </span>
             )}

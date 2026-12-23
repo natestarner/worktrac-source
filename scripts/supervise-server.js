@@ -40,7 +40,9 @@ if (!logPath || !label || !command) {
 // any space in its path ("C:/Program Files/..." arrives as the token "C:/Program") and trips
 // DEP0190. So use the shell only when the target is not an executable.
 const needsShell = process.platform === 'win32' && !/\.exe$/i.test(command);
-const child = spawn(command, args, { stdio: 'inherit', shell: needsShell });
+// windowsHide: detach-launch.js leaves us with no console, so Windows gave cmd.exe a new, VISIBLE terminal
+// window, and closing it (or a Ctrl+C landing in it) killed the server: every 0xC000013A in the logs.
+const child = spawn(command, args, { stdio: 'inherit', shell: needsShell, windowsHide: true });
 
 child.on('exit', (code, signal) => {
   const when = new Date().toISOString().replace(/\.\d+Z$/, '');

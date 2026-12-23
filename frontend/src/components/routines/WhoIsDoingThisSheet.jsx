@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
+import PersonCircle from '../shared/PersonCircle';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 // "Who's doing this?" (phase 2b of the timed and family routines plan): the question a FAMILY
@@ -99,6 +100,7 @@ export default function WhoIsDoingThisSheet({
                 aria-label={p.name}
                 aria-describedby={hint ? hintId : undefined}
               />
+              <PersonCircle personId={p.id} size={30} />
               <span>
                 {p.name}
                 {hint && (

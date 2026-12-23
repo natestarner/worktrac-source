@@ -45,6 +45,8 @@ story, the adapter table and tests are in `docs/architecture/native-apps-referen
 A universal link needs all three, and each fails silently: the entitlement (`APP_LINK_DOMAIN`), the
 association file, and `listenForAppLinks` → `AppLinkRouter`.
 
+- **⚠️ The App Store app must not claim a page the version people have can't show.** `/r/*` is Huddle
+  Lower's only, until the iPhone version with shared routines is live (`appLinks.test.js` pins both).
 - Keep the association file as `.json` with the route rewrite, excluded from the page fallback, and
   `include-hidden-files: true` in `ci.yml`.
 - **⚠️ `App.getLaunchUrl()` is the LAST link, not the launch URL**: read it once per process, and

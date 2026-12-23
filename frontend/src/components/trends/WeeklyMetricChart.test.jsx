@@ -62,6 +62,15 @@ describe('ChartTooltip', () => {
     expect(screen.getByText('12450 lb')).toBeInTheDocument();
   });
 
+  // A bar is a whole week, so "Today" under this week's read as one day (Duet loop 6).
+  it("names a week by its date, never Today", () => {
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    render(<ChartTooltip active payload={[{ payload: { weekStart: today, metricValue: 3 } }]} metric="workouts" defaultUnit="lb" />);
+    expect(screen.queryByText('Today')).toBeNull();
+    expect(screen.getByText(new RegExp(`\\b${now.getDate()}\\b`))).toBeInTheDocument();
+  });
+
   it('labels a count metric with the metric name rather than a unit', () => {
     render(<ChartTooltip active payload={[{ payload: { weekStart: '2026-07-13', metricValue: 18 } }]} metric="sets" defaultUnit="lb" />);
     expect(screen.getByText('18 sets')).toBeInTheDocument();

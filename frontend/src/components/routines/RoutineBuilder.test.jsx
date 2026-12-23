@@ -296,7 +296,7 @@ describe('RoutineBuilder: saving', () => {
     expect(request.name).toBe('Legs');
     expect(request.exercises.map((e) => e.exerciseId)).toEqual([2, 1, 2]);
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines'));
-    expect(screen.getByText('Routines list')).toBeInTheDocument();
+    expect(await screen.findByText('Routines list')).toBeInTheDocument();
     expect(showToast).toHaveBeenCalledWith('Routine saved');
     expect(__routineStore.draft()).toBeNull();
   });

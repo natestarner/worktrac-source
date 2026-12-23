@@ -86,7 +86,7 @@ public class AiConnectionsService {
         Map<Long, List<Long>> grants = store.connectionPeople(ids);
         Map<Long, AiConnectStore.UsageTotals> usage = store.usageTotals(ids,
                 LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
-        Map<Long, String> personNames = personRepository.findByAccount_IdOrderByCreatedAtAsc(access.accountId())
+        Map<Long, String> personNames = personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(access.accountId())
                 .stream().collect(Collectors.toMap(Person::getId, Person::getName));
         Map<Long, String> loginNames = MemberPersonName.toMap(membershipRepository.findPersonNamesByUser(access.accountId()));
         boolean seesHousehold = access.has(Permission.MANAGE_HOUSEHOLD);
