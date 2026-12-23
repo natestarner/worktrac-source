@@ -107,7 +107,7 @@ class LibraryExerciseMusclesTest extends AbstractIntegrationTest {
                 "SELECT COUNT(DISTINCT em.exercise_id) FROM exercise_muscles em "
                         + "JOIN exercises e ON e.id = em.exercise_id WHERE e.account_id IS NULL",
                 Integer.class);
-        assertEquals(460, described);
+        assertEquals(494, described);
     }
 
     // V127/V128: stretches and cardio keep their muscles but do not count toward them on Trends'

@@ -23,7 +23,9 @@ import java.util.stream.Collectors;
  *
  * <p>Every word typed must be in the name, in any order ("barbell squat" finds "Barbell Back Squat").
  * Ranked: the name starts with what was typed, then contains it, then contains every word; then the
- * same three against another name ("OHP"). Ties go alphabetically. The app also matches a main
+ * same three against another name ("OHP"). Above them all, a whole name, then a whole other name:
+ * "Squat" is another name of Barbell Back Squat, so the common version leads and its variations
+ * follow. Ties go to the name with fewer words, then alphabetically. The app also matches a main
  * muscle below those; search_exercises has its own muscle input, so that tier is not ported.
  */
 public final class ExerciseSearch {
@@ -32,6 +34,8 @@ public final class ExerciseSearch {
     private static final Pattern SPACES = Pattern.compile("(?U)\\s+");
     private static final Pattern EDGE_SPACES = Pattern.compile("(?U)^\\s+|\\s+$");
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+    private static final int EXACT_NAME_TIER = -2;
+    private static final int EXACT_ALIAS_TIER = -1;
     private static final int ALIAS_TIER = 3;
 
     private ExerciseSearch() {
@@ -79,16 +83,26 @@ public final class ExerciseSearch {
         }
         return catalog.stream()
                 .map(e -> {
-                    Integer byName = rank(name.apply(e), raw, tokens);
-                    if (byName != null) return new Ranked<>(e, name.apply(e), byName);
-                    Integer byAlias = best(aliases.apply(e), raw, tokens);
-                    return byAlias == null ? null : new Ranked<>(e, name.apply(e), ALIAS_TIER + byAlias);
+                    Integer tier = tier(name.apply(e), aliases.apply(e), raw, tokens);
+                    return tier == null ? null : new Ranked<>(e, name.apply(e), tier);
                 })
                 .filter(r -> r != null)
                 .sorted(Comparator.<Ranked<T>>comparingInt(Ranked::tier)
+                        .thenComparingInt(r -> tokens(raw(r.name())).size())
                         .thenComparing(Ranked::name, collator))
                 .map(Ranked::item)
                 .toList();
+    }
+
+    private static Integer tier(String name, List<String> aliases, String raw, List<String> tokens) {
+        if (fold(name).equals(raw)) return EXACT_NAME_TIER;
+        if (aliases != null && aliases.stream().anyMatch(a -> a != null && fold(a).equals(raw))) {
+            return EXACT_ALIAS_TIER;
+        }
+        Integer byName = rank(name, raw, tokens);
+        if (byName != null) return byName;
+        Integer byAlias = best(aliases, raw, tokens);
+        return byAlias == null ? null : ALIAS_TIER + byAlias;
     }
 
     private static String raw(String term) {
