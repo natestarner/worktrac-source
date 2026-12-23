@@ -43,6 +43,7 @@ runs:
         npm run build:native
         npx cap sync ios
 
+    # The destination alone picks the simulator. -sdk would force the iPhone's SDK on the Watch app too.
     - name: Build for simulator (unsigned)
       shell: bash
       working-directory: frontend
@@ -52,7 +53,6 @@ runs:
           -project ios/App/App.xcodeproj \
           -scheme App \
           -configuration Debug \
-          -sdk iphonesimulator \
           -destination 'generic/platform=iOS Simulator' \
           -derivedDataPath build \
           CODE_SIGNING_ALLOWED=NO \
@@ -77,6 +77,19 @@ runs:
         test "$(read_plist "$widgets" CFBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier).widgets"
         test "$(read_plist "$widgets" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
         test "$(read_plist "$widgets" CFBundleShortVersionString)" = "$(read_plist "$app" CFBundleShortVersionString)"
+
+    # WATCH TEST: goes before this branch merges.
+    - name: The Watch app is in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        app=build/Build/Products/Debug-iphonesimulator/App.app
+        read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+        watch="$app/Watch/HuddleWatch.app"
+        test -d "$watch" || { echo "::error::HuddleWatch.app is not in the built app."; exit 1; }
+        test "$(read_plist "$watch" WKCompanionAppBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier)"
+        test "$(read_plist "$watch" CFBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier).watchkitapp"
+        test "$(read_plist "$watch" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
 
     # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
     # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.

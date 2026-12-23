@@ -42,6 +42,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { IconArrowUpDown, IconCheck, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
 import { LockedPhoneTestCard } from './LockedPhoneTest';
+import { WatchTestCard } from './WatchTest';
 import SiriTip from './SiriTip';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -419,6 +420,7 @@ export default function RoutinesTab() {
       )}
 
       <LockedPhoneTestCard />
+      <WatchTestCard />
       {/* What to tell Siri, on an iPhone or iPad that can start routines by voice; nothing anywhere
           else. Under the search row, and out of the way of a search. */}
       {hasList && !reordering && !filtering && canWritePerson(activePersonId) && (

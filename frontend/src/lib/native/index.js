@@ -40,6 +40,7 @@ export {
   startLockedPhoneTest,
   stopLockedPhoneTest,
 } from './lockedPhoneTest';
+export { canRunWatchTest, clearWatchTest, setUpWatchTest, watchTestResults } from './watchTest';
 export { sendPageView } from './pageViews';
 export { keepFocusedFieldVisible } from './keyboard';
 export { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, voiceStartAppName } from './shortcuts';

@@ -20,6 +20,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ShortcutsPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
         bridge?.registerPluginInstance(LockedPhoneTestPlugin()) // the test; goes before merging
+        bridge?.registerPluginInstance(WatchTestPlugin()) // the Watch test; goes before merging
     }
 
     override func viewDidLoad() {

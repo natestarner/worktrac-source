@@ -26,16 +26,23 @@ end
 # The app and the extension inside it (HuddleWidgets, the Live Activity). Each is an App ID of its own
 # with a profile of its own, and Apple requires the extension's id to start with the app's.
 def targets(v)
-  { "App" => v[:bundle_id], "HuddleWidgets" => "#{v[:bundle_id]}.widgets" }
+  {
+    "App" => v[:bundle_id],
+    "HuddleWidgets" => "#{v[:bundle_id]}.widgets",
+    "HuddleWatch" => "#{v[:bundle_id]}.watchkitapp", # WATCH TEST: goes before this branch merges
+  }
 end
 
 # match makes profiles, not App IDs, and the extension's needs no capability, so it is registered here.
-def ensure_widgets_app_id(v)
-  identifier = targets(v)["HuddleWidgets"]
-  return if Spaceship::ConnectAPI::BundleId.find(identifier)
+def ensure_extra_app_ids(v)
+  { "HuddleWidgets" => "Widgets", "HuddleWatch" => "Watch" }.each do |target, suffix|
+    identifier = targets(v).fetch(target)
+    next if Spaceship::ConnectAPI::BundleId.find(identifier)
 
-  Spaceship::ConnectAPI::BundleId.create(name: "#{v[:display_name]} Widgets", platform: "IOS", identifier: identifier)
-  UI.success("Registered #{identifier}")
+    # Apple files a Watch app's id under IOS too.
+    Spaceship::ConnectAPI::BundleId.create(name: "#{v[:display_name]} #{suffix}", platform: "IOS", identifier: identifier)
+    UI.success("Registered #{identifier}")
+  end
 end
 
 # LOCKED-PHONE TEST: this checkout carries Apple Health access that must never reach the App Store app.
@@ -61,7 +68,7 @@ platform :ios do
     refuse_while_testing(options)
     v = variant(options)
     api_key = asc_api_key
-    ensure_widgets_app_id(v)
+    ensure_extra_app_ids(v)
     # LOCKED-PHONE TEST, Huddle Lower only: goes before this branch merges.
     app_id = Spaceship::ConnectAPI::BundleId.find(v[:bundle_id])
     app_id.create_capability("HEALTHKIT") unless app_id.get_capabilities.any? { |c| c.capability_type == "HEALTHKIT" }
