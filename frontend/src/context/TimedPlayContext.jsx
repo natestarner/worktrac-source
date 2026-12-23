@@ -374,6 +374,26 @@ export function TimedPlayProvider({ children }) {
   const openPlayer = useCallback(() => navigate(PLAY_PATH), [navigate]);
   const queryClient = useQueryClient();
 
+  // The run's workout, as the server's answer names it. The review asks whether that workout is still
+  // the one in progress, and nothing else on the device can say: a following phone's start time is
+  // the starter's, converted by a measured clock offset, so comparing times called a workout "newer"
+  // when the two phones' clocks were a second or two apart, and the end question never came (Dec 2026).
+  const startWorkoutFor = useCallback(
+    (variables) => {
+      const sent = dispatchDurableWrite(queryClient, START_WORKOUT_MUTATION_KEY, variables);
+      Promise.resolve(sent).then((session) => {
+        if (session?.id == null) return;
+        const { key } = variables.routineRun;
+        update((run) =>
+          run?.people.some((p) => p.runKey === key && p.sessionId !== session.id)
+            ? { ...run, people: run.people.map((p) => (p.runKey === key ? { ...p, sessionId: session.id } : p)) }
+            : run,
+        );
+      });
+    },
+    [queryClient, update],
+  );
+
   // Starts the player for a timed routine: everyone in `people` ([{ personId, freshWorkout }]), each
   // with their own run in their app-state slice (named here, on the device, as every routine start is)
   // and one group key when there is more than one. `steps` is buildPlaySteps' snapshot.
@@ -421,7 +441,7 @@ export function TimedPlayProvider({ children }) {
           queryKeys.liveSession(p.personId),
           (prev) => (prev && !isSessionEnded(p.personId, prev.id) ? prev : { id: null, startedAt }),
         );
-        dispatchDurableWrite(queryClient, START_WORKOUT_MUTATION_KEY, {
+        startWorkoutFor({
           personId: p.personId,
           tempId: `start-${p.runKey}`,
           startedAt,
@@ -446,7 +466,7 @@ export function TimedPlayProvider({ children }) {
       });
       navigate(PLAY_PATH);
     },
-    [navigate, queryClient, startRoutine, startRoutineTogether, update],
+    [navigate, queryClient, startRoutine, startRoutineTogether, startWorkoutFor, update],
   );
 
   // Joins a family routine running on someone else's phone (an invitation's link, or Join on the
@@ -491,7 +511,7 @@ export function TimedPlayProvider({ children }) {
         queryKeys.liveSession(personId),
         (prev) => (prev && !isSessionEnded(personId, prev.id) ? prev : { id: null, startedAt }),
       );
-      dispatchDurableWrite(queryClient, START_WORKOUT_MUTATION_KEY, {
+      startWorkoutFor({
         personId,
         tempId: `start-${runKey}`,
         startedAt,
@@ -513,7 +533,7 @@ export function TimedPlayProvider({ children }) {
       navigate(PLAY_PATH, { replace: true });
       return 'joined';
     },
-    [navigate, queryClient, startRoutine, update],
+    [navigate, queryClient, startRoutine, startWorkoutFor, update],
   );
 
   const actions = useMemo(
