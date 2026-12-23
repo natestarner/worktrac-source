@@ -505,7 +505,9 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
                 "exerciseName",                            // exercises.row_version
-                "note"));                                  // session_exercise_notes.row_version
+                "note",                                    // session_exercise_notes.row_version
+                "routineName"));                           // the set's run and step (workout_sets.row_version);
+                                                           // a run's name and person never change
         covered.put(SetSummaryDto.class, Set.of(
                 "weight", "reps", "durationSeconds", "unit", "elapsedSeconds", "clockTimed",
                 "weightNotRecorded", "repsNotRecorded"));   // workout_sets.row_version (phase 5, V145; V148)
@@ -588,8 +590,15 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         Set<String> loaded = tablesIn(loadSql(false));
         Set<String> loadedRange = tablesIn(loadSql(true));
         Set<String> fingerprinted = tablesIn(sqlConstant(HistoryFingerprints.class, "AGGREGATE"));
-        assertEquals(Set.of("workout_sessions", "workout_sets", "session_exercise_notes", "exercises"), loaded);
         assertEquals(loaded, loadedRange, "a range load and a full load must read the same tables");
+        // The one table read and not fingerprinted: a run's name is fixed when it is opened, and the set
+        // that points at the run is fingerprinted. Asserted, so making it changeable fails here.
+        assertTrue(loaded.remove("routine_runs"));
+        for (String fixed : List.of("routineName", "personId")) {
+            assertFalse(com.worktrac.backend.routine.RoutineRun.class.getDeclaredField(fixed)
+                    .getAnnotation(jakarta.persistence.Column.class).updatable(), fixed + " must not change after a run is opened");
+        }
+        assertEquals(Set.of("workout_sessions", "workout_sets", "session_exercise_notes", "exercises"), loaded);
         assertEquals(loaded, fingerprinted, "the loader and the fingerprint must read the same tables");
         for (String table : loaded) {
             Integer columns = jdbcTemplate.queryForObject(

@@ -447,13 +447,26 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   same reason it gets no `rest_seconds`. `workout_sets.routine_run_id` is `updatable = false`.
 - **Routine and step ids are soft references** (no FK): History outlives a deleted routine or
   step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
-  name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
-  `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
+  name, denormalized so History needs no new table in the fingerprint for it (V135).
+- **A set's step is decided on the server** (`RoutineRunService.stepOf`): the step the device names,
+  else the routine's first step for that exercise, else none. A routine exercise opened from the
+  exercise list instead of its step names no step, and used to count as outside the routine; deciding
+  it here fixes installed apps too. A null step therefore means "not one of the routine's exercises".
+- **Which routine an exercise was done in** is `HistoryEntryDto.routineName` (2026-12-23): the run of its
+  first set that has a step. History groups a workout's exercises by it, the rest under "Also in this
+  workout" (`routineRuns.js#groupByRoutine`). `HistoryMonths` reads `routine_runs` for the name, the one
+  table it reads that the fingerprint does not cover: a run's name and person are `updatable = false`,
+  and `HistoryFingerprintTest` fails if that changes. Workouts from before V134 carry no runs and show
+  as one list under the workout's routine name.
+- **A run that ends with no sets gives its name back.** A timed start names the workout before anything is
+  logged, so discarding it left a routine nobody did on the workout. `RoutineRunService.end` renames the
+  workout to the first run that has sets in it, or to nothing. A set that arrives after the end (a queued
+  write) names it again through `attach`.
 - **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
   `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
   It was the time the request arrived, so an End queued with no signal stretched History's time
-  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
-  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
+  range and length by however long the device was offline (2a's test pass: "2 min" in
+  History, "1 min" on the routine's end sheet). The length on a History card is still the WORKOUT's and
   the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.

@@ -11,7 +11,7 @@ import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
 import { takeHistoryReload } from '../../lib/historyReload';
-import { formatDateLabel, formatTime, toLocalDateStr } from '../../utils/datetime';
+import { formatDateLabel, formatDayHeading, formatTime, formatTimeRange, toLocalDateStr } from '../../utils/datetime';
 import { buildHistoryPrFlags, historyPrFlagKey } from '../../utils/historyPrFlags';
 import { collectTagVocabulary, filterHistorySessions, sessionDaySpan, sessionMatchesDateRange } from '../../utils/exerciseFilter';
 import { eachDay, formatDateRangeLabel, normalizeRange, startOfMonth, todayStr } from '../../utils/dateRange';
@@ -20,7 +20,7 @@ import PullToRefresh from './PullToRefresh';
 import { jumpAndSettle } from '../../lib/jumpAndSettle';
 import { useGrowingList } from './useGrowingList';
 import { DEFAULT_ROW_WIDTH, estimatedSessionBlockHeight } from './blockHeightEstimate';
-import { routineLineFor } from '../../utils/routineRuns';
+import { formatRunLength, groupByRoutine, secondsBetween } from '../../utils/routineRuns';
 import BackLink from '../shared/BackLink';
 import ChartHelp from '../shared/ChartHelp';
 import { RECORD_BADGES_HELP } from './historyHelp';
@@ -44,6 +44,7 @@ import {
   IconDownload,
   IconEllipsis,
   IconInfo,
+  IconList,
   IconNote,
   IconPlus,
   IconScroll,
@@ -62,28 +63,19 @@ function beforeWindow(dateRange, historyWindow) {
   return normalizeRange(dateRange).to < toLocalDateStr(historyWindow.windowStart);
 }
 
-function timeLabelFor(session) {
+// A workout card's second line, under its date: "6:32–7:16 PM · 44 min". A finished workout that
+// crossed midnight names the second day here -- "11:30 PM – Jul 4, 12:40 AM · 1 h 10 min" -- because a
+// date search finds it under either, and finding it under Jul 4 beneath a header that says only
+// "Friday, Jul 3" reads as the app getting the date wrong.
+function sessionTimeLabel(session) {
   if (session.endedAt === null) return `${formatTime(session.startedAt)} · In progress`;
-  const start = formatTime(session.startedAt);
-  const end = formatTime(session.endedAt);
-  // Under a minute both ends read the same, and "8:59 AM–8:59 AM" looked like a mistake (Duet,
-  // 2026-12-18): one time, as for a workout with no length.
-  return end === start ? start : `${start}–${end}`;
-}
-
-// The session header. A finished workout that crossed midnight names BOTH days --
-// "Sep 12, 11:30 PM – Sep 13, 12:40 AM" -- because a date search finds it under either, and
-// finding it under Sep 13 beneath a header that says only "Sep 12" reads as the app getting the
-// date wrong. Everything else keeps the one-date form.
-function sessionHeaderLabel(session) {
-  const startDay = toLocalDateStr(session.startedAt);
-  if (session.endedAt !== null && toLocalDateStr(session.endedAt) !== startDay) {
-    return (
-      `${formatDateLabel(startDay)}, ${formatTime(session.startedAt)} – ` +
-      `${formatDateLabel(toLocalDateStr(session.endedAt))}, ${formatTime(session.endedAt)}`
-    );
-  }
-  return `${formatDateLabel(startDay)} · ${timeLabelFor(session)}`;
+  const endDay = toLocalDateStr(session.endedAt);
+  const times =
+    endDay !== toLocalDateStr(session.startedAt)
+      ? `${formatTime(session.startedAt)} – ${formatDateLabel(endDay)}, ${formatTime(session.endedAt)}`
+      : formatTimeRange(session.startedAt, session.endedAt);
+  const length = formatRunLength(secondsBetween(session.startedAt, session.endedAt));
+  return length ? `${times} · ${length}` : times;
 }
 
 // Thin wrapper: owns the deep-link filter seed (from ExerciseDetail's "View exercise history" link,
@@ -468,18 +460,22 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       {loading &&
         Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="history-block">
-            <div className="history-block-header">
-              <Skeleton width={150} height={14} />
-              <Skeleton width={32} height={13} />
-            </div>
-            <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '4px 20px' }}>
-              <div style={{ padding: '14px 0', borderBottom: '1px solid var(--color-subtle-bg)' }}>
-                <Skeleton width={120} height={15} style={{ marginBottom: 4 }} />
-                <Skeleton width={190} height={14} />
+            <div className="history-card">
+              <div className="history-card-head">
+                <div className="history-block-heading">
+                  <Skeleton width={140} height={17} style={{ marginBottom: 'var(--space-2)' }} />
+                  <Skeleton width={170} height={13} />
+                </div>
               </div>
-              <div style={{ padding: '14px 0' }}>
-                <Skeleton width={100} height={15} style={{ marginBottom: 4 }} />
-                <Skeleton width={160} height={14} />
+              <div className="history-group">
+                <div className="history-entry">
+                  <Skeleton width={120} height={15} style={{ marginBottom: 'var(--space-2)' }} />
+                  <Skeleton width={190} height={20} />
+                </div>
+                <div className="history-entry">
+                  <Skeleton width={100} height={15} style={{ marginBottom: 'var(--space-2)' }} />
+                  <Skeleton width={160} height={20} />
+                </div>
               </div>
             </div>
           </div>
@@ -735,23 +731,24 @@ const SessionBlock = memo(function SessionBlock({
   setSessionRef,
   rowWidth,
 }) {
-  const routineLine = routineLineFor(session);
+  const groups = groupByRoutine(session, entries);
   return (
     <div
       ref={(el) => setSessionRef(session.id, el)}
       className="history-block"
       // The one per-block style left inline: it differs per workout. See .history-block.
       style={{
-        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, !!routineLine)}px`,
+        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
       }}
     >
-      {/* One card per workout (Duet loop 4): the routine it was done from (and how long it took,
-          phase 1d), the date and times, Edit top right, then each exercise. */}
+      {/* One card per workout, headed by its DATE: the page is read by day, and a routine's name as the
+          heading competed with it (Nate, 2026-12-23). The routine is a quiet label over the exercises
+          done in it, and what was added on the day sits in its own group below. */}
       <div className="history-card">
         <div className="history-card-head">
           <div className="history-block-heading">
-            {routineLine && <div className="history-block-routine">{routineLine}</div>}
-            <div className="history-block-label">{sessionHeaderLabel(session)}</div>
+            <h2 className="history-block-label">{formatDayHeading(toLocalDateStr(session.startedAt))}</h2>
+            <div className="history-block-time">{sessionTimeLabel(session)}</div>
           </div>
           <ReadOnlyWrap personId={activePersonId}>
             <button onClick={() => onEdit(session)} className="history-edit pressable">
@@ -759,122 +756,140 @@ const SessionBlock = memo(function SessionBlock({
             </button>
           </ReadOnlyWrap>
         </div>
-        {entries.map((entry) => {
-          const entryTags = tagsByExerciseId.get(entry.exerciseId);
-          return (
-            <div key={entry.exerciseId} className="history-entry">
-              {/* The header line is the tap target, not the whole entry -- mirroring PRsTab's
-                  row, which offers the identical two destinations (see the `navTarget` modal
-                  below), but scoped to just the name+badge: the note below wants to stay
-                  selectable prose, the sets aren't part of this control, and a scroll gesture
-                  that terminates on a large row would otherwise fire a tap. */}
-              <button
-                onClick={() => onOptions(entry, session)}
-                aria-label={`View options for ${entry.exerciseName}`}
-                className="pressable history-entry-header"
-              >
-                {/* The session-level record, leading the entry header rather than a set pill --
-                    "the biggest session of this exercise you have ever done" belongs to the
-                    whole entry. Glyph-only in its own pill (`PrBadge`'s `pill` prop): the
-                    icon+word badge this replaced ran wide enough on a 390px phone to squeeze
-                    the note below down to ~47px of text (see the note's own comment below).
-                    Leading it, matching where a set pill's own glyph sits, rather than
-                    trailing the name as before. flexShrink: 0 so a long name wraps around it
-                    instead of squeezing it. */}
-                {(prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId)) || []).map((type) => (
-                  <span
-                    key={type}
-                    className="history-entry-badge"
-                    aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}
-                    title={prEntryBadgeTitle(type)}
+        {groups.map((group) => (
+          <div key={`${group.kind}-${group.name}`} className="history-group">
+            {hasLabel(group) && <GroupLabel group={group} />}
+            {group.entries.map((entry) => {
+              const entryTags = tagsByExerciseId.get(entry.exerciseId);
+              return (
+                <div key={entry.exerciseId} className="history-entry">
+                  {/* The header line is the tap target, not the whole entry -- mirroring PRsTab's
+                      row, which offers the identical two destinations (see the `navTarget` modal
+                      below), but scoped to just the name+badge: the note below wants to stay
+                      selectable prose, the sets aren't part of this control, and a scroll gesture
+                      that terminates on a large row would otherwise fire a tap. */}
+                  <button
+                    onClick={() => onOptions(entry, session)}
+                    aria-label={`View options for ${entry.exerciseName}`}
+                    className="pressable history-entry-header"
                   >
-                    <PrBadge type={type} size={12} pill />
-                  </span>
-                ))}
-                <span className="history-entry-name">{entry.exerciseName}</span>
-              </button>
-              {/* The disclosure indicator, centered on the WHOLE entry (header + sets),
-                  matching how it centers on a PRsTab row -- not on the thin header line
-                  alone, which would leave it looking pinned to the top of a taller entry
-                  with a note, tags, or several sets underneath. It's a SECOND, decorative
-                  hit-zone for pointer/touch users, not a second control for anyone else:
-                  `aria-hidden` + `tabIndex={-1}` keep it out of the accessibility tree and
-                  the keyboard tab order entirely, so a screen reader or keyboard user still
-                  finds exactly one thing here -- the header button above, whose accessible
-                  name already says what this leads to. `openExerciseOptions` is the same
-                  function the header button calls, so the two can never open different
-                  chooser targets. 40px (`.icon-btn`) rather than the usual 44px touch
-                  target -- the sanctioned dense-row exception, same as every other icon-only
-                  control on this list (see frontend-core.md). */}
-              <button
-                onClick={() => onOptions(entry, session)}
-                aria-hidden="true"
-                tabIndex={-1}
-                className="icon-btn pressable pressable-subtle"
-                style={exerciseChevronHitZoneStyle}
-              >
-                <IconChevronRight size={18} style={{ color: 'var(--color-faint)' }} />
-              </button>
-              {/* The note gets its OWN full-width line, under the name rather than beside it.
-                  In the header row it was the only item that could shrink -- the exercise
-                  name is flexShrink: 0 and the record badge has no flex props, while this
-                  carried minWidth: 0 + nowrap + ellipsis -- so it absorbed the entire
-                  deficit. On a 390px phone with a "Volume" badge present that left it about
-                  47px of text; with a long exercise name it left the icon and nothing else.
-                  A note you cannot read is the same as a note that isn't there.
+                    {/* The session-level record, leading the entry header rather than a set pill --
+                        "the biggest session of this exercise you have ever done" belongs to the
+                        whole entry. Glyph-only in its own pill (`PrBadge`'s `pill` prop): the
+                        icon+word badge this replaced ran wide enough on a 390px phone to squeeze
+                        the note below down to ~47px of text (see the note's own comment below).
+                        Leading it, matching where a set pill's own glyph sits, rather than
+                        trailing the name as before. flexShrink: 0 so a long name wraps around it
+                        instead of squeezing it. */}
+                    {(prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId)) || []).map((type) => (
+                      <span
+                        key={type}
+                        className="history-entry-badge"
+                        aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}
+                        title={prEntryBadgeTitle(type)}
+                      >
+                        <PrBadge type={type} size={12} pill />
+                      </span>
+                    ))}
+                    <span className="history-entry-name">{entry.exerciseName}</span>
+                  </button>
+                  {/* The disclosure indicator, centered on the WHOLE entry (header + sets),
+                      matching how it centers on a PRsTab row -- not on the thin header line
+                      alone, which would leave it looking pinned to the top of a taller entry
+                      with a note, tags, or several sets underneath. It's a SECOND, decorative
+                      hit-zone for pointer/touch users, not a second control for anyone else:
+                      `aria-hidden` + `tabIndex={-1}` keep it out of the accessibility tree and
+                      the keyboard tab order entirely, so a screen reader or keyboard user still
+                      finds exactly one thing here -- the header button above, whose accessible
+                      name already says what this leads to. `openExerciseOptions` is the same
+                      function the header button calls, so the two can never open different
+                      chooser targets. 40px (`.icon-btn`) rather than the usual 44px touch
+                      target -- the sanctioned dense-row exception, same as every other icon-only
+                      control on this list (see frontend-core.md). */}
+                  <button
+                    onClick={() => onOptions(entry, session)}
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    className="icon-btn pressable pressable-subtle"
+                    style={exerciseChevronHitZoneStyle}
+                  >
+                    <IconChevronRight size={18} style={{ color: 'var(--color-faint)' }} />
+                  </button>
+                  {/* The note gets its OWN full-width line, under the name rather than beside it.
+                      In the header row it was the only item that could shrink -- the exercise
+                      name is flexShrink: 0 and the record badge has no flex props, while this
+                      carried minWidth: 0 + nowrap + ellipsis -- so it absorbed the entire
+                      deficit. On a 390px phone with a "Volume" badge present that left it about
+                      47px of text; with a long exercise name it left the icon and nothing else.
+                      A note you cannot read is the same as a note that isn't there.
 
-                  Clamped to two lines rather than one: it wraps like prose now, and `title`
-                  still carries the whole thing for a pointer device. */}
-              {entry.note && (
-                <div
-                  title={entry.note}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 'var(--space-1)',
-                    marginBottom: 6,
-                    fontSize: 12,
-                    fontStyle: 'italic',
-                    color: 'var(--color-muted)',
-                    minWidth: 0,
-                  }}
-                >
-                  {/* Labelled rather than aria-hidden like most icons here: it's
-                      the only thing marking this line as a note, and it's what
-                      the "no note, no indicator" test asserts on. */}
-                  <span role="img" aria-label="Note" style={{ display: 'flex', flexShrink: 0, marginTop: 2 }}>
-                    <IconNote size={12} />
-                  </span>
-                  <span
-                    style={{
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      display: '-webkit-box',
-                      WebkitBoxOrient: 'vertical',
-                      WebkitLineClamp: 2,
-                    }}
-                  >
-                    {entry.note}
-                  </span>
+                      Clamped to two lines rather than one: it wraps like prose now, and `title`
+                      still carries the whole thing for a pointer device. */}
+                  {entry.note && (
+                    <div
+                      title={entry.note}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 'var(--space-1)',
+                        marginBottom: 6,
+                        fontSize: 12,
+                        fontStyle: 'italic',
+                        color: 'var(--color-muted)',
+                        minWidth: 0,
+                      }}
+                    >
+                      {/* Labelled rather than aria-hidden like most icons here: it's
+                          the only thing marking this line as a note, and it's what
+                          the "no note, no indicator" test asserts on. */}
+                      <span role="img" aria-label="Note" style={{ display: 'flex', flexShrink: 0, marginTop: 2 }}>
+                        <IconNote size={12} />
+                      </span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          display: '-webkit-box',
+                          WebkitBoxOrient: 'vertical',
+                          WebkitLineClamp: 2,
+                        }}
+                      >
+                        {entry.note}
+                      </span>
+                    </div>
+                  )}
+                  {entryTags?.length > 0 && (
+                    <div className="history-entry-tags">
+                      {entryTags.map((tag) => (
+                        <span key={tag.id} className="tag-label">
+                          {tag.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <SetPillRow sets={entry.sets} prMarks={prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId))} />
                 </div>
-              )}
-              {entryTags?.length > 0 && (
-                <div className="history-entry-tags">
-                  {entryTags.map((tag) => (
-                    <span key={tag.id} className="tag-label">
-                      {tag.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <SetPillRow sets={entry.sets} prMarks={prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId))} />
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );
 });
+
+const hasLabel = (group) => group.kind === 'added' || !!group.name;
+
+// What a group of exercises is: the routine they were done in, or the ones added on the day.
+function GroupLabel({ group }) {
+  const added = group.kind === 'added';
+  return (
+    <div className={added ? 'history-group-label' : 'history-group-label history-block-routine'}>
+      {added ? <IconPlus size={14} /> : <IconList size={14} />}
+      <span className="history-group-name">{added ? 'Also in this workout' : group.name}</span>
+    </div>
+  );
+}
 
 // What the record glyphs mean. There is now exactly ONE record colour (see index.css's
 // --color-record-* block), so the glyph is the entire distinction -- which makes a key for them

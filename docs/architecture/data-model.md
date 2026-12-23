@@ -479,9 +479,8 @@ so every save gave every step a new id. Sets logged at a step, and the report's 
 time", hang off that id, so `RoutineService#keepSteps` now keeps each step's row: matched by the
 id the builder sends back, or (for an older build that sends none) by exercise, in order.
 
-**Why the routine's name is on the workout.** History's routine line could have joined runs, but
-History's fingerprint covers exactly the tables it reads, and a new one would have meant a new
-input to fold into both fingerprint computations. `workout_sessions.routine_name` is stamped by the
+**Why the routine's name is on the workout.** A name that can change after the fact (a run
+ending empty takes it away) has to be somewhere History's fingerprint covers, and the session row is. `workout_sessions.routine_name` is stamped by the
 first run's first set (the session row's `row_version` moves, so the fingerprint already covers
 it), and it survives the routine being renamed or deleted, which is what History should show.
 

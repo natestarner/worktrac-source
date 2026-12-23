@@ -57,11 +57,12 @@ function isoDay(offsetDays: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// Matches utils/datetime.js#formatDateLabel for a day that is neither today nor yesterday.
+// Matches utils/datetime.js#formatDayHeading for a day that is neither today nor yesterday.
 function headerDay(offsetDays: number) {
   const d = new Date();
   d.setDate(d.getDate() - offsetDays);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', ...(thisYear ? {} : { year: 'numeric' }) });
 }
 
 async function seedYear(page: Page, request: Parameters<typeof setBillingPlan>[0]) {
@@ -95,9 +96,9 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   await expect(page.getByText(/lb\s?×/).first()).toBeVisible();
 
   // Every workout block skips rendering while off screen. The block is found by its class, not by
-  // counting levels up from the date: the date sits in a wrapper beside the routine line (phase 1d).
+  // counting levels up from the date.
   const blockOf = (text: RegExp) => page.getByText(text).first().locator(BLOCK);
-  const firstBlock = blockOf(new RegExp(`^${headerDay(2)} ·`));
+  const firstBlock = blockOf(new RegExp(`^${headerDay(2)}$`));
   await expect(firstBlock).toHaveCSS('content-visibility', 'auto');
 
   // Only the first page is drawn: 180 workouts are held, 40 are on the page.
@@ -106,7 +107,7 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
 
   // A workout ~10 months down: open its exercise chooser and ask for that exercise's history.
   const target = 300;
-  const targetHeader = page.getByText(new RegExp(`^${headerDay(target)} ·`)).first();
+  const targetHeader = page.getByText(new RegExp(`^${headerDay(target)}$`)).first();
   const targetBlock = targetHeader.locator(BLOCK);
   // Scrolled to, the way a person gets there: each time the end of the list comes near, more is
   // drawn, until the target exists.
@@ -168,7 +169,7 @@ test('Done after editing an old workout returns to that workout', async ({ page,
   await expect(page.getByText(/lb\s?×/).first()).toBeVisible();
 
   const target = 300;
-  const targetHeader = page.getByText(new RegExp(`^${headerDay(target)} ·`)).first();
+  const targetHeader = page.getByText(new RegExp(`^${headerDay(target)}$`)).first();
   const targetBlock = targetHeader.locator(BLOCK);
   await expect(async () => {
     await page.getByTestId('history-more').scrollIntoViewIfNeeded({ timeout: 2000 });

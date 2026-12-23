@@ -14,14 +14,16 @@
 // of note (at most two; it is clamped) plus its 6px gap, and 28.5px for a line of tags. The note's
 // per-line step is the 2026-11-21 fit's: the seed holds only one-line notes.
 
-const BLOCK_PX = 54.5;
+const BLOCK_PX = 72;
 const ENTRY_PX = 51.5;
 const PILL_ROW_PX = 31.5;
 const LINE_PX = 18;
 const LINE_GAP_PX = 6;
 const TAG_LINE_PX = 28.5;
-// A workout done from a routine names it above the date ("Push Day · 52 min", phase 1d).
-export const ROUTINE_LINE_PX = 17.5;
+// The first group's label (the routine's name), and each later one ("Also in this workout"), which has a
+// rule above it in place of the exercise rule it follows.
+export const GROUP_LABEL_PX = 32;
+export const NEXT_LABEL_PX = 34;
 // A typical set pill ("120lb×5") and the 6px gap after it.
 const PILL_SLOT_PX = 78;
 // The average width of a character in the 12px italic note.
@@ -35,17 +37,17 @@ export function pillsPerRow(rowWidth) {
 }
 
 // `entries` are a workout's exercises as History holds them ({ sets, note }); `hasTags(entry)`
-// says whether an exercise shows a line of tags (one line, like a short note); `hasRoutineLine`
-// whether the header carries the routine's name.
+// says whether an exercise shows a line of tags (one line, like a short note); `labels` is how many of
+// the workout's groups carry a label (routineRuns.js#groupByRoutine).
 export function estimatedSessionBlockHeight(
   entries,
   rowWidth = DEFAULT_ROW_WIDTH,
   hasTags = () => false,
-  hasRoutineLine = false,
+  labels = 0,
 ) {
   const perRow = pillsPerRow(rowWidth);
   const charsPerLine = Math.max(1, Math.floor(rowWidth / NOTE_CHAR_PX));
-  let height = BLOCK_PX + (hasRoutineLine ? ROUTINE_LINE_PX : 0);
+  let height = BLOCK_PX + (labels > 0 ? GROUP_LABEL_PX + (labels - 1) * NEXT_LABEL_PX : 0);
   for (const entry of entries) {
     height += ENTRY_PX + PILL_ROW_PX * Math.ceil((entry.sets?.length || 0) / perRow);
     if (entry.note) height += LINE_GAP_PX + LINE_PX * Math.min(2, Math.ceil(entry.note.length / charsPerLine));

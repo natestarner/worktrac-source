@@ -7,6 +7,7 @@ import { flattenHistory } from './historySync';
 import { loadTimedRun } from './timedPlayPersistence';
 import { viewOf } from '../utils/timedPlay';
 import { groupKeyOf, isFollowing, isStarterRun } from '../utils/groupRun';
+import { groupByRoutine } from '../utils/routineRuns';
 import { reviewRows, reviewWrites } from '../utils/timedReview';
 import { PERSON_DEFAULTS, reducer, initialState } from '../context/AppStateContext';
 
@@ -195,6 +196,17 @@ describe('state persisted by shipped builds still reads', () => {
         fullSyncedAt: 0,
       }).map((s) => s.id),
     ).toEqual([2, 1]);
+  });
+
+  // Cached by builds before and after exercises named their routine (2026-12-23). The older one is what
+  // an installed app holds until its next sync, or for as long as it stays offline.
+  it('History cached before an exercise said which routine it was in', () => {
+    const before = JSON.parse('{"id":1,"routineName":"Push Day","entries":[{"exerciseId":5,"exerciseName":"Bench","sets":[],"note":null}]}');
+    expect(groupByRoutine(before, before.entries)).toEqual([{ kind: 'plain', name: 'Push Day', entries: before.entries }]);
+    const after = JSON.parse(
+      '{"id":1,"routineName":"Push Day","entries":[{"exerciseId":5,"exerciseName":"Bench","sets":[],"note":null,"routineName":"Push Day"},{"exerciseId":6,"exerciseName":"Curl","sets":[],"note":null,"routineName":null}]}',
+    );
+    expect(groupByRoutine(after, after.entries).map((g) => g.kind)).toEqual(['routine', 'added']);
   });
 
   it("the timed routine player's run", () => {

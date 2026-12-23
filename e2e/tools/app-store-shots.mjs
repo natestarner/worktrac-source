@@ -174,7 +174,7 @@ async function capture(device) {
   await shot('05-prs');
 
   await tab('History');
-  await park(page.getByText(/ · \d{1,2}:\d{2} [AP]M$/).first(), 12);
+  await park(page.locator('.history-block-label').first(), 12);
   await shot('06-history');
 
   await tab('Log');

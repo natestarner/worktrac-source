@@ -963,6 +963,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
       client.invalidateQueries({ queryKey: queryKeys.routineReportsFor(vars.personId) });
+      // A routine ended with nothing saved in it gives its name back, which History shows.
+      refreshHistory(client, vars.personId);
     },
   }));
 
