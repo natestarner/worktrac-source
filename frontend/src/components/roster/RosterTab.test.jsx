@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ selectPerson: vi.fn() }) }));
 
 const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' };
@@ -119,6 +120,40 @@ describe('RosterTab', () => {
     renderTab();
 
     expect(await screen.findByText('Family members')).toBeInTheDocument();
+  });
+
+  describe('the reminder bell', () => {
+    it('is offered for each client with their own login, and nobody else', async () => {
+      listRoster.mockResolvedValue([
+        entry({ personId: 1, personName: 'Casey' }),
+        entry({ personId: 2, personName: 'Drew', hasLogin: false }),
+      ]);
+      renderTab();
+
+      expect(await screen.findByRole('button', { name: 'Remind Casey' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Drew' })).not.toBeInTheDocument();
+    });
+
+    it('is not offered to an assistant for themselves', async () => {
+      useAuth.mockReturnValue({
+        account: { plan: 'PRO', vocab: PRO_VOCAB },
+        membership: { accountRole: 'MANAGER', personId: 1 },
+      });
+      listRoster.mockResolvedValue([entry({ personId: 1, personName: 'Alex' }), entry({ personId: 2, personName: 'Casey' })]);
+      renderTab();
+
+      expect(await screen.findByRole('button', { name: 'Remind Casey' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Alex' })).not.toBeInTheDocument();
+    });
+
+    it('is not offered on a plan without reminders', async () => {
+      useAuth.mockReturnValue({ account: { plan: 'PLUS' } });
+      listRoster.mockResolvedValue([entry()]);
+      renderTab();
+
+      await screen.findByText('Dana');
+      expect(screen.queryByRole('button', { name: 'Remind Dana' })).not.toBeInTheDocument();
+    });
   });
 
   // The trainer is not their own client. RosterService reads everyone the caller can see, which

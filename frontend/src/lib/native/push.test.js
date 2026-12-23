@@ -101,16 +101,19 @@ describe('push in the app', () => {
     expect(api.forgetPushDevice).toHaveBeenCalledWith('tok-2');
   });
 
-  it('a tap opens only a follow page', async () => {
+  it('a tap opens only a follow page, or what a trainer\'s reminder is about', async () => {
     const onPath = vi.fn();
     listenForPushTaps(onPath);
     await vi.waitFor(() => expect(plugin.listeners.pushNotificationActionPerformed).toBeDefined());
     const tap = (url) => plugin.listeners.pushNotificationActionPerformed({ notification: { data: { url } } });
     tap('/app/follow/g-1_x?person=42');
+    tap('/app/log');
+    tap('/app/routines');
+    tap('/app/routines?start=5');
     tap('https://evil.example/');
     tap('/app/billing');
     tap('/app/follow/x?person=1&next=//evil');
-    expect(onPath.mock.calls).toEqual([['/app/follow/g-1_x?person=42']]);
+    expect(onPath.mock.calls).toEqual([['/app/follow/g-1_x?person=42'], ['/app/log'], ['/app/routines']]);
   });
 });
 

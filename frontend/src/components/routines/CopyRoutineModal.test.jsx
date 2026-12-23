@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import CopyRoutineModal from './CopyRoutineModal';
 import { copyRoutine } from '../../api/routines';
+import { listRoster } from '../../api/roster';
 import { queryKeys } from '../../api/queryKeys';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 
 vi.mock('../../api/routines', () => ({ copyRoutine: vi.fn() }));
+vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 
@@ -25,7 +27,7 @@ describe('CopyRoutineModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    useAuth.mockReturnValue({ people });
+    useAuth.mockReturnValue({ people, account: { plan: 'PLUS' } });
     useUI.mockReturnValue({ showToast });
     copyRoutine.mockResolvedValue([{ id: 6, name: 'Push Day' }]);
   });
@@ -45,7 +47,7 @@ describe('CopyRoutineModal', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Nate' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
-    await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [1]));
+    await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [1], { letThemKnow: false }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Copied "Push Day" to Nate'));
   });
 
@@ -73,7 +75,7 @@ describe('CopyRoutineModal', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Jordan' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
-    await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [2, 3]));
+    await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [2, 3], { letThemKnow: false }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -104,5 +106,38 @@ describe('CopyRoutineModal', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.routines(3) });
     // The copying person's own routines aren't the ones that changed.
     expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: queryKeys.routines(1) });
+  });
+
+  describe('Let them know, on Pro', () => {
+    beforeEach(() => {
+      useAuth.mockReturnValue({ people: [{ id: 1, name: 'Nate', isPrimary: true }, ...people.slice(1)], account: { plan: 'PRO' } });
+      listRoster.mockResolvedValue([
+        { personId: 1, hasLogin: true },
+        { personId: 2, hasLogin: true },
+        { personId: 3, hasLogin: false },
+      ]);
+    });
+    const tick = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
+    const theSwitch = () => screen.findByRole('switch', { name: 'Let them know' });
+
+    it('appears once someone with their own login is ticked, already on', async () => {
+      renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
+      tick('Nate');
+      tick('Jordan');
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+
+      tick('Sam');
+      expect(await theSwitch()).toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [1, 3, 2], { letThemKnow: true }));
+    });
+
+    it('tells nobody when switched off', async () => {
+      renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
+      tick('Sam');
+      fireEvent.click(await theSwitch());
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [2], { letThemKnow: false }));
+    });
   });
 });

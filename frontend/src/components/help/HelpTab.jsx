@@ -1677,6 +1677,10 @@ export default function HelpTab() {
             moment it is <strong>their</strong> copy &mdash; changing yours afterwards does not
             change theirs, so a tweak you make for one client&rsquo;s knee stays made.
           </p>
+          <p>
+            Leave <T>Let them know</T> on and each client with their own login hears that a new
+            routine is waiting. Copy several in a row and they hear about it once an hour at most.
+          </p>
         </Note>
 
         {/* Targets on a routine (a weight and reps per exercise, shown on the client's log screen)
@@ -1698,6 +1702,12 @@ export default function HelpTab() {
             The <T>Clients</T> screen puts anyone who has <strong>never</strong> logged a workout at
             the very top, ahead of everyone who has simply been away a while. That is deliberate:
             the client who quietly never started is the one easiest to lose and hardest to notice.
+          </p>
+          <p>
+            Tap the bell beside a client to send them a reminder. You see exactly what it says before
+            it goes, and each client gets one a day at most, from you or an assistant. It arrives as a
+            notification on their iPhone if they allow those, and as an email if not. A client
+            without their own login has no bell: there is nowhere to send it.
           </p>
         </Note>
 

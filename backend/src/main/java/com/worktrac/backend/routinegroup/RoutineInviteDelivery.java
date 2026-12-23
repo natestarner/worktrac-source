@@ -4,14 +4,13 @@ import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.outbox.Outbox;
 import com.worktrac.backend.outbox.OutboxHandler;
 import com.worktrac.backend.outbox.OutboxHandlerProvider;
-import com.worktrac.backend.push.PushDevice;
-import com.worktrac.backend.push.PushDeviceRepository;
-import com.worktrac.backend.push.PushDeviceService;
+import com.worktrac.backend.push.PushDelivery;
 import com.worktrac.backend.push.PushSender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -31,24 +30,22 @@ public class RoutineInviteDelivery implements OutboxHandlerProvider {
     static final String PUSH = "routine.invite-push";
     static final String EMAIL = "routine.invite-email";
 
+    /** An invitation is no use once the routine is over; Apple drops it rather than delivering it late. */
+    static final Duration EXPIRES_AFTER = Duration.ofMinutes(30);
+
     private final Outbox outbox;
-    private final PushSender pushSender;
-    private final PushDeviceRepository devices;
-    private final PushDeviceService deviceService;
+    private final PushDelivery pushDelivery;
     private final EmailService emailService;
 
-    public RoutineInviteDelivery(Outbox outbox, PushSender pushSender, PushDeviceRepository devices,
-                                 PushDeviceService deviceService, EmailService emailService) {
+    public RoutineInviteDelivery(Outbox outbox, PushDelivery pushDelivery, EmailService emailService) {
         this.outbox = outbox;
-        this.pushSender = pushSender;
-        this.devices = devices;
-        this.deviceService = deviceService;
+        this.pushDelivery = pushDelivery;
         this.emailService = emailService;
     }
 
     /** Which way an invitation to this login goes, decided as it is enqueued. */
     String channelFor(Long userId) {
-        return pushSender.isConfigured() && devices.existsByUserId(userId) ? "push" : "email";
+        return pushDelivery.canReach(userId) ? "push" : "email";
     }
 
     /** Call inside the transaction that records the invitation. */
@@ -71,31 +68,9 @@ public class RoutineInviteDelivery implements OutboxHandlerProvider {
     }
 
     void push(RoutineInviteEvent event) throws Exception {
-        if (!pushSender.isConfigured()) {
+        if (!pushDelivery.send(event.userId(), messageFor(event))) {
             email(event);
-            return;
         }
-        PushSender.PushMessage message = messageFor(event);
-        boolean sent = false;
-        RuntimeException retry = null;
-        for (PushDevice device : devices.findByUserId(event.userId())) {
-            try {
-                if (pushSender.send(device.getToken(), message) == PushSender.Result.SENT) {
-                    sent = true;
-                } else {
-                    deviceService.forgetDead(device.getToken());
-                }
-            } catch (PushSender.PushException e) {
-                retry = e;
-            }
-        }
-        if (sent) {
-            return;
-        }
-        if (retry != null) {
-            throw retry;
-        }
-        email(event);
     }
 
     void email(RoutineInviteEvent event) throws Exception {
@@ -121,6 +96,7 @@ public class RoutineInviteDelivery implements OutboxHandlerProvider {
                 who + " started " + routine,
                 "Tap to follow along on your phone.",
                 "/app/follow/" + event.groupKey() + "?person=" + event.personId(),
-                "follow-" + event.groupKey());
+                "follow-" + event.groupKey(),
+                EXPIRES_AFTER);
     }
 }

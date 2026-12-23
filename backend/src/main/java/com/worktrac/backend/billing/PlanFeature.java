@@ -81,6 +81,15 @@ public enum PlanFeature {
     CHECK_INS,
 
     /**
+     * A trainer telling a client something between sessions: the reminder on the roster, and "let them
+     * know" when a routine is copied to them.
+     *
+     * <p>Unlike {@link #ROSTER} the server DOES refuse on this one, because it sends a message to
+     * somebody else. A family doesn't need Huddle to nudge the person across the kitchen.
+     */
+    CLIENT_REMINDERS,
+
+    /**
      * Connecting an AI app (Claude, ChatGPT) to read the household's training over MCP.
      *
      * <p>Checked in two places, the same pattern as FULL_HISTORY: on the consent page before a

@@ -62,6 +62,7 @@ public enum BillingPlan {
         features.add(PlanFeature.PRIVATE_MEMBERS);
         features.add(PlanFeature.ROSTER);
         features.add(PlanFeature.CHECK_INS);
+        features.add(PlanFeature.CLIENT_REMINDERS);
         // ⚠️ The ONE thing Plus has that Pro does not, on purpose (2026-12, the AI connector's v1).
         // On Pro the other people are a trainer's clients; until a client can consent for themselves,
         // a trainer's AI app reads only the trainer's own training. Pro still has AI_CONNECTIONS.

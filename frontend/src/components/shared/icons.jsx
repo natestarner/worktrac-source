@@ -539,6 +539,14 @@ export const IconCreditCard = (props) => (
   </Icon>
 );
 
+// Lucide "bell": a trainer's reminder to a client, on the roster.
+export const IconBell = (props) => (
+  <Icon {...props}>
+    <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+    <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+  </Icon>
+);
+
 export const IconMail = (props) => (
   <Icon {...props}>
     <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" />

@@ -1,5 +1,6 @@
-// Push notifications (phase 6): the invitation to follow a family routine on your own phone. The
-// server sends it (routinegroup/RoutineInviteDelivery, over APNs) to a login with a working push
+// Push notifications: the invitation to follow a family routine on your own phone (phase 6), and a
+// trainer's reminder or new routine for a client. The server sends them (routinegroup/
+// RoutineInviteDelivery, reminder/ClientReminderDelivery, over APNs) to a login with a working push
 // address on this device, and an email otherwise.
 //
 // Web: every function is a no-op, and the invitation comes by email. That is today's behaviour
@@ -16,9 +17,11 @@
 import { isNativeApp, nativePlatform } from './platform';
 import { forgetPushDevice, registerPushDevice } from '../../api/pushDevices';
 
-// The one kind of path a notification may open: the follow page, with the server's own key alphabet.
-// A notification's payload is data from a server, so anything else is ignored rather than routed.
+// The only paths a notification may open: the follow page, with the server's own key alphabet, and the
+// two screens a trainer's reminder is about (ClientReminderDelivery). A notification's payload is data
+// from a server, so anything else is ignored rather than routed.
 const FOLLOW_PATH = /^\/app\/follow\/[A-Za-z0-9_-]{1,64}(\?person=\d{1,18})?$/;
+const REMINDER_PATHS = ['/app/log', '/app/routines'];
 
 let listening = false;
 let currentToken = null;
@@ -81,7 +84,8 @@ export function listenForPushTaps(onPath) {
     .then(({ PushNotifications }) =>
       PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
         const url = notification?.data?.url;
-        if (stopped || typeof url !== 'string' || !FOLLOW_PATH.test(url)) return;
+        if (stopped || typeof url !== 'string') return;
+        if (!FOLLOW_PATH.test(url) && !REMINDER_PATHS.includes(url)) return;
         onPath(url);
       }),
     )
