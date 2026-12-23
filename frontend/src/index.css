@@ -2258,6 +2258,37 @@ p.routine-round-rest {
   margin-top: calc(-1 * var(--space-3));
 }
 
+/* What to tell Siri (SiriTip.jsx, the iPhone and iPad app only). Quieter than a card: a tint and no
+   border, so it reads as a note above the list and never as a routine in it. */
+.siri-tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-highlight-bg);
+}
+
+.siri-tip-icon {
+  color: var(--color-accent-text);
+}
+
+.siri-tip-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.siri-tip-text strong {
+  font-weight: 600;
+}
+
 /* New routine as the search row's last control (Duet loop 4): a round orange +, the screen's one
    primary. */
 .btn.routines-new {

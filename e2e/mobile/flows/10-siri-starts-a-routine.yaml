@@ -1,0 +1,30 @@
+# "Start Upper Push in Huddle" (native-apps-reference.md, "Siri starts a routine"), run from Apple's
+# Shortcuts app: the same App Shortcut Siri runs from the spoken phrase, minus the speech, which a
+# simulator on a runner can't be given. It proves the whole trip: the page hands iOS the routine's
+# name, iOS offers it, and running it starts that routine in Huddle, from a running app and from a
+# cold start. The words themselves are checked in the built app (ios-simulator-app) and by voice on a
+# phone.
+#
+# seed-household.mjs gives this flow's household the routine "Upper Push" (SEED_ROUTINE_FOR).
+#
+# app-evidence: names handed to iOS = Shortcuts.*setRoutines
+# app-evidence: start taken from iOS = Shortcuts.*takeStartRequest
+appId: fitness.huddle.app
+name: The Shortcuts app starts a routine
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_EMAIL_10}
+- tapOn: 'Routines'
+- extendedWaitUntil:
+    visible: '.*Hey Siri, start Upper Push in Huddle.*'
+    timeout: 60000
+- takeScreenshot: 10-siri-tip
+- runFlow: ../subflows/run-upper-push-shortcut.yaml
+- takeScreenshot: 10-started
+
+# Again with Huddle closed: the request waits for the page.
+- stopApp
+- runFlow: ../subflows/run-upper-push-shortcut.yaml
+- takeScreenshot: 10-started-cold

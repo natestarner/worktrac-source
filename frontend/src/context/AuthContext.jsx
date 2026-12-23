@@ -21,7 +21,7 @@ import {
   signInWithIdToken as apiSignInWithIdToken,
 } from '../api/socialSignIn';
 import { getAuthToken, isOfflineError, setAuthToken, setUnauthorizedHandler } from '../api/client';
-import { forgetPushRegistration } from '../lib/native';
+import { clearVoiceRoutines, forgetPushRegistration } from '../lib/native';
 import { queryClient, resetQueryCache, clearOutboxMutations, flushOutbox } from '../lib/queryClient';
 import { clearOutbox, getOutboxScope, restoreOutbox, setOutboxScope } from '../lib/outboxPersistence';
 import { clearAuthSnapshot, loadAuthSnapshot, saveAuthSnapshot } from '../lib/authSnapshot';
@@ -159,6 +159,7 @@ async function verifyNewSession(token) {
   // Deliberately does NOT touch the outbox (see resetQueryCache's own comment); adoptOutboxScope
   // at each call site handles that, same household or not.
   resetQueryCache();
+  clearVoiceRoutines();
   clearAuthSnapshot();
   return data;
 }
@@ -175,6 +176,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       resetQueryCache();
+      clearVoiceRoutines();
       clearAuthSnapshot();
       // Deliberately does NOT clear the outbox (hardening #4): a token can expire mid-offline, and a
       // queued write must survive the forced logout so it replays after the user logs back in as the
@@ -575,6 +577,8 @@ export function AuthProvider({ children }) {
     forgetPushRegistration();
     setAuthToken(null);
     resetQueryCache();
+    // Siri stops offering this household's routines. A no-op on the web.
+    clearVoiceRoutines();
     clearAuthSnapshot();
     // Explicit logout DISCARDS queued writes (a different household may log in next). UserMenu warns
     // first when the outbox is non-empty, so this is a confirmed choice, not silent data loss. Both
