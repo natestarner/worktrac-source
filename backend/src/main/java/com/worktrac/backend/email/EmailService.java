@@ -686,13 +686,16 @@ public class EmailService {
     private String sendFromTrainer(String toEmail, String who, String heading, String message, String ctaLabel,
                                    String ctaUrl) {
         String why = "You're getting this because " + who + " trains you on Huddle.";
+        String settingsUrl = appOrigin + "/app/settings/reminders";
         String html = simpleNoticeTemplate
                 .replace("{{LOGO_URL}}", logoUrl)
                 .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", message + "<br><br>" + why)
+                .replace("{{BODY}}", message + "<br><br>" + why
+                        + " <a href=\"" + settingsUrl + "\">Turn these off</a>.")
                 .replace("{{CTA_URL}}", ctaUrl)
                 .replace("{{CTA_LABEL}}", ctaLabel);
-        String plain = unescapeHtml(message + "\n\n" + why) + "\n\n" + ctaLabel + ": " + ctaUrl;
+        String plain = unescapeHtml(message + "\n\n" + why) + "\n\n" + ctaLabel + ": " + ctaUrl
+                + "\n\nTurn these off: " + settingsUrl;
         return send(toEmail, unescapeHtml(heading), plain, html);
     }
 

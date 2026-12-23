@@ -208,11 +208,17 @@ train, from the bell on the roster, and "you have a new routine", from **Let the
 - **⚠️ The limit is per client.** It protects the person receiving, so the trainer and an assistant share it.
   A reminder every 20 hours, not 24, or a trainer who sends one each morning is refused for being ten
   minutes earlier than yesterday. "New routine" once an hour, because building a program is several copies
-  in a row. A send whose transaction rolls back gives its turn back.
-- **The limit is in memory**, like the other per-identity limiters: a restart forgets it, and two replicas
-  each allow one. Remembering reminders across a restart, showing "Reminded 2 days ago" on the roster, or a
-  client's off switch would each need a column, so a migration and Nate's yes.
-- **"Let them know" never fails a copy.** No login, over the limit or on the wrong plan: the copy still lands
+  in a row.
+- **Remembered on the membership (V174, approved by Nate 2026-12-23)**: `last_reminder_at`,
+  `last_routine_notice_at` and `trainer_messages_off`. The first build kept the limit in memory, so a
+  restart forgot it. One conditional UPDATE claims a turn, so two sends at once can't both win, and it rolls
+  back with a failed copy. On the membership, not the person or user: someone with two trainers can silence
+  one.
+- **The client's off switch** is App settings, Trainer reminders, linked from both emails. It covers both
+  messages, and only that login can set it. The trainer is told it's off (a crossed-out bell), because a
+  reminder that silently goes nowhere is worse than a refusal.
+- **The roster says "Reminded 2 days ago"**, to staff only: on a Shared practice clients read the roster too.
+- **"Let them know" never fails a copy.** No login, switched off, over the limit or on the wrong plan: the copy still lands
   and nobody is told. A request without `letThemKnow` (an older app) tells nobody, since its trainer was
   never shown the choice.
 - **The roster asks first.** The bell opens a preview, because it reaches another person, can't be taken

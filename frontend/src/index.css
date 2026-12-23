@@ -3111,9 +3111,14 @@ p.routine-round-rest {
   margin-right: var(--space-2);
 }
 
-.roster-reminded {
+.roster-reminded,
+.roster-reminders-off {
   display: inline-flex;
   color: var(--color-accent-text);
+}
+
+.roster-reminders-off {
+  color: var(--color-muted);
 }
 
 /* What the client will get, drawn as the notification it arrives as (RemindClientModal). */

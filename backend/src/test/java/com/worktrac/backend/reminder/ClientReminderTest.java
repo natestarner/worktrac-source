@@ -13,6 +13,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -54,6 +55,7 @@ class ClientReminderTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private TestCodeCache testCodeCache;
+    @Autowired private JdbcTemplate jdbc;
 
     @MockitoBean private EmailService emailService;
     @MockitoBean private PushSender pushSender;
@@ -167,6 +169,72 @@ class ClientReminderTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Casey already got a reminder in the last day. Try again tomorrow."));
 
         verify(emailService, after(1500).times(1)).sendTrainerReminder(any(), any());
+    }
+
+    private void lastReminded(long personId, int hoursAgo) {
+        jdbc.update("UPDATE account_memberships SET last_reminder_at = DATEADD(HOUR, ?, last_reminder_at) WHERE person_id = ?",
+                -hoursAgo, personId);
+    }
+
+    private JsonNode rosterRow(String token, long personId) throws Exception {
+        for (JsonNode row : json(mockMvc.perform(get("/api/account/roster").param("zone", "UTC")
+                .header("Authorization", bearer(token))))) {
+            if (row.get("personId").asLong() == personId) {
+                return row;
+            }
+        }
+        throw new AssertionError("not on the roster");
+    }
+
+    private ResultActions caseyHears(boolean on) throws Exception {
+        return mockMvc.perform(put("/api/trainer-messages").header("Authorization", bearer(client))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"on\":" + on + "}"));
+    }
+
+    @Test
+    void theRosterSaysWhenAndTheNextOneIsAllowedAfterTwentyHours() throws Exception {
+        assertThat(rosterRow(trainer, casey).get("daysSinceReminded").isNull()).isTrue();
+        remind(trainer, casey).andExpect(status().isNoContent());
+        assertThat(rosterRow(trainer, casey).get("daysSinceReminded").asInt()).isZero();
+
+        lastReminded(casey, 19);
+        remind(trainer, casey).andExpect(status().isTooManyRequests());
+        lastReminded(casey, 29);
+        assertThat(rosterRow(trainer, casey).get("daysSinceReminded").asInt()).isEqualTo(2);
+        remind(trainer, casey).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aClientWhoTurnedThemOffIsToldNothing() throws Exception {
+        caseyHears(false).andExpect(status().isOk());
+        assertThat(json(mockMvc.perform(get("/api/trainer-messages").header("Authorization", bearer(client))))
+                .get("on").asBoolean()).isFalse();
+        // The trainer's own answer is untouched: the switch is one login's.
+        assertThat(json(mockMvc.perform(get("/api/trainer-messages").header("Authorization", bearer(trainer))))
+                .get("on").asBoolean()).isTrue();
+
+        assertThat(rosterRow(trainer, casey).get("remindersOff").asBoolean()).isTrue();
+        remind(trainer, casey).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Casey has turned off trainer reminders."));
+        copy(routine(), Map.of("targetPersonIds", List.of(casey), "letThemKnow", true)).andExpect(status().isOk());
+        verify(emailService, after(1500).never()).sendRoutineAssigned(any(), any(), any());
+
+        caseyHears(true).andExpect(status().isOk());
+        remind(trainer, casey).andExpect(status().isNoContent());
+    }
+
+    // On a Shared practice a client reaches the roster too.
+    @Test
+    void anotherClientIsNotShownRemindersOnTheRoster() throws Exception {
+        remind(trainer, casey).andExpect(status().isNoContent());
+        caseyHears(false).andExpect(status().isOk());
+        mockMvc.perform(put("/api/account/member-visibility").header("Authorization", bearer(trainer))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"membersSeeEveryone\":true}"))
+                .andExpect(status().isOk());
+
+        JsonNode row = rosterRow(client, casey);
+        assertThat(row.get("daysSinceReminded").isNull()).isTrue();
+        assertThat(row.get("remindersOff").asBoolean()).isFalse();
     }
 
     @Test

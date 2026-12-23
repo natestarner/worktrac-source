@@ -134,6 +134,28 @@ describe('RosterTab', () => {
       expect(screen.queryByRole('button', { name: 'Remind Drew' })).not.toBeInTheDocument();
     });
 
+    it('says when they were last reminded, and is a check mark for the rest of that day', async () => {
+      listRoster.mockResolvedValue([
+        entry({ personId: 1, personName: 'Casey', daysSinceReminded: 0 }),
+        entry({ personId: 2, personName: 'Drew', daysSinceReminded: 2 }),
+      ]);
+      renderTab();
+
+      expect(await screen.findByText('Reminded today')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Casey was reminded today' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Casey' })).not.toBeInTheDocument();
+      expect(screen.getByText('Reminded 2 days ago')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remind Drew' })).toBeInTheDocument();
+    });
+
+    it('is crossed out for a client who turned reminders off', async () => {
+      listRoster.mockResolvedValue([entry({ personName: 'Casey', remindersOff: true })]);
+      renderTab();
+
+      expect(await screen.findByRole('img', { name: 'Casey has turned off reminders' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Casey' })).not.toBeInTheDocument();
+    });
+
     it('is not offered to an assistant for themselves', async () => {
       useAuth.mockReturnValue({
         account: { plan: 'PRO', vocab: PRO_VOCAB },

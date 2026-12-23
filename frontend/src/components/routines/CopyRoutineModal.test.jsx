@@ -132,6 +132,16 @@ describe('CopyRoutineModal', () => {
       await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [1, 3, 2], { letThemKnow: true }));
     });
 
+    it('is not offered for a client who turned these off', async () => {
+      listRoster.mockResolvedValue([{ personId: 2, hasLogin: true, remindersOff: true }, { personId: 3, hasLogin: true }]);
+      renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
+      tick('Jordan');
+      await theSwitch();
+      tick('Jordan');
+      tick('Sam');
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    });
+
     it('tells nobody when switched off', async () => {
       renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
       tick('Sam');

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { queryKeys } from '../../api/queryKeys';
 import { listRoster } from '../../api/roster';
@@ -11,7 +11,7 @@ import EmptyState from '../shared/EmptyState';
 import BackLink from '../shared/BackLink';
 import IconButton from '../shared/IconButton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
-import { IconBell, IconCheck } from '../shared/icons';
+import { IconBell, IconBellOff, IconCheck } from '../shared/icons';
 import { planIncludes } from '../../utils/planFeatures';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import RemindClientModal from './RemindClientModal';
@@ -36,8 +36,7 @@ export default function RosterTab() {
   const vocab = accountVocab(account?.vocab);
   const { selfPersonId } = useAccountAccess();
   const [reminding, setReminding] = useState(null); // the roster entry being reminded, or null
-  // Sent from this screen, this visit. The server keeps the one-a-day rule; this only shows it.
-  const [remindedIds, setRemindedIds] = useState([]);
+  const queryClient = useQueryClient();
   const canRemind = planIncludes(account?.plan, 'CLIENT_REMINDERS');
 
   const { data: roster, isLoading, isError } = useQuery({
@@ -102,7 +101,6 @@ export default function RosterTab() {
               onRemind={canRemind && entry.hasLogin && String(entry.personId) !== String(selfPersonId)
                 ? () => setReminding(entry)
                 : null}
-              reminded={remindedIds.includes(entry.personId)}
             />
           ))}
         </Card>
@@ -112,7 +110,12 @@ export default function RosterTab() {
         <RemindClientModal
           client={reminding}
           onClose={() => setReminding(null)}
-          onSent={(personId) => setRemindedIds((ids) => [...ids, personId])}
+          onSent={(personId) => {
+            // Shown at once, then confirmed: the refetch must not be what the check mark waits for.
+            queryClient.setQueryData(queryKeys.roster(undefined), (rows) => rows?.map((row) => (
+              row.personId === personId ? { ...row, daysSinceReminded: 0 } : row)));
+            queryClient.invalidateQueries({ queryKey: queryKeys.roster(undefined) });
+          }}
         />
       )}
     </div>
@@ -122,7 +125,7 @@ export default function RosterTab() {
 // A tap opens that client: it selects them, and AppShell's person switch takes the trainer to that
 // client's last screen, exactly as the person bar does. Rows were not tappable until the 2026-12-05
 // Pro test pass. The bell is beside that button, not inside it: one button can't hold another.
-function RosterRow({ entry, vocab, last, onOpen, onRemind, reminded }) {
+function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
   return (
     <div className="roster-row" style={{ borderBottom: last ? 'none' : undefined }}>
       <button
@@ -153,6 +156,11 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind, reminded }) {
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
             {describeActivity(entry, vocab)}
           </div>
+          {onRemind && entry.daysSinceReminded != null && (
+            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
+              {describeReminder(entry.daysSinceReminded)}
+            </div>
+          )}
         </div>
         {/* The number a trainer scans down the column for. Rendered as its own element rather than
             folded into the sentence above so the eye can run down it. */}
@@ -161,8 +169,12 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind, reminded }) {
         </div>
       </button>
       <div className="roster-row-action">
-        {onRemind && (reminded ? (
-          <span className="roster-reminded" role="img" aria-label={`${entry.personName} was reminded`}>
+        {onRemind && (entry.remindersOff ? (
+          <span className="roster-reminders-off" role="img" aria-label={`${entry.personName} has turned off reminders`}>
+            <IconBellOff size={18} />
+          </span>
+        ) : entry.daysSinceReminded === 0 ? (
+          <span className="roster-reminded" role="img" aria-label={`${entry.personName} was reminded today`}>
             <IconCheck size={18} />
           </span>
         ) : (
@@ -173,6 +185,11 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind, reminded }) {
       </div>
     </div>
   );
+}
+
+function describeReminder(days) {
+  if (days === 0) return 'Reminded today';
+  return days === 1 ? 'Reminded yesterday' : `Reminded ${days} days ago`;
 }
 
 /**

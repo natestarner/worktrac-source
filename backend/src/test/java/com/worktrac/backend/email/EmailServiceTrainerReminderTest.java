@@ -54,7 +54,8 @@ class EmailServiceTrainerReminderTest {
         emailService.sendTrainerReminder("casey@example.com", "Riley");
         assertThat(sent().getSubject()).isEqualTo("Riley sent you a reminder");
         assertThat(sent().getBodyHtml()).contains("because Riley trains you on Huddle")
-                .contains("https://app.example.com/app/log").doesNotContain("{{");
+                .contains("https://app.example.com/app/log")
+                .contains("https://app.example.com/app/settings/reminders").doesNotContain("{{");
     }
 
     @Test

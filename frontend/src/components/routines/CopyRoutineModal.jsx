@@ -23,7 +23,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
 
   // Pro: tell each client who has their own login that a routine arrived. On unless switched off, since
   // a program nobody knows about is the usual reason it isn't started. Who has a login comes from the
-  // roster, which a trainer's device already holds (offlineCacheWarm). Without it the switch isn't
+  // roster (as does who turned these off), which a trainer's device already holds (offlineCacheWarm). Without it the switch isn't
   // offered, and nobody is told anything the trainer didn't see.
   const [letThemKnow, setLetThemKnow] = useState(true);
   const canRemind = planIncludes(account?.plan, 'CLIENT_REMINDERS');
@@ -34,7 +34,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
   });
   const ownerPersonId = people.find((p) => p.isPrimary)?.id;
   const canBeTold = canRemind && selectedIds.some((id) => id !== ownerPersonId
-    && roster?.some((entry) => entry.personId === id && entry.hasLogin));
+    && roster?.some((entry) => entry.personId === id && entry.hasLogin && !entry.remindersOff));
 
   // The person whose routine this is comes first, then everyone else: a copy into the same list is
   // how a routine gets a variation without being rebuilt (the server lands it on top, marked

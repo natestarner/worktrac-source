@@ -1419,6 +1419,7 @@ export default function HelpTab() {
             ['Offline mode', 'Pins the app offline on this device.'],
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
+            ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ['Tags', 'Create and delete the categories you tag exercises with.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
           ]}
@@ -1707,7 +1708,13 @@ export default function HelpTab() {
             Tap the bell beside a client to send them a reminder. You see exactly what it says before
             it goes, and each client gets one a day at most, from you or an assistant. It arrives as a
             notification on their iPhone if they allow those, and as an email if not. A client
-            without their own login has no bell: there is nowhere to send it.
+            without their own login has no bell: there is nowhere to send it. The row says when you
+            last reminded them.
+          </p>
+          <p>
+            A client can turn these off in their own <T>App settings</T> &rarr;{' '}
+            <T>Trainer reminders</T>, which covers new routines too. Their bell is then crossed out,
+            and only they can turn it back on.
           </p>
         </Note>
 

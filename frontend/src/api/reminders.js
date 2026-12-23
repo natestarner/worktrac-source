@@ -5,3 +5,12 @@ import { apiClient } from './client';
 export function remindClient(personId) {
   return apiClient.post(`/api/people/${personId}/reminder`, {});
 }
+
+// Whether this login hears from its trainer: { on }. Its own choice, so neither call names a person.
+export function getTrainerMessages() {
+  return apiClient.get('/api/trainer-messages');
+}
+
+export function setTrainerMessages(on) {
+  return apiClient.put('/api/trainer-messages', { on });
+}

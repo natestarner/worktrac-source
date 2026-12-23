@@ -35,6 +35,8 @@ export const queryKeys = {
   // everyone's, and the ones that include this login's person). Live only: not warmed for
   // offline, and the cache is reset on every sign-in, so one login never reads another's.
   aiConnections: () => ['ai-connections'],
+  // Whether this login hears from its trainer (App settings). The login's own, like the list above.
+  trainerMessages: () => ['trainer-messages'],
   // One AI app's sign-in request, for the /connect consent page.
   aiConnectRequest: (request) => ['ai-connect-request', request],
   // Following a family routine on your own phone (phase 6): one running group (the Follow page's

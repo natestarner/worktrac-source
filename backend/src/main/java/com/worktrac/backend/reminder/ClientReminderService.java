@@ -10,12 +10,12 @@ import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonRepository;
 import com.worktrac.backend.person.PersonService;
-import com.worktrac.backend.ratelimit.ClientReminderLimiter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -24,26 +24,34 @@ import java.util.Optional;
  *
  * <p>Both go to the client's OWN login, so a client without one can't be told anything. Neither carries
  * words the trainer typed: this is a nudge, not messaging.
+ *
+ * <p>How often is per CLIENT, on their membership, so a trainer and an assistant share it: what it protects
+ * is the person receiving them.
  */
 @Service
 public class ClientReminderService {
+
+    /** Not 24: a trainer who sends one each morning would be refused for being ten minutes earlier. */
+    static final Duration REMINDER_EVERY = Duration.ofHours(20);
+    /** Building a program is several copies in a row, and one "you have a new routine" says it. */
+    static final Duration ROUTINE_NOTICE_EVERY = Duration.ofHours(1);
 
     private final PersonService personService;
     private final PersonRepository personRepository;
     private final AccountMembershipRepository memberships;
     private final SubscriptionService subscriptions;
-    private final ClientReminderLimiter limiter;
     private final ClientReminderDelivery delivery;
+    private final Clock clock;
 
     public ClientReminderService(PersonService personService, PersonRepository personRepository,
                                  AccountMembershipRepository memberships, SubscriptionService subscriptions,
-                                 ClientReminderLimiter limiter, ClientReminderDelivery delivery) {
+                                 ClientReminderDelivery delivery, Clock clock) {
         this.personService = personService;
         this.personRepository = personRepository;
         this.memberships = memberships;
         this.subscriptions = subscriptions;
-        this.limiter = limiter;
         this.delivery = delivery;
+        this.clock = clock;
     }
 
     /** The roster's reminder. Every refusal is worded for the trainer, who sees it as it is. */
@@ -57,11 +65,14 @@ public class ClientReminderService {
                 .orElseThrow(() -> new ConflictException(access.isSelf(client.getId())
                         ? "You can't send yourself a reminder."
                         : client.getName() + " needs their own login before you can send a reminder."));
-        if (!limiter.tryReminder(client.getId())) {
+        if (login.isTrainerMessagesOff()) {
+            throw new ConflictException(client.getName() + " has turned off trainer reminders.");
+        }
+        Instant now = clock.instant();
+        if (memberships.claimReminder(login.getId(), now, now.minus(REMINDER_EVERY)) == 0) {
             throw new TooManyRequestsException(
                     client.getName() + " already got a reminder in the last day. Try again tomorrow.");
         }
-        giveBackIfRolledBack(() -> limiter.giveBackReminder(client.getId()));
         delivery.enqueue(new ClientReminderEvent(login.getUser().getId(), login.getUser().getEmail(),
                 client.getId(), trainerName(access), null));
     }
@@ -70,17 +81,19 @@ public class ClientReminderService {
      * A routine was copied onto {@code client}'s list and the trainer asked to let them know. Call it in
      * the copy's transaction, after its write guard.
      *
-     * <p>⚠️ Never throws a refusal: the copy is the point, and the client may have no login, or have
-     * been told about another routine a minute ago.
+     * <p>⚠️ Never throws a refusal: the copy is the point, and the client may have no login, have
+     * turned these off, or have been told about another routine a minute ago.
      */
     public void routineAssigned(AccountAccess access, Person client, String routineName) {
         Optional<AccountMembership> login = loginToTell(access, client);
-        if (login.isEmpty()
-                || !subscriptions.has(access.accountId(), PlanFeature.CLIENT_REMINDERS)
-                || !limiter.tryAssigned(client.getId())) {
+        if (login.isEmpty() || login.get().isTrainerMessagesOff()
+                || !subscriptions.has(access.accountId(), PlanFeature.CLIENT_REMINDERS)) {
             return;
         }
-        giveBackIfRolledBack(() -> limiter.giveBackAssigned(client.getId()));
+        Instant now = clock.instant();
+        if (memberships.claimRoutineNotice(login.get().getId(), now, now.minus(ROUTINE_NOTICE_EVERY)) == 0) {
+            return;
+        }
         delivery.enqueue(new ClientReminderEvent(login.get().getUser().getId(), login.get().getUser().getEmail(),
                 client.getId(), trainerName(access), routineName));
     }
@@ -98,14 +111,16 @@ public class ClientReminderService {
                 .orElse("Your trainer");
     }
 
-    private static void giveBackIfRolledBack(Runnable giveBack) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) {
-                    giveBack.run();
-                }
-            }
-        });
+    /** Whether this login hears from its trainer here. Its own answer; nobody else may set it. */
+    @Transactional(readOnly = true)
+    public boolean wantsMessages(AccountAccess access) {
+        return memberships.findByAccount_IdAndUser_Id(access.accountId(), access.userId())
+                .map(login -> !login.isTrainerMessagesOff())
+                .orElse(true);
+    }
+
+    @Transactional
+    public void setWantsMessages(AccountAccess access, boolean on) {
+        memberships.setTrainerMessagesOff(access.accountId(), access.userId(), !on);
     }
 }
