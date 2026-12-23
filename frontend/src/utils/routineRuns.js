@@ -54,10 +54,27 @@ export function nthTimeOf(routine, runKey) {
   return routine.lastRunKey && routine.lastRunKey === runKey ? done : done + 1;
 }
 
-// History's routine line for a workout: "Push Day · 52 min", or just the name while the workout
-// is still running. Null for a workout done without a routine.
-export function routineLineFor(session) {
-  if (!session?.routineName) return null;
-  const length = formatRunLength(secondsBetween(session.startedAt, session.endedAt));
-  return length ? `${session.routineName} · ${length}` : session.routineName;
+// A workout's exercises as History groups them: [{ kind, name, entries }], in this order --
+//   'routine'  one per routine done in the workout, in the order they were first logged, under its name
+//   'added'    the exercises logged in the same workout but in no routine, last
+//   'plain'    a workout whose exercises say nothing about routines: one list, under the workout's
+//              routine name when it has one (sets saved before runs were recorded, or History cached by a
+//              build before `entry.routineName`), or under nothing for a workout done without a routine
+//
+// `entries` may be fewer than the workout's (a search), so what kind of workout it is comes from
+// `session.entries`: a search that leaves only an added exercise must still say it was added.
+export function groupByRoutine(session, entries) {
+  if (!(session?.entries ?? []).some((e) => e.routineName)) {
+    return entries.length ? [{ kind: 'plain', name: session?.routineName ?? null, entries }] : [];
+  }
+  const routines = new Map();
+  const added = [];
+  for (const entry of entries) {
+    if (!entry.routineName) added.push(entry);
+    else if (routines.has(entry.routineName)) routines.get(entry.routineName).push(entry);
+    else routines.set(entry.routineName, [entry]);
+  }
+  const groups = [...routines].map(([name, list]) => ({ kind: 'routine', name, entries: list }));
+  if (added.length) groups.push({ kind: 'added', name: null, entries: added });
+  return groups;
 }

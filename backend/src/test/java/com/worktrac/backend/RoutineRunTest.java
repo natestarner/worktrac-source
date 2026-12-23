@@ -295,6 +295,40 @@ class RoutineRunTest extends AbstractIntegrationTest {
         }
 
         @Test
+        @DisplayName("a routine exercise opened from the exercise list is saved at the routine's step for it")
+        void aRoutineExerciseLoggedWithNoStepIsPutAtItsFirstStep() throws Exception {
+            JsonNode routine = createRoutine("Push", bench, row, bench);
+            JsonNode set = logLive(bench, 100, 5, now.minus(Duration.ofMinutes(5)),
+                    run(UUID.randomUUID().toString(), routine.get("id").asLong(), "Push", now.minus(Duration.ofMinutes(6)), null));
+            assertEquals(stepIds(routine).get(0),
+                    ((Number) setRow(set.get("set").get("id").asLong()).get("routine_step_id")).longValue());
+        }
+
+        @Test
+        @DisplayName("History says which routine each exercise was done in, and names none for an added one")
+        void historyNamesEachExercisesRoutine() throws Exception {
+            JsonNode push = createRoutine("Push", bench);
+            JsonNode core = createRoutine("Core", plank);
+            logLive(bench, 100, 5, now.minus(Duration.ofMinutes(30)),
+                    run("h-" + UUID.randomUUID(), push.get("id").asLong(), "Push", now.minus(Duration.ofMinutes(31)), null));
+            // During the routine, but not one of its exercises; then a set of its own exercise after it.
+            logLive(row, 80, 8, now.minus(Duration.ofMinutes(25)),
+                    run("h-" + UUID.randomUUID(), push.get("id").asLong(), "Push", now.minus(Duration.ofMinutes(26)), null));
+            logLive(bench, 105, 5, now.minus(Duration.ofMinutes(20)), null);
+            logLive(plank, 0, 30, now.minus(Duration.ofMinutes(10)),
+                    run("h-" + UUID.randomUUID(), core.get("id").asLong(), "Core", now.minus(Duration.ofMinutes(11)), null));
+
+            JsonNode history = objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/history")
+                    .header("Authorization", "Bearer " + token)).andReturn().getResponse().getContentAsString());
+            Map<Long, String> routineByExercise = new HashMap<>();
+            history.get(0).get("entries").forEach(e -> routineByExercise.put(e.get("exerciseId").asLong(),
+                    e.get("routineName").isNull() ? null : e.get("routineName").asText()));
+            assertEquals("Push", routineByExercise.get(bench));
+            assertNull(routineByExercise.get(row));
+            assertEquals("Core", routineByExercise.get(plank));
+        }
+
+        @Test
         void aSetWithNoRunIsUntouchedAndItsWorkoutNamesNoRoutine() throws Exception {
             JsonNode set = logLive(bench, 100, 5, now.minus(Duration.ofMinutes(5)), null);
             Map<String, Object> r = setRow(set.get("set").get("id").asLong());
@@ -335,7 +369,8 @@ class RoutineRunTest extends AbstractIntegrationTest {
                     run(key, routineId, "Push", now.minus(Duration.ofMinutes(10)), stepIds(other).get(0)));
             Map<String, Object> r = setRow(wrongStep.get("set").get("id").asLong());
             assertTrue(r.get("routine_run_id") != null, "still in its run");
-            assertNull(r.get("routine_step_id"), "but at no step");
+            assertEquals(stepIds(routine).get(0), ((Number) r.get("routine_step_id")).longValue(),
+                    "at this routine's own step for the exercise, never the other routine's");
 
             String orphanKey = UUID.randomUUID().toString();
             JsonNode deleted = logLive(bench, 100, 5, now.minus(Duration.ofMinutes(6)),

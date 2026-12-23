@@ -7703,51 +7703,67 @@ button.person-row {
   margin-bottom: var(--space-2);
 }
 
-.history-block-label {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-muted);
-}
-
-/* The workout's own head, inside its card (Duet loop 4): the routine's name over the date and
-   times, Edit on the right. Its height is BLOCK_PX / ROUTINE_LINE_PX in blockHeightEstimate.js. */
+/* A workout card's head (Nate, 2026-12-23): the DATE is its title and what divides the page, on its own
+   ground; the times and length sit under it. Its height is BLOCK_PX in blockHeightEstimate.js. */
 .history-card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 14px 0 10px;
-  border-bottom: 1px solid var(--color-subtle-bg);
+  padding: 14px 20px;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  /* The card's own corner less its border, so the ground follows it without clipping focus rings. */
+  border-radius: 15px 15px 0 0;
 }
 
-.history-card-head .history-block-label {
-  font-size: var(--text-base);
-  font-weight: var(--weight-bold);
-  line-height: 20px;
-  color: var(--color-text);
-}
-
-/* Under a routine's name the date is the second line, quieter. */
-.history-card-head .history-block-routine + .history-block-label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-  line-height: 18px;
-  color: var(--color-muted);
-}
-
-/* "Push Day · 52 min" under the date (phase 1d). One line; its height is ROUTINE_LINE_PX in
-   blockHeightEstimate.js, so re-measure if it changes. */
-/* min-width: 0 is what lets the routine line's ellipsis work: as a flex item this column was as
-   wide as the routine's whole name, and a long one pushed Edit off the row (Duet, 2026-12-18). */
 .history-block-heading {
   min-width: 0;
 }
 
-.history-block-routine {
-  font-size: var(--text-base);
+.history-block-label {
+  margin: 0;
+  font-size: var(--text-lg);
   font-weight: var(--weight-bold);
-  line-height: 20px;
+  line-height: 22px;
   color: var(--color-text);
+}
+
+.history-block-time {
+  font-size: var(--text-sm);
+  line-height: 20px;
+  color: var(--color-muted);
+}
+
+.history-group {
+  padding: 0 20px;
+}
+
+/* Over a group of exercises: the routine they were done in, or "Also in this workout" for the ones
+   added on the day. Quieter than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
+   ADDED_LABEL_PX in blockHeightEstimate.js. */
+.history-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 20px;
+  color: var(--color-muted);
+}
+
+.history-group-label svg {
+  flex: none;
+}
+
+.history-group + .history-group .history-group-label {
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.history-group-name {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7778,7 +7794,6 @@ button.person-row {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 16px;
-  padding: 4px 20px;
 }
 
 /* padding-right reserves room for the floating chevron, across every line in the entry (header,

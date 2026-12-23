@@ -65,7 +65,7 @@ test.describe('A past workout’s times', () => {
 
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
-    await expect(page.getByText(/5:00\sPM–6:10\sPM/)).toBeVisible();
+    await expect(page.getByText(/5:00–6:10\sPM/)).toBeVisible();
   });
 
   test('an end earlier than the start is the next day', async ({ page, request }) => {

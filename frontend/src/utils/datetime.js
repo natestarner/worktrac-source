@@ -33,6 +33,8 @@ export function localeFormat(date, options) {
 
 const MONTH_DAY = { month: 'short', day: 'numeric' };
 const MONTH_DAY_YEAR = { month: 'short', day: 'numeric', year: 'numeric' };
+const WEEKDAY_MONTH_DAY = { weekday: 'long', month: 'short', day: 'numeric' };
+const WEEKDAY_MONTH_DAY_YEAR = { ...WEEKDAY_MONTH_DAY, year: 'numeric' };
 const HOUR_MINUTE = { hour: 'numeric', minute: '2-digit' };
 
 export function toLocalDateStr(iso) {
@@ -78,6 +80,25 @@ export function formatDateLabel(localDateStr) {
   const [yy, mm, dd] = localDateStr.split('-').map(Number);
   const d = new Date(yy, mm - 1, dd);
   return localeFormat(d, MONTH_DAY);
+}
+
+// A day as a heading: "Today", "Yesterday", "Sunday, Dec 20", and with the year once it isn't this one.
+export function formatDayHeading(localDateStr) {
+  const label = formatDateLabel(localDateStr);
+  if (label === 'Today' || label === 'Yesterday') return label;
+  const [yy, mm, dd] = localDateStr.split('-').map(Number);
+  const thisYear = yy === new Date().getFullYear();
+  return localeFormat(new Date(yy, mm - 1, dd), thisYear ? WEEKDAY_MONTH_DAY : WEEKDAY_MONTH_DAY_YEAR);
+}
+
+// "6:32–7:16 PM", or "11:40 AM–12:20 PM" across noon. One time when both ends read the same: under a
+// minute, "8:59 AM–8:59 AM" looked like a mistake (Duet, 2026-12-18).
+export function formatTimeRange(startIso, endIso) {
+  const start = formatTime(startIso);
+  const end = formatTime(endIso);
+  if (start === end) return start;
+  const [clock, half] = start.split(/\s/);
+  return half && end.endsWith(half) ? `${clock}–${end}` : `${start}–${end}`;
 }
 
 // A chart's date axis: "Mar 4" while everything plotted is this year, "Mar 4, 2024" on every tick

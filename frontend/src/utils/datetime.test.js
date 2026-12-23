@@ -3,7 +3,9 @@ import {
   dateAxisFormatter,
   formatDateLabel,
   formatRestTime,
+  formatDayHeading,
   formatTime,
+  formatTimeRange,
   localDateTimeToIso,
   localeFormat,
   parseDuration,
@@ -33,6 +35,34 @@ describe('formatDateLabel', () => {
 
   it('labels older dates with month/day', () => {
     expect(formatDateLabel('2020-01-15')).toBe('Jan 15');
+  });
+});
+
+describe('formatDayHeading', () => {
+  it('names the weekday, and the year only when it is not this one', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 6, 9, 12, 0));
+    try {
+      expect(formatDayHeading('2026-07-09')).toBe('Today');
+      expect(formatDayHeading('2026-07-08')).toBe('Yesterday');
+      expect(formatDayHeading('2026-07-05')).toBe('Sunday, Jul 5');
+      expect(formatDayHeading('2025-07-05')).toBe('Saturday, Jul 5, 2025');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('formatTimeRange', () => {
+  const at = (h, m, s = 0) => new Date(2026, 6, 9, h, m, s).toISOString();
+
+  it('says AM or PM once when both ends share it', () => {
+    expect(formatTimeRange(at(18, 32), at(19, 16))).toBe(`6:32–${formatTime(at(19, 16))}`);
+    expect(formatTimeRange(at(11, 40), at(12, 20))).toBe(`${formatTime(at(11, 40))}–${formatTime(at(12, 20))}`);
+  });
+
+  it('shows one time when both ends read the same', () => {
+    expect(formatTimeRange(at(8, 59, 5), at(8, 59, 40))).toBe(formatTime(at(8, 59)));
   });
 });
 

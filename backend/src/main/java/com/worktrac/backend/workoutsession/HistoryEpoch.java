@@ -33,7 +33,10 @@ public class HistoryEpoch {
     // it reads the field's absence -- and every workout that gains one is stamped by a write that moves
     // its own row_version. No device's copy of any month became wrong, so a bump would only have made
     // every device re-download its whole History for nothing.
-    public static final int FORMAT_VERSION = 1;
+    //
+    // 2: HistoryEntryDto.routineName. Bumped because the sets it is read from have carried their run and
+    // step since V134, so workouts devices already hold gain the field without a row changing.
+    public static final int FORMAT_VERSION = 2;
 
     private static final Duration TTL = Duration.ofMinutes(5);
 

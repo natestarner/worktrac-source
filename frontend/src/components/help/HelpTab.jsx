@@ -904,8 +904,10 @@ export default function HelpTab() {
           <a href="#plan">Free and Plus</a>.
         </p>
         <p>
-          In <a href="#history">History</a>, a workout done from a routine names it under the date,
-          with how long it took (&ldquo;Push Day &middot; 52 min&rdquo;).
+          In <a href="#history">History</a>, each workout is headed by its date, with the routine&rsquo;s
+          name over the exercises you did in it. Anything you logged outside the routine is listed below
+          them, under <T>Also in this workout</T>. A routine you discard without saving any sets
+          isn&rsquo;t named there.
         </p>
         <p>
           The report needs a connection the first time you open it on a device; after that it shows
