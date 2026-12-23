@@ -639,7 +639,7 @@ export default function HelpTab() {
           you&rsquo;ll do them, and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time) and has <T>Start</T> and{' '}
-          <T>Edit</T> at the bottom. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
           <T>Edit</T>, <T>See report</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.
@@ -670,7 +670,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Sharing a routine by link</h3>
         <p>
-          On a routine on your own list, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it,
+          On a routine on your own list, <T>&#8943;</T> &rarr; <T>Share&hellip;</T>, or <T>Share</T> at the top
+          of the routine&rsquo;s page, makes a link to it,
           and its card is marked <strong>Shared</strong> while the link is on. The share sheet shows
           exactly what the link shows, step notes included, before you send it.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.

@@ -18,6 +18,8 @@ vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('./useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn() }) }));
+vi.mock('./ShareSheet', () => ({ default: ({ routine }) => <p>{`Sharing ${routine.name}`}</p> }));
 vi.mock('./useOpenBuilder', () => ({ useOpenBuilder: vi.fn() }));
 let mockTimedPlay = null;
 vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
@@ -95,6 +97,29 @@ describe('RoutinePage', () => {
     unmount();
     renderPage(7, { from: 'log' });
     expect(screen.getByRole('button', { name: '← Log' })).toBeInTheDocument();
+  });
+
+  // The same rule as the card's ⋯ menu: the server's canShare, whoever is looking.
+  it('shares a routine the server says can be shared, and no other', () => {
+    renderPage(7);
+    expect(screen.queryByRole('button', { name: /^Share/ })).toBeNull();
+  });
+
+  it.each([
+    [undefined, 'Share'],
+    ['abc123defg', 'Share link'],
+  ])('opens the share sheet (link: %s) from "%s"', (shareCode, name) => {
+    useRoutines.mockReturnValue({ routines: [{ ...strongman, canShare: true, shareCode }], loading: false, isFetching: false, updatedAt: 1 });
+    renderPage(7);
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('Sharing Strongman Odds')).toBeInTheDocument();
+  });
+
+  it('greys Share out offline, as the menu does', () => {
+    onlineManager.setOnline(false);
+    useRoutines.mockReturnValue({ routines: [{ ...strongman, canShare: true }], loading: false, isFetching: false, updatedAt: 1 });
+    renderPage(7);
+    expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled();
   });
 
   it('shows the first four exercises in the strip, as initials where there is no drawing', () => {

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
+import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
@@ -12,7 +13,7 @@ import { formatRestTime } from '../../utils/datetime';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, roundsOf, sectionOf } from '../../utils/timedSteps';
-import BackLink from '../shared/BackLink';
+import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
@@ -24,8 +25,9 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconLock } from '../shared/icons';
+import { IconClipboardList, IconLock, IconShare } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
+import ShareSheet from './ShareSheet';
 import { showsTargets } from './routineDraft';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
@@ -41,6 +43,9 @@ import { useRoutineStart } from './useRoutineStart';
 // own, so it opens offline and after a reload exactly as the list last read it: one code path in every
 // mode. A list that has never been on this device says so, like the Routines tab
 // (resilience.md's register: keyed on the read's state, never on connectivity).
+//
+// Share sits at the top, for the same routines and with the same sheet as the card's ⋯ menu
+// (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23.
 //
 // Opened from a card on the Routines tab or the Log page; `location.state.from` names which, for the
 // back link. Back is the browser's (useGoBack), so the list comes back where it was left
@@ -59,6 +64,8 @@ export default function RoutinePage() {
   const { openBuilder } = useOpenBuilder(routines);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
+  const { showToast } = useUI();
+  const [sharing, setSharing] = useState(false);
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
   // The routine this phone's player already holds: the page opens it, as the card's row does, and
   // never starts it over (Duet, Dec 16).
@@ -75,7 +82,21 @@ export default function RoutinePage() {
 
   return (
     <div className="routine-page">
-      <BackLink onClick={goBack}>{fromLog ? '← Log' : '← Routines'}</BackLink>
+      <BackLink
+        onClick={goBack}
+        aside={
+          routine?.canShare === true && (
+            <OfflineDisabledWrap message="Sharing a routine needs a connection.">
+              <ForwardLink onClick={() => setSharing(true)}>
+                <IconShare size={18} />
+                {routine.shareCode ? 'Share link' : 'Share'}
+              </ForwardLink>
+            </OfflineDisabledWrap>
+          )
+        }
+      >
+        {fromLog ? '← Log' : '← Routines'}
+      </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
 
@@ -113,6 +134,16 @@ export default function RoutinePage() {
             onEdit={() => openBuilder(routine.id)}
           />
         </>
+      )}
+      {sharing && routine && (
+        <ShareSheet
+          routine={routine}
+          personId={activePersonId}
+          onClose={(how) => {
+            setSharing(false);
+            if (how === 'stopped') showToast('Link turned off.');
+          }}
+        />
       )}
       {whoSheet}
     </div>

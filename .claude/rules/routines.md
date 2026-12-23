@@ -120,7 +120,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
   makes a new one. The URL comes from the server.
 - **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a
-  trainer assigned. Notes go out with it, and the preview reads the public endpoint.
+  trainer assigned. The card's ⋯ and the routine's page both show Share by it, with one `ShareSheet`.
+  Notes go out with it, and the preview reads the public endpoint.
 - **A dead link is always a 404**, never a 403.
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown
   exercises go through `ExerciseService.add`.
