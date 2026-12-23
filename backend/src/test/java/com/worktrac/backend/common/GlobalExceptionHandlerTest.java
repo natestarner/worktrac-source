@@ -102,6 +102,8 @@ class GlobalExceptionHandlerTest {
                 method.getAnnotation(org.springframework.web.bind.annotation.ExceptionHandler.class);
         org.assertj.core.api.Assertions.assertThat(routing.value())
                 .contains(org.springframework.transaction.CannotCreateTransactionException.class,
+                        // Hibernate's untranslated form of the same timeout (#645).
+                        org.hibernate.exception.JDBCConnectionException.class,
                         org.springframework.dao.DataAccessException.class);
     }
 
