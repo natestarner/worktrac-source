@@ -594,7 +594,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         // The one table read and not fingerprinted: a run's name is fixed when it is opened, and the set
         // that points at the run is fingerprinted. Asserted, so making it changeable fails here.
         assertTrue(loaded.remove("routine_runs"));
-        for (String fixed : List.of("routineName", "personId")) {
+        for (String fixed : java.util.List.of("routineName", "personId")) {
             assertFalse(com.worktrac.backend.routine.RoutineRun.class.getDeclaredField(fixed)
                     .getAnnotation(jakarta.persistence.Column.class).updatable(), fixed + " must not change after a run is opened");
         }
