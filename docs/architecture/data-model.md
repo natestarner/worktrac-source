@@ -246,6 +246,29 @@ Flag were left out, and five near-twins of existing exercises became their other
   since a run is not a hold. The records themselves are unchanged.
 - **No videos yet**; they are their own change.
 
+## The 2026-12-23 gym exercises (V159-V163) and the common version first
+
+34 exercises joined the library (460 to 494): machines, cables, and barbell and dumbbell staples.
+They are batch 1 of three, approved by Nate; `docs/exercise-library-expansion.md` has the lists and
+what is left. Naming, load type, muscles and other names follow V115-V117.
+
+- **Machine Calf Extension** was asked for by a user. You sit with your legs out and press a foot
+  plate, so it is not Seated Calf Raise (knees bent under a pad): its weights are not comparable and
+  the picture would be wrong. RepDB has no drawing of it, so one was pieced together from Leg Extension.
+- **Search lists the common version first.** A larger library means more variations of each lift, and
+  they would bury the one most people want. So a name that is exactly what was typed leads, then an
+  exercise whose whole OTHER name is ("squat" is another name of Barbell Back Squat), and ties within
+  a tier go to the name with fewer words ("Leg Press" before "Horizontal Leg Press"). It needs no
+  popularity data and is the same for everybody. To change which exercise leads for a plain word, move
+  that word's alias.
+
+## The 2026-12-23 home exercises (V164-V168)
+
+Batch 2: 49 exercises (494 to 543) for bands, bodyweight, exercise ball, rings, kettlebell, Pilates and
+yoga flows, by the same rules. The three Downward Dog flows are Time exercises that count toward no
+muscle, like Downward Dog to Low Lunge; the Pilates moves count reps. Jackknife Sit-up is V-Up, so it
+is another name of that.
+
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
 103 exercises joined the library (213 to 316), reviewed with Nate. After this every library
