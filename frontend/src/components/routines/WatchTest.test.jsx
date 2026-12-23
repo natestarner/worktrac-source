@@ -9,6 +9,7 @@ const native = vi.hoisted(() => ({
   watchTestResults: vi.fn(),
 }));
 vi.mock('../../lib/native', () => native);
+vi.mock('../../api/client', () => ({ getAuthToken: () => 'token' }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ activePersonId: 7 }) }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ people: [{ id: 7, name: 'Sam' }] }) }));
 vi.mock('../../hooks/useExercises', () => ({
