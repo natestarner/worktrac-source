@@ -71,6 +71,9 @@ final class LiveActivityCard {
 
     private typealias Card = Activity<HuddleActivityAttributes>
 
+    /// For LockedPhoneTestPlugin only.
+    nonisolated static let changed = Notification.Name("HuddleLiveActivityChanged")
+
     private var last: Task<Void, Never>?
     private var asked = false
     /// The routine or rest whose card is up, and the one whose card the person swiped away: that one
@@ -106,6 +109,7 @@ final class LiveActivityCard {
         if let card = Card.activities.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
             shownKey = key
             await card.update(content)
+            NotificationCenter.default.post(name: Self.changed, object: nil)
             return
         }
         // It was up and isn't now, and we didn't take it down (that clears shownKey): the person did.

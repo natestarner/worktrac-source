@@ -50,6 +50,15 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- The workout on the Lock Screen (LiveActivityPlugin.swift). -->
+	<!-- LOCKED-PHONE TEST, Huddle Lower only: these three go before this branch merges. -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>This test version of Huddle doesn't read your health data.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>This test version of Huddle runs a workout to see if it can keep the Lock Screen timer current. Nothing is saved.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

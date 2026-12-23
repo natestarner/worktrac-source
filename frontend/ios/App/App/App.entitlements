@@ -27,6 +27,9 @@
 	     for Release, which is what TestFlight and the App Store sign with (the backend's
 	     APNS_ENVIRONMENT defaults to production to match). Both App IDs have the Push Notifications
 	     capability (2026-12-14), and the certificates lane was re-run so the profiles carry it. -->
+	<!-- LOCKED-PHONE TEST, Huddle Lower only: goes before this branch merges. -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
 	<key>aps-environment</key>
 	<string>$(APS_ENVIRONMENT)</string>
 </dict>

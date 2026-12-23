@@ -36,6 +36,7 @@ import ReadOnlyPersonNotice from '../components/shared/ReadOnlyPersonNotice';
 import NoActivePersonScreen from '../components/shared/NoActivePersonScreen';
 import PausedLoginScreen from '../components/shared/PausedLoginScreen';
 import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator';
+import { LockedPhoneTestRunner } from '../components/routines/LockedPhoneTest';
 import VoiceStarts from '../components/routines/VoiceStarts';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
@@ -400,6 +401,7 @@ export default function AppShell() {
       <SessionBar />
       {/* "Hey Siri, start Upper Push in Huddle", in the iPhone and iPad app; nothing on the web. */}
       <VoiceStarts />
+      <LockedPhoneTestRunner />
       <Toast />
       <PRCelebration />
       <ConfirmDialog />

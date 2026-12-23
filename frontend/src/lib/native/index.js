@@ -33,6 +33,13 @@ export {
 export { appPathForUrl, appReturnUrl, listenForAppLinks } from './appLinks';
 export { forgetPushRegistration, listenForPushTaps, syncPushRegistration } from './push';
 export { endLiveActivity, showLiveActivity } from './liveActivity';
+export {
+  beatLockedPhoneTest,
+  canRunLockedPhoneTest,
+  lockedPhoneTestResults,
+  startLockedPhoneTest,
+  stopLockedPhoneTest,
+} from './lockedPhoneTest';
 export { sendPageView } from './pageViews';
 export { keepFocusedFieldVisible } from './keyboard';
 export { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, voiceStartAppName } from './shortcuts';
