@@ -44,13 +44,16 @@ public class RoutineService {
     private final RoutineTargets targets;
     private final AccountRepository accountRepository;
     private final RoutineListOrder listOrder;
+    private final RoutineLinks links;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
                            PersonService personService, PersonExerciseService personExerciseService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineTargets targets,
-                           AccountRepository accountRepository, RoutineListOrder listOrder, Clock clock) {
+                           AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
+                           Clock clock) {
+        this.links = links;
         this.listOrder = listOrder;
         this.targets = targets;
         this.accountRepository = accountRepository;
@@ -91,13 +94,14 @@ public class RoutineService {
                 ? Map.of()
                 : routineRunService.tallies(person.getId(), access.accountId());
 
-        // The live link code of each copy's source (S5), one statement for the whole list and only
-        // when there are copies. The code is what the page and Explore match on; the id never leaves.
+        // Each copy's source while it is shared, one statement for the whole list and only when there are
+        // copies. Its link code is what the page and Explore match on (S5); its version says whether the
+        // creator has changed it since. The other household's routine id never leaves.
         List<Long> sourceIds = routines.stream().map(Routine::getSourceRoutineId)
                 .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, String> sourceCodes = sourceIds.isEmpty() ? Map.of()
-                : routineRepository.findShareCodes(sourceIds).stream()
-                        .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+        Map<Long, Routine> sources = sourceIds.isEmpty() ? Map.of()
+                : routineRepository.findSharedByIdIn(sourceIds).stream()
+                        .collect(Collectors.toMap(Routine::getId, source -> source));
 
         View view = viewFor(access, person, routines);
         return routines.stream()
@@ -105,7 +109,7 @@ public class RoutineService {
                         routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
                         tallies.get(routine.getId()),
                         routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId()),
-                        routine.getSourceRoutineId() == null ? null : sourceCodes.get(routine.getSourceRoutineId())))
+                        routine.getSourceRoutineId() == null ? null : sources.get(routine.getSourceRoutineId())))
                 .toList();
     }
 
@@ -526,14 +530,17 @@ public class RoutineService {
     }
 
     private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
-                             String managedByName, String sourceShareCode) {
+                             String managedByName, Routine source) {
+        boolean editable = view.mayWritePerson() && mayChange(view.access(), routine);
         return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
-                view.mayWritePerson() && mayChange(view.access(), routine), managedByName,
+                editable, managedByName,
                 routine.getCreatedByUserId() != null
                         && routine.getCreatedByUserId().equals(view.access().userId()),
                 view.access().membersSeeEveryone(),
                 mayShare(view.access(), routine),
-                sourceShareCode);
+                source == null ? null : source.getShareCode(),
+                // The link's rule is read only for a copy that is behind, so an ordinary list costs nothing more.
+                editable && source != null && routine.isBehind(source.getVersion()) && links.isLive(source));
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:
@@ -550,7 +557,7 @@ public class RoutineService {
      * person it belongs to, so a routine somebody made in your list stays yours to change. Everyone
      * else changes only their own targets.
      */
-    private boolean mayChange(AccountAccess access, Routine routine) {
+    boolean mayChange(AccountAccess access, Routine routine) {
         return !routine.isFamily()
                 || access.mayEditSharedResource(routine.getCreatedByUserId())
                 || personService.mayWrite(routine.getPerson(), access);

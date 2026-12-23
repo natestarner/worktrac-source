@@ -27,6 +27,7 @@ import appStoreBadge from '../../assets/app-store-badge.svg';
 import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
 import { PageBody } from './RoutinePage';
+import { RoutineUpdateSheet } from './RoutineUpdate';
 import { routinePagePath, ROUTINES_PATH, sharedRoutinePath } from './routineRoutes';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 
@@ -186,6 +187,7 @@ function WhatIsHuddle() {
 //   your own link (on your own list with this code): "This is your routine." with Open
 //   already added for the person on screen (a copy made from this link, whatever it's called now;
 //   sharedRoutine.js#isCopyOf, the Explore card's match too): "In your routines." with Open
+// With "See what changed" beside Open when the original has moved on since (RoutineUpdate.jsx).
 // While a list hasn't loaded, Add is offered, and Add on a routine you have opens it anyway ("Already
 // in your routines").
 //
@@ -199,6 +201,7 @@ function SignedInBar({ code, name, sharedBy }) {
   const { routines: activeList } = useRoutines(activePersonId);
   const navigate = useNavigate();
   const [handingOffTo, setHandingOffTo] = useState(null);
+  const [seeingChanges, setSeeingChanges] = useState(false);
   if (handingOffTo) {
     return (
       <div className="routine-page-bar shared-routine-bar">
@@ -219,7 +222,15 @@ function SignedInBar({ code, name, sharedBy }) {
           <Button variant="primary" onClick={() => navigate(routinePagePath(have.id))} style={{ flex: 1 }}>
             Open
           </Button>
+          {added?.updateAvailable === true && (
+            <Button onClick={() => setSeeingChanges(true)} style={{ flex: 1 }}>
+              See what changed
+            </Button>
+          )}
         </div>
+        {seeingChanges && added && (
+          <RoutineUpdateSheet routine={added} personId={activePersonId} onClose={() => setSeeingChanges(false)} />
+        )}
       </div>
     );
   }

@@ -13,7 +13,7 @@ const LIBRARY = /\/api\/exercises(\?|$)/;
 
 test('the search screen waits for the library before listing it', async ({ page, request }) => {
   const library = await holdNetwork(page, LIBRARY);
-  await registerHousehold(page, request, 'Waits');
+  await registerHousehold(page, request, 'Waits', { throughScreens: true });
   await expect.poll(() => library.held(), { message: 'the library request is being held' }).toBeGreaterThan(0);
 
   await searchTrigger(page).click();

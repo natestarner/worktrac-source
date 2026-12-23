@@ -44,8 +44,10 @@ start of a long skill is kept.
 
 ## Pipeline facts (so the steps below are accurate)
 
-- Pushing a branch runs **`ci.yml`** → jobs `backend-ci` (`mvn verify`) + `frontend-ci`
-  (Vitest + build). On a PR that ships anything, `docker-build` also builds and scans the backend
+- **A PR runs `ci.yml`; a push to a branch without one runs nothing**, so open a draft PR to get CI.
+  Jobs: `backend-ci` (every backend test, split over three `backend-tests` runners; skipped when that
+  exact backend passed in the last 7 days) + `frontend-ci`
+  (Vitest + build). On a PR that ships anything, `docker-build-pr` also builds and scans the backend
   image and keeps it, with the frontend and marketing builds, as artifacts for main to promote. **Playwright e2e does NOT run in branch/PR CI** — step 3's local e2e run
   is the only pre-merge e2e gate.
 - `main` is **branch-protected**: merge requires a PR with required checks `backend-ci` +
@@ -92,8 +94,9 @@ Ensure the change is summarized where it belongs before shipping:
 
 ### 3. Run all tests locally
 
-`cd backend && mvn verify` and `cd frontend && npm run lint && npm test` first — both are cheap and catch most
-things before you spend minutes on a stack.
+`bash scripts/test-backend.sh related` and `cd frontend && npm run lint && npm test` first — both are cheap and catch most
+things before you spend minutes on a stack. **Don't run the whole backend suite here**: it takes ~20
+minutes on this machine, and the PR runs all of it in a few and must pass before merging.
 
 #### e2e — the only pre-merge e2e gate
 
@@ -121,7 +124,8 @@ Before pushing, confirm the branch name is clean (`git branch --show-current`) �
 `/`-containing name was requested) aren't suitable as the PR's branch; rename first if
 needed: `git branch -m <old> <new>`.
 
-`git push -u origin <branch>` — this triggers `ci.yml` (`backend-ci` + `frontend-ci`).
+`git push -u origin <branch>`, then open the PR as a draft if there isn't one (step 9's `gh pr create`
+with `--draft`) — the PR is what triggers `ci.yml` (`backend-ci` + `frontend-ci`).
 
 **Then check for overlap with your other open PRs** — the one case the tiers leave thin. Your
 step-3 e2e run tested this branch WITHOUT another in-flight change; once both merge, lower runs
@@ -147,7 +151,7 @@ On failure: read logs (`gh run view <run-id> --log-failed`), fix, commit, re-pus
 
 ### 9. Merge to main (via PR — required)
 - `gh pr create --base main --head <branch> --title "<conventional title>" --body "<from step 1>"`
-  (skip create if a PR already exists).
+  (skip create if a PR already exists; `gh pr ready <pr>` if it is a draft).
 - Wait for required checks: `gh pr checks <pr> --watch` until `backend-ci` + `frontend-ci` pass.
 - Merge: `gh pr merge <pr> --squash` (squash keeps conventional-commit history clean).
   **Do NOT pass `--delete-branch`**: that flag makes `gh` try to check out the base

@@ -17,7 +17,7 @@ import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath, routineReportPath } from './routineRoutes';
+import { builderPath, routineReportPath, sharedRoutinePath } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
@@ -91,7 +91,7 @@ export default function RoutinesTab() {
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
-  const { routines, loading, unavailable, isFetching, refetch, updatedAt } = useRoutines(activePersonId);
+  const { routines, loading, unavailable, isFetching, fetchedAfterMount, refetch, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
   // The catalog row carries the drawing's key; a routine step carries only the exercise's id and name.
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
@@ -151,9 +151,13 @@ export default function RoutinesTab() {
   // gallery arriving adds the switch without moving them. With one, it is held once their
   // routines have settled (nothing in flight): back from saving a first routine, the list held is
   // the empty one from before the save until its refetch lands, and holding that would keep them
-  // on Explore beside their new routine. A person switch clears it (the effect below).
+  // on Explore beside their new routine. Explore also waits for the server's own answer: while the
+  // app starts, the list is the copy restored from the device (or not restored yet), nothing is in
+  // flight, and an empty one held somebody with a routine on Explore (Dec 2026). Offline that answer
+  // never comes, and Explore shows without being held. A person switch clears it (the effect below).
   const landing = hasExplore && noneOfTheirOwn && !unsaved ? 'explore' : 'mine';
-  if (view === null && (!hasExplore || (!loading && !isFetching))) setView(landing);
+  const settled = !loading && !isFetching && (landing === 'mine' || fetchedAfterMount);
+  if (view === null && (!hasExplore || settled)) setView(landing);
   // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
   // person on Explore, where the step pointed at nothing). It doesn't hold the view: Explore is
   // still where they land once the tour is done.
@@ -522,6 +526,7 @@ export default function RoutinesTab() {
               onOpen={() => openPage(r.id)}
               onStart={inPlayer(r) ? null : () => handleStart(r)}
               onMenu={() => setMenuRoutine(r)}
+              showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
                   way back to it, in place of Join, which could only re-enter it (Duet, Dec 16).
@@ -580,6 +585,7 @@ export default function RoutinesTab() {
           onEdit={(r) => openBuilder(r.id)}
           onReport={(r) => navigate(routineReportPath(r.id))}
           onDelete={confirmDelete}
+          onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
           onShare={setShareFor}
           onStopSharing={handleStopSharing}
         />

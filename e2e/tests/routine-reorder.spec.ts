@@ -142,23 +142,37 @@ test.describe('Routine reordering', () => {
   });
 
   // On a desktop nothing swipes and the row has no scrollbar, so its fourth card could be seen at the
-  // edge and not reached (Nate, 2026-12-23).
-  test('with a mouse, the Log picker row moves by its arrows, and "View all" opens the Routines tab', async ({ page, request }) => {
+  // edge and not reached (Nate, 2026-12-23). A phone (the nightly's WebKit run) has the swipe instead,
+  // so there the arrows must stay hidden and the row must still be one a finger can move.
+  test('the Log picker row reaches its last routine, by arrows with a mouse, and "View all" opens the Routines tab', async ({ page, request, isMobile }) => {
     await registerHousehold(page, request, 'Remy');
     await seedRoutines(page, request, ROUTINE_NAMES.slice(0, 4));
     await page.getByRole('link', { name: 'Log' }).click();
     const last = page.getByRole('button', { name: 'Start Delta', exact: true });
     await expect(last).not.toBeInViewport();
 
-    const right = page.getByRole('button', { name: 'Scroll routines right' });
-    await right.focus();
-    await page.keyboard.press('Enter');
-    await expect(last).toBeInViewport({ ratio: 1 });
-    await expect(right).toHaveAttribute('aria-disabled', 'true');
-    await expect(right).toBeFocused();
+    if (isMobile) {
+      await expect(page.getByRole('button', { name: /^Scroll routines/ })).toHaveCount(0);
+      // Playwright's mobile WebKit can't swipe, so: the row is a scroller, and its far end shows the card.
+      const reached = await last.evaluate((card) => {
+        let row = card.parentElement;
+        while (row && !['auto', 'scroll'].includes(getComputedStyle(row).overflowX)) row = row.parentElement;
+        row?.scrollTo({ left: row.scrollWidth, behavior: 'instant' });
+        return Boolean(row);
+      });
+      expect(reached, 'the routine cards sit in a row that scrolls sideways').toBe(true);
+      await expect(last).toBeInViewport({ ratio: 1 });
+    } else {
+      const right = page.getByRole('button', { name: 'Scroll routines right' });
+      await right.focus();
+      await page.keyboard.press('Enter');
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(right).toHaveAttribute('aria-disabled', 'true');
+      await expect(right).toBeFocused();
 
-    await page.getByRole('button', { name: 'Scroll routines left' }).click();
-    await expect(page.getByRole('button', { name: 'Start Alpha', exact: true })).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: 'Scroll routines left' }).click();
+      await expect(page.getByRole('button', { name: 'Start Alpha', exact: true })).toBeInViewport({ ratio: 1 });
+    }
 
     await page.getByRole('button', { name: 'View all 4 routines' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);

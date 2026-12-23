@@ -25,13 +25,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class RoutineShareController {
 
     private final RoutineShareService shareService;
+    private final RoutineUpdateService updateService;
     private final ExploreService exploreService;
     private final SharedRoutineRateLimiter rateLimiter;
     private final CurrentUser currentUser;
 
-    public RoutineShareController(RoutineShareService shareService, ExploreService exploreService,
-                                  SharedRoutineRateLimiter rateLimiter, CurrentUser currentUser) {
+    public RoutineShareController(RoutineShareService shareService, RoutineUpdateService updateService,
+                                  ExploreService exploreService, SharedRoutineRateLimiter rateLimiter, CurrentUser currentUser) {
         this.shareService = shareService;
+        this.updateService = updateService;
         this.exploreService = exploreService;
         this.rateLimiter = rateLimiter;
         this.currentUser = currentUser;
@@ -58,6 +60,28 @@ public class RoutineShareController {
             throw new TooManyRequestsException("That's a lot of routines at once. Try again in a little while.");
         }
         return shareService.add(currentUser.access(), code, request.personId());
+    }
+
+    // "Pat S. updated this routine" on a copy: what changed, Update my copy, Keep mine.
+    @GetMapping("/api/people/{personId}/routines/{routineId}/update")
+    @RequiresPermission(personScoped = true)
+    public RoutineUpdateDto changes(@PathVariable Long personId, @PathVariable Long routineId) {
+        return updateService.changes(currentUser.access(), personId, routineId);
+    }
+
+    @PostMapping("/api/people/{personId}/routines/{routineId}/update")
+    @RequiresPermission(personScoped = true)
+    public RoutineDto update(@PathVariable Long personId, @PathVariable Long routineId,
+                             @Valid @RequestBody RoutineUpdateRequest request) {
+        return updateService.update(currentUser.access(), personId, routineId, request.version());
+    }
+
+    @PostMapping("/api/people/{personId}/routines/{routineId}/update/dismiss")
+    @RequiresPermission(personScoped = true)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void keepMine(@PathVariable Long personId, @PathVariable Long routineId,
+                         @Valid @RequestBody RoutineUpdateRequest request) {
+        updateService.dismiss(currentUser.access(), personId, routineId, request.version());
     }
 
     @GetMapping("/api/gallery")

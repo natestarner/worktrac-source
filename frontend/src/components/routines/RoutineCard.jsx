@@ -7,6 +7,7 @@ import Card from '../shared/Card';
 import IconButton from '../shared/IconButton';
 import { IconEllipsis, IconLock, IconPlay } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
+import RoutineUpdateLine from './RoutineUpdate';
 
 // One routine, as the Routines list and the Log page's "Start a routine" both show it (the routines
 // list hand-off, phase 1): the name (two lines, then "…"), its tags, one meta line, who it comes from,
@@ -20,8 +21,9 @@ import RoutineDrawings from './RoutineDrawings';
 //
 // `children` is the Join row or the "in the player" row, kept on the card above the last line
 // (decided, loop 1). `onMenu` absent (the Log page) means no ⋯. `note` is a quiet line under the meta
-// ("Unsaved edits" on the Log page).
-export default function RoutineCard({ routine, personId, exerciseById, onOpen, onStart, onMenu, note = null, children }) {
+// ("Unsaved edits" on the Log page). `showUpdate` (the Routines tab) adds "Pat S. updated this routine" on a
+// copy whose original has changed; the Log page is for training, so it never asks there.
+export default function RoutineCard({ routine, personId, exerciseById, onOpen, onStart, onMenu, note = null, showUpdate = false, children }) {
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const who = routineWho(routine);
@@ -52,6 +54,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
       <div className="routine-card-meta">{routineMeta(routine)}</div>
       {who && <div className="routine-card-who">{who}</div>}
       {note && <div className="routine-card-note">{note}</div>}
+      {showUpdate && <RoutineUpdateLine routine={routine} personId={personId} />}
       <RoutineDrawings routine={routine} exerciseById={exerciseById} onOpen={onOpen} />
       {children && <div className="routine-card-above">{children}</div>}
       <div className="routine-card-foot">

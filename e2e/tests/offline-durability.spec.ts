@@ -10,9 +10,14 @@ import { LEGACY_MARKER_WORKOUT, rewritePersistedHistoryAsOldFormat, watchSync } 
 // the app shell (disabled in `vite dev` -- see frontend/vite.config.js), so this spec runs ONLY via
 // `npm run test:pwa` (playwright.pwa.config.ts) against a preview build, never the fast default
 // project (see playwright.config.ts's testIgnore).
+
+// Through the screens: these tests need the service worker installed, and it installs in the time that
+// takes. Signed up over the API, 4 of the 7 reloaded before the worker was there and never got one.
+const INSTALLED = { throughScreens: true };
+
 test.describe('Offline mode — durability across reload and cold boot (PWA/preview only)', () => {
   test('cold-loads from cache and boots the saved session while fully offline', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Jordan');
+    await registerHousehold(page, request, 'Jordan', INSTALLED);
     await expect(page).toHaveURL(/\/app\/log/);
 
     // Let the service worker install and take control (registerType:'prompt' claims clients on the
@@ -45,7 +50,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   // Not vacuous: the old-format copy carries a workout the server has never heard of.
   test('History cached before the month sync renders on a fully offline cold boot, then is replaced', async ({ page, request }) => {
     const sync = await watchSync(page);
-    await registerHousehold(page, request, 'Morgan');
+    await registerHousehold(page, request, 'Morgan', INSTALLED);
     await pickExercise(page, 'Barbell Bench Press');
     const mark = await sync.mark();
     await tapLogSet(page);
@@ -83,7 +88,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   });
 
   test('the handbook cold-loads with no network, which is why it is a route and not a marketing link', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Ferreira');
+    await registerHousehold(page, request, 'Ferreira', INSTALLED);
     await expect(page).toHaveURL(/\/app\/log/);
 
     await page.reload();
@@ -118,7 +123,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   // a picture this device has shown still draws, and one it has never shown is the dumbbell
   // placeholder -- never a broken image. Only this config has the worker that does the keeping.
   test('exercise search keeps the pictures it has shown for a cold boot with no network', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Okonkwo');
+    await registerHousehold(page, request, 'Okonkwo', INSTALLED);
     await expect(page).toHaveURL(/\/app\/log/);
 
     await page.reload();
@@ -165,7 +170,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   });
 
   test('a queued set survives a reload while still offline, then syncs on reconnect', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Morgan');
+    await registerHousehold(page, request, 'Morgan', INSTALLED);
     await pickExercise(page, 'Barbell Bench Press');
     // Confirm the exercise selection actually landed (and had a moment to persist to
     // IndexedDB -- AppStateContext writes on every dispatch, but that write is async) before
@@ -231,7 +236,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   // guard itself is covered deterministically in frontend/src/hooks/useLiveSession.test.jsx, which
   // forces the pre-end snapshot via a dehydrate/hydrate round trip and genuinely fails without it.
   test('an ended workout stays ended across a reload, instead of resurfacing as "This session"', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Quinn');
+    await registerHousehold(page, request, 'Quinn', INSTALLED);
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -269,7 +274,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   });
 
   test('create-then-log-set survives a reload mid-lie-fi without the outbox permanently deadlocking', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Reload Lie-fi');
+    await registerHousehold(page, request, 'Reload Lie-fi', INSTALLED);
     await expect(page).toHaveURL(/\/app\/log/);
 
     await page.reload();

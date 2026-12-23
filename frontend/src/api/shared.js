@@ -25,6 +25,22 @@ export function addSharedRoutine(code, personId) {
   return apiClient.post(`/api/shared/${encodeURIComponent(code)}/add`, { personId });
 }
 
+// What changed on the routine this copy came from: { version, name, sourceName, edited, routine, steps }
+// (utils/routineUpdate.js words it). A 404 means the original isn't shared anymore.
+export function getRoutineUpdate(personId, routineId) {
+  return apiClient.get(`/api/people/${personId}/routines/${routineId}/update`);
+}
+
+// "Update my copy" and "Keep mine" both name the version the person was shown. Update answers 409 if the
+// original changed again since.
+export function takeRoutineUpdate(personId, routineId, version) {
+  return apiClient.post(`/api/people/${personId}/routines/${routineId}/update`, { version });
+}
+
+export function dismissRoutineUpdate(personId, routineId, version) {
+  return apiClient.post(`/api/people/${personId}/routines/${routineId}/update/dismiss`, { version });
+}
+
 // Explore: { creator, routines }. Empty routines means no Explore section.
 export function getGallery() {
   return apiClient.get('/api/gallery');
