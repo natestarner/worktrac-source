@@ -5,6 +5,8 @@ import { isNativeApp, nativePlatform } from './platform';
 let test = null;
 const plugin = () => (test ??= registerPlugin('LockedPhoneTest'));
 
+const report = (error) => console.warn('Locked-phone test:', error);
+
 export const canRunLockedPhoneTest = () => isNativeApp() && nativePlatform() === 'ios';
 
 export async function startLockedPhoneTest() {
@@ -16,16 +18,17 @@ export async function startLockedPhoneTest() {
   }
 }
 export function beatLockedPhoneTest() {
-  plugin().beat().catch(() => {});
+  plugin().beat().catch(report);
 }
 export function stopLockedPhoneTest() {
-  plugin().stop().catch(() => {});
+  plugin().stop().catch(report);
 }
 export async function lockedPhoneTestResults() {
   try {
     const { results } = await plugin().results();
     return JSON.parse(results);
-  } catch {
-    return []; // a test's readout: nothing to show
+  } catch (error) {
+    report(error);
+    return [];
   }
 }
