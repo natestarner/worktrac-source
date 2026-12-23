@@ -38,6 +38,12 @@ appId: fitness.huddle.app
     text: 'Reps'
     index: 0
 - inputText: '6'
+# Lift the page first: the keypad covered Log set, which Maestro still counts as visible, so its tap
+# landed on the keypad's "2" and logged 62 reps (#735, 2026-12-22). From mid-screen, clear of the keypad.
+- swipe:
+    start: 50%, 50%
+    end: 50%, 20%
+    duration: 800
 # With the keypad STILL UP, as a person does it: there is no hideKeyboard on a numeric keypad (no
 # return key; Maestro gives up), and the field commits on blur -- so this tap is also the check that
 # blurring into "Log set" doesn't lose what was just typed.
