@@ -44,4 +44,44 @@ describe('AdminPages', () => {
     const days = within(screen.getByRole('region', { name: 'By day' })).getAllByRole('row');
     expect(days[1]).toHaveTextContent('Nov 30, 2026');
   });
+
+  const noViews = {
+    pages: [],
+    days: [],
+    referrers: [],
+    funnel: { marketingViews: 0, signUpPageViews: 0, signUpsStarted: 0, householdsCreated: 0, newHouseholdsThatLoggedAWorkout: 0 },
+  };
+
+  it('shows first workouts by sign-up month, as a share of households past their first 7 days', async () => {
+    getPageViews.mockResolvedValue({
+      ...noViews,
+      firstWorkouts: {
+        months: [
+          { month: '2026-12', newHouseholds: 6, tooNew: 2, within7Days: 3, later: 0, never: 1 },
+          { month: '2026-11', newHouseholds: 1, tooNew: 1, within7Days: 0, later: 0, never: 0 },
+        ],
+        excludedHouseholds: 17,
+      },
+    });
+    render(<AdminPages />);
+
+    const section = await screen.findByRole('region', { name: 'First workout by sign-up month' });
+    expect(within(section).getByText(/17 of Huddle’s own accounts are left out/)).toBeInTheDocument();
+    const cells = within(section)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent));
+    expect(cells).toEqual([
+      ['December 2026', '6', '3 · 75%', '0', '1', '2'],
+      // Nobody has had their 7 days yet: a count, never a 0% that reads as a failure.
+      ['November 2026', '1', '0', '0', '0', '1'],
+    ]);
+  });
+
+  it('still shows the rest when the server is older and sends no first workouts', async () => {
+    getPageViews.mockResolvedValue(noViews);
+    render(<AdminPages />);
+    expect(await screen.findByRole('region', { name: 'Pages' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'First workout by sign-up month' })).not.toBeInTheDocument();
+  });
 });
