@@ -6,17 +6,21 @@
 # The console comes from `simctl launch --stdout/--stderr`, NOT the unified log: Capacitor prints
 # the WebView's console.* (the "⚡️  [log]" lines) to stdout, so `log show` never contains it.
 #
-# Usage: bash scripts/ios-simulator-smoke.sh <path/to/App.app> <out-dir>
+# Usage: bash scripts/ios-simulator-smoke.sh <path/to/App.app> <out-dir> [iPhone|iPad]...
+#   Both by default. mobile-ci.yml asks for the iPad only: ios-maestro.sh takes the iPhone's in the boot
+#   it needs anyway.
 set -euo pipefail
 
 APP="$1"
 OUT="$2"
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+shift 2
+[ "$#" -gt 0 ] || set -- iPhone iPad
 mkdir -p "$OUT"
 
 source "$(dirname "$0")/ios-simulator-lib.sh"
 
-for KIND in iPhone iPad; do
+for KIND in "$@"; do
   UDID=$(pick "$KIND")
   NAME=$(xcrun simctl list devices -j | jq -r --arg u "$UDID" '.devices[][] | select(.udid==$u) | .name')
   echo "== $KIND: $NAME ($UDID)"

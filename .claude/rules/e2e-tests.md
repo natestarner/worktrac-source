@@ -91,6 +91,12 @@ before asserting an absence.
 together**. `EmailProperties.e2eNoopRecipientPattern` skips real sends for that prefix. Only
 `live-email-canary.spec.ts` sends for real or uses `emailOverride`.
 
+## Households
+
+**`registerHousehold` signs up over the API, then opens the app and waits for its first load.** Pass
+`throughScreens: true` when the spec is about signing up, or holds a request the app sends on opening.
+`household-setup.spec.ts` keeps the two ways equal; `log-workout.spec.ts` keeps the screens `@critical`.
+
 ## Logging sets
 
 **`logSetAt` is the only way to log a set at a given weight and reps.** No hand-driven steppers or local

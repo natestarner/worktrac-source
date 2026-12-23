@@ -31,7 +31,8 @@ cd e2e && bash ../scripts/e2e.sh   # e2e against THIS worktree's own running sta
 node e2e/barrage/barrage.mjs --tier quick   # or /barrage: pressure test lower with years of data
 
 bash scripts/test-backend.sh unit  # fast: non-container unit tests only
-bash scripts/test-backend.sh       # everything (or: cd backend && mvn verify)
+bash scripts/test-backend.sh related  # tests this branch's changes touch: run before a PR
+bash scripts/test-backend.sh       # everything, ~20 min locally; the PR runs it all, faster
 cd frontend && npm run lint && npm test   # oxlint, then frontend tests (both required in CI)
 ```
 
@@ -80,7 +81,8 @@ Checklist + register: `.claude/rules/resilience.md` (auto-loads). Reasoning:
 - Use `IF NOT EXISTS` / `IF EXISTS` guards where T-SQL supports them.
 
 ## Git & Development Workflow
-- Branch from `main`, PR back to `main`. Conventional commits: `feat(scope):`, `fix(scope):`,
+- Branch from `main`, PR back to `main`. **CI runs on the PR, not on branch pushes**: open a draft PR.
+  Conventional commits: `feat(scope):`, `fix(scope):`,
   `docs:`, `test:`. All PRs require CI to pass before merge.
 - **All code changes are made in a git worktree, never edited directly on `main` in the primary
   working directory.** Create it under `.claude/worktrees/<branch>` (the `EnterWorktree` tooling
