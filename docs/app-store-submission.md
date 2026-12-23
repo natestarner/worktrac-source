@@ -186,7 +186,7 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
 - **The photo-led set (2026-11-19) replaces those captioned panels for the iPhone.** It comes from
   `e2e/tools/app-store-photo-panels.mjs`: a licensed family photo opens the set, then the raw
   captures above inside Apple's own iPhone frame, on a warm charcoal ground. Nine panels since
-  2.2 (proposed 2026-12-23, waiting on Nate): every set / log for anyone / family routine player /
+  2.2 (Nate approved the order 2026-12-23): every set / log for anyone / family routine player /
   AI apps / PR celebration / progress chart / every best / no signal / muscles. Nate
   chose every element of it side by side; the tool's header records each choice so nobody
   "fixes" one back. Upload its **`iphone63-*`** (the required 6.3" slot) and **`ipad-*`** files.
