@@ -3,11 +3,15 @@ package com.worktrac.backend.routine;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
+
 import javax.imageio.ImageIO;
+import javax.imageio.spi.IIORegistry;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
@@ -39,8 +43,7 @@ class SharedRoutineImageTest {
     void drawsTheCard() throws Exception {
         File[] files = DRAWINGS.listFiles((dir, name) -> name.endsWith(".webp"));
         assertThat(files).isNotEmpty();
-        BufferedImage drawing = ImageIO.read(files[0]);
-        assertThat(drawing).as("ImageIO reads WebP (imageio-webp is on the classpath)").isNotNull();
+        BufferedImage drawing = SharedRoutineImage.decode(Files.readAllBytes(files[0].toPath()));
         for (int count = 1; count <= 4; count++) {
             byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(count, drawing)));
             BufferedImage back = ImageIO.read(new ByteArrayInputStream(jpeg));
@@ -49,6 +52,25 @@ class SharedRoutineImageTest {
             assertThat(jpeg.length).isLessThan(250_000);
             // The corner is the cover; the tile row is not.
             assertThat(new Color(back.getRGB(4, 4)).getRed()).isLessThan(90);
+        }
+    }
+
+    @Test
+    @DisplayName("a drawing decodes when ImageIO has no WebP plugin registered, as in the packaged jar")
+    void decodesWithoutThePlugin() throws Exception {
+        File[] files = DRAWINGS.listFiles((dir, name) -> name.endsWith(".webp"));
+        IIORegistry registry = IIORegistry.getDefaultInstance();
+        WebPImageReaderSpi plugin = registry.getServiceProviderByClass(WebPImageReaderSpi.class);
+        if (plugin != null) {
+            registry.deregisterServiceProvider(plugin);
+        }
+        try {
+            assertThat(ImageIO.read(files[0])).as("ImageIO alone").isNull();
+            assertThat(SharedRoutineImage.decode(Files.readAllBytes(files[0].toPath())).getWidth()).isEqualTo(512);
+        } finally {
+            if (plugin != null) {
+                registry.registerServiceProvider(plugin);
+            }
         }
     }
 }
