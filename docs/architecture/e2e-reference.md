@@ -28,9 +28,11 @@ Full narrative: `docs/architecture/testing.md`.
   (locally) and nightly (on lower).
 - **New and changed tests run on their FIRST lower deploy, automatically -- there is no tag for
   it.** `scripts/select-changed-e2e.sh` (deploy-lower's `e2e-changed` job) selects every spec FILE
-  changed since the last GREEN lower deploy, or importing a file that changed, directly or through
-  other helpers (`e2e/scripts/changed-specs.mjs`), and runs those files whole. A changed Playwright
-  config or e2e package runs everything. A deploy that went red, or was superseded while queued,
+  changed since the last GREEN lower deploy (`e2e/scripts/changed-specs.mjs`), and runs those files
+  whole. A changed Playwright config or e2e package runs everything. **A changed helper does not select
+  the specs that import it** (Nate, 2026-12-23): 150 of 156 specs import `auth.ts`, so 11 of 77 deploys
+  re-ran most of the suite and took ~17 min instead of ~4. The local full run and the nightly cover
+  those specs; a problem only lower shows, in a spec nobody edited, now surfaces that night. A deploy that went red, or was superseded while queued,
   never proved its tests, so they stay selected until one passes. It gates green beside `@critical`.
   - **Never Playwright's `--only-changed` for this.** It attributes a test to the file where
     `test()` is CALLED, which for every parity spec is `support/parity.ts`, so a changed parity

@@ -10,10 +10,15 @@
 // passing them to `playwright test <files>` includes every test a file defines, wherever test() is
 // called.
 //
-// A file is affected when it changed, or when it imports (directly or through other helpers) a
-// file that changed. A changed non-TypeScript file under e2e/tests (a fixture) affects every file
-// that names it. A change to what every test runs under -- the Playwright config or the e2e
+// A spec is affected when it changed itself, or names a non-TypeScript file under e2e/tests (a
+// fixture) that did. A change to what every test runs under -- the Playwright config or the e2e
 // packages -- affects everything.
+//
+// A changed helper (tests/support/*.ts) does NOT select the specs that import it. It used to: 150 of
+// the 156 specs import auth.ts, so 11 of 77 deploys re-ran most of the suite and took ~17 minutes
+// instead of ~4 (2026-12-23). Those specs have all just passed locally with the changed helper, and run
+// on lower that night. Both times one of those long runs went red, the failing test was in a spec the
+// change had edited, which is still selected.
 //
 //   node e2e/scripts/changed-specs.mjs <base-commit>      (run from anywhere in the repo)
 import { execFileSync } from 'node:child_process';
@@ -55,35 +60,12 @@ const walk = (dir) =>
 const tsFiles = walk(testsDir).filter((f) => f.endsWith('.ts'));
 const source = new Map(tsFiles.map((f) => [f, fs.readFileSync(f, 'utf8')]));
 
-// file -> the local files it imports (relative specifiers only; packages can't change here)
-const importsOf = new Map();
-for (const [file, text] of source) {
-  const deps = [];
-  for (const m of text.matchAll(/(?:from\s+|import\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
-    const target = path.resolve(path.dirname(file), m[1]);
-    const resolved = [target, `${target}.ts`, path.join(target, 'index.ts')].find((c) => source.has(c));
-    if (resolved) deps.push(resolved);
-  }
-  importsOf.set(file, deps);
-}
-
 const affected = new Set(changed.filter((f) => source.has(f)));
 // A changed fixture (any non-TS file under tests/) affects every file that names it.
 for (const fixture of changed.filter((f) => f.startsWith(testsDir + path.sep) && !f.endsWith('.ts'))) {
   const name = path.basename(fixture);
   for (const [file, text] of source) if (text.includes(name)) affected.add(file);
 }
-// Close over importers until nothing new is added.
-for (let grew = true; grew; ) {
-  grew = false;
-  for (const [file, deps] of importsOf) {
-    if (!affected.has(file) && deps.some((d) => affected.has(d))) {
-      affected.add(file);
-      grew = true;
-    }
-  }
-}
-
 for (const f of [...affected].filter((f) => f.endsWith('.spec.ts')).sort()) {
   console.log(path.relative(e2e, f).split(path.sep).join('/'));
 }
