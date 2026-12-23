@@ -6,7 +6,9 @@ import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebr
 // confirm the celebration fires, then check every tab renders without error.
 test.describe('Log workout', () => {
   test('register, log a set, see PR celebration, browse all tabs', { tag: '@critical' }, async ({ page, request }) => {
-    await registerHousehold(page, request, 'Nate');
+    // Through the real sign-up screens: this is the @critical proof, on every lower deploy, that a
+    // new person can get from Create household into the app.
+    await registerHousehold(page, request, 'Nate', { throughScreens: true });
 
     // A fresh person's picker offers a few pictured starters, and search still reaches the rest.
     await expect(searchTrigger(page)).toBeVisible();

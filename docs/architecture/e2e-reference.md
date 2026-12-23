@@ -451,6 +451,30 @@ that answer stands until the next reload. Lower ran two replicas for the 2026-11
 - To reproduce it locally, answer every `/me` for 3s after the change with the body from before it
   (`page.route`). The old spec failed 6/6 that way; it passes with `reloadUntil`.
 
+## Households: signed up over the API, not through the screens
+
+`registerHousehold` runs before nearly every test. Since 2026-12-23 it sends the sign-up requests the
+screens send (register, the emailed code, confirm) straight to the API, saves the session, and opens
+the app. The household is the same because the same server code makes it. That saves about a second a
+test on a busy machine.
+
+- **It waits for every `/api` request the app sends on opening.** Without that, the picture parity spec
+  failed 4 of 24 runs with no connection: it went offline while the exercise library was still
+  coming. The screens had hidden that, because answering the welcome took longer than the requests.
+  All nine were still unanswered, or not even sent, when the first version returned.
+- **So a spec that holds or changes one of those requests before registering passes
+  `throughScreens: true`** (`search-library-loading`, `parity-session-recap`,
+  `routines-save-during-first-load`), or the wait never ends.
+- **Two specs need the time the screens take, and also use them:** `offline-durability` reloads and needs
+  the service worker already installed; `boot-watchdog` needs the once-a-second watchdog to have seen the
+  app painted. The second only fails against a production build, so try a helper change against
+  `npm run preview` as well as the dev server.
+- A second sign-up in one browser uses the screens by itself: clearing the first household's saved data
+  is the app's job, not the helper's.
+- `household-setup.spec.ts` compares what the two ways leave on the server and on the device.
+- The screens stay covered by `log-workout` (`@critical`), `onboarding-tour`, `new-user-polish`,
+  `verification-code-paste`, `billing-onboarding-order`, `password-signing-in` and `live-email-canary`.
+
 ## ⚠️ Cross-file coupling: the test email pattern
 
 `tests/support/auth.ts`'s `registerHousehold` generates

@@ -336,7 +336,7 @@ async function liveWorkoutOnServer(request: APIRequestContext, email: string) {
 test.describe('Session recap around a late live-session answer', () => {
   test('a "no workout" answer from before the first set does not split the workout', async ({ page, request }) => {
     const liveFetch = await holdNetwork(page, /\/api\/people\/\d+\/sessions\/live$/);
-    await registerHousehold(page, request, 'Late');
+    await registerHousehold(page, request, 'Late', { throughScreens: true });
     await expect.poll(() => liveFetch.held(), { message: 'a live-session fetch to hold' }).toBeGreaterThan(0);
 
     await pinOfflineViaSettings(page);
