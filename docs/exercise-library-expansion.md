@@ -7,15 +7,14 @@ duplicates. Each new exercise needs its row, muscles, other names, a restyled dr
 ## Where it stands
 
 - [x] Batch 1 rows, muscles and other names (V159-V161), and search listing the common version first
-- [x] Batch 1 drawings: 33 restyled from RepDB, both sizes (V162). RepDB draws Smith Machine Good Morning as a squat, so that one needs its own
-- [ ] Own drawings for Machine Calf Extension (RepDB has none) and Smith Machine Good Morning. RepDB images may not go to an AI image model
-- [ ] Batch 1 videos: V163 and its CSV are written; Nate still has to review the picks
+- [x] Batch 1 drawings: all 34, both sizes (V162). Machine Calf Extension (RepDB has none) and Smith Machine Good Morning (RepDB draws a squat) were pieced together by code from other RepDB drawings, no AI image model
+- [x] Batch 1 videos (V163), spot checked by Nate on 2026-12-23. The standard for every batch: professional, clear, and explains the proper form
 - [ ] Batches 2 and 3. Before batch 3 passes 600 exercises, raise `maxEntries` in `vite.config.js`
 
 ## Batch 1: gym machines, cables and barbell staples
 
 **Machines and cables**
-- Machine Calf Extension (new drawing; also found as calf press, seated calf press, horizontal calf press, toe press, leg press calf raise)
+- Machine Calf Extension (also found as calf press, seated calf press, horizontal calf press, toe press, leg press calf raise)
 - Donkey Calf Raise Machine
 - Single-Leg Press
 - Horizontal Leg Press

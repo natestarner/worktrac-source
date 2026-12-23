@@ -1,9 +1,10 @@
 -- The drawings of the 34 exercises V159 added (exercise_images, V110), in V118's shape: files are
 -- frontend/public/exercise-images/<key>.webp, with the player's larger copy in exercise-images-512/.
 --
--- Made outside this repo (huddle-exercise-thumbnails, crosswalk.csv): 33 restyled by code from RepDB's
--- flat drawings, "Exercise data by RepDB (repdb.co)", credited in the app's Help. Machine Calf
--- Extension is Huddle's own; RepDB has no drawing of it.
+-- Made outside this repo (huddle-exercise-thumbnails, crosswalk.csv) by code only, from RepDB's flat
+-- drawings, "Exercise data by RepDB (repdb.co)", credited in the app's Help. Two are pieced together
+-- from RepDB parts: Machine Calf Extension (RepDB has none) from Leg Extension with a drawn foot plate,
+-- and Smith Machine Good Morning (RepDB draws a squat) from its machine and Barbell Good Morning.
 DECLARE @map TABLE (name NVARCHAR(200) NOT NULL PRIMARY KEY, image_key NVARCHAR(100) NOT NULL);
 INSERT INTO @map (name, image_key) VALUES
     (N'Machine Calf Extension',          N'machine-calf-extension'),
