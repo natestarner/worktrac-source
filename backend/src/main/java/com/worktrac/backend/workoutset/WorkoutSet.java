@@ -92,9 +92,10 @@ public class WorkoutSet {
 
     // The routine run this set was logged in, and the step it was logged at (V134). Both null for a
     // set logged outside a routine, which is almost every set; during a run the step is 0 for an
-    // exercise not in the routine, and null when unknown (RoutineRunService.stepOf). Set once, before insert, by RoutineRunService.attach, and never changed:
-    // which run a set was part of is a fact about when it was logged. routine_step_id is a soft
-    // reference to routine_exercises.id -- a step removed from its routine leaves its sets alone.
+    // exercise not in the routine, and null when unknown (RoutineRunService.stepOf). Set once, before
+    // insert, by RoutineRunService.attach, and never changed: which run a set was part of is a fact
+    // about when it was logged. routine_step_id is a soft reference to routine_exercises.id -- a step
+    // removed from its routine leaves its sets alone.
     @Column(name = "routine_run_id", updatable = false)
     private Long routineRunId;
 
