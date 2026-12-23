@@ -69,8 +69,13 @@ test.describe('the keyboard and scrolling', () => {
     await page.setViewportSize({ width: 390, height: 420 });
     const tabs = page.getByLabel('Sections');
     const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
-    await page.evaluate(() => window.scrollTo(0, 150));
-    await expect.poll(scrollY).toBe(150);
+    // Scrolled until it holds: before the exercises load, the page is too short to go that far.
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.scrollTo(0, 150));
+        return scrollY();
+      })
+      .toBe(150);
 
     // dispatchEvent: a real click would first scroll the tab bar into view.
     await tabs.getByRole('link', { name: 'Routines' }).dispatchEvent('click');
