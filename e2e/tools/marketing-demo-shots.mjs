@@ -54,7 +54,7 @@ if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=.
 // and point every page's og:image / twitter:image at it.
 // Declared up here, not beside ogImage(): the scenes run from top-level code above that function,
 // so a const declared below them is still uninitialised when the og scene reads it.
-const OG_IMAGE = 'og-image-2026-11.png';
+const OG_IMAGE = 'og-image-2026-12.png';
 const SCENES = (process.env.SCENES || 'trends,muscles,workout,routine,offline,og').split(',');
 for (const writer of ['workout', 'routine']) {
   if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
@@ -69,7 +69,6 @@ const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).j
 // Chosen against Alex's seeded squat (best est. 1RM 277.5 = 225 x 7): working sets, not records.
 const WORKING_SETS = [[225, 5], [225, 6]];
 const EXERCISE = 'Barbell Back Squat';
-const ROUTINE = 'Squat Day'; // Alex's, and it opens on EXERCISE
 
 const TABLET = { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1700 / 1180, isMobile: true, hasTouch: true };
 const PHONE = { viewport: { width: 440, height: 956 }, deviceScaleFactor: 800 / 440, isMobile: true, hasTouch: true };
@@ -173,17 +172,9 @@ function drive(page) {
   };
   const openExercise = async (name) => {
     await tab('Log');
-    const backToPicker = page.getByRole('button', { name: /All exercises/ });
+    const backToPicker = page.getByRole('button', { name: '← Log' });
     if (await backToPicker.isVisible()) await backToPicker.click();
     await page.getByRole('button', { name, exact: true }).first().click();
-    await page.getByRole('button', { name: /^Log set/ }).waitFor();
-    await settle();
-  };
-  // Starting a routine is device-local state (no request), and opens its first exercise. From the
-  // Routines tab, which lists every routine: Log previews only the first few.
-  const startRoutine = async (name) => {
-    await tab('Routines');
-    await page.getByTestId('routine-card').getByRole('button', { name: `Start ${name}`, exact: true }).click();
     await page.getByRole('button', { name: /^Log set/ }).waitFor();
     await settle();
   };
@@ -243,7 +234,7 @@ function drive(page) {
       : { path, type: 'jpeg', quality: 88, fullPage: true, clip: { x: box.x, y: box.y + (await page.evaluate(() => window.scrollY)), width: box.width, height } });
     console.log(path);
   };
-  return { settle, tab, person, openExercise, startRoutine, logSet, card };
+  return { settle, tab, person, openExercise, logSet, card };
 }
 
 async function trends({ page, person, tab, card }, suffix) {
@@ -285,14 +276,13 @@ async function muscles({ page, person, tab, openExercise, card }, suffix) {
 async function workout(figure) {
   const tablet = await open(TABLET);
   await tablet.person('Alex');
-  // Mid-routine on the tablet: the routine strip shows a feature the hero otherwise wouldn't, and
-  // fills the landscape screen. Squat Day opens on the squat. Not on the phone, where the strip would
-  // push the logged sets off the screen.
-  await tablet.startRoutine(ROUTINE);
+  // Not mid-routine (it was until 2.2): the exercise's picture and tools made the page taller, and with
+  // the routine strip above them the Log set button fell below the landscape screen.
+  await tablet.openExercise(EXERCISE);
   for (const [w, r] of WORKING_SETS) await tablet.logSet(w, r);
   await tablet.page.waitForTimeout(45_000); // the rest ring part-way round reads as mid-workout
   await tablet.settle();
-  // The app keeps the scroll position the routine was started from.
+  // Logging scrolls the page to reach the button.
   await tablet.page.evaluate(() => window.scrollTo(0, 0));
   await tablet.page.waitForTimeout(400);
   await tablet.page.screenshot({ path: join(SHOTS, 'device-ipad.jpg'), type: 'jpeg', quality: 88 });
@@ -309,7 +299,9 @@ async function workout(figure) {
 
   // The log card comes from the same workout, at tablet and at phone width.
   await figureScenes(figure, '');
-  const figurePhone = await open(FIGURE_PHONE);
+  // Taller than a phone: the card is a close-up of content, and at a phone's height the session bar
+  // covers the second set.
+  const figurePhone = await open({ ...FIGURE_PHONE, viewport: { width: 440, height: 1200 } });
   await figureScenes(figurePhone, '-phone');
   await figurePhone.ctx.close();
 }
@@ -334,12 +326,11 @@ async function figureScenes(f, suffix) {
       while (card.parentElement && getComputedStyle(card).borderTopWidth === '0px') card = card.parentElement;
       return card.getBoundingClientRect();
     };
-    const logCard = bordered([...document.querySelectorAll('button')].find((b) => /^Log set/.test(b.textContent.trim())).parentElement);
     return {
       top: document.querySelector('.app-chrome').getBoundingClientRect().bottom + 1,
       bottom: bordered(el).bottom + 24,
-      left: Math.max(0, logCard.left - 24),
-      right: Math.min(window.innerWidth, logCard.right + 24),
+      left: Math.max(0, bordered(el).left - 24),
+      right: Math.min(window.innerWidth, bordered(el).right + 24),
     };
   });
   await f.page.screenshot({
@@ -393,7 +384,8 @@ async function offline(scheme) {
   // card, the logo and tabs between the banner and the sets made it read as a phone missing its bezel.
   const s = await open(PHONE, scheme);
   await s.person('Alex');
-  await s.openExercise('Barbell Bench Press');
+  // Alex's deadlift: its last sets pair up two to a row, so Log set stays on the screen under the banner.
+  await s.openExercise('Barbell Deadlift');
   await s.ctx.setOffline(true);
   await s.logSet(135, 8, { wait: false });
   await s.page.getByText('Set 1', { exact: true }).waitFor();

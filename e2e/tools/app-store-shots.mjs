@@ -128,7 +128,7 @@ async function capture(device) {
   const routineCard = () => page.getByTestId('routine-card').filter({ has: page.getByRole('button', { name: ROUTINE, exact: true }) });
   const openExercise = async (name) => {
     await tab('Log');
-    const backToPicker = page.getByRole('button', { name: /All exercises/ });
+    const backToPicker = page.getByRole('button', { name: '← Log' });
     if (await backToPicker.isVisible()) await backToPicker.click();
     await page.getByRole('button', { name, exact: true }).first().click();
     await page.getByRole('button', { name: /^Log set/ }).waitFor();
@@ -185,7 +185,7 @@ async function capture(device) {
   await shot('06-history');
 
   await tab('Log');
-  const backToPicker = page.getByRole('button', { name: /All exercises/ });
+  const backToPicker = page.getByRole('button', { name: '← Log' });
   if (await backToPicker.isVisible()) await backToPicker.click();
   await shot('07-start-workout');
 

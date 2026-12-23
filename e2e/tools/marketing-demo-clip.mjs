@@ -12,7 +12,7 @@
  * "+" reps (the weight stepper moves 2.5 lb: 192.5 x 6 beats her best 190 x 6 on top weight AND
  * est. 1RM) -> Log set -> the New PR!
  * celebration -> Nice -> Trends, scrolled to her squat chart, where the set just logged is the new
- * high point -> tap that point.
+ * high point.
  *
  * A soft ring marks every tap a beat before it lands, like iOS's "Show touches" in a screen
  * recording: it is drawn over the page, and it is the only thing that is. Everything under it is the
@@ -29,6 +29,9 @@
  *   - app-household.webm (VP9): Edge's MediaRecorder, replaying the frames in real time, for any
  *     browser without H.264.
  *   - app-household-poster.jpg: the celebration, which reduced-motion visitors see instead.
+ *
+ * ENCODER=<path> encodes in another Chromium that has H.264 (Chrome 159 on Linux, 2026-12-23). Play the
+ * result back before using it.
  *
  * Each frame gets a status-bar band painted above it, in the colour of the app's own header in that
  * frame -- so when the celebration dims the app, the band dims with it. The page's phone frame draws
@@ -59,7 +62,8 @@ const VIDEO = { width: 720, height: 1564, band: 44, fps: 30 };
 
 // ---------------------------------------------------------------- 1. record
 if (!ENCODE_ONLY) {
-const API = (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
+// API=... is for a local stack, whose config.json gives a relative apiUrl (/api).
+const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
@@ -86,7 +90,7 @@ const person = (n) => page.locator('.person-pill-bar').getByRole('button', { nam
 const openExercise = async (n) => {
   await page.getByRole('link', { name: 'Log', exact: true }).click();
   await settle();
-  const back = page.getByRole('button', { name: /All exercises/ });
+  const back = page.getByRole('button', { name: '← Log' });
   if (await back.isVisible()) await back.click();
   await page.getByRole('button', { name: n, exact: true }).first().click();
   await page.getByRole('button', { name: /^Log set/ }).waitFor();
@@ -171,20 +175,8 @@ try {
       requestAnimationFrame(step);
     });
   }, target);
-  await page.waitForTimeout(300);
-  // The rightmost point of the squat chart's own line: the set just logged. (The "?" help icons are
-  // SVG circles too, so this looks only inside the Exercise progress card, at a chart with points.)
-  const point = await page.getByText(/^Exercise progress/).first().evaluate((el) => {
-    let card = el;
-    while (card.parentElement && getComputedStyle(card).borderTopWidth === '0px') card = card.parentElement;
-    const chart = [...card.querySelectorAll('svg')].find((svg) => svg.querySelectorAll('circle').length > 3);
-    const r = [...chart.querySelectorAll('circle')].map((c) => c.getBoundingClientRect()).sort((a, b) => b.right - a.right)[0];
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  });
-  await page.evaluate(([x, y]) => window.__ring(x, y), [point.x, point.y]);
-  await page.waitForTimeout(170);
-  await page.touchscreen.tap(point.x, point.y);                     // the point just logged
-  await page.waitForTimeout(1400);
+  // The chart is left alone: a tap on it draws the browser's focus outline around the plot.
+  await page.waitForTimeout(1900);
   await cdp.send('Page.stopScreencast');
 } finally {
   // Exactly the set this run added; the workout only if this run started it.
@@ -211,7 +203,7 @@ console.log(`recorded ${frames.length} frames over ${duration.toFixed(1)}s`);
 // ---------------------------------------------------------------- 2. encode, in Edge
 const { timeline: tl, duration: dur, posterFrame: at } = JSON.parse(readFileSync(join(WORK, 'timeline.json'), 'utf8'));
 const files = readdirSync(FRAMES).sort();
-const edge = await chromium.launch({ channel: 'msedge' });
+const edge = await chromium.launch(process.env.ENCODER ? { executablePath: process.env.ENCODER } : { channel: 'msedge' });
 const ep = await edge.newPage();
 // localhost, so the page is a secure context: WebCodecs exists only in one.
 await ep.route('http://localhost:9/**', (route) => {
