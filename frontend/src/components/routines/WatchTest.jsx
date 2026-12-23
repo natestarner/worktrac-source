@@ -59,7 +59,7 @@ export function WatchTestCard() {
 
   const person = people?.find((p) => p.id === activePersonId);
   // The set's number goes in as its reps, so only an exercise counted in reps will do.
-  const exercise = exercises.find((e) => typeof e.id === 'number' && (e.trackingType ?? 'REPS') === 'REPS');
+  const exercise = exercises.find((e) => typeof e.id === 'number' && (e.trackingType || 'strength') === 'strength');
   const turnOn = async () => {
     const next = { personId: activePersonId, exerciseId: exercise.id, label: `${person?.name ?? 'you'}, ${exercise.name}` };
     const problem = await setUpWatchTest(next);
