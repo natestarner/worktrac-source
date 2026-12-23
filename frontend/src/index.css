@@ -3280,6 +3280,45 @@ button.search-trigger:active {
   gap: var(--space-3);
 }
 
+.picker-section-actions,
+.explore-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.explore-head {
+  justify-content: space-between;
+}
+
+/* The arrows beside a sideways row of cards (ScrollArrows.jsx). A mouse only: a finger swipes. */
+.scroll-arrows {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scroll-arrows {
+    display: inline-flex;
+    gap: var(--space-2);
+    /* A 36px circle on a one-line heading, without making the heading taller. */
+    margin: -10px 0;
+  }
+}
+
+.scroll-arrows .scroll-arrow {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.scroll-arrows .scroll-arrow[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .picker-all-link {
   display: inline-flex;
   align-items: center;
@@ -3315,12 +3354,16 @@ button.search-trigger:active {
 }
 
 /* Wider than the column (N30, Duet loop 5 round 1): the panel's edge is no longer the screen's, so
-   the row stops at the content's edge and fades there instead of running 24px past it. */
+   the row stops at the content's edge and fades there instead of running 24px past it. The fade is
+   only while there is more to the right, or it would veil the last card once scrolled to. */
 @media (min-width: 900px) {
   .picker-routines {
     margin-inline: 0;
     padding-inline: 0;
     scroll-padding-inline: 0;
+  }
+
+  .picker-routines--more {
     mask-image: linear-gradient(to right, #000 calc(100% - var(--space-8)), transparent);
   }
 }

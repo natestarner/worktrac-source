@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'; // useRef: ChipGroup, below
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
@@ -8,7 +8,9 @@ import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { IconChevronDown, IconChevronRight, IconDumbbell, IconPlus } from '../shared/icons';
+import ScrollArrows from '../shared/ScrollArrows';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
+import { useSideScroll } from '../../hooks/useSideScroll';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { starterExercises } from './starterExercises';
 import JoinRow from '../routines/JoinRow';
@@ -17,7 +19,7 @@ import RoutineCard from '../routines/RoutineCard';
 const NO_GROUPS = new Map();
 
 // How many routines the quick-start row offers (Duet loop 4): the first four in the person's own
-// order, in a sideways row, with "All N ›" opening the Routines tab for the rest. A row rather than
+// order, in a sideways row, with "View all ›" opening the Routines tab for the rest. A row rather than
 // a stack, so search and favorites are on the first screen.
 const ROUTINE_PREVIEW_COUNT = 4;
 
@@ -97,8 +99,9 @@ export default function ExercisePicker({
   // is the only "we don't know yet" state.
   const starters = hasList ? [] : starterExercises(catalog);
   const startersPending = !hasList && catalogLoading && starters.length === 0;
-  const routinesOverflow = routines.length > ROUTINE_PREVIEW_COUNT;
   const visibleRoutines = routines.slice(0, ROUTINE_PREVIEW_COUNT);
+  const routineRowRef = useRef(null);
+  const routineScroll = useSideScroll(routineRowRef, showRoutineQuickStart ? visibleRoutines.length : 0);
 
   function toggleGroup(id) {
     setExpandedGroups((prev) => {
@@ -115,18 +118,23 @@ export default function ExercisePicker({
         <div style={sectionSpacing}>
           <div className="picker-section-head" style={sectionLabelSpacing}>
             <SectionLabel>Start a routine</SectionLabel>
-            {/* The rest are on the Routines tab, opened at its top as a tap on the tab would. */}
-            {routinesOverflow && (
-              <button
-                type="button"
-                className="picker-all-link pressable"
-                onClick={() => navigate('/app/routines')}
-                aria-label={`All ${routines.length} routines`}
-              >
-                All {routines.length}
-                <IconChevronRight size={16} />
-              </button>
-            )}
+            <div className="picker-section-actions">
+              {/* The Routines tab, opened at its top as a tap on the tab would. Offered whenever there
+                  is more than the one card, not only past the row's four: with exactly four, the last
+                  of them off the edge, there was no way on (Nate, 2026-12-23). */}
+              {routines.length > 1 && (
+                <button
+                  type="button"
+                  className="picker-all-link pressable"
+                  onClick={() => navigate('/app/routines')}
+                  aria-label={`View all ${routines.length} routines`}
+                >
+                  View all
+                  <IconChevronRight size={16} />
+                </button>
+              )}
+              <ScrollArrows scroll={routineScroll} noun="routines" />
+            </div>
           </div>
           {routines
             .filter((r) => joinableGroups.has(String(r.id)))
@@ -136,7 +144,7 @@ export default function ExercisePicker({
           {/* The Routines tab's own card, without its ⋯ (the routines list hand-off): tapping it opens
               the routine's page ("← Log" back), and its round Start starts it as before. A sideways
               row, the next card peeking in (the drawings' own swipe, Nate Dec 12). */}
-          <div className="picker-routines">
+          <div ref={routineRowRef} className={`picker-routines${routineScroll.right ? ' picker-routines--more' : ''}`}>
             {visibleRoutines.map((r) => (
               <RoutineCard
                 key={r.id}

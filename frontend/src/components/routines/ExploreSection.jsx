@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGallery } from '../../hooks/useGallery';
+import { useSideScroll } from '../../hooks/useSideScroll';
 import { routineFacts } from '../../utils/routineCard';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
+import ScrollArrows from '../shared/ScrollArrows';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
@@ -23,6 +25,8 @@ import { sharedRoutinePath } from './routineRoutes';
 export default function ExploreSection({ owned = [] }) {
   const { creator, routines } = useGallery();
   const navigate = useNavigate();
+  const rowRef = useRef(null);
+  const scroll = useSideScroll(rowRef, creator ? routines.length : 0);
   if (!creator || routines.length === 0) return null;
 
   return (
@@ -30,45 +34,25 @@ export default function ExploreSection({ owned = [] }) {
       {/* An h2 so the cards' h3 names don't skip a level under the screen's h1 (axe heading-order).
           Visually the switch above already says Explore. */}
       <h2 className="sr-only">Explore</h2>
-      <CreatorLine creator={creator} />
-      <ExploreRow>
-        {routines.map((shared) => (
-          <ExploreCard
-            key={shared.code}
-            shared={shared}
-            added={owned.some((r) => isCopyOf(r, { code: shared.code, sharedBy: creator.name, name: shared.name }))}
-            onOpen={() => navigate(sharedRoutinePath(shared.code))}
-          />
-        ))}
-      </ExploreRow>
-    </section>
-  );
-}
-
-// The cards scroll sideways with no scrollbar, and fade at the right edge while there is more to see,
-// as a routine card's drawings do (RoutineDrawings).
-function ExploreRow({ children }) {
-  const scrollRef = useRef(null);
-  const [fade, setFade] = useState(false);
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return undefined;
-    const update = () => setFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
-    observer?.observe(el);
-    return () => {
-      el.removeEventListener('scroll', update);
-      observer?.disconnect();
-    };
-  }, []);
-  return (
-    <div className={`explore-row-frame${fade ? ' explore-row-frame--fade' : ''}`}>
-      <div ref={scrollRef} className="explore-row">
-        {children}
+      <div className="explore-head">
+        <CreatorLine creator={creator} />
+        <ScrollArrows scroll={scroll} noun="routines" />
       </div>
-    </div>
+      {/* No scrollbar, and a fade at the right edge while there is more to see, as a routine card's
+          drawings do (RoutineDrawings). */}
+      <div className={`explore-row-frame${scroll.right ? ' explore-row-frame--fade' : ''}`}>
+        <div ref={rowRef} className="explore-row">
+          {routines.map((shared) => (
+            <ExploreCard
+              key={shared.code}
+              shared={shared}
+              added={owned.some((r) => isCopyOf(r, { code: shared.code, sharedBy: creator.name, name: shared.name }))}
+              onOpen={() => navigate(sharedRoutinePath(shared.code))}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
