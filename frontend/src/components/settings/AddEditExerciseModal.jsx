@@ -17,9 +17,14 @@ import Modal from '../shared/Modal';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import Button from '../shared/Button';
 import MusclePicker from '../exercise/MusclePicker';
+import ExercisePicturePicker from '../exercise/ExercisePicturePicker';
+import PictureField from '../exercise/PictureField';
+import { usePicturePicking } from '../exercise/usePicturePicking';
 import { pickedSummary } from '../exercise/muscleText';
 import { IconChevronDown } from '../shared/icons';
 import { suggestMuscles } from '../../utils/muscles';
+import { closestExercises } from '../../utils/exerciseMatch';
+import { exerciseImageSrc } from '../../utils/exerciseImage';
 
 const NO_MUSCLES = { primary: [], secondary: [] };
 
@@ -144,6 +149,10 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
   // person has not touched the picker, so it shows the suggestion derived from the name below;
   // once they tap a chip their choice is theirs and the suggestion stops following the name.
   const [chosenMuscles, setChosenMuscles] = useState(null);
+  // Its picture, optional and create-only here (changed later from Customize), on the same terms:
+  // `null` follows the closest library drawing to the name, and a choice made in the picker stays.
+  const [chosenPicture, setChosenPicture] = useState(null);
+  const { picking, rowRef, openPicker, closePicker } = usePicturePicking();
   const { run, pending: saving } = useGatedMutation();
   const queryClient = useQueryClient();
   // Durable create (create + auto-favorite, both idempotent) so an offline create replays safely and
@@ -171,6 +180,12 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
     muscles.primary.length + muscles.secondary.length > 0
       ? { primaryMuscles: muscles.primary, secondaryMuscles: muscles.secondary }
       : {};
+
+  const suggestedPicture = isEditing
+    ? null
+    : (closestExercises(name, (catalog || []).filter((row) => exerciseImageSrc(row)), { limit: 1 })[0]?.imageKey ?? null);
+  const pictureKey = chosenPicture ?? suggestedPicture;
+  const picturePayload = pictureKey ? { imageKey: pictureKey } : {};
 
   // Derived during render, not in an effect, so the note, the button label and handleSave below all
   // read the same answer. Skipped entirely while editing -- rename is a different question, and
@@ -218,7 +233,7 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
   // requireSyncedExercise.
   const saveSynced = run(
     async (trimmed) => {
-      const created = await addExercise({ name: trimmed, trackingType, loadType, ...musclesPayload });
+      const created = await addExercise({ name: trimmed, trackingType, loadType, ...musclesPayload, ...picturePayload });
       if (personId) await favoriteExercise(personId, created.id);
       onSaved(created);
     },
@@ -348,6 +363,7 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
       // On the temp row too, so the strip and the About sheet show them before the create syncs --
       // offline, for the whole outage. The server's row replaces this one on sync with the same.
       ...musclesPayload,
+      ...picturePayload,
       optimistic: true,
     };
     insertOptimisticExercise(queryClient, personId, tempExercise);
@@ -359,12 +375,29 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
       personId,
       idempotencyKey: newId(),
       ...musclesPayload,
+      ...picturePayload,
     });
     onSaved(tempExercise);
   }
 
   return (
-    <Modal width={340} onClose={onClose} title={isEditing ? 'Edit exercise' : 'Add exercise'}>
+    <Modal
+      width={340}
+      onClose={picking ? closePicker : onClose}
+      title={picking ? 'Choose a picture' : isEditing ? 'Edit exercise' : 'Add exercise'}
+    >
+      {picking && (
+        <ExercisePicturePicker
+          exerciseName={name}
+          catalog={catalog || []}
+          value={pictureKey}
+          onPick={(key) => {
+            setChosenPicture(key);
+            closePicker();
+          }}
+        />
+      )}
+      <div hidden={picking}>
       <input
         value={name}
         onChange={(e) => {
@@ -394,6 +427,18 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginBottom: 'var(--space-3)', lineHeight: 1.4 }}>
           {duplicateNote}
         </div>
+      )}
+
+      {!isEditing && !openTarget && (
+        <PictureField
+          buttonRef={rowRef}
+          imageKey={pictureKey}
+          exerciseName={name}
+          catalog={catalog || []}
+          suggested={chosenPicture === null && suggestedPicture !== null}
+          onChoose={openPicker}
+          style={{ marginBottom: 'var(--space-5)' }}
+        />
       )}
 
       {/* Create-only here; Customize changes Weight & reps <-> Bodyweight later, but never to or
@@ -429,6 +474,7 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
         >
           {isEditing ? 'Save' : openTarget ? `Open ${openLabel}` : 'Add'}
         </Button>
+      </div>
       </div>
     </Modal>
   );

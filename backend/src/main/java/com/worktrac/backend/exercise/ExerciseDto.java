@@ -28,9 +28,9 @@ import java.util.List;
 // aliases are other names a library exercise goes by ("OHP", "Military Press"), for search only
 // (V95/V96). Empty for a household's own exercise; absent in a catalog cached before them.
 //
-// imageKey names a library exercise's drawn thumbnail (V110/V111), which the client loads from its
-// own bundle as /exercise-images/<key>.webp; null for a household's own exercise. A key, never a URL,
-// like video. A catalog cached before it lacks the field, and an installed build may not ship a
+// imageKey names the exercise's picture (V110/V111): a library drawing, which the client loads from its
+// own bundle as /exercise-images/<key>.webp, or a simple icon it draws itself (ExercisePictures). On a
+// household's own exercise it is the picture somebody chose, or null. A key, never a URL, like video. A catalog cached before it lacks the field, and an installed build may not ship a
 // newer key's file: the client shows its placeholder for both (resilience.md, axis D).
 //
 // countsTowardMuscles is false for stretches and cardio (V127): their sets count as conditioning on

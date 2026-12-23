@@ -124,7 +124,7 @@ export default function ExerciseDetail({
   // 'external' | 'bodyweight' from the CATALOG row (LogTab looks it up, like muscles): how the
   // weight box is labelled and how a first set asks for its weight. utils/exerciseLoad.js.
   loadType = 'external',
-  // The library exercise's picture key (`imageKey`, utils/exerciseImage.js) from the CATALOG row,
+  // The exercise's picture key (`imageKey`, utils/exerciseImage.js) from the CATALOG row,
   // looked up by LogTab like the muscles: the person's picker row carries none. Null or absent draws
   // ExerciseThumb's dumbbell.
   imageKey = null,
@@ -210,7 +210,7 @@ export default function ExerciseDetail({
   const muscles = musclesProp ?? exerciseMuscles(exercise);
   // What ExerciseThumb reads: the catalog row's key when LogTab found one, else whatever the row on
   // screen carries (a catalog row opened from search already has it).
-  const exercisePicture = { imageKey: imageKey ?? exercise.imageKey ?? null };
+  const exercisePicture = { name: exercise.name, imageKey: imageKey ?? exercise.imageKey ?? null };
   const [showDurationPicker, setShowDurationPicker] = useState(false);
   // Which session the "Last time" card shows: 'last' or 'bestVolume'. Stamped with the exercise it
   // was chosen on, because the routine strip swaps `exercise` without remounting this component --
@@ -2047,6 +2047,8 @@ export default function ExerciseDetail({
           onMusclesSaved={patchCatalogRow}
           loadType={loadType}
           onLoadTypeSaved={patchCatalogRow}
+          imageKey={exercisePicture.imageKey}
+          onPictureSaved={patchCatalogRow}
         />
       )}
 
