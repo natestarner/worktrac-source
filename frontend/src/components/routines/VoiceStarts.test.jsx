@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +77,11 @@ beforeEach(() => {
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue(OWNER);
 });
-afterEach(() => queryClient.clear());
+// Unmounted first: clearing under a mounted list starts a fetch that outlives the test.
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+});
 
 describe('what Siri is given', () => {
   it("is the routines of the person on screen, and follows a change to them, without fetching", () => {

@@ -1,0 +1,35 @@
+# From anywhere: run Huddle's "Upper Push" App Shortcut in Apple's Shortcuts app and wait for the
+# routine to be on screen in Huddle.
+appId: fitness.huddle.app
+---
+- launchApp:
+    appId: com.apple.shortcuts
+    stopApp: true
+# Its welcome screen, once per simulator.
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - tapOn: 'Continue'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 10-shortcuts-app
+# The app opens on whichever screen it was last on; Huddle's shortcuts are under its own name.
+- runFlow:
+    when:
+      notVisible: '.*Upper Push.*'
+    commands:
+      - scrollUntilVisible:
+          element: 'Huddle'
+          direction: DOWN
+          timeout: 20000
+      - tapOn: 'Huddle'
+- extendedWaitUntil:
+    visible: '.*Upper Push.*'
+    timeout: 30000
+- takeScreenshot: 10-shortcuts-huddle
+- tapOn: '.*Upper Push.*'
+# Huddle, on the routine's first exercise.
+- extendedWaitUntil:
+    visible: 'Next exercise.*'
+    timeout: 60000

@@ -88,6 +88,10 @@ Paste into App Store Connect → the version → App Review Information → Note
 > locked, keeping the screen awake during a workout, haptic feedback on personal records, and
 > exporting data through the share sheet.
 >
+> Siri and Shortcuts (from the version after 2.2.0): with a routine saved, say "Hey Siri, start
+> [routine name] in Huddle", or run Start Routine from the Shortcuts app. It opens Huddle and starts
+> that routine. Routine names stay on the device.
+>
 > Payments: on the United States storefront, Huddle Plus is purchased through a link to our web
 > checkout (Stripe), opened in Safari, as permitted for US storefront apps under guideline 3.1.1(a).
 > On any other storefront the app shows no prices, purchase buttons or links. The app is available
