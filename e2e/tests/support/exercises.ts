@@ -46,14 +46,15 @@ export async function closeSearch(page: Page) {
 // named "Routine builder". Scope builder assertions to it -- its add screen reuses the Log search's
 // placeholder ("Search all exercises"), and the Routines list sits behind the same tab.
 // Someone with no routines of their own lands on Explore (Duet loop 5, N7), where there is no "New
-// routine": pick "My routines" first whenever the switch is showing. Choosing it is explicit, so the
-// tab stays there even if the gallery arrives later. Does nothing where My routines is already up.
+// routine": pick "My routines" whenever the switch is showing, even when it already looks picked. Until
+// their list has loaded that is only a guess, and an empty list moves them to Explore; choosing it holds
+// the tab there. With no switch yet, the tab already stays on My routines if the gallery arrives later.
 export async function showMyRoutines(page: Page) {
   const mine = page
     .getByRole('group', { name: 'Routines or Explore' })
     .getByRole('button', { name: 'My routines', exact: true });
   await expect(async () => {
-    if ((await mine.isVisible()) && (await mine.getAttribute('aria-pressed')) !== 'true') await mine.click();
+    if (await mine.isVisible()) await mine.click();
     await expect(page.getByRole('button', { name: 'New routine' })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20000 });
 }
