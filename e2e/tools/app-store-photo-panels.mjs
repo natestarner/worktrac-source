@@ -71,7 +71,7 @@ const PANELS = [
   { scene: '03-one-clock', shot: '10-routine-player', raised: true,
     title: 'One clock,<br><em>everyone&rsquo;s weights</em>', sub: 'Start a timed routine<br>for the whole group.' },
   { scene: '04-no-signal', shot: '06-history',
-    title: 'Works with<br><em>no signal</em>', sub: 'Sets save on your phone first,<br>then sync.' },
+    title: 'Works with<br><em>no signal</em>', sub: 'Sets save on your device first,<br>then sync.' },
   { scene: '05-pr-celebration', shot: '02-pr-celebration',
     title: 'Celebrate<br><em>every PR</em>', sub: 'Records spotted the moment<br>you lift them.' },
   { scene: '06-progress-chart', shot: { phone: '03-progress-chart', tablet: '08-muscles' },
