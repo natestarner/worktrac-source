@@ -67,11 +67,11 @@ with the name; Apple routes by the numeric id and redirects, so the existing lin
 
 > Share a routine with a link: anyone can open it, and people with Huddle can add their own copy.
 > Routines have a new look, with a page for each one that shows its exercises, times and pictures.
-> Doing a family routine together? Follow along on your own phone. Everyone now has their own color,
-> exercise pictures are bigger, and History has a key that explains your records.
+> Everyone now has their own color, exercise pictures are bigger, and History has a key that
+> explains your records.
 
-Leave out "Follow along on your own phone" if the version live when this is submitted already had it
-(it was added 2026-12-16, after 2.0). Don't mention Explore: it is hidden in production.
+It replaces 2.1.0 (live since 2026-12-19), whose notes already announced following a family routine
+on your own phone. Don't mention Explore: it is hidden in production.
 
 ### What's New (the version with the About layer, 2026-11)
 
