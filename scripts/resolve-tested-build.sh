@@ -7,9 +7,9 @@
 #   1. this commit belongs to a merged PR
 #   2. the PR's head commit has the SAME git tree as this commit -- byte-for-byte the same files.
 #      "Protect main" requires branches to be up to date before merging, so this is the normal case
-#   3. that head's pull_request CI run passed every job that gates a merge plus docker-build
+#   3. that head's pull_request CI run passed every job that gates a merge plus docker-build-pr
 #   4. the run still holds the three deployable artifacts, and the image is named for THIS tree
-#      (docker-build names it backend-image-<tree of the code it built>), which is the proof that
+#      (docker-build-pr names it backend-image-<tree of the code it built>), which is the proof that
 #      the image is this exact code and not just this PR's
 #
 # Writes to $GITHUB_OUTPUT: fast=true|false, and on the fast path pr, run_id and the three
@@ -46,7 +46,7 @@ run=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?event=pull_request&head_
   --jq '[.workflow_runs[] | select(.status == "completed")] | sort_by(.run_number) | last | .id // empty')
 [ -n "$run" ] || fallback "PR #$pr's head $head has no completed pull_request CI run"
 
-for job in changes resilience-guard backend-ci frontend-ci marketing-ci docker-build; do
+for job in changes resilience-guard backend-ci frontend-ci marketing-ci docker-build-pr; do
   conclusion=$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" \
     --jq "[.jobs[] | select(.name == \"$job\")][0].conclusion // \"missing\"")
   [ "$conclusion" = "success" ] || fallback "PR #$pr's CI run $run: $job was $conclusion"

@@ -114,6 +114,18 @@ for _ in $(seq 1 60); do
   sleep 3
 done
 echo "WebView loaded: $warmed after $(( $(date +%s) - warm_start ))s" | tee "$OUT/app-warm-up.log"
+# SCREENSHOTS=<path prefix> (mobile-ci.yml): the light and dark pictures and the console that
+# ios-simulator-smoke.sh takes of the iPad, from this boot. Before any flow, so they show a plain start.
+if [ -n "${SCREENSHOTS:-}" ]; then
+  sleep 5
+  xcrun simctl io "$UDID" screenshot "$SCREENSHOTS-light.png"
+  xcrun simctl ui "$UDID" appearance dark
+  sleep 10
+  xcrun simctl io "$UDID" screenshot "$SCREENSHOTS-dark.png"
+  xcrun simctl ui "$UDID" appearance light
+  data=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)
+  cp "$data/Documents/console.log" "$SCREENSHOTS-console.log" || true
+fi
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
 
 if [ -n "${LOWER_HEALTH_URL:-}" ]; then

@@ -42,6 +42,11 @@ jobs:
   simulator:
     if: inputs.lane == 'beta'
     uses: ./.github/workflows/mobile-ci.yml
+    # mobile-ci's `changed` job declares actions:read, and a called workflow can ask for no more than
+    # its caller grants. Under this call it never skips the build.
+    permissions:
+      contents: read
+      actions: read
 
   # The signed-in flows (mobile-flows.yml). Beside the upload, not before it: nothing `needs:` this
   # yet, so a red result is reported without holding a beta back. Promote it to a gate once it has a

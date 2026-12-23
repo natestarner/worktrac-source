@@ -276,7 +276,8 @@ Capacitor's default is the system white/black, which flashes against both.
 
 ## `mobile-ci.yml`: does the app build and start?
 
-There is no Mac here. The workflow builds unsigned for the simulator, boots the newest iPhone and
+There is no Mac here. The workflow builds unsigned for the simulator, boots the newest iPhone (the fresh
+one Maestro uses, so it boots once) and
 iPad, and uploads light/dark screenshots plus `*-console.log`. **The console comes from
 `simctl launch --stdout/--stderr`, not `log show`** (never `--console-pty`, which took the app down
 with it when backgrounded): Capacitor prints the WebView console to stdout, so the unified log never
