@@ -184,6 +184,10 @@ it always opens the app: both Nate's decisions of Dec 19.
 - **The tip is ours, not Apple's `SiriTipView`**: a native view can't sit in the page or scroll with it.
 - **Silent failure:** the phrase and intent reach iOS through `Metadata.appintents`, written by an Xcode build
   step. Without it everything compiles and Siri knows nothing, so `ios-simulator-app` checks the built app.
+- **Names are taught twice per launch.** Right after an install or update iOS is still indexing the app, and
+  the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
+  mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds
+  later or on leaving the app; without that the phrase would stay unknown until the next launch.
 
 ## A browser sheet's return trip is the app's job, not the web page's
 

@@ -14,7 +14,18 @@ appId: fitness.huddle.app
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 10-shortcuts-app
-# The app opens on whichever screen it was last on; Huddle's shortcuts are under its own name.
+# It opens on the empty "All Shortcuts" list, or wherever it was last. An app's own shortcuts are one
+# level up, in the Library, under the app's name.
+- runFlow:
+    when:
+      visible:
+        id: 'all_shortcuts_library'
+    commands:
+      - tapOn:
+          id: 'BackButton'
+      - waitForAnimationToEnd:
+          timeout: 5000
+- takeScreenshot: 10-shortcuts-library
 - runFlow:
     when:
       notVisible: '.*Upper Push.*'
