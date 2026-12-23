@@ -12,12 +12,16 @@
 // History is refreshed at boot; there is nothing left to hand off.
 
 const confirmedAt = new Map();
-const KEEP_MS = 10 * 60 * 1000;
+
+// How long a saved set can wait for a History that holds it: History can fail to refresh for a whole
+// workout on a weak signal, and "Last time" is read hours later. The writes themselves are kept as long
+// (queryClient.js), since one without the other answers nothing.
+export const KEEP_SAVED_WRITES_MS = 24 * 60 * 60 * 1000;
 
 export function markSetConfirmed(tempId, now = Date.now()) {
   if (!tempId) return;
   confirmedAt.set(String(tempId), now);
-  for (const [id, at] of confirmedAt) if (now - at > KEEP_MS) confirmedAt.delete(id);
+  for (const [id, at] of confirmedAt) if (now - at > KEEP_SAVED_WRITES_MS) confirmedAt.delete(id);
 }
 
 export function setConfirmedAt(tempId) {

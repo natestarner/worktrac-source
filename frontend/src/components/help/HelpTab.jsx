@@ -363,7 +363,8 @@ export default function HelpTab() {
         </ul>
         <p>
           Above them, <T>Start a routine</T> shows your first four routines in a row you swipe
-          sideways. <T>All</T> beside the heading opens the <T>Routines</T> tab for the rest.
+          sideways, or move with the arrows if you use a mouse. <T>View all</T> beside the heading opens the{' '}
+          <T>Routines</T> tab for the rest.
         </p>
         <p>
           Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
@@ -654,7 +655,7 @@ export default function HelpTab() {
         <p>
           This is worth two minutes if you have more than a handful: the Log page&rsquo;s{' '}
           <T>Start a routine</T> row shows the first four in your order, so the ones you put at the top
-          are the ones waiting for you when you walk in. The rest are one tap away under <T>All</T>.
+          are the ones waiting for you when you walk in. The rest are one tap away under <T>View all</T>.
         </p>
 
         <h3 className="help-h3">Sharing a routine by link</h3>

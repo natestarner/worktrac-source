@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useHistoryWithSavedSets } from './useHistoryWithSavedSets';
-import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY } from '../lib/queryClient';
+import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, registerOfflineMutationDefaults } from '../lib/queryClient';
 import { markSetConfirmed } from '../lib/confirmedSets';
 import { queryKeys } from '../api/queryKeys';
 
@@ -16,7 +16,7 @@ const past = { id: 20, startedAt: '2026-08-10T17:00:00Z', entries: [{ exerciseId
 const newer = { id: 30, startedAt: '2026-08-12T17:00:00Z' };
 
 function newClient() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } });
   const value = { format: 2, months: { '2026-08': { fp: 'a', sessions: [past] } }, checked: {} };
   client.setQueryData(queryKeys.history(PERSON), value, { updatedAt: FETCHED });
   return client;
@@ -25,12 +25,12 @@ function newClient() {
 const add = (client, mutationKey, state) => client.getMutationCache().build(client, { mutationKey }, state);
 
 // A set the server saved at `at`, relative to the History above being fetched.
-function saved(client, tempId, id, reps, { at = 1, exerciseId = BENCH } = {}) {
+function saved(client, tempId, id, reps, { at = 1, exerciseId = BENCH, session = newer } = {}) {
   markSetConfirmed(tempId, FETCHED + at);
   add(client, ['logSet', PERSON, exerciseId], {
     status: 'success',
     variables: { tempId, personId: PERSON, exerciseId },
-    data: { set: set(reps, { id }), session: newer },
+    data: { set: set(reps, { id }), session },
   });
 }
 
@@ -59,6 +59,42 @@ describe('useHistoryWithSavedSets', () => {
     const other = newClient();
     saved(other, 'e', 1, 12, { exerciseId: 99 });
     expect(repsShown(other)).toEqual([[20, [10]]]);
+  });
+
+  // A save whose answer was lost: History, fetched meanwhile, already holds it when a retry confirms it.
+  it('counts a set once when History got it before this phone heard it was saved', () => {
+    const client = newClient();
+    saved(client, 'i', 1, 10, { at: 5, session: past });
+    expect(repsShown(client)).toEqual([[20, [10]]]);
+    // A second one that reads the same is a second set.
+    saved(client, 'j', 2, 10, { at: 6, session: past });
+    expect(repsShown(client)).toEqual([[20, [10, 10]]]);
+  });
+
+  // A weak signal through a long workout: sets save, History never refreshes. TanStack drops a saved
+  // write after five minutes unless told otherwise.
+  it('still has a set saved early in a long workout, hours later', () => {
+    vi.useFakeTimers();
+    try {
+      const client = newClient();
+      registerOfflineMutationDefaults(client);
+      const at = Date.now() + 1;
+      markSetConfirmed('k', at);
+      client.getMutationCache().build(
+        client,
+        client.defaultMutationOptions({ mutationKey: ['logSet', PERSON, BENCH] }),
+        {
+          status: 'success',
+          variables: { tempId: 'k', personId: PERSON, exerciseId: BENCH },
+          data: { set: set(12, { id: 1 }), session: newer },
+        },
+      );
+      vi.advanceTimersByTime(3 * 60 * 60 * 1000);
+      markSetConfirmed('l');
+      expect(repsShown(client)).toEqual([[30, [12]], [20, [10]]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows an edit and drops a delete of those sets, by either id, unless the server refused it', () => {

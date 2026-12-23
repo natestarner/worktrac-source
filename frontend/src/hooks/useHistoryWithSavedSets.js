@@ -6,6 +6,26 @@ import { setConfirmedAt } from '../lib/confirmedSets';
 import { resolveExerciseId } from '../lib/exerciseIdMap';
 import { historyWithSavedSets } from '../utils/exerciseSummaryFromHistory';
 
+// The sets History holds for one exercise, each claimable once by a saved set of the same workout that
+// reads the same.
+function setsHeld(history, exerciseId) {
+  const reads = (set) => [Number(set.weight), set.reps, set.durationSeconds ?? null, set.unit].join('|');
+  const left = new Map();
+  for (const session of history || []) {
+    const entry = session.entries.find((e) => e.exerciseId === exerciseId);
+    if (entry) left.set(session.id, entry.sets.map(reads));
+  }
+  return {
+    claim({ session, set }) {
+      const sets = left.get(session.id) ?? [];
+      const at = sets.indexOf(reads(set));
+      if (at === -1) return false;
+      sets.splice(at, 1);
+      return true;
+    },
+  };
+}
+
 // History for one exercise, plus the sets the server has saved since History was last fetched.
 //
 // Every save refreshes History, but that refresh is a second request and it can fail on its own: the
@@ -20,8 +40,8 @@ import { historyWithSavedSets } from '../utils/exerciseSummaryFromHistory';
 // `exceptSessionId` is the workout on screen. Its sets are ExerciseDetail's displaySets already, and
 // they must not become the prior a set is judged against.
 //
-// Mutations live in memory (GC_TIME_MS, and not across a reload), so this covers the visit to the
-// gym, not a reload with no signal; a reload with signal refreshes History itself.
+// Saved writes stay in memory for a day (KEEP_SAVED_WRITES_MS) and not across a reload, so this covers
+// the visit to the gym, not a reload with no signal; a reload with signal refreshes History itself.
 export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
   const { history, loading, updatedAt } = useHistory(personId);
 
@@ -33,7 +53,11 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
       // under its temp id.
       predicate: (m) => resolveExerciseId(m.options.mutationKey?.[2]) === resolveExerciseId(exerciseId),
     },
-    select: (m) => ({ tempId: m.state.variables?.tempId, set: m.state.data?.set, session: m.state.data?.session }),
+    select: (m) => ({
+      tempId: m.state.variables?.tempId,
+      set: m.state.data?.set,
+      session: m.state.data?.session,
+    }),
   });
   // An edit or delete of one of those sets, by either id it can be queued under (offlineSetEdits.js).
   const selectChange = (m) => ({
@@ -53,9 +77,17 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
 
   const merged = useMemo(() => {
     const isFor = (s) => (change) => !change.dead && (change.setId === s.tempId || change.setId === s.set.id);
+    const exercise = resolveExerciseId(exerciseId);
+    const fetchedAt = updatedAt ?? 0;
+    const inHistory = setsHeld(history, exercise);
     const missing = saved
       .filter((s) => s.set && s.session?.id != null && s.session.id !== exceptSessionId)
-      .filter((s) => (setConfirmedAt(s.tempId) ?? -Infinity) > (updatedAt ?? 0))
+      .filter((s) => {
+        // Confirmed after History was fetched doesn't mean missing from it: a save whose answer was lost
+        // is in History before a retry confirms it here. History's sets carry no id, so each saved set
+        // claims one that reads the same.
+        return !inHistory.claim(s) && (setConfirmedAt(s.tempId) ?? -Infinity) > fetchedAt;
+      })
       .filter((s) => !deletes.some(isFor(s)))
       .map((s) => {
         // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
@@ -64,7 +96,7 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
         const { weight, reps, durationSeconds } = edit;
         return { session: s.session, set: { ...s.set, weight, reps, durationSeconds } };
       });
-    return historyWithSavedSets(history, resolveExerciseId(exerciseId), missing);
+    return historyWithSavedSets(history, exercise, missing);
   }, [history, updatedAt, saved, edits, deletes, exerciseId, exceptSessionId]);
 
   return { history, historyWithSaved: merged, loading };
