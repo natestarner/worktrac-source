@@ -32,7 +32,7 @@ test.describe('your own exercise\'s load type', () => {
 
   test('can be switched to Bodyweight later in Customize', async ({ page, request }) => {
     await registerHousehold(page, request, 'Odile');
-    await addOwnExercise(page, 'Ring Row');
+    await addOwnExercise(page, 'Zorp Row');
     await expect(page.getByRole('button', { name: 'Enter a weight' })).toBeDisabled();
 
     // Customize is enabled once the create has synced (it needs a real id).
@@ -60,7 +60,7 @@ test.describe('your own exercise\'s load type', () => {
         const rows = await (await page.request.get(`${apiUrl}/api/exercises`, {
           headers: { Authorization: `Bearer ${token}` },
         })).json();
-        return rows.find((e: { name: string }) => e.name === 'Ring Row')?.loadType;
+        return rows.find((e: { name: string }) => e.name === 'Zorp Row')?.loadType;
       })
       .toBe('bodyweight');
   });

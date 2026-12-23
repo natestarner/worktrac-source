@@ -96,6 +96,9 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
     private static final List<String> ZONES = List.of("America/New_York", "Pacific/Auckland", "UTC", "America/Los_Angeles");
     private static final int[] OVERVIEW_WEEKS = {4, 12, 260};
     private static final int[] TREND_WEEKS = {12, 260};
+    // Named, not the catalog's first three: a library exercise added earlier in the alphabet would
+    // change the lifts, and with them the file.
+    private static final List<String> LIFTS = List.of("Air Squat", "Barbell Back Squat", "Barbell Bench Press");
 
     @Autowired private MockMvc mockMvc;
     @Autowired private MutableClock clock;
@@ -176,12 +179,12 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
             if (!e.get("isGlobal").asBoolean() || !"strength".equals(e.get("trackingType").asText())) continue;
             String name = e.get("name").asText();
             if (name.equals("Pull-up")) pullUp = e.get("id").asLong();
-            else if (strength.size() < 3 && (name.contains("Bench") || name.contains("Squat") || name.contains("Row"))) {
+            else if (LIFTS.contains(name)) {
                 strength.add(e.get("id").asLong());
                 strengthNames.add(name);
             }
         }
-        assertTrue(pullUp > 0 && strength.size() == 3, "expected Pull-up and three barbell lifts in the seeded catalog");
+        assertTrue(pullUp > 0 && strength.size() == LIFTS.size(), "expected Pull-up and the three LIFTS in the seeded catalog");
 
         HistoryWorkload history = new HistoryWorkload(mockMvc, objectMapper, token, personId, siblingId, strength,
                 custom, clock, full -> setPlus(accountId, full), seed);
