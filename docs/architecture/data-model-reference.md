@@ -184,7 +184,7 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   exercise a month names: every device would re-download its whole History once (`backend-core.md`).
 - **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
   on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (543: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167).
+  every App Store build). Pins the count (716: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167, 173 from V172).
 - **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
   `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
@@ -601,6 +601,11 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   (`tallyByRoutine`'s join, `findTogetherWith`). Ticked but logged nothing is not taking part; a
   forged or colliding key in another household names nobody. `FamilyRoutineRunTest` pins both
   (each account check verified red).
+- **Keep `findTogetherWith` to its three joins; the service filters its rows to the runs shown.** As one
+  nested query (own sets, window and account all in SQL) it read only ~30 pages but cost ~200 ms of CPU
+  to PLAN, four times any other query in the flow. That is paid whenever the plan isn't cached and is
+  seconds on a Basic database under load, where the report was seen loading for over 15 s (2026-12-23;
+  the link to this query is likely, not proven there). Now ~23 ms.
 - **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
   run started alone; empty if never done, and empty where members can't see each other). The app
   ticks it, filtered to who this login can still log for.
@@ -830,7 +835,7 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
 - **Step notes go out with the link** (Nate, Dec 20): they are the routine's cues. The share sheet
   previews exactly what the link shows, read from the public endpoint itself, so a note is seen
   before it is sent.
-- **A link is live only while all hold** (`RoutineShareService#findLive`): the code exists, the
+- **A link is live only while all hold** (`RoutineLinks`): the code exists, the
   routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
   (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that
   says "This link isn't active", never a 403 that tells a stranger something exists.
@@ -839,7 +844,7 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   `alreadyHad: true` (Duet, B; Copy to... still makes another). The copy keeps the original name, the
   type, rounds and rest, goes on top of the list, and is marked `source_routine_id` / `source_name`
   ("Nate S.", or the creator's name) / `source_version`, plus each step's `source_step_id`, so
-  loop 3's "an update is available" can compare. None of those are foreign keys: the original may be
+  an update can be compared ("Updates to a copy", below). None of those are foreign keys: the original may be
   deleted and the copy stays.
 - **Each step's exercise: a library exercise is used as it is; anything else goes through
   `ExerciseService.add`**, which finds the adder's own exercise of that name and measure (case-
@@ -848,7 +853,30 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
 - **`routines.version` moves only when the routine's CONTENT changes** (`RoutineService#contentOf`
   compared before and after `update`: name, type, rounds, rest, and each step's exercise, section and
   settings). A reorder, a target or a favourite does not. A copy's `edited_since_copy` is set the
-  same way. `update_dismissed_version` is loop 3's, unused yet.
+  same way.
+- **Updates to a copy** (Dec 23, 2026; `RoutineUpdateService`, no migration: V153 and V154 had the
+  columns). A copy is behind when its live source's `version` is past both `source_version` and
+  `update_dismissed_version` (`Routine#isBehind`). `RoutineDto.updateAvailable` says so, on the list only
+  and only to someone who may change the copy; the liveness rule is read just for copies that are
+  behind, so an ordinary list costs no more.
+  - **No snapshot of the copied version is stored**, so the change list is the copy NOW against the
+    source NOW (`RoutineChanges`). On an untouched copy that is what the creator changed; on an edited
+    one it is what updating would do, and the sheet warns first.
+  - **Steps match by `source_step_id`**, then by exercise name and measure for a step the person took
+    out and put back. A kept step keeps its row, so targets and logged sets stay with it. New steps go
+    through Add's own exercise matching.
+  - **The name is the creator's only while the copy is unedited.** Which edits were made isn't
+    recorded, so on an edited copy the name is taken to be the person's, and stays.
+  - **Update and Keep mine send the version that was shown.** A source that moved since answers 409
+    (`ROUTINE_CHANGED_AGAIN`) and the sheet reads the list again.
+  - Update waits while this device is playing the routine. A different device playing it is not
+    known; its run keeps its own steps, and sets logged at a removed step stay in History.
+- **Link previews** (Dec 23, 2026). Messaging apps read raw HTML, so the web app's own Static Web App
+  runs one small function on `/r/*` (`frontend/share-preview/README.md`) that serves `index.html` with
+  the routine's tags. The picture is `GET /api/shared/{code}/preview.jpg` (`SharedRoutineImage`: up to
+  four drawings, no words, since the runtime image has no fonts). Any failure is the plain page. The
+  route is added by `enable.mjs` in the deploy workflow, never committed to the config. The App Store
+  app opens these links itself and never meets the function.
 - **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
   `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
   set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only

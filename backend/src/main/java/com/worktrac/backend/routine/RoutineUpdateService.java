@@ -1,0 +1,163 @@
+package com.worktrac.backend.routine;
+
+import com.worktrac.backend.common.ConflictException;
+import com.worktrac.backend.common.ForbiddenException;
+import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseImageRepository;
+import com.worktrac.backend.membership.AccountAccess;
+import com.worktrac.backend.person.Person;
+import com.worktrac.backend.person.PersonService;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * "Pat S. updated this routine" on a copy made with Add: what changed, Update my copy, and Keep mine.
+ * Nothing reaches a copy unless its person takes it.
+ *
+ * <p>The copy remembers the source's version it was made from ({@link Routine#isBehind}); no snapshot of
+ * that version is stored. So the change list compares the copy as it is NOW with the source as it is now,
+ * which on a copy nobody edited is exactly what the creator changed, and on an edited one is exactly
+ * what updating would do to it.
+ *
+ * <p>An update keeps the row of every step still in the routine (targets, and the sets logged there,
+ * hang off its id), so weights and reps stay. New steps get the person's own exercises the way Add
+ * does. The source has to be live every time ({@link RoutineLinks}): a creator who stopped sharing
+ * stops offering updates too.
+ */
+@Service
+public class RoutineUpdateService {
+
+    /** ApiError code: the source changed again since the person read the list. The app reads it afresh. */
+    static final String CHANGED_AGAIN = "ROUTINE_CHANGED_AGAIN";
+
+    private final RoutineRepository routineRepository;
+    private final RoutineService routineService;
+    private final RoutineShareService shareService;
+    private final RoutineLinks links;
+    private final PersonService personService;
+    private final ExerciseImageRepository imageRepository;
+
+    public RoutineUpdateService(RoutineRepository routineRepository, RoutineService routineService,
+                                RoutineShareService shareService, RoutineLinks links, PersonService personService,
+                                ExerciseImageRepository imageRepository) {
+        this.routineRepository = routineRepository;
+        this.routineService = routineService;
+        this.shareService = shareService;
+        this.links = links;
+        this.personService = personService;
+        this.imageRepository = imageRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public RoutineUpdateDto changes(AccountAccess access, Long personId, Long routineId) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine copy = requireOwnCopy(access, person, routineId);
+        Routine source = requireLiveSource(copy);
+        RoutineChanges changes = RoutineChanges.between(copy, source);
+        return new RoutineUpdateDto(source.getVersion(), copy.getName(), copy.getSourceName(),
+                copy.isEditedSinceCopy(), changes.routineDetails(),
+                changes.steps(imageRepository.forExercises(RoutineShareService.exerciseIds(List.of(copy, source)))));
+    }
+
+    /** Update my copy. Taking a version the copy already has answers with the copy as it is (a double tap). */
+    @Transactional
+    public RoutineDto update(AccountAccess access, Long personId, Long routineId, int version) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine copy = requireOwnCopy(access, person, routineId);
+        if (copy.getSourceVersion() != null && copy.getSourceVersion() >= version) {
+            return routineService.single(access, person, copy);
+        }
+        Routine source = requireLiveSource(copy);
+        if (source.getVersion() != version) {
+            throw new ConflictException("This routine has just changed again. Have another look before you update.",
+                    CHANGED_AGAIN);
+        }
+
+        String before = RoutineService.contentOf(copy);
+        RoutineChanges changes = RoutineChanges.between(copy, source);
+        copy.setName(changes.nameAfter());
+        copy.setRoutineType(source.getRoutineType());
+        copy.setRounds(source.getRounds());
+        copy.setRoundRestSeconds(source.getRoundRestSeconds());
+        copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
+        List<Exercise> added = takeSteps(access, copy, source, changes);
+        if (!before.equals(RoutineService.contentOf(copy))) {
+            copy.markContentChanged();
+        }
+        copy.markUpdatedFromSource(version, !copy.getName().equals(source.getName()));
+        routineRepository.saveAndFlush(copy);
+        routineService.favorite(person, added);
+        return routineService.single(access, person, copy);
+    }
+
+    // As RoutineService#keepSteps does it: a kept step's row is changed in place, never taken out and
+    // put back, or orphanRemoval would delete it.
+    private List<Exercise> takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes) {
+        // The copy's own exercise for each of the source's, so a second step of an exercise already in
+        // the copy uses the same one, whatever the person has since called it.
+        Map<Long, Exercise> own = new HashMap<>();
+        for (int i = 0; i < source.getExercises().size(); i++) {
+            if (changes.keptAt(i) != null) {
+                own.putIfAbsent(source.getExercises().get(i).getExercise().getId(), changes.keptAt(i).getExercise());
+            }
+        }
+        List<Exercise> added = new ArrayList<>();
+        List<RoutineExercise> newSteps = new ArrayList<>();
+        for (int i = 0; i < source.getExercises().size(); i++) {
+            RoutineExercise from = source.getExercises().get(i);
+            RoutineExercise step = changes.keptAt(i);
+            if (step == null) {
+                Exercise exercise = own.computeIfAbsent(from.getExercise().getId(),
+                        id -> shareService.exerciseForAdder(access, from.getExercise()));
+                step = new RoutineExercise(copy, exercise, i);
+                newSteps.add(step);
+                added.add(exercise);
+            }
+            step.setSortOrder(i);
+            step.setSettings(from.getSettings());
+            step.setSection(from.getSection());
+            step.setSourceStepId(from.getId());
+        }
+        copy.getExercises().removeAll(changes.removed());
+        copy.getExercises().addAll(newSteps);
+        copy.getExercises().sort(Comparator.comparingInt(RoutineExercise::getSortOrder));
+        return added;
+    }
+
+    /** Keep mine: nothing is offered again until the source changes past this version. */
+    @Transactional
+    public void dismiss(AccountAccess access, Long personId, Long routineId, int version) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine copy = requireOwnCopy(access, person, routineId);
+        Routine source = requireLiveSource(copy);
+        // Never past what exists, or a bad number would silence updates that haven't happened yet.
+        int seen = Math.min(version, source.getVersion());
+        if (copy.isBehind(seen)) {
+            copy.dismissUpdate(seen);
+        }
+    }
+
+    // A copy this login may change. 403 rather than 404 for one it may not (backend-core.md): a family
+    // routine is on everyone's list, and only whoever manages it can take an update for everyone.
+    private Routine requireOwnCopy(AccountAccess access, Person person, Long routineId) {
+        Routine copy = routineService.requireVisibleRoutine(access, person, routineId);
+        if (!routineService.mayChange(access, copy)) {
+            throw new ForbiddenException("Only whoever manages this family routine can update it.");
+        }
+        return copy;
+    }
+
+    private Routine requireLiveSource(Routine copy) {
+        if (copy.getSourceRoutineId() == null) {
+            throw new NotFoundException("This routine wasn't added from a link.");
+        }
+        return routineRepository.findById(copy.getSourceRoutineId()).filter(links::isLive)
+                .orElseThrow(() -> new NotFoundException("The original isn't shared anymore, so there's nothing to update from."));
+    }
+}

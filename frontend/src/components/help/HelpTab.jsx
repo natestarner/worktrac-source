@@ -645,6 +645,21 @@ export default function HelpTab() {
           it.
         </p>
 
+        {/* App-only copy: Siri can start a routine only in the iPhone and iPad app (see the install
+            section's comment for why words, and only words, may branch on platform). */}
+        {isNativeApp() ? (
+          <>
+            <h3 className="help-h3">Starting one with Siri</h3>
+            <p>
+              Say &ldquo;Hey Siri, start Push Day in Huddle&rdquo;, with your routine&rsquo;s own name.
+              Huddle opens and starts it, just as <T>Start</T> does, so a family routine still asks
+              who&rsquo;s doing it. Siri knows the routines of whoever is on screen in Huddle, and always
+              needs to hear the app&rsquo;s name. The same action is in the Shortcuts app and Spotlight,
+              and it works with no signal once Siri has understood you. It needs iOS 16 or later.
+            </p>
+          </>
+        ) : null}
+
         <h3 className="help-h3">Putting them in order</h3>
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and
@@ -694,6 +709,16 @@ export default function HelpTab() {
           shared on too, and then reads &ldquo;Shared by&rdquo; you. A routine a trainer assigned you
           can&rsquo;t be shared. Opening your own link, or one you&rsquo;ve already added, shows{' '}
           <T>Open</T> instead of Add.
+        </p>
+        <p>
+          <strong>When the original changes.</strong> If whoever made it changes the routine you added, your
+          copy says so on its card and its page: &ldquo;Tom updated this routine&rdquo;. Tap{' '}
+          <T>See what changed</T> for the list, then <T>Update my copy</T> or <T>Keep mine</T>. Nothing in
+          your copy changes until you choose. Updating keeps your weights and reps on every exercise
+          that stays, and never touches workouts you&rsquo;ve logged. If you had changed your copy, the sheet
+          warns you first: updating replaces those changes, but keeps the name you gave it. Keep mine
+          hides it until the next change. The card&rsquo;s <T>&#8943;</T> has <T>See original</T> while the
+          original is still shared. <ChipWait />
         </p>
 
         <h3 className="help-h3">Explore</h3>

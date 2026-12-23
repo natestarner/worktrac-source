@@ -9,6 +9,9 @@ paths:
   # Routine runs: what the handbook says about times done, the report and the Free window.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineRunService.java"
   - "frontend/src/components/routines/RoutineReport.jsx"
+  # What the handbook says about updates to a copy.
+  - "backend/src/main/java/com/worktrac/backend/routine/RoutineUpdateService.java"
+  - "frontend/src/components/routines/RoutineUpdate.jsx"
   - "frontend/src/utils/timedSteps.js"
   - "frontend/src/utils/timedPlay.js"
   - "frontend/src/components/timed/**"
@@ -69,6 +72,7 @@ matching row there when you change one of these files.**
 | the muscle highlighter is off by default and the owner turns it on | `AccountController#setMuscleMap`, `useMuscleMap.js` |
 | routines: when one counts as done, the end question, the report, the Free window on runs | `RoutineRunService`, `EndWorkoutSheet.jsx`, `RoutineReport.jsx`, `routineRuns.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
+| a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |
 | timed routines and the player: defaults, rounds, cues, skip, idle end | `timedSteps.js`, `timedPlay.js`, `TimedPlayContext.jsx`, `components/timed/**` |
 | following on your own phone: invites, Join, rejoin, connection lost | `routinegroup/**`, `push/**`, `groupRun.js`, `FollowPage.jsx`, `JoinRow.jsx` |
 | what works offline and what needs a connection | `useRequireOnline.js`, `useGatedMutation.js`, `useStatsFromHistory.js` |

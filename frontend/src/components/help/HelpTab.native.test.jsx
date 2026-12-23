@@ -81,3 +81,14 @@ describe('HelpTab install section', () => {
     expect(screen.getByText(/your phone tells you when the bar fills/)).toBeInTheDocument();
   });
 });
+
+describe('HelpTab Siri section', () => {
+  it('explains the phrase in the app, and says nothing on the web', () => {
+    const { unmount } = renderHelp('#routines');
+    expect(screen.queryByRole('heading', { name: 'Starting one with Siri' })).not.toBeInTheDocument();
+    unmount();
+    native.on = true;
+    renderHelp('#routines');
+    expect(screen.getByRole('heading', { name: 'Starting one with Siri' })).toBeInTheDocument();
+  });
+});
