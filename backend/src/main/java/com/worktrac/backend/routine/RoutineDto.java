@@ -48,6 +48,10 @@ import java.util.List;
  * routine it came from, so a shared page and Explore can say "In your routines" whatever the copy is
  * now called. The code is all that goes out: never the other household's routine id. Null when that
  * routine is no longer shared, or this isn't such a copy.
+ *
+ * <p>{@code updateAvailable}: on such a copy, that routine has changed since and this login may change the
+ * copy: the card's "Pat S. updated this routine" (RoutineUpdateService). Only the list fills it, like
+ * {@code timesDone}. Absent (an older cache) reads as false.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -56,7 +60,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          List<Long> lastTogether,
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
                          boolean canShare, String shareCode, String sourceName,
-                         String sourceShareCode) {
+                         String sourceShareCode, boolean updateAvailable) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -73,7 +77,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
     public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
                                   RoutineRunService.Tally tally, boolean editable, String managedByName,
                                   boolean managedByYou, boolean seeEachOther, boolean canShare,
-                                  String sourceShareCode) {
+                                  String sourceShareCode, boolean updateAvailable) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
@@ -95,6 +99,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 canShare,
                 canShare ? routine.getShareCode() : null,
                 routine.getSourceName(),
-                sourceShareCode);
+                sourceShareCode,
+                updateAvailable);
     }
 }

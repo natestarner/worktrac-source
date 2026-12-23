@@ -14,6 +14,9 @@ import { showsTargets } from './routineDraft';
 //
 // Share… and Stop sharing (Duet loop 2) show only where the server says this login may share the
 // routine (RoutineDto.canShare: your own routine, never one a trainer assigned); both are online-only.
+//
+// See original opens the routine a copy was made from, while it is still shared
+// (RoutineDto.sourceShareCode). A read, so it is never greyed.
 export default function RoutineMenuSheet({
   routine,
   personId,
@@ -25,6 +28,7 @@ export default function RoutineMenuSheet({
   onDelete,
   onShare,
   onStopSharing,
+  onSeeOriginal,
 }) {
   const editable = routine.editable !== false;
   const canSetTargets = !editable && familyAccess && showsTargets(routine);
@@ -55,6 +59,7 @@ export default function RoutineMenuSheet({
           </OfflineDisabledWrap>
         )}
         <MenuItem onClick={pick(onReport)}>See report</MenuItem>
+        {routine.sourceShareCode && onSeeOriginal && <MenuItem onClick={pick(onSeeOriginal)}>See original</MenuItem>}
         {routine.canShare === true && onShare && (
           <OfflineDisabledWrap message="Sharing a routine needs a connection.">
             <MenuItem onClick={pick(onShare)}>{routine.shareCode ? 'Share link\u2026' : 'Share\u2026'}</MenuItem>

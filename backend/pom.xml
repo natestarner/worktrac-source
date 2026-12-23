@@ -59,6 +59,7 @@
              is on Java 25); do not use the bucket4j_jdk8-core artifact. -->
         <bucket4j.version>8.22.0</bucket4j.version>
         <caffeine.version>3.3.1</caffeine.version>
+        <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <shedlock.version>7.11.0</shedlock.version>
         <azure-communication-email.version>1.2.1</azure-communication-email.version>
         <!-- Latest STABLE at time of writing; 33.5.0-beta.1 exists and is deliberately not used.
@@ -180,6 +181,14 @@
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
             <version>${caffeine.version}</version>
+        </dependency>
+
+        <!-- Lets ImageIO read WebP, which the JDK can't. The exercise drawings are WebP, and a shared
+             link's preview picture is made of them (routine/SharedRoutineImage). -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${twelvemonkeys.version}</version>
         </dependency>
 
         <!-- Runs each @Scheduled job on ONE replica per interval: a row per job in the `shedlock`

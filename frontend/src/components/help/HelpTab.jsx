@@ -695,6 +695,16 @@ export default function HelpTab() {
           can&rsquo;t be shared. Opening your own link, or one you&rsquo;ve already added, shows{' '}
           <T>Open</T> instead of Add.
         </p>
+        <p>
+          <strong>When the original changes.</strong> If whoever made it changes the routine you added, your
+          copy says so on its card and its page: &ldquo;Tom updated this routine&rdquo;. Tap{' '}
+          <T>See what changed</T> for the list, then <T>Update my copy</T> or <T>Keep mine</T>. Nothing in
+          your copy changes until you choose. Updating keeps your weights and reps on every exercise
+          that stays, and never touches workouts you&rsquo;ve logged. If you had changed your copy, the sheet
+          warns you first: updating replaces those changes, but keeps the name you gave it. Keep mine
+          hides it until the next change. The card&rsquo;s <T>&#8943;</T> has <T>See original</T> while the
+          original is still shared. <ChipWait />
+        </p>
 
         <h3 className="help-h3">Explore</h3>
         <p>

@@ -56,4 +56,16 @@ class SharedRoutineRateLimiterTest {
         assertThat(limiter.tryAdd(1L)).isFalse();
         assertThat(limiter.tryAdd(2L)).isTrue();
     }
+
+    // A link preview's readers come from a few addresses and must never close the page itself.
+    @Test
+    void previewsHaveTheirOwnCeilings() {
+        SharedRoutineRateLimiter limiter = limiter(60);
+        for (int i = 0; i < SharedRoutineRateLimiter.PREVIEW_IMAGES_GLOBAL_PER_HOUR; i++) {
+            assertThat(limiter.tryPreviewImage()).isTrue();
+        }
+        assertThat(limiter.tryPreviewImage()).isFalse();
+        assertThat(limiter.tryPreview()).isTrue();
+        assertThat(limiter.tryView("203.0.113.1")).isTrue();
+    }
 }
