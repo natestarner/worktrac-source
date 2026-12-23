@@ -25,6 +25,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -584,7 +585,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                 INSERT INTO user_identities (user_id, provider, subject, email_at_link, created_at, last_used_at)
                 VALUES (?, 'GOOGLE', ?, ?, GETDATE(), GETDATE())
                 """, userId, googleSubject, email);
-        loginActivityRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+        loginActivityRecorder.awaitIdle(Duration.ofSeconds(10));
 
         com.fasterxml.jackson.databind.JsonNode account = findById(get("/api/admin/accounts"), "id", accountId);
         assertEquals(1, account.get("routineCount").asLong());
@@ -698,7 +699,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         } finally {
             org.slf4j.MDC.clear();
         }
-        serverErrorRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+        serverErrorRecorder.awaitIdle(Duration.ofSeconds(10));
 
         com.fasterxml.jackson.databind.JsonNode errors = objectMapper.readTree(mockMvc.perform(get("/api/admin/errors")
                         .header("Authorization", "Bearer " + adminToken))
@@ -756,7 +757,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("not json at all"))
                 .andExpect(status().isNoContent());
-        pageViewCounter.awaitIdle(java.time.Duration.ofSeconds(10));
+        pageViewCounter.awaitIdle(Duration.ofSeconds(10));
 
         com.fasterxml.jackson.databind.JsonNode pages = objectMapper.readTree(mockMvc.perform(get("/api/admin/page-views")
                         .header("Authorization", "Bearer " + adminToken))
@@ -796,7 +797,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                             .content("{\"source\":\"MARKETING\",\"page\":\"/\",\"referrer\":\"" + spam + "\"}"))
                     .andExpect(status().isNoContent());
         }
-        pageViewCounter.awaitIdle(java.time.Duration.ofSeconds(10));
+        pageViewCounter.awaitIdle(Duration.ofSeconds(10));
 
         Integer spamRows = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM page_view_days WHERE referrer_host LIKE '%spam%'", Integer.class);
@@ -812,7 +813,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
     @Test
     @Order(19)
     void aMalformedRequestAnswersItsOwn4xxAndIsNotRecordedAsAServerError() throws Exception {
-        serverErrorRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+        serverErrorRecorder.awaitIdle(Duration.ofSeconds(10));
         Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM server_errors", Integer.class);
 
         mockMvc.perform(post("/public/page-views")
@@ -828,7 +829,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/admin/no-such-route").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNotFound());
 
-        serverErrorRecorder.awaitIdle(java.time.Duration.ofSeconds(10));
+        serverErrorRecorder.awaitIdle(Duration.ofSeconds(10));
         assertEquals(before, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM server_errors", Integer.class));
     }
 
@@ -935,6 +936,100 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + ownerToken))
                 .andExpect(jsonPath("$.account.earlyAccess[0]").value("family_routines"))
                 .andExpect(jsonPath("$.account.earlyAccess[1]").value("timed_routines"));
+    }
+
+    // First workout by sign-up month. March 2020 holds nobody else, so every count here is exact.
+    @Test
+    @Order(22)
+    void firstWorkoutsAreCountedBySignUpMonthFromTheDayTheyWereSaved() throws Exception {
+        Instant signedUp = Instant.parse("2020-03-10T12:00:00Z");
+        long exercise = jdbcTemplate.queryForObject("SELECT TOP(1) id FROM exercises WHERE account_id IS NULL", Long.class);
+        // Within 7 days: the last second counts, and so does a workout dated before the sign-up.
+        workout(householdSince(signedUp), signedUp.plus(Duration.ofDays(7)).minusSeconds(1), null, null, exercise);
+        workout(householdSince(signedUp), signedUp.plusSeconds(600), signedUp.minus(Duration.ofDays(30)), null, exercise);
+        // Later: day 7 on.
+        workout(householdSince(signedUp), signedUp.plus(Duration.ofDays(7)), null, null, exercise);
+        // Not logged: nothing, a workout with no sets, and an import.
+        householdSince(signedUp);
+        workout(householdSince(signedUp), signedUp.plusSeconds(600), null, null, null);
+        long imported = householdSince(signedUp);
+        jdbcTemplate.update("""
+                INSERT INTO import_batches (person_id, created_by_user_id, set_count, session_count, skipped_duplicate_count)
+                SELECT p.id, m.user_id, 1, 1, 0
+                FROM people p JOIN account_memberships m ON m.account_id = p.account_id WHERE p.account_id = ?
+                """, imported);
+        long batch = jdbcTemplate.queryForObject(
+                "SELECT b.id FROM import_batches b JOIN people p ON p.id = b.person_id WHERE p.account_id = ?",
+                Long.class, imported);
+        workout(imported, signedUp.plusSeconds(600), null, batch, exercise);
+
+        // Signed up just now and already logging: too new to be in the share either way.
+        String email = uniqueEmail("firstworkout-new");
+        RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, "New");
+        workout(accountIdForOwner(email), Instant.now(), null, null, exercise);
+
+        // Huddle's own: a starner.co owner's household is left out and counted as left out.
+        com.fasterxml.jackson.databind.JsonNode before = firstWorkouts();
+        String ownEmail = "first-workout-own-" + System.nanoTime() + "@starner.co";
+        RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, ownEmail, "Own");
+        com.fasterxml.jackson.databind.JsonNode after = firstWorkouts();
+        assertEquals(before.get("excludedHouseholds").asLong() + 1, after.get("excludedHouseholds").asLong());
+        assertEquals(before.get("months"), after.get("months"));
+
+        com.fasterxml.jackson.databind.JsonNode march = null;
+        for (var month : after.get("months")) {
+            if ("2020-03".equals(month.get("month").asText())) {
+                march = month;
+            }
+            assertEquals(month.get("newHouseholds").asLong(),
+                    month.get("tooNew").asLong() + month.get("within7Days").asLong()
+                            + month.get("later").asLong() + month.get("never").asLong());
+        }
+        assertEquals(6, march.get("newHouseholds").asLong());
+        assertEquals(0, march.get("tooNew").asLong());
+        assertEquals(2, march.get("within7Days").asLong());
+        assertEquals(1, march.get("later").asLong());
+        assertEquals(3, march.get("never").asLong());
+        // Newest month first. Everyone else in this class signed up just now, so they are all too new.
+        com.fasterxml.jackson.databind.JsonNode newest = after.get("months").get(0);
+        assertTrue(newest.get("tooNew").asLong() >= 1);
+        assertEquals(0, newest.get("within7Days").asLong());
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode firstWorkouts() throws Exception {
+        String adminToken = login(ADMIN_EMAIL, "password123");
+        return objectMapper.readTree(mockMvc.perform(get("/api/admin/page-views")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("firstWorkouts");
+    }
+
+    private long householdSince(Instant signedUp) throws Exception {
+        String email = uniqueEmail("firstworkout");
+        RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, "Fresh");
+        long accountId = accountIdForOwner(email);
+        jdbcTemplate.update("UPDATE accounts SET created_at = ? WHERE id = ?", utc(signedUp), accountId);
+        return accountId;
+    }
+
+    /** A workout saved at {@code savedAt}, for {@code forDate} (or then), with one set if an exercise is given. */
+    private void workout(long accountId, Instant savedAt, Instant forDate, Long importBatchId, Long exerciseId) {
+        java.time.LocalDateTime date = utc(forDate == null ? savedAt : forDate);
+        long personId = jdbcTemplate.queryForObject("SELECT id FROM people WHERE account_id = ?", Long.class, accountId);
+        jdbcTemplate.update("""
+                INSERT INTO workout_sessions (person_id, started_at, last_activity_at, created_at, import_batch_id)
+                VALUES (?, ?, ?, ?, ?)
+                """, personId, date, date, utc(savedAt), importBatchId);
+        if (exerciseId != null) {
+            jdbcTemplate.update("""
+                    INSERT INTO workout_sets (session_id, person_id, exercise_id, weight, reps, unit, created_at)
+                    SELECT MAX(id), person_id, ?, 0, 8, 'lb', ? FROM workout_sessions WHERE person_id = ? GROUP BY person_id
+                    """, exerciseId, date, personId);
+        }
+    }
+
+    private static java.time.LocalDateTime utc(Instant instant) {
+        return java.time.LocalDateTime.ofInstant(instant, java.time.ZoneOffset.UTC);
     }
 
     private com.fasterxml.jackson.databind.JsonNode earlyAccessRow(long accountId) throws Exception {

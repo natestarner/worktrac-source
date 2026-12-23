@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -152,6 +153,57 @@ public class AdminObservabilityRepository {
                 rs.getLong("marketing_views"), rs.getLong("sign_up_views"), rs.getLong("sign_ups_started"),
                 rs.getLong("households_created"), rs.getLong("logged_a_workout")),
                 from, from, utc(since), utc(since), utc(since));
+    }
+
+    // Huddle's own households: an admin's, or one owned by a starner.co login (which covers the e2e
+    // suite's addresses, TestDataCleanupService.CURRENT_EMAIL_PATTERN).
+    private static final String OWN_HOUSEHOLD = """
+            EXISTS (SELECT 1 FROM account_memberships m JOIN users u ON u.id = m.user_id
+                    WHERE m.account_id = a.id AND m.account_role = 'OWNER'
+                      AND (u.role = 'ADMIN' OR u.email LIKE '%@starner.co'))
+            """;
+
+    /**
+     * When new households first log a workout, by sign-up month. Read from the workouts themselves, so
+     * it covers every past month and tracks nothing new.
+     *
+     * <p>A workout counts from when it was saved ({@code created_at}), not the date it is for: logging
+     * last week's workout on day one is a first-day workout. It needs at least one set, and an import
+     * doesn't count, since bringing in old data is not logging a workout.
+     */
+    public AdminPageViewsDto.FirstWorkouts firstWorkouts(Instant now) {
+        LocalDateTime weekAgo = utc(now).minusDays(7);
+        List<AdminPageViewsDto.FirstWorkoutMonth> months = jdbc.query("""
+                SELECT h.sign_up_year, h.sign_up_month,
+                       COUNT(*) AS new_households,
+                       SUM(CASE WHEN h.created_at > ? THEN 1 ELSE 0 END) AS too_new,
+                       SUM(CASE WHEN h.created_at <= ? AND h.first_workout_at < DATEADD(DAY, 7, h.created_at)
+                                THEN 1 ELSE 0 END) AS within_7_days,
+                       SUM(CASE WHEN h.created_at <= ? AND h.first_workout_at >= DATEADD(DAY, 7, h.created_at)
+                                THEN 1 ELSE 0 END) AS later,
+                       SUM(CASE WHEN h.created_at <= ? AND h.first_workout_at IS NULL THEN 1 ELSE 0 END) AS never
+                FROM (
+                    SELECT a.created_at, YEAR(a.created_at) AS sign_up_year, MONTH(a.created_at) AS sign_up_month,
+                           first_workout.first_workout_at
+                    FROM accounts a
+                    LEFT JOIN (
+                        SELECT p.account_id, MIN(s.created_at) AS first_workout_at
+                        FROM workout_sessions s
+                        JOIN people p ON p.id = s.person_id
+                        WHERE s.import_batch_id IS NULL
+                          AND EXISTS (SELECT 1 FROM workout_sets w WHERE w.session_id = s.id)
+                        GROUP BY p.account_id
+                    ) first_workout ON first_workout.account_id = a.id
+                    WHERE NOT %s
+                ) h
+                GROUP BY h.sign_up_year, h.sign_up_month
+                ORDER BY h.sign_up_year DESC, h.sign_up_month DESC
+                """.formatted(OWN_HOUSEHOLD), (rs, rowNum) -> new AdminPageViewsDto.FirstWorkoutMonth(
+                YearMonth.of(rs.getInt("sign_up_year"), rs.getInt("sign_up_month")),
+                rs.getLong("new_households"), rs.getLong("too_new"), rs.getLong("within_7_days"),
+                rs.getLong("later"), rs.getLong("never")), weekAgo, weekAgo, weekAgo, weekAgo);
+        Long excluded = jdbc.queryForObject("SELECT COUNT(*) FROM accounts a WHERE " + OWN_HOUSEHOLD, Long.class);
+        return new AdminPageViewsDto.FirstWorkouts(months, excluded == null ? 0 : excluded);
     }
 
     private static LocalDateTime utc(Instant instant) {
