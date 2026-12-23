@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useExerciseScreen } from './useExerciseScreen';
 import ExerciseSearchScreen from './ExerciseSearchScreen';
 import { EXERCISE_SEARCH_PATH, LOG_PATH, keptSearchState } from './searchRoute';
-import { queryClient, refreshHistoryForEveryone, CREATE_EXERCISE_MUTATION_KEY } from '../../lib/queryClient';
+import { queryClient, refreshHistoryForEveryone, isUnsyncedWrite, CREATE_EXERCISE_MUTATION_KEY } from '../../lib/queryClient';
 import { buildHistoryPrFlags } from '../../utils/historyPrFlags';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
@@ -298,9 +298,42 @@ export default function LogTab() {
   // up for this person: the routine is over, whatever they choose, so its old step card would only
   // show "1 of 3" behind the question (Duet, Dec 16).
   const routineSavedInPlayer = !!endSheet?.routine?.saved && String(endSheet.personId) === String(activePersonId);
-  const selectedExercise = selectedExerciseId
-    ? personExercises.find((e) => e.id === selectedExerciseId) || catalog.find((e) => e.id === selectedExerciseId) || null
-    : null;
+  // A reload within a second of a create landing restores lists saved before it (the query cache is
+  // written at most once a second), while the URL already names the real id. They may still hold the
+  // exercise under its temp id, so a row whose temp id resolves to the open one is it, handed on under
+  // the real id. Memoized, or that rewritten row would be a new object every render (#651).
+  const selectedExercise = useMemo(() => {
+    if (!selectedExerciseId) return null;
+    const lists = [personExercises, catalog];
+    for (const list of lists) {
+      const row = list.find((e) => e.id === selectedExerciseId);
+      if (row) return row;
+    }
+    for (const list of lists) {
+      const row = list.find((e) => resolveExerciseId(e.id) === selectedExerciseId);
+      if (row) return { ...row, id: selectedExerciseId };
+    }
+    return null;
+  }, [selectedExerciseId, personExercises, catalog]);
+
+  // Or the restored lists predate the exercise altogether. They look fresh, so nothing would fetch them
+  // for up to a minute and the Log page stood in for the exercise: fetch both, once per exercise.
+  // Never while a create is waiting to sync: its row lives only in these lists and a fetch would drop
+  // it (offline-internals.md). That create refreshes them itself when it lands.
+  const listsLoaded = !personExercisesLoading && !catalogLoading && !catalogUnavailable;
+  const lookedForExerciseRef = useRef(null);
+  useEffect(() => {
+    if (!selectedExerciseId || selectedExercise || !listsLoaded || isTempExerciseId(selectedExerciseId)) return;
+    if (lookedForExerciseRef.current === selectedExerciseId) return;
+    const createWaiting = queryClient
+      .getMutationCache()
+      .findAll({ mutationKey: CREATE_EXERCISE_MUTATION_KEY })
+      .some((m) => isUnsyncedWrite({ status: m.state.status, errorStatus: m.state.error?.status }));
+    if (createWaiting) return;
+    lookedForExerciseRef.current = selectedExerciseId;
+    refetchPersonExercises();
+    refetchCatalog();
+  }, [selectedExerciseId, selectedExercise, listsLoaded, refetchPersonExercises, refetchCatalog]);
   const serverSessionEntries = activeSessionId ? history.find((s) => s.id === activeSessionId)?.entries ?? [] : [];
   // The live workout's entries leave out sets still queued from a workout already ended (liveOnly):
   // offline neither workout has a server id, so the next one counted them -- a routine started again
@@ -412,9 +445,10 @@ export default function LogTab() {
     // Catch-up before subscribing: the subscription below only ever sees mappings recorded from
     // NOW on, and a create can sync while this component is unmounted -- another tab, or during
     // boot before this effect runs -- so a temp selection restored from persisted state may
-    // already have a real id waiting in the map. Resolving here rather than in the
+    // already have a real id waiting in the map. Resolving the OPEN id here rather than in the
     // `selectedExercise` lookup above is deliberate: the map is a mutable module singleton that
-    // triggers no re-render, so reading it during render would paint a stale answer.
+    // triggers no re-render, so reading it during render would paint a stale answer. (The lookup
+    // resolves the ROWS' ids, for an open id that is already real, whose mapping came first.)
     if (isTempExerciseId(selectedExerciseId)) {
       const resolved = resolveExerciseId(selectedExerciseId);
       if (resolved !== selectedExerciseId) switchExercise(resolved);
