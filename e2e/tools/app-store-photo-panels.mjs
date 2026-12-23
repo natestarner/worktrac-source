@@ -65,7 +65,8 @@ const PANELS = [
   { scene: '01-every-set', hero: true },
   { scene: '02-log-for-anyone', shot: '01-log-mid-workout', switcher: true,
     title: 'Log a set for<br><em>anyone</em> in the house', sub: 'Switch people with one tap.' },
-  { scene: '03-routine-player', shot: '10-routine-player',
+  // Raised on the phone so the third person's target shows whole, right under a caption about targets.
+  { scene: '03-routine-player', shot: '10-routine-player', raised: true,
     title: 'One routine,<br><em>the whole crew</em>', sub: 'Everyone&rsquo;s own targets.' },
   { scene: '04-ai-apps', shot: '11-ai-apps', ai: true,
     title: 'Ask AI about<br><em>your training</em>', sub: 'Connect Claude, ChatGPT or Grok<br>with Huddle Plus. Read-only.',
@@ -88,7 +89,7 @@ const PANELS = [
 const FAMILIES = {
   phone: {
     prefix: 'iphone', bezel: PHONE_BEZEL, W: 1320, H: 2868,
-    frame: { w: 1470, h: 3000, x: 75, y: 66, radius: 190 }, scale: 0.8027, top: 780, asksTop: 1010,
+    frame: { w: 1470, h: 3000, x: 75, y: 66, radius: 190 }, scale: 0.8027, top: 780, asksTop: 1010, raisedTop: 660,
     // iOS draws a status bar the web capture doesn't have, so the capture starts below it.
     sbar: { h: 162, font: 54, pad: '0 96px 0 150px', sig: [70, 44], wifi: [62, 44], batt: [78, 38, 4], gap: 16 },
     type: { pad: 200, heroPad: 330, lockup: 196, lockupGap: 70, h1: 146, h2: 124, sub: 64, subGap: 48 },
@@ -99,7 +100,7 @@ const FAMILIES = {
   },
   tablet: {
     prefix: 'ipad', bezel: TABLET_BEZEL, W: 2064, H: 2752,
-    frame: { w: 2300, h: 3000, x: 118, y: 124, radius: 60 }, scale: 0.739, top: 760, asksTop: 1130,
+    frame: { w: 2300, h: 3000, x: 118, y: 124, radius: 60 }, scale: 0.739, top: 760, asksTop: 1130, raisedTop: 760,
     sbar: { h: 48, font: 28, pad: '0 44px 0 52px', sig: [36, 23], wifi: [32, 23], batt: [42, 20, 2.5], gap: 10 },
     type: { pad: 190, heroPad: 260, lockup: 210, lockupGap: 60, h1: 160, h2: 150, sub: 74, subGap: 44 },
     photo: { left: -305, w: 2500 },
@@ -130,7 +131,7 @@ const html = (L, H, shots, bars) => {
         <img class="lockup" src="${lockup}" alt="Huddle">
         <h1>Every set.<br>Every rep.<br><em>Everyone.</em></h1>
         <p class="sub">Celebrate your PRs together.</p></section>`
-    : `<section class="panel${p.switcher ? ' switcher' : ''}${p.questions ? ' asks' : ''}${i > 1 ? ' glow' : ''}" style="left:${i * W}px">
+    : `<section class="panel${p.switcher ? ' switcher' : ''}${p.questions ? ' asks' : ''}${p.raised ? ' raised' : ''}${i > 1 ? ' glow' : ''}" style="left:${i * W}px">
         <h2>${p.title}</h2><p class="sub">${p.sub}</p>
         ${p.questions ? `<div class="questions">${p.questions.map((q) => `<span>${q}</span>`).join('')}</div>` : ''}
         ${p.switcher ? '<div class="callout"><div class="crop"></div></div>' : ''}${device(i)}</section>`;
@@ -195,6 +196,7 @@ const html = (L, H, shots, bars) => {
     font-size: ${0.78 * T.sub}px; font-weight: 500; line-height: 1.28; color: var(--ink);
     background: rgba(247, 245, 241, 0.12); border: 2px solid rgba(247, 245, 241, 0.22); }
   .asks .dev { top: ${L.asksTop}px; }
+  .raised .dev { top: ${L.raisedTop}px; }
 
   /* Panel 2 only: the person switcher lifted over its own row, the rest of the screen dimmed ~20%. */
   .switcher .scr::after { content: ''; position: absolute; inset: 0; background: rgba(24, 22, 20, 0.2); }
