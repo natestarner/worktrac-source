@@ -1,6 +1,8 @@
 import ActivityKit
 import Capacitor
 import Foundation
+import UIKit
+import UserNotifications
 
 /// The page's side of the Lock Screen card (lib/native/liveActivity.js). The page says what the card
 /// says; this puts it up, changes it and takes it down. It never decides anything about a workout.
@@ -99,6 +101,15 @@ final class LiveActivityCard {
     /// are for when iOS keeps this process going with the page frozen, which only a workout session does.
     private var ahead: [Face] = []
     private var timer: Timer?
+    /// The change whose notification has been taken back, and how long before it that happens.
+    private var quieted: Date?
+    private static let quietLead: TimeInterval = 2
+
+    private var current: Card? {
+        Card.activities.first(where: { $0.activityState == .active || $0.activityState == .stale })
+    }
+
+    private var isUp: Bool { current != nil && ActivityAuthorizationInfo().areActivitiesEnabled }
 
     func show(_ face: Face, ahead: [Face]) {
         asked = true
@@ -111,7 +122,9 @@ final class LiveActivityCard {
         timer?.invalidate()
         timer = nil
         guard let next = ahead.first?.at else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: max(0, next.timeIntervalSinceNow), repeats: false) { _ in
+        // First to take back the step's notification, then to make the change.
+        let wake = quieted == next ? next : next.addingTimeInterval(-Self.quietLead)
+        timer = Timer.scheduledTimer(withTimeInterval: max(0, wake.timeIntervalSinceNow), repeats: false) { _ in
             Task { @MainActor in LiveActivityCard.shared.moveOn() }
         }
     }
@@ -121,9 +134,31 @@ final class LiveActivityCard {
         var due: Face?
         while let first = ahead.first, let at = first.at, at.timeIntervalSinceNow <= 0.05 { due = ahead.removeFirst() }
         if let due = due {
-            enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate) }
+            // Out of sight, the card says so with a sound. In sight, the page has its own.
+            let alert = UIApplication.shared.applicationState != .active
+            enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate, alert: alert) }
+        }
+        if let next = ahead.first?.at, next.timeIntervalSinceNow <= Self.quietLead + 0.05 {
+            quieted = next
+            if isUp { Self.takeBackNotification(for: next) }
         }
         waitForNext()
+    }
+
+    /// The page left a notification for every coming step (lib/native/notifications.js), for when this
+    /// process is stopped or the card isn't there. Each is taken back only seconds before the card says the
+    /// same thing, so if iOS stops us the rest still come.
+    private static func takeBackNotification(for at: Date) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            let ids = requests.filter { request in
+                guard let extra = request.content.userInfo["cap_extra"] as? [String: Any],
+                      extra["kind"] as? String == "step",
+                      let its = (extra["at"] as? NSNumber)?.doubleValue else { return false }
+                return abs(its.asDate.timeIntervalSince(at)) < 1
+            }.map { $0.identifier }
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
     }
 
     func end() {
@@ -145,12 +180,14 @@ final class LiveActivityCard {
         }
     }
 
-    private func apply(key: String, state: HuddleActivityAttributes.ContentState, staleDate: Date?) async {
+    private func apply(key: String, state: HuddleActivityAttributes.ContentState, staleDate: Date?, alert: Bool = false) async {
         let content = ActivityContent(state: state, staleDate: staleDate)
         // Including one an earlier launch put up: it is adopted, not replaced.
-        if let card = Card.activities.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
+        if let card = current {
             shownKey = key
-            await card.update(content)
+            // An iPhone lights up and shows the card itself; the words are only for a paired Watch.
+            let sound = AlertConfiguration(title: "\(state.title)", body: "\(state.detail)", sound: .named("step.wav"))
+            await card.update(content, alertConfiguration: alert ? sound : nil)
             NotificationCenter.default.post(name: Self.changed, object: nil)
             return
         }
