@@ -9,6 +9,7 @@
  *   PHONE_BEZEL   Apple's "iPhone 18 Pro Max - Black - Portrait.png"      (Bezel-iPhone-18.dmg)
  *   TABLET_BEZEL  Apple's "iPad Pro (M5) 13" - Space Black - Portrait.png" (Bezel-iPad-Pro-(M5).dmg)
  *                 both from developer.apple.com/design/resources, Product Bezels
+ *   AI_PANEL=1    include the AI apps panel (needs the 11-ai-apps capture: AI_APPS=1 there)
  *   DEVICES       iphone63,iphone,ipad (default all three; a family whose bezel isn't given is skipped)
  *
  * Neither the photo nor a bezel is in this repo, and none may be: the repo is public, and
@@ -35,6 +36,11 @@
  *  - On the iPhone the lifted switcher stays the phone's width, with "+ Add person" cut off at its
  *    own right edge: "and more people" without the strip breaking out. On the iPad the row is
  *    short enough that the whole button shows, as it does in the app.
+ *  - Order and the two newer panels (the concepts sheet, Dec 13): the routine player third, so it
+ *    shows in search results, then the AI panel. The AI apps are named in plain text, smaller than
+ *    Huddle's own words: no logos in the caption art and no picture of their apps (Apple 5.2.1, the
+ *    makers' brand rules). The panel says "Huddle Plus" because Apple wants paid features marked
+ *    (2.3.2). Its two questions are word for word from marketing/ai.html, as plain text.
  *  - Apple's frames are used unmodified (Apple's guidelines); only a drop shadow is added.
  */
 import { chromium } from 'playwright';
@@ -45,6 +51,7 @@ import { pathToFileURL } from 'node:url';
 
 const [IN, OUT] = process.argv.slice(2);
 const { HERO_PHOTO, PHONE_BEZEL, TABLET_BEZEL } = process.env;
+const AI_PANEL = process.env.AI_PANEL === '1';
 if (!IN || !OUT || !HERO_PHOTO || !(PHONE_BEZEL || TABLET_BEZEL)) {
   throw new Error('usage: HERO_PHOTO=<jpg> PHONE_BEZEL=<png> TABLET_BEZEL=<png> node tools/app-store-photo-panels.mjs <shotsDir> <outDir>');
 }
@@ -52,28 +59,28 @@ const url = (p) => pathToFileURL(resolve(p)).href;
 
 // Store order. `shot` is the raw capture's scene name from app-store-shots.mjs, per family. The iPad
 // has no separate progress-chart capture, so its two Trends captures swap jobs: the muscles capture
-// (whose lower half is the est.-1RM trend line) carries "make progress" in panel 3, and the overview
-// (calendar, weekly bars, then the muscles card) carries "every muscle" in panel 7 (Nate, 2026-11-20).
+// (whose lower half is the est.-1RM trend line) carries "make progress", and the overview
+// (calendar, weekly bars, then the muscles card) carries "every muscle" (Nate, 2026-11-20).
 const PANELS = [
   { scene: '01-every-set', hero: true },
   { scene: '02-log-for-anyone', shot: '01-log-mid-workout', switcher: true,
     title: 'Log a set for<br><em>anyone</em> in the house', sub: 'Switch people with one tap.' },
-  { scene: '03-progress-chart', shot: { phone: '03-progress-chart', tablet: '08-muscles' },
-    title: 'Watch each other<br><em>make progress</em>', sub: 'Charts and personal bests<br>for every person.' },
-  { scene: '04-pr-celebration', shot: '02-pr-celebration',
+  { scene: '03-routine-player', shot: '10-routine-player',
+    title: 'One timer for<br><em>the whole family</em>', sub: 'Everyone&rsquo;s own targets,<br>round by round.' },
+  { scene: '04-ai-apps', shot: '11-ai-apps', ai: true,
+    title: 'Ask AI about<br><em>your training</em>', sub: 'Connect Claude, ChatGPT or Grok<br>with Huddle Plus. Read-only.',
+    questions: ['How has my squat changed since the summer?', 'What personal records did I set this month?'] },
+  { scene: '05-pr-celebration', shot: '02-pr-celebration',
     title: 'Celebrate<br><em>every PR</em>', sub: 'Records spotted the moment<br>you lift them.' },
-  { scene: '05-prs', shot: '05-prs',
+  { scene: '06-progress-chart', shot: { phone: '03-progress-chart', tablet: '08-muscles' },
+    title: 'Watch each other<br><em>make progress</em>', sub: 'Charts and personal bests<br>for every person.' },
+  { scene: '07-prs', shot: '05-prs',
     title: 'Every best,<br><em>in one place</em>', sub: 'Recomputed from<br>your actual sets.' },
-  { scene: '06-no-signal', shot: '06-history',
+  { scene: '08-no-signal', shot: '06-history',
     title: 'Works with<br><em>no signal</em>', sub: 'Sets save on your phone first,<br>then sync.' },
-  { scene: '07-muscles', shot: { phone: '08-muscles', tablet: '04-trends-overview' },
+  { scene: '09-muscles', shot: { phone: '08-muscles', tablet: '04-trends-overview' },
     title: 'Every muscle,<br><em>counted</em>', sub: 'Sets per muscle,<br>shaded on the body.' },
-  // Huddle 2.0 (Nate, Dec 13): family and timed routines.
-  { scene: '08-routine-player', shot: '10-routine-player',
-    title: 'Work out<br><em>together</em>', sub: 'One clock, everyone&rsquo;s<br>own targets.' },
-  { scene: '09-routine-builder', shot: '09-routine-builder',
-    title: 'Build a<br><em>routine</em>', sub: 'Warm-up, rounds,<br>cool-down.' },
-];
+].filter((p) => AI_PANEL || !p.ai);
 
 // One layout per device family. `frame` is Apple's PNG and where its screen opening sits; the raw
 // capture is exactly the opening's size, so it drops in at 1:1. A different frame file would need
@@ -81,7 +88,7 @@ const PANELS = [
 const FAMILIES = {
   phone: {
     prefix: 'iphone', bezel: PHONE_BEZEL, W: 1320, H: 2868,
-    frame: { w: 1470, h: 3000, x: 75, y: 66, radius: 190 }, scale: 0.8027, top: 780,
+    frame: { w: 1470, h: 3000, x: 75, y: 66, radius: 190 }, scale: 0.8027, top: 780, asksTop: 1010,
     // iOS draws a status bar the web capture doesn't have, so the capture starts below it.
     sbar: { h: 162, font: 54, pad: '0 96px 0 150px', sig: [70, 44], wifi: [62, 44], batt: [78, 38, 4], gap: 16 },
     type: { pad: 200, heroPad: 330, lockup: 196, lockupGap: 70, h1: 146, h2: 124, sub: 64, subGap: 48 },
@@ -92,12 +99,12 @@ const FAMILIES = {
   },
   tablet: {
     prefix: 'ipad', bezel: TABLET_BEZEL, W: 2064, H: 2752,
-    frame: { w: 2300, h: 3000, x: 118, y: 124, radius: 60 }, scale: 0.739, top: 760,
+    frame: { w: 2300, h: 3000, x: 118, y: 124, radius: 60 }, scale: 0.739, top: 760, asksTop: 1130,
     sbar: { h: 48, font: 28, pad: '0 44px 0 52px', sig: [36, 23], wifi: [32, 23], batt: [42, 20, 2.5], gap: 10 },
     type: { pad: 190, heroPad: 260, lockup: 210, lockupGap: 60, h1: 160, h2: 150, sub: 74, subGap: 44 },
     photo: { left: -305, w: 2500 },
-    // The iPad's switcher row (log capture x 30-960, y 150-262) at 0.89x, centred over the real row.
-    callout: { left: 262, top: 975, crop: [828, 100], bg: [1837, -27, -134], pad: '14px 18px', radius: 40 },
+    // The iPad's switcher row (log capture x 215-1105, y 150-262) at 0.89x, centred over the real row.
+    callout: { left: 343, top: 975, crop: [792, 100], bg: [1837, -191, -134], pad: '14px 18px', radius: 40 },
   },
 };
 
@@ -123,8 +130,9 @@ const html = (L, H, shots, bars) => {
         <img class="lockup" src="${lockup}" alt="Huddle">
         <h1>Every set.<br>Every rep.<br><em>Everyone.</em></h1>
         <p class="sub">Celebrate your PRs together.</p></section>`
-    : `<section class="panel${p.switcher ? ' switcher' : ''}${i > 1 ? ' glow' : ''}" style="left:${i * W}px">
+    : `<section class="panel${p.switcher ? ' switcher' : ''}${p.questions ? ' asks' : ''}${i > 1 ? ' glow' : ''}" style="left:${i * W}px">
         <h2>${p.title}</h2><p class="sub">${p.sub}</p>
+        ${p.questions ? `<div class="questions">${p.questions.map((q) => `<span>${q}</span>`).join('')}</div>` : ''}
         ${p.switcher ? '<div class="callout"><div class="crop"></div></div>' : ''}${device(i)}</section>`;
   return `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&display=block">
@@ -180,6 +188,13 @@ const html = (L, H, shots, bars) => {
   .batt { width: ${S.batt[0]}px; height: ${S.batt[1]}px; border: ${S.batt[2]}px solid var(--dark); border-radius: ${S.batt[1] * 0.29}px; position: relative; }
   .batt::before { content: ''; position: absolute; inset: ${S.batt[2]}px; right: ${S.batt[0] * 0.18}px; background: var(--dark); border-radius: ${S.batt[1] * 0.13}px; }
   .shot { display: block; width: ${W}px; height: ${L.H - S.h}px; object-fit: cover; object-position: top; }
+
+  /* The AI panel only: example questions between the caption and a device moved down to clear them. */
+  .questions { display: flex; flex-direction: column; align-items: center; gap: ${0.4 * T.sub}px; margin-top: ${0.8 * T.sub}px; }
+  .questions span { padding: ${0.34 * T.sub}px ${0.75 * T.sub}px; border-radius: 999px; white-space: nowrap;
+    font-size: ${0.78 * T.sub}px; font-weight: 500; line-height: 1.28; color: var(--ink);
+    background: rgba(247, 245, 241, 0.12); border: 2px solid rgba(247, 245, 241, 0.22); }
+  .asks .dev { top: ${L.asksTop}px; }
 
   /* Panel 2 only: the person switcher lifted over its own row, the rest of the screen dimmed ~20%. */
   .switcher .scr::after { content: ''; position: absolute; inset: 0; background: rgba(24, 22, 20, 0.2); }

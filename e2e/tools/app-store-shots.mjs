@@ -20,6 +20,11 @@
  *                           timed routine starts a workout). Off by default, so pointing this at the
  *                           production reviewer account changes nothing.
  *
+ *   AI_APPS=1               also capture Settings' "Connected AI apps" (read-only). Needs a household on
+ *                           Plus with Claude, ChatGPT and Grok all connected to its owner, each
+ *                           sharing Alex, Sam and Jordan. It stops rather than capture an app that
+ *                           isn't connected, or the Plus upsell.
+ *
  * The routine scenes (Huddle 2.0) need the family timed routine demo-household.mjs writes
  * ("Saturday Circuit"; --family-routine adds it to an account already seeded). The builder scene is
  * read-only; the player scene starts it for all three, captures the first circuit step, then ends it
@@ -49,6 +54,7 @@ const FRONTEND = process.env.FRONTEND || 'http://localhost:3001';
 const OUT = process.argv[2] || './app-store-shots';
 const { EMAIL, PASSWORD } = process.env;
 const ALLOW_WRITES = process.env.ALLOW_WRITES === '1';
+const AI_APPS = process.env.AI_APPS === '1';
 const DEVICES = {
   iphone63: { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   iphone: { viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
@@ -203,9 +209,25 @@ async function capture(device) {
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.waitForURL(/\/app\/routines(\/\d+)?$/);
 
+  if (AI_APPS) await aiAppsScene();
   if (ALLOW_WRITES) await routinePlayerScene();
   if (ALLOW_WRITES) await writeScenes();
   await ctx.close();
+
+  // Settings' own page for the AI connections. Never presses Set up or Disconnect.
+  async function aiAppsScene() {
+    await page.goto(`${FRONTEND}/app/settings/ai`);
+    await page.getByRole('heading', { name: 'Connected AI apps' }).waitFor();
+    await settle();
+    const rows = await page.getByTestId('ai-connection').allInnerTexts();
+    const ready = rows.length === 3 && ['Claude', 'ChatGPT', 'Grok'].every((app) =>
+      rows.some((row) => row.includes(app) && ['Alex', 'Sam', 'Jordan'].every((name) => row.includes(name))));
+    if (!ready) throw new Error('connect Claude, ChatGPT and Grok to this account first, each sharing Alex, Sam and Jordan');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await park(page.getByRole('heading', { name: 'Connected AI apps' }), 12);
+    await shot('11-ai-apps');
+    await tab('Log');
+  }
 
   async function routinePlayerScene() {
     const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
@@ -267,6 +289,9 @@ async function capture(device) {
       for (const [w, r] of device === 'iphone63' ? WORKING_SETS.slice(0, 1) : WORKING_SETS) await logSet(w, r);
       // A minute on the rest clock reads as the middle of a workout; a few seconds reads as a demo.
       await page.waitForTimeout(72_000);
+      // Logging scrolls the page to reach the button. Panel 2 of app-store-photo-panels.mjs crops the
+      // person row out of this capture at a fixed place, so it is always taken from the top.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await shot('01-log-mid-workout');
 
       await logSet(...RECORD_SET);
