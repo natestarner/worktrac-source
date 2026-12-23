@@ -5,7 +5,8 @@ paths:
 
 # Flyway migration rules
 
-- **NEVER edit or rename a migration that has already been applied** — create a new one.
+- **NEVER edit or rename a migration that has already been applied** — create a new one. "Applied" is
+  "on main". `scripts/check-applied-migrations.sh` enforces it, as a Claude Code hook and in CI.
 - One logical change per file (don't combine table creates).
 - Descriptive names: `V3__add_email_verified_to_users.sql`, not `V3__update.sql`.
 - Seed/reference data goes in migrations too (e.g. `V4__seed_roles.sql`).
