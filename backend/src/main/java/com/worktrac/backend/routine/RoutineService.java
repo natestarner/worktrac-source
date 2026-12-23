@@ -15,6 +15,7 @@ import com.worktrac.backend.membership.MemberPersonName;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.reminder.ClientReminderService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +46,7 @@ public class RoutineService {
     private final AccountRepository accountRepository;
     private final RoutineListOrder listOrder;
     private final RoutineLinks links;
+    private final ClientReminderService clientReminders;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
@@ -52,7 +54,8 @@ public class RoutineService {
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
-                           Clock clock) {
+                           ClientReminderService clientReminders, Clock clock) {
+        this.clientReminders = clientReminders;
         this.links = links;
         this.listOrder = listOrder;
         this.targets = targets;
@@ -295,6 +298,9 @@ public class RoutineService {
 
             copies.add(single(access, target, copy));
             favorite(target, exercises);
+            if (Boolean.TRUE.equals(request.letThemKnow())) {
+                clientReminders.routineAssigned(access, target, copy.getName());
+            }
         }
         return copies;
     }

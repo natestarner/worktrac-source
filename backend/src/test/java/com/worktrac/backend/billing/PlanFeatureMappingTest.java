@@ -116,6 +116,8 @@ class PlanFeatureMappingTest {
         @Test
         void grantsTheRosterAndCheckInsEntryPoints() {
             assertThat(BillingPlan.PRO.features()).contains(PlanFeature.ROSTER, PlanFeature.CHECK_INS);
+            assertThat(BillingPlan.PRO.has(PlanFeature.CLIENT_REMINDERS)).isTrue();
+            assertThat(BillingPlan.PLUS.has(PlanFeature.CLIENT_REMINDERS)).isFalse();
         }
 
         @Test

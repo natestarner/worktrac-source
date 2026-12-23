@@ -28,9 +28,11 @@ export const PLAN_FEATURES = {
   // CHECK_INS gates the account menu's "Check-ins" entry point only -- the route and its endpoints
   // carry no plan check at all, the same ENTRY-POINT-ONLY shape as ROSTER.
   //
+  // CLIENT_REMINDERS is the bell on the roster and "Let them know" on Copy to. The server refuses this one.
+  //
   // ⚠️ Pro has AI_CONNECTIONS but NOT AI_HOUSEHOLD_SHARING -- the one thing Plus has that Pro does
   // not (BillingPlan.proFeatures): a trainer's AI app reads only the trainer's own training in v1.
-  PRO: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE', 'AI_CONNECTIONS', 'PRIVATE_MEMBERS', 'ROSTER', 'CHECK_INS'],
+  PRO: ['FULL_HISTORY', 'DATA_IMPORT', 'MEMBER_LOGINS', 'MANAGER_ROLE', 'AI_CONNECTIONS', 'PRIVATE_MEMBERS', 'ROSTER', 'CHECK_INS', 'CLIENT_REMINDERS'],
 };
 
 /**
