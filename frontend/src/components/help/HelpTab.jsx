@@ -659,7 +659,10 @@ export default function HelpTab() {
             </p>
             <p>
               The first time, your iPhone asks whether to turn on Huddle&rsquo;s shortcuts, with one of
-              your routines as an example. Tap <T>Turn On</T>, then say it again.
+              your routines as an example. Tap <T>Turn On</T>, then say it again. If you tapped{' '}
+              <T>Cancel</T>, Siri says Huddle hasn&rsquo;t added support for that. To turn it back on,
+              open Apple&rsquo;s Shortcuts app, tap Huddle under Apps, tap the <T>i</T> button and turn
+              on Siri.
             </p>
           </>
         ) : null}
