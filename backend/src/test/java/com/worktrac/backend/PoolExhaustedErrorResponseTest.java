@@ -24,7 +24,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.Connection;
+import java.sql.SQLTransientConnectionException;
 import java.util.ArrayList;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -46,8 +48,10 @@ class PoolExhaustedErrorResponseTest extends AbstractIntegrationTest {
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registerDatasource(registry, PoolExhaustedErrorResponseTest.class);
-        // Hikari's own minimum, so each refused request takes a quarter of a second rather than ten.
-        registry.add("spring.datasource.hikari.connection-timeout", () -> "250");
+        // A small pool, quick to use up, and a second rather than ten for each refused request.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "5");
+        registry.add("spring.datasource.hikari.minimum-idle", () -> "5");
+        registry.add("spring.datasource.hikari.connection-timeout", () -> "1000");
     }
 
     @LocalServerPort
@@ -73,8 +77,17 @@ class PoolExhaustedErrorResponseTest extends AbstractIntegrationTest {
         for (Connection connection : taken) connection.close();
     }
 
+    // Keeps asking until every connection is held: on a busy CI runner opening one can outlast the short
+    // timeout above, which is the pool still filling, not the pool exhausted.
     private void exhaustThePool() throws Exception {
-        for (int i = 0; i < dataSource.getMaximumPoolSize(); i++) taken.add(dataSource.getConnection());
+        Instant giveUp = Instant.now().plusSeconds(30);
+        while (taken.size() < dataSource.getMaximumPoolSize()) {
+            try {
+                taken.add(dataSource.getConnection());
+            } catch (SQLTransientConnectionException stillFilling) {
+                if (Instant.now().isAfter(giveUp)) throw stillFilling;
+            }
+        }
     }
 
     @Test
