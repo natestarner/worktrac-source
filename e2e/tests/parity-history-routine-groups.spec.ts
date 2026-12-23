@@ -3,6 +3,7 @@ import { registerHousehold, setEarlyAccess } from './support/auth';
 import {
   addExercisesToRoutine,
   addExerciseToRoutine,
+  backToPicker,
   dismissPrCelebration,
   pickExercise,
   routineBuilder,
@@ -31,7 +32,6 @@ async function openTab(page: Page, name: string, url: RegExp) {
 
 // Log one set of an exercise opened from the exercise list, the way a self-paced routine is often done.
 async function logFromTheList(page: Page, name: string) {
-  await openTab(page, 'Log', /\/app\/log/);
   await pickExercise(page, name);
   await tapLogSet(page);
   await dismissPrCelebration(page);
@@ -62,10 +62,12 @@ forEachConnectivityMode<void>('History groups the routine and what was added to 
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
     // One exercise that is not in the routine, then one that is, both from the exercise list.
+    await backToPicker(page);
     await logFromTheList(page, SQUAT);
   },
 
   assert: async (page) => {
+    await backToPicker(page);
     await logFromTheList(page, PRESS);
   },
 
