@@ -60,6 +60,7 @@ describe('AddPersonModal validation', () => {
   it('starts on the first color nobody has, and adds with the one chosen instead', async () => {
     useAuth.mockReturnValue({ refreshPeople, people: [{ id: 1, name: 'Nate', color: 'terracotta' }] });
     render(<AddPersonModal onClose={vi.fn()} />);
+    expect(screen.getByText('Profile color')).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
     expect(screen.getByText('Blue')).toBeInTheDocument();
     expect(screen.getByText('Sam\u2019s color')).toBeInTheDocument();

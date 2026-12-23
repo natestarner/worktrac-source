@@ -529,4 +529,77 @@ describe('AddEditExerciseModal', () => {
       expect(row).toHaveAccessibleDescription('Chest · helped by Triceps');
     });
   });
+
+  // The picture: optional, create-only here, prefilled like the muscles, and carried on the temp row
+  // and the queued create.
+  describe('picture', () => {
+    const LIBRARY = [
+      { id: 1, name: 'Air Squat', isGlobal: true, imageKey: 'air-squat' },
+      { id: 2, name: 'Barbell Back Squat', isGlobal: true, imageKey: 'barbell-back-squat' },
+      { id: 3, name: 'Kettlebell Swing', isGlobal: true, imageKey: 'kettlebell-swing' },
+    ];
+    async function open(name) {
+      listExercises.mockResolvedValue(LIBRARY);
+      const onSaved = vi.fn();
+      const onClose = vi.fn();
+      renderWithQuery(<AddEditExerciseModal exercise={null} personId={5} onClose={onClose} onSaved={onSaved} />);
+      fireEvent.change(screen.getByPlaceholderText('Exercise name'), { target: { value: name } });
+      return { onSaved, onClose, row: screen.getByRole('button', { name: 'Picture' }) };
+    }
+
+    it('fills in the closest drawing and saves it with a plain Add', async () => {
+      const { onSaved, row } = await open('Strict form barbell squat');
+      await waitFor(() => expect(row).toHaveAccessibleDescription('Barbell Back Squat Suggested from the name'));
+      fireEvent.click(lastAddButton());
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ imageKey: 'barbell-back-squat', optimistic: true }));
+      await waitFor(() => expect(addExercise).toHaveBeenCalledWith(expect.objectContaining({ imageKey: 'barbell-back-squat' })));
+    });
+
+    it('keeps a picture that was chosen when the name changes, and hands focus back to the row', async () => {
+      const { onSaved, row } = await open('Strict form barbell squat');
+      await waitFor(() => expect(row).toHaveAccessibleDescription(/Barbell Back Squat/));
+      fireEvent.click(row);
+      expect(screen.getByRole('heading', { name: 'Choose a picture' })).toBeInTheDocument();
+      const best = within(screen.getByRole('group', { name: 'Best matches' }));
+      expect(best.getByRole('button', { name: 'Barbell Back Squat' })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Initials' }));
+
+      expect(row).toHaveFocus();
+      expect(row).toHaveAccessibleDescription('Initials');
+      fireEvent.change(screen.getByPlaceholderText('Exercise name'), { target: { value: 'Kettlebell swings slow' } });
+      expect(row).toHaveAccessibleDescription('Initials');
+      fireEvent.click(lastAddButton());
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ imageKey: 'icon-initials' }));
+    });
+
+    it('searches the drawings, and still offers the icons when none match', async () => {
+      const { row } = await open('Strict form barbell squat');
+      await waitFor(() => expect(row).toHaveAccessibleDescription(/Barbell Back Squat/));
+      fireEvent.click(row);
+      fireEvent.change(screen.getByPlaceholderText('Search pictures'), { target: { value: 'swing' } });
+      expect(within(screen.getByRole('group', { name: 'Matching pictures' })).getAllByRole('button')).toHaveLength(1);
+      fireEvent.change(screen.getByPlaceholderText('Search pictures'), { target: { value: 'zzz' } });
+      expect(screen.getByText(/No drawing matches that/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Kettlebell' })).toBeInTheDocument();
+    });
+
+    it('goes back to the form on X or Escape, never closing it', async () => {
+      const { onClose, row } = await open('Strict form barbell squat');
+      fireEvent.click(row);
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('heading', { name: 'Add exercise' })).toBeInTheDocument();
+      fireEvent.click(row);
+      fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+      expect(screen.getByPlaceholderText('Exercise name')).toHaveValue('Strict form barbell squat');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('sends no picture when nothing is close and none was chosen', async () => {
+      const { row } = await open('Qwerty Zorp');
+      expect(row).toHaveAccessibleDescription('None chosen (optional)');
+      fireEvent.click(lastAddButton());
+      await waitFor(() => expect(addExercise).toHaveBeenCalled());
+      expect(addExercise.mock.calls[0][0].imageKey).toBeUndefined();
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveExerciseSummaryFromHistory,
+  historyWithSavedSets,
   mergeBestVolumeSessionWithHistory,
   mergeBestWithHistory,
   mergeBestWithLocalSets,
@@ -603,5 +604,45 @@ describe('mergeBestVolumeSessionWithHistory', () => {
 
     expect(mergeBestVolumeSessionWithHistory(later, earlier, 'load')).toBe(earlier);
     expect(mergeBestVolumeSessionWithHistory(earlier, later, 'load')).toBe(earlier);
+  });
+});
+
+describe('historyWithSavedSets', () => {
+  const set = (reps) => ({ weight: 100, reps, unit: 'lb' });
+  const history = [
+    session(3, '2026-07-27T00:00:00Z', [entry(BENCH, [set(3)])]),
+    session(1, '2026-07-20T00:00:00Z', [entry(SQUAT, [set(1)], 'felt strong')]),
+  ];
+
+  it('hands back the same History when there is nothing to add', () => {
+    expect(historyWithSavedSets(history, SQUAT, [])).toBe(history);
+  });
+
+  it('puts a workout History lacks in by its start, with all its sets', () => {
+    const missing = { id: 2, startedAt: '2026-07-25T00:00:00Z' };
+    const merged = historyWithSavedSets(history, SQUAT, [
+      { session: missing, set: set(5) },
+      { session: missing, set: set(6) },
+    ]);
+
+    expect(merged.map((s) => s.id)).toEqual([3, 2, 1]);
+    expect(merged[1].entries).toEqual([{ exerciseId: SQUAT, sets: [set(5), set(6)], note: null }]);
+  });
+
+  it('puts the oldest workout last', () => {
+    const merged = historyWithSavedSets(history, SQUAT, [{ session: { id: 9, startedAt: '2026-07-01T00:00:00Z' }, set: set(5) }]);
+    expect(merged.map((s) => s.id)).toEqual([3, 1, 9]);
+  });
+
+  it('adds to a workout History already holds, without writing to the cached one', () => {
+    const before = structuredClone(history);
+    const merged = historyWithSavedSets(history, SQUAT, [
+      { session: history[1], set: set(2) },
+      { session: history[0], set: set(7) },
+    ]);
+
+    expect(merged[1].entries).toEqual([entry(SQUAT, [set(1), set(2)], 'felt strong')]);
+    expect(merged[0].entries.map((e) => [e.exerciseId, e.sets.length])).toEqual([[BENCH, 1], [SQUAT, 1]]);
+    expect(history).toEqual(before);
   });
 });

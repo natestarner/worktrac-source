@@ -303,8 +303,8 @@ export default function EndWorkoutSheet({
   const { clearRestTimer } = useUI();
   const { setRestTimer, activePersonId, routineRun } = useAppState();
   // The run being ended (phase 1d) -- the active person's, which is who the routine question is
-  // always opened for.
-  const run = routineRun && activePersonId === personId ? routineRun : null;
+  // always opened for. After a review it has already ended, and the question carries it (TimedReview).
+  const run = routine?.run ?? (routineRun && activePersonId === personId ? routineRun : null);
   const { routines } = useRoutines(personId);
   const { people, account } = useAuth();
   const { isMember } = useAccountAccess();

@@ -68,6 +68,14 @@ public class ExerciseController {
         return exerciseService.updateLoadType(currentUser.access(), exerciseId, request);
     }
 
+    // Same shape again: ExerciseService.updatePicture is what refuses someone else's exercise and any
+    // library exercise.
+    @PutMapping("/{exerciseId}/picture")
+    @RequiresPermission(Permission.EDIT_OWN_SHARED_RESOURCE)
+    public ExerciseDto updatePicture(@PathVariable Long exerciseId, @RequestBody ExercisePictureRequest request) {
+        return exerciseService.updatePicture(currentUser.access(), exerciseId, request);
+    }
+
     @DeleteMapping("/{exerciseId}")
     @RequiresPermission(Permission.DELETE_SHARED_RESOURCE)
     @ResponseStatus(HttpStatus.NO_CONTENT)

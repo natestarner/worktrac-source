@@ -28,7 +28,9 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 ## Errors and durability
 
 - **`GlobalExceptionHandler` answers every failure honestly.** An escaped exception becomes a 401, which
-  signs people out (`docs/incidents/2026-07-27-db-outage-forced-logout.md`).
+  signs people out (`docs/incidents/2026-07-27-db-outage-forced-logout.md`). **That includes one thrown
+  in `JwtAuthenticationFilter`**, before any controller: it hands failures to the same handler, so a busy
+  database is a 503 (`PoolExhaustedErrorResponseTest`).
 - **⚠️ On an authenticated route, `UnauthorizedException` (401) means only "this token is invalid".** For
   a wrong second credential use `ForbiddenException`
   (`docs/incidents/2026-09-09-change-password-wrong-current-signs-out.md`).

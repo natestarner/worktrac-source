@@ -1,5 +1,6 @@
 import { dispatchDurableWrite, isDeadWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
 import { resolveSetId } from './setIdMap';
+import { queryKeys } from '../api/queryKeys';
 
 // An offline-logged set (see ExerciseDetail.jsx's `optimisticSet`/`pendingBeforeSession`) has no
 // server row yet -- it's just a still-pending `logSet` mutation sitting in the outbox, keyed by
@@ -123,6 +124,26 @@ export function deleteQueuedSet(queryClient, tempId, { personId, exerciseId, ses
     return;
   }
   dispatchDurableWrite(queryClient, DELETE_SET_MUTATION_KEY, { setId: tempId, personId, exerciseId, sessionId });
+}
+
+// Shows an edit or delete in a session's set list now, ahead of the durable write that makes it so.
+//
+// A fetch of that list already on its way was answered from before the change, and it lands on top of
+// the patch: the old number came back, or the deleted row did, and with no signal it stayed until the
+// queue drained (#603). So the fetch is cancelled first, as LOG_SET's onMutate does for its row. The
+// write's own onSettled fetches the list again.
+//
+// ⚠️ The rows are read BEFORE the cancel, and written back whole. Cancelling restores what the cache
+// held when that fetch STARTED, which can be missing a row LOG_SET's onSettled added since. Not
+// awaited: the restore happens inside the call, and the row should change on the tap.
+//
+// A list never fetched is left alone, so its first fetch still runs and shows the server's answer.
+export function patchSessionSets(queryClient, sessionId, exerciseId, change) {
+  const queryKey = queryKeys.sessionSets(sessionId, exerciseId);
+  const rows = queryClient.getQueryData(queryKey);
+  if (rows === undefined) return;
+  queryClient.cancelQueries({ queryKey, exact: true });
+  queryClient.setQueryData(queryKey, change(rows));
 }
 
 // Display-only: patches the pending create's own `state.variables` so a screen reading straight

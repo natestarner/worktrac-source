@@ -363,7 +363,8 @@ export default function HelpTab() {
         </ul>
         <p>
           Above them, <T>Start a routine</T> shows your first four routines in a row you swipe
-          sideways. <T>All</T> beside the heading opens the <T>Routines</T> tab for the rest.
+          sideways, or move with the arrows if you use a mouse. <T>View all</T> beside the heading opens the{' '}
+          <T>Routines</T> tab for the rest.
         </p>
         <p>
           Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
@@ -571,11 +572,21 @@ export default function HelpTab() {
             second stepper means for good; you can switch between the other two later in{' '}
             <T>Customize</T>.
           </li>
+          <li>
+            Check its <T>Picture</T>. Huddle fills in the closest drawing from its library as you type
+            the name. Tap the row to choose another one, or a simple icon such as a dumbbell or the
+            exercise&rsquo;s initials.
+          </li>
           <li>Save. You land straight on the new exercise&rsquo;s screen, ready to log.</li>
         </ol>
         <p>
           Your exercises belong to your household and appear alongside the built-in ones for everyone
           on the account.
+        </p>
+        <p>
+          You can add or change the picture any time: open the exercise, tap <T>Customize</T>, then{' '}
+          <T>Picture</T>. That needs a connection, and only whoever added the exercise or the account
+          owner can do it. Everyone in the household sees the new picture.
         </p>
 
         <Note title="You can't accidentally end up with two of the same thing">
@@ -654,7 +665,7 @@ export default function HelpTab() {
         <p>
           This is worth two minutes if you have more than a handful: the Log page&rsquo;s{' '}
           <T>Start a routine</T> row shows the first four in your order, so the ones you put at the top
-          are the ones waiting for you when you walk in. The rest are one tap away under <T>All</T>.
+          are the ones waiting for you when you walk in. The rest are one tap away under <T>View all</T>.
         </p>
 
         <h3 className="help-h3">Sharing a routine by link</h3>
@@ -1321,8 +1332,8 @@ export default function HelpTab() {
           and PRs, tap an exercise and choose <T>About this exercise</T>.
         </p>
         <p>
-          Exercises you or your household added show a dumbbell instead of a drawing, with who created
-          them under the name. Worth knowing: in a web browser with no connection, a library drawing
+          Exercises you or your household added show the picture chosen for them, or a dumbbell if
+          nobody chose one, with who created them under the name. Worth knowing: in a web browser with no connection, a library drawing
           you haven&rsquo;t seen yet shows the dumbbell too, until you&rsquo;re back online.
         </p>
         <p>

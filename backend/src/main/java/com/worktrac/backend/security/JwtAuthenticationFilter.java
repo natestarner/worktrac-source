@@ -13,6 +13,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
 import java.util.List;
@@ -27,12 +28,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final TokenAuthenticator tokenAuthenticator;
     private final AdminProperties adminProperties;
     private final LoginActivityRecorder loginActivityRecorder;
+    private final HandlerExceptionResolver exceptionResolver;
 
     public JwtAuthenticationFilter(TokenAuthenticator tokenAuthenticator, AdminProperties adminProperties,
-                                   LoginActivityRecorder loginActivityRecorder) {
+                                   LoginActivityRecorder loginActivityRecorder,
+                                   HandlerExceptionResolver exceptionResolver) {
         this.tokenAuthenticator = tokenAuthenticator;
         this.adminProperties = adminProperties;
         this.loginActivityRecorder = loginActivityRecorder;
+        this.exceptionResolver = exceptionResolver;
     }
 
     @Override
@@ -57,7 +61,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             //
             // Leaving the SecurityContext unset falls through to the entry point's 401, which the
             // client already handles as an expired session.
-            tokenAuthenticator.authenticate(token).ifPresent(principal -> {
+            Optional<AccountPrincipal> authenticated;
+            try {
+                authenticated = tokenAuthenticator.authenticate(token);
+            } catch (RuntimeException ex) {
+                // The check could not be MADE (it reads the database, which was down or busy). That says
+                // nothing about the token, so it must not become a 401. Escaping from a filter it would:
+                // no @ExceptionHandler sees it, and the container re-dispatches to /error as an anonymous
+                // request (SecurityConfig, exceptionHandling), which the client reads as "signed out".
+                // Handed to GlobalExceptionHandler instead, for the same honest 503 as any other route.
+                exceptionResolver.resolveException(request, response, null, ex);
+                return;
+            }
+            authenticated.ifPresent(principal -> {
                 // Resolved ONCE, before the principal is visible to any handler. Everything
                 // downstream reads it off the principal rather than looking it up again, so there
                 // is a single answer per request and one place to breakpoint when a permission

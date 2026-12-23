@@ -14,7 +14,7 @@ import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
-import { markSetConfirmed } from './confirmedSets';
+import { KEEP_SAVED_WRITES_MS, markSetConfirmed } from './confirmedSets';
 
 // Bump when the shape of anything we cache changes incompatibly -- the persister discards a
 // restored cache whose buster doesn't match instead of hydrating stale/incompatible data.
@@ -541,6 +541,9 @@ export function invalidateAfterImport(client, personId) {
 
 export function registerOfflineMutationDefaults(client, { retry } = {}) {
   client.setMutationDefaults(LOG_SET_MUTATION_KEY, {
+    // Kept for the visit, not TanStack's 5 minutes: until History catches up, a saved set (and any
+    // edit or delete of it, below) is read from here (hooks/useHistoryWithSavedSets.js).
+    gcTime: KEEP_SAVED_WRITES_MS,
     // One shared scope => queued writes replay STRICTLY SERIALLY in enqueue order (hardening #2), so
     // sets land in order (keeping rest_seconds honest) and, later, an exercise-create replays before
     // the sets that depend on it. It's also the marker the outbox persister uses to decide which
@@ -767,6 +770,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         // Absent on every create a build before 1.4 queued; the server reads absent as 'external',
         // which is what those creates always meant.
         loadType: vars.loadType,
+        // Absent on every create a build before pictures queued; ignored by the server if unknown.
+        imageKey: vars.imageKey,
       });
       if (vars.personId) await favoriteExercise(vars.personId, created.id);
       return created;
@@ -862,6 +867,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // -- and the shared serial outbox scope guarantees the create replays first, exactly like
   // requireResolvedExerciseId above. Idempotent (same value re-applied).
   client.setMutationDefaults(EDIT_SET_MUTATION_KEY, durable({
+    gcTime: KEEP_SAVED_WRITES_MS,
     // A 404 is treated as done, exactly as DELETE_SET below does, and for the same reason: the row
     // is gone, so there is nothing left for this edit to apply to. Reachable whenever another
     // device or tab deleted the set while this correction sat in the outbox. Left as an error it
@@ -906,6 +912,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // the create first; this resolves its id once it has, and a create that can never land ends this
   // write's retries through the same dependencyIsGone check an orphaned edit gets.
   client.setMutationDefaults(DELETE_SET_MUTATION_KEY, durable({
+    gcTime: KEEP_SAVED_WRITES_MS,
     mutationFn: async (vars) => {
       const setId = requireResolvedSetId(client, vars.setId);
       try {

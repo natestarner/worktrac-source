@@ -14,15 +14,25 @@ name: Export opens the share sheet
 # Export is disabled until there is something to export.
 - runFlow: ../subflows/log-a-set.yaml
 - tapOn: 'History'
+# Export data lives in History's ··· sheet ("History actions") since Duet loop 4 (#731).
+- extendedWaitUntil:
+    visible: 'History actions'
+    timeout: 30000
+- tapOn: 'History actions'
 - extendedWaitUntil:
     visible: 'Export data'
-    timeout: 30000
+    timeout: 15000
 - tapOn: 'Export data'
-# The share sheet covers the app, so the button behind it leaves the accessibility tree. Not "Save to
+# Tapping it closes the sheet: wait for that first, so the next wait can't pass on the sheet itself
+# (aria-modal takes the page behind it out of the accessibility tree).
+- extendedWaitUntil:
+    notVisible: 'Export data'
+    timeout: 15000
+# The share sheet covers the app, so the ··· button behind it leaves the accessibility tree. Not "Save to
 # Files": on the CI simulator the sheet opens but never draws its contents (2026-10-25), so nothing in
 # it can be matched -- and a flow that waits for it leaves the sheet up over the next flow.
 - extendedWaitUntil:
-    notVisible: 'Export data'
+    notVisible: 'History actions'
     timeout: 60000
 # Dismissed the way a person flicks it away. Dismissing is success, not an error (lib/native saveFile).
 # ⚠️ The drag starts ON the sheet, low on the screen. A bare `direction: DOWN` swipe starts high, on
@@ -39,11 +49,11 @@ name: Export opens the share sheet
 # between the logo and "Go Plus" if the sheet has gone after all.)
 - runFlow:
     when:
-      notVisible: 'Export data'
+      notVisible: 'History actions'
     commands:
       - tapOn:
           point: 50%, 12%
 - extendedWaitUntil:
-    visible: 'Export data'
+    visible: 'History actions'
     timeout: 15000
 - assertNotVisible: "(?i).*couldn't.*"

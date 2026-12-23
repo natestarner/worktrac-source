@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
-import { useHistory } from '../../hooks/useHistory';
+import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -22,7 +22,7 @@ import {
   isDeleteQueuedFor,
   isUnsyncedWrite,
 } from '../../lib/queryClient';
-import { deleteQueuedSet } from '../../lib/offlineSetEdits';
+import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
 import { comparableValue, computePrefillDraft, convertWeight, epley, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
@@ -124,7 +124,7 @@ export default function ExerciseDetail({
   // 'external' | 'bodyweight' from the CATALOG row (LogTab looks it up, like muscles): how the
   // weight box is labelled and how a first set asks for its weight. utils/exerciseLoad.js.
   loadType = 'external',
-  // The library exercise's picture key (`imageKey`, utils/exerciseImage.js) from the CATALOG row,
+  // The exercise's picture key (`imageKey`, utils/exerciseImage.js) from the CATALOG row,
   // looked up by LogTab like the muscles: the person's picker row carries none. Null or absent draws
   // ExerciseThumb's dumbbell.
   imageKey = null,
@@ -210,7 +210,7 @@ export default function ExerciseDetail({
   const muscles = musclesProp ?? exerciseMuscles(exercise);
   // What ExerciseThumb reads: the catalog row's key when LogTab found one, else whatever the row on
   // screen carries (a catalog row opened from search already has it).
-  const exercisePicture = { imageKey: imageKey ?? exercise.imageKey ?? null };
+  const exercisePicture = { name: exercise.name, imageKey: imageKey ?? exercise.imageKey ?? null };
   const [showDurationPicker, setShowDurationPicker] = useState(false);
   // Which session the "Last time" card shows: 'last' or 'bestVolume'. Stamped with the exercise it
   // was chosen on, because the routine strip swaps `exercise` without remounting this component --
@@ -259,7 +259,14 @@ export default function ExerciseDetail({
   // makes this the SAME answer the server would give, not an approximation -- see
   // exerciseSummaryFromHistory.js. `history` is the same cache the Log tab already reads for
   // this person, so this is never a new request.
-  const { history, loading: historyLoading } = useHistory(personId);
+  //
+  // `historyWithSaved` also holds sets saved since History was last fetched, so a refresh that failed
+  // cannot leave this card a workout behind (useHistoryWithSavedSets.js).
+  const { history, historyWithSaved, loading: historyLoading } = useHistoryWithSavedSets(
+    personId,
+    exercise.id,
+    contextSessionId,
+  );
   const derivedSummary = useMemo(
     // historyLoading gates this to avoid a false "No sets yet"/"No PR yet" flash from an empty
     // [] default before history's own first fetch has actually resolved (online or offline).
@@ -269,8 +276,8 @@ export default function ExerciseDetail({
     () =>
       historyLoading
         ? null
-        : deriveExerciseSummaryFromHistory(history, exercise.id, contextSessionId, liveSession?.startedAt),
-    [history, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt],
+        : deriveExerciseSummaryFromHistory(historyWithSaved, exercise.id, contextSessionId, liveSession?.startedAt),
+    [historyWithSaved, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt],
   );
 
   // Prefer the derived value once the live query has definitively given up -- paused (hard
@@ -1219,9 +1226,7 @@ export default function ExerciseDetail({
     // contextSessionId because a set logged before any session exists yet (pendingBeforeSession)
     // was never written into this cache in the first place -- nothing to strip there.
     if (contextSessionId) {
-      queryClient.setQueryData(queryKeys.sessionSets(contextSessionId, exercise.id), (old = []) =>
-        old.filter((s) => s.id !== set.id),
-      );
+      patchSessionSets(queryClient, contextSessionId, exercise.id, (rows) => rows.filter((s) => s.id !== set.id));
     }
     if (set.optimistic) {
       // Not yet synced -- no confirmed server row, only a still-pending create. deleteQueuedSet
@@ -2042,6 +2047,8 @@ export default function ExerciseDetail({
           onMusclesSaved={patchCatalogRow}
           loadType={loadType}
           onLoadTypeSaved={patchCatalogRow}
+          imageKey={exercisePicture.imageKey}
+          onPictureSaved={patchCatalogRow}
         />
       )}
 

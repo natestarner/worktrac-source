@@ -820,7 +820,10 @@ returns is preserved exactly.
   set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
 - **The Log page's top (Duet loop 4): routines in a sideways row, favorites as a grid.** "Start a
   routine" shows the first four routines (`ROUTINE_PREVIEW_COUNT`) as cards in a scroll-snap row;
-  with more, an "All N" link (`aria-label="All N routines"`) goes to the Routines tab. There is no
+  with more than one, a "View all" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  It used to appear only past four, so on a desktop, where nothing swipes, a fourth card off the edge
+  could not be reached at all (Nate, 2026-12-23). With a mouse the row also has arrows
+  (`shared/ScrollArrows.jsx` over `hooks/useSideScroll.js`, shared with Explore's row). There is no
   expand-in-place for routines any more. Favorites are a two-column grid (three from 720px) of
   pictured tiles, each with its LAST SET from the History already on the device
   (`utils/favoriteLastLines.js` over `useHistory(personId, { fetch: false })`: no request, and

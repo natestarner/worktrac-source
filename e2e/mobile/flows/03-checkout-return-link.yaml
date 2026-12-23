@@ -35,8 +35,11 @@ name: Checkout return link lands on Billing and lets go
 # Opened from History, not from where sign-in lands: if the link is ignored the app stays here, and
 # if something sends it to Log afterwards, that shows too. (On Log the two looked the same.)
 - tapOn: 'History'
+# History has loaded when its empty state shows: this household has logged nothing, so it has no ···
+# menu (Duet loop 5, N31) and Export data, the marker this flow used to wait on, is inside that menu
+# since #731.
 - extendedWaitUntil:
-    visible: 'Export data'
+    visible: 'No workouts logged yet for .*'
     timeout: 30000
 - openLink: 'fitness.huddle.app://checkout-complete?session_id=cs_test_maestro_return'
 # No "Open in Huddle?" prompt: ios-maestro.sh pre-approves the scheme for links the simulator opens.
@@ -61,7 +64,7 @@ name: Checkout return link lands on Billing and lets go
 # The bounce: leave, wait, and still be where we went.
 - tapOn: 'History'
 - extendedWaitUntil:
-    visible: 'Export data'
+    visible: 'No workouts logged yet for .*'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000

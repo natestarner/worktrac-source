@@ -6,6 +6,7 @@ import LogTab from './LogTab';
 import { exercisePath } from './searchRoute';
 import { renderWithQuery } from '../../test/queryWrapper';
 import { setExerciseIdMapping, clearExerciseIdMap } from '../../lib/exerciseIdMap';
+import { queryClient as appQueryClient, CREATE_EXERCISE_MUTATION_KEY } from '../../lib/queryClient';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
@@ -66,8 +67,8 @@ vi.mock('./ExercisePicker', () => ({
 }));
 // Exposes onSetLogged as a button, so the routine-step wiring can be driven without the real screen.
 vi.mock('./ExerciseDetail', () => ({
-  default: ({ onSetLogged, onBack }) => (
-    <div>
+  default: ({ exercise, onSetLogged, onBack }) => (
+    <div data-exercise-id={exercise.id}>
       exercise-detail
       <button onClick={onSetLogged}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
@@ -713,6 +714,51 @@ describe('opening a newly created exercise', () => {
 
     // In place: the same screen, now under the real id.
     expect(routed.pathname).toBe('/app/log/exercise/4242');
+  });
+
+  // A reload within a second of the create landing restores lists saved before it did (#651). Both
+  // shapes of that, with the URL already on the real id.
+  describe('restored from lists saved before the create landed', () => {
+    it('finds the new exercise under its temp id, and hands on the real one', () => {
+      setExerciseIdMapping('temp-exercise-xyz', 42);
+      useExercises.mockReturnValue({ exercises: [{ id: 'temp-exercise-xyz', name: 'Zorp Squat' }], loading: false, refetch: vi.fn() });
+      useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 42, activeRoutineId: null }));
+      render(logRoutesFor());
+
+      expect(screen.getByText('exercise-detail')).toHaveAttribute('data-exercise-id', '42');
+    });
+
+    function openMissing() {
+      const refetchCatalog = vi.fn();
+      const refetchPerson = vi.fn().mockResolvedValue();
+      useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }], loading: false, refetch: refetchCatalog });
+      usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: refetchPerson });
+      useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 42, activeRoutineId: null }));
+      const view = render(logRoutesFor());
+      view.rerender(logRoutesFor());
+      return { refetchCatalog, refetchPerson };
+    }
+
+    it('fetches both lists once when neither has it', () => {
+      const { refetchCatalog, refetchPerson } = openMissing();
+      expect(refetchCatalog).toHaveBeenCalledTimes(1);
+      expect(refetchPerson).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the lists alone while another create is waiting to sync', () => {
+      const waiting = appQueryClient.getMutationCache().build(
+        appQueryClient,
+        { mutationKey: CREATE_EXERCISE_MUTATION_KEY },
+        { status: 'pending', isPaused: true, variables: { tempId: 'temp-exercise-other', name: 'Other' } },
+      );
+      try {
+        const { refetchCatalog, refetchPerson } = openMissing();
+        expect(refetchCatalog).not.toHaveBeenCalled();
+        expect(refetchPerson).not.toHaveBeenCalled();
+      } finally {
+        appQueryClient.getMutationCache().remove(waiting);
+      }
+    });
   });
 
   it('leaves an unmapped temp selection alone', () => {

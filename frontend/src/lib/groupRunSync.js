@@ -92,6 +92,28 @@ export function publishRun(groupKey, nextBody, onView, options) {
   return poll((body) => publishRoutineGroup(groupKey, body), nextBody, onView, options);
 }
 
+// The run's last word, `body` (at its review), sent until the group has it. For a starter that discards
+// or saves before its review was published: publishRun stops with the run, so the group stayed live on
+// the server and everyone else was offered "Nate is doing this now · Join" for up to an hour, for a
+// routine that was over. In memory only, like every exchange here: closing the app still leaves the
+// group to the server's own limit. A definitive answer (the group is gone, or not ours) ends it too.
+export function closeRun(groupKey, body, options) {
+  const stop = publishRun(
+    groupKey,
+    () => body,
+    (view) => {
+      if (view?.status === 'review') stop();
+    },
+    {
+      ...options,
+      onError: (error) => {
+        if (error?.status >= 400 && error.status < 500) stop();
+      },
+    },
+  );
+  return stop;
+}
+
 export function watchRun(groupKey, nextBody, onView, options) {
   // The newest run this phone has been sent, so it can say so and be spared it next time.
   let held = null;

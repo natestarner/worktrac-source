@@ -29,6 +29,8 @@ if one must be its own server read, add it to both handlers and ask "is it right
 - **Resolve the EXERCISE id with `resolveExerciseId`**, in every write that can target a just-created
   exercise and every reader of queued writes
   (`docs/incidents/2026-11-24-new-exercise-sets-vanish-on-reconnect.md`).
+- **A `sessionSets` patch goes through `offlineSetEdits.js#patchSessionSets`**, which cancels a refetch
+  already in flight first; that refetch's older answer would undo an offline edit or delete.
 - **An invalidation during a FIRST load is swallowed**, warms included. Cancel, then invalidate, but
   only where nothing writes into the key mid-fetch (not `sessionSets` or `exerciseSummary`). Assert
   with `vi.waitFor`

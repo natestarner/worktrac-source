@@ -176,7 +176,7 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 
 Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
 
-- **Library exercises only, a KEY per row, by migration.** The client builds the only path it uses,
+- **A KEY per row; a library exercise's arrives by migration.** The client builds the only path it uses,
   `/exercise-images/<key>.webp`, from files in `frontend/public/exercise-images/` (the app bundle),
   and validates the key again (`utils/exerciseImage.js`). Never a URL in the table or on the DTO.
 - **A table, not a column on `exercises`, deliberately.** Seeding a column UPDATEs every library row,
@@ -189,8 +189,8 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
   and **no RepDB image may be given to an AI image model** as input or reference.
-- **Missing is a placeholder, never a hole.** No key (a household exercise, a catalog cached before
-  the field) and a file that fails to load (an installed app older than the key; offline on the web,
+- **Missing is a placeholder, never a hole.** No key (a household exercise nobody chose one for, a
+  catalog cached before the field) and a file that fails to load (an installed app older than the key; offline on the web,
   a picture never shown on this device) all draw `ExerciseThumb`'s dumbbell, via its `onError`, never
   a check of connectivity.
 - **⚠️ Cached as seen on the web, NEVER precached** (`vite.config.js`: `globIgnores` +
@@ -200,6 +200,30 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   queued-set reload failed every time. The offline placeholder this costs is on `resilience.md`'s
   register. A redrawn picture under the same key reaches cached devices within 30 days
   (`maxAgeSeconds`); give it a new key if it must show at once.
+
+### Pictures on a household's own exercise (2026-12-23)
+
+Nate asked for it: his "strict form barbell squat" should be able to wear the barbell squat's drawing.
+
+- **No migration.** The table always took any exercise id; only the reads were filtered to library
+  rows. A choice is a row with a library drawing's key, or a simple icon's. No row means nobody chose.
+- **Simple icons** (`icon-dumbbell`, `icon-initials`, ...) are for an exercise no drawing fits. They have
+  no file: `ExerciseIconArt` draws them, so they look the same offline. An installed app from before one
+  existed looks for its file and falls back to the dumbbell. The list is held in three places to
+  `shared/exercise-pictures/icons.json` (`exerciseIcons.test.js`, `CustomExercisePictureTest`).
+- **Create** carries the key on the temp row and in the queued write (`parity-custom-exercise-picture`).
+  The server IGNORES a key it doesn't know: a 400 would discard the create and every set behind its temp
+  id. `ExercisePictures` checks the format before the database does, because SQL Server's `=` ignores
+  trailing spaces and the column's CHECK does not, which would be a 500 retried forever.
+- **Later**, `PUT /{id}/picture` from Customize: gated, `updateMuscles`' "who may", and it refuses an
+  unknown key. It never touches `exercises`, so no `row_version` moves and History is not re-downloaded.
+- **The suggestion** is `closestExercises` (`utils/exerciseMatch.js`), shared with `suggestMuscles`,
+  which used to ignore equipment and answered "Air Squat" for a barbell squat. Movement words decide
+  whether two exercises are related; equipment and variations only choose between related ones.
+- **The picker replaces the dialog's contents** rather than stacking a second dialog. The form stays
+  mounted and hidden, X and Escape go back to it, and focus returns to the Picture row.
+- **Shared routines carry it**: the shared page sends the key, and Add copies it with the exercise.
+- Not in the CSV export, so an import creates the exercise with no picture.
 
 ## Library growth: a household's own twin wins in search
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
@@ -108,12 +108,28 @@ function PersonPill({ person, active, onSelect }) {
   );
 }
 
+// Clear of the edge's fade, with a little of the next pill showing that there is one.
+const PILL_MARGIN_PX = 40;
+
 export default function PersonPillBar() {
   const { people } = useAuth();
   const { activePersonId, selectPerson } = useAppState();
   const { isMember } = useAccountAccess();
   const [showAddPerson, setShowAddPerson] = useState(false);
   const [pillRowRef, moreRight, measureRow] = useMoreToTheRight([people.length, isMember]);
+
+  // Whoever is selected is on screen: a big household's row is wider than the phone and always opened
+  // at its left end, so after a reload the ninth person was selected and nowhere to be seen. The row
+  // alone moves (scrollIntoView would move the page too), and only when the pill is not wholly in it.
+  useLayoutEffect(() => {
+    const row = pillRowRef.current;
+    const pill = row?.querySelector('[aria-pressed="true"]');
+    if (!pill) return;
+    const view = row.getBoundingClientRect();
+    const box = pill.getBoundingClientRect();
+    if (box.left < view.left) row.scrollLeft += box.left - view.left - PILL_MARGIN_PX;
+    else if (box.right > view.right) row.scrollLeft += box.right - view.right + PILL_MARGIN_PX;
+  }, [pillRowRef, activePersonId, people.length]);
 
   return (
     <>

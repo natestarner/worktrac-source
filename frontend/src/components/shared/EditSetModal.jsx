@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { dispatchDurableWrite, EDIT_SET_MUTATION_KEY } from '../../lib/queryClient';
-import { patchPendingLogSetDisplay } from '../../lib/offlineSetEdits';
-import { queryKeys } from '../../api/queryKeys';
+import { patchPendingLogSetDisplay, patchSessionSets } from '../../lib/offlineSetEdits';
 import { formatRestTime, MIN_HOLD_SECONDS } from '../../utils/datetime';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import WeightRepsStepper from '../log/WeightRepsStepper';
@@ -51,15 +50,15 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
     // reconnect). Skipped when there's no session yet -- the very first set(s) of an offline
     // workout live only as mutation state, not in this cache (see pendingBeforeSession).
     if (sessionId) {
-      queryClient.setQueryData(queryKeys.sessionSets(sessionId, exerciseId), (old = []) =>
-        old.map((s) => (s.id === set.id ? { ...s, weight, ...measure } : s)),
+      patchSessionSets(queryClient, sessionId, exerciseId, (rows) =>
+        rows.map((s) => (s.id === set.id ? { ...s, weight, ...measure } : s)),
       );
     }
     if (set.optimistic) {
       // Not yet synced -- the queued CREATE is deliberately left untouched (see offlineSetEdits.js
       // for why: no public API to edit or cancel an in-flight mutation, and re-dispatching it under
       // the same idempotency key risks the backend silently discarding the edit). Only the
-      // pre-session display needs a direct patch; once a session exists the setQueryData above
+      // pre-session display needs a direct patch; once a session exists patchSessionSets above
       // already covers it.
       patchPendingLogSetDisplay(queryClient, set.id, { weight, ...measure });
     }
