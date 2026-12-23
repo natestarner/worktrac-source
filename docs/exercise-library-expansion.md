@@ -12,7 +12,8 @@ duplicates. Each new exercise needs its row, muscles, other names, a restyled dr
 - [x] Batch 2 rows, muscles, other names and drawings (V164-V167). Banded Bicep Curl was pieced together by code, since RepDB's drawing of it is a leg curl
 - [x] Batch 2 videos (V168), looked over by Nate on 2026-12-23
 - [x] Batch 3 rows, muscles, other names and drawings (V169-V172)
-- [ ] Batch 3 videos: V173, and Nate's look at the picks
+- [x] Batch 3 videos (V173)
+- [ ] Nate's look at the batch 3 videos
 
 ## Batch 1: gym machines, cables and barbell staples
 

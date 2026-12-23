@@ -143,3 +143,15 @@ held against our drawing, which changed three picks: Banded Hip Thrust (band abo
 bench), Exercise Ball Hip Bridge (shoulders on the ball) and Single-Arm Kettlebell Row (knee on a bench).
 Muscle & Strength has pages for about ten of these; only Heel Touch was read before their site
 rate-limited us, so the others were not compared.
+
+## 2026-12-23: the rest of RepDB (`V173`)
+
+`library-videos-2026-12-23-remaining-exercises.csv`, one for each of the 173 V169 exercises, to the same
+standard. Live Lean TV has 38; the rest come from coaches, gyms, clinics and strength channels, and some
+of the rarer lifts are short demonstrations. Every id answered the embed check. Stills from each video
+were held against our drawing, and the opening seconds of nearly all were read to start after the title
+screens. Nine show a close relative of the drawing because no clear video of the exact version turned up:
+Decline EZ-Bar Bench Press and EZ-Bar Wrist Curl (straight bar), Barbell Overhead Tricep Extension
+(standing), Banded Figure 4 Stretch (no band), Bench Chest Stretch (no bench), Kettlebell Concentration
+Curl (kneeling), Dumbbell Step-Up to Balance (one weight), and Close-Stance and Wide-Stance Leg Press
+(seated machine). A better one replaces them by an UPDATE migration.
