@@ -21,8 +21,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Routine runs (phase 1d): one time a person ran one of their routines.
@@ -320,7 +323,7 @@ public class RoutineRunService {
                 routine.getName(),
                 runs.size(),
                 runs.isEmpty() ? null : runs.get(runs.size() - 1).getStartedAt(),
-                runs.isEmpty() ? List.of() : who(access, person, routine, floor),
+                runs.isEmpty() ? List.of() : who(access, person, routine, shown),
                 measured == 0 ? null : Math.round((double) measuredTotal / measured),
                 allRuns.subList(Math.max(0, allRuns.size() - RoutineReportDto.RECENT_RUNS), allRuns.size()),
                 steps);
@@ -329,23 +332,28 @@ public class RoutineRunService {
     // The report's "Who": this person, then everyone who did one of the runs shown with them (phase
     // 2b), by name. Only this person where household members don't see each other (a Pro practice's
     // private clients), whatever was recorded before it became one.
-    private List<String> who(AccountAccess access, Person person, Routine routine, Instant floor) {
+    private List<String> who(AccountAccess access, Person person, Routine routine, List<RoutineRun> shown) {
         List<String> names = new ArrayList<>();
         names.add(person.getName());
         if (!access.membersSeeEveryone()) {
             return names;
         }
-        for (Person other : runRepository.findTogetherWith(person.getId(), routine.getId(), access.accountId(),
-                floor == null ? NO_FLOOR : floor)) {
-            if (!other.getId().equals(person.getId())) {
-                names.add(other.getName());
+        Set<Long> shownTogether = shown.stream().filter(run -> run.getGroupKey() != null)
+                .map(RoutineRun::getId).collect(Collectors.toSet());
+        if (shownTogether.isEmpty()) {
+            return names;
+        }
+        // By id, since two people can share a name; the query's order is kept.
+        Map<Long, String> others = new LinkedHashMap<>();
+        for (Object[] row : runRepository.findTogetherWith(person.getId(), routine.getId(), access.accountId())) {
+            Long otherId = (Long) row[2];
+            if (shownTogether.contains((Long) row[0]) && !otherId.equals(person.getId())) {
+                others.put(otherId, (String) row[1]);
             }
         }
+        names.addAll(others.values());
         return names;
     }
-
-    // Before any run: the floor for a household that sees its whole history.
-    private static final Instant NO_FLOOR = Instant.parse("1900-01-01T00:00:00Z");
 
     // How long a run took: its start to its end, or -- never ended (the workout was ended from the
     // session bar, or the app was closed) -- to its last set. Null when there is nothing to measure.

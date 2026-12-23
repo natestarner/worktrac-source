@@ -601,6 +601,11 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   (`tallyByRoutine`'s join, `findTogetherWith`). Ticked but logged nothing is not taking part; a
   forged or colliding key in another household names nobody. `FamilyRoutineRunTest` pins both
   (each account check verified red).
+- **Keep `findTogetherWith` to its three joins; the service filters its rows to the runs shown.** As one
+  nested query (own sets, window and account all in SQL) it read only ~30 pages but cost ~200 ms of CPU
+  to PLAN, four times any other query in the flow. That is paid whenever the plan isn't cached and is
+  seconds on a Basic database under load, where the report was seen loading for over 15 s (2026-12-23;
+  the link to this query is likely, not proven there). Now ~23 ms.
 - **`RoutineDto.lastTogether` is the latest done run's group, as person ids** (just the person for a
   run started alone; empty if never done, and empty where members can't see each other). The app
   ticks it, filtered to who this login can still log for.
