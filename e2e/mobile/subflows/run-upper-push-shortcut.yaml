@@ -47,16 +47,6 @@ appId: fitness.huddle.app
 # By its icon (the intent's systemImageName, as VoiceOver reads it). The name matches the tile too, and
 # Maestro always aims at the words under the icon, where a tap did nothing (2026-12-23).
 - tapOn: '.*Strength Training.*'
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: 10-shortcuts-tapped
-# TEMPORARY, until this flow has passed once: if the tap started nothing, what does the tile offer?
-- runFlow:
-    when:
-      visible: '.*Strength Training.*'
-    commands:
-      - longPressOn: '.*Strength Training.*'
-      - takeScreenshot: 10-shortcuts-long-press
 # Huddle, on the routine's first exercise.
 - extendedWaitUntil:
     visible: 'Next exercise.*'

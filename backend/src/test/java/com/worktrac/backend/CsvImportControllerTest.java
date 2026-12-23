@@ -737,9 +737,9 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
     // description, and the round trip into a new account stops being byte-identical.
     @Test
     void aCustomExercisesMusclesTravelToAnotherHousehold() throws Exception {
-        long landmine = createExerciseWithMuscles("Landmine Press", List.of("shoulders", "chest"), List.of("triceps"));
+        long zorpPress = createExerciseWithMuscles("Zorp Press", List.of("shoulders", "chest"), List.of("triceps"));
         long bench = createExercise("Barbell Bench Press");
-        logLiveSet(landmine, 70, 10);
+        logLiveSet(zorpPress, 70, 10);
         clock.advance(Duration.ofSeconds(90));
         logLiveSet(bench, 135, 8);
         endWorkout();
@@ -760,9 +760,9 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         token = otherToken;
         try {
             JsonNode result = commitImport(otherPerson, source);
-            assertEquals(List.of("Landmine Press"), stringList(result.get("newExerciseNames")));
+            assertEquals(List.of("Zorp Press"), stringList(result.get("newExerciseNames")));
 
-            JsonNode created = catalogRow("Landmine Press");
+            JsonNode created = catalogRow("Zorp Press");
             assertEquals(false, created.get("isGlobal").asBoolean());
             assertEquals(List.of("shoulders", "chest"), stringList(created.get("primaryMuscles")));
             assertEquals(List.of("triceps"), stringList(created.get("secondaryMuscles")));
@@ -779,16 +779,16 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
     // in Customize by whoever may, and an old file is not that person.
     @Test
     void anExistingExerciseKeepsItsOwnMuscles() throws Exception {
-        createExercise("Landmine Press");
+        createExercise("Zorp Press");
         String csv = "Date,Exercise,Reps,Primary Muscles,Secondary Muscles\n"
-                + "2026-06-01,Landmine Press,10,Quads,Calves\n"
+                + "2026-06-01,Zorp Press,10,Quads,Calves\n"
                 + "2026-06-01,Barbell Bench Press,8,Quads,Calves\n";
 
         JsonNode result = commitImport(personId, csv);
         assertEquals(2, result.get("setCount").asInt());
         assertTrue(result.get("rowErrors").isEmpty());
 
-        assertEquals(List.of(), stringList(catalogRow("Landmine Press").get("primaryMuscles")),
+        assertEquals(List.of(), stringList(catalogRow("Zorp Press").get("primaryMuscles")),
                 "a household exercise nobody described stays undescribed");
         assertEquals(List.of("chest"), stringList(catalogRow("Barbell Bench Press").get("primaryMuscles")),
                 "a library exercise keeps the app's description");

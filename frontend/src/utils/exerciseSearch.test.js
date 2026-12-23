@@ -31,10 +31,9 @@ describe('searchExercises', () => {
 
   it('ranks exact-prefix matches above contiguous-substring matches, above scattered-token matches', () => {
     const results = searchExercises(catalog, 'squat');
-    // "Squat" starts with "squat" (tier 0); "Barbell Back Squat" and "Goblet Squat" contain
-    // it as a contiguous substring but don't start with it (tier 1); order within a tier is
-    // alphabetical.
-    expect(results.map((e) => e.name)).toEqual(['Squat', 'Barbell Back Squat', 'Goblet Squat']);
+    // "Squat" is exactly what was typed; "Barbell Back Squat" and "Goblet Squat" only contain it, and
+    // within a tier the name with fewer words goes first.
+    expect(results.map((e) => e.name)).toEqual(['Squat', 'Goblet Squat', 'Barbell Back Squat']);
   });
 
   it('ranks a scattered-token match below a contiguous-substring match', () => {
@@ -131,8 +130,9 @@ describe('searching by other names and by muscle', () => {
     expect(searchExercises(library, 'rdl').map((e) => e.id)).toEqual([2]);
   });
 
-  it('ranks a name match above an alias match', () => {
-    expect(searchExercises(library, 'military press').map((e) => e.id)).toEqual([5, 1]);
+  it('ranks a name match above a partial alias match, and a whole alias above both', () => {
+    expect(searchExercises(library, 'military').map((e) => e.id)).toEqual([5, 1]);
+    expect(searchExercises(library, 'military press').map((e) => e.id)).toEqual([1, 5]);
   });
 
   it('finds what mainly works a muscle, after anything named for it', () => {
