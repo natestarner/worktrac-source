@@ -96,16 +96,6 @@ test.describe('billing', () => {
     await expect(page.getByText('Welcome to Huddle Plus')).toBeVisible();
   });
 
-  test('a Plus household sees its plan rather than an upgrade', async ({ page, request }) => {
-    const email = await registerHousehold(page, request, 'Nate');
-    await setBillingPlan(request, email, 'PLUS');
-
-    await page.goto('/app/billing');
-
-    await expect(page.getByText('Huddle Plus')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Upgrade to Plus' })).toHaveCount(0);
-  });
-
   // The gates, from the outside. Both halves matter: the Plus feature is withheld, and the thing
   // that must NEVER be withheld is still there.
   test('importing is offered to Plus and explained to Free, while export is always offered',

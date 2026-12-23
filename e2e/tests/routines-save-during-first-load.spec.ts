@@ -25,7 +25,7 @@ test('a routine saved during the list\'s first load is on the list', async ({ pa
     await route.fulfill({ response: before });
   });
 
-  await registerHousehold(page, request, 'Hollis');
+  await registerHousehold(page, request, 'Hollis', { throughScreens: true });
   await expect.poll(() => held).toBe(true);
 
   await page.getByRole('link', { name: 'Routines' }).click();

@@ -17,7 +17,9 @@ test.describe('Boot watchdog', () => {
     page,
     request,
   }) => {
-    await registerHousehold(page, request, 'WatchdogTest');
+    // Through the screens, because the watchdog looks at the page once a second: it has to have seen the
+    // app painted before the tree is emptied. Signed up over the API, a production build gets here first.
+    await registerHousehold(page, request, 'WatchdogTest', { throughScreens: true });
 
     // Simulate the one situation no React error boundary can itself prove it handles: every
     // single one bypassed, so nothing in the tree is left to ask. This is deliberately NOT a

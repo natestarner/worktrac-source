@@ -53,8 +53,8 @@ reasoning — read those before changing the mechanism, not just this list.
   never `login`.** `confirmEmail` is the only path where the account is provably created in the
   same request; `login` runs on every ordinary sign-in an account will ever do.
 - **`e2e/tests/support/auth.ts`'s `registerHousehold` dismisses the welcome modal
-  unconditionally** (a `.click()`, not an `isVisible()` check) because it runs before all ~149
-  other e2e call sites. Don't make that conditional — see the function's own comment for the
+  unconditionally** (a `.click()`, not an `isVisible()` check) whenever it signs up through the
+  screens. (Most specs sign up over the API, which never arms the welcome.) Don't make that conditional — see the function's own comment for the
   actionability-wait race a conditional check would reintroduce.
 - **The tour's own screen-arrangement is declarative** (`TOUR_STEPS[i].screen`), applied by one
   effect keyed on the step. Don't add an imperative branch for a new step — declarative is what

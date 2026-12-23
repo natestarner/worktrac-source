@@ -1,4 +1,4 @@
-import { APIRequestContext, Page, expect } from '@playwright/test';
+import { APIRequestContext, Page, Request as PlaywrightRequest, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 // randomUUID, not Math.random(): these addresses are typed into a real login form, so CodeQL traces
@@ -48,21 +48,118 @@ function uniqueSuffix() {
 export interface RegisterHouseholdOptions {
   emailOverride?: string;
   keepWelcome?: boolean;
+  // Sign up through the real screens. For a spec that is ABOUT signing up, or that must prove the
+  // screens still lead into the app, or that holds back something the app loads on opening (the
+  // quick way waits for all of it). Everything else only needs the household to exist.
+  throughScreens?: boolean;
 }
 
+const PASSWORD = 'password123';
+
+// A new household, signed in on the Log tab with the welcome already answered.
+//
+// By default the sign-up requests are sent straight to the API and the page then opens with the
+// session they return: the same register -> emailed code -> confirm-email requests the screens send,
+// so the household is created by the same server code. Only the typing and the screens are skipped,
+// about a second each on a busy machine. household-setup.spec.ts holds the two ways to the same result.
+//
+// The screens are used instead when a spec asks (throughScreens), needs the welcome (keepWelcome),
+// checks the real email (emailOverride), or when this browser has already opened the app: a second
+// sign-up there also has to clear the first household's saved data, which is the app's own job.
 export async function registerHousehold(
   page: Page,
   request: APIRequestContext,
   personName: string,
   options: RegisterHouseholdOptions = {},
 ): Promise<string> {
-  const { emailOverride, keepWelcome = false } = options;
+  const { emailOverride, keepWelcome = false, throughScreens = false } = options;
   const email = emailOverride ?? `huddle+e2e-${Date.now()}-${uniqueSuffix()}@starner.co`;
 
+  if (throughScreens || keepWelcome || emailOverride || !(await isUnusedBrowser(page))) {
+    await signUpThroughScreens(page, request, personName, email, keepWelcome);
+  } else {
+    await signUpThroughApi(page, request, personName, email);
+  }
+  return email;
+}
+
+// robots.txt because it is on the app's own origin (so it shares its storage) without being the app.
+// Every boot of the app writes to localStorage, so an empty one means it has never opened here.
+async function isUnusedBrowser(page: Page): Promise<boolean> {
+  await page.goto('/robots.txt');
+  return page.evaluate(() => localStorage.length === 0);
+}
+
+async function signUpThroughApi(page: Page, request: APIRequestContext, personName: string, email: string) {
+  const configResponse = await request.get('/config.json');
+  const { apiUrl } = await configResponse.json();
+
+  const registered = await request.post(`${apiUrl}/api/auth/register`, {
+    data: { accountName: '', email, password: PASSWORD, personName },
+  });
+  expect(registered.status(), `register failed: ${await registered.text()}`).toBe(200);
+  const code = await fetchPendingCode(request, apiUrl, email);
+  const confirmed = await request.post(`${apiUrl}/api/auth/confirm-email`, { data: { email, code } });
+  expect(confirmed.status(), `confirm-email failed: ${await confirmed.text()}`).toBe(200);
+  const { token } = await confirmed.json();
+
+  // What the confirm screen leaves on the device that the app's next boot does not write for itself:
+  // the session (api/client.js) and how this device signed in (lib/lastSignInMethod.js).
+  await page.evaluate((sessionToken) => {
+    localStorage.setItem('workout-tracker-token', sessionToken);
+    localStorage.setItem('huddle-last-sign-in-method', 'password');
+    localStorage.setItem('huddle-sign-in-methods', '["password"]');
+  }, token);
+  const loaded = firstLoad(page);
+  await page.goto('/app/log');
+  // The signed-in app itself, not its loading skeleton.
+  await expect(page.locator('main#main-content')).toBeVisible();
+  await loaded();
+}
+
+// Waits for everything a new household's app loads when it opens: the library, routines, History and
+// the rest. Many specs go offline as their very next step, on the premise that the device has them.
+// Signing up through the screens used to leave that time by accident (answering the welcome took
+// longer than the requests); without this, those specs went offline with half of it still coming.
+//
+// Every /api request started since, not a list of them, so a new one is waited for too. The History
+// sync is the marker that they have all been sent: they go out together, once the person is known.
+function firstLoad(page: Page): () => Promise<void> {
+  const waiting = new Set<PlaywrightRequest>();
+  let historySent = false;
+  const sent = (r: PlaywrightRequest) => {
+    if (!new URL(r.url()).pathname.startsWith('/api/')) return;
+    waiting.add(r);
+    if (/\/api\/people\/\d+\/history\/sync$/.test(r.url())) historySent = true;
+  };
+  const answered = (r: PlaywrightRequest) => void waiting.delete(r);
+  page.on('request', sent);
+  page.on('requestfinished', answered);
+  page.on('requestfailed', answered);
+  return async () => {
+    await expect
+      .poll(() => (historySent ? [...waiting].map((r) => new URL(r.url()).pathname) : ['History not asked for yet']), {
+        message: "the new household's first load (a spec that holds one of these needs throughScreens)",
+        intervals: [20, 50, 100],
+      })
+      .toEqual([]);
+    page.off('request', sent);
+    page.off('requestfinished', answered);
+    page.off('requestfailed', answered);
+  };
+}
+
+async function signUpThroughScreens(
+  page: Page,
+  request: APIRequestContext,
+  personName: string,
+  email: string,
+  keepWelcome: boolean,
+) {
   await page.goto('/register');
   await page.getByPlaceholder('e.g. Alex').fill(personName);
   await page.getByPlaceholder('you@example.com').fill(email);
-  await page.getByPlaceholder('At least 8 characters').fill('password123');
+  await page.getByPlaceholder('At least 8 characters').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create household' }).click();
   await expect(page).toHaveURL(/\/confirm-email/);
 
@@ -74,8 +171,8 @@ export async function registerHousehold(
   await page.getByLabel('Verification code', { exact: true }).fill(code);
   await expect(page).toHaveURL(/\/app\/log/);
 
-  // Every fresh registration arms the first-run welcome modal, so it lands in front of every one
-  // of this helper's ~149 call sites. Dismissed UNCONDITIONALLY, never behind an
+  // Every fresh registration arms the first-run welcome modal, so it lands in front of every
+  // sign-up through the screens. Dismissed UNCONDITIONALLY, never behind an
   // `if (await modal.isVisible())` -- isVisible() has NO auto-waiting, and "right now" is the
   // instant the URL assertion above passed, which is before the modal has necessarily mounted
   // (ProtectedRoute gates on rehydrate, AppShell returns null until activePersonId resolves, and
@@ -89,8 +186,6 @@ export async function registerHousehold(
     await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeHidden();
   }
-
-  return email;
 }
 
 // Puts a household on any tier (or back on Free) without Stripe existing at all -- the same escape
