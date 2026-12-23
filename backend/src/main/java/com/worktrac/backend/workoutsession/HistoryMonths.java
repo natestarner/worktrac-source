@@ -56,6 +56,9 @@ public class HistoryMonths {
     // after it is saved, so routine_runs adds nothing to the fingerprint: the set's row_version covers it.
     // A seek on IX_routine_runs_person_id_routine_id, which carries the name.
     //
+    // A set's run is left out only at step 0 (RoutineRunService.NOT_IN_ROUTINE). A null step is one nobody
+    // recorded, and stays with its routine.
+    //
     // ONE statement, two ways to reach the sets (%2$s, %3$s) -- see ALL_SETS and RANGE_SETS. %1$s is
     // the sessions' date filter.
     private static final String LOAD = """
@@ -87,7 +90,7 @@ public class HistoryMonths {
                    s.id, s.exercise_id, e.name, CAST(e.row_version AS BIGINT),
                    s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL, NULL,
                    s.elapsed_seconds, s.clock_timed, s.weight_not_recorded, s.reps_not_recorded,
-                   CASE WHEN s.routine_step_id IS NOT NULL THEN s.routine_run_id END
+                   CASE WHEN s.routine_step_id = 0 THEN NULL ELSE s.routine_run_id END
             FROM %3$s
             INNER HASH JOIN person_exercises e ON e.id = s.exercise_id
             WHERE s.person_id = :personId
@@ -308,11 +311,11 @@ public class HistoryMonths {
                 session.routineName(), entries);
     }
 
-    // The routine an exercise was done in: its first set that was logged at a routine step says which.
+    // The routine an exercise was done in: its first set that belongs to a run says which.
     private static String routineOf(List<SetRow> exerciseSets, Map<Long, String> runNames) {
         return exerciseSets.stream()
-                .filter(s -> s.stepRunId() != null)
-                .map(s -> runNames.get(s.stepRunId()))
+                .filter(s -> s.routineRunId() != null)
+                .map(s -> runNames.get(s.routineRunId()))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
@@ -366,7 +369,7 @@ public class HistoryMonths {
                           BigInteger exerciseRv, BigDecimal weight, int reps, Integer durationSeconds,
                           String unit, Instant createdAt, BigInteger rv, Integer elapsedSeconds,
                           Boolean clockTimed, Boolean weightNotRecorded, Boolean repsNotRecorded,
-                          Long stepRunId) {}
+                          Long routineRunId) {}
 
     private record NoteRow(long sessionId, String month, long exerciseId, String note, BigInteger rv) {}
 }

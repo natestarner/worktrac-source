@@ -50,9 +50,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **The DEVICE names a run**; the server opens it on the first set carrying the key. One watcher in
   `AppStateProvider` sends `END_ROUTINE_RUN`: don't add a second.
 - **`routineRun` can never refuse a set.** Live sets only.
-- **The server decides a set's step** (`stepOf`): null means the exercise is not in the routine, which is
-  what History shows as "Also in this workout".
-- **A run that ends with no sets gives the workout's name back** (`end`); a late set names it again.
+- **The server decides a set's step** (`stepOf`): 0 (`NOT_IN_ROUTINE`) is what History shows as "Also in
+  this workout"; null means unknown, and stays with the routine.
+- **A run that ends with no sets gives the workout's name back** (`end`, under the live-session lock); a late set names it again.
 - Routine and step ids on a run are soft references; the run keeps the routine's NAME.
 - A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
 

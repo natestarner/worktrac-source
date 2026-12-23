@@ -473,15 +473,17 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
   name, denormalized so History needs no new table in the fingerprint for it (V135).
 - **A set's step is decided on the server** (`RoutineRunService.stepOf`): the step the device names,
-  else the routine's first step for that exercise, else none. A routine exercise opened from the
+  else the routine's first step for that exercise, else 0 (`NOT_IN_ROUTINE`). A routine exercise opened from the
   exercise list instead of its step names no step, and used to count as outside the routine; deciding
-  it here fixes installed apps too. A null step therefore means "not one of the routine's exercises".
+  it here fixes installed apps too. A null step means nobody
+  knows: a set saved before this (2026-12-23), or one whose step or routine was removed while it waited
+  to send. History keeps those with the routine rather than calling them added.
 - **Which routine an exercise was done in** is `HistoryEntryDto.routineName` (2026-12-23): the run of its
-  first set that has a step. History groups a workout's exercises by it, the rest under "Also in this
+  first set in a run, unless its step is 0. History groups a workout's exercises by it, the rest under "Also in this
   workout" (`routineRuns.js#groupByRoutine`). `HistoryMonths` reads `routine_runs` for the name, the one
   table it reads that the fingerprint does not cover: a run's name and person are `updatable = false`,
-  and `HistoryFingerprintTest` fails if that changes. Workouts from before V134 carry no runs and show
-  as one list under the workout's routine name.
+  and `HistoryFingerprintTest` fails if that changes. A workout where a routine was
+  started but only other exercises were logged shows them under no heading.
 - **A run that ends with no sets gives its name back.** A timed start names the workout before anything is
   logged, so discarding it left a routine nobody did on the workout. `RoutineRunService.end` renames the
   workout to the first run that has sets in it, or to nothing. A set that arrives after the end (a queued

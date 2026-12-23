@@ -57,15 +57,18 @@ export function nthTimeOf(routine, runKey) {
 // A workout's exercises as History groups them: [{ kind, name, entries }], in this order --
 //   'routine'  one per routine done in the workout, in the order they were first logged, under its name
 //   'added'    the exercises logged in the same workout but in no routine, last
-//   'plain'    a workout whose exercises say nothing about routines: one list, under the workout's
-//              routine name when it has one (sets saved before runs were recorded, or History cached by a
-//              build before `entry.routineName`), or under nothing for a workout done without a routine
+//   'plain'    one list. Under nothing when none of its exercises was in a routine (`routineName` null),
+//              even if the workout carries a routine's name: one was started, and only other exercises were
+//              logged. Under the workout's routine name when they don't say (`routineName` missing:
+//              History cached by a build before it)
 //
 // `entries` may be fewer than the workout's (a search), so what kind of workout it is comes from
 // `session.entries`: a search that leaves only an added exercise must still say it was added.
 export function groupByRoutine(session, entries) {
-  if (!(session?.entries ?? []).some((e) => e.routineName)) {
-    return entries.length ? [{ kind: 'plain', name: session?.routineName ?? null, entries }] : [];
+  const all = session?.entries ?? [];
+  if (!all.some((e) => e.routineName)) {
+    const unknown = all.every((e) => e.routineName === undefined);
+    return entries.length ? [{ kind: 'plain', name: (unknown && session?.routineName) || null, entries }] : [];
   }
   const routines = new Map();
   const added = [];

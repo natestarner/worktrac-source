@@ -282,7 +282,7 @@ class RoutineRunTest extends AbstractIntegrationTest {
             assertEquals(steps.get(0), ((Number) a.get("routine_step_id")).longValue());
             Map<String, Object> b = setRow(offScript.get("set").get("id").asLong());
             assertEquals(runId, ((Number) b.get("routine_run_id")).longValue());
-            assertNull(b.get("routine_step_id"), "a set logged off-script is in the run at no step");
+            assertEquals(0L, ((Number) b.get("routine_step_id")).longValue(), "a set logged off-script is in the run, marked as not in the routine");
             assertEquals(steps.get(1), ((Number) setRow(second.get("set").get("id").asLong()).get("routine_step_id")).longValue());
 
             // The workout is named for History.
@@ -326,6 +326,27 @@ class RoutineRunTest extends AbstractIntegrationTest {
             assertEquals("Push", routineByExercise.get(bench));
             assertNull(routineByExercise.get(row));
             assertEquals("Core", routineByExercise.get(plank));
+        }
+
+        @Test
+        @DisplayName("a set nobody recorded a step for stays with its routine in History")
+        void anUnknownStepStaysWithTheRoutine() throws Exception {
+            JsonNode push = createRoutine("Push", bench, row);
+            long rowStep = stepIds(push).get(1);
+            // The step was removed while the set waited to send: the device names one that is gone.
+            jdbcTemplate.update("DELETE FROM routine_exercises WHERE id = ?", rowStep);
+            JsonNode removed = logLive(row, 80, 8, now.minus(Duration.ofMinutes(25)),
+                    run("h-" + UUID.randomUUID(), push.get("id").asLong(), "Push", now.minus(Duration.ofMinutes(26)), rowStep));
+            assertNull(setRow(removed.get("set").get("id").asLong()).get("routine_step_id"));
+            // Saved before the server decided steps: in a run, at no step.
+            JsonNode old = logLive(plank, 0, 30, now.minus(Duration.ofMinutes(20)),
+                    run("h-" + UUID.randomUUID(), push.get("id").asLong(), "Push", now.minus(Duration.ofMinutes(21)), null));
+            jdbcTemplate.update("UPDATE workout_sets SET routine_step_id = NULL WHERE id = ?", old.get("set").get("id").asLong());
+
+            JsonNode history = objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/history")
+                    .header("Authorization", "Bearer " + token)).andReturn().getResponse().getContentAsString());
+            history.get(0).get("entries").forEach(e -> assertEquals("Push", e.get("routineName").asText()));
+            assertEquals(2, history.get(0).get("entries").size());
         }
 
         @Test

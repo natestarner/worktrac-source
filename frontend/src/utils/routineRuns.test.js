@@ -71,8 +71,12 @@ describe('groupByRoutine', () => {
     expect(groupByRoutine({ routineName: null, entries: [curl] }, [curl])).toEqual([{ kind: 'plain', name: null, entries: [curl] }]);
   });
 
+  it('does not put exercises under a routine none of them was in, though it was started', () => {
+    expect(groupByRoutine({ routineName: 'Push Day', entries: [curl] }, [curl])).toEqual([{ kind: 'plain', name: null, entries: [curl] }]);
+  });
+
   it("is one list under the routine's name when nothing says which exercises were in it", () => {
-    // History cached by an older build, or sets saved before runs were recorded.
+    // History cached by an older build.
     const entries = [{ exerciseId: 1 }, { exerciseId: 2 }];
     expect(groupByRoutine({ routineName: 'Push Day', entries }, entries)).toEqual([{ kind: 'plain', name: 'Push Day', entries }]);
     expect(groupByRoutine({ routineName: 'Push Day' }, [])).toEqual([]);

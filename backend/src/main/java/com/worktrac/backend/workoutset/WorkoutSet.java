@@ -91,8 +91,8 @@ public class WorkoutSet {
     private Long importBatchId;
 
     // The routine run this set was logged in, and the step it was logged at (V134). Both null for a
-    // set logged outside a routine, which is almost every set; the step is also null for a set logged
-    // off-script during a run. Set once, before insert, by RoutineRunService.attach, and never changed:
+    // set logged outside a routine, which is almost every set; during a run the step is 0 for an
+    // exercise not in the routine, and null when unknown (RoutineRunService.stepOf). Set once, before insert, by RoutineRunService.attach, and never changed:
     // which run a set was part of is a fact about when it was logged. routine_step_id is a soft
     // reference to routine_exercises.id -- a step removed from its routine leaves its sets alone.
     @Column(name = "routine_run_id", updatable = false)
@@ -272,7 +272,7 @@ public class WorkoutSet {
         this.repsNotRecorded = null;
     }
 
-    /** Places this not-yet-saved set in a routine run, at a step or (null) at none. */
+    /** Places this not-yet-saved set in a routine run, at a step, NOT_IN_ROUTINE, or null when unknown. */
     public void placeInRoutineRun(Long runId, Long stepId) {
         this.routineRunId = runId;
         this.routineStepId = runId == null ? null : stepId;
