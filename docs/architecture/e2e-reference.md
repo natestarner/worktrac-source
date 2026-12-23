@@ -262,9 +262,9 @@ Full narrative: `docs/architecture/testing.md`.
 - **Artifacts expire.** Once they do, that history is unrecoverable — there is no other copy. If
   you are investigating a flake, pull the artifacts you need *first*, before they age out.
 - **Attribute before fixing.** Lower is shared and deploys queue, so a failure in a given run may
-  belong to an earlier-queued merge — and the job checks out this repo's default branch unpinned,
-  so the specs that ran can be newer than the image they ran against. See the attribution protocol
-  in `.claude/skills/deploy-to-lower/lower-failures.md`.
+  belong to an earlier-queued merge. The specs are the deployed release's own (since 2026-12-23,
+  worktrac-deploy PR 128; before that they were `main`'s, and could be newer than the image they ran
+  against). See the attribution protocol in `.claude/skills/deploy-to-lower/lower-failures.md`.
 
 ## WebKit: the same suite in Safari's engine, at iPhone size
 
