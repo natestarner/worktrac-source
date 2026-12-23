@@ -109,6 +109,16 @@ usable short demo was found for Back Lever, Front Lever, Barbell Isometric Squat
 Zercher Squat Hold, Glute Kickback Hold, Landmine Single-Arm Overhead Hold, Lean-Back 90/90 Hold,
 Standing Side Bend Flow or Thread the Needle Flow. They show in the admin portal's Videos tab.
 
+## 2026-12-23: the 34 gym exercises (`V163`)
+
+`library-videos-2026-12-23-gym-exercises.csv`, one for every V159 exercise, reviewed by Nate before
+they ship. Found by YouTube search and picked for a short, clear demo of the same movement: Live Lean
+TV 13, then PureGym, OPEX, Catalyst Athletics and others. Muscle & Strength's pages were not searched
+this time. Every id answered 200 from oEmbed and its watch page allows embedding. Frames of each were
+looked at: storyboards for most, YouTube's four stills for the ones too short to have one. That
+dropped a "Glute Kickback" on a mat and a rack pull that looked like a deficit deadlift. Start times
+came from the storyboards.
+
 ## Adding more
 
 **What needs one:** the admin portal's **Videos** tab (`/admin/videos`, `GET /api/admin/library-videos`)
