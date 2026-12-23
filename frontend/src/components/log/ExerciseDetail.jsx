@@ -171,6 +171,8 @@ export default function ExerciseDetail({
     showCelebration,
     showToast,
     startRestTimer,
+    restTimers = {},
+    setRestNext,
     openConfirm,
     holdTimers = {},
     startHoldTimer,
@@ -975,6 +977,16 @@ export default function ExerciseDetail({
     // the timer we just stopped.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDuration, holdStartedAt, personId]);
+
+  // While this person rests, the Lock Screen's card names the set these fields would log.
+  const restStart = editingSessionId ? null : (restTimers[personId]?.startedAt ?? null);
+  const nextSet = isDuration
+    ? { weight: weightValue, durationSeconds: durationValue, unit: defaultUnit }
+    : { weight: weightValue, reps: repsValue, unit: defaultUnit };
+  const restNext = restStart == null ? null : needsWeight ? exercise.name : `${exercise.name} ${formatSetSpaced(nextSet)}`;
+  useEffect(() => {
+    if (restNext) setRestNext(personId, restNext);
+  }, [restNext, restStart, personId, setRestNext]);
 
   // Commits the computed prefill and claims the stamp for this exercise. Still needed alongside the
   // render-time derivation above: this is what re-seeds the carry-forward after a set is logged,

@@ -66,6 +66,17 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - iOS reads the phrase from the build's metadata, not from running code; `ios-simulator-app` fails a build
   without it.
 
+## The Live Activity (Lock Screen, Dynamic Island, Watch)
+
+- **Content comes from one place**, `liveActivityContent.js`, in the mini player's words. It holds times,
+  never a ticking value: a card that differs is sent again.
+- **iOS freezes the page while the phone is locked**, so every card must stay right by itself: set
+  `staleAt`, and draw what is true then. The widget's only moving parts are iOS's timer text and bars.
+- Swift decides nothing about a workout, and there are no buttons.
+- `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
+  `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
+- The `certificates` lane touches only the chosen app.
+
 ## WebView and layout
 
 - `capacitorConfig.test.js` pins the settings: `allowsLinkPreview: false`, and only Apple and Google in

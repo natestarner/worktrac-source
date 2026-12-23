@@ -102,6 +102,10 @@ Paste into App Store Connect → the version → App Review Information → Note
 > [routine name] in Huddle", or run Start Routine from the Shortcuts app. It opens Huddle and starts
 > that routine. Routine names stay on the device.
 >
+> Live Activity (from the version after 2.2.0): start a timed routine, or log a set so the rest timer
+> starts, then lock the phone. The Lock Screen and Dynamic Island show the timer the person started. A
+> tap opens Huddle. It has no buttons and sends nothing.
+>
 > Payments: on the United States storefront, Huddle Plus is purchased through a link to our web
 > checkout (Stripe), opened in Safari, as permitted for US storefront apps under guideline 3.1.1(a).
 > On any other storefront the app shows no prices, purchase buttons or links. The app is available

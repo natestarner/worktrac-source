@@ -28,6 +28,7 @@ import PRCelebration from '../components/shared/PRCelebration';
 import OfflineBanner from '../components/shared/OfflineBanner';
 import ConnectionTroubleBanner from '../components/shared/ConnectionTroubleBanner';
 import UpdateAppBanner from '../components/shared/UpdateAppBanner';
+import { useLiveActivity } from '../hooks/useLiveActivity';
 import { useRestNotifications } from '../hooks/useRestNotifications';
 import { useStoreTransactions } from '../hooks/useStoreTransactions';
 import ErrorBoundary from '../components/shared/ErrorBoundary';
@@ -50,6 +51,8 @@ export default function AppShell() {
   const play = useTimedPlay();
   // "Rest's up" while the app is in the background -- the App Store app only; a no-op on the web.
   useRestNotifications();
+  // The workout's clock on the Lock Screen and in the Dynamic Island -- the App Store app only.
+  useLiveActivity();
   // This device's push address, for the invitation to follow a family routine; a no-op on the web.
   usePushRegistration();
   // App Store purchases, renewals and Ask to Buy approvals that arrive with no purchase screen open,

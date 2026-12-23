@@ -62,6 +62,22 @@ runs:
         # needs next (see "Stop Spotlight indexing" above).
         pkill -f 'SWBBuildService|XCBBuildService' || true
 
+    # The Live Activity is drawn by an extension inside the app. Without it, or with Live Activities not
+    # declared, starting one fails with nothing but a log line. Its version must match the app's, or the
+    # App Store refuses the upload.
+    - name: The Live Activity's extension is in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        app=build/Build/Products/Debug-iphonesimulator/App.app
+        read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+        widgets="$app/PlugIns/HuddleWidgets.appex"
+        test -d "$widgets" || { echo "::error::HuddleWidgets.appex is not in the built app."; exit 1; }
+        test "$(read_plist "$app" NSSupportsLiveActivities)" = true
+        test "$(read_plist "$widgets" CFBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier).widgets"
+        test "$(read_plist "$widgets" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
+        test "$(read_plist "$widgets" CFBundleShortVersionString)" = "$(read_plist "$app" CFBundleShortVersionString)"
+
     # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
     # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.
     - name: Siri's phrase is in the built app

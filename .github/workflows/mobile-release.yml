@@ -19,7 +19,7 @@ on:
         options: [lower, production]
         default: lower
       lane:
-        description: '"beta" builds and uploads; "certificates" is the one-time signing setup (6.4)'
+        description: '"beta" builds and uploads; "certificates" is the one-time signing setup (6.4), for the chosen app'
         type: choice
         options: [beta, certificates]
         default: beta

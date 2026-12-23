@@ -62,6 +62,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
+| `showLiveActivity(content)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
 **Web Apple's popup must open inside the tap** (`socialSignIn.js#webApple`): iPhone Safari blocks a
@@ -188,6 +189,35 @@ it always opens the app: both Nate's decisions of Dec 19.
   the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
   mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds
   later or on leaving the app; without that the phrase would stay unknown until the next launch.
+
+## The Live Activity
+
+The workout's clock on the Lock Screen, in the Dynamic Island and in a paired Watch's Smart Stack (phase 2
+of the Siri, Live Activity and Watch hand-off, 2026-12-23). The mock of every state is
+https://claude.ai/artifact/QAi8fUfcfybgXfoWcCntgp. The routine card follows the mini player, the rest card
+the workout bar.
+
+1. `liveActivityContent.js` builds the card from the run or the rest timers. It is pure and tested.
+2. `useLiveActivity` sends it whenever it differs, and takes the card down on sign-out.
+3. `LiveActivityPlugin.swift` puts up, changes or ends the ONE card, in the order asked.
+4. `HuddleWidgets/HuddleLiveActivity.swift` draws it.
+
+- **One card, chosen as `SessionBar` chooses its bar**: a routine first, else whoever is resting. Changing the
+  same card also matters because iOS lets an app START one only while it is on screen.
+- **A locked phone.** iOS freezes the page, so nothing can change the card. It counts by itself, and iOS
+  redraws it once, at `staleAt`. A Countdown then shows what is next and "Open Huddle to carry on"; a rest
+  shows the time past its target. The 2-second grace keeps an awake phone from flashing that at each step.
+- **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
+  their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
+  runs again, because only running code can end a card and keep the Dynamic Island until then.
+- **A card swiped away stays away** until the next routine or the next rest (`key`).
+- **A launch that never speaks** (signed out, a page that failed) ends a leftover card after 30 seconds.
+- **The next set** on the rest card is what the exercise screen's fields would log, told to `UIContext` by
+  `ExerciseDetail` (`setRestNext`). Someone whose exercise isn't open has none.
+- **A tap** is an ordinary link to `/app/play` or the person's last Log screen, through `AppLinkRouter`.
+- **iOS 15 to 16.1** has none of it. The app's minimum stays 15; the extension's is 16.2.
+- **Signing.** Two App IDs per app. The `certificates` lane registers the extension's if it is missing. It
+  needs no capability.
 
 ## A browser sheet's return trip is the app's job, not the web page's
 

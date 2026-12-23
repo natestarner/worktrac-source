@@ -23,7 +23,37 @@
 		C0DE0000000000000000000A /* PurchasesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000009 /* PurchasesPlugin.swift */; };
 		C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000000B /* RoutineShortcuts.swift */; };
 		C0DE0000000000000000000E /* ShortcutsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000000D /* ShortcutsPlugin.swift */; };
+		C0DE10000000000000000011 /* LiveActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000001 /* LiveActivityPlugin.swift */; };
+		C0DE10000000000000000012 /* HuddleActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000002 /* HuddleActivity.swift */; };
+		C0DE10000000000000000013 /* HuddleActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000002 /* HuddleActivity.swift */; };
+		C0DE10000000000000000014 /* HuddleWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000003 /* HuddleWidgetsBundle.swift */; };
+		C0DE10000000000000000015 /* HuddleLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000004 /* HuddleLiveActivity.swift */; };
+		C0DE10000000000000000016 /* HuddleWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000006 /* HuddleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0DE10000000000000000021 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE10000000000000000020;
+			remoteInfo = HuddleWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C0DE10000000000000000022 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0DE10000000000000000016 /* HuddleWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -44,6 +74,12 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		C0DE0000000000000000000B /* RoutineShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineShortcuts.swift; sourceTree = "<group>"; };
 		C0DE0000000000000000000D /* ShortcutsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsPlugin.swift; sourceTree = "<group>"; };
+		C0DE10000000000000000001 /* LiveActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityPlugin.swift; sourceTree = "<group>"; };
+		C0DE10000000000000000002 /* HuddleActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleActivity.swift; sourceTree = "<group>"; };
+		C0DE10000000000000000003 /* HuddleWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleWidgetsBundle.swift; sourceTree = "<group>"; };
+		C0DE10000000000000000004 /* HuddleLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleLiveActivity.swift; sourceTree = "<group>"; };
+		C0DE10000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C0DE10000000000000000006 /* HuddleWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HuddleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,6 +91,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE10000000000000000028 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -63,6 +106,8 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				C0DE10000000000000000023 /* Shared */,
+				C0DE10000000000000000024 /* HuddleWidgets */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -71,6 +116,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				C0DE10000000000000000006 /* HuddleWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,6 +131,7 @@
 				C0DE00000000000000000009 /* PurchasesPlugin.swift */,
 				C0DE0000000000000000000B /* RoutineShortcuts.swift */,
 				C0DE0000000000000000000D /* ShortcutsPlugin.swift */,
+				C0DE10000000000000000001 /* LiveActivityPlugin.swift */,
 				C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -98,6 +145,24 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		C0DE10000000000000000023 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE10000000000000000002 /* HuddleActivity.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C0DE10000000000000000024 /* HuddleWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE10000000000000000003 /* HuddleWidgetsBundle.swift */,
+				C0DE10000000000000000004 /* HuddleLiveActivity.swift */,
+				C0DE10000000000000000007 /* Info.plist */,
+			);
+			path = HuddleWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -108,10 +173,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				C0DE10000000000000000022 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C0DE10000000000000000025 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -120,6 +187,22 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		C0DE10000000000000000020 /* HuddleWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE10000000000000000026 /* Build configuration list for PBXNativeTarget "HuddleWidgets" */;
+			buildPhases = (
+				C0DE10000000000000000027 /* Sources */,
+				C0DE10000000000000000028 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HuddleWidgets;
+			productName = HuddleWidgets;
+			productReference = C0DE10000000000000000006 /* HuddleWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -133,6 +216,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					C0DE10000000000000000020 = {
+						CreatedOnToolsVersion = 27.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -154,6 +241,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				C0DE10000000000000000020 /* HuddleWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -187,11 +275,31 @@
 				C0DE00000000000000000008 /* AppReviewPlugin.swift in Sources */,
 				C0DE0000000000000000000A /* PurchasesPlugin.swift in Sources */,
 				C0DE0000000000000000000E /* ShortcutsPlugin.swift in Sources */,
+				C0DE10000000000000000011 /* LiveActivityPlugin.swift in Sources */,
+				C0DE10000000000000000012 /* HuddleActivity.swift in Sources */,
 				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE10000000000000000027 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE10000000000000000013 /* HuddleActivity.swift in Sources */,
+				C0DE10000000000000000014 /* HuddleWidgetsBundle.swift in Sources */,
+				C0DE10000000000000000015 /* HuddleLiveActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0DE10000000000000000025 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE10000000000000000020 /* HuddleWidgets */;
+			targetProxy = C0DE10000000000000000021 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -327,6 +435,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				APP_BUNDLE_ID = fitness.huddle.app;
 				APP_DISPLAY_NAME = Huddle;
 				APS_ENVIRONMENT = development;
 				APP_LINK_DOMAIN = app.huddle.fitness;
@@ -342,7 +451,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = fitness.huddle.app;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -354,6 +463,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				APP_BUNDLE_ID = fitness.huddle.app;
 				APP_DISPLAY_NAME = Huddle;
 				APS_ENVIRONMENT = production;
 				APP_LINK_DOMAIN = app.huddle.fitness;
@@ -368,9 +478,61 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = fitness.huddle.app;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0DE10000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				APP_BUNDLE_ID = fitness.huddle.app;
+				APP_DISPLAY_NAME = Huddle;
+				APP_LINK_DOMAIN = app.huddle.fitness;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HuddleWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0DE1000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				APP_BUNDLE_ID = fitness.huddle.app;
+				APP_DISPLAY_NAME = Huddle;
+				APP_LINK_DOMAIN = app.huddle.fitness;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HuddleWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -393,6 +555,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE10000000000000000026 /* Build configuration list for PBXNativeTarget "HuddleWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE10000000000000000029 /* Debug */,
+				C0DE1000000000000000002A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
