@@ -11,7 +11,7 @@ duplicates. Each new exercise needs its row, muscles, other names, a restyled dr
 - [x] Batch 1 videos (V163), spot checked by Nate on 2026-12-23. The standard for every batch: professional, clear, and explains the proper form
 - [x] Batch 2 rows, muscles, other names and drawings (V164-V167). Banded Bicep Curl was pieced together by code, since RepDB's drawing of it is a leg curl
 - [x] Batch 2 videos (V168), looked over by Nate on 2026-12-23
-- [x] Batch 3 rows, muscles, other names and drawings (V169-V172)
+- [x] Batch 3 rows, muscles, other names and drawings (V169-V172). Three were corrected by code from other library drawings, no AI image model: Medicine Ball Side Throw (RepDB drew no ball), Strict Curl (dumbbells and no wall) and EZ-Bar Shrug (a straight bar)
 - [x] Batch 3 videos (V173)
 - [ ] Nate's look at the batch 3 videos
 
