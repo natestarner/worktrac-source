@@ -505,6 +505,19 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: 0, state: 'following' });
   });
 
+  it('keeps the workout the server put the run in, for the review to ask about', async () => {
+    dispatchDurableWrite.mockResolvedValueOnce({ id: 77, startedAt: new Date().toISOString(), endedAt: null });
+    mount();
+    await act(async () => {
+      play.follow({ view: starterView(), personId: 8, offset: 0 });
+    });
+    expect(play.run.people[0]).toMatchObject({ personId: 8, runKey: 'sam-run', sessionId: 77 });
+    // And a later snapshot from the starter doesn't drop it.
+    act(() => sync.watch.onView(starterView({ seg: 1 }), 0));
+    expect(play.run.seg).toBe(1);
+    expect(play.run.people[0].sessionId).toBe(77);
+  });
+
   // The follow link's screen is the way IN, not a place to come back to: Back (Minimize) from the
   // player goes to where the person was before it. Pushed, Back landed on the follow page, which
   // joined again and reopened the player, so Minimize did nothing on a joined phone.
