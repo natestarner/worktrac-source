@@ -122,7 +122,10 @@ const html = (L, H, shots, bars) => {
   const N = PANELS.length;
   const pH = Math.round((P.w * 3587) / 5380); // the photo's height at this width (5380 x 3587 original)
   const fadeX = (100 * (W - P.left)) / P.w; // % of the photo's width where panel 1 ends
-  const hFade = `linear-gradient(90deg, #000 ${fadeX}%, rgba(0,0,0,.8) ${fadeX + 3}%, rgba(0,0,0,.5) ${fadeX + 8}%, rgba(0,0,0,.22) ${Math.min(fadeX + 13, 98)}%, rgba(0,0,0,.06) ${Math.min(fadeX + 17, 99)}%, transparent 100%)`;
+  // How far each step of the fade sits past panel 1, squeezed to the photo's own width: on the iPad only
+  // 5% of it is left there, and steps past 100% ended it at a hard line instead of fading it out.
+  const past = (step) => fadeX + step * Math.min(1, (100 - fadeX) / 17);
+  const hFade = `linear-gradient(90deg, #000 ${fadeX}%, rgba(0,0,0,.8) ${past(3)}%, rgba(0,0,0,.5) ${past(8)}%, rgba(0,0,0,.22) ${past(13)}%, transparent ${past(17)}%)`;
   const device = (i) => `<div class="dev"><div class="scr">
       <div class="sbar" style="background:${bars[i]}"><span>9:41</span>${statusIcons(S)}</div><img class="shot" src="${shots[i]}">
     </div><img class="frame" src="${url(L.bezel)}" alt=""></div>`;
