@@ -63,7 +63,8 @@ for (const writer of ['workout', 'routine']) {
 }
 const SHOTS = join(ASSETS, 'shots');
 mkdirSync(SHOTS, { recursive: true });
-const API = (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
+// API=... is for a local stack, whose config.json gives a relative apiUrl (/api).
+const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
 
 // Chosen against Alex's seeded squat (best est. 1RM 277.5 = 225 x 7): working sets, not records.
 const WORKING_SETS = [[225, 5], [225, 6]];
@@ -178,12 +179,11 @@ function drive(page) {
     await page.getByRole('button', { name: /^Log set/ }).waitFor();
     await settle();
   };
-  // Starting a routine is device-local state (no request), and opens its first exercise.
+  // Starting a routine is device-local state (no request), and opens its first exercise. From the
+  // Routines tab, which lists every routine: Log previews only the first few.
   const startRoutine = async (name) => {
-    await tab('Log');
-    const backToPicker = page.getByRole('button', { name: /All exercises/ });
-    if (await backToPicker.isVisible()) await backToPicker.click();
-    await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await tab('Routines');
+    await page.getByTestId('routine-card').getByRole('button', { name: `Start ${name}`, exact: true }).click();
     await page.getByRole('button', { name: /^Log set/ }).waitFor();
     await settle();
   };
@@ -292,6 +292,9 @@ async function workout(figure) {
   for (const [w, r] of WORKING_SETS) await tablet.logSet(w, r);
   await tablet.page.waitForTimeout(45_000); // the rest ring part-way round reads as mid-workout
   await tablet.settle();
+  // The app keeps the scroll position the routine was started from.
+  await tablet.page.evaluate(() => window.scrollTo(0, 0));
+  await tablet.page.waitForTimeout(400);
   await tablet.page.screenshot({ path: join(SHOTS, 'device-ipad.jpg'), type: 'jpeg', quality: 88 });
   console.log('device-ipad.jpg');
 
@@ -357,8 +360,7 @@ async function routine() {
   const s = await open({ ...PHONE, viewport: { width: 440, height: 956 - 62 } });
   await s.person('Alex');
   await s.tab('Routines');
-  await s.page.locator('.card').filter({ has: s.page.locator('.routine-card-title', { hasText: NAME }) })
-    .getByRole('button', { name: 'Start routine' }).click();
+  await s.page.getByTestId('routine-card').getByRole('button', { name: `Start ${NAME}`, exact: true }).click();
   const ask = s.page.getByRole('dialog', { name: "Who's doing this?" });
   for (const who of ['Sam', 'Jordan']) await ask.getByRole('checkbox', { name: who }).check();
   await ask.getByRole('button', { name: 'Start for 3' }).click();

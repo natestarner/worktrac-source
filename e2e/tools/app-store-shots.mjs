@@ -117,8 +117,9 @@ async function capture(device) {
       await page.waitForTimeout(400);
     }
   };
-  // The Routines list's card for the family routine (each routine is a .card titled by its name).
-  const routineCard = () => page.locator('.card').filter({ has: page.locator('.routine-card-title', { hasText: ROUTINE }) });
+  // The Routines list's card for the family routine: its name opens the routine's page, and Start
+  // is named for the routine.
+  const routineCard = () => page.getByTestId('routine-card').filter({ has: page.getByRole('button', { name: ROUTINE, exact: true }) });
   const openExercise = async (name) => {
     await tab('Log');
     const backToPicker = page.getByRole('button', { name: /All exercises/ });
@@ -185,19 +186,22 @@ async function capture(device) {
   // The routine builder: the warm-up, the Workout repeating 3 times with its round rest, the
   // cool-down. Alex made it, so it opens in his builder.
   await tab('Routines');
-  await routineCard().getByRole('button', { name: 'Edit', exact: true }).click();
+  await routineCard().getByRole('button', { name: ROUTINE, exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.waitForURL(/\/app\/routines\/\d+\/edit/);
   // Scrolled to the steps (Nate, 2026-12-13): the name and settings above them say little; the
   // warm-up, the repeating block and the cool-down are the picture.
   await settle();
   await page.locator('.routine-section-head, .routine-builder-section').first().evaluate((el) => {
-    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16);
+    const bar = document.querySelector('.routine-builder-topbar')?.getBoundingClientRect().height ?? 0;
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bar - 16);
   });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${device}-09-routine-builder.png` });
   console.log(`${device}-09-routine-builder.png`);
-  await page.getByRole('button', { name: '\u2190 Routines' }).first().click();
-  await page.waitForURL(/\/app\/routines$/);
+  // Nothing was changed, so Cancel leaves without a draft, back to the page it was opened from.
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.waitForURL(/\/app\/routines(\/\d+)?$/);
 
   if (ALLOW_WRITES) await routinePlayerScene();
   if (ALLOW_WRITES) await writeScenes();
@@ -216,7 +220,7 @@ async function capture(device) {
       }
     }
     await tab('Routines');
-    await routineCard().getByRole('button', { name: 'Start routine' }).click();
+    await routineCard().getByRole('button', { name: `Start ${ROUTINE}` }).click();
     const ask = page.getByRole('dialog', { name: "Who's doing this?" });
     for (const name of ['Sam', 'Jordan']) await ask.getByRole('checkbox', { name }).check();
     await ask.getByRole('button', { name: 'Start for 3' }).click();
