@@ -55,6 +55,17 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   new bundle id means changing `APP_SCHEMES`.
 - The in-app sheet has its own storage: people are signed out inside it. `/billing-done` has no link back.
 
+## Siri starts a routine
+
+- **A Siri start never travels as a link** (`shortcuts.js`): any page can open a link into the app. Don't
+  add a URL that starts a routine.
+- Everything goes through `useRoutineStart` (`VoiceStarts.jsx`). The intent only says which routine: no
+  API call, no token and no saving in Swift.
+- Every sign-out path calls `clearVoiceRoutines`. `VoiceStarts` reads the routine list without observing
+  it, so the web fetches nothing extra.
+- iOS reads the phrase from the build's metadata, not from running code; `ios-simulator-app` fails a build
+  without it.
+
 ## WebView and layout
 
 - `capacitorConfig.test.js` pins the settings: `allowsLinkPreview: false`, and only Apple and Google in

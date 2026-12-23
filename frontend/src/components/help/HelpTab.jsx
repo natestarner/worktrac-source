@@ -645,6 +645,21 @@ export default function HelpTab() {
           it.
         </p>
 
+        {/* App-only copy: Siri can start a routine only in the iPhone and iPad app (see the install
+            section's comment for why words, and only words, may branch on platform). */}
+        {isNativeApp() ? (
+          <>
+            <h3 className="help-h3">Starting one with Siri</h3>
+            <p>
+              Say &ldquo;Hey Siri, start Push Day in Huddle&rdquo;, with your routine&rsquo;s own name.
+              Huddle opens and starts it, just as <T>Start</T> does, so a family routine still asks
+              who&rsquo;s doing it. Siri knows the routines of whoever is on screen in Huddle, and always
+              needs to hear the app&rsquo;s name. The same action is in the Shortcuts app and Spotlight,
+              and it works with no signal once Siri has understood you. It needs iOS 16 or later.
+            </p>
+          </>
+        ) : null}
+
         <h3 className="help-h3">Putting them in order</h3>
         <p>
           Your routines are listed in whatever order you put them in, on the <T>Routines</T> tab and

@@ -20,6 +20,7 @@ import { appendFileSync } from 'node:fs';
 const apiUrl = process.env.API_URL;
 const testKey = process.env.E2E_TEST_SUPPORT_KEY;
 const count = Number(process.env.SEED_COUNT ?? 1);
+const routineFor = Number(process.env.SEED_ROUTINE_FOR ?? 0); // which household also gets a routine
 if (!apiUrl || !testKey) {
   console.error('API_URL and E2E_TEST_SUPPORT_KEY are both required.');
   process.exit(1);
@@ -39,7 +40,17 @@ async function call(method, path, body, headers = {}) {
   });
 }
 
-async function seedOne() {
+// "Upper Push", two library exercises: what flow 10 starts from Apple's Shortcuts app.
+async function seedRoutine({ token, person }) {
+  const auth = { Authorization: `Bearer ${token}` };
+  const listed = await call('GET', '/api/exercises', null, auth);
+  if (!listed.ok) throw new Error(`exercises failed: ${listed.status} ${await listed.text()}`);
+  const exercises = (await listed.json()).slice(0, 2).map((e) => ({ exerciseId: e.id }));
+  const created = await call('POST', `/api/people/${person.id}/routines`, { name: 'Upper Push', exercises }, auth);
+  if (!created.ok) throw new Error(`routine failed: ${created.status} ${await created.text()}`);
+}
+
+async function seedOne({ withRoutine }) {
   const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
   const email = `huddle+e2e-mobile-${Date.now()}-${suffix}@starner.co`;
 
@@ -64,13 +75,14 @@ async function seedOne() {
 
   const confirmed = await call('POST', '/api/auth/confirm-email', { email, code });
   if (!confirmed.ok) throw new Error(`confirm-email failed: ${confirmed.status} ${await confirmed.text()}`);
+  if (withRoutine) await seedRoutine(await confirmed.json());
   return email;
 }
 
 const lines = [];
 try {
   for (let i = 1; i <= count; i++) {
-    const email = await seedOne();
+    const email = await seedOne({ withRoutine: i === routineFor });
     console.log(`Seeded ${i}: ${email}`);
     lines.push(`MAESTRO_EMAIL_${i}=${email}`);
   }
