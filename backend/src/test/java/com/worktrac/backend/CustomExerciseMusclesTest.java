@@ -112,7 +112,7 @@ class CustomExerciseMusclesTest extends AbstractIntegrationTest {
     // is a request to change its muscles -- least of all a library row's.
     @Test
     void aCreateThatResolvesToAnExistingRowLeavesItsMusclesAlone() throws Exception {
-        Map<String, Object> first = exercise("Jefferson Curl", List.of("hamstrings"), List.of());
+        Map<String, Object> first = exercise("Zorp Curl", List.of("hamstrings"), List.of());
         create(first);
         Map<String, Object> replay = new HashMap<>(first);
         replay.put("primaryMuscles", List.of("biceps"));

@@ -184,7 +184,7 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   exercise a month names: every device would re-download its whole History once (`backend-core.md`).
 - **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
   on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (543: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167).
+  every App Store build). Pins the count (716: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167, 173 from V172).
 - **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
   `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),

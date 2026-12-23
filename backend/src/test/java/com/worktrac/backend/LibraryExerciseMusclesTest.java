@@ -107,18 +107,18 @@ class LibraryExerciseMusclesTest extends AbstractIntegrationTest {
                 "SELECT COUNT(DISTINCT em.exercise_id) FROM exercise_muscles em "
                         + "JOIN exercises e ON e.id = em.exercise_id WHERE e.account_id IS NULL",
                 Integer.class);
-        assertEquals(543, described);
+        assertEquals(716, described);
     }
 
     // V127/V128: stretches and cardio keep their muscles but do not count toward them on Trends'
     // muscle map (utils/muscleSets.js). 76 new (64 stretches, 12 cardio) plus the two cardio
-    // exercises the library already had, and the 3 Downward Dog flows V164 added. Everything else,
-    // household exercises included, counts.
+    // exercises the library already had, the 3 Downward Dog flows V164 added, and the 28 stretches,
+    // balance holds and resting poses V169 added. Everything else, household exercises included, counts.
     @Test
     void stretchesAndCardioDoNotCountTowardTheirMuscles() {
         Integer notCounted = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM exercises WHERE counts_toward_muscles = 0", Integer.class);
-        assertEquals(81, notCounted);
+        assertEquals(109, notCounted);
         List<String> spot = jdbcTemplate.queryForList(
                 "SELECT name FROM exercises WHERE account_id IS NULL AND counts_toward_muscles = 0 "
                         + "AND name IN (N'Jump Rope', N'Battle Ropes', N'Run', N'Butterfly Stretch', "

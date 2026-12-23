@@ -169,11 +169,11 @@ class ExerciseDuplicateCreateTest extends AbstractIntegrationTest {
     void aCreateWithoutAnIdempotencyKeyStillDedupesOnName() throws Exception {
         // Blank/absent key means "no clientKey dedup" -- which before this change made a bare
         // double-submit the easiest way in the app to end up with two identical exercises.
-        JsonNode first = add("Jefferson Curl", "strength", null);
-        JsonNode second = add("Jefferson Curl", "strength", null);
+        JsonNode first = add("Zorp Curl", "strength", null);
+        JsonNode second = add("Zorp Curl", "strength", null);
 
         assertEquals(first.get("id").asLong(), second.get("id").asLong());
-        assertEquals(1, countNamed("Jefferson Curl"));
+        assertEquals(1, countNamed("Zorp Curl"));
     }
 
     @Test
