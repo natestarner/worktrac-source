@@ -507,6 +507,45 @@ describe('RoutinesTab and the routine builder', () => {
       expect(shown()).toBe('My routines');
     });
 
+    // While the app starts, the list is whatever the device held (an empty one from before their first
+    // routine, or none yet) with nothing in flight. That is not an answer, so Explore is not held on it.
+    it('opens on My routines once the server answers, after starting on an empty restored list', () => {
+      const tab = (client) => (
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/app/routines']}>
+            <RoutinesTab />
+            <Where />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      const idle = { loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null };
+      useRoutines.mockReturnValue({ ...idle, routines: [], fetchedAfterMount: false });
+      const view = renderTab();
+
+      useRoutines.mockReturnValue({ ...idle, routines: [push], fetchedAfterMount: true });
+      view.rerender(tab(view.queryClient));
+      expect(shown()).toBe('My routines');
+    });
+
+    // Once the server has said they have none, Explore stays put when a routine turns up.
+    it('stays on Explore once the server has said they have none', () => {
+      const idle = { loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null, fetchedAfterMount: true };
+      useRoutines.mockReturnValue({ ...idle, routines: [] });
+      const view = renderTab();
+      expect(shown()).toBe('Explore');
+
+      useRoutines.mockReturnValue({ ...idle, routines: [push] });
+      view.rerender(
+        <QueryClientProvider client={view.queryClient}>
+          <MemoryRouter initialEntries={['/app/routines']}>
+            <RoutinesTab />
+            <Where />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      expect(shown()).toBe('Explore');
+    });
+
     // The gallery arriving after their (empty) list adds the switch but never swaps the screen: a
     // tap on New routine must not land on Explore.
     it('stays on My routines when the gallery arrives after the list was shown', () => {
