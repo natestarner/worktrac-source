@@ -197,7 +197,8 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
     are Apple's "iPhone 18 Pro Max - Black - Portrait.png" (`Bezel-iPhone-18.dmg`) and
     "iPad Pro (M5) 13" - Space Black - Portrait.png" (`Bezel-iPad-Pro-(M5).dmg`), from
     developer.apple.com/design/resources, Product Bezels; open a `.dmg` with 7-Zip on Windows
-    (it writes the iPad file's `"` as `_`). Each frame's screen opening is exactly its capture's
+    (it writes the iPad file's `"` as `_`). **They are kept at
+    `../screenshots/apple-device-frames/` beside the repo: look there before downloading them again.** Each frame's screen opening is exactly its capture's
     size, so the captures drop in at 1:1.
   - **Apple's frames are for the App Store listing only.** Their license grants them "solely for
     creating mock-ups of user interfaces designed for use in software products that run only on"
