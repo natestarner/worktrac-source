@@ -5,7 +5,12 @@ appId: fitness.huddle.app
 - launchApp:
     appId: com.apple.shortcuts
     stopApp: true
-# Its welcome screen, once per simulator.
+# Its "What's New" sheet, once per simulator. It came up 20 seconds after the launch (2026-12-23), over
+# a list that already looked ready, so give it time to appear.
+- extendedWaitUntil:
+    visible: 'Continue'
+    timeout: 25000
+    optional: true
 - runFlow:
     when:
       visible: 'Continue'
@@ -39,7 +44,11 @@ appId: fitness.huddle.app
     visible: '.*Upper Push.*'
     timeout: 30000
 - takeScreenshot: 10-shortcuts-huddle
-- tapOn: '.*Upper Push.*'
+# index 0 is the whole tile, whose middle is the icon. Without it Maestro aims at the name under the
+# icon, and a tap there does nothing.
+- tapOn:
+    text: '.*Upper Push.*'
+    index: 0
 # Huddle, on the routine's first exercise.
 - extendedWaitUntil:
     visible: 'Next exercise.*'
