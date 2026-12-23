@@ -41,12 +41,12 @@ async function call(method, path, body, headers = {}) {
 }
 
 // "Upper Push", two library exercises: what flow 10 starts from Apple's Shortcuts app.
-async function seedRoutine({ token, people }) {
+async function seedRoutine({ token, person }) {
   const auth = { Authorization: `Bearer ${token}` };
   const listed = await call('GET', '/api/exercises', null, auth);
   if (!listed.ok) throw new Error(`exercises failed: ${listed.status} ${await listed.text()}`);
   const exercises = (await listed.json()).slice(0, 2).map((e) => ({ exerciseId: e.id }));
-  const created = await call('POST', `/api/people/${people[0].id}/routines`, { name: 'Upper Push', exercises }, auth);
+  const created = await call('POST', `/api/people/${person.id}/routines`, { name: 'Upper Push', exercises }, auth);
   if (!created.ok) throw new Error(`routine failed: ${created.status} ${await created.text()}`);
 }
 

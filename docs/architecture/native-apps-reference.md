@@ -373,7 +373,7 @@ contains it.
   (`ios-maestro.sh`). Sharing a household let one flow's session change another's screen, and sharing
   a session let a sheet one flow left up fail the next flow's launch ("App did not stop in time").
   Seeding through the API also means the welcome modal is never armed.
-- **Three shards, and one retry that classifies.** The eight flows run two or three per runner, in parallel
+- **Four shards, and one retry that classifies.** The flows run one to three per runner, in parallel
   (`mobile-flows.yml`'s matrix; a check fails the job if a flow file isn't in exactly one shard). A
   flow that ran and failed gets ONE more attempt: **passed**, **flaky** (failed, then passed: a
   `::warning::`, not a red run) or **failed** (both). Each shard's step summary and `results.tsv` say
