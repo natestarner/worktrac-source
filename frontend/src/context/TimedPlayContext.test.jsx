@@ -38,7 +38,7 @@ vi.mock('../lib/cues', () => ({
 vi.mock('../lib/haptics', () => ({ tryHaptic: vi.fn() }));
 vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
 // The transport (phase 6): each test drives the exchange by hand through what was handed to it.
-const sync = { publish: null, watch: null };
+const sync = { publish: null, watch: null, closed: [] };
 vi.mock('../lib/groupRunSync', () => ({
   publishRun: (key, nextBody, onView) => {
     sync.publish = { key, nextBody, onView, stopped: false, sentNow: 0 };
@@ -50,6 +50,13 @@ vi.mock('../lib/groupRunSync', () => ({
       mine.sentNow += 1;
     };
     return stop;
+  },
+  closeRun: (key, body) => {
+    const mine = { key, body, stopped: false };
+    sync.closed.push(mine);
+    return () => {
+      mine.stopped = true;
+    };
   },
   watchRun: (key, nextBody, onView) => {
     sync.watch = { key, nextBody, onView, stopped: false };
@@ -107,6 +114,7 @@ beforeEach(() => {
   appState = { startRoutine: vi.fn(), startRoutineTogether: vi.fn(), stampRoutineRunEnded: vi.fn(), handOffRoutineRun: vi.fn() };
   sync.publish = null;
   sync.watch = null;
+  sync.closed = [];
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue({ status: 'authenticated', account: { id: 42 }, user: { id: 3 } });
   setVisibility('visible');
@@ -419,6 +427,28 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(sync.publish.nextBody().status).toBe('review');
     act(() => sync.publish.onView({ status: 'review', members: [] }, 0));
     expect(sync.publish.stopped).toBe(true);
+  });
+
+  // Discarded or saved before the group heard the review: it stayed live on the server, and everyone
+  // else was offered "Nate is doing this now" for a routine that was over.
+  it('tells the group the run is over when it is cleared before its review was published', () => {
+    mount();
+    startFamily();
+    const before = sync.publish.nextBody().version;
+    act(() => play.end());
+    act(() => play.clear());
+    expect(sync.closed).toHaveLength(1);
+    expect(sync.closed[0]).toMatchObject({ key: sync.publish.key, stopped: false, body: { status: 'review' } });
+    expect(sync.closed[0].body.version).toBeGreaterThan(before);
+  });
+
+  it('says nothing more when the group already has the review', () => {
+    mount();
+    startFamily();
+    act(() => play.end());
+    act(() => sync.publish.onView({ status: 'review', members: [] }, 0));
+    act(() => play.clear());
+    expect(sync.closed).toHaveLength(0);
   });
 
   function starterView(run, overrides = {}) {

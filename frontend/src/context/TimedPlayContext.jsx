@@ -34,7 +34,7 @@ import {
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
-import { publishRun, watchRun } from '../lib/groupRunSync';
+import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
   applySnapshot,
   followerRunFrom,
@@ -57,6 +57,19 @@ const OFFSET_SLACK_MS = 250;
 
 // The starter's run as it would be sent, in its own clock: what "has it changed?" compares.
 const publishKeyOf = (run) => JSON.stringify(snapshotOf(run, 0));
+
+// What the starter's phone sends the group: its run, in server time.
+const publishBodyOf = (run, { version, offset }) => ({
+  personId: run.people[0].personId,
+  routineId: run.routineId,
+  routineName: run.routineName,
+  version,
+  status: run.status,
+  state: JSON.stringify(snapshotOf(run, offset)),
+  // Everyone picked at this Start, until the server has heard it once (it invites each person at most
+  // once). Only a run started on this build has `group` with invited false.
+  invite: run.group && run.group.invited === false ? run.people.map((p) => p.personId) : [],
+});
 
 // The timed routine player's ONE run on this device (phase 4): what is playing, kept through a
 // reload, an app iOS killed, and a phone locked for the whole routine. utils/timedPlay.js is its
@@ -267,17 +280,7 @@ export function TimedPlayProvider({ children }) {
             sent = { key, offset, version: versionRef.current };
           }
           sentKeyRef.current = key;
-          return {
-            personId: current.people[0].personId,
-            routineId: current.routineId,
-            routineName: current.routineName,
-            version: sent.version,
-            status: current.status,
-            state: JSON.stringify(snapshotOf(current, sent.offset)),
-            // Everyone picked at this Start, until the server has heard it once (it invites each person
-            // at most once). Only a run started on this build has `group` with invited false.
-            invite: current.group && current.group.invited === false ? current.people.map((p) => p.personId) : [],
-          };
+          return publishBodyOf(current, sent);
         },
         (view, offset) => {
           heard(view, offset);
@@ -344,6 +347,29 @@ export function TimedPlayProvider({ children }) {
     if (syncMode !== 'publish' || !run || sentKeyRef.current == null) return;
     if (publishKeyOf(run) !== sentKeyRef.current) sendNowRef.current?.();
   }, [run, syncMode]);
+
+  // Forgets the run, after its review is saved or discarded. A starter's group that has not heard the
+  // review yet is told first (closeRun), or it would go on offering the routine to everyone else. Not
+  // after it was discarded offline and the app closed; the server's own limit covers that.
+  const closingRef = useRef(new Set());
+  const clear = useCallback(() => {
+    const current = runRef.current;
+    const key = groupKeyOf(current);
+    if (key && isStarterRun(current) && !current.group?.closed && current.status === REVIEW) {
+      versionRef.current = Math.max(versionRef.current + 1, Date.now());
+      const body = publishBodyOf(current, { version: versionRef.current, offset: offsetRef.current });
+      closingRef.current.add(closeRun(key, body));
+    }
+    update(() => null);
+  }, [update]);
+  // This login's, so they stop with it.
+  useEffect(() => {
+    const closing = closingRef.current;
+    return () => {
+      for (const stop of closing) stop();
+      closing.clear();
+    };
+  }, [scopeKey]);
 
   const openPlayer = useCallback(() => navigate(PLAY_PATH), [navigate]);
   const queryClient = useQueryClient();
@@ -508,14 +534,13 @@ export function TimedPlayProvider({ children }) {
       removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
       // Replaces the run wholesale: the review's edits and saves (phase 5).
       replace: (fn) => update(fn),
-      // Forgets the run: after its review is saved or discarded.
-      clear: () => update(() => null),
+      clear,
       // A following phone's one control: to its own review now (it can still come back before saving).
       leave: () => update((r) => (r && isFollowing(r) ? leaveGroup(endIn(r, Date.now())) : r)),
       // The starter's phone went quiet: this one runs the rest of the routine itself.
       continueOnOwn: () => update((r) => (r && isFollowing(r) ? goOwnWay(r) : r)),
     }),
-    [act, update],
+    [act, clear, update],
   );
 
   const value = useMemo(() => {

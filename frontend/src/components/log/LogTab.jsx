@@ -60,7 +60,7 @@ export default function LogTab() {
   const noteTimesProblem = useCallback((element) => {
     timesProblemRef.current = element;
   }, []);
-  const { setEndSheet, endSheet } = useUI();
+  const { setEndSheet } = useUI();
   const { canWritePerson } = useAccountAccess();
   const {
     activePersonId,
@@ -294,10 +294,6 @@ export default function LogTab() {
   // joins the run, at the step the player is on when it is for that step's exercise.
   const timedPlay = useTimedPlay();
   const inPlayer = timedPlay.includes(activePersonId) && timedPlay.run?.key != null && routineRun?.key != null;
-  // The player has let go of the run (its review was just saved) and the routine's end question is
-  // up for this person: the routine is over, whatever they choose, so its old step card would only
-  // show "1 of 3" behind the question (Duet, Dec 16).
-  const routineSavedInPlayer = !!endSheet?.routine?.saved && String(endSheet.personId) === String(activePersonId);
   // A reload within a second of a create landing restores lists saved before it (the query cache is
   // written at most once a second), while the URL already names the real id. They may still hold the
   // exercise under its temp id, so a row whose temp id resolves to the open one is it, handed on under
@@ -731,7 +727,7 @@ export default function LogTab() {
             </BackLink>
           )}
 
-          {activeRoutine && !inPlayer && !routineSavedInPlayer && (
+          {activeRoutine && !inPlayer && (
             <Card size="dense" style={{ marginBottom: 16 }}>
               {/* "End routine" lives up here, in the one piece of chrome that's on screen for the
                   whole life of a routine (this card renders above BOTH the picker and the exercise

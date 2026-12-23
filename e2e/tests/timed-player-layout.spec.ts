@@ -115,6 +115,20 @@ for (const others of [['Sam'], ['Sam', 'Alex']]) {
       .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
       .toBeLessThanOrEqual(0);
 
+    // A phone on its side: every name is on screen without scrolling, clear of the Next bar and the
+    // controls (they used to cover the names).
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const name of everyone) {
+      await expect
+        .poll(async () => {
+          const tile = await lanes.getByRole('listitem').filter({ hasText: name }).boundingBox();
+          const dock = await player.locator('.player-dock').boundingBox();
+          return tile!.y + tile!.height - dock!.y;
+        }, name)
+        .toBeLessThanOrEqual(0);
+    }
+
     // With room to spare (a desktop window), the player is still one screen: nothing to scroll.
     await page.setViewportSize(SIZES[SIZES.length - 1]);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);

@@ -172,8 +172,8 @@ describe('TimedReview, on your own', () => {
       personId: 7,
       routine: expect.objectContaining({ name: 'Intervals', status: '2 of 3 done · 1 skipped', hadSets: true }),
     }));
-    // The routine's end sheet ends this person's routine; nothing else does.
-    expect(endRoutineFor).not.toHaveBeenCalled();
+    // The routine is over as it is saved; the sheet only asks about the workout.
+    expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
   });
 
   it('saves once however fast Save is tapped (Duet, Dec 11: three taps, every set three times)', () => {
@@ -343,9 +343,11 @@ describe('TimedReview, together', () => {
     expect(byPerson(7)).toHaveLength(2);
     expect(byPerson(8)).toHaveLength(2);
     expect(byPerson(8)[1]).toMatchObject({ weight: 30, reps: 10, elapsedSeconds: 50, routineRun: { key: 'k8', groupKey: 'g' } });
-    // Max's routine ends now; Nate (on this device) gets Routine complete.
+    // Both routines end now, not when the question is answered: a reload under it brought the old
+    // step card back. The question carries the run for its card instead.
     expect(endRoutineFor).toHaveBeenCalledWith(8, 'k8');
-    expect(endRoutineFor).not.toHaveBeenCalledWith(7, 'k7');
+    expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
+    expect(setEndSheet.mock.calls[0][0].routine.run).toMatchObject({ key: 'k7', routineId: 5, startedAt: T0 });
     // Max has no live workout cached here, so there is nothing of his to end.
     expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, alsoEnds: [] }));
   });

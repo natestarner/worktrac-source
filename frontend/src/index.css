@@ -10007,17 +10007,72 @@ button.person-row {
 /* A phone on its side (Nate, Dec 11: the names were barely visible). Same single column, but the
    one-screen rule is dropped: a browser's bars can leave under 300px, so the page scrolls instead,
    and every lane shows at full size (no scroll box of its own). */
-@media (orientation: landscape) and (max-height: 600px) and (min-width: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 560px) {
   .player {
     height: auto;
   }
 
+  /* One row, not two: stacked, it took a third of the screen and covered the people's names. */
   .player-dock {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
     padding-top: var(--space-2);
+  }
+
+  .player-dock > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .player-dock > .player-controls {
+    gap: var(--space-2);
+    padding-bottom: 0;
   }
 
   .player-lane-list {
     overflow: visible;
+  }
+
+  /* A family, side by side as the Log page is: what is on now and its clock left, everyone right, so
+     the names are on screen without scrolling. */
+  .player--crowd {
+    max-width: 760px;
+    min-height: calc(100dvh - var(--safe-top) - var(--space-2) - env(safe-area-inset-bottom));
+  }
+
+  .player--crowd .player-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: var(--space-4);
+  }
+
+  .player--crowd .player-stage > .player-now {
+    grid-area: 2 / 1;
+    justify-self: center;
+    margin: 0;
+  }
+
+  /* Half the width, so a long name takes two lines rather than losing its end. */
+  .player--crowd .player-stage .player-now-name {
+    -webkit-line-clamp: 2;
+  }
+
+  .player--crowd .player-counter {
+    grid-area: 3 / 1;
+    margin: 0;
+  }
+
+  .player--crowd .player-lanes {
+    grid-area: 1 / 2 / -1 / 2;
+    align-self: center;
+  }
+
+  /* No spare height for the step's big picture: its small one sits by the name. */
+  .player--crowd .player-hero,
+  .player--crowd .player-stage-spacer {
+    display: none;
   }
 }
 
