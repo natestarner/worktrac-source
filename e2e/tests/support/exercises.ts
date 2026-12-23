@@ -58,10 +58,14 @@ export async function showMyRoutines(page: Page) {
   }).toPass({ timeout: 20000 });
 }
 
-// Opens the routine builder for a new routine from the Routines tab.
+// Opens the routine builder for a new routine from the Routines tab. The tap is part of the retry: on a
+// slow server the person's empty list can arrive between seeing the button and pressing it, and the tab
+// then lands on Explore, taking the button with it (lower, 2026-12-23).
 export async function startNewRoutine(page: Page) {
-  await showMyRoutines(page);
-  await page.getByRole('button', { name: 'New routine' }).click();
+  await expect(async () => {
+    await showMyRoutines(page);
+    await page.getByRole('button', { name: 'New routine' }).click({ timeout: 5000 });
+  }).toPass({ timeout: 30000 });
 }
 
 export function routineBuilder(page: Page) {
