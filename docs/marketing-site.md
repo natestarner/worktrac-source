@@ -246,8 +246,7 @@ FRONTEND=https://app.huddle.fitness EMAIL=... PASSWORD=... ALLOW_WRITES=1   node
 The login is the screenshot account's, `screenshot_demo.txt` beside the repo (never commit it).
 What each scene does:
 
-- **`workout`** starts Alex's Squat Day routine on the tablet (the routine strip fills the
-  landscape screen; starting one writes nothing), logs two squat sets for the hero pair and the log
+- **`workout`** opens Alex's squat on the tablet, logs two squat sets for the hero pair and the log
   card (tablet and phone width), and waits out part of the rest timer. It refuses to start if
   Alex already has a workout going, and deletes exactly its own sets and ends the workout after,
   as `app-store-shots.mjs` does. Before 2026-11-09 this wrote to the account App Review signs in
@@ -316,6 +315,9 @@ Things that cost a round trip when they were learned:
 - **On the reviewer's account, another person may have a workout going** (a green dot on their
   pill) that the script did not start: App Review's. Leave it alone: the cleanup only ever
   touches the sets this run logged for Alex.
+- **A local stack of the released commit works too** (`FRONTEND=http://localhost:3001 API=http://localhost:8081`,
+  with a household from `demo-household.mjs --register --write`). It is the same app and household, so
+  the 2.2 set was taken that way, 2026-12-23, with no writes to production.
 - **Free shows 90 days**, so Trends' six-month consistency grid is mostly empty on the demo account.
   That is why the second Trends image is the weekly bars, not the grid.
 
@@ -339,6 +341,8 @@ ENCODE_ONLY=1 node tools/marketing-demo-clip.mjs <workDir> ../marketing/assets/s
   tapped, and a lingering ring read as a tap on Nice.
 - **Recorded from Chrome's screencast**, frame by frame with timestamps, not Playwright's
   `recordVideo` (a fixed 1 Mbit/s that blurs text).
+- **On a machine without Edge**, `ENCODER=<path to Chrome>` encodes there instead (Chrome 159 on
+  Linux, 2026-12-23: frames played back in Chrome and ffmpeg, BT.709 limited range as below).
 - **Encoded in Microsoft Edge**, whose H.264 output (what Safari and every iPhone need) is the
   one verified by playing it back, so there is no video tool to install. Running a downloaded
   encoder binary is blocked in this environment anyway. MP4 comes from Edge's **WebCodecs**
