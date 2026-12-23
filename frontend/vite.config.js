@@ -100,13 +100,13 @@ const pwaPlugin = (mode) => VitePWA({
         // CacheFirst: a cached picture never waits on the network. maxAgeSeconds is how a REDRAWN
         // picture (same key, same file name) reaches a device that already has the old one: within
         // 30 days. One that must show at once gets a new key in a migration instead.
-        // maxEntries sits above the library's size (460 since 2026-12-04; it was 400, under it, until
+        // maxEntries sits above the library's size (716 with library batch 3; it was 400, under it, until
         // Duet loop 4) so the library itself is never evicted.
         urlPattern: ({ url }) => url.pathname.startsWith('/exercise-images/'),
         handler: 'CacheFirst',
         options: {
           cacheName: 'exercise-images',
-          expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+          expiration: { maxEntries: 900, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
           cacheableResponse: { statuses: [200] },
         },
       },
@@ -120,7 +120,7 @@ const pwaPlugin = (mode) => VitePWA({
         handler: 'CacheFirst',
         options: {
           cacheName: 'exercise-images-512',
-          expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+          expiration: { maxEntries: 900, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
           cacheableResponse: { statuses: [200] },
         },
       },

@@ -269,6 +269,17 @@ yoga flows, by the same rules. The three Downward Dog flows are Time exercises t
 muscle, like Downward Dog to Low Lunge; the Pilates moves count reps. Jackknife Sit-up is V-Up, so it
 is another name of that.
 
+## The 2026-12-23 rest of RepDB (V169-V173)
+
+Batch 3: 173 exercises (543 to 716), everything RepDB draws that the library lacked, less the
+duplicates and one bad drawing listed in `docs/exercise-library-expansion.md`. By the same rules:
+
+- **TRX, band and balance dome work is `bodyweight`**: the weight box reads Added.
+- **28 count toward no muscle**: the stretches, the easy balance holds and the resting yoga poses.
+  Strength holds (Planche, Human Flag, the planks, the isometric neck holds) do count.
+- **"BOSU" and "Suspension" are other names**, so either brand or plain word finds the exercise.
+- Both web picture caches went from 600 entries to 900, above the library's new size.
+
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
 103 exercises joined the library (213 to 316), reviewed with Nate. After this every library
@@ -350,7 +361,7 @@ quality (WebP q80, lossy alpha 80; ~20 KB each, ~10 MB in all) by
 `scripts/encode-exercise-images-512.py`, which only reads that folder. Only the player asks for
 them (`exerciseImageSources(key, { large: true })`, `ExerciseThumb large`), and it falls back to
 the 168px file, then the dumbbell, through the same `onError` chain. On the web they are cached as
-seen under their own `CacheFirst` entry (`exercise-images-512`, 600 entries), never precached, for
+seen under their own `CacheFirst` entry (`exercise-images-512`, 900 entries), never precached, for
 the reason above; the App Store app ships them all. Lists keep the 168px set. A redrawn picture
 needs both files; nothing checks the 512 set against the keys, because a missing one only falls
 back to the smaller drawing.

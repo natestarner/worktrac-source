@@ -246,8 +246,12 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         rewrite(snapshot, exercises, sessions);
         ObjectNode byExercise = (ObjectNode) snapshot.get("expected").get("exercises");
         ObjectNode renumbered = nodes.objectNode();
-        new TreeSet<>(iterable(byExercise.fieldNames())).forEach(key -> renumbered.set(
-                String.valueOf(exercises.computeIfAbsent(Long.parseLong(key), k -> (long) exercises.size() + 1)), byExercise.get(key)));
+        // By number, not text: as text "1000" sorts before "999", so the file would change whenever the
+        // library grew enough to push the ids past a power of ten.
+        TreeSet<Long> ids = new TreeSet<>();
+        iterable(byExercise.fieldNames()).forEach(key -> ids.add(Long.parseLong(key)));
+        ids.forEach(id -> renumbered.set(
+                String.valueOf(exercises.computeIfAbsent(id, k -> (long) exercises.size() + 1)), byExercise.get(String.valueOf(id))));
         ((ObjectNode) snapshot.get("expected")).set("exercises", renumbered);
         return snapshot;
     }

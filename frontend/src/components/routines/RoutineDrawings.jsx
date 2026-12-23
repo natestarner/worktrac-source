@@ -101,7 +101,8 @@ function firstN(groups, n, exerciseById) {
     .filter((g) => g.items.length > 0);
 }
 
-function Drawing({ item, exercise }) {
+// One square on its own: a row of the update sheet (RoutineUpdate.jsx).
+export function Drawing({ item, exercise }) {
   const src = exerciseImageSrc(exercise);
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = src && failedSrc !== src;

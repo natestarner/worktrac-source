@@ -87,24 +87,24 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             """, nativeQuery = true)
     List<Object[]> tallyByRoutine(@Param("personId") Long personId, @Param("accountId") Long accountId);
 
-    // Everyone in the account who did this routine together with this person (phase 2b): the people
-    // whose runs share a group key with one of this person's runs of it since `floor`, counting only
-    // runs with a set on both sides. The person themselves is included whenever they have such a run.
-    // For the report's "Who"; a run started alone has no group key and adds nobody.
+    // Who did this person's runs of a routine with them (phase 2b): [the person's own run id, a name, that
+    // person's id], one row for every run in the account that shares a group key and has a set, by name.
+    // The person's own runs come back too. For the report's "Who"; a run started alone has no group key
+    // and gives no row.
+    //
+    // The caller keeps the rows for the runs it shows. Checking the person's own sets and the Free-tier
+    // window in here too took SQL Server about eight times as long to plan (data-model-reference.md, "Runs
+    // done together").
     @Query("""
-            SELECT p FROM Person p
-            WHERE p.account.id = :accountId
-              AND EXISTS (
-                  SELECT 1 FROM RoutineRun o
-                  WHERE o.personId = p.id
-                    AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.routineRunId = o.id AND s.person.id = o.personId)
-                    AND o.groupKey IN (
-                        SELECT m.groupKey FROM RoutineRun m
-                        WHERE m.personId = :personId AND m.routineId = :routineId
-                          AND m.groupKey IS NOT NULL AND m.startedAt >= :floor
-                          AND EXISTS (SELECT 1 FROM WorkoutSet t WHERE t.routineRunId = m.id AND t.person.id = :personId)))
+            SELECT m.id, p.name, p.id
+            FROM RoutineRun m
+            JOIN RoutineRun o ON o.groupKey = m.groupKey
+            JOIN Person p ON p.id = o.personId
+            WHERE m.personId = :personId AND m.routineId = :routineId
+              AND p.account.id = :accountId
+              AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.routineRunId = o.id AND s.person.id = o.personId)
             ORDER BY p.name ASC, p.id ASC
             """)
-    List<Person> findTogetherWith(@Param("personId") Long personId, @Param("routineId") Long routineId,
-                                  @Param("accountId") Long accountId, @Param("floor") Instant floor);
+    List<Object[]> findTogetherWith(@Param("personId") Long personId, @Param("routineId") Long routineId,
+                                    @Param("accountId") Long accountId);
 }

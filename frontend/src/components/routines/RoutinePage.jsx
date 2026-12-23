@@ -27,6 +27,7 @@ import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconLock, IconShare } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
+import RoutineUpdateLine from './RoutineUpdate';
 import ShareSheet from './ShareSheet';
 import { showsTargets } from './routineDraft';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -122,7 +123,12 @@ export default function RoutinePage() {
 
       {routine && (
         <>
-          <PageBody routine={routine} exerciseById={exerciseById} familyWord={capitalize(accountVocab(account?.vocab).group)} />
+          <PageBody
+            routine={routine}
+            exerciseById={exerciseById}
+            familyWord={capitalize(accountVocab(account?.vocab).group)}
+            notice={<RoutineUpdateLine routine={routine} personId={activePersonId} />}
+          />
           <PageBar
             routine={routine}
             personId={activePersonId}
@@ -152,7 +158,7 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null }) {
   const timed = isTimedRoutine(routine);
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -218,6 +224,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {who && <div className="routine-page-who">{who}</div>}
+      {notice}
       <Steps routine={routine} exerciseById={exerciseById} />
     </>
   );

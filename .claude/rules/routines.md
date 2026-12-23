@@ -3,6 +3,7 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "backend/src/main/java/com/worktrac/backend/explore/**"
   - "frontend/src/components/routines/**"
+  - "frontend/share-preview/**"
   - "frontend/src/utils/timedSteps*"
   - "frontend/src/utils/timedReview*"
   - "frontend/src/utils/groupRun*"
@@ -126,6 +127,11 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown
   exercises go through `ExerciseService.add`.
 - `routines.version` moves only when CONTENT changes (`contentOf`).
+- **Updates to a copy are the person's choice, never automatic** (`RoutineUpdateService`). The list and
+  the update share one matching (`RoutineChanges`); kept steps keep their rows. `updateAvailable` is
+  filled only by the list, and `RoutineLinks` is the one "is it live" rule.
+- **`/r/*` is routed to the preview function only by the deploy step** (`frontend/share-preview/`),
+  never in `staticwebapp.config.json`: without the function every shared link would 404.
 - Explore shows only live routines the configured Huddle login made and an admin switched on; unset
   hides it.
-- Public reads and Add are rate-limited (429).
+- Public reads, previews and Add are rate-limited (429), each with its own budget.

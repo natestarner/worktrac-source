@@ -1,0 +1,113 @@
+-- Other names for the V169 exercises, by V117's rule: only names search would not already find.
+DECLARE @map TABLE (name NVARCHAR(200) NOT NULL, aliases NVARCHAR(1000) NOT NULL);
+INSERT INTO @map (name, aliases) VALUES
+    (N'Balance Dome Crunch',                                N'BOSU Crunch|BOSU Ball Crunch'),
+    (N'Balance Dome Glute Bridge',                          N'BOSU Glute Bridge'),
+    (N'Balance Dome Push-up',                               N'BOSU Push-up|BOSU Ball Push-up'),
+    (N'Balance Dome Squat',                                 N'BOSU Squat|BOSU Ball Squat'),
+    (N'Balance Dome Step-Up',                               N'BOSU Step-Up'),
+    (N'Banded Kneeling Hip Thrust',                         N'Kneeling Band Hip Thrust'),
+    (N'Banded Standing Hip Abduction',                      N'Standing Band Hip Abduction'),
+    (N'Banded Standing Hip Adduction',                      N'Standing Band Hip Adduction'),
+    (N'Barbell Ab Rollout',                                 N'Barbell Rollout'),
+    (N'Barbell Overhead Tricep Extension',                  N'Barbell Overhead Extension|Barbell French Press'),
+    (N'Behind-the-Neck Press',                              N'Behind the Neck Shoulder Press'),
+    (N'Behind-the-Neck Pull-up',                            N'Behind the Neck Pull Up'),
+    (N'Bench Leg Pull-In',                                  N'Seated Knee Tuck|Bench Knee Tuck'),
+    (N'Barbell Seal Row',                                   N'Bench Pull|Prone Bench Row'),
+    (N'Bent-Knee Copenhagen Raise',                         N'Bent Knee Copenhagen Adduction'),
+    (N'EZ-Bar Row',                                         N'Bent Over EZ-Bar Row'),
+    (N'Bent-Over Cable Row',                                N'Cable Bent Over Row'),
+    (N'Cheat Curl',                                         N'Barbell Cheat Curl'),
+    (N'Chest-Supported Dumbbell Shrug',                     N'Incline Dumbbell Shrug'),
+    (N'Chest-Supported Kettlebell Row',                     N'Incline Kettlebell Row'),
+    (N'Close-Stance Leg Press',                             N'Narrow Stance Leg Press'),
+    (N'Cocoon Crunch',                                      N'Cocoons'),
+    (N'Copenhagen Plank Raise',                             N'Copenhagen Adduction|Copenhagen Raise'),
+    (N'Crab Dip',                                           N'Floor Tricep Dip'),
+    (N'Cross-Body Crunch',                                  N'Elbow to Knee Crunch'),
+    (N'Double Dumbbell Kickstand Deadlift',                 N'Double Dumbbell B-Stance RDL'),
+    (N'Double Kettlebell Curl',                             N'Double Kettlebell Bicep Curl'),
+    (N'Double Kettlebell Split Snatch',                     N'Double Kettlebell Dead Split Snatch'),
+    (N'Double Kettlebell Overhead Press',                   N'Double Kettlebell Shoulder Press'),
+    (N'Double Kettlebell Row',                              N'Kettlebell Bent Over Row'),
+    (N'Dumbbell Seal Row',                                  N'Dumbbell Bench Pull'),
+    (N'Dumbbell Curl and Press',                            N'Bicep Curl to Press'),
+    (N'Dumbbell Kickstand Deadlift',                        N'Dumbbell B-Stance RDL'),
+    (N'Dumbbell Pistol Squat',                              N'Weighted Pistol Squat'),
+    (N'Dumbbell Reverse Curl',                              N'Reverse Grip Dumbbell Curl'),
+    (N'Dumbbell Svend Press',                               N'Standing Dumbbell Squeeze Press|Single Dumbbell Svend Press'),
+    (N'Reverse-Grip EZ-Bar Row',                            N'EZ-Bar Reverse Grip Row|Underhand EZ-Bar Row'),
+    (N'EZ-Bar Romanian Deadlift',                           N'EZ-Bar RDL'),
+    (N'EZ-Bar Floor Press',                                 N'Floor EZ-Bar Press'),
+    (N'Kettlebell Floor Pullover',                          N'Floor Kettlebell Pullover'),
+    (N'Heel-Elevated Squat',                                N'Heels Elevated Squat|Cyclist Squat'),
+    (N'High-Foot Leg Press',                                N'High Foot Placement Leg Press'),
+    (N'Kettlebell Bicep Curl',                              N'Two-Hand Kettlebell Curl'),
+    (N'Kettlebell Kickstand Deadlift',                      N'Kettlebell B-Stance RDL'),
+    (N'Kettlebell Lunge Press',                             N'Kettlebell Lunge to Press'),
+    (N'Kettlebell Reverse Lunge and Press',                 N'Kettlebell Offset Reverse Lunge and Press'),
+    (N'Kettlebell Rotational Lunge',                        N'Kettlebell Lunge with Twist'),
+    (N'Medicine Ball Side Throw',                           N'Medicine Ball Rotational Throw'),
+    (N'Single-Arm Kettlebell Curl',                         N'Single-Arm Kettlebell Bicep Curl'),
+    (N'Single-Arm Kettlebell Glute Bridge Press',           N'Kettlebell Glute Bridge Floor Press'),
+    (N'Single-Arm Dumbbell Swing',                          N'One-Arm Dumbbell Swing'),
+    (N'Single-Arm Kettlebell Tricep Kickback',              N'Kettlebell Kickback'),
+    (N'Single-Arm Single-Leg Dumbbell Romanian Deadlift',   N'Single-Arm Single-Leg Dumbbell RDL'),
+    (N'Single-Arm Single-Leg Kettlebell Romanian Deadlift', N'Single-Arm Single-Leg Kettlebell RDL'),
+    (N'Paused Pull-up',                                     N'Pause Pull Up'),
+    (N'Plate-Loaded Shrug Machine',                         N'Machine Shrug'),
+    (N'Single-Arm Machine Lateral Raise',                   N'Single-Arm Plate Loaded Lateral Raise'),
+    (N'Exercise Ball Hands-On Push-up',                     N'Stability Ball Push-up Hands on Ball'),
+    (N'Strict Curl',                                        N'Wall Curl'),
+    (N'Svend Press',                                        N'Plate Squeeze Press'),
+    (N'TRX Bicep Curl',                                     N'Suspension Bicep Curl'),
+    (N'TRX Chest Press',                                    N'TRX Push-up|Suspension Chest Press'),
+    (N'TRX Face Pull',                                      N'Suspension Face Pull'),
+    (N'TRX Hamstring Curl',                                 N'Suspension Hamstring Curl|TRX Leg Curl'),
+    (N'TRX Lunge',                                          N'Suspension Lunge'),
+    (N'TRX Pistol Squat',                                   N'Suspension Pistol Squat'),
+    (N'TRX Row',                                            N'Suspension Row'),
+    (N'TRX Squat',                                          N'Suspension Squat'),
+    (N'TRX Tricep Extension',                               N'Suspension Tricep Extension'),
+    (N'TRX Y Fly',                                          N'Suspension Y Fly|TRX Y Raise'),
+    (N'Wide-Stance Leg Press',                              N'Sumo Leg Press'),
+    (N'Balance Dome Plank',                                 N'BOSU Plank'),
+    (N'Balance Dome Single-Leg Stand',                      N'BOSU Single Leg Stand'),
+    (N'Balance Dome Squat Hold',                            N'BOSU Squat Hold'),
+    (N'Balance Dome Stand',                                 N'BOSU Balance|BOSU Stand'),
+    (N'Banded Adductor Stretch',                            N'Strap Adductor Stretch'),
+    (N'Banded Ankle Stretch',                               N'Banded Ankle Mobilization'),
+    (N'Banded Calf Stretch',                                N'Strap Calf Stretch'),
+    (N'Banded Hamstring Stretch',                           N'Strap Hamstring Stretch'),
+    (N'Banded IT Band Stretch',                             N'Iliotibial Band Stretch'),
+    (N'Bench Bulgarian Split Stretch',                      N'Couch Stretch|Bench Couch Stretch'),
+    (N'Bench Child''s Pose',                                N'Bench Childs Pose|Bench Prayer Stretch'),
+    (N'Bench Figure 4 Stretch',                             N'Bench Figure 4 Glute Stretch|Bench Pigeon Stretch'),
+    (N'Chin Tuck Hold',                                     N'Chin Tuck'),
+    (N'Easy Pose',                                          N'Sukhasana|Cross-Legged Sit'),
+    (N'Heel-to-Toe Walk',                                   N'Tandem Walk'),
+    (N'Isometric Neck Side Hold',                           N'Neck Side Isometric'),
+    (N'Mountain Pose',                                      N'Tadasana'),
+    (N'Planche',                                            N'Full Planche'),
+    (N'Corpse Pose',                                        N'Savasana|Shavasana'),
+    (N'Tandem Stance',                                      N'Heel-to-Toe Stand'),
+    (N'TRX Plank',                                          N'Suspension Plank'),
+    (N'TRX Side Plank',                                     N'Suspension Side Plank');
+
+INSERT INTO exercise_aliases (exercise_id, alias)
+SELECT e.id, LTRIM(RTRIM(s.value))
+FROM @map AS m
+JOIN exercises AS e ON e.name = m.name AND e.account_id IS NULL
+CROSS APPLY STRING_SPLIT(m.aliases, '|') AS s
+WHERE LTRIM(RTRIM(s.value)) <> ''
+  AND NOT EXISTS (
+      SELECT 1 FROM exercise_aliases a
+      WHERE a.exercise_id = e.id AND a.alias = LTRIM(RTRIM(s.value))
+  );
+
+IF EXISTS (
+    SELECT 1 FROM @map m
+    WHERE NOT EXISTS (SELECT 1 FROM exercises e WHERE e.name = m.name AND e.account_id IS NULL)
+)
+    THROW 50000, 'V171: an alias names an exercise that is not in the library', 1;

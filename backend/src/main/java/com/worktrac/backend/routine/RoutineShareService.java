@@ -1,9 +1,7 @@
 package com.worktrac.backend.routine;
 
-import com.worktrac.backend.billing.SubscriptionService;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
-import com.worktrac.backend.config.EmailProperties;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseDto;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
@@ -15,16 +13,11 @@ import com.worktrac.backend.exercise.ExerciseService;
 import com.worktrac.backend.explore.Creator;
 import com.worktrac.backend.explore.CreatorRepository;
 import com.worktrac.backend.membership.AccountAccess;
-import com.worktrac.backend.membership.AccountMembership;
-import com.worktrac.backend.membership.AccountMembershipRepository;
-import com.worktrac.backend.membership.AccountRole;
-import com.worktrac.backend.membership.MembershipStatus;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import java.net.URI;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * it may change and that no trainer assigned. Sharing again after Stop sharing makes a NEW code, so a
  * stopped link never comes back.
  *
- * <p><b>Whether a link is live:</b> it has the code, and whoever shared it can still use Huddle: a login
+ * <p><b>Whether a link is live:</b> {@link RoutineLinks}: it has the code, and whoever shared it can still use Huddle: a login
  * paused because its household lost member logins has its links off until the household is Plus
  * again, and a person whose login has gone has theirs off. A deleted routine takes its code with it.
  * Off, unknown, deleted and paused all answer the SAME 404, so nobody can tell a link that once
@@ -54,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
  * ExerciseService's create, which returns a same-named exercise this login can already see (scoped
  * like the catalogue, so a private Pro client never lands on another client's exercise) or creates
  * one with the name, measure, load type and muscles and nothing else -- none of the owner's notes,
- * setup fields or pictures. The copy remembers its source routine, version and steps for loop 3.
+ * setup fields or pictures. The copy remembers its source routine, version and steps for {@link RoutineUpdateService}.
  */
 @Service
 public class RoutineShareService {
@@ -70,19 +63,15 @@ public class RoutineShareService {
     private final ExerciseRepository exerciseRepository;
     private final ExerciseMuscleResolver muscleResolver;
     private final ExerciseImageRepository imageRepository;
-    private final AccountMembershipRepository membershipRepository;
-    private final SubscriptionService subscriptionService;
     private final CreatorRepository creatorRepository;
-    private final EmailProperties emailProperties;
+    private final RoutineLinks links;
     private final Clock clock;
 
     public RoutineShareService(RoutineRepository routineRepository, RoutineService routineService,
                                RoutineListOrder listOrder, PersonService personService, QuotaService quotaService,
                                ExerciseService exerciseService, ExerciseRepository exerciseRepository,
                                ExerciseMuscleResolver muscleResolver, ExerciseImageRepository imageRepository,
-                               AccountMembershipRepository membershipRepository,
-                               SubscriptionService subscriptionService, CreatorRepository creatorRepository,
-                               EmailProperties emailProperties, Clock clock) {
+                               CreatorRepository creatorRepository, RoutineLinks links, Clock clock) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.listOrder = listOrder;
@@ -92,10 +81,8 @@ public class RoutineShareService {
         this.exerciseRepository = exerciseRepository;
         this.muscleResolver = muscleResolver;
         this.imageRepository = imageRepository;
-        this.membershipRepository = membershipRepository;
-        this.subscriptionService = subscriptionService;
         this.creatorRepository = creatorRepository;
-        this.emailProperties = emailProperties;
+        this.links = links;
         this.clock = clock;
     }
 
@@ -167,17 +154,7 @@ public class RoutineShareService {
 
     /** The link to hand out, on this environment's web app (app.huddle.fitness, app.dev..., or local's). */
     String linkFor(String code) {
-        return webOrigin() + "/r/" + code;
-    }
-
-    private String webOrigin() {
-        String appUrl = emailProperties.getAppUrl();
-        try {
-            URI uri = URI.create(appUrl);
-            return uri.getScheme() + "://" + uri.getRawAuthority();
-        } catch (RuntimeException e) {
-            return "https://app.huddle.fitness";
-        }
+        return links.webOrigin() + "/r/" + code;
     }
 
     // ── The public page ────────────────────────────────────────────────────────────────────────
@@ -189,34 +166,12 @@ public class RoutineShareService {
     }
 
     Routine requireLive(String code) {
-        return findLive(code).orElseThrow(() -> new NotFoundException("This link isn't active."));
-    }
-
-    Optional<Routine> findLive(String code) {
-        if (!ShareCodes.looksValid(code)) {
-            return Optional.empty();
-        }
-        return routineRepository.findByShareCode(code).filter(this::sharerCanUseHuddle);
+        return links.findLive(code).orElseThrow(() -> new NotFoundException("This link isn't active."));
     }
 
     /** Whether a routine's link is live: it has a code and whoever shared it can use Huddle. */
     public boolean isLive(Routine routine) {
-        return routine.getShareCode() != null && sharerCanUseHuddle(routine);
-    }
-
-    // The sharer is the routine's person (only your own routines can be shared). Their login must still
-    // exist and not be paused. An owner never pauses, so the plan is read only for anyone else.
-    private boolean sharerCanUseHuddle(Routine routine) {
-        Person person = routine.getPerson();
-        Optional<AccountMembership> membership =
-                membershipRepository.findByAccount_IdAndPerson_Id(person.getAccount().getId(), person.getId());
-        if (membership.isEmpty()) {
-            return false;
-        }
-        AccountRole role = membership.get().getAccountRole();
-        return role == AccountRole.OWNER
-                || MembershipStatus.forRole(role, subscriptionService.entitledPlan(person.getAccount().getId()))
-                        == MembershipStatus.ACTIVE;
+        return links.isLive(routine);
     }
 
     SharedRoutineDto toShared(Routine routine) {
@@ -308,7 +263,8 @@ public class RoutineShareService {
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
     }
 
-    private Exercise exerciseForAdder(AccountAccess access, Exercise source) {
+    /** The exercise this login uses for a shared step: Add's, and an update's new steps (RoutineUpdateService). */
+    Exercise exerciseForAdder(AccountAccess access, Exercise source) {
         if (source.isGlobal() && !source.isDeleted()) {
             return source;
         }
