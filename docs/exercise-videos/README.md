@@ -147,7 +147,7 @@ rate-limited us, so the others were not compared.
 ## 2026-12-23: the rest of RepDB (`V173`)
 
 `library-videos-2026-12-23-remaining-exercises.csv`, one for each of the 173 V169 exercises, to the same
-standard. Live Lean TV has 38; the rest come from coaches, gyms, clinics and strength channels, and some
+standard. Live Lean TV has 39; the rest come from coaches, gyms, clinics and strength channels, and some
 of the rarer lifts are short demonstrations. Every id answered the embed check. Stills from each video
 were held against our drawing, and the opening seconds of nearly all were read to start after the title
 screens. Nine show a close relative of the drawing because no clear video of the exact version turned up:
