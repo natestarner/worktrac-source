@@ -1,0 +1,127 @@
+---
+paths:
+  - "backend/src/main/java/com/worktrac/backend/routine/**"
+  - "backend/src/main/java/com/worktrac/backend/explore/**"
+  - "frontend/src/components/routines/**"
+  - "frontend/src/utils/timedSteps*"
+  - "frontend/src/utils/timedReview*"
+  - "frontend/src/utils/groupRun*"
+  - "frontend/src/components/timed/TimedReview*"
+---
+
+# Routines: order, builder, runs, family, timed, sharing
+
+Each rule's full story, decisions and tests are under the same heading in
+`docs/architecture/data-model-reference.md`: **read that section before changing what a rule
+protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-along.md`.
+
+## Order
+
+- Listed by `sort_order`, then `id`. **A new routine or copy goes on TOP** (the TARGET person's
+  `min - 1`). `RoutineListOrder` is the only class that reads or writes a position.
+- `findListedFor` fetches steps and exercises in one statement (`RoutineListQueryCostTest`).
+- **Reorder takes the person's WHOLE list**, family routines included, else 400. It has its own
+  endpoint. `RoutineDto` doesn't expose `sortOrder`.
+- Test ordering by creating AFTER a reorder; anything else passes against a column stuck at 0.
+- A copy onto its own person's list is renamed server-side (`copyName`).
+- **Reordering is a MODE**, gated on the way IN, with a local draft and one PUT on Done. A failed
+  commit keeps the draft; an unchanged order writes nothing; a person switch drops it. Drag listeners
+  go on the grip only; keep the hand-rolled arrow keys.
+
+## The builder is a page, and everything on it is the person's draft
+
+- **All of it lives in `PERSON_DEFAULTS.routineDraft`** (`routineDraft.js`, pure), changed only through
+  `UPDATE_ROUTINE_DRAFT` as a function of the CURRENT draft. An unreadable draft is no draft.
+- One draft per person; one with changes is never replaced without asking.
+- **Rows are occurrences with their own keys**, never exercise ids; keys are never reused.
+- **Targets ride along on every save**, or a rename wipes them. Target fields show only on a TIMED
+  routine (`showsTargets`).
+- **Look exercises up with the CATALOG row winning** over the person's list, which has no picture or
+  muscles.
+- The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
+- `api/routines.js#routineBody` names every field sent: add new ones there.
+- Equipment is read from the name (`utils/exerciseEquipment.js`).
+- The bar keeps room above it for the Undo toast. Feedback inside a sheet is a line, never a toast.
+
+## Runs and stable step ids
+
+- **Steps keep their ids across an edit** (`RoutineService#keepSteps`). Never go back to
+  clear-and-rebuild. An unknown step id is a new step, never a 400.
+- **The DEVICE names a run**; the server opens it on the first set carrying the key. One watcher in
+  `AppStateProvider` sends `END_ROUTINE_RUN`: don't add a second.
+- **`routineRun` can never refuse a set.** Live sets only.
+- Routine and step ids on a run are soft references; the run keeps the routine's NAME.
+- A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
+
+## Family routines and targets
+
+- `is_family` shares the routine with the household only where `membersSeeEveryone`. Runs, sets and
+  targets stay per person.
+- **Who may change it: `RoutineService#mayChange`** (creator, owner, Trusted, or whoever may write its
+  person), else 403. `RoutineDto.editable` carries the answer.
+- **Null in a request means "leave it"** (`family`, `routineType`, rounds, sections): older builds
+  don't send them. With no type sent, never write step settings.
+- **`RoutineTargets` is the one writer of `routine_step_targets`**, the one home for targets. The old
+  `routine_exercises` columns are dead. Nothing touches another person's row.
+- The DTO shows a person's own target, else on a family routine the creator's REPS, never their weight.
+- Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
+  `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a
+  login is deleted.
+- `FAMILY_ROUTINES` and `TIMED_ROUTINES` are released to everyone but stay as kill switches. Turning a
+  feature ON needs the flag; keeping or turning it off never does.
+
+## Runs done together
+
+- **Each person has their OWN run; `groupKey` ties them.** Never one shared run row. A bad key is
+  dropped, never a 4xx.
+- Who took part = runs with that key THAT HAVE A SET, inside the account.
+- The "Who's doing this?" sheet follows the live list until a box is touched. It shows only for a
+  Family routine with the feature, shared visibility and two or more people this login can write.
+- History never names the others: that would enter its fingerprint.
+
+## Timed routines, rounds and sections
+
+- `routine_type` is a TYPE, not a flag. Shared settings live on the step; one row is one set.
+- Turning Timed off keeps the settings, hidden.
+- **`timedSteps.js` is the one home** for defaults, rests, totals, summaries and the Target line. No
+  rest after a section's last step.
+- A Countdown with no time warns at Start and runs as Until done; nothing is saved.
+- Say "Step note", never just "Note" (`coaching.md`).
+- Rounds repeat the Workout; warm-up and cool-down play once. Steps are read in section order on both
+  sides. The player expands each round into its own steps.
+- Known: the step sheet jitters when Safari's keyboard opens; undiagnosed.
+
+## The review's save
+
+- Sets go into the RUN's workout (`workout-data-model.md`). **The client never promotes that answer to
+  the live workout**: only a session with `endedAt == null` not named by `isSessionEnded`.
+- Starting a timed routine starts or joins the workout (`START_WORKOUT`). Discard ends it only if the
+  routine opened it and nothing is in it.
+- **Weight and reps come ONLY from the person's OWN target**, never their last set, another person's
+  target or the creator's reps.
+- **An unknown number is marked, never required**: `weightNotRecorded` / `repsNotRecorded`, never a
+  plain 0.
+- Each write is keyed `review-<runKey>-<step>`. A review is never saved without the person.
+
+## Following on your own phone
+
+- **The starter's phone owns the clock; the server only relays** a versioned snapshot. No timing and no
+  step-log table on the server.
+- **The hand-off ends nobody's routine** (`handOffRoutineRun`, `handedOffRuns`).
+- Invitations go once per person per group. Every read is account-scoped and person-checked.
+- "Finished on their own" is a column beside `left`, never a fourth state: older builds read unknown
+  states as following.
+
+## Sharing by link and Explore
+
+- A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
+  makes a new one. The URL comes from the server.
+- **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a
+  trainer assigned. Notes go out with it, and the preview reads the public endpoint.
+- **A dead link is always a 404**, never a 403.
+- **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown
+  exercises go through `ExerciseService.add`.
+- `routines.version` moves only when CONTENT changes (`contentOf`).
+- Explore shows only live routines the configured Huddle login made and an admin switched on; unset
+  hides it.
+- Public reads and Add are rate-limited (429).

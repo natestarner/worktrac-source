@@ -1,0 +1,82 @@
+---
+paths:
+  - "frontend/src/components/timed/**"
+  - "frontend/src/context/TimedPlayContext*"
+  - "frontend/src/utils/timedPlay*"
+  - "frontend/src/utils/timedReview*"
+  - "frontend/src/utils/groupRun*"
+  - "frontend/src/lib/timedPlayPersistence*"
+---
+
+# The timed-routine player, its review and follow-along
+
+Full story, decisions and tests: `docs/architecture/log-screen.md`, "While the player runs someone's
+routine", and `docs/architecture/follow-along.md`. Data rules for the save: `workout-data-model.md`,
+"Timed routines: the review and save".
+
+## The run
+
+- **One run per device, wall clock only.** `TimedPlayContext` writes it to localStorage synchronously,
+  keyed by account and LOGIN; `timedPlay.js#catchUp` moves it on from timestamps, never ticks.
+  `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
+- The player logs nothing itself: it keeps `results[seg][personId]` for the review to save.
+- Starting goes through `useRoutineStart` (`plays(routine)`), so each person gets their own run. A
+  family run passes `firstPath: PLAY_PATH`.
+- Rounds and sections are expanded at Start (`playSteps.js`), so each round has its own result.
+  `segmentsOf` puts the between-rounds rest in place of the last step's rest; none between sections.
+- **While a person is in the run the Log page shows no routine card or Target line and starts no rest
+  timer.** A set logged there marks the player's step saved (`markStepSaved`, only while `playing`),
+  which stops the review logging it twice. Don't use `recordRoutineStepLogged` for it.
+
+## Skip, End, Back
+
+- A step left in its first 5 seconds is skipped (`SKIP_FLOOR_MS`); later, End keeps the time it ran.
+- **Skip on a Countdown is always a skip**, past the rests between. On an Until done step it counts
+  like Done, for everyone.
+- **End pauses the clock while it asks; Cancel resumes it**, unless it was already paused. The step is
+  judged at the End tap.
+- A run waiting or paused for `IDLE_END_MS` ends at the moment it went idle.
+- Back keeps a done step's earlier result aside (`undone`): a redo left as a skip gets it back; a redo
+  done again wins.
+- Ending stamps each person's run once (`stampRoutineRunEnded`) and waits for review. Discard ends
+  everyone's routine and forgets the run.
+
+## What it shows
+
+- **A 0 target means none** (`playSteps.js#targetOf`): show a dash. Weight 0 stays 0 on a bodyweight or
+  timed exercise.
+- **Lanes list everyone, always**; getting ready and resting show the NEXT step's target. **Solo is
+  the exception**: one "Target" lane, only when there is a target.
+- A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
+- The routine list is to read, never to jump: rows are not buttons.
+- The finish shows only for a run that reached its end, once, before the review. Its Exercises count
+  is exercises done.
+- Minimized, the SessionBar is the mini player (`frontend-core.md`).
+
+## The review (`TimedReview.jsx`)
+
+- One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.
+- A missing number is marked, never required. Edits go into the persisted run, so a reload keeps them.
+- Person pills only for two or more people this login may log for.
+- Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
+  in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."
+- After a saved review (`routine.saved`) the end question has no Back to routine, and LogTab hides the
+  old card.
+- While it waits, the Log page shows "Routine to review" (never while editing a past session) and the
+  bottom bar stays the playing bar.
+
+## Following on your own phone (`FollowAlong.jsx`)
+
+- **Leave is the only control.** `TimedPlayContext#act` ignores every action while `isFollowing`; no
+  dead control anywhere, playing bar and tray included. The controls' place says who does.
+- Leave goes to the person's OWN review, which offers Back to the routine until saved; reopening the
+  link rejoins at the current step, with missed steps counted skipped.
+- **Joining REPLACES the link's history entry**, or Minimize's Back joins again and reopens the player.
+- After 10s without the starter it says it can't reach them, never "still going" while paused; after
+  60s it offers "Continue on your own" (`goOwnWay`).
+- The starter's phone lists who is on their own phone, under the names and with no sentence above
+  (`StarterPresence`, `followerLines`), only when `play.role ===
+  'starter'`. People who follow or left are `away`: off its lanes, skipped by Finish, and its review
+  saves and discards nothing for them.
+- "Can follow on their own phone." needs `hasOwnLogin`, only on a routine that plays.
+- A routine already in this phone's player is Open on the Routines tab, never Join or Start.

@@ -1,0 +1,82 @@
+---
+paths:
+  - "frontend/src/components/log/ExerciseDetail*"
+  - "frontend/src/components/log/SessionSummary*"
+  - "frontend/src/components/shared/PRCelebration*"
+  - "frontend/src/utils/prDetection*"
+  - "frontend/src/utils/historyPrFlags*"
+  - "frontend/src/utils/sessionVolume*"
+  - "frontend/src/utils/exerciseSummaryFromHistory*"
+---
+
+# Records on the Log screen
+
+Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from "TWO 'is this a PR'
+predicates" on. What "volume" means and the shared fixture: `trends.md`.
+
+## Two "is this a PR" predicates, on purpose
+
+| Predicate | Where | Question |
+|---|---|---|
+| `beatsPrior`: `>`, or an equal est. 1RM at a heavier load, vs prior best | `prDetection.js#setPrTypes` | "did this set beat my best": **the celebration** |
+| the same `beatsPrior` vs running best (trend dots: strict `>`) | `historyPrFlags.js`, `StatsService#getExerciseTrend` | "was it a PR *when recorded*": **every record badge**, trend dots |
+
+- **Don't bring back the third** (`isPrSet`, a tie with the all-time best): it made Log and History
+  disagree and knew only est. 1RM.
+- They share maths through `prDetection.js#SET_MEASURE_VALUE` (imported, never copied) but stay two
+  functions: the celebration must not depend on a cache that freezes offline.
+
+## One fold feeds every badge: `buildHistoryPrFlags(history, { liveSession, exerciseId })`
+
+- The `exerciseId` filter keeps the walk over `history` off the Log screen's hot path.
+- `liveSession` badges the workout in progress, queued sets included. Not a connectivity branch.
+- Offline its id is `null`: look flags up with `liveSessionPrFlagKey(...)`, never a hand-built key.
+- Once synced it is matched by id and *replaced*; folding twice drops every mark it earned.
+- ⚠️ `history` is clamped to the Free-tier window and `exerciseSummary` is not, so a badge can appear
+  without a celebration. Don't "fix" it by clamping detection (`FreeTierHistoryWindowTest`).
+
+## The celebration is decided at DISPATCH, client-side (`handleLogSet`)
+
+It reads `effectiveBest` / `effectiveHeaviestLb` before the new set joins `displaySets`, which is why
+it works in all four connectivity modes.
+
+- **Don't consume `LogSetResultDto.isPR`**, even as a fallback: it never arrives offline and would
+  disagree on a queued write.
+- **The block stays in `try/catch`**: it runs before the write is dispatched, so a throw loses the set.
+- **"First <exercise>" (quiet card) needs the server to have confirmed it**: `isCertainFirstEver`
+  with `summaryConfirmsNeverLogged` (settled this visit, no best, no top weight). Never relax it to
+  "nothing found" (`isFirstEver` alone): a real PR must never be shown as a first. Unconfirmed gets
+  the full "New PR!". Only the very first set is quiet; set 2 beating it is a full PR.
+- **Priors come from `exerciseSummary`, merged with `history` by max** (`mergeBestWithHistory`,
+  `mergePriorWithHistory`), never replaced by it: a max can withhold a false record, never invent
+  one, and the summary still wins past the Free window. It feeds `effectiveBest`, so the Best card,
+  the hint and the celebration agree. Volume is merged in ONE kind via `priorSessionVolume`.
+- **"Last time" is merged by RECENCY** (`mergeLastSessionWithHistory`; a tie keeps the summary's
+  copy). It must return one of its two inputs, never a new object, or the prefill effect loops. The
+  effect's `userOwnsDraft` early return keeps a late history off a typed value.
+- Accepted cost: after the best is deleted or lowered, `history` can stay high until it refetches, so
+  a real record between the two goes uncelebrated.
+
+## The "Last time" card's second page (best-volume workout)
+
+- **Display only**: `prefill` reads `lastSession` whichever page is up.
+- Offered only when the two sessions differ; `bestVolumeSession` is null until two earlier sessions
+  exist. `mergeBestVolumeSessionWithHistory` always returns one of its inputs.
+- **State follows the scroll** (`handleLastCardScroll`); `pagerScrollTarget` makes it ignore the
+  button's own smooth scroll, and a no-deps `useLayoutEffect` re-aligns the strip.
+- The off-page one is `aria-hidden` + `inert` but in the DOM, so Playwright calls it visible: assert
+  inside the strip's box (`shownOnCard`), not a bare `getByText`.
+- The best page collapses runs; the Last-time page stays per set. The view is stamped with
+  `exercise.id`. Keep `overscroll-behavior-x: contain` (else a swipe becomes browser Back).
+- Unfilled dots + accent chevron + swipe is the settled design; a segmented control was rejected.
+
+## Session volume is a CROSSING, not a flag
+
+`sessionVolume.js#crossesSessionVolume` asks whether the total passed the record *with this set*.
+Don't key "already celebrated" on a session id: it is `null` for the whole offline stretch.
+
+- `bestSessionVolume` **excludes the current session** (by id, offline by `startedAt`), or the record
+  chases itself. `heaviestWeightLb` deliberately does not.
+- The celebration merges kinds (`mergeVolumeKinds`), since today's sets may not have synced.
+- `volumePrCelebrated` is only a backstop for `displaySets` churn. Read it through `latchedVolume`;
+  a bare number is an old latch, in pounds.
