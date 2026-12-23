@@ -17,7 +17,7 @@ import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
 import CopyRoutineModal from './CopyRoutineModal';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath, routineReportPath } from './routineRoutes';
+import { builderPath, routineReportPath, sharedRoutinePath } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
@@ -520,6 +520,7 @@ export default function RoutinesTab() {
               onOpen={() => openPage(r.id)}
               onStart={inPlayer(r) ? null : () => handleStart(r)}
               onMenu={() => setMenuRoutine(r)}
+              showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
                   way back to it, in place of Join, which could only re-enter it (Duet, Dec 16).
@@ -578,6 +579,7 @@ export default function RoutinesTab() {
           onEdit={(r) => openBuilder(r.id)}
           onReport={(r) => navigate(routineReportPath(r.id))}
           onDelete={confirmDelete}
+          onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
           onShare={setShareFor}
           onStopSharing={handleStopSharing}
         />
