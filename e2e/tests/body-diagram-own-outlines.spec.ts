@@ -47,7 +47,8 @@ test.beforeEach(async ({ page, request }) => {
 test('a new exercise that works the neck shades the neck on both bodies', async ({ page }) => {
   await page.getByRole('button', { name: '+ Add your own exercise' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByPlaceholder('Exercise name').fill('Qwerty Neck Zorp');
+  // Shares no movement word with the library, so no muscles are suggested and Neck starts unpicked.
+  await dialog.getByPlaceholder('Exercise name').fill('Qwerty Zorp');
   await dialog.getByRole('button', { name: 'Muscles worked', exact: true }).click();
   await dialog.getByRole('button', { name: 'Shoulders and back', exact: true }).click();
   await dialog.getByRole('button', { name: 'Neck: not worked' }).click();
