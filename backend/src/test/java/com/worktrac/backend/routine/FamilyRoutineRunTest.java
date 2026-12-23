@@ -64,6 +64,7 @@ class FamilyRoutineRunTest extends AbstractIntegrationTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    private String email;
     private String token;
     private long nate;
     private long sam;
@@ -76,7 +77,7 @@ class FamilyRoutineRunTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUpHousehold() throws Exception {
         now = Instant.now();
-        String email = "together-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        email = "together-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         token = register(email, "Nate");
         nate = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(token))))
                 .get("people").get(0).get("id").asLong();
@@ -278,6 +279,38 @@ class FamilyRoutineRunTest extends AbstractIntegrationTest {
         assertThat(who(nate)).containsExactly("Nate", "Lily", "Sam");
         assertThat(who(sam)).containsExactly("Sam", "Nate");
         assertThat(who(lily)).containsExactly("Lily", "Nate");
+    }
+
+    @Test
+    void aRunThePersonHasNoSetsInNamesNobody() throws Exception {
+        String group = key();
+        logLive(nate, run(key(), group, routineId, steps.get(0)));
+        logLive(sam, run(key(), group, routineId, steps.get(0)));
+        logLive(nate, run(key(), null, routineId, steps.get(0)));
+        assertThat(who(nate)).containsExactly("Nate", "Sam");
+
+        // Nate's set in the shared run goes, so that run isn't one of Nate's any more.
+        jdbc.update("""
+                DELETE s FROM workout_sets s JOIN routine_runs r ON r.id = s.routine_run_id
+                WHERE r.group_key = ? AND s.person_id = ?""", group, nate);
+        assertThat(who(nate)).containsExactly("Nate");
+    }
+
+    @Test
+    void onFreeOnlyTheRunsInsideTheWindowNameAnybody() throws Exception {
+        String old = key();
+        logLive(nate, run(key(), old, routineId, steps.get(0)));
+        logLive(sam, run(key(), old, routineId, steps.get(0)));
+        String recent = key();
+        logLive(nate, run(key(), recent, routineId, steps.get(0)));
+        logLive(lily, run(key(), recent, routineId, steps.get(0)));
+        jdbc.update("UPDATE routine_runs SET started_at = DATEADD(DAY, -200, started_at) WHERE group_key = ?", old);
+        assertThat(who(nate)).containsExactly("Nate", "Lily", "Sam");
+
+        mockMvc.perform(post("/api/auth/test/billing-plan").header("X-E2E-Test-Key", TEST_KEY)
+                        .param("email", email).param("plan", "FREE"))
+                .andExpect(status().isNoContent());
+        assertThat(who(nate)).containsExactly("Nate", "Lily");
     }
 
     @Test
