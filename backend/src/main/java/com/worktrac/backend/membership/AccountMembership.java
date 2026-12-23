@@ -59,6 +59,19 @@ public class AccountMembership {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // What a trainer has told this login, and whether it wants to be told (V174). Read here; written only
+    // by the repository's own updates, so one-a-day holds when two sends arrive together.
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "last_reminder_at")
+    private Instant lastReminderAt;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "last_routine_notice_at")
+    private Instant lastRoutineNoticeAt;
+
+    @Column(name = "trainer_messages_off", nullable = false)
+    private boolean trainerMessagesOff;
+
     protected AccountMembership() {
     }
 
@@ -108,5 +121,13 @@ public class AccountMembership {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getLastReminderAt() {
+        return lastReminderAt;
+    }
+
+    public boolean isTrainerMessagesOff() {
+        return trainerMessagesOff;
     }
 }

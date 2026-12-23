@@ -28,6 +28,8 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ImportDataModal from './ImportDataModal';
 import AiConnectionsSection from './AiConnectionsSection';
+import TrainerMessagesSection from './TrainerMessagesSection';
+import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -55,7 +57,10 @@ export default function AppSettingsTab() {
   const canImport = planIncludes(plan, 'DATA_IMPORT');
   // canWritePerson filters the per-person rows below: a member sees only their own, a trusted
   // member (MANAGER) everyone but the owner -- whose settings PersonService refuses them.
-  const { isMember, isOwner, canWritePerson } = useAccountAccess();
+  const { isMember, isOwner, canWritePerson, selfPersonId } = useAccountAccess();
+  // Anyone a trainer can remind: not the owner, and only a login that is a person, on a plan with it.
+  const hearsFromTrainer = !isOwner && selfPersonId != null && planIncludes(plan, 'CLIENT_REMINDERS');
+  const { data: trainerMessages } = useTrainerMessages(hearsFromTrainer);
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm } = useUI();
@@ -557,6 +562,13 @@ export default function AppSettingsTab() {
           )}
         </Card>
       ),
+    },
+    // The email's "Turn these off" link opens this page (EmailService.sendFromTrainer).
+    hearsFromTrainer && {
+      id: 'reminders',
+      title: `${capitalize(vocab.owner)} reminders`,
+      value: trainerMessages ? (trainerMessages.on ? 'On' : 'Off') : null,
+      body: <TrainerMessagesSection />,
     },
     // Every login, not only the owner: a member can connect an AI app to their own training, and
     // anyone an AI app reads must be able to see it here (the handbook says so). Listed only where

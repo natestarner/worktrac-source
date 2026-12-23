@@ -227,6 +227,26 @@ describe('TimedReview, on your own', () => {
     expect(showToast).toHaveBeenCalledWith('Routine saved to History.');
   });
 
+  // A following phone's start time is the starter's, converted between two clocks, so it can read as
+  // before the workout it is in. The server's own answer decides.
+  it('asks to end the workout the server put the run in, whatever the start times say', () => {
+    client.setQueryData(queryKeys.liveSession(7), { id: 43, startedAt: new Date(Date.parse(STARTED) + 3000).toISOString(), endedAt: null });
+    setRun([{ ...person(7), sessionId: 43 }], results);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(setEndSheet).toHaveBeenCalledWith(expect.objectContaining({ personId: 7, ended: false }));
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('never asks about a different workout, even one that began when the run did', () => {
+    client.setQueryData(queryKeys.liveSession(7), { id: 44, startedAt: STARTED, endedAt: null });
+    setRun([{ ...person(7), sessionId: 43 }], results);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(setEndSheet).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Routine saved to History.');
+  });
+
   it('an ended workout still in the cache counts as over', () => {
     client.setQueryData(queryKeys.liveSession(7), { id: 42, startedAt: STARTED, endedAt: null });
     markSessionEnded(7, 42);

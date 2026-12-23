@@ -8,6 +8,8 @@ paths:
   - "frontend/src/components/settings/AppSettingsTab.jsx"
   - "backend/src/main/java/com/worktrac/backend/checkin/**"
   - "backend/src/main/java/com/worktrac/backend/routine/**"
+  - "backend/src/main/java/com/worktrac/backend/reminder/**"
+  - "frontend/src/components/roster/**"
   - "e2e/tests/pro-private-clients.spec.ts"
 ---
 
@@ -75,6 +77,18 @@ presentation, never authority. Missing keys fall back to the family nouns.
   service (a 500 would wedge the outbox). Deleting someone else's is a **404**.
 - Only the menu entry is Pro-only; the route isn't gated by plan, and it shows to every role.
 - **Never label it "note"**: "standing note", "Note for this session" and "Step note" already exist.
+
+## Reminders (`reminder/`, Pro)
+
+- The roster's bell and Copy to's "Let them know" go to the client's OWN login: a push, else an email, never
+  both (`PushDelivery`, shared with routine invitations). No login, nothing to send.
+- **⚠️ The limit is per client, never per trainer**: a reminder every 20 hours, a "new routine" an hour. It
+  is claimed on `account_memberships` (V174) by one UPDATE, inside the transaction that queues the message.
+- **Only the client sets their off switch** (`/api/trainer-messages` takes no person id). It covers both.
+- What the roster says about reminders is for staff (`WRITE_OTHER_PEOPLE`): a Shared client reads it too.
+- **"Let them know" never fails a copy**, and a copy without the flag tells nobody.
+- No words the trainer typed: that is messaging, which needs its own decision.
+- The preview in `RemindClientModal` repeats the server's words; a test compares them.
 
 ## The promises that do not move
 

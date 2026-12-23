@@ -21,8 +21,13 @@ import java.time.Instant;
  *                               two different streaks
  * @param hasLogin               whether this person can sign in themselves; a client without one is
  *                               logged for by the trainer and is not "quiet" in the same sense
+ * @param daysSinceReminded      since a trainer or assistant last sent them a reminder; null for never, and
+ *                               for a caller who isn't staff
+ * @param remindersOff           they turned trainer reminders off. False for a caller who isn't staff: it is
+ *                               nobody else's business
  */
 public record RosterEntryDto(Long personId, String personName, Instant lastWorkoutAt,
                              Integer daysSinceLastWorkout, int sessionsInWindow,
-                             int currentStreakWeeks, boolean hasLogin) {
+                             int currentStreakWeeks, boolean hasLogin,
+                             Integer daysSinceReminded, boolean remindersOff) {
 }

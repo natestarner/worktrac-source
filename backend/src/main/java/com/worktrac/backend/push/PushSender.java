@@ -1,5 +1,7 @@
 package com.worktrac.backend.push;
 
+import java.time.Duration;
+
 /**
  * Sends one push to one device. {@link ApnsPushSender} in every environment; tests hand in their own.
  */
@@ -21,7 +23,8 @@ public interface PushSender {
      */
     Result send(String token, PushMessage message);
 
-    record PushMessage(String title, String body, String url, String collapseId) {
+    /** @param expiresAfter how long Apple keeps trying a phone that is off or has no signal */
+    record PushMessage(String title, String body, String url, String collapseId, Duration expiresAfter) {
     }
 
     class PushException extends RuntimeException {

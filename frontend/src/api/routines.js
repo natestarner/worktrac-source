@@ -53,8 +53,9 @@ export function reorderRoutines(personId, routineIds) {
   return apiClient.put(`/api/people/${personId}/routines/order`, { routineIds });
 }
 
-export function copyRoutine(personId, routineId, targetPersonIds) {
-  return apiClient.post(`/api/people/${personId}/routines/${routineId}/copy`, { targetPersonIds });
+// letThemKnow (Pro): tell each person it lands on that they have a new routine.
+export function copyRoutine(personId, routineId, targetPersonIds, { letThemKnow = false } = {}) {
+  return apiClient.post(`/api/people/${personId}/routines/${routineId}/copy`, { targetPersonIds, letThemKnow });
 }
 
 // Phase 1d: a routine run ends with one ordinary queued write. The run itself was opened on the
