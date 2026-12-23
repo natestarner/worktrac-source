@@ -66,7 +66,7 @@ const PANELS = [
   { scene: '02-log-for-anyone', shot: '01-log-mid-workout', switcher: true,
     title: 'Log a set for<br><em>anyone</em> in the house', sub: 'Switch people with one tap.' },
   { scene: '03-routine-player', shot: '10-routine-player',
-    title: 'Train together,<br><em>at your own level</em>', sub: 'One routine. Everyone&rsquo;s own<br>weights and reps.' },
+    title: 'One routine,<br><em>the whole crew</em>', sub: 'Everyone&rsquo;s own targets.' },
   { scene: '04-ai-apps', shot: '11-ai-apps', ai: true,
     title: 'Ask AI about<br><em>your training</em>', sub: 'Connect Claude, ChatGPT or Grok<br>with Huddle Plus. Read-only.',
     questions: ['How has my squat changed since the summer?', 'What personal records did I set this month?'] },
