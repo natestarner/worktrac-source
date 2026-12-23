@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ selectPerson: vi.fn() }) }));
 
 const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' };
@@ -119,6 +120,62 @@ describe('RosterTab', () => {
     renderTab();
 
     expect(await screen.findByText('Family members')).toBeInTheDocument();
+  });
+
+  describe('the reminder bell', () => {
+    it('is offered for each client with their own login, and nobody else', async () => {
+      listRoster.mockResolvedValue([
+        entry({ personId: 1, personName: 'Casey' }),
+        entry({ personId: 2, personName: 'Drew', hasLogin: false }),
+      ]);
+      renderTab();
+
+      expect(await screen.findByRole('button', { name: 'Remind Casey' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Drew' })).not.toBeInTheDocument();
+    });
+
+    it('says when they were last reminded, and is a check mark for the rest of that day', async () => {
+      listRoster.mockResolvedValue([
+        entry({ personId: 1, personName: 'Casey', daysSinceReminded: 0 }),
+        entry({ personId: 2, personName: 'Drew', daysSinceReminded: 2 }),
+      ]);
+      renderTab();
+
+      expect(await screen.findByText('Reminded today')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Casey was reminded today' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Casey' })).not.toBeInTheDocument();
+      expect(screen.getByText('Reminded 2 days ago')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remind Drew' })).toBeInTheDocument();
+    });
+
+    it('is crossed out for a client who turned reminders off', async () => {
+      listRoster.mockResolvedValue([entry({ personName: 'Casey', remindersOff: true })]);
+      renderTab();
+
+      expect(await screen.findByRole('img', { name: 'Casey has turned off reminders' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Casey' })).not.toBeInTheDocument();
+    });
+
+    it('is not offered to an assistant for themselves', async () => {
+      useAuth.mockReturnValue({
+        account: { plan: 'PRO', vocab: PRO_VOCAB },
+        membership: { accountRole: 'MANAGER', personId: 1 },
+      });
+      listRoster.mockResolvedValue([entry({ personId: 1, personName: 'Alex' }), entry({ personId: 2, personName: 'Casey' })]);
+      renderTab();
+
+      expect(await screen.findByRole('button', { name: 'Remind Casey' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind Alex' })).not.toBeInTheDocument();
+    });
+
+    it('is not offered on a plan without reminders', async () => {
+      useAuth.mockReturnValue({ account: { plan: 'PLUS' } });
+      listRoster.mockResolvedValue([entry()]);
+      renderTab();
+
+      await screen.findByText('Dana');
+      expect(screen.queryByRole('button', { name: 'Remind Dana' })).not.toBeInTheDocument();
+    });
   });
 
   // The trainer is not their own client. RosterService reads everyone the caller can see, which

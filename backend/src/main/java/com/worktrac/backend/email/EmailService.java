@@ -666,6 +666,39 @@ public class EmailService {
         return send(toEmail, unescapeHtml(heading), plain, html);
     }
 
+    /** A trainer's reminder from the roster, for a client whose login has no phone to push to. */
+    public String sendTrainerReminder(String toEmail, String trainerName) {
+        String who = escapeHtml(trainerName);
+        return sendFromTrainer(toEmail, who, who + " sent you a reminder",
+                "Ready for a workout? Open Huddle to get started.", "Open Huddle", appOrigin + "/app/log");
+    }
+
+    /** A routine a trainer just put on a client's list, for the same client. */
+    public String sendRoutineAssigned(String toEmail, String trainerName, String routineName) {
+        String who = escapeHtml(trainerName);
+        return sendFromTrainer(toEmail, who, "New routine from " + who,
+                escapeHtml(routineName) + " is ready on your Routines tab.", "See your routines",
+                appOrigin + "/app/routines");
+    }
+
+    // Everything passed in is already escaped. The last line says why it arrived: a client on the web
+    // gets these by email, and may not think of their trainer as a Huddle account.
+    private String sendFromTrainer(String toEmail, String who, String heading, String message, String ctaLabel,
+                                   String ctaUrl) {
+        String why = "You're getting this because " + who + " trains you on Huddle.";
+        String settingsUrl = appOrigin + "/app/settings/reminders";
+        String html = simpleNoticeTemplate
+                .replace("{{LOGO_URL}}", logoUrl)
+                .replace("{{HEADING}}", heading)
+                .replace("{{BODY}}", message + "<br><br>" + why
+                        + " <a href=\"" + settingsUrl + "\">Turn these off</a>.")
+                .replace("{{CTA_URL}}", ctaUrl)
+                .replace("{{CTA_LABEL}}", ctaLabel);
+        String plain = unescapeHtml(message + "\n\n" + why) + "\n\n" + ctaLabel + ": " + ctaUrl
+                + "\n\nTurn these off: " + settingsUrl;
+        return send(toEmail, unescapeHtml(heading), plain, html);
+    }
+
     public String joinUrl(Long inviteId, String rawToken) {
         return appOrigin + "/join?i=" + URLEncoder.encode(String.valueOf(inviteId), StandardCharsets.UTF_8)
                 + "&t=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);

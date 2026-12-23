@@ -62,6 +62,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
   in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."
+  Matched by the workout id the server answered (`sessionId` on the run's person); two phones'
+  clocks disagree, so start times decide only while that answer is still queued.
 - **Save ends each person's routine at once** (`endRoutineFor`), before the end question asks about the
   workout, so a reload under that question can't bring the old card back. The question has no Back to
   routine then (`routine.saved`).

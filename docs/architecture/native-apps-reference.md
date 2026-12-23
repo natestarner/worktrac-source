@@ -214,6 +214,10 @@ the workout bar.
   card on time for as long as the process runs. Without a workout session iOS stops the process too, so this only
   helps with one: on Nate's phone (2026-12-23, iOS 26+) a session kept the app running every second while
   locked, but the page stayed frozen.
+- **One announcement per step.** The page leaves a notification for every coming step when it is hidden, as
+  before. When the native timer is running and the card is up, it takes each one back 2 seconds ahead and gives
+  the card's own change a sound instead (`step.wav`, the player's "go" beep). If iOS stops the app or the card
+  isn't there, the notifications still come. A paired Watch may show the change as an ordinary alert.
 - **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
   their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
   runs again, because only running code can end a card and keep the Dynamic Island until then.

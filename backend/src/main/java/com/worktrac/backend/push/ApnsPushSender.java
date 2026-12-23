@@ -51,8 +51,6 @@ public class ApnsPushSender implements PushSender {
     private static final Logger log = LoggerFactory.getLogger(ApnsPushSender.class);
 
     static final Duration TOKEN_LIFETIME = Duration.ofMinutes(40);
-    /** An invitation is no use once the routine is over; Apple drops it rather than delivering it late. */
-    static final Duration EXPIRES_AFTER = Duration.ofMinutes(30);
 
     private final PushProperties properties;
     private final Clock clock;
@@ -88,7 +86,7 @@ public class ApnsPushSender implements PushSender {
                 .header("apns-topic", properties.getTopic())
                 .header("apns-push-type", "alert")
                 .header("apns-priority", "10")
-                .header("apns-expiration", String.valueOf(clock.instant().plus(EXPIRES_AFTER).getEpochSecond()))
+                .header("apns-expiration", String.valueOf(clock.instant().plus(message.expiresAfter()).getEpochSecond()))
                 .header("content-type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload(message)));
         if (message.collapseId() != null) {

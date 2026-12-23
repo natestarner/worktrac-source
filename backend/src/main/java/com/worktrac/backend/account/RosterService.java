@@ -3,6 +3,7 @@ package com.worktrac.backend.account;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembership;
 import com.worktrac.backend.membership.AccountMembershipRepository;
+import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.PersonDto;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.stats.WeeklyStreak;
@@ -91,10 +92,10 @@ public class RosterService {
         // be a second answer to "who exists", and those drift.
         List<PersonDto> people = personService.list(access);
 
-        Set<Long> peopleWithLogins = new HashSet<>();
+        Map<Long, AccountMembership> loginByPerson = new HashMap<>();
         for (AccountMembership membership : membershipRepository.findByAccount_Id(access.accountId())) {
             if (membership.getPerson() != null) {
-                peopleWithLogins.add(membership.getPerson().getId());
+                loginByPerson.put(membership.getPerson().getId(), membership);
             }
         }
 
@@ -121,15 +122,17 @@ public class RosterService {
             }
         }
 
+        // A client on a Shared practice reaches this list too, and what the trainer sent another client,
+        // or that they switched it off, isn't theirs to see.
+        boolean staff = access.has(Permission.WRITE_OTHER_PEOPLE);
+
         List<RosterEntryDto> entries = new ArrayList<>(people.size());
         for (PersonDto person : people) {
             Instant last = lastWorkoutByPerson.get(person.id());
             // Null rather than a sentinel: "never" is a different fact from "a very long time ago",
             // and the sort below treats it as more urgent rather than less.
-            Integer daysSince = last == null
-                    ? null
-                    : (int) Duration.between(last.atZone(zoneId).toLocalDate().atStartOfDay(zoneId),
-                            today.atStartOfDay(zoneId)).toDays();
+            Integer daysSince = daysSince(last, today, zoneId);
+            AccountMembership login = loginByPerson.get(person.id());
 
             entries.add(new RosterEntryDto(
                     person.id(),
@@ -140,7 +143,9 @@ public class RosterService {
                     WeeklyStreak.consecutiveWeeks(
                             weeksTrainedByPerson.getOrDefault(person.id(), Set.of()),
                             currentWeekStart, earliestWeek),
-                    peopleWithLogins.contains(person.id())));
+                    login != null,
+                    staff && login != null ? daysSince(login.getLastReminderAt(), today, zoneId) : null,
+                    staff && login != null && login.isTrainerMessagesOff()));
         }
 
         entries.sort(QUIETEST_FIRST);
@@ -158,6 +163,14 @@ public class RosterService {
             .comparing((RosterEntryDto e) -> e.daysSinceLastWorkout() == null ? 0 : 1)
             .thenComparing(e -> e.daysSinceLastWorkout() == null ? 0 : -e.daysSinceLastWorkout())
             .thenComparing(RosterEntryDto::personName, Comparator.nullsLast(String::compareToIgnoreCase));
+
+    /** Calendar days in the viewer's zone, or null for never. */
+    private static Integer daysSince(Instant then, LocalDate today, ZoneId zoneId) {
+        return then == null
+                ? null
+                : (int) Duration.between(then.atZone(zoneId).toLocalDate().atStartOfDay(zoneId),
+                        today.atStartOfDay(zoneId)).toDays();
+    }
 
     /** Weeks start Monday, matching the consistency grid and StatsService's bucketing. */
     private static LocalDate weekStart(LocalDate date) {

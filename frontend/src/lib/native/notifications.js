@@ -116,7 +116,9 @@ export async function scheduleStepAlerts(items) {
         title: item.title,
         body: item.body,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
-        extra: { kind: STEP_KIND },
+        // `at` lets the Lock Screen card take this one back when it says the step itself
+        // (LiveActivityPlugin.swift), so a step is never announced twice.
+        extra: { kind: STEP_KIND, at: item.at },
       })),
     });
     note(`scheduled ${list.length} step alerts`);

@@ -147,7 +147,8 @@ public class AdminController {
                 observabilityRepository.pages(today),
                 observabilityRepository.days(today, 30),
                 observabilityRepository.referrers(today),
-                observabilityRepository.funnel(today, clock.instant().minus(Duration.ofDays(30))));
+                observabilityRepository.funnel(today, clock.instant().minus(Duration.ofDays(30))),
+                observabilityRepository.firstWorkouts(clock.instant()));
     }
 
     @GetMapping("/health")

@@ -76,6 +76,19 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await expect(player(natePage).getByText('Sam · Invited, not here yet', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // Sam's own phone: Join on the routine opens the player in step, with only Leave.
+    // Its clock runs 3 seconds behind Nate's, as two real phones' can: the review compared start times
+    // across the two and never asked Sam to end his workout (Dec 2026).
+    await page.addInitScript((behindMs) => {
+      const RealDate = Date;
+      window.Date = class extends RealDate {
+        constructor(...args: []) {
+          super(...((args.length ? args : [RealDate.now() - behindMs]) as []));
+        }
+        static now() {
+          return RealDate.now() - behindMs;
+        }
+      } as DateConstructor;
+    }, 3000);
     await loginAs(page, sam.email, sam.password);
     // The Log page offers the same Join, at its top, while the routine runs (Duet, Dec 18).
     await openTab(page, 'Log', /\/app\/log/);
