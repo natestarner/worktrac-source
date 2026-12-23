@@ -877,6 +877,9 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   four drawings, no words, since the runtime image has no fonts). Any failure is the plain page. The
   route is added by `enable.mjs` in the deploy workflow, never committed to the config. The App Store
   app opens these links itself and never meets the function.
+  The WebP reader is named in code, not found by `ImageIO.read`: from the packaged jar ImageIO never
+  finds it, so lower's first pictures fell back to the Huddle logo while every local check passed.
+  iMessage shows only a card's title, site and picture; the description line is for other apps.
 - **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
   `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
   set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only

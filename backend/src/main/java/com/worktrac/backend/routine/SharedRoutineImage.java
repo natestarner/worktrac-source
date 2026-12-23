@@ -2,6 +2,7 @@ package com.worktrac.backend.routine;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
 import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
@@ -27,9 +28,12 @@ import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -146,9 +150,22 @@ public class SharedRoutineImage {
             return null;
         }
         try {
-            return ImageIO.read(new ByteArrayInputStream(response.body()));
-        } catch (IOException e) {
+            return decode(response.body());
+        } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    // The WebP reader by name, not ImageIO.read: ImageIO finds its plugins through the calling thread's
+    // class loader, and in the packaged jar this thread's can't see inside it, so every drawing came back
+    // null on a deployed server and nowhere else.
+    static BufferedImage decode(byte[] webp) throws IOException {
+        ImageReader reader = new WebPImageReaderSpi().createReaderInstance(null);
+        try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(webp))) {
+            reader.setInput(in);
+            return reader.read(0);
+        } finally {
+            reader.dispose();
         }
     }
 
