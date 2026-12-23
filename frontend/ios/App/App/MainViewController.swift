@@ -11,11 +11,13 @@ import Capacitor
 class MainViewController: CAPBridgeViewController {
     /// The app's own plugins (not from npm), registered with the bridge the way Capacitor's docs
     /// prescribe for local plugins. Today: the App Store storefront lookup, Apple's rating request
-    /// (lib/native/review.js) and In-App Purchase (lib/native/purchases.js).
+    /// (lib/native/review.js), In-App Purchase (lib/native/purchases.js) and Siri's routine starts
+    /// (lib/native/shortcuts.js).
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(StorefrontPlugin())
         bridge?.registerPluginInstance(AppReviewPlugin())
         bridge?.registerPluginInstance(PurchasesPlugin())
+        bridge?.registerPluginInstance(ShortcutsPlugin())
     }
 
     override func viewDidLoad() {

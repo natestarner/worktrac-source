@@ -21,6 +21,8 @@
 		C0DE00000000000000000006 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */; };
 		C0DE00000000000000000008 /* AppReviewPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000007 /* AppReviewPlugin.swift */; };
 		C0DE0000000000000000000A /* PurchasesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000009 /* PurchasesPlugin.swift */; };
+		C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000000B /* RoutineShortcuts.swift */; };
+		C0DE0000000000000000000E /* ShortcutsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000000D /* ShortcutsPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +42,8 @@
 		C0DE00000000000000000007 /* AppReviewPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPlugin.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000009 /* PurchasesPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchasesPlugin.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		C0DE0000000000000000000B /* RoutineShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineShortcuts.swift; sourceTree = "<group>"; };
+		C0DE0000000000000000000D /* ShortcutsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +83,8 @@
 				C0DE00000000000000000003 /* StorefrontPlugin.swift */,
 				C0DE00000000000000000007 /* AppReviewPlugin.swift */,
 				C0DE00000000000000000009 /* PurchasesPlugin.swift */,
+				C0DE0000000000000000000B /* RoutineShortcuts.swift */,
+				C0DE0000000000000000000D /* ShortcutsPlugin.swift */,
 				C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -180,6 +186,8 @@
 				C0DE00000000000000000004 /* StorefrontPlugin.swift in Sources */,
 				C0DE00000000000000000008 /* AppReviewPlugin.swift in Sources */,
 				C0DE0000000000000000000A /* PurchasesPlugin.swift in Sources */,
+				C0DE0000000000000000000E /* ShortcutsPlugin.swift in Sources */,
+				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

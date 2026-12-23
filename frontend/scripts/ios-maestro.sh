@@ -152,6 +152,25 @@ run_flow() {
   return "$status"
 }
 
+# Why a flow failed, in the job log: the steps it took, the words on the screen it stopped at, and the
+# last calls the page made to the phone. The artifact has all of it and more, but the log can be read
+# where the artifact can't be downloaded. Never fails the run.
+explain_failure() {
+  local name="$1" steps screen
+  steps=$(ls -t "$OUT"/*/*/logs/maestro.log 2>/dev/null | head -1)
+  screen=$(ls -t "$OUT"/*/*/screen-hierarchy/*.json 2>/dev/null | head -1)
+  echo "::group::Why $name failed"
+  echo "-- steps"
+  [ -n "$steps" ] && grep -E 'onCommandFinished' "$steps" | tail -n 40 |
+    sed -E 's/^([0-9:]+)[^ ]* .*onCommandFinished: /\1 /' | cut -c1-200
+  echo "-- on screen"
+  [ -n "$screen" ] && jq -r '[.. | objects | (.accessibilityText?, .text?, .hintText?) | strings | select(. != "")]
+    | reduce .[] as $t ([]; if .[-1] == $t then . else . + [$t] end) | .[:80][]' "$screen" | cut -c1-200
+  echo "-- the page's last calls to the phone"
+  grep -F 'To Native' "$OUT/console-$name.log" 2>/dev/null | tail -n 15 | cut -c1-200
+  echo "::endgroup::"
+}
+
 # One attempt at a flow, with the app force-quit first. Retried at once, and ALWAYS, when Maestro's
 # driver never started: that is the runner's simulator, not the app, and no step of the flow ran.
 attempt() {
@@ -196,12 +215,14 @@ for flow in "${FLOWS[@]}"; do
   base=$(basename "$flow" .yaml)
   attempt "$flow" "$base"
   a1=$?
+  [ "$a1" -eq 0 ] || explain_failure "$base"
   a2=""
   if [ "$a1" -eq 0 ]; then
     outcome=passed
   elif [ -n "${RETRY_FAILED_FLOWS:-}" ]; then
     attempt "$flow" "$base-retry"
     a2=$?
+    [ "$a2" -eq 0 ] || explain_failure "$base-retry"
     if [ "$a2" -eq 0 ]; then
       outcome=flaky
       echo "::warning::$base failed, then passed on its retry. Flaky: read report-$base.xml and console-$base.log."

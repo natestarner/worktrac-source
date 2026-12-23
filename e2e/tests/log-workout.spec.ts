@@ -1,6 +1,6 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchTrigger, searchField, showMyRoutines } from './support/exercises';
+import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines } from './support/exercises';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
 // confirm the celebration fires, then check every tab renders without error.
@@ -93,6 +93,18 @@ test.describe('Log workout', () => {
 
     await page.reload();
     await expect(page.locator('.session-exercises').getByText('Barbell Bench Press')).toBeHidden();
+  });
+
+  test('search lists the common version first, and finds an exercise by what else it is called', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Lindgren');
+    const names = searchScreen(page).locator('.exercise-result-name');
+
+    await searchFor(page, 'squat');
+    await expect(names.first()).toHaveText('Barbell Back Squat');
+    await searchFor(page, 'leg press');
+    await expect(names.first()).toHaveText('Leg Press');
+    await searchFor(page, 'toe press');
+    await expect(names.first()).toHaveText('Machine Calf Extension');
   });
 
   test('search is forgiving of word order', async ({ page, request }) => {

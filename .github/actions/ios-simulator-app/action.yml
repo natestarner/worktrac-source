@@ -56,10 +56,23 @@ runs:
           -destination 'generic/platform=iOS Simulator' \
           -derivedDataPath build \
           CODE_SIGNING_ALLOWED=NO \
-          build | tail -40
+          build > xcodebuild.log || { grep -E 'error:' xcodebuild.log | sort -u | head -40; tail -40 xcodebuild.log; exit 1; }
+        tail -20 xcodebuild.log
         # Xcode's build services stay resident after xcodebuild exits, holding memory the simulator
         # needs next (see "Stop Spotlight indexing" above).
         pkill -f 'SWBBuildService|XCBBuildService' || true
+
+    # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
+    # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.
+    - name: Siri's phrase is in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        meta=build/Build/Products/Debug-iphonesimulator/App.app/Metadata.appintents
+        ls -R "$meta" || { echo "::error::No App Intents metadata in the built app."; exit 1; }
+        for want in StartRoutineIntent RoutineEntity 'Start ${routine} in ${applicationName}'; do
+          grep -rqF -- "$want" "$meta" || { echo "::error::App Intents metadata lacks: $want"; cat "$meta/extract.actionsdata" | head -c 6000; exit 1; }
+        done
 
     - uses: actions/setup-java@v6
       with:

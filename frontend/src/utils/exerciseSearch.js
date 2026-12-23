@@ -37,7 +37,12 @@ export function matchesSearch(name, term) {
   return rank(name, rawTerm, tokensOf(term)) !== null;
 }
 
-// Tiers 0-2 are the name (above), 3-5 the best-matching alias, 6-8 the main muscles' names.
+// Tiers 0-2 are the name (above), 3-5 the best-matching alias, 6-8 the main muscles' names. Above
+// them all: the exercise whose whole name is what was typed, then the one whose whole other name is.
+// Another name like "Squat" or "Bench" sits on the common version (Barbell Back Squat), so typing the
+// plain word lists that one first and its variations below it.
+const EXACT_NAME_TIER = -2;
+const EXACT_ALIAS_TIER = -1;
 const ALIAS_TIER = 3;
 const MUSCLE_TIER = 6;
 
@@ -51,18 +56,28 @@ function bestOf(names, rawTerm, tokens) {
 }
 
 function rankExercise(ex, rawTerm, tokens) {
+  const aliases = Array.isArray(ex.aliases) ? ex.aliases : [];
+  if (foldForSearch(ex.name) === rawTerm) return EXACT_NAME_TIER;
+  if (aliases.some((alias) => foldForSearch(alias) === rawTerm)) return EXACT_ALIAS_TIER;
   const byName = rank(ex.name, rawTerm, tokens);
   if (byName !== null) return byName;
-  const byAlias = bestOf(Array.isArray(ex.aliases) ? ex.aliases : [], rawTerm, tokens);
+  const byAlias = bestOf(aliases, rawTerm, tokens);
   if (byAlias !== null) return ALIAS_TIER + byAlias;
   const muscles = (Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : []).map(muscleName).filter(Boolean);
   const byMuscle = bestOf(muscles, rawTerm, tokens);
   return byMuscle === null ? null : MUSCLE_TIER + byMuscle;
 }
 
+// How many words a name has. Within a tier the shorter name is the plainer exercise ("Leg Press"
+// before "Horizontal Leg Press"), so a variation never pushes down the one it varies.
+function wordCount(name) {
+  return tokensOf(name).length;
+}
+
 // Returns exercises from `catalog` whose name matches every whitespace-separated token in
 // `term` (in any order), ranked best-first: exact-prefix, then contiguous substring, then
-// scattered tokens -- then the same three against an alias, then against a main muscle. Ties break
+// scattered tokens -- then the same three against an alias, then against a main muscle. A whole
+// name, then a whole alias, comes before all of them. Ties go to the name with fewer words, then
 // alphabetically. Never caps the result count.
 //
 // A household's own exercise hides a library exercise of the same name (case-insensitively, as SQL
@@ -77,9 +92,9 @@ export function searchExercises(catalog, term) {
   const tokens = tokensOf(term);
 
   return searchable(catalog)
-    .map((ex) => ({ ex, tier: rankExercise(ex, rawTerm, tokens) }))
+    .map((ex) => ({ ex, tier: rankExercise(ex, rawTerm, tokens), words: wordCount(ex.name) }))
     .filter(({ tier }) => tier !== null)
-    .sort((a, b) => a.tier - b.tier || a.ex.name.localeCompare(b.ex.name))
+    .sort((a, b) => a.tier - b.tier || a.words - b.words || a.ex.name.localeCompare(b.ex.name))
     .map(({ ex }) => ex);
 }
 
