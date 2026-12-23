@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
-import { useHistory } from '../../hooks/useHistory';
+import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -22,7 +22,7 @@ import {
   isDeleteQueuedFor,
   isUnsyncedWrite,
 } from '../../lib/queryClient';
-import { deleteQueuedSet } from '../../lib/offlineSetEdits';
+import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
 import { comparableValue, computePrefillDraft, convertWeight, epley, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
@@ -259,7 +259,14 @@ export default function ExerciseDetail({
   // makes this the SAME answer the server would give, not an approximation -- see
   // exerciseSummaryFromHistory.js. `history` is the same cache the Log tab already reads for
   // this person, so this is never a new request.
-  const { history, loading: historyLoading } = useHistory(personId);
+  //
+  // `historyWithSaved` also holds sets saved since History was last fetched, so a refresh that failed
+  // cannot leave this card a workout behind (useHistoryWithSavedSets.js).
+  const { history, historyWithSaved, loading: historyLoading } = useHistoryWithSavedSets(
+    personId,
+    exercise.id,
+    contextSessionId,
+  );
   const derivedSummary = useMemo(
     // historyLoading gates this to avoid a false "No sets yet"/"No PR yet" flash from an empty
     // [] default before history's own first fetch has actually resolved (online or offline).
@@ -269,8 +276,8 @@ export default function ExerciseDetail({
     () =>
       historyLoading
         ? null
-        : deriveExerciseSummaryFromHistory(history, exercise.id, contextSessionId, liveSession?.startedAt),
-    [history, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt],
+        : deriveExerciseSummaryFromHistory(historyWithSaved, exercise.id, contextSessionId, liveSession?.startedAt),
+    [historyWithSaved, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt],
   );
 
   // Prefer the derived value once the live query has definitively given up -- paused (hard
@@ -1219,9 +1226,7 @@ export default function ExerciseDetail({
     // contextSessionId because a set logged before any session exists yet (pendingBeforeSession)
     // was never written into this cache in the first place -- nothing to strip there.
     if (contextSessionId) {
-      queryClient.setQueryData(queryKeys.sessionSets(contextSessionId, exercise.id), (old = []) =>
-        old.filter((s) => s.id !== set.id),
-      );
+      patchSessionSets(queryClient, contextSessionId, exercise.id, (rows) => rows.filter((s) => s.id !== set.id));
     }
     if (set.optimistic) {
       // Not yet synced -- no confirmed server row, only a still-pending create. deleteQueuedSet

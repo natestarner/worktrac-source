@@ -1,0 +1,71 @@
+import { useMemo } from 'react';
+import { useMutationState } from '@tanstack/react-query';
+import { useHistory } from './useHistory';
+import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, isDeadWrite } from '../lib/queryClient';
+import { setConfirmedAt } from '../lib/confirmedSets';
+import { resolveExerciseId } from '../lib/exerciseIdMap';
+import { historyWithSavedSets } from '../utils/exerciseSummaryFromHistory';
+
+// History for one exercise, plus the sets the server has saved since History was last fetched.
+//
+// Every save refreshes History, but that refresh is a second request and it can fail on its own: the
+// sets are saved, the refresh gives up after its retries, and if the connection then goes, History
+// stays a workout behind for the whole outage. "Last time" and the weight it prefills came from
+// there, so they named the workout BEFORE last, with nothing on screen to say so. The save's own
+// response already holds the set and its session, so it is read from that instead of waiting.
+//
+// The hand-off is the PRs board's (lib/confirmedSets.js): a set counts from here only until a History
+// fetched after its save is in hand, so the two never both supply it.
+//
+// `exceptSessionId` is the workout on screen. Its sets are ExerciseDetail's displaySets already, and
+// they must not become the prior a set is judged against.
+//
+// Mutations live in memory (GC_TIME_MS, and not across a reload), so this covers the visit to the
+// gym, not a reload with no signal; a reload with signal refreshes History itself.
+export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
+  const { history, loading, updatedAt } = useHistory(personId);
+
+  const saved = useMutationState({
+    filters: {
+      mutationKey: ['logSet', personId],
+      status: 'success',
+      // Resolved, like ExerciseDetail's own readers: a set queued on a just-created exercise is keyed
+      // under its temp id.
+      predicate: (m) => resolveExerciseId(m.options.mutationKey?.[2]) === resolveExerciseId(exerciseId),
+    },
+    select: (m) => ({ tempId: m.state.variables?.tempId, set: m.state.data?.set, session: m.state.data?.session }),
+  });
+  // An edit or delete of one of those sets, by either id it can be queued under (offlineSetEdits.js).
+  const selectChange = (m) => ({
+    setId: m.state.variables?.setId,
+    weight: m.state.variables?.weight,
+    reps: m.state.variables?.reps,
+    durationSeconds: m.state.variables?.durationSeconds ?? null,
+    dead: isDeadWrite({
+      status: m.state.status,
+      errorStatus: m.state.error?.status,
+      errorCode: m.state.error?.code,
+      errorTerminal: m.state.error?.terminal,
+    }),
+  });
+  const edits = useMutationState({ filters: { mutationKey: EDIT_SET_MUTATION_KEY }, select: selectChange });
+  const deletes = useMutationState({ filters: { mutationKey: DELETE_SET_MUTATION_KEY }, select: selectChange });
+
+  const merged = useMemo(() => {
+    const isFor = (s) => (change) => !change.dead && (change.setId === s.tempId || change.setId === s.set.id);
+    const missing = saved
+      .filter((s) => s.set && s.session?.id != null && s.session.id !== exceptSessionId)
+      .filter((s) => (setConfirmedAt(s.tempId) ?? -Infinity) > (updatedAt ?? 0))
+      .filter((s) => !deletes.some(isFor(s)))
+      .map((s) => {
+        // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
+        const edit = edits.filter(isFor(s)).pop();
+        if (!edit) return { session: s.session, set: s.set };
+        const { weight, reps, durationSeconds } = edit;
+        return { session: s.session, set: { ...s.set, weight, reps, durationSeconds } };
+      });
+    return historyWithSavedSets(history, resolveExerciseId(exerciseId), missing);
+  }, [history, updatedAt, saved, edits, deletes, exerciseId, exceptSessionId]);
+
+  return { history, historyWithSaved: merged, loading };
+}

@@ -1,6 +1,6 @@
 import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cancelQueuedWritesForSet, deleteQueuedSet, patchPendingLogSetDisplay } from './offlineSetEdits';
+import { cancelQueuedWritesForSet, deleteQueuedSet, patchPendingLogSetDisplay, patchSessionSets } from './offlineSetEdits';
 import {
   DELETE_SET_MUTATION_KEY,
   EDIT_SET_MUTATION_KEY,
@@ -9,6 +9,7 @@ import {
   registerOfflineMutationDefaults,
 } from './queryClient';
 import { clearSetIdMap } from './setIdMap';
+import { queryKeys } from '../api/queryKeys';
 import { deleteSet, editSet, logLiveSet } from '../api/sets';
 
 vi.mock('../api/sets', () => ({
@@ -289,5 +290,52 @@ describe('offlineSetEdits', () => {
 
       await vi.waitFor(() => expect(deleteSet).toHaveBeenCalledWith(201));
     });
+  });
+});
+
+describe('patchSessionSets', () => {
+  const KEY = queryKeys.sessionSets(5, 1);
+  const edit = (rows) => rows.map((r) => (r.id === 1 ? { ...r, weight: 5 } : r));
+
+  // A fetch of the list that left before the change, held until `answer`.
+  function heldFetch(client) {
+    let answer;
+    const fetching = client.fetchQuery({ queryKey: KEY, queryFn: () => new Promise((resolve) => { answer = resolve; }) });
+    fetching.catch(() => {});
+    return (rows) => answer(rows);
+  }
+
+  it('keeps the change when a fetch from before it answers afterwards', async () => {
+    const client = newClient();
+    client.setQueryData(KEY, [{ id: 1, weight: 0 }]);
+    const answer = heldFetch(client);
+
+    patchSessionSets(client, 5, 1, edit);
+    answer([{ id: 1, weight: 0 }]);
+    await new Promise((r) => setTimeout(r));
+
+    expect(client.getQueryData(KEY)).toEqual([{ id: 1, weight: 5 }]);
+  });
+
+  it('keeps a row added while that fetch was out', () => {
+    const client = newClient();
+    client.setQueryData(KEY, [{ id: 1, weight: 0 }]);
+    heldFetch(client);
+    client.setQueryData(KEY, (rows) => [...rows, { id: 2, weight: 10 }]);
+
+    patchSessionSets(client, 5, 1, edit);
+
+    expect(client.getQueryData(KEY)).toEqual([{ id: 1, weight: 5 }, { id: 2, weight: 10 }]);
+  });
+
+  it('leaves the first fetch of a list running', async () => {
+    const client = newClient();
+    const answer = heldFetch(client);
+
+    patchSessionSets(client, 5, 1, edit);
+    answer([{ id: 1, weight: 0 }]);
+    await new Promise((r) => setTimeout(r));
+
+    expect(client.getQueryData(KEY)).toEqual([{ id: 1, weight: 0 }]);
   });
 });
