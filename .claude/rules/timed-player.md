@@ -48,6 +48,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - **Lanes list everyone, always**; getting ready and resting show the NEXT step's target. **Solo is
   the exception**: one "Target" lane, only when there is a target.
 - A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
+- **A phone on its side puts a family beside the clock** (`index.css`, landscape block), so every name is
+  clear of the dock. `timed-player-layout.spec.ts`.
 - The routine list is to read, never to jump: rows are not buttons.
 - The finish shows only for a run that reached its end, once, before the review. Its Exercises count
   is exercises done.
@@ -60,8 +62,9 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
   in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."
-- After a saved review (`routine.saved`) the end question has no Back to routine, and LogTab hides the
-  old card.
+- **Save ends each person's routine at once** (`endRoutineFor`), before the end question asks about the
+  workout, so a reload under that question can't bring the old card back. The question has no Back to
+  routine then (`routine.saved`).
 - While it waits, the Log page shows "Routine to review" (never while editing a past session) and the
   bottom bar stays the playing bar.
 
