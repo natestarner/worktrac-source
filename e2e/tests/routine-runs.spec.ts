@@ -58,9 +58,10 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Session in progress')).toHaveCount(0);
 
-  // History names the routine on the workout, with how long it took.
+  // History names the routine on the workout, with how long the workout took.
   await historyTab(page).click();
-  await expect(page.locator('.history-block-routine').first()).toHaveText(/^Push Day · \d+ min$/);
+  await expect(page.locator('.history-block-routine').first()).toHaveText('Push Day');
+  await expect(page.locator('.history-block-time').first()).toHaveText(/ · (\d+ min|\d+ s|under a minute)$/i);
 
   // The Routines list counts it, and the report has the run.
   await routinesTab(page).click();

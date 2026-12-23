@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRunLength, nthTimeOf, ordinal, routineLineFor, secondsBetween, timesDoneLabel } from './routineRuns';
+import { formatRunLength, groupByRoutine, nthTimeOf, ordinal, secondsBetween, timesDoneLabel } from './routineRuns';
 
 describe('routineRuns', () => {
   it('says how often a routine has been done, and nothing for never', () => {
@@ -40,13 +40,45 @@ describe('routineRuns', () => {
     expect(nthTimeOf(undefined, 'now')).toBeNull();
   });
 
-  it("writes History's routine line, without a length while the workout runs", () => {
-    expect(routineLineFor({ routineName: 'Push Day', startedAt: '2026-12-04T10:00:00Z', endedAt: '2026-12-04T10:52:00Z' })).toBe(
-      'Push Day · 52 min',
-    );
-    expect(routineLineFor({ routineName: 'Push Day', startedAt: '2026-12-04T10:00:00Z', endedAt: null })).toBe('Push Day');
-    expect(routineLineFor({ routineName: null, startedAt: 'x', endedAt: 'y' })).toBeNull();
-    // History cached by a build before routine names.
-    expect(routineLineFor({ startedAt: 'x', endedAt: 'y' })).toBeNull();
+});
+
+describe('groupByRoutine', () => {
+  const push = { exerciseId: 1, routineName: 'Push Day' };
+  const curl = { exerciseId: 2, routineName: null };
+  const press = { exerciseId: 3, routineName: 'Push Day' };
+  const plank = { exerciseId: 4, routineName: 'Core' };
+
+  it('puts what was added after the routine, wherever in the workout it was logged', () => {
+    const entries = [push, curl, press];
+    expect(groupByRoutine({ routineName: 'Push Day', entries }, entries)).toEqual([
+      { kind: 'routine', name: 'Push Day', entries: [push, press] },
+      { kind: 'added', name: null, entries: [curl] },
+    ]);
+  });
+
+  it('gives a second routine its own group', () => {
+    const entries = [push, curl, plank];
+    expect(groupByRoutine({ routineName: 'Push Day', entries }, entries).map((g) => g.name)).toEqual(['Push Day', 'Core', null]);
+  });
+
+  it('still says an exercise was added when a search leaves only that one', () => {
+    expect(groupByRoutine({ routineName: 'Push Day', entries: [push, curl] }, [curl])).toEqual([
+      { kind: 'added', name: null, entries: [curl] },
+    ]);
+  });
+
+  it('is one unlabelled list for a workout with no routine', () => {
+    expect(groupByRoutine({ routineName: null, entries: [curl] }, [curl])).toEqual([{ kind: 'plain', name: null, entries: [curl] }]);
+  });
+
+  it('does not put exercises under a routine none of them was in, though it was started', () => {
+    expect(groupByRoutine({ routineName: 'Push Day', entries: [curl] }, [curl])).toEqual([{ kind: 'plain', name: null, entries: [curl] }]);
+  });
+
+  it("is one list under the routine's name when nothing says which exercises were in it", () => {
+    // History cached by an older build.
+    const entries = [{ exerciseId: 1 }, { exerciseId: 2 }];
+    expect(groupByRoutine({ routineName: 'Push Day', entries }, entries)).toEqual([{ kind: 'plain', name: 'Push Day', entries }]);
+    expect(groupByRoutine({ routineName: 'Push Day' }, [])).toEqual([]);
   });
 });

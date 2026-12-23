@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import PersonPillBar from './PersonPillBar';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -188,5 +188,23 @@ describe('PersonPillBar tour anchor', () => {
     useAuth.mockReturnValue({ people: [people[0]] });
     const { container } = render(<PersonPillBar />);
     expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.PEOPLE_BAR}"]`)).not.toBeNull();
+  });
+});
+
+describe('PersonPillBar selected person in view', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  // jsdom lays nothing out: a 300px row whose second pill is at 500.
+  it.each([
+    ['past the right edge', 500, 340],
+    ['already in view', 100, 0],
+  ])('scrolls the row, and only the row, to a selected pill %s', (_, left, scrolled) => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      if (this.classList.contains('person-pill-scroll')) return { left: 0, right: 300 };
+      return { left, right: left + 100 };
+    });
+    useAppState.mockReturnValue({ activePersonId: 2, selectPerson: vi.fn() });
+    const { container } = render(<PersonPillBar />);
+    expect(container.querySelector('.person-pill-scroll').scrollLeft).toBe(scrolled);
   });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { exerciseImageSrc } from '../../utils/exerciseImage';
+import { exerciseIconOf, exerciseImageSrc, hasExercisePicture } from '../../utils/exerciseImage';
+import { INITIALS_ICON } from '../../utils/exerciseIcons';
+import ExerciseIconArt from '../shared/ExerciseIconArt';
 import { IconRepeat } from '../shared/icons';
 import { drawingGroups, drawingsLabel, initialsOf } from '../../utils/routineCard';
 
@@ -8,7 +10,7 @@ import { drawingGroups, drawingsLabel, initialsOf } from '../../utils/routineCar
 // in the middle by a repeat icon and the count (Duet loop 5, N3). More than fit scroll sideways and fade at the right edge, never "+N" (Nate).
 //
 // Every square is cream in both themes (--exercise-art-ground, like ExerciseThumb), so a drawing never
-// floats on a dark card. An exercise with no drawing (your own), or a picture that fails to load (a
+// floats on a dark card. An exercise with no picture (one of your own nobody chose one for), or a picture that fails to load (a
 // key this build doesn't ship, or offline on the web a picture never shown here: the same onError
 // fallback as ExerciseThumb, never a connectivity check), shows its initials instead of a dumbbell, so
 // five of your own exercises read as five things. The page's strip uses this too (`limit`), so card
@@ -92,7 +94,7 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
 // loop 4 round 2). Initials only fill in when fewer than n have one.
 function firstN(groups, n, exerciseById) {
   const items = groups.flatMap((g) => g.items);
-  const pictured = items.filter((item) => exerciseImageSrc(exerciseById?.get(item.exerciseId)));
+  const pictured = items.filter((item) => hasExercisePicture(exerciseById?.get(item.exerciseId)));
   const chosen = new Set([...new Set([...pictured, ...items])].slice(0, n));
   return groups
     .map((g) => ({ ...g, items: g.items.filter((item) => chosen.has(item)), repeats: null }))
@@ -103,6 +105,14 @@ function Drawing({ item, exercise }) {
   const src = exerciseImageSrc(exercise);
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = src && failedSrc !== src;
+  const icon = exerciseIconOf(exercise);
+  if (icon && icon.key !== INITIALS_ICON) {
+    return (
+      <span className="routine-drawing" data-drawing="icon">
+        <ExerciseIconArt iconKey={icon.key} />
+      </span>
+    );
+  }
   return (
     <span className="routine-drawing" data-drawing={showImage ? 'image' : 'initials'}>
       {showImage ? (

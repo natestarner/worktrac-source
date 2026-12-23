@@ -363,7 +363,8 @@ export default function HelpTab() {
         </ul>
         <p>
           Above them, <T>Start a routine</T> shows your first four routines in a row you swipe
-          sideways. <T>All</T> beside the heading opens the <T>Routines</T> tab for the rest.
+          sideways, or move with the arrows if you use a mouse. <T>View all</T> beside the heading opens the{' '}
+          <T>Routines</T> tab for the rest.
         </p>
         <p>
           Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
@@ -571,11 +572,21 @@ export default function HelpTab() {
             second stepper means for good; you can switch between the other two later in{' '}
             <T>Customize</T>.
           </li>
+          <li>
+            Check its <T>Picture</T>. Huddle fills in the closest drawing from its library as you type
+            the name. Tap the row to choose another one, or a simple icon such as a dumbbell or the
+            exercise&rsquo;s initials.
+          </li>
           <li>Save. You land straight on the new exercise&rsquo;s screen, ready to log.</li>
         </ol>
         <p>
           Your exercises belong to your household and appear alongside the built-in ones for everyone
           on the account.
+        </p>
+        <p>
+          You can add or change the picture any time: open the exercise, tap <T>Customize</T>, then{' '}
+          <T>Picture</T>. That needs a connection, and only whoever added the exercise or the account
+          owner can do it. Everyone in the household sees the new picture.
         </p>
 
         <Note title="You can't accidentally end up with two of the same thing">
@@ -628,7 +639,7 @@ export default function HelpTab() {
           you&rsquo;ll do them, and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time) and has <T>Start</T> and{' '}
-          <T>Edit</T> at the bottom. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
           <T>Edit</T>, <T>See report</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.
@@ -654,12 +665,13 @@ export default function HelpTab() {
         <p>
           This is worth two minutes if you have more than a handful: the Log page&rsquo;s{' '}
           <T>Start a routine</T> row shows the first four in your order, so the ones you put at the top
-          are the ones waiting for you when you walk in. The rest are one tap away under <T>All</T>.
+          are the ones waiting for you when you walk in. The rest are one tap away under <T>View all</T>.
         </p>
 
         <h3 className="help-h3">Sharing a routine by link</h3>
         <p>
-          On a routine on your own list, <T>&#8943;</T> &rarr; <T>Share&hellip;</T> makes a link to it,
+          On a routine on your own list, <T>&#8943;</T> &rarr; <T>Share&hellip;</T>, or <T>Share</T> at the top
+          of the routine&rsquo;s page, makes a link to it,
           and its card is marked <strong>Shared</strong> while the link is on. The share sheet shows
           exactly what the link shows, step notes included, before you send it.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
@@ -893,8 +905,10 @@ export default function HelpTab() {
           <a href="#plan">Free and Plus</a>.
         </p>
         <p>
-          In <a href="#history">History</a>, a workout done from a routine names it under the date,
-          with how long it took (&ldquo;Push Day &middot; 52 min&rdquo;).
+          In <a href="#history">History</a>, each workout is headed by its date, with the routine&rsquo;s
+          name over the exercises you did in it. Anything you logged outside the routine is listed below
+          them, under <T>Also in this workout</T>. A routine you discard without saving any sets
+          isn&rsquo;t named there.
         </p>
         <p>
           The report needs a connection the first time you open it on a device; after that it shows
@@ -1319,8 +1333,8 @@ export default function HelpTab() {
           and PRs, tap an exercise and choose <T>About this exercise</T>.
         </p>
         <p>
-          Exercises you or your household added show a dumbbell instead of a drawing, with who created
-          them under the name. Worth knowing: in a web browser with no connection, a library drawing
+          Exercises you or your household added show the picture chosen for them, or a dumbbell if
+          nobody chose one, with who created them under the name. Worth knowing: in a web browser with no connection, a library drawing
           you haven&rsquo;t seen yet shows the dumbbell too, until you&rsquo;re back online.
         </p>
         <p>

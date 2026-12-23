@@ -204,7 +204,9 @@ export default function TimedReview() {
         }
       }
       if (writable && runInLiveWorkout(queryClient, person)) live.push({ person, rows });
-      else endRoutineFor(person.personId, person.runKey);
+      // Over the moment it is saved, for everyone, whatever the end question is answered: the question
+      // is only on screen, and a reload under it used to bring the routine's old step card back.
+      endRoutineFor(person.personId, person.runKey);
     }
     // The question is asked for the person on screen when their workout holds the run, else for the
     // first person whose workout does. Asking only for the person on screen left every other open
@@ -227,7 +229,6 @@ export default function TimedReview() {
         total: counted.total,
         hadSets: counted.done > 0,
       });
-      endRoutineFor(person.personId, person.runKey);
     }
     play.clear();
     // The sheet's routine choices act on the person on screen, so the phone moves to whoever it asks.
@@ -256,6 +257,14 @@ export default function TimedReview() {
           doneCount: done,
           total,
           hadSets: done > 0,
+          // The run itself, which has already left this person's state (EndWorkoutSheet).
+          run: {
+            key: you.person.runKey,
+            routineId: run.routineId,
+            freshWorkout: !!you.person.freshWorkout,
+            startedAt: run.startedAt,
+            endedAt: run.endedAt ?? null,
+          },
           others,
         },
       });

@@ -50,6 +50,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **The DEVICE names a run**; the server opens it on the first set carrying the key. One watcher in
   `AppStateProvider` sends `END_ROUTINE_RUN`: don't add a second.
 - **`routineRun` can never refuse a set.** Live sets only.
+- **The server decides a set's step** (`stepOf`): 0 (`NOT_IN_ROUTINE`) is what History shows as "Also in
+  this workout"; null means unknown, and stays with the routine.
+- **A run that ends with no sets gives the workout's name back** (`end`, under the live-session lock); a late set names it again.
 - Routine and step ids on a run are soft references; the run keeps the routine's NAME.
 - A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
 
@@ -117,7 +120,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
   makes a new one. The URL comes from the server.
 - **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a
-  trainer assigned. Notes go out with it, and the preview reads the public endpoint.
+  trainer assigned. The card's ⋯ and the routine's page both show Share by it, with one `ShareSheet`.
+  Notes go out with it, and the preview reads the public endpoint.
 - **A dead link is always a 404**, never a 403.
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown
   exercises go through `ExerciseService.add`.

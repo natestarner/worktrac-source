@@ -6,6 +6,7 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.workoutsession.WorkoutSession;
+import com.worktrac.backend.workoutsession.WorkoutSessionRepository;
 import com.worktrac.backend.workoutset.LogSetRoutineRun;
 import com.worktrac.backend.workoutset.WorkoutSet;
 import org.springframework.stereotype.Service;
@@ -49,20 +50,30 @@ public class RoutineRunService {
     static final int KEY_MAX = 64;
     static final int NAME_MAX = RoutineService.NAME_MAX;
 
+    /**
+     * The step stored on a set whose exercise is known not to be in the run's routine. Not null, because
+     * null means nobody knows: every set saved before the server decided steps, and a set whose step was
+     * removed before it arrived. History keeps those with their routine. HistoryMonths reads this value.
+     */
+    public static final long NOT_IN_ROUTINE = 0L;
+
     private final RoutineRunRepository runRepository;
     private final RoutineRepository routineRepository;
     private final RoutineExerciseRepository stepRepository;
     private final PersonService personService;
+    private final WorkoutSessionRepository workoutSessionRepository;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
 
     public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
                              RoutineExerciseRepository stepRepository, PersonService personService,
+                             WorkoutSessionRepository workoutSessionRepository,
                              SubscriptionService subscriptionService, Clock clock) {
         this.runRepository = runRepository;
         this.routineRepository = routineRepository;
         this.stepRepository = stepRepository;
         this.personService = personService;
+        this.workoutSessionRepository = workoutSessionRepository;
         this.subscriptionService = subscriptionService;
         this.clock = clock;
     }
@@ -100,13 +111,30 @@ public class RoutineRunService {
             // set, outside any run, and leave this workout's name alone.
             return;
         }
-        Long stepId = ref.stepId() != null && run.getRoutineId() != null
-                && stepRepository.existsByIdAndRoutine_Id(ref.stepId(), run.getRoutineId())
-                ? ref.stepId()
-                : null;
-        set.placeInRoutineRun(run.getId(), stepId);
+        set.placeInRoutineRun(run.getId(), stepOf(run, set, ref.stepId()));
         run.belongToWorkout(session.getId());
         session.nameRoutineIfUnnamed(run.getRoutineName());
+    }
+
+    /**
+     * The step a set was done at: the one the device named, else the routine's first step for the set's
+     * exercise, else {@link #NOT_IN_ROUTINE}; or null when that can't be told, because the routine or the
+     * step the device named is gone (removed while the set waited to send). The device names a step only when the exercise was opened from the routine's
+     * own row, so one opened from the exercise list arrived with none, and History, which groups by this,
+     * would list one of the routine's own exercises as added to it. Decided here rather than on the
+     * device so installed apps that never update are right too.
+     */
+    private Long stepOf(RoutineRun run, WorkoutSet set, Long named) {
+        if (run.getRoutineId() == null || !routineRepository.existsById(run.getRoutineId())) {
+            return null;
+        }
+        if (named != null && stepRepository.existsByIdAndRoutine_Id(named, run.getRoutineId())) {
+            return named;
+        }
+        return stepRepository.findFirstByRoutine_IdAndExercise_IdOrderBySortOrderAscIdAsc(
+                        run.getRoutineId(), set.getExercise().getId())
+                .map(RoutineExercise::getId)
+                .orElse(named == null ? NOT_IN_ROUTINE : null);
     }
 
     /**
@@ -167,6 +195,11 @@ public class RoutineRunService {
      * Ends a run: the first end wins, and an end the server cannot place (no run under that key for
      * this person -- nothing was logged in it) is quietly nothing. The time is the device's, kept
      * between the run's start and now.
+     *
+     * <p>A run that ends with no set in it takes its name back off the workout. A timed routine names the
+     * workout when it starts, so one that was discarded left History calling a workout logged by hand
+     * after it. No "discarded" flag is needed: a set of the run still on its way names the workout again
+     * when it lands ({@link #attach}).
      */
     @Transactional
     public void end(AccountAccess access, Long personId, String key, Instant endedAt) {
@@ -175,10 +208,19 @@ public class RoutineRunService {
         if (clean == null) {
             return;
         }
+        // The lock a live set is saved under, taken before anything is read: a set landing between "has
+        // this run any sets?" and the rename would lose its workout's name, or write the old one back.
+        workoutSessionRepository.lockPersonForLiveSession(person.getId());
         runRepository.findByClientKeyAndPersonId(clean, person.getId()).ifPresent(run -> {
             Instant now = clock.instant();
             Instant at = endedAt == null || endedAt.isAfter(now) ? now : endedAt;
             run.endAt(at.isBefore(run.getStartedAt()) ? run.getStartedAt() : at);
+            if (run.getWorkoutSessionId() != null && !runRepository.hasSets(person.getId(), run.getId())) {
+                String next = runRepository.findNamesOfRunsWithSetsIn(person.getId(), run.getWorkoutSessionId())
+                        .stream().findFirst().orElse(null);
+                workoutSessionRepository.renameRoutine(run.getWorkoutSessionId(), person.getId(),
+                        run.getRoutineName(), next);
+            }
         });
     }
 

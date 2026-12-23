@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SignInMethodsSection from './SignInMethodsSection';
 import { useSignInMethods } from '../../hooks/useSignInMethods';
@@ -50,5 +50,21 @@ describe('SignInMethodsSection', () => {
     }
     const testRow = screen.getByText('Test provider', { selector: 'span' }).parentElement;
     expect(testRow.querySelector('svg')).toBeNull();
+  });
+
+  it('names a provider that is not connected, with its button beside it', () => {
+    useSignInMethods.mockReturnValue({
+      data: {
+        hasPassword: true,
+        connected: [{ provider: 'apple', connectedAt: '2026-11-19T12:00:00Z' }],
+        available: ['apple', 'google'],
+      },
+    });
+    renderSection();
+
+    const row = screen.getByRole('button', { name: 'Continue with Google' }).closest('.provider-button-slot');
+    expect(within(row).getByText('Google')).toBeInTheDocument();
+    expect(within(row).getByText('Not connected')).toBeInTheDocument();
+    expect(screen.getAllByText('Not connected')).toHaveLength(1);
   });
 });

@@ -32,7 +32,7 @@ A device trusts a month for as long as its fingerprint matches.
 - **⚠️ Bump `HistoryEpoch.FORMAT_VERSION` whenever History's content or shape changes without its rows
   changing**: a new DTO field, a backfill, ordering, rounding.
 - **⚠️ A new column or table History reads goes into BOTH computations** (`HistoryFingerprints` and
-  `HistoryMonths`).
+  `HistoryMonths`). `routine_runs` is the one exception: only its immutable name is read.
 - **Changed months are built in ONE statement**, their fingerprint from exactly those rows. Don't split
   it.
 - Kept months are re-checked after the load; a mismatch is a 503, not a backend retry.

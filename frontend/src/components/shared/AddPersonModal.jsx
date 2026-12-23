@@ -127,7 +127,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
         <NewPersonCircle name={name} colorKey={color} size={40} />
         <div>
           <strong>{colorByKey(color).name}</strong>
-          <p>{name.trim() ? `${name.trim()}\u2019s color` : 'Their color'}</p>
+          <p>{name.trim() ? `${name.trim()}\u2019s color` : 'Profile color'}</p>
         </div>
         <button
           type="button"

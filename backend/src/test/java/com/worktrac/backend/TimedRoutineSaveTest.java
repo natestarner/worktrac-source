@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -187,6 +188,55 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
                     Integer.class, personId)).isEqualTo(1);
             assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM routine_runs WHERE client_key = ?",
                     Integer.class, key)).isEqualTo(1);
+        }
+
+        private String routineNameOf(long sessionId) {
+            return jdbcTemplate.queryForObject("SELECT routine_name FROM workout_sessions WHERE id = ?",
+                    String.class, sessionId);
+        }
+
+        private void end(String key) throws Exception {
+            mockMvc.perform(put("/api/people/" + personId + "/routine-runs/" + key + "/end")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isNoContent());
+        }
+
+        @Test
+        @DisplayName("ending a run with nothing saved in it takes its name back off the workout")
+        void aDiscardedRunGivesTheNameBack() throws Exception {
+            long live = log(set(bench, 100, 5, now.minusSeconds(600))).get("session").get("id").asLong();
+            String key = UUID.randomUUID().toString();
+            start(run(key, now.minusSeconds(60)), now.minusSeconds(60));
+            assertThat(routineNameOf(live)).isEqualTo("Family HIIT");
+
+            end(key);
+            assertThat(routineNameOf(live)).isNull();
+            assertThat(fetch("/api/people/" + personId + "/history").get(0).get("routineName").isNull()).isTrue();
+
+            // A set of the run that was still on its way names the workout again.
+            Map<String, Object> late = set(bench, 100, 5, now.minusSeconds(30));
+            late.put("routineRun", run(key, now.minusSeconds(60)));
+            log(late);
+            assertThat(routineNameOf(live)).isEqualTo("Family HIIT");
+        }
+
+        @Test
+        @DisplayName("a run with a set keeps the name, and one without hands it to a routine that has one")
+        void theNameStaysWithTheRoutineThatWasDone() throws Exception {
+            String first = UUID.randomUUID().toString();
+            long live = start(run(first, now.minusSeconds(300)), now.minusSeconds(300)).get("id").asLong();
+            String second = UUID.randomUUID().toString();
+            Map<String, Object> core = run(second, now.minusSeconds(200));
+            core.put("routineName", "Core");
+            Map<String, Object> done = set(plank, 0, 30, now.minusSeconds(190));
+            done.put("routineRun", core);
+            log(done);
+            assertThat(routineNameOf(live)).isEqualTo("Family HIIT");
+
+            end(second);
+            assertThat(routineNameOf(live)).as("not this run's name to give up").isEqualTo("Family HIIT");
+            end(first);
+            assertThat(routineNameOf(live)).isEqualTo("Core");
         }
 
         @Test

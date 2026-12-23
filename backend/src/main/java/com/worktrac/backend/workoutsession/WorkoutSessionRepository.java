@@ -87,6 +87,16 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     @Query("SELECT COUNT(DISTINCT ws.person.account.id) FROM WorkoutSession ws WHERE ws.startedAt >= :cutoff")
     long countDistinctActiveAccountsSince(@Param("cutoff") Instant cutoff);
 
+    // Hands a workout's routine name on when the run that gave it ended with nothing saved
+    // (RoutineRunService#end). Only while the name is still that run's, and only this column: writing
+    // the whole row would put back an end or an activity time another request had just saved. It moves
+    // the row's row_version, so devices hold the new name after their next History sync.
+    @Modifying
+    @Query("UPDATE WorkoutSession s SET s.routineName = :next "
+            + "WHERE s.id = :sessionId AND s.person.id = :personId AND s.routineName = :current")
+    int renameRoutine(@Param("sessionId") Long sessionId, @Param("personId") Long personId,
+                      @Param("current") String current, @Param("next") String next);
+
     // Only sessions this import CREATED (an appended-to one is never stamped) and only once they
     // are empty -- a set logged by hand into an imported workout keeps that workout alive. Scoped
     // by owner as well as batch, for the reason in ImportUndoService.

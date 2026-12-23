@@ -214,21 +214,63 @@ describe('ExercisePicker routine quick-start row', () => {
     useChipRowOverflow.mockReturnValue(NOTHING_HIDDEN);
   });
 
-  it('shows every routine, and no "All" link, at four or fewer', () => {
-    renderPicker({ routines: routines(4) });
-
+  // Four is the row's own size, and the fourth can be off the edge of a desktop window.
+  it('offers "View all" with four routines, and not with one', () => {
+    const { unmount } = renderPicker({ routines: routines(4) });
     expect(screen.getByText('Routine 4')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^All / })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View all 4 routines' })).toHaveTextContent('View all');
+    unmount();
+
+    renderPicker({ routines: routines(1) });
+    expect(screen.queryByRole('button', { name: /^View all/ })).not.toBeInTheDocument();
   });
 
-  it('shows the first four in the person\u2019s order beyond that, and "All N" opens the Routines tab', () => {
+  describe('its arrows', () => {
+    // jsdom lays nothing out: a 300px window on a 900px row.
+    function layOut(container, scrollLeft) {
+      const row = container.querySelector('.picker-routines');
+      Object.defineProperties(row, {
+        clientWidth: { configurable: true, value: 300 },
+        scrollWidth: { configurable: true, value: 900 },
+      });
+      row.scrollBy = vi.fn();
+      row.scrollLeft = scrollLeft;
+      fireEvent.scroll(row);
+      return row;
+    }
+
+    it('are absent while the whole row is in view', () => {
+      renderPicker({ routines: routines(4) });
+      expect(screen.queryByRole('button', { name: /^Scroll routines/ })).not.toBeInTheDocument();
+    });
+
+    it('move the row each way, and stop at its ends', () => {
+      const { container } = renderPicker({ routines: routines(4) });
+      const row = layOut(container, 0);
+      const left = screen.getByRole('button', { name: 'Scroll routines left' });
+      const right = screen.getByRole('button', { name: 'Scroll routines right' });
+
+      expect(left).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(left);
+      expect(row.scrollBy).not.toHaveBeenCalled();
+      fireEvent.click(right);
+      expect(row.scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: 240 }));
+
+      layOut(container, 600);
+      expect(right).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(left);
+      expect(row.scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: -240 }));
+    });
+  });
+
+  it('shows the first four in the person\u2019s order beyond that, and "View all" opens the Routines tab', () => {
     renderPicker({ routines: routines(14) });
 
     expect(screen.getByText('Routine 4')).toBeInTheDocument();
     expect(screen.queryByText('Routine 5')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Show all .* routines/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'All 14 routines' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all 14 routines' }));
     expect(mockNavigate).toHaveBeenCalledWith('/app/routines');
   });
 

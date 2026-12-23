@@ -77,8 +77,12 @@ jobs:
   resilience-guard:
     runs-on: ubuntu-latest
     steps:
+      # The whole history (names only, no old file contents): the migration check below compares with main.
       - name: Checkout source
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Check resilience invariants
         run: bash scripts/check-resilience-invariants.sh
@@ -89,6 +93,12 @@ jobs:
       # uppercase section label. Also ~1s, and also deliberately ungated by `changes`.
       - name: Check design primitives are used
         run: bash scripts/check-design-primitives.sh
+
+      # An applied migration that is edited, renamed or deleted stops the backend from starting on
+      # every database that has run it, production included. Claude Code refuses the edit as it is
+      # made (.claude/settings.json); this covers every other way one can arrive.
+      - name: Check applied migrations are unchanged
+        run: bash scripts/check-applied-migrations.sh
 
   # ──────────────────────────────────────────────
   # Job 0c: On a push to main, can we ship the build this code's PR already made and tested?

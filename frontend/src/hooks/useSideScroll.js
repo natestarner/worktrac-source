@@ -1,0 +1,46 @@
+import { useCallback, useEffect, useState } from 'react';
+
+// Where a sideways row of cards (`ref`, a native horizontal scroller) can still go, and a way to move
+// it a screenful at a time. Scrolling itself stays the browser's: a swipe or a trackpad moves the row
+// and this only reports it, so ScrollArrows and the row's fade are right however it was moved.
+//
+// `itemCount` re-measures when cards come or go, which resizes nothing a ResizeObserver sees. jsdom
+// lays nothing out, so there both directions read false: no fade and no arrows.
+export function useSideScroll(ref, itemCount) {
+  const [room, setRoom] = useState(NO_ROOM);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const left = el.scrollLeft > EDGE_PX;
+      const right = el.scrollWidth - el.clientWidth - el.scrollLeft > EDGE_PX;
+      setRoom((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer?.disconnect();
+    };
+  }, [ref, itemCount]);
+
+  // Most of a width, so the last card in view stays in view; the row's scroll-snap lands it on a card.
+  const move = useCallback(
+    (direction) => {
+      const el = ref.current;
+      if (!el) return;
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduce ? 'auto' : 'smooth' });
+    },
+    [ref],
+  );
+
+  return { ...room, move };
+}
+
+// Positions are fractional on a scaled screen, so an end is "within a couple of pixels of it".
+const EDGE_PX = 2;
+const NO_ROOM = Object.freeze({ left: false, right: false });

@@ -42,6 +42,7 @@ public class ExerciseService {
     private final ExerciseVideoRepository videoRepository;
     private final ExerciseAliasRepository aliasRepository;
     private final ExerciseImageRepository imageRepository;
+    private final ExercisePictures pictures;
     private final ExerciseVisibility visibility;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
@@ -55,6 +56,7 @@ public class ExerciseService {
                             ExerciseVideoRepository videoRepository,
                             ExerciseAliasRepository aliasRepository,
                             ExerciseImageRepository imageRepository,
+                            ExercisePictures pictures,
                             ExerciseVisibility visibility,
                             PlatformTransactionManager transactionManager) {
         this.exerciseRepository = exerciseRepository;
@@ -68,6 +70,7 @@ public class ExerciseService {
         this.videoRepository = videoRepository;
         this.aliasRepository = aliasRepository;
         this.imageRepository = imageRepository;
+        this.pictures = pictures;
         this.visibility = visibility;
         this.writeTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction = new TransactionTemplate(transactionManager);
@@ -99,8 +102,8 @@ public class ExerciseService {
         Map<Long, ExerciseVideoDto> videos = videoRepository.activeByExercise();
         // And search aliases: one query, library rows only (ExerciseAliasRepository).
         Map<Long, List<String>> aliases = aliasRepository.byExercise();
-        // And thumbnails: one query, library rows only (ExerciseImageRepository).
-        Map<Long, String> images = imageRepository.byExercise();
+        // And pictures: one query, the library's and this account's own (ExerciseImageRepository).
+        Map<Long, String> images = imageRepository.forAccount(access.accountId());
         return exercises.stream()
                 .map(exercise -> ExerciseDto.from(exercise, attribution.get(exercise.getId()),
                         muscles.getOrDefault(exercise.getId(), ExerciseMuscles.NONE),
@@ -269,6 +272,8 @@ public class ExerciseService {
         // row's muscles alone -- a replay is not a request to change them. The writer drops what it
         // does not recognise rather than refusing (see ExerciseRequest).
         muscleWriter.replace(saved.getId(), request.primaryMuscles(), request.secondaryMuscles());
+        // The picture likewise: only on a genuine insert, and an unknown key is ignored.
+        pictures.saveIfKnown(saved.getId(), request.imageKey());
         return toDto(access, saved);
     }
 
@@ -314,6 +319,23 @@ public class ExerciseService {
         }
         exercise.setLoadType(request.loadType());
         return toDto(access, exerciseRepository.save(exercise));
+    }
+
+    // Sets, or with null takes off, the picture of one of the household's OWN exercises. updateMuscles'
+    // shape and "who may": a library exercise's drawing is the app's, and a picture relabels nothing
+    // anybody logged, so there is no in-use 409. A gated (online-only) write on the client, so an
+    // unknown key can be refused honestly here, unlike on a create.
+    @Transactional
+    public ExerciseDto updatePicture(AccountAccess access, Long exerciseId, ExercisePictureRequest request) {
+        Exercise exercise = visibility.requireUsable(access, access.selfPersonId(), exerciseId);
+        if (exercise.isGlobal()) {
+            throw new ForbiddenException("The picture of a preloaded exercise can't be changed");
+        }
+        if (!access.mayEditSharedResource(exercise.getCreatedByUserId())) {
+            throw new ForbiddenException("Only the person who added this exercise, or the account owner, can change its picture");
+        }
+        pictures.replace(exercise.getId(), request.imageKey());
+        return toDto(access, exercise);
     }
 
     // Editing is only for an account's own exercises. Preloaded (global) exercises are shared

@@ -29,6 +29,22 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             """)
     List<RoutineRun> findDoneRuns(@Param("personId") Long personId, @Param("routineId") Long routineId);
 
+    // The names of the person's runs that have a set in this workout, first started first: what the
+    // workout may be named for once a run that saved nothing gives its name up.
+    @Query("""
+            SELECT r.routineName FROM RoutineRun r
+            WHERE r.personId = :personId
+              AND EXISTS (SELECT 1 FROM WorkoutSet s
+                          WHERE s.routineRunId = r.id AND s.person.id = :personId AND s.session.id = :sessionId)
+            ORDER BY r.startedAt ASC, r.id ASC
+            """)
+    List<String> findNamesOfRunsWithSetsIn(@Param("personId") Long personId, @Param("sessionId") Long sessionId);
+
+    @Query("""
+            SELECT COUNT(s) > 0 FROM WorkoutSet s WHERE s.routineRunId = :runId AND s.person.id = :personId
+            """)
+    boolean hasSets(@Param("personId") Long personId, @Param("runId") Long runId);
+
     // The person's sets in their runs of one routine, for the routine's report. Person-scoped twice
     // over: the runs are theirs and so is every set.
     @Query("""

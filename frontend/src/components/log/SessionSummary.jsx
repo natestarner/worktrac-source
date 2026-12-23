@@ -2,8 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import { useUI } from '../../context/UIContext';
 import { listSessionSets } from '../../api/sets';
-import { queryKeys } from '../../api/queryKeys';
-import { deleteQueuedSet } from '../../lib/offlineSetEdits';
+import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { dispatchDurableWrite, DELETE_SET_MUTATION_KEY } from '../../lib/queryClient';
 import Skeleton from '../shared/Skeleton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -61,9 +60,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
     optimisticIds.forEach((tempId) => {
       deleteQueuedSet(queryClient, tempId, { personId, exerciseId: entry.exerciseId, sessionId });
       if (sessionId) {
-        queryClient.setQueryData(queryKeys.sessionSets(sessionId, entry.exerciseId), (old = []) =>
-          old.filter((s) => s.id !== tempId),
-        );
+        patchSessionSets(queryClient, sessionId, entry.exerciseId, (rows) => rows.filter((s) => s.id !== tempId));
       }
     });
 

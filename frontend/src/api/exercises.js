@@ -16,8 +16,10 @@ export function listExercises() {
 // the create resolves to an existing exercise.
 // loadType is create-only and optional ('external' | 'bodyweight', utils/exerciseLoad.js); absent or
 // unknown reads as 'external' on the server, never a 400.
-export function addExercise({ name, idempotencyKey, trackingType, primaryMuscles, secondaryMuscles, loadType }) {
-  return apiClient.post('/api/exercises', { name, idempotencyKey, trackingType, primaryMuscles, secondaryMuscles, loadType });
+// imageKey is optional too: the picture chosen for it (utils/exerciseImage.js, utils/exerciseIcons.js).
+// The server ignores a key it doesn't know rather than refusing.
+export function addExercise({ name, idempotencyKey, trackingType, primaryMuscles, secondaryMuscles, loadType, imageKey }) {
+  return apiClient.post('/api/exercises', { name, idempotencyKey, trackingType, primaryMuscles, secondaryMuscles, loadType, imageKey });
 }
 
 // Sets whether a household exercise expects a weight ('external') or is done at bodyweight with
@@ -31,6 +33,12 @@ export function updateExerciseLoadType(exerciseId, loadType) {
 // account owner; library exercises refuse. Answers with the exercise's catalog row.
 export function updateExerciseMuscles(exerciseId, { primary, secondary }) {
   return apiClient.put(`/api/exercises/${exerciseId}/muscles`, { primaryMuscles: primary, secondaryMuscles: secondary });
+}
+
+// Changes a household exercise's picture; null takes it off. Online-only (gated), same "who may" as
+// muscles; library exercises refuse. Answers with the exercise's catalog row.
+export function updateExercisePicture(exerciseId, imageKey) {
+  return apiClient.put(`/api/exercises/${exerciseId}/picture`, { imageKey });
 }
 
 export function updateExercise(exerciseId, { name }) {

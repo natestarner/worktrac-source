@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, endWorkout, pickExercise, tapLogSet } from './support/exercises';
+import { holdNetwork } from './support/faults';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 
 // Mode 3 (elected/hard offline): the rest of the active-workout loop beyond plain set-logging --
@@ -48,6 +49,50 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
     await expect(page.getByText('5 lb × 8', { exact: true })).toBeVisible();
   });
+
+  // #603: a set-list refetch that left BEFORE the edit answers after it, with the old numbers. Its
+  // answer used to overwrite the edit on screen, and with no signal nothing corrected it until the
+  // connection came back. The answer is held here, and the write kept from landing, so it is certain.
+  for (const change of ['edit', 'delete'] as const) {
+    test(`a set-list answer already on its way does not undo a queued ${change}`, async ({ page, request }) => {
+      await registerHousehold(page, request, 'Blair');
+      await pickExercise(page, 'Barbell Bench Press');
+      await tapLogSet(page);
+      await dismissPrCelebration(page);
+      await waitForOutboxDrain(page);
+
+      const setList = await holdNetwork(page, /\/api\/sessions\/\d+\/sets\?/);
+      await tapLogSet(page);
+      await dismissPrCelebration(page);
+      await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(2);
+      await expect.poll(() => setList.held()).toBeGreaterThan(0);
+      const answered = page.waitForResponse(/\/api\/sessions\/\d+\/sets\?/);
+
+      if (change === 'edit') {
+        await page.getByRole('button', { name: 'Edit' }).last().click();
+        const dialog = page.getByRole('dialog');
+        await dialog.locator('.stepper-row').first().getByRole('button', { name: '+' }).click();
+        await dialog.locator('.stepper-row').first().getByRole('button', { name: '+' }).click();
+        // Nothing may correct the row from the server: the edit itself never gets there.
+        await page.route(/\/api\/sets\/\d+$/, (route) => route.abort('failed'));
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByText('5 lb × 8', { exact: true })).toBeVisible();
+      } else {
+        await page.getByRole('button', { name: 'Delete' }).first().click();
+        await page.route(/\/api\/sets\/\d+$/, (route) => route.abort('failed'));
+        await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
+      }
+
+      setList.release();
+      await answered;
+      // Past the answer being applied: two frames after its body has been read.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.waitForTimeout(300);
+      if (change === 'edit') await expect(page.getByText('5 lb × 8', { exact: true })).toBeVisible({ timeout: 500 });
+      else await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1, { timeout: 500 });
+    });
+  }
 
   // Editing a set that hasn't synced YET (unlike the already-synced case above) used to remove and
   // re-dispatch its pending create, which could reorder it in the shared outbox scope and, under

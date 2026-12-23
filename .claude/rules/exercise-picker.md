@@ -79,7 +79,8 @@ sync state to history with effects (that failed 22 e2e specs).
 - **Five starters** when nothing is favorited or logged (`starterExercises.js`): fixed list and order,
   gone once the person has a list. Names are LIBRARY names, so a rename migration drops one. The list
   learns of the first set from `LOG_SET`'s `onSettled`, which skips a list holding a temp exercise.
-- Routines are a sideways row of four with "All N"; no expand in place. Favorites are a grid with the
+- Routines are a sideways row of four with "View all" (past one) and, for a mouse, `ScrollArrows`; no expand
+  in place. Any sideways card row takes the same pair (`useSideScroll`). Favorites are a grid with the
   last set from held History (`useHistory(personId, { fetch: false })`), shown, never sorted by.
 - Expanded state is local, with `key={activePersonId}` on `<ExercisePicker>`, or it leaks to the next
   person.

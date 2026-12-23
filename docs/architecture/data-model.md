@@ -133,8 +133,8 @@ in-app how-to videos, which share the same entry point and the same library-cura
   was. `parity-custom-exercise-muscles.spec.ts` checks the screen in every mode and the server
   afterwards (verified red by dropping them from the queued create).
 - **The picker prefills a suggestion** (`utils/muscles.js#suggestMuscles`): the library exercise
-  sharing the most movement words with the typed name, ignoring equipment words ("Cable Fly" is a
-  fly). A guess the person can change, never saved on its own.
+  closest to the typed name (`utils/exerciseMatch.js`). Movement words decide ("Cable Fly" is a fly),
+  and equipment only breaks ties. The same answer supplies the suggested picture. A guess the person can change, never saved on its own.
 - **The picker is grouped by body area** (`components/exercise/MusclePicker.jsx`, 2026-11-08). The
   22 muscles as one flat wall of chips read as noise, and most exercises use 2-4 of them. Five
   rows (`utils/muscles.js#MUSCLE_GROUPS`, client-only: the server has no groups) start closed and
@@ -313,8 +313,9 @@ keeps finding the file it shipped with. Why a table rather than a column: see th
 **The row.** A 56px tile on the drawings' cream ground (`--exercise-art-ground`, the same in dark
 mode, since the drawings need a light ground), the name, and one muted line: why it matched when the
 name is not the reason, otherwise its main muscles (at most three), plus "Timed" for an exercise
-held for time. A household's own exercise gets the app's dumbbell on the same tile (an initial
-would read as a person, since the person switcher draws people that way), and its line starts with
+held for time. A household's own exercise shows the picture chosen for it, or the app's dumbbell when
+nobody chose one (an initial nobody asked for would read as a person, since the person switcher draws
+people that way; Initials is one of the choices), and its line starts with
 who made it, "Created by you" / "Created by Sam", the Configure sheet's wording. The tile itself
 carries no word like "custom": the same dumbbell is what a library exercise shows when its picture
 can't load, so only the line can say which it is.
@@ -479,9 +480,8 @@ so every save gave every step a new id. Sets logged at a step, and the report's 
 time", hang off that id, so `RoutineService#keepSteps` now keeps each step's row: matched by the
 id the builder sends back, or (for an older build that sends none) by exercise, in order.
 
-**Why the routine's name is on the workout.** History's routine line could have joined runs, but
-History's fingerprint covers exactly the tables it reads, and a new one would have meant a new
-input to fold into both fingerprint computations. `workout_sessions.routine_name` is stamped by the
+**Why the routine's name is on the workout.** A name that can change after the fact (a run
+ending empty takes it away) has to be somewhere History's fingerprint covers, and the session row is. `workout_sessions.routine_name` is stamped by the
 first run's first set (the session row's `row_version` moves, so the fingerprint already covers
 it), and it survives the routine being renamed or deleted, which is what History should show.
 

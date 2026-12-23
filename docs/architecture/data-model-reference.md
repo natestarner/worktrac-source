@@ -176,7 +176,7 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 
 Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
 
-- **Library exercises only, a KEY per row, by migration.** The client builds the only path it uses,
+- **A KEY per row; a library exercise's arrives by migration.** The client builds the only path it uses,
   `/exercise-images/<key>.webp`, from files in `frontend/public/exercise-images/` (the app bundle),
   and validates the key again (`utils/exerciseImage.js`). Never a URL in the table or on the DTO.
 - **A table, not a column on `exercises`, deliberately.** Seeding a column UPDATEs every library row,
@@ -189,8 +189,8 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
   and **no RepDB image may be given to an AI image model** as input or reference.
-- **Missing is a placeholder, never a hole.** No key (a household exercise, a catalog cached before
-  the field) and a file that fails to load (an installed app older than the key; offline on the web,
+- **Missing is a placeholder, never a hole.** No key (a household exercise nobody chose one for, a
+  catalog cached before the field) and a file that fails to load (an installed app older than the key; offline on the web,
   a picture never shown on this device) all draw `ExerciseThumb`'s dumbbell, via its `onError`, never
   a check of connectivity.
 - **⚠️ Cached as seen on the web, NEVER precached** (`vite.config.js`: `globIgnores` +
@@ -200,6 +200,30 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   queued-set reload failed every time. The offline placeholder this costs is on `resilience.md`'s
   register. A redrawn picture under the same key reaches cached devices within 30 days
   (`maxAgeSeconds`); give it a new key if it must show at once.
+
+### Pictures on a household's own exercise (2026-12-23)
+
+Nate asked for it: his "strict form barbell squat" should be able to wear the barbell squat's drawing.
+
+- **No migration.** The table always took any exercise id; only the reads were filtered to library
+  rows. A choice is a row with a library drawing's key, or a simple icon's. No row means nobody chose.
+- **Simple icons** (`icon-dumbbell`, `icon-initials`, ...) are for an exercise no drawing fits. They have
+  no file: `ExerciseIconArt` draws them, so they look the same offline. An installed app from before one
+  existed looks for its file and falls back to the dumbbell. The list is held in three places to
+  `shared/exercise-pictures/icons.json` (`exerciseIcons.test.js`, `CustomExercisePictureTest`).
+- **Create** carries the key on the temp row and in the queued write (`parity-custom-exercise-picture`).
+  The server IGNORES a key it doesn't know: a 400 would discard the create and every set behind its temp
+  id. `ExercisePictures` checks the format before the database does, because SQL Server's `=` ignores
+  trailing spaces and the column's CHECK does not, which would be a 500 retried forever.
+- **Later**, `PUT /{id}/picture` from Customize: gated, `updateMuscles`' "who may", and it refuses an
+  unknown key. It never touches `exercises`, so no `row_version` moves and History is not re-downloaded.
+- **The suggestion** is `closestExercises` (`utils/exerciseMatch.js`), shared with `suggestMuscles`,
+  which used to ignore equipment and answered "Air Squat" for a barbell squat. Movement words decide
+  whether two exercises are related; equipment and variations only choose between related ones.
+- **The picker replaces the dialog's contents** rather than stacking a second dialog. The form stays
+  mounted and hidden, X and Escape go back to it, and focus returns to the Picture row.
+- **Shared routines carry it**: the shared page sends the key, and Add copies it with the exercise.
+- Not in the CSV export, so an import creates the exercise with no picture.
 
 ## Library growth: a household's own twin wins in search
 
@@ -447,13 +471,28 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   same reason it gets no `rest_seconds`. `workout_sets.routine_run_id` is `updatable = false`.
 - **Routine and step ids are soft references** (no FK): History outlives a deleted routine or
   step, and the run keeps the routine's NAME. `workout_sessions.routine_name` is the first run's
-  name, denormalized so History's routine line needs no new table in the fingerprint (V135; no
-  `FORMAT_VERSION` bump, since it is never backfilled and null reads as absent).
+  name, denormalized so History needs no new table in the fingerprint for it (V135).
+- **A set's step is decided on the server** (`RoutineRunService.stepOf`): the step the device names,
+  else the routine's first step for that exercise, else 0 (`NOT_IN_ROUTINE`). A routine exercise opened from the
+  exercise list instead of its step names no step, and used to count as outside the routine; deciding
+  it here fixes installed apps too. A null step means nobody
+  knows: a set saved before this (2026-12-23), or one whose step or routine was removed while it waited
+  to send. History keeps those with the routine rather than calling them added.
+- **Which routine an exercise was done in** is `HistoryEntryDto.routineName` (2026-12-23): the run of its
+  first set in a run, unless its step is 0. History groups a workout's exercises by it, the rest under "Also in this
+  workout" (`routineRuns.js#groupByRoutine`). `HistoryMonths` reads `routine_runs` for the name, the one
+  table it reads that the fingerprint does not cover: a run's name and person are `updatable = false`,
+  and `HistoryFingerprintTest` fails if that changes. A workout where a routine was
+  started but only other exercises were logged shows them under no heading.
+- **A run that ends with no sets gives its name back.** A timed start names the workout before anything is
+  logged, so discarding it left a routine nobody did on the workout. `RoutineRunService.end` renames the
+  workout to the first run that has sets in it, or to nothing. A set that arrives after the end (a queued
+  write) names it again through `attach`.
 - **Ending a workout, like ending a run, keeps the device's tap time** (`endedAt` on
   `POST /sessions/live/end`, kept between the start and now; no body is now, for older builds).
   It was the time the request arrived, so an End queued with no signal stretched History's time
-  range and its routine line by however long the device was offline (2a's test pass: "2 min" in
-  History, "1 min" on the routine's end sheet). History's routine line is still the WORKOUT's length and
+  range and length by however long the device was offline (2a's test pass: "2 min" in
+  History, "1 min" on the routine's end sheet). The length on a History card is still the WORKOUT's and
   the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.

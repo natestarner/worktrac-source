@@ -41,6 +41,15 @@ describe('RoutineDrawings', () => {
     expect(screen.getByTestId('routine-drawings')).toHaveTextContent('B');
   });
 
+  it('a simple icon counts as a picture; chosen initials are drawn as initials', () => {
+    const icons = new Map(exerciseById);
+    icons.set(1, { id: 1, name: 'Burpees', imageKey: 'icon-cardio' });
+    icons.set(3, { id: 3, name: 'Sled Push', imageKey: 'icon-initials' });
+    render(<RoutineDrawings routine={routine} exerciseById={icons} />);
+    expect(drawings()).toEqual(['icon', 'image', 'initials', 'image', 'image']);
+    expect(screen.getByTestId('routine-drawings')).toHaveTextContent('SP');
+  });
+
   it('with no limit, every exercise is drawn in the routine\u2019s order', () => {
     render(<RoutineDrawings routine={routine} exerciseById={exerciseById} />);
     expect(drawings()).toEqual(['initials', 'image', 'initials', 'image', 'image']);
