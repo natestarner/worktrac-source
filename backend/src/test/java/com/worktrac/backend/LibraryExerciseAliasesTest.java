@@ -130,6 +130,9 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
         // and moved Weighted Sissy Squat's only alias ("Sissy Squat") to the exercise of that name.
         // V130 (2026-12-04) gave 23 of the new time exercises other names, and put the five left-out
         // near-twins' names on the exercise each duplicates, 4 of which had none.
-        assertEquals(159, described);
+        // V161 (2026-12-23) gave 20 of the 34 new gym exercises other names, and the plain word for a
+        // lift ("Row", "Lunge") to five common ones, 1 of which had none.
+        // V166 (2026-12-23) gave 43 of the 49 new home exercises other names, and V-Up its first.
+        assertEquals(224, described);
     }
 }

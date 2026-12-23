@@ -85,7 +85,7 @@ class CoreCrudControllerTest extends AbstractIntegrationTest {
     @Test
     void creatingAnExerciseTwiceWithSameIdempotencyKeyDedupesToOneRow() throws Exception {
         String key = UUID.randomUUID().toString();
-        String body = objectMapper.writeValueAsString(Map.of("name", "Landmine Press", "idempotencyKey", key));
+        String body = objectMapper.writeValueAsString(Map.of("name", "Zorp Press", "idempotencyKey", key));
 
         String first = mockMvc.perform(post("/api/exercises")
                         .header("Authorization", "Bearer " + token)
@@ -112,7 +112,7 @@ class CoreCrudControllerTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         long count = 0;
         for (JsonNode ex : objectMapper.readTree(list)) {
-            if (ex.get("name").asText().equals("Landmine Press")) count++;
+            if (ex.get("name").asText().equals("Zorp Press")) count++;
         }
         assertEquals(1, count);
     }

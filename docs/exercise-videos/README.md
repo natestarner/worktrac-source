@@ -109,6 +109,16 @@ usable short demo was found for Back Lever, Front Lever, Barbell Isometric Squat
 Zercher Squat Hold, Glute Kickback Hold, Landmine Single-Arm Overhead Hold, Lean-Back 90/90 Hold,
 Standing Side Bend Flow or Thread the Needle Flow. They show in the admin portal's Videos tab.
 
+## 2026-12-23: the 34 gym exercises (`V163`)
+
+`library-videos-2026-12-23-gym-exercises.csv`, one for every V159 exercise, reviewed by Nate before
+they ship. Found by YouTube search and picked for a short, clear demo of the same movement: Live Lean
+TV 13, then PureGym, OPEX, Catalyst Athletics and others. Muscle & Strength's pages were not searched
+this time. Every id answered 200 from oEmbed and its watch page allows embedding. Frames of each were
+looked at: storyboards for most, YouTube's four stills for the ones too short to have one. That
+dropped a "Glute Kickback" on a mat and a rack pull that looked like a deficit deadlift. Start times
+came from the storyboards.
+
 ## Adding more
 
 **What needs one:** the admin portal's **Videos** tab (`/admin/videos`, `GET /api/admin/library-videos`)
@@ -122,3 +132,14 @@ and replaced. The tab is read-only; the steps below are still how a video is add
    must answer 200 with the expected author, and the title must name the same movement.
 3. Add the rows to a new dated CSV here, then
    `node scripts/video-migration.mjs docs/exercise-videos/<file>.csv <next version> <description>`.
+
+## 2026-12-23: the 49 home exercises (`V168`)
+
+`library-videos-2026-12-23-home-exercises.csv`, one for every V164 exercise. Nate's standard, given that
+day: professional, clear, and explains the proper form. Live Lean TV has 24, Pilates Anytime the 5
+Pilates moves, and the rest come from physical therapy clinics, coaches and CrossFit. Checked as above,
+with frames from the whole length of each one but Single-Arm Kettlebell Row (four stills). Each was also
+held against our drawing, which changed three picks: Banded Hip Thrust (band above the knees, back on a
+bench), Exercise Ball Hip Bridge (shoulders on the ball) and Single-Arm Kettlebell Row (knee on a bench).
+Muscle & Strength has pages for about ten of these; only Heel Touch was read before their site
+rate-limited us, so the others were not compared.

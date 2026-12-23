@@ -96,7 +96,7 @@ class CustomExerciseMusclesTest extends AbstractIntegrationTest {
 
     @Test
     void unknownCodesAreDroppedNeverRefused() throws Exception {
-        JsonNode created = create(exercise("Landmine Press", List.of("shoulders", "serratus"), List.of("shoulders", "", "triceps")));
+        JsonNode created = create(exercise("Zorp Press", List.of("shoulders", "serratus"), List.of("shoulders", "", "triceps")));
         assertEquals(List.of("shoulders"), texts(created.get("primaryMuscles")));
         // Listed as both: primary wins. Blank and unknown codes vanish.
         assertEquals(List.of("triceps"), texts(created.get("secondaryMuscles")));
