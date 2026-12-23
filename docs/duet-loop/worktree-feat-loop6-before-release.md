@@ -112,33 +112,39 @@ privacy lines and the other small fixes: "Send the trimmed one".
 7. **Offline:** "Changing a color needs a connection." takes the place of the line under the color's name.
    It doesn't cover the Name block.
 
-**Page scroll in px** (nobody in the run has their own login / one person does):
+### After Duet's retest (passed at f977075, Dec 22)
+Nate, to Duet's two last player changes: "Send both and tell Claude Code to pull down from main again".
+- **The sentence "You're running this for ..." is gone** (he had asked what it meant), and each person's
+  status row is under the names, in the markup too, at every size.
+- **Two per row from two people**, not three. One person doesn't change.
 
-| Screen | People | Done step | Note step | Rest | Long timed step |
-|---|---|---|---|---|---|
-| 320x568 | 3, 4 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 320x568 | 5, 6 | 0 / **27** | 0 / **39** | 6 / **46** | 0 / **27** |
-| 375x553 | 3, 4 | 0 / 0 | 0 / 0 | 0 / 6 | 0 / 0 |
-| 375x553 | 5, 6 | 2 / **42** | 13 / **53** | **20** / **60** | 2 / **42** |
-| 375x667 | 3, 4 | 0 / 0 | 0 / 0 | 0 / 15 | 0 / 0 |
-| 375x667 | 5, 6 | 0 / **35** | 0 / **50** | 10 / **69** | 0 / **41** |
-| 390x844 | 3 to 6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+**Page scroll in px, with someone in the run who has their own login** (Done step / note step / Rest / long
+timed step):
 
-Bold: the last row is partly behind the Next bar at rest, by 8px (375x553 Rest) up to 53px. Pause and the
-controls are on screen in every case. With a login in the run, the lines "You're running this for Max" and
-"Max · Invited, not here yet" take the room.
+| Screen | 2, 3 or 4 people | 5 or 6 people |
+|---|---|---|
+| 320x568 | 0 / 0 / 0 / 0 | 9 / 21 / 28 / 9 |
+| 375x553 | 0 / 0 / 0 / 0 | 24 / 35 / **42** / 24 |
+| 375x667 | 0 / 0 / 0 / 0 | 12 / 27 / 45 / 18 |
+| 390x844 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 
-**Open, for Duet and Nate (not built):** the one smallest change is to put those lines under the tiles
-(`order` on `.player-presence` and `.player-dock`). Tried on six people with a login: nothing is cut any
-more except 375x553 on Rest, by 8px. The page still scrolls as much, to reach those lines.
+Bold: the last row is 8px behind the Next bar at rest, the only case left. Pause is always on screen.
 
-**Tests.** Frontend unit 4637 pass. Backend: the color tests and the permission suites pass; the rest is
-CI's. e2e, whole suite in Chrome: 711 passed, 3 failed. Two were tests to correct, both since passing: the
-new layout check read the page one frame too early, and `modal-keyboard-hold` assumed Add a person fits a
-560px screen, which it no longer does with its color row (it glides up, as designed). The third,
-`ai-connector`'s member consent, failed once and passed 7 of 7 since; not this loop's code. The changed
-specs also pass in WebKit, and the service worker suite passes. `RoutineBuilder.test.jsx` had a wait that
-could pass too early; fixed.
+**Code review** (`/code-review high`), five findings, all real, all fixed with a test:
+1. A tab opened at its top (F3), but Back then opened the last tab at its top too: the scroll ran before the
+   browser had saved the page being left. Now after the route changes. Reproduced in Chromium and WebKit.
+2. On Free, "No X logged yet" (W4) could show before the server had said whether older workouts are hidden.
+3. It could also show about sets still waiting to sync (`useSessionEntries` now answers that).
+4. A color that saved went back to the old one when the read after it failed.
+5. Later stayed on after Reload, and the page reloaded anyway. Later is off once Reload is tapped.
+
+**Security review:** nothing found. **Resilience review:** findings 2 to 5 above are its cases too; no new
+connectivity branch.
+
+**Dev server** (Nate: group it in this PR): Vite's 0xC000013A exits came from the visible terminal window
+Windows opened for it; closing that, or a Ctrl+C in it, killed it. `supervise-server.js` now hides it.
+
+**Tests.** Frontend unit 4643 pass. Whole e2e suite in Chrome on the merged code: 715 passed, 1 skipped.
 
 ## Status
-Waiting on green CI, then Duet's look at the player and Nate's yes to merge.
+Waiting on green CI and Nate's yes to merge.
