@@ -113,7 +113,7 @@ class LibraryExerciseImagesTest extends AbstractIntegrationTest {
         assertTrue(undrawn.isEmpty(), "library exercises with no image: " + undrawn);
         Integer drawn = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM exercise_images", Integer.class);
         // 213 from V111 (Nov 29, 2026), 103 from V118 (Nov 30, 2026), 144 from V131 (Dec 4, 2026).
-        assertEquals(494, drawn);
+        assertEquals(543, drawn);
     }
 
     // A key with no file draws the placeholder in the app; a file with no key ships bytes in every

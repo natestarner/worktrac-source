@@ -254,13 +254,20 @@ what is left. Naming, load type, muscles and other names follow V115-V117.
 
 - **Machine Calf Extension** was asked for by a user. You sit with your legs out and press a foot
   plate, so it is not Seated Calf Raise (knees bent under a pad): its weights are not comparable and
-  the picture would be wrong. RepDB has no drawing of it, so it has its own.
+  the picture would be wrong. RepDB has no drawing of it, so one was pieced together from Leg Extension.
 - **Search lists the common version first.** A larger library means more variations of each lift, and
   they would bury the one most people want. So a name that is exactly what was typed leads, then an
   exercise whose whole OTHER name is ("squat" is another name of Barbell Back Squat), and ties within
   a tier go to the name with fewer words ("Leg Press" before "Horizontal Leg Press"). It needs no
   popularity data and is the same for everybody. To change which exercise leads for a plain word, move
   that word's alias.
+
+## The 2026-12-23 home exercises (V164-V168)
+
+Batch 2: 49 exercises (494 to 543) for bands, bodyweight, exercise ball, rings, kettlebell, Pilates and
+yoga flows, by the same rules. The three Downward Dog flows are Time exercises that count toward no
+muscle, like Downward Dog to Low Lunge; the Pilates moves count reps. Jackknife Sit-up is V-Up, so it
+is another name of that.
 
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 

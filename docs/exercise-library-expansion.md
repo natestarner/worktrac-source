@@ -9,7 +9,9 @@ duplicates. Each new exercise needs its row, muscles, other names, a restyled dr
 - [x] Batch 1 rows, muscles and other names (V159-V161), and search listing the common version first
 - [x] Batch 1 drawings: all 34, both sizes (V162). Machine Calf Extension (RepDB has none) and Smith Machine Good Morning (RepDB draws a squat) were pieced together by code from other RepDB drawings, no AI image model
 - [x] Batch 1 videos (V163), spot checked by Nate on 2026-12-23. The standard for every batch: professional, clear, and explains the proper form
-- [ ] Batches 2 and 3. Before batch 3 passes 600 exercises, raise `maxEntries` in `vite.config.js`
+- [x] Batch 2 rows, muscles, other names and drawings (V164-V167). Banded Bicep Curl was pieced together by code, since RepDB's drawing of it is a leg curl
+- [ ] Batch 2 videos: V168 and its CSV are written; Nate still has to look at the picks
+- [ ] Batch 3. Before it passes 600 exercises, raise `maxEntries` in `vite.config.js`
 
 ## Batch 1: gym machines, cables and barbell staples
 
@@ -91,7 +93,6 @@ duplicates. Each new exercise needs its row, muscles, other names, a restyled dr
 - Exercise Ball Pike
 - Decline Crunch
 - Heel Touch
-- Jackknife Sit-up
 - Hanging Pike
 - Windshield Wiper
 
@@ -102,7 +103,7 @@ duplicates. Each new exercise needs its row, muscles, other names, a restyled dr
 - Kettlebell Tibialis Raise
 
 **Pilates and yoga flows**
-- Pilates Side Kick
+- Pilates Kneeling Side Kick
 - Pilates Leg Pull Front
 - Pilates Leg Pull Back
 - Pilates Roll-Over
@@ -297,6 +298,7 @@ Working names. Each gets its final Huddle name when the batch is built.
 
 Same exercise as one Huddle has or one in batch 1 or 2, under another name. The name goes into search instead.
 
+- Jackknife Sit-up (V-Up)
 - Machine Calf Raise (Standing Calf Raise)
 - Machine Chest Fly (Pec Deck Fly)
 - Barbell Box Squat (Box Squat)

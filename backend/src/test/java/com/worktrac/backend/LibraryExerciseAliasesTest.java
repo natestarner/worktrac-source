@@ -132,6 +132,7 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
         // near-twins' names on the exercise each duplicates, 4 of which had none.
         // V161 (2026-12-23) gave 20 of the 34 new gym exercises other names, and the plain word for a
         // lift ("Row", "Lunge") to five common ones, 1 of which had none.
-        assertEquals(180, described);
+        // V166 (2026-12-23) gave 43 of the 49 new home exercises other names, and V-Up its first.
+        assertEquals(224, described);
     }
 }
