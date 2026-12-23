@@ -61,6 +61,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `requestAppReview()` | returns `false`, nothing shown | Apple's own rating sheet (`ios/App/App/AppReviewPlugin.swift`); iOS decides whether it appears | `lib/reviewPrompt.js`, from `EndWorkoutSheet`'s End tap |
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
+| `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
 **Web Apple's popup must open inside the tap** (`socialSignIn.js#webApple`): iPhone Safari blocks a
@@ -153,6 +154,40 @@ both apps, so the login screen offers the password saved for the site. Same Asso
 capability, so no profile change. Without it nothing fails: the login screen just never suggests a
 saved password. `appLinks.test.js` pins both halves. Developers report iOS's own "Save password?"
 prompt still rarely appears inside a web view, so fill is the part this guarantees.
+
+## Siri starts a routine
+
+"Hey Siri, start Upper Push in Huddle" (phase 1 of the Siri hand-off, built 2026-12-23). One phrase, and
+it always opens the app: both Nate's decisions of Dec 19.
+
+1. `VoiceStarts.jsx` hands iOS the routines of the person on screen (names, and Timed or Self-paced)
+   whenever that list changes. Native keeps them in a file in Application Support, not UserDefaults, which
+   would need a required-reason entry in `PrivacyInfo.xcprivacy`. Nothing is sent anywhere.
+2. Siri, the Shortcuts app or Spotlight runs `StartRoutineIntent`, which opens the app and puts the routine's
+   id in `RoutineStartInbox`.
+3. The page TAKES it: when it starts listening, on the plugin's event, and on returning to the front. The
+   event is only a nudge, so a cold start loses nothing and nothing is delivered twice. A request nobody took
+   is dropped after two minutes, so one asked for while signed out can't fire later.
+4. `VoiceStarts` finds the routine and calls `useRoutineStart`, the one start.
+
+- **Why not a link.** The hand-off proposed `/app/routines?start=<id>`. `/app/*` is a universal link, so any
+  website or message could have started a workout. Only the app's own intent can fill the inbox.
+- **What differs from a tap, and why.** Siri can mishear, and nobody can undo by voice. The routine already
+  under way is reopened where it was, never started over; a different one partway through asks first.
+- **Who Siri knows.** Only the person on screen, and only if this login can start routines for them. Sign-out,
+  an expired session and a household switch clear the list (`AuthContext`).
+- **The list is read without observing the query** (`useHeldRoutines`). An observer in `AppShell` would refetch
+  routines on every screen, on the web too; a disabled one is worse, because TanStack skips a query whose only
+  observers are disabled when `refreshRoutineLists` refetches.
+- **Names.** The phrase uses the display name, so Huddle Lower answers to "Huddle Lower".
+- **iOS 15 has none of it.** `getInfo` answers without a name there, and the tip stays hidden.
+- **The tip is ours, not Apple's `SiriTipView`**: a native view can't sit in the page or scroll with it.
+- **Silent failure:** the phrase and intent reach iOS through `Metadata.appintents`, written by an Xcode build
+  step. Without it everything compiles and Siri knows nothing, so `ios-simulator-app` checks the built app.
+- **Names are taught twice per launch.** Right after an install or update iOS is still indexing the app, and
+  the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
+  mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds
+  later or on leaving the app; without that the phrase would stay unknown until the next launch.
 
 ## A browser sheet's return trip is the app's job, not the web page's
 
@@ -320,6 +355,7 @@ contains it.
 | `04-in-app-browser-sheet` | Terms opens in the sheet; closing it returns to the same screen. If the sheet never draws its close control in a minute, the app is relaunched and Terms opened ONCE more: the runner's SafariViewService has hung on its cold start, leaving a blank sheet with nothing to tap (2026-10-31). A sheet that never opens fails both attempts |
 | `05-export-share-sheet` | Export opens the share sheet (it covers the app); flicking it away is not an error |
 | `06-history-pull-to-refresh` | History survives the pull (on only in installed apps, so no Playwright spec drives it) |
+| `10-siri-starts-a-routine` | Apple's Shortcuts app offers "Upper Push" and running it starts that routine in Huddle, running and from a cold start. Speech itself is only checked on a phone |
 | `08-paste-the-emailed-code` | Goes through Forgot password (sign-up's lower fields sit under the keyboard, where Maestro's taps hit keys). EVIDENCE more than gate: `08-after-two-taps.png` (no Paste menu on two taps, as on TestFlight 1.4) and `08-paste-bubble.png` (Paste code raises iOS's paste prompt). Maestro cannot read the screen while that prompt is up, so the pasted value is pinned by Playwright and the unit tests instead |
 | `09-search-focus-holds` | Tapping the Log search opens the search SCREEN with its field focused: typing goes straight in with no tap on the field (build 40's layer failed exactly there), results draw under the field, one swipe with the keyboard up moves them, then with the keyboard put away (`pressKey: Enter` = the Search key, which blurs the field; never `hideKeyboard`, whose gesture opened a result) "+ Add your own exercise" is scrolled to and TAPPED and its dialog must open (60s scroll: 9-12s per swipe on the runner), Cancel closes it. ⚠️ Maestro counts an element behind the keyboard as visible -- a bare `scrollUntilVisible` passed with the button still under it -- so a reach check must end in a tap. App evidence: `[search] screen open, field focused true`. History: `docs/architecture/exercise-search-history.md` |
 | `07-rest-notification-permission` | The first rest that starts with no celebration asks iOS for permission (so the flow logs TWO sets: the first raises its "First …" card, which is never asked over): afterwards Settings > Apps > Huddle offers **Notifications** (iOS 27 has no top-level Notifications list; the row exists only once the app has asked -- the TestFlight symptom). The only flow launched with notifications **unset** (`NOTIFICATIONS: unset` into `subflows/sign-in.yaml`). Maestro accepts the system alert itself, so the alert is not the check |
@@ -341,7 +377,7 @@ contains it.
   (`ios-maestro.sh`). Sharing a household let one flow's session change another's screen, and sharing
   a session let a sheet one flow left up fail the next flow's launch ("App did not stop in time").
   Seeding through the API also means the welcome modal is never armed.
-- **Three shards, and one retry that classifies.** The eight flows run two or three per runner, in parallel
+- **Four shards, and one retry that classifies.** The flows run one to three per runner, in parallel
   (`mobile-flows.yml`'s matrix; a check fails the job if a flow file isn't in exactly one shard). A
   flow that ran and failed gets ONE more attempt: **passed**, **flaky** (failed, then passed: a
   `::warning::`, not a red run) or **failed** (both). Each shard's step summary and `results.tsv` say
