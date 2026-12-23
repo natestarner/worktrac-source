@@ -99,6 +99,13 @@
     (`REGISTER_STARTED`), households created (`CONFIRM_SUCCESS` + `SOCIAL_SIGN_UP`), and new households
     that logged a workout. The page steps carry no identity, so the funnel is proportions between
     independent counts, not the same people moving through, and the tab says so.
+  - **First workout by sign-up month** (added 2026-12-23): of the households that signed up in a month,
+    how many logged a workout within 7 days, later, or not at all. Read from `accounts` and
+    `workout_sessions`, so it records nothing new and covers every past month. Households still in
+    their first 7 days are counted apart and left out of the percentage. A workout counts from when it
+    was saved, needs a set, and an import doesn't count, so its "not logged" can be higher than
+    Overview's "never logged a workout", which counts any session. Huddle's own households (an admin's,
+    or a starner.co owner's) are left out, and the note says how many: on lower that is nearly all of them.
 - **The Errors tab (`GET /api/admin/errors`, added 2026-11-30): server failures, kept 30 days.**
   `GlobalExceptionHandler`'s three 5xx handlers (database 503, "service unavailable" 503, the
   unhandled 500) hand each failure to `ServerErrorRecorder`, which writes a `server_errors` row

@@ -33,6 +33,34 @@ const DAY_COLUMNS = [
   { key: 'app', label: 'Web app' },
 ];
 
+// "2026-12" -> "December 2026". Built from its parts, so no time zone can move it to another month.
+function monthName(month) {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(year, number - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+const FIRST_WORKOUT_COLUMNS = [
+  { key: 'month', label: 'Signed up (UTC)', render: (row) => monthName(row.month), filterText: (row) => monthName(row.month) },
+  { key: 'newHouseholds', label: 'New households' },
+  {
+    key: 'within7Days',
+    label: 'Logged within 7 days',
+    // Of the households that have had their seven days, so a new sign-up never drags the share down.
+    render: (row) => share(row.within7Days, row.newHouseholds - row.tooNew),
+  },
+  { key: 'later', label: 'Logged later' },
+  { key: 'never', label: 'Not logged' },
+  { key: 'tooNew', label: 'Still in first 7 days' },
+];
+
+function firstWorkoutNote(excluded) {
+  const base =
+    'When new households first log a workout. A workout needs at least one set, and imports don’t count. ' +
+    'The percentage leaves out households still in their first 7 days.';
+  if (!excluded) return base;
+  return `${base} ${excluded} of Huddle’s own ${excluded === 1 ? 'account is' : 'accounts are'} left out.`;
+}
+
 export default function AdminPages() {
   const fetchFn = useCallback(() => getPageViews(), []);
   const { data, loading, error } = useAdminData(fetchFn);
@@ -46,6 +74,8 @@ export default function AdminPages() {
   }
 
   const f = data.funnel;
+  // Missing for the minutes of a deploy when this page is newer than the server.
+  const firstWorkouts = data.firstWorkouts;
   // Newest first reads better as a list; the API sends oldest first.
   const days = [...data.days].reverse();
 
@@ -68,6 +98,19 @@ export default function AdminPages() {
           ]}
         />
       </AdminSection>
+
+      {firstWorkouts && (
+        <AdminSection title="First workout by sign-up month" note={firstWorkoutNote(firstWorkouts.excludedHouseholds)}>
+          <AdminTable
+            tableId="first-workouts"
+            name="First workouts"
+            columns={FIRST_WORKOUT_COLUMNS}
+            rows={firstWorkouts.months}
+            rowKey={(row) => row.month}
+            emptyMessage="No new households yet."
+          />
+        </AdminSection>
+      )}
 
       <AdminSection
         title="Pages"
