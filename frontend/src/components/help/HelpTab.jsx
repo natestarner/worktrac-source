@@ -657,6 +657,10 @@ export default function HelpTab() {
               needs to hear the app&rsquo;s name. The same action is in the Shortcuts app and Spotlight,
               and it works with no signal once Siri has understood you. It needs iOS 16 or later.
             </p>
+            <p>
+              The first time, your iPhone asks whether to turn on Huddle&rsquo;s shortcuts, with one of
+              your routines as an example. Tap <T>Turn On</T>, then say it again.
+            </p>
           </>
         ) : null}
 
