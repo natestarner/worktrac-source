@@ -41,10 +41,10 @@ import IconButton from '../shared/IconButton';
 import {
   IconCalendar,
   IconChevronRight,
+  IconClipboardList,
   IconDownload,
   IconEllipsis,
   IconInfo,
-  IconList,
   IconNote,
   IconPlus,
   IconScroll,
@@ -885,7 +885,7 @@ function GroupLabel({ group }) {
   const added = group.kind === 'added';
   return (
     <div className={added ? 'history-group-label' : 'history-group-label history-block-routine'}>
-      {added ? <IconPlus size={14} /> : <IconList size={14} />}
+      {added ? <IconPlus size={14} /> : <IconClipboardList size={16} strokeWidth={1.75} />}
       <span className="history-group-name">{added ? 'Also in this workout' : group.name}</span>
     </div>
   );
