@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGallery } from '../../hooks/useGallery';
 import { routineFacts } from '../../utils/routineCard';
-import { exerciseImageSrc } from '../../utils/exerciseImage';
+import { hasExercisePicture } from '../../utils/exerciseImage';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
@@ -94,7 +94,7 @@ function CreatorLine({ creator }) {
 function ExploreCard({ shared, added, onOpen }) {
   const { routine, exerciseById } = routineFromShared(shared);
   const exercises = [...exerciseById.values()];
-  const tiles = [...exercises.filter((e) => exerciseImageSrc(e)), ...exercises.filter((e) => !exerciseImageSrc(e))].slice(0, 3);
+  const tiles = [...exercises.filter((e) => hasExercisePicture(e)), ...exercises.filter((e) => !hasExercisePicture(e))].slice(0, 3);
   const facts = routineFacts(routine, exerciseById);
   return (
     <div className="explore-card pressable" data-testid="explore-card" onClick={onOpen}>

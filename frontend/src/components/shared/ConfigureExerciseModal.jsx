@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import SectionLabel from './SectionLabel';
-import { addCustomField, updateCustomField, removeCustomField, setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles } from '../../api/exercises';
+import { addCustomField, updateCustomField, removeCustomField, setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles, updateExercisePicture } from '../../api/exercises';
 import { EXERCISE_KIND_OPTIONS, fieldsForKind, kindOf } from '../../utils/exerciseLoad';
 import MusclePicker from '../exercise/MusclePicker';
+import ExercisePicturePicker from '../exercise/ExercisePicturePicker';
+import PictureField from '../exercise/PictureField';
+import { usePicturePicking } from '../exercise/usePicturePicking';
+import { useExercises } from '../../hooks/useExercises';
 import SegmentedToggle from './SegmentedToggle';
 import { setPersistentNote } from '../../api/notes';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -46,6 +50,9 @@ export default function ConfigureExerciseModal({
   // and the callback that writes the server's answer back into the cached catalog.
   loadType = 'external',
   onLoadTypeSaved,
+  // The catalog row's picture key, and the same kind of callback.
+  imageKey = null,
+  onPictureSaved,
 }) {
   const { isMember, ownerName } = useAccountAccess();
   const isHousehold = !!exercise && !exercise.isGlobal;
@@ -97,6 +104,11 @@ export default function ConfigureExerciseModal({
   // exercise shows no choice here at all. Saved the moment it is tapped, like a toggle.
   const canEditLoadType = canEditMuscles && exercise?.trackingType !== 'duration';
   const [shownKind, setShownKind] = useState(() => kindOf({ trackingType: exercise?.trackingType, loadType }));
+  // The picture, for the same people and exercises as muscles, saved the moment it is chosen.
+  const canEditPicture = canEditMuscles;
+  const [shownPicture, setShownPicture] = useState(imageKey);
+  const { exercises: catalog } = useExercises();
+  const { picking, rowRef, openPicker, closePicker } = usePicturePicking();
   // `busy` stays the source of truth for `locked` because it also covers the non-write work these
   // handlers do (onExerciseChanged/onTagsChanged refetches). useGatedMutation adds the error path
   // every one of these handlers was missing -- each had try/finally with no catch, so a failed
@@ -147,6 +159,23 @@ export default function ConfigureExerciseModal({
       if (onLoadTypeSaved) onLoadTypeSaved(updated);
     } catch (error) {
       setShownKind(previous);
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Saved on choosing, like the measure above, and put back the same way if the save fails.
+  async function savePicture(next) {
+    if (next === shownPicture) return;
+    const previous = shownPicture;
+    setShownPicture(next);
+    setBusy(true);
+    try {
+      const updated = await updateExercisePicture(exercise.id, next);
+      if (onPictureSaved) onPictureSaved(updated);
+    } catch (error) {
+      setShownPicture(previous);
       throw error;
     } finally {
       setBusy(false);
@@ -295,6 +324,11 @@ export default function ConfigureExerciseModal({
     showServerMessage: true,
   });
   const guardedSaveKind = run(saveKind, { offlineMessage: 'Editing needs a connection.' });
+  const guardedSavePicture = run(savePicture, {
+    offlineMessage: 'Editing needs a connection.',
+    errorMessage: "Your picture didn't save. Try again.",
+    showServerMessage: true,
+  });
   const guardedToggleTag = run(toggleTag, { offlineMessage: 'Editing needs a connection.' });
   const guardedAddTag = run(addTag, { offlineMessage: 'Editing needs a connection.' });
   const guardedAddField = run(addField, { offlineMessage: 'Editing needs a connection.' });
@@ -308,7 +342,24 @@ export default function ConfigureExerciseModal({
     // instant this opens -- covering half the modal before anyone's had a chance to see what's in
     // it, let alone decide they meant to edit that field. See Modal.jsx's own comment for why
     // landing on the dialog is an accepted landing spot, not a downgrade.
-    <Modal width={360} onClose={handleClose} title="Customize this exercise" initialFocus="dialog">
+    <Modal
+      width={360}
+      onClose={picking ? closePicker : handleClose}
+      title={picking ? 'Choose a picture' : 'Customize this exercise'}
+      initialFocus="dialog"
+    >
+      {picking && (
+        <ExercisePicturePicker
+          exerciseName={exercise.name}
+          catalog={catalog}
+          value={shownPicture}
+          onPick={(key) => {
+            closePicker();
+            guardedSavePicture(key);
+          }}
+        />
+      )}
+      <div hidden={picking}>
       <div style={{ marginBottom: 18 }}>
         <span style={mine ? ownBadgeStyle : neutralBadgeStyle}>{badgeText}</span>
       </div>
@@ -351,6 +402,18 @@ export default function ConfigureExerciseModal({
           <div style={readOnlyValueStyle}>{exercise.name}</div>
           <div style={readOnlyHintStyle}>{renameHint}</div>
         </>
+      )}
+
+      {canEditPicture && (
+        <PictureField
+          buttonRef={rowRef}
+          imageKey={shownPicture}
+          exerciseName={exercise.name}
+          catalog={catalog}
+          disabled={locked}
+          onChoose={openPicker}
+          style={{ marginBottom: 'var(--space-5)' }}
+        />
       )}
 
       <SectionLabel>Standing note</SectionLabel>
@@ -536,6 +599,7 @@ export default function ConfigureExerciseModal({
       >
         Done
       </button>
+      </div>
     </Modal>
   );
 }

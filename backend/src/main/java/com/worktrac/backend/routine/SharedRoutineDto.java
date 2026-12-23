@@ -9,8 +9,8 @@ import java.util.List;
  * Step notes are part of the routine, and the share sheet says so.
  *
  * <p>{@code sharedBy} is "Pat S." (SharedByName), or the creator's name ("Huddle") for a creator's
- * routine, in which case {@code creator} is set too. {@code imageKey} names a library exercise's
- * drawing; null for anyone's own exercise.
+ * routine, in which case {@code creator} is set too. {@code imageKey} names the
+ * exercise's picture: a library drawing, or the one chosen for somebody's own exercise. Null for none.
  */
 public record SharedRoutineDto(String code, String name, String routineType, int rounds,
                                Integer roundRestSeconds, boolean roundRestUntilReady,

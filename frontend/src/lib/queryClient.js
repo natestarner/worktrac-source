@@ -767,6 +767,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         // Absent on every create a build before 1.4 queued; the server reads absent as 'external',
         // which is what those creates always meant.
         loadType: vars.loadType,
+        // Absent on every create a build before pictures queued; ignored by the server if unknown.
+        imageKey: vars.imageKey,
       });
       if (vars.personId) await favoriteExercise(vars.personId, created.id);
       return created;

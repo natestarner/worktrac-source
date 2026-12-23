@@ -83,7 +83,8 @@ public class ExploreService {
         Map<Long, Routine> byId = routineRepository
                 .findWithStepsByIdIn(shown.stream().map(RoutineGalleryEntry::getRoutineId).toList()).stream()
                 .collect(Collectors.toMap(Routine::getId, Function.identity()));
-        Map<Long, String> imageKeys = imageRepository.byExercise();
+        Map<Long, String> imageKeys = imageRepository.forExercises(
+                RoutineShareService.exerciseIds(byId.values()));
         List<SharedRoutineDto> routines = shown.stream()
                 .sorted(Comparator.comparingInt(RoutineGalleryEntry::getSortOrder)
                         .thenComparing(RoutineGalleryEntry::getRoutineId))

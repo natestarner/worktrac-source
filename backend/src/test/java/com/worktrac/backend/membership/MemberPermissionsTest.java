@@ -618,6 +618,32 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
                     .andExpect(status().isOk());
         }
 
+        // PUT /{id}/picture is the same shape: ExerciseService.updatePicture is the only thing refusing a
+        // member somebody else's exercise.
+        @Test
+        void aMemberMayChangeThePictureOfTheirOwnExerciseOnly() throws Exception {
+            long own = createExerciseAs(memberToken, "Sam's Curl");
+            long owners = createExerciseAs(ownerToken, "Nate's Curl");
+            String body = objectMapper.writeValueAsString(Map.of("imageKey", "hammer-curl"));
+
+            mockMvc.perform(put("/api/exercises/" + own + "/picture")
+                            .header("Authorization", bearer(memberToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk());
+            mockMvc.perform(put("/api/exercises/" + owners + "/picture")
+                            .header("Authorization", bearer(memberToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isForbidden());
+            // The owner may, as they may rename anybody's.
+            mockMvc.perform(put("/api/exercises/" + own + "/picture")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk());
+        }
+
         // PUT /{id}/load-type is the same shape as /muscles: EDIT_OWN admits every member, and
         // ExerciseService.updateLoadType is the only thing refusing a member somebody else's.
         @Test

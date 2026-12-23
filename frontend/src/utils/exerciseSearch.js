@@ -1,4 +1,7 @@
+import { foldForSearch } from './foldText';
 import { exerciseMuscles, muscleName } from './muscles';
+
+export { foldForSearch };
 
 // Forgiving, ranked matching for the exercise catalog. Splitting the query into tokens (rather
 // than requiring one contiguous substring) is what lets "barbell squat" match "Barbell Back
@@ -12,15 +15,6 @@ import { exerciseMuscles, muscleName } from './muscles';
 // ⚠️ The server has a copy of the name and other-name rules (backend ExerciseSearch.java), so an AI
 // app asking Huddle finds what typing here finds. Change both together:
 // shared/exercise-search/cases.json is checked by this file's tests and by ExerciseSearchCasesTest.
-
-// Case and accents ignored: "emile" finds "Émile", and "émile" finds "Emile" (Duet, 2026-12-18).
-// Lowercase, decompose, drop the combining marks. Matching only: names are always SHOWN as written,
-// and the "same name" check in searchable() keeps SQL Server's accent-sensitive comparison.
-// ExerciseSearch.java#fold is the same three steps.
-const MARKS = /\p{M}/gu;
-export function foldForSearch(text) {
-  return text.toLowerCase().normalize('NFD').replace(MARKS, '');
-}
 
 function tokensOf(term) {
   return foldForSearch(term.trim()).split(/\s+/).filter(Boolean);
