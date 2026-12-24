@@ -2,7 +2,7 @@
 # Selects the newest RELEASED Xcode of one major version on a GitHub macOS runner, and fails the job
 # if there is none or if it doesn't carry that major's iOS SDK.
 #
-#   bash scripts/select-xcode.sh 27
+#   bash scripts/select-xcode.sh 26
 #
 # Why it fails instead of falling back: App Store Connect checks which SDK a binary was built with
 # (ITMS-90725). Until 2026-11 this step picked "newest Xcode_26*" and silently kept the image's
@@ -10,11 +10,11 @@
 # Apple requires the iOS 27 SDK for uploads from April 2027; a quiet fallback would only surface
 # as a rejected upload. Betas are skipped: App Store Connect refuses binaries built with one.
 #
-# The runner label that carries the major (`xcode-27` today) is set in each workflow's `runs-on`,
+# The runner label that carries the major (`macos-26` today) is set in each workflow's `runs-on`,
 # and bumped together with the argument here. See docs/architecture/native-apps.md.
 set -euo pipefail
 
-MAJOR="${1:?usage: select-xcode.sh <major version, e.g. 27>}"
+MAJOR="${1:?usage: select-xcode.sh <major version, e.g. 26>}"
 
 echo "Xcode installs on this runner:"
 ls -d /Applications/Xcode*.app 2>/dev/null || true
