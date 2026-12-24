@@ -255,7 +255,7 @@ struct SetView: View {
                     }
                 }
                 HStack(spacing: 6) {
-                    Button("Done") { log(now) }
+                    Button("Log set") { log(now) }
                         .buttonStyle(Pill(primary: true))
                     if let next = workout.nextIndex(person.id) {
                         Button { phone.change { $0.go(to: next, for: person.id, now: $1) } } label: { Image(systemName: "arrow.right") }
