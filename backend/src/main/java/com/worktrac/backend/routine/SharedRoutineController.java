@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -59,14 +60,18 @@ public class SharedRoutineController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(shareService.view(code));
     }
 
-    // Always a picture for a live link: Huddle's own share image when there is none to make (every
-    // exercise is somebody's own, or the drawings couldn't be read).
+    // Always a picture for a live link: Huddle's own share image when this one can't be made just now.
+    // The numbers come from the share-preview function (SharedRoutineImage.Facts); none is a picture
+    // without them.
     @GetMapping("/api/shared/{code}/preview.jpg")
-    public ResponseEntity<byte[]> previewImage(@PathVariable String code) {
+    public ResponseEntity<byte[]> previewImage(@PathVariable String code,
+                                               @RequestParam(required = false) Integer min,
+                                               @RequestParam(required = false) Integer exercises,
+                                               @RequestParam(required = false) Integer rounds) {
         if (!rateLimiter.tryPreviewImage()) {
             throw new TooManyRequestsException("Lots of people are opening shared links. Try again in a minute.");
         }
-        return image.of(shareService.view(code))
+        return image.of(shareService.view(code), new SharedRoutineImage.Facts(min, exercises, rounds))
                 .map(jpeg -> ResponseEntity.ok()
                         .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
                         .contentType(MediaType.IMAGE_JPEG)

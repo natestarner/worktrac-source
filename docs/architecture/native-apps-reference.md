@@ -115,10 +115,11 @@ only when all three agree. A missing half produces no error anywhere: the link j
 2. **The site vouches for the app.** `frontend/public/.well-known/apple-app-site-association.json`
    names both app IDs (`R73HV8H48W.fitness.huddle.app` and `….lower`; `R73HV8H48W` is the Apple
    Team ID), because lower and production serve the SAME frontend build; each app's entitlement
-   decides which domain it actually claims. Both claim `/join*`, `/app/*` and `/checkout-complete*`;
-   only Huddle Lower claims `/r/*` too. ⚠️ **The App Store app must not claim a page the version people
-   have can't show**: shared routine links stay in the browser until the iPhone version with that page
-   is live, then `/r/*` joins its list (one line, plus `appLinks.test.js`, which pins both).
+   decides which domain it actually claims. Both claim `/join*`, `/r/*`, `/app/*` and
+   `/checkout-complete*`. ⚠️ **The App Store app must not claim a page the version people have can't
+   show**: an app without the page opens on its home screen and the link is lost. So a new path starts
+   on Huddle Lower's list only, and joins the App Store app's once that version is live (one line, plus
+   `appLinks.test.js`, which pins both). `/r/*` waited for 2.2.0, live 2026-12-24.
    - `staticwebapp.config.json` keeps `/.well-known/*` out of the single-page fallback; without that
      exclusion iOS receives `index.html` (`appLinks.test.js` pins it).
    - **The file is stored as `.json` and the extensionless URL Apple fetches is a route `rewrite`
@@ -231,15 +232,13 @@ the workout bar.
 - **The entitlement** needs the HealthKit capability on the App ID (the `certificates` lane adds it), and
   `workout-processing` must NOT be in `UIBackgroundModes`: it is watch-only and App Store Connect refuses the
   upload (90112). CI builds unsigned, so Health can only be tried on a phone.
-- **One announcement per step.** The page leaves a notification for every coming step when it is hidden, as
-  before. When the native timer is running and the card is up, it takes each one back 2 seconds ahead and plays a
-  sound in its place (`step.wav`, the player's "go" beep). If iOS stops the app or the card isn't there, the
-  notifications still come, with the same sound.
-- **The sound is a notification with no title or body**, which iOS plays without showing anything (Apple engineer,
-  forum 836657; broken in iOS 15, which never gets here). Tried first: the card's own alert
-  (`AlertConfiguration`), silent on Nate's locked phone whenever the screen was dark (build 69, 2026-12-24). Not
-  tried: playing it ourselves, which needs the `audio` background mode, and App Review 2.5.4 keeps that for
-  apps whose audio is the point. It obeys the silent switch and Focus, and needs notifications allowed.
+- **One notification per step, never a pile.** The page leaves a notification for every coming step when it is
+  hidden, whether or not a workout runs, so a step is announced even if iOS stops the app. Each has the `step.wav`
+  sound. While the workout runs, the native side clears the step before as each arrives; opening Huddle clears the
+  last. Two quieter ideas failed on Nate's locked phone with the screen dark (2026-12-24): the card's own alert
+  (`AlertConfiguration`, build 69) and a notification with a sound and no words (build 72) were both silent, while
+  "Rest's up", with words and the same sound, was heard. Playing the sound ourselves would likely need the `audio`
+  background mode, an App Review risk (2.5.4), and would ignore the silent switch.
 - **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
   their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
   runs again, because only running code can end a card and keep the Dynamic Island until then.

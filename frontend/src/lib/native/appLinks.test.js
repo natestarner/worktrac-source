@@ -136,9 +136,9 @@ describe('the web host serves the link-ownership file', () => {
   it('names both apps under the team, and claims only the app paths', () => {
     const claims = aasa.applinks.details.map((d) => [d.appIDs, d.components.map((c) => c['/'])]);
     expect(claims).toEqual([
-      // ⚠️ No /r/* yet: the App Store app out now has no page for a shared routine, so its links open in
-      // the browser. Add '/r/*' here and in the file once the iPhone version that has one is live.
-      [['R73HV8H48W.fitness.huddle.app'], ['/join*', '/app/*', '/checkout-complete*']],
+      // ⚠️ A new path joins the App Store app's list only once the version with its page is live there:
+      // an app without the page opens on its home screen and the link is lost.
+      [['R73HV8H48W.fitness.huddle.app'], ['/join*', '/r/*', '/app/*', '/checkout-complete*']],
       [['R73HV8H48W.fitness.huddle.app.lower'], ['/join*', '/r/*', '/app/*', '/checkout-complete*']],
     ]);
   });
