@@ -1,5 +1,7 @@
+import AppIntents
 import Capacitor
 import Foundation
+import SwiftUI
 import UIKit
 
 /// The page's side of "Start Upper Push in Huddle" (lib/native/shortcuts.js). The page hands over the
@@ -12,7 +14,8 @@ public class ShortcutsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "getInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setRoutines", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "takeStartRequest", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "takeStartRequest", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showSiriSetup", returnType: CAPPluginReturnPromise)
     ]
 
     /// Siri relearns the names once per launch even when they haven't changed: iOS can drop what it
@@ -92,6 +95,61 @@ public class ShortcutsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["routineId": routineId])
         } else {
             call.resolve([:])
+        }
+    }
+
+    /// The sheet that gets somebody to Huddle's Siri switch. iOS neither tells an app that the switch is
+    /// off nor lets it turn it on, so the most the app can do is lead there.
+    @objc func showSiriSetup(_ call: CAPPluginCall) {
+        guard #available(iOS 16.0, *) else {
+            call.unavailable()
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController, presenter.presentedViewController == nil else {
+                call.resolve()
+                return
+            }
+            let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Huddle"
+            let sheet = UIHostingController(rootView: SiriSetupView(appName: name))
+            sheet.sheetPresentationController?.detents = [.medium(), .large()]
+            sheet.sheetPresentationController?.prefersGrabberVisible = true
+            presenter.present(sheet, animated: true) { call.resolve() }
+        }
+    }
+}
+
+/// Native, unlike the rest of Huddle's screens, for one reason: only Apple's own button opens this app's
+/// page in the Shortcuts app, and it can't sit in a web page.
+@available(iOS 16.0, *)
+private struct SiriSetupView: View {
+    let appName: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Siri can start your routines once its switch for \(appName) is on.")
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("Tap the button below to open \(appName) in Shortcuts.", systemImage: "1.circle.fill")
+                        Label("Tap the info button at the top.", systemImage: "2.circle.fill")
+                        Label("Turn on Siri, then say the phrase again.", systemImage: "3.circle.fill")
+                    }
+                    ShortcutsLink()
+                        .shortcutsLinkStyle(.automatic)
+                        .frame(maxWidth: .infinity)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle("Turn on Siri")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }

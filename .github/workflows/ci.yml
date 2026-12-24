@@ -76,6 +76,7 @@ jobs:
               - 'e2e/playwright.marketing.config.ts'
             pipeline:
               - '.github/workflows/ci.yml'
+              - '.trivyignore.yaml'
               - 'scripts/resolve-tested-build.sh'
               - 'scripts/tested-before.sh'
               - 'scripts/backend-test-shard.sh'
@@ -451,6 +452,7 @@ jobs:
           format: 'table'
           severity: 'CRITICAL,HIGH'
           exit-code: '1'
+          trivyignores: '.trivyignore.yaml'
           version: 'v0.72.0'
 
       - name: Save image (PR)
@@ -541,6 +543,7 @@ jobs:
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
           exit-code: '1'
+          trivyignores: '.trivyignore.yaml'
           version: 'v0.72.0'
           # Without this, trivy-action builds the SARIF report with ALL severities
           # regardless of the severity filter above, and exit-code evaluates against
