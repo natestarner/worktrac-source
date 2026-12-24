@@ -232,9 +232,14 @@ the workout bar.
   `workout-processing` must NOT be in `UIBackgroundModes`: it is watch-only and App Store Connect refuses the
   upload (90112). CI builds unsigned, so Health can only be tried on a phone.
 - **One announcement per step.** The page leaves a notification for every coming step when it is hidden, as
-  before. When the native timer is running and the card is up, it takes each one back 2 seconds ahead and gives
-  the card's own change a sound instead (`step.wav`, the player's "go" beep). If iOS stops the app or the card
-  isn't there, the notifications still come. A paired Watch may show the change as an ordinary alert.
+  before. When the native timer is running and the card is up, it takes each one back 2 seconds ahead and plays a
+  sound in its place (`step.wav`, the player's "go" beep). If iOS stops the app or the card isn't there, the
+  notifications still come, with the same sound.
+- **The sound is a notification with no title or body**, which iOS plays without showing anything (Apple engineer,
+  forum 836657; broken in iOS 15, which never gets here). Tried first: the card's own alert
+  (`AlertConfiguration`), silent on Nate's locked phone whenever the screen was dark (build 69, 2026-12-24). Not
+  tried: playing it ourselves, which needs the `audio` background mode, and App Review 2.5.4 keeps that for
+  apps whose audio is the point. It obeys the silent switch and Focus, and needs notifications allowed.
 - **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
   their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
   runs again, because only running code can end a card and keep the Dynamic Island until then.

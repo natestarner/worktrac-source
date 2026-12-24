@@ -115,6 +115,8 @@ export async function scheduleStepAlerts(items) {
         id: stepAlertId(index),
         title: item.title,
         body: item.body,
+        // The app's own beep (ios/App/App/step.wav). ⚠️ Without `sound` iOS delivers it in silence.
+        sound: 'step.wav',
         schedule: { at: new Date(item.at), allowWhileIdle: true },
         // `at` lets the Lock Screen card take this one back when it says the step itself
         // (LiveActivityPlugin.swift), so a step is never announced twice.
