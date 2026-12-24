@@ -68,6 +68,7 @@ final class PhoneLink: NSObject, ObservableObject {
         let json = plan.flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }
         let decoded = json.flatMap { try? JSONDecoder().decode(WatchPlan.self, from: $0) }
         workout.take(decoded, login: login, held: Set(held), now: nowMs())
+        workout.expire(now: nowMs())
         store()
         HealthWorkout.shared.follow(workout)
     }

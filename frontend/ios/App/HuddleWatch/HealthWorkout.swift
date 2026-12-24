@@ -23,7 +23,7 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var builder: HKLiveWorkoutBuilder?
     private var starting = false
     private var openedForWorkout = false
-    private var nudges: [Int: Timer] = [:]
+    private var nudges: [Timer] = []
 
     /// Shorter than this it was opened by mistake, and isn't kept.
     private static let shortest: TimeInterval = 60
@@ -111,19 +111,33 @@ final class HealthWorkout: NSObject, ObservableObject {
 
     // MARK: Rest's up
 
-    /// A tap on the wrist the moment each rest reaches its target.
+    /// A tap on the wrist the moment each rest reaches its target, and at each change of a timed routine.
     private func scheduleNudges(_ workout: WatchWorkout) {
-        nudges.values.forEach { $0.invalidate() }
-        nudges = [:]
+        nudges.forEach { $0.invalidate() }
+        nudges = []
         let now = nowMs()
         for person in workout.training {
-            guard let rest = workout.rest(person.id, now: now), !rest.isUp(now) else { continue }
-            let timer = Timer(fire: Date(timeIntervalSince1970: rest.upAt / 1000), interval: 0, repeats: false) { _ in
-                WKInterfaceDevice.current().play(.notification)
+            if let run = workout.places[person.id]?.timed {
+                run.changes(after: now).forEach { nudge(at: $0) }
+            } else if let rest = workout.rest(person.id, now: now), !rest.isUp(now) {
+                nudge(at: rest.upAt)
             }
-            RunLoop.main.add(timer, forMode: .common)
-            nudges[person.id] = timer
+            // Forgotten: the workout must not run on for days.
+            at(workout.lapsesAt(person.id)) {
+                PhoneLink.shared.change { $0.expire(now: $1) }
+                HealthWorkout.shared.follow(PhoneLink.shared.workout)
+            }
         }
+    }
+
+    private func nudge(at time: Double) { at(time) { WKInterfaceDevice.current().play(.notification) } }
+
+    private func at(_ time: Double, _ act: @escaping @MainActor () -> Void) {
+        let timer = Timer(fire: Date(timeIntervalSince1970: time / 1000), interval: 0, repeats: false) { _ in
+            Task { @MainActor in act() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        nudges.append(timer)
     }
 }
 

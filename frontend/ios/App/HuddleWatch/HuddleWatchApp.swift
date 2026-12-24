@@ -18,7 +18,7 @@ struct HuddleWatchApp: App {
                 .environmentObject(health)
                 .onChange(of: phase) { _, now in
                     guard now == .active else { return }
-                    phone.sendWaiting()
+                    phone.change { $0.expire(now: $1) } // and sends whatever is waiting
                     health.follow(phone.workout)
                 }
         }

@@ -15,7 +15,7 @@ echo "$type on $runtime"
 xcrun simctl bootstatus "$watch" -b
 xcrun simctl install "$watch" "$app"
 id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
-for screen in connect routines set hold rest ready everyone controls summary; do
+for screen in connect routines noroutine search set hold rest moveon ready next timed timedrest untildone timeddone everyone controls summary; do
   SIMCTL_CHILD_HUDDLE_DEMO="$screen" xcrun simctl launch --terminate-running-process "$watch" "$id"
   sleep 6
   xcrun simctl io "$watch" screenshot "$out/$screen.png"

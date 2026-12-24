@@ -19,10 +19,10 @@ struct RootView: View {
                 SummaryView(finished: finished) { self.finished = nil }
             } else if phone.workout.people.isEmpty {
                 ConnectView()
-            } else if let person = phone.workout.person, phone.workout.routine(person.id) != nil {
+            } else if let person = phone.workout.person, phone.workout.training.contains(where: { $0.id == person.id }) {
                 TrainingView(person: person) { finish(person) }
             } else {
-                NavigationStack { RoutinesView() }
+                NavigationStack { HomeView() }
             }
         }
         .foregroundStyle(Color.ink)
@@ -35,7 +35,7 @@ struct RootView: View {
     private func finish(_ person: WatchPlan.Person) {
         let last = phone.workout.training.count == 1
         let done = Finished(
-            name: phone.workout.routine(person.id)?.name ?? "Workout",
+            name: phone.workout.title(person.id),
             summary: phone.workout.summary(person.id, now: nowMs()),
             averageHeartRate: last ? health.averageHeartRate : nil)
         phone.change { $0.finish(person.id, now: $1) }
@@ -61,47 +61,66 @@ struct ConnectView: View {
     }
 }
 
-struct RoutinesView: View {
+/// Their routines, and any exercise. With no routines, the exercises are the first thing here.
+struct HomeView: View {
     @EnvironmentObject private var phone: PhoneLink
     @State private var asking: WatchPlan.Routine?
 
     var body: some View {
-        let person = phone.workout.person
+        if let person = phone.workout.person {
+            Group {
+                if person.routines.isEmpty { PickExercise(person: person) } else { routines(person) }
+            }
+            .navigationTitle { Text("Workout").foregroundStyle(Color.title) }
+            .toolbar {
+                if phone.workout.people.count > 1 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink { EveryoneView() } label: { Avatar(person: person) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+            .sheet(item: $asking) { routine in WhoView(routine: routine) { asking = nil } }
+        }
+    }
+
+    private func routines(_ person: WatchPlan.Person) -> some View {
         List {
-            ForEach(person?.routines ?? []) { routine in
+            ForEach(person.routines) { routine in
                 Button { choose(routine, person) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(routine.name).font(.headline).lineLimit(2)
-                        Text(routine.steps.count == 1 ? "1 exercise" : "\(routine.steps.count) exercises")
-                            .font(.footnote)
-                            .foregroundStyle(Color.muted)
+                        Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
                     }
                     .padding(.vertical, 6)
                 }
                 .listRowBackground(RoundedRectangle(cornerRadius: 17).fill(Color.surface))
             }
-            if person?.routines.isEmpty ?? true {
-                Text("No routines yet. Make one in Huddle on your iPhone.")
-                    .font(.footnote)
-                    .foregroundStyle(Color.muted)
-                    .listRowBackground(Color.clear)
-            }
             if phone.workout.waiting > 0 { WaitingNote(count: phone.workout.waiting).listRowBackground(Color.clear) }
         }
-        .navigationTitle { Text("Routines").foregroundStyle(Color.title) }
-        .toolbar {
-            if phone.workout.people.count > 1, let person = person {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { EveryoneView() } label: { Avatar(person: person) }
-                        .buttonStyle(.plain)
-                }
-            }
+        .safeAreaInset(edge: .bottom) {
+            NavigationLink {
+                PickExercise(person: person).navigationTitle { Text("Exercise").foregroundStyle(Color.title) }
+            } label: { Label("Exercise", systemImage: "plus") }
+                .buttonStyle(Pill(height: 40))
         }
-        .sheet(item: $asking) { routine in WhoView(routine: routine) { asking = nil } }
     }
 
-    private func choose(_ routine: WatchPlan.Routine, _ person: WatchPlan.Person?) {
-        guard let person = person else { return }
+    private static func detail(_ routine: WatchPlan.Routine) -> String {
+        if let play = routine.play { return play.minutes.map { "Timed · \($0) min" } ?? "Timed" }
+        if let done = routine.lastDone { return "Last done \(day(done))" }
+        return routine.steps.count == 1 ? "1 exercise" : "\(routine.steps.count) exercises"
+    }
+
+    private static func day(_ ms: Double) -> String {
+        let date = Date(timeIntervalSince1970: ms / 1000), calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "today" }
+        if calendar.isDateInYesterday(date) { return "yesterday" }
+        let days = calendar.dateComponents([.day], from: date, to: Date()).day ?? 0
+        return days < 6 ? date.formatted(.dateTime.weekday(.wide)) : date.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    private func choose(_ routine: WatchPlan.Routine, _ person: WatchPlan.Person) {
         if routine.family {
             asking = routine
         } else {
@@ -186,7 +205,14 @@ struct TrainingView: View {
 
     var body: some View {
         TabView(selection: $page) {
-            ControlsView(person: person, finish: finish) { page = .now }.tag(Page.controls)
+            Group {
+                if phone.workout.places[person.id]?.timed != nil {
+                    TimedControls(person: person) { page = .now }
+                } else {
+                    ControlsView(person: person, finish: finish) { page = .now }
+                }
+            }
+            .tag(Page.controls)
             NowView(person: person, finish: finish).id(person.id).tag(Page.now)
             if phone.workout.people.count > 1 {
                 EveryoneView { page = .now }.tag(Page.everyone)
@@ -205,29 +231,53 @@ struct TrainingView: View {
     }
 }
 
-/// The rest while there is one, otherwise the set. Checked once a second, and drawn less with the wrist down.
+/// The timed routine, or the rest while it runs, otherwise the set: it comes back by itself once they are
+/// ready. Checked once a second, and drawn less with the wrist down.
 struct NowView: View {
     let person: WatchPlan.Person
     let finish: () -> Void
     @EnvironmentObject private var phone: PhoneLink
+    /// Kept here, because the rest it was opened from can end while they look.
+    @State private var choosing = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { time in
             let now = time.date.timeIntervalSince1970 * 1000
-            if let rest = phone.workout.rest(person.id, now: now) {
-                RestView(person: person, rest: rest, now: now)
+            if let run = phone.workout.places[person.id]?.timed?.at(now) {
+                if run.isOver { TimedDoneView(person: person, run: run) } else { TimedView(person: person, run: run, now: now) }
             } else {
-                // Named by the set it is for, so its numbers are filled in afresh for each one.
-                SetView(person: person, finish: finish)
-                    .id("\(phone.workout.places[person.id]?.index ?? 0)-\(phone.workout.setNumber(person.id))")
+                let rest = phone.workout.rest(person.id, now: now)
+                if let rest = rest, !rest.isUp(now) {
+                    RestView(person: person, rest: rest, now: now, finish: finish) { choosing = true }
+                } else {
+                    // Named by the set it is for, so its numbers are filled in afresh for each one.
+                    let step = phone.workout.step(person.id)
+                    SetView(person: person, over: rest.map { Int(($0.elapsed(now) / 1000) - $0.target) }, finish: finish) { choosing = true }
+                        .id("\(phone.workout.places[person.id]?.index ?? 0)-\(step?.exerciseId ?? 0)-\(phone.workout.setNumber(person.id))")
+                }
             }
         }
+        .sheet(isPresented: $choosing) {
+            NavigationStack {
+                PickExercise(person: person, finish: {
+                    choosing = false
+                    finish()
+                }, done: { choosing = false })
+                    .navigationTitle { Text("Up next").foregroundStyle(Color.title) }
+            }
+        }
+        #if DEBUG
+        .onAppear { if Demo.screen == "next" { choosing = true } }
+        #endif
     }
 }
 
 struct SetView: View {
     let person: WatchPlan.Person
+    /// Seconds since their rest was up, when they had one.
+    let over: Int?
     let finish: () -> Void
+    let choose: () -> Void
     @EnvironmentObject private var phone: PhoneLink
     @State private var draft: WatchWorkout.Draft?
     @State private var editing = Field.count
@@ -243,6 +293,9 @@ struct SetView: View {
             let now = draft ?? workout.draft(person.id)
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
+                    if let over = over {
+                        Text("Ready +\(Say.clock(over))").font(.footnote.monospacedDigit().weight(.bold)).foregroundStyle(Color.ready)
+                    }
                     Text(step.name).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
                     Text(subtitle(step)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
@@ -256,18 +309,8 @@ struct SetView: View {
                 }
                 HStack(spacing: 6) {
                     Button("Log set") { log(now) }
-                        .buttonStyle(Pill(primary: true))
-                    if let next = workout.nextIndex(person.id) {
-                        Button { phone.change { $0.go(to: next, for: person.id, now: $1) } } label: { Image(systemName: "arrow.right") }
-                            .buttonStyle(Pill())
-                            .frame(width: 48)
-                            .accessibilityLabel("Next exercise")
-                    } else if workout.setNumber(person.id) > 1 {
-                        Button(action: finish) { Image(systemName: "flag.checkered") }
-                            .buttonStyle(Pill())
-                            .frame(width: 48)
-                            .accessibilityLabel("Finish workout")
-                    }
+                        .buttonStyle(Pill(primary: !workout.isDone(person.id)))
+                    MoveOn(person: person, finish: finish, choose: choose, compact: true).frame(width: 48)
                 }
             }
             .padding(.horizontal, 4)
@@ -284,8 +327,9 @@ struct SetView: View {
     private func subtitle(_ step: WatchPlan.Step) -> String {
         let number = phone.workout.setNumber(person.id)
         let set = "Set \(number)"
-        if !step.last.isEmpty {
-            let last = step.last[min(number, step.last.count) - 1]
+        let before = phone.workout.last(person.id, step.exerciseId)
+        if !before.isEmpty {
+            let last = before[min(number, before.count) - 1]
             return "\(set) · Last time \(Say.set(weight: last.weight, reps: last.reps, seconds: last.seconds))"
         }
         return step.target.map { "\(set) · Target \($0)" } ?? set
@@ -340,23 +384,67 @@ struct SetView: View {
     }
 }
 
+/// On to the next exercise: the routine's, one they choose when there is no routine, or the finish.
+struct MoveOn: View {
+    let person: WatchPlan.Person
+    let finish: () -> Void
+    /// Asks which exercise is next.
+    let choose: () -> Void
+    /// Just the arrow, beside the set. Otherwise it says where it goes.
+    var compact = false
+    var height: CGFloat = 44
+    @EnvironmentObject private var phone: PhoneLink
+
+    var body: some View {
+        let workout = phone.workout
+        Group {
+            if let index = workout.nextIndex(person.id), let next = workout.routine(person.id)?.steps[index] {
+                button("arrow.right", next.name, "Next exercise") {
+                    phone.change { $0.go(to: index, for: person.id, now: $1) }
+                    HealthWorkout.shared.follow(phone.workout)
+                }
+            } else if workout.routine(person.id) == nil {
+                button("arrow.right", "Next", "Next exercise", choose)
+            } else if workout.undoable(person.id) != nil {
+                button("flag.checkered", "Finish", "Finish workout", finish)
+            }
+        }
+    }
+
+    private func button(_ icon: String, _ title: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if compact {
+                Image(systemName: icon)
+            } else {
+                HStack(spacing: 5) {
+                    Text(title).truncationMode(.tail)
+                    Image(systemName: icon)
+                }
+            }
+        }
+        .buttonStyle(Pill(primary: !compact || phone.workout.isDone(person.id), height: height))
+        .accessibilityLabel(compact ? label : title)
+    }
+}
+
 struct RestView: View {
     let person: WatchPlan.Person
     let rest: WatchWorkout.Rest
     let now: Double
+    let finish: () -> Void
+    let choose: () -> Void
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var health: HealthWorkout
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
-        let isUp = rest.isUp(now)
+        let workout = phone.workout
         let seconds = Int(rest.elapsed(now) / 1000)
-        let color = isUp ? Color.ready : Color.resting
         ZStack {
-            EdgeRing(progress: Double(seconds) / max(1, rest.target), color: color.opacity(dimmed ? 0.5 : 1), dimmed: dimmed)
+            EdgeRing(progress: Double(seconds) / max(1, rest.target), color: Color.resting.opacity(dimmed ? 0.5 : 1), dimmed: dimmed)
             VStack(spacing: 2) {
-                Text(isUp ? "Ready" : "Rest").font(.headline).foregroundStyle(color)
-                if dimmed && !isUp {
+                Text("Rest").font(.headline).foregroundStyle(Color.resting)
+                if dimmed {
                     // Redrawn about once a minute with the wrist down, so a time that stays true.
                     Text("Ready at").font(.footnote).foregroundStyle(Color.muted)
                     Text(Date(timeIntervalSince1970: rest.upAt / 1000), style: .time)
@@ -364,9 +452,9 @@ struct RestView: View {
                         .minimumScaleFactor(0.6)
                 } else {
                     Text(Say.clock(seconds)).font(.system(size: 54, weight: .bold).monospacedDigit())
-                    Text(isUp ? "+\(Say.clock(seconds - Int(rest.target)))" : "of \(Say.clock(Int(rest.target)))")
+                    Text("of \(Say.clock(Int(rest.target)))")
                         .font(.footnote.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(isUp ? Color.heart : Color.muted)
+                        .foregroundStyle(Color.muted)
                 }
                 Text(next).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
                 if !dimmed {
@@ -380,11 +468,20 @@ struct RestView: View {
                                 .buttonStyle(Pill(height: 38))
                                 .frame(width: 48)
                         }
-                        Button("Set \(phone.workout.setNumber(person.id))") {
-                            phone.change { $0.endRest(person.id, now: $1) }
-                            health.follow(phone.workout)
+                        if workout.isDone(person.id) {
+                            // As many sets as last time. One more is still there once the rest is up.
+                            MoveOn(person: person, finish: finish, choose: choose, height: 38)
+                        } else {
+                            Button("Set \(workout.setNumber(person.id))") {
+                                phone.change { $0.endRest(person.id, now: $1) }
+                                health.follow(phone.workout)
+                            }
+                            .buttonStyle(Pill(height: 38))
+                            // Nothing says how many sets they want, so both are here.
+                            if workout.step(person.id).map({ workout.last(person.id, $0.exerciseId).isEmpty }) == true {
+                                MoveOn(person: person, finish: finish, choose: choose, compact: true, height: 38).frame(width: 48)
+                            }
                         }
-                        .buttonStyle(Pill(primary: isUp, height: 38))
                     }
                     .padding(.top, 4)
                 }
@@ -392,21 +489,31 @@ struct RestView: View {
             .padding(.horizontal, 14)
             .padding(.top, 8)
         }
-        .overlay(alignment: .topLeading) {
-            if let beats = health.heartRate, !dimmed {
-                Label("\(beats)", systemImage: "heart.fill")
-                    .font(.footnote.monospacedDigit().weight(.semibold))
-                    .labelStyle(HeartLabel())
-                    .padding(.leading, 14)
-                    .accessibilityLabel("Heart rate \(beats)")
-            }
-        }
+        .overlay(alignment: .topLeading) { HeartBadge(beats: dimmed ? nil : health.heartRate) }
     }
 
     private var next: String {
+        if phone.workout.isDone(person.id) {
+            let done = phone.workout.setNumber(person.id) - 1
+            return done == 1 ? "1 set done" : "\(done) sets done"
+        }
         let draft = phone.workout.draft(person.id)
         let hold = phone.workout.step(person.id)?.hold == true
         return "Next \(Say.set(weight: draft.weight, reps: draft.reps, seconds: hold ? draft.seconds : nil))"
+    }
+}
+
+struct HeartBadge: View {
+    let beats: Int?
+
+    var body: some View {
+        if let beats = beats {
+            Label("\(beats)", systemImage: "heart.fill")
+                .font(.footnote.monospacedDigit().weight(.semibold))
+                .labelStyle(HeartLabel())
+                .padding(.leading, 14)
+                .accessibilityLabel("Heart rate \(beats)")
+        }
     }
 }
 
@@ -458,7 +565,7 @@ struct EveryoneView: View {
                 }
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.name).font(.headline).lineLimit(1)
-                Text(workout.step(person.id) == nil ? "Not training" : rest != nil && !isUp ? "Resting" : "Set \(workout.setNumber(person.id))")
+                Text(workout.places[person.id]?.timed != nil ? workout.title(person.id) : workout.step(person.id) == nil ? "Not training" : rest != nil && !isUp ? "Resting" : "Set \(workout.setNumber(person.id))")
                     .font(.footnote)
                     .foregroundStyle(Color.muted)
             }
@@ -480,17 +587,22 @@ struct ControlsView: View {
     let back: () -> Void
     @EnvironmentObject private var phone: PhoneLink
     @State private var choosing = false
+    @State private var picking = false
     @State private var ending = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                Text(phone.workout.routine(person.id)?.name ?? "")
+                Text(phone.workout.title(person.id))
                     .font(.headline)
                     .foregroundStyle(Color.title)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button { choosing = true } label: { Label("Exercises", systemImage: "list.bullet") }
+                if phone.workout.routine(person.id) != nil {
+                    Button { choosing = true } label: { Label("Exercises", systemImage: "list.bullet") }
+                        .buttonStyle(Pill())
+                }
+                Button { picking = true } label: { Label("Any exercise", systemImage: "plus") }
                     .buttonStyle(Pill())
                 if phone.workout.undoable(person.id) != nil {
                     Button {
@@ -511,6 +623,15 @@ struct ControlsView: View {
             Button("Keep going", role: .cancel) {}
         }
         .sheet(isPresented: $choosing) { exercises }
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                PickExercise(person: person, done: {
+                    picking = false
+                    back()
+                })
+                .navigationTitle { Text("Exercise").foregroundStyle(Color.title) }
+            }
+        }
     }
 
     private var exercises: some View {
@@ -519,6 +640,7 @@ struct ControlsView: View {
         return List(steps.indices, id: \.self) { i in
             Button {
                 phone.change { $0.go(to: i, for: person.id, now: $1) }
+                HealthWorkout.shared.follow(phone.workout)
                 choosing = false
                 back()
             } label: {
@@ -552,10 +674,10 @@ struct SummaryView: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 LazyVGrid(columns: [GridItem(spacing: 6), GridItem(spacing: 6)], spacing: 6) {
-                    stat(Say.clock(finished.summary.seconds), "Time")
-                    stat("\(finished.summary.sets)", finished.summary.sets == 1 ? "Set" : "Sets")
-                    stat("\(finished.summary.exercises)", finished.summary.exercises == 1 ? "Exercise" : "Exercises")
-                    if let beats = finished.averageHeartRate { stat("\(beats)", "Avg heart") }
+                    Stat(Say.clock(finished.summary.seconds), "Time")
+                    Stat("\(finished.summary.sets)", finished.summary.sets == 1 ? "Set" : "Sets")
+                    Stat("\(finished.summary.exercises)", finished.summary.exercises == 1 ? "Exercise" : "Exercises")
+                    if let beats = finished.averageHeartRate { Stat("\(beats)", "Avg heart") }
                 }
                 if phone.workout.waiting > 0 {
                     WaitingNote(count: phone.workout.waiting)
@@ -569,8 +691,17 @@ struct SummaryView: View {
             }
         }
     }
+}
 
-    private func stat(_ value: String, _ label: String) -> some View {
+struct Stat: View {
+    let value: String
+    let label: String
+
+    init(_ value: String, _ label: String) {
+        (self.value, self.label) = (value, label)
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value).font(.title3.monospacedDigit().weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).font(.footnote).foregroundStyle(Color.muted)
