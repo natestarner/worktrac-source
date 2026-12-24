@@ -398,12 +398,15 @@ public class ExerciseService {
         // collation is case-insensitive, as is the client's check): create resolves that case to
         // the existing row, so rename must refuse it, or two "Bench Press" rows split one lift's
         // history between them (Duet, Dec 18). Its own name in another case ("bench press" to
-        // "Bench Press") is a fix, not a duplicate. Scoped to what this login can see, like
-        // create's lookup. A 409 is safe here for the same reason as the one above: rename is gated.
+        // "Bench Press") is a fix, not a duplicate -- even when the library has since gained the same
+        // name, which must not stop a household saving the exercise it already had. Scoped to what
+        // this login can see, like create's lookup. A 409 is safe here for the same reason as the
+        // one above: rename is gated.
         String newName = request.name().trim();
-        Exercise taken = dedupCandidates(access, newName, exercise.getTrackingType()).stream()
-                .filter(other -> !other.getId().equals(exercise.getId()))
-                .findFirst().orElse(null);
+        Exercise taken = newName.equalsIgnoreCase(exercise.getName()) ? null
+                : dedupCandidates(access, newName, exercise.getTrackingType()).stream()
+                        .filter(other -> !other.getId().equals(exercise.getId()))
+                        .findFirst().orElse(null);
         if (taken != null) {
             // The existing row's own spelling, which is the one the person will find in the picker.
             throw new ConflictException("There's already an exercise called \"" + taken.getName() + "\".");

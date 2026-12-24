@@ -16,9 +16,12 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
     long countByAccount_IdAndDeletedFalse(Long accountId);
 
 
-    // Every global (shared) exercise, plus this account's own exercises.
+    // Every global (shared) exercise, plus this account's own exercises. When both hold a name (the
+    // library gained one the household had made), the household's own comes first: CsvImportService
+    // takes the first of a name, and theirs is the one holding their History.
     @Query("SELECT e FROM Exercise e WHERE e.deleted = false AND ("
-            + "e.account IS NULL OR e.account.id = :accountId) ORDER BY e.name ASC")
+            + "e.account IS NULL OR e.account.id = :accountId) "
+            + "ORDER BY e.name ASC, CASE WHEN e.account IS NULL THEN 1 ELSE 0 END, e.id ASC")
     List<Exercise> findVisibleToAccount(@Param("accountId") Long accountId);
 
     Optional<Exercise> findByIdAndAccount_Id(Long id, Long accountId);

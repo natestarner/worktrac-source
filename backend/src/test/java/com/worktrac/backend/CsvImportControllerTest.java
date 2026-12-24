@@ -3,6 +3,9 @@ package com.worktrac.backend;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
+import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseRepository;
+import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.worktrac.backend.support.MutableClock;
 import com.worktrac.backend.billing.SubscriptionRepository;
@@ -68,6 +71,12 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private TestCodeCache testCodeCache;
+
+    @Autowired
+    private ExerciseRepository exerciseRepository;
+
+    @Autowired
+    private WorkoutSetRepository workoutSetRepository;
 
     @MockitoBean
     private EmailService emailService;
@@ -792,6 +801,21 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
                 "a household exercise nobody described stays undescribed");
         assertEquals(List.of("chest"), stringList(catalogRow("Barbell Bench Press").get("primaryMuscles")),
                 "a library exercise keeps the app's description");
+    }
+
+    // When the library has a name the household also made, imported sets join the household's own, where
+    // the rest of that lift's History is. The library row is the older one here, so its id sorts first.
+    @Test
+    void aNameTheLibraryAlsoHasImportsOntoTheHouseholdsOwn() throws Exception {
+        Exercise library = exerciseRepository.save(new Exercise(null, "Zorp Library Row"));
+        long mine = createExercise("Zorp Twin Row");
+        library.setName("Zorp Twin Row");
+        exerciseRepository.save(library);
+
+        JsonNode result = commitImport(personId, "Date,Exercise,Reps\n2026-06-01,Zorp Twin Row,10\n");
+
+        assertEquals(1, result.get("setCount").asInt(), result.toString());
+        assertTrue(workoutSetRepository.existsByExercise_IdAndPerson_IdNot(mine, -1L), "the set is on their own");
     }
 
     // A spreadsheet kept by hand: names or codes, any case. A word that is no muscle is dropped,
