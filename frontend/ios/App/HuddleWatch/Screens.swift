@@ -571,6 +571,8 @@ struct EveryoneView: View {
                 Text(workout.places[person.id]?.timed != nil ? workout.title(person.id) : workout.step(person.id) == nil ? "Not training" : rest != nil && !isUp ? "Resting" : "Set \(workout.setNumber(person.id))")
                     .font(.footnote)
                     .foregroundStyle(Color.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
             if let rest = rest {
