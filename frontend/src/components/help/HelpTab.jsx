@@ -863,8 +863,7 @@ export default function HelpTab() {
               once if that&rsquo;s OK. Huddle doesn&rsquo;t read your health data or save anything there.
               If you said no, everything else works the same, and you get the notifications. To change your
               answer, open the Apple Health app, tap your picture, then <T>Apps</T>, then Huddle, and turn{' '}
-              <T>Workouts</T> on or off. Starting a workout in another app on the same phone takes over, and
-              the notifications come instead.
+              <T>Workouts</T> on or off.
             </p>
           ) : null}
           <p>

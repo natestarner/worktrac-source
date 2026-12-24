@@ -223,9 +223,11 @@ the workout bar.
   guidelines (Privacy, "Pre-alert screens") allow only one button, which must lead to Apple's page, with no way to
   close and no hint about what to answer. The routine is paused while it's up, unless it is someone else's.
 - **Without the workout** (refused, turned off later, iOS 25 or older, another app's workout, a failure) nothing
-  else changes: the card counts the current step and the notifications come. A phone runs one workout at a time,
-  so one lost partway is not started again for that routine, or the two apps would keep taking it from each other.
-  The same rule means that starting a routine can end a workout another app is running on the phone.
+  else changes: the card counts the current step and the notifications come.
+- **Another app's workout on the same phone: unknown.** Apple's docs say an Apple Watch runs one session at a time and
+  a second one ends the first (`errorAnotherWorkoutSessionStarted`). They say nothing either way about an iPhone, so
+  no text in the app claims it. To be safe, a workout lost partway is not started again for that routine, or two
+  apps could keep taking it from each other.
 - **The entitlement** needs the HealthKit capability on the App ID (the `certificates` lane adds it), and
   `workout-processing` must NOT be in `UIBackgroundModes`: it is watch-only and App Store Connect refuses the
   upload (90112). CI builds unsigned, so Health can only be tried on a phone.
