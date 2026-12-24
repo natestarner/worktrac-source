@@ -4,10 +4,8 @@
       {
         "appIDs": ["R73HV8H48W.fitness.huddle.app"],
         "components": [
-          {
-            "/": "/join*",
-            "comment": "Shared routine links (/r/*) are left out on purpose: the App Store app out now has no page for them, so they open in the browser. Once the iPhone version that has it is live, add { \"/\": \"/r/*\" } to this list."
-          },
+          { "/": "/join*" },
+          { "/": "/r/*" },
           { "/": "/app/*" },
           { "/": "/checkout-complete*" }
         ]
