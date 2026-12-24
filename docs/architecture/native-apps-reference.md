@@ -113,10 +113,11 @@ only when all three agree. A missing half produces no error anywhere: the link j
 2. **The site vouches for the app.** `frontend/public/.well-known/apple-app-site-association.json`
    names both app IDs (`R73HV8H48W.fitness.huddle.app` and `….lower`; `R73HV8H48W` is the Apple
    Team ID), because lower and production serve the SAME frontend build; each app's entitlement
-   decides which domain it actually claims. Both claim `/join*`, `/app/*` and `/checkout-complete*`;
-   only Huddle Lower claims `/r/*` too. ⚠️ **The App Store app must not claim a page the version people
-   have can't show**: shared routine links stay in the browser until the iPhone version with that page
-   is live, then `/r/*` joins its list (one line, plus `appLinks.test.js`, which pins both).
+   decides which domain it actually claims. Both claim `/join*`, `/r/*`, `/app/*` and
+   `/checkout-complete*`. ⚠️ **The App Store app must not claim a page the version people have can't
+   show**: an app without the page opens on its home screen and the link is lost. So a new path starts
+   on Huddle Lower's list only, and joins the App Store app's once that version is live (one line, plus
+   `appLinks.test.js`, which pins both). `/r/*` waited for 2.2.0, live 2026-12-24.
    - `staticwebapp.config.json` keeps `/.well-known/*` out of the single-page fallback; without that
      exclusion iOS receives `index.html` (`appLinks.test.js` pins it).
    - **The file is stored as `.json` and the extensionless URL Apple fetches is a route `rewrite`
@@ -184,6 +185,9 @@ it always opens the app: both Nate's decisions of Dec 19.
 - **The tip is ours, not Apple's `SiriTipView`**: a native view can't sit in the page or scroll with it.
 - **Silent failure:** the phrase and intent reach iOS through `Metadata.appintents`, written by an Xcode build
   step. Without it everything compiles and Siri knows nothing, so `ios-simulator-app` checks the built app.
+- **iOS asks once before the phrase works** ("Do you want to turn them on?"), quoting our phrase with one of the
+  routines. After Cancel, Siri answers that Huddle "hasn't added support for that" until Siri is turned on for
+  Huddle in Apple's Shortcuts app (Nate hit both, 2026-12-23). The app can't read that switch, so Help explains it.
 - **Names are taught twice per launch.** Right after an install or update iOS is still indexing the app, and
   the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
   mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds

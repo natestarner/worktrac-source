@@ -111,8 +111,8 @@ recorded here as it lands:
   in-app routing of a link that opened the app, and the web host serving
   `/.well-known/apple-app-site-association`.
 - **The link-ownership file** (`feat/native-aasa-file`): `frontend/public/.well-known/apple-app-site-association.json`,
-  naming both apps under the Apple Team ID `R73HV8H48W` and claiming `/join*`, `/app/*` and
-  `/checkout-complete*` (Huddle Lower also `/r/*`; see `.claude/rules/native-apps.md`). After it deploys, `curl -i https://app.dev.huddle.fitness/.well-known/apple-app-site-association`
+  naming both apps under the Apple Team ID `R73HV8H48W` and claiming `/join*`, `/r/*`, `/app/*`
+  and `/checkout-complete*`. After it deploys, `curl -i https://app.dev.huddle.fitness/.well-known/apple-app-site-association`
   must return that JSON (not `index.html`) with `Content-Type: application/json`. That is also the
   first check that the deploy repo's Static Web Apps upload kept the dot directory. The first
   deploy served it as `application/octet-stream`: Static Web Apps takes a file's type from its
