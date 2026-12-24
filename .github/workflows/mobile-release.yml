@@ -69,7 +69,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     # GitHub drops a job that gets no Mac within 15 minutes, and every re-run needs a new approval. On
-    # 2026-12-24 four approvals of one release were lost that way. So a production build asks for three Macs
+    # 2026-12-24 three approvals of one release were lost that way. So a production build asks for three Macs
     # under one approval, and "Is this the copy that builds?" lets only the first to start go on.
     # A copy that never got a Mac still leaves the run red: read the copy that built.
     strategy:
