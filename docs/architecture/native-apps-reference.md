@@ -588,8 +588,9 @@ secrets sign and upload as Huddle.
   minutes. The 2.3.0 upload got none on four tries, three copies at once included; `macos-26` and
   `macos-15` jobs were dropped the same afternoon. The Intel Macs are a separate supply, started
   within two minutes and carry Xcode 26 but not 27. So the release asks for `macos-26-intel`,
-  `macos-15-intel` and `macos-26` under one approval. The simulator jobs stay on `macos-26`: they need
-  no approval, so re-run them. Go back to `xcode-27` and `27` before April 2027, once its jobs start
+  `macos-15-intel` and `macos-26` under one approval. The simulator check runs on
+  `macos-26-intel` too (43 minutes instead of about 25, but it starts at once); the phone flows stay on `macos-26`:
+  they gate nothing, so re-run them. Go back to `xcode-27` and `27` before April 2027, once its jobs start
   reliably.
 - **`Gemfile.lock` is committed** (from the first release run, 2026-10-24), so every release
   installs the same gems. There is no Ruby here: after bumping fastlane in the `Gemfile`, commit the

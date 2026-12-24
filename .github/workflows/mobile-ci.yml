@@ -58,8 +58,10 @@ jobs:
   ios-simulator:
     needs: [changed]
     if: needs.changed.outputs.run == 'true'
-    runs-on: macos-26
-    timeout-minutes: 45
+    # Intel: slower (43 minutes, against about 25), but it starts within a minute. On 2026-12-24 the Apple chip
+    # ones went to other people for hours, and GitHub drops a job that waits 15 minutes.
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: frontend
