@@ -5,5 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/../frontend/ios/App"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-swiftc -o "$out/watch-rules" Shared/WatchItem.swift App/WatchQueue.swift HuddleWatch/WatchWorkout.swift WatchTests/main.swift
-"$out/watch-rules"
+swiftc -o "$out/watch-rules" Shared/WatchItem.swift App/WatchQueue.swift HuddleWatch/{WatchWorkout,TimedRun,ExerciseSearch}.swift \
+  WatchTests/main.swift
+"$out/watch-rules" ../../../shared/exercise-search/cases.json ../../../shared/timed-player/cases.json

@@ -257,13 +257,15 @@ final class WatchLink: NSObject {
         struct Body: Encodable {
             let exerciseId: Int, weight: Double, reps: Int, durationSeconds: Int?
             let idempotencyKey: String, clientLoggedAt: String, routineRun: RoutineRun?
+            let elapsedSeconds: Int?, clockTimed: Bool?, weightNotRecorded: Bool?, repsNotRecorded: Bool?
         }
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return try? JSONEncoder().encode(Body(
             exerciseId: set.exerciseId, weight: set.weight, reps: set.reps, durationSeconds: set.durationSeconds,
             idempotencyKey: set.key, clientLoggedAt: time.string(from: Date(timeIntervalSince1970: set.loggedAt / 1000)),
-            routineRun: set.routineRun))
+            routineRun: set.routineRun, elapsedSeconds: set.elapsedSeconds, clockTimed: set.clockTimed,
+            weightNotRecorded: set.weightNotRecorded, repsNotRecorded: set.repsNotRecorded))
     }
 
     func finishBackgroundEvents(_ done: @escaping () -> Void) { backgroundDone = done }

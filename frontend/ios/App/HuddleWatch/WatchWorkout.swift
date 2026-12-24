@@ -12,6 +12,25 @@ struct WatchPlan: Codable {
         var at: Double?
     }
 
+    struct Exercise: Codable, Identifiable {
+        let id: Int
+        let name: String
+        let hold: Bool
+        let bodyweight: Bool
+        let aliases: [String]
+        let muscles: [String]
+        /// The household has its own of the same name: never listed.
+        var hidden: Bool?
+    }
+
+    /// One person's own numbers for an exercise.
+    struct Numbers: Codable {
+        let last: [SetFacts]
+        let today: [SetFacts]
+        /// The exercise they did after it last time.
+        let then: Int?
+    }
+
     struct Step: Codable {
         let stepId: Int?
         let exerciseId: Int
@@ -19,8 +38,42 @@ struct WatchPlan: Codable {
         let hold: Bool
         let bodyweight: Bool
         let target: String?
-        let last: [SetFacts]
-        let today: [SetFacts]
+    }
+
+    /// A timed routine, laid out for TimedRun.
+    struct Play: Codable {
+        struct Segment: Codable {
+            enum Kind: String, Codable { case ready, step, rest }
+            let kind: Kind
+            let step: Int
+            /// Nil when it waits for a tap.
+            let seconds: Int?
+        }
+
+        struct Step: Codable {
+            let stepId: Int?
+            let exerciseId: Int
+            let name: String
+            let round: Int?
+            let target: String?
+            let hold: Bool
+            /// What it saves.
+            let weight: Double
+            let unit: String
+            let reps: Int
+            let seconds: Int?
+            let weightNotRecorded: Bool
+            let repsNotRecorded: Bool
+        }
+
+        let segments: [Segment]
+        let steps: [Step]
+
+        /// About how long, from the steps that have a time.
+        var minutes: Int? {
+            let seconds = segments.filter { $0.kind != .ready }.compactMap(\.seconds).reduce(0, +)
+            return seconds > 0 ? max(1, Int((Double(seconds) / 60).rounded())) : nil
+        }
     }
 
     struct Routine: Codable, Identifiable {
@@ -28,13 +81,35 @@ struct WatchPlan: Codable {
         let name: String
         /// Starting it asks who is in.
         let family: Bool
+        let lastDone: Double?
+        /// Empty on a timed one, which has `play`.
         let steps: [Step]
+        let play: Play?
     }
 
     struct Active: Codable {
         let run: RoutineRun
         let index: Int
         let logged: [Int]
+        let timed: Timed?
+    }
+
+    struct Timed: Codable {
+        let play: Play
+        let state: TimedState
+    }
+
+    /// The workout under way on the iPhone, and the exercise it is at.
+    struct Workout: Codable {
+        let startedAt: Double
+        let at: Double
+        let exerciseId: Int
+    }
+
+    /// Exercises to choose from, under a heading.
+    struct Choice: Codable {
+        let title: String
+        let ids: [Int]
     }
 
     struct Person: Codable, Identifiable {
@@ -47,6 +122,9 @@ struct WatchPlan: Codable {
         let restTarget: Double
         let resting: Double?
         let active: Active?
+        let workout: Workout?
+        let lists: [Choice]
+        let numbers: [Int: Numbers]
         let routines: [Routine]
     }
 
@@ -54,6 +132,7 @@ struct WatchPlan: Codable {
     let at: Double
     let unit: String
     let activePersonId: Int?
+    let exercises: [Exercise]
     let people: [Person]
 }
 
@@ -63,16 +142,23 @@ struct WatchPlan: Codable {
 /// The Watch works from the last plan alone. What was done here since is laid over it, because the page that
 /// writes the plan is frozen while the iPhone is locked.
 struct WatchWorkout: Codable {
-    /// Where someone is in their routine.
+    /// Where someone is in their workout.
     struct Place: Codable {
-        let run: RoutineRun
-        var index: Int
-        var logged: [Int]
-        let startedOnWatch: Bool
+        /// Nil when they are training without a routine.
+        var run: RoutineRun?
+        var startedAt: Double
+        var index = 0
+        var logged: [Int] = []
+        /// The exercise on screen when it isn't the routine's own.
+        var exercise: Int?
+        var timed: TimedRun?
+        var startedOnWatch = false
+        /// The iPhone's plan has had this workout in it, so its absence later means it ended there.
+        var known = false
         var rev = 0
         var changedAt: Double
 
-        var key: String { "routine:\(run.key)" }
+        var key: String? { run.map { "routine:\($0.key)" } }
     }
 
     struct Rest: Equatable {
@@ -110,6 +196,8 @@ struct WatchWorkout: Codable {
     static let restCeiling = 600_000.0
     static let maxWeight = 9999.99
     static let daysKept = 0.5
+    /// Nothing done for this long: they went home without finishing.
+    static let forgottenAfter = 3 * 3_600_000.0
 
     // MARK: Reading
 
@@ -120,27 +208,50 @@ struct WatchWorkout: Codable {
 
     /// Their routine, when it is one the Watch can still draw.
     func routine(_ id: Int) -> WatchPlan.Routine? {
-        guard let place = places[id] else { return nil }
-        return person(id)?.routines.first { $0.id == place.run.routineId && !$0.steps.isEmpty }
+        guard let run = places[id]?.run else { return nil }
+        return person(id)?.routines.first { $0.id == run.routineId && !$0.steps.isEmpty }
     }
 
+    /// The exercise they are on: the routine's, or the one they picked.
     func step(_ id: Int) -> WatchPlan.Step? {
-        guard let routine = routine(id), let place = places[id] else { return nil }
-        return routine.steps[min(max(0, place.index), routine.steps.count - 1)]
+        guard let place = places[id], place.timed == nil else { return nil }
+        if let picked = place.exercise.flatMap(exercise) {
+            return WatchPlan.Step(
+                stepId: nil, exerciseId: picked.id, name: picked.name, hold: picked.hold, bodyweight: picked.bodyweight, target: nil)
+        }
+        guard let steps = routine(id)?.steps else { return nil }
+        return steps[min(max(0, place.index), steps.count - 1)]
     }
 
-    var training: [WatchPlan.Person] { people.filter { routine($0.id) != nil } }
+    func exercise(_ id: Int) -> WatchPlan.Exercise? { plan?.exercises.first { $0.id == id } }
+
+    func title(_ id: Int) -> String { places[id]?.run?.routineName ?? "Workout" }
+
+    var training: [WatchPlan.Person] { people.filter { step($0.id) != nil || places[$0.id]?.timed != nil } }
+
+    func last(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] { person(id)?.numbers[exerciseId]?.last ?? [] }
 
     /// Today's sets of an exercise: the plan's, plus those logged here that it doesn't have yet. The same
     /// set carries the same time in both.
     func today(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] {
         let since = finishedAt[id] ?? 0
         let mine = sets.filter { $0.personId == id && $0.exerciseId == exerciseId && $0.loggedAt > since }
-        let planned = (person(id)?.routines.lazy.flatMap(\.steps).first { $0.exerciseId == exerciseId }?.today ?? [])
+        let planned = (person(id)?.numbers[exerciseId]?.today ?? [])
             .filter { fact in (fact.at ?? .infinity) > since && !mine.contains { Self.same($0.loggedAt, fact.at) } }
         return (planned + mine.filter { !$0.undone }.map {
             WatchPlan.SetFacts(weight: $0.weight, reps: $0.reps, seconds: $0.durationSeconds, at: $0.loggedAt)
         }).sorted { ($0.at ?? 0) < ($1.at ?? 0) }
+    }
+
+    /// The exercises of this workout with their sets, the latest first.
+    func doneToday(_ id: Int) -> [(exerciseId: Int, sets: Int)] {
+        let started = places[id]?.startedAt ?? 0
+        let all = Set(sets.filter { $0.personId == id }.map(\.exerciseId))
+            .union((person(id)?.numbers ?? [:]).filter { !$0.value.today.isEmpty }.keys)
+        return all.compactMap { exercise -> (Int, Int, Double)? in
+            let done = today(id, exercise).filter { ($0.at ?? 0) >= started - 1000 }
+            return done.last.map { (exercise, done.count, $0.at ?? 0) }
+        }.sorted { $0.2 > $1.2 }.map { ($0.0, $0.1) }
     }
 
     private static func same(_ a: Double, _ b: Double?) -> Bool { b.map { abs(a - $0) < 1000 } ?? false }
@@ -148,8 +259,8 @@ struct WatchWorkout: Codable {
     /// What the next set starts from. The Log screen's own rule (utils/formulas.js#computePrefillDraft).
     func draft(_ id: Int) -> Draft {
         guard let step = step(id) else { return Draft(weight: 0, reps: 8, seconds: 30) }
-        let done = today(id, step.exerciseId)
-        guard let from = step.last.isEmpty ? done.last : step.last[min(done.count, step.last.count - 1)] else {
+        let done = today(id, step.exerciseId), last = last(id, step.exerciseId)
+        guard let from = last.isEmpty ? done.last : last[min(done.count, last.count - 1)] else {
             return Draft(weight: 0, reps: 8, seconds: 30)
         }
         return Draft(weight: from.weight, reps: from.reps, seconds: from.seconds ?? 30)
@@ -159,7 +270,7 @@ struct WatchWorkout: Codable {
 
     /// The rest someone is in, wherever their last set was logged.
     func rest(_ id: Int, now: Double) -> Rest? {
-        guard let person = person(id), person.rest else { return nil }
+        guard let person = person(id), person.rest, places[id]?.timed == nil else { return nil }
         let mine = sets.filter { $0.personId == id }
         let planned = person.resting.flatMap { start in
             mine.contains { $0.undone && Self.same($0.loggedAt, start) } ? nil : start
@@ -178,15 +289,29 @@ struct WatchWorkout: Codable {
     /// Forward only, past steps already done, like the page's own Next (utils/routineProgress.js).
     func nextIndex(_ id: Int) -> Int? {
         guard let routine = routine(id), let place = places[id] else { return nil }
+        // Away on an exercise of their own: back to where they were.
+        if place.exercise != nil, !place.logged.contains(place.index) { return place.index }
         return routine.steps.indices.first { $0 > place.index && !place.logged.contains($0) }
     }
 
+    /// As many sets of it as last time, so what they want now is the next exercise.
+    func isDone(_ id: Int) -> Bool {
+        guard let step = step(id) else { return false }
+        let planned = last(id, step.exerciseId).count
+        return planned > 0 && today(id, step.exerciseId).count >= planned
+    }
+
+    /// With no routine to say what is next: what they did after this one last time.
+    func suggestion(_ id: Int) -> WatchPlan.Exercise? {
+        guard routine(id) == nil, let step = step(id), let then = person(id)?.numbers[step.exerciseId]?.then,
+              !doneToday(id).contains(where: { $0.exerciseId == then }) else { return nil }
+        return exercise(then)
+    }
+
     func summary(_ id: Int, now: Double) -> Summary {
-        let started = places[id].flatMap { Self.ms($0.run.startedAt) } ?? now
-        let exercises = Set(routine(id)?.steps.map(\.exerciseId) ?? [])
-        let done = exercises.map { exercise in today(id, exercise).filter { ($0.at ?? 0) >= started - 1000 }.count }
+        let done = doneToday(id)
         return Summary(
-            seconds: Int(max(0, now - started) / 1000), sets: done.reduce(0, +), exercises: done.filter { $0 > 0 }.count)
+            seconds: Int(max(0, now - (places[id]?.startedAt ?? now)) / 1000), sets: done.reduce(0) { $0 + $1.sets }, exercises: done.count)
     }
 
     /// Sets that exist nowhere but here.
@@ -210,24 +335,53 @@ struct WatchWorkout: Codable {
             personId = new.activePersonId ?? new.people.first?.id
         }
         let waiting = held.union(outbox.map(\.key))
-        for person in new.people {
-            if let place = places[person.id], waiting.contains(place.key) || place.changedAt > new.at { continue }
-            guard let active = person.active else {
-                places[person.id] = nil
-                continue
-            }
-            var place = places[person.id]?.run.key == active.run.key
-                ? places[person.id]!
-                : Place(run: active.run, index: active.index, logged: [], startedOnWatch: false, changedAt: new.at)
-            // Finished here a moment ago, and the iPhone hasn't heard.
-            if let finished = finishedAt[person.id], (Self.ms(active.run.startedAt) ?? .infinity) < finished { continue }
-            place.index = active.index
-            place.logged = Array(Set(place.logged).union(active.logged)).sorted()
-            places[person.id] = place
-        }
+        for person in new.people { follow(person, at: new.at, waiting: waiting, now: now) }
         plan = new
         let oldest = now - Self.daysKept * 86_400_000
         sets.removeAll { set in set.loggedAt < oldest && !outbox.contains { $0.key == set.key } }
+    }
+
+    /// Where the iPhone says they are, unless they have moved on here since.
+    private mutating func follow(_ person: WatchPlan.Person, at: Double, waiting: Set<String>, now: Double) {
+        let id = person.id, held = places[id], finished = finishedAt[id] ?? 0
+        if let held = held {
+            let setWaiting = sets.contains { $0.personId == id && $0.loggedAt >= held.startedAt && waiting.contains($0.key) }
+            if held.changedAt > at || held.key.map(waiting.contains) ?? setWaiting { return }
+        }
+        if let active = person.active {
+            let started = Self.ms(active.run.startedAt) ?? at
+            // Finished here a moment ago, and the iPhone hasn't heard.
+            if started < finished { return }
+            var place = held?.run?.key == active.run.key ? held! : Place(run: active.run, startedAt: started, changedAt: at)
+            if place.index != active.index { place.exercise = nil }
+            place.index = active.index
+            place.logged = Array(Set(place.logged).union(active.logged)).sorted()
+            if let timed = active.timed { place.timed = TimedRun(timed.play, state: timed.state) }
+            place.known = true
+            places[id] = place
+            return
+        }
+        guard let workout = person.workout, workout.at > finished, now - workout.at < Self.forgottenAfter else {
+            if held?.run != nil || held?.known == true { places[id] = nil }
+            return
+        }
+        var place = held?.run == nil && held != nil ? held! : Place(startedAt: workout.startedAt, exercise: workout.exerciseId, changedAt: at)
+        // A set logged on the iPhone after the last thing done here. Otherwise they may have moved on already.
+        if workout.at > place.changedAt { place.exercise = workout.exerciseId }
+        place.startedAt = min(place.startedAt, workout.startedAt)
+        place.known = true
+        places[id] = place
+    }
+
+    /// Drops workouts nobody finished.
+    mutating func expire(now: Double) {
+        for id in places.keys where now >= lapsesAt(id) { places[id] = nil }
+    }
+
+    /// When a workout counts as forgotten, if nothing more happens in it.
+    func lapsesAt(_ id: Int) -> Double {
+        let set = sets.last { $0.personId == id }?.loggedAt ?? 0
+        return max(places[id]?.changedAt ?? 0, set) + Self.forgottenAfter
     }
 
     mutating func confirm(_ receipts: Set<String>) { outbox.removeAll { receipts.contains($0.receipt) } }
@@ -241,32 +395,47 @@ struct WatchWorkout: Codable {
         let group = ids.count > 1 ? UUID().uuidString.lowercased() : nil
         for id in ids where person(id) != nil {
             // The one they were in, if any, ends by being replaced, as on the iPhone.
-            if places[id] != nil { endRoutine(id, now: now) }
+            endRoutine(id, now: now)
             let run = RoutineRun(
                 key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name,
                 startedAt: Self.iso(now), groupKey: group)
-            places[id] = Place(run: run, index: 0, logged: [], startedOnWatch: true, changedAt: now)
+            places[id] = Place(
+                run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true, changedAt: now)
             tell(id)
         }
         if let first = ids.first, !ids.contains(personId ?? -1) { personId = first }
     }
 
+    /// Any exercise, with a routine or without one. One the routine has is its own step.
+    mutating func pick(_ exerciseId: Int, for id: Int, now: Double) {
+        guard exercise(exerciseId) != nil else { return }
+        let steps = routine(id)?.steps ?? [], logged = places[id]?.logged ?? []
+        let same = steps.indices.filter { steps[$0].exerciseId == exerciseId }
+        if let index = same.first(where: { !logged.contains($0) }) ?? same.first {
+            go(to: index, for: id, now: now)
+            return
+        }
+        if places[id] == nil { places[id] = Place(startedAt: now, startedOnWatch: true, changedAt: now) }
+        places[id]?.exercise = exerciseId
+        places[id]?.changedAt = now
+        endRest(id, now: now)
+    }
+
     mutating func log(_ draft: Draft, for id: Int, now: Double) {
         guard let plan = plan, let login = login, let step = step(id), var place = places[id] else { return }
         var run = place.run
-        run.stepId = step.stepId
+        run?.stepId = step.stepId
         let set = WatchSet(
             key: UUID().uuidString.lowercased(), personId: id, exerciseId: step.exerciseId, exerciseName: step.name,
             unit: plan.unit, weight: draft.weight, reps: step.hold ? 0 : draft.reps,
             durationSeconds: step.hold ? max(1, draft.seconds) : nil, loggedAt: now, routineRun: run)
         sets.append(set)
         send(WatchItem(key: set.key, login: login, set: set))
-        if !place.logged.contains(place.index) {
-            place.logged.append(place.index)
-            place.changedAt = now
-            places[id] = place
-            tell(id)
-        }
+        place.changedAt = now
+        let isNew = place.run != nil && place.exercise == nil && !place.logged.contains(place.index)
+        if isNew { place.logged.append(place.index) }
+        places[id] = place
+        if isNew { tell(id) }
     }
 
     mutating func undo(_ id: Int) {
@@ -281,10 +450,32 @@ struct WatchWorkout: Codable {
     }
 
     mutating func go(to index: Int, for id: Int, now: Double) {
-        guard let routine = routine(id), routine.steps.indices.contains(index), places[id]?.index != index else { return }
+        guard let routine = routine(id), let place = places[id], routine.steps.indices.contains(index),
+              place.index != index || place.exercise != nil else { return }
         places[id]?.index = index
+        places[id]?.exercise = nil
+        endRest(id, now: now)
         places[id]?.changedAt = now
         tell(id)
+    }
+
+    /// A tap in a timed routine.
+    mutating func play(_ id: Int, now: Double, _ tap: (inout TimedRun, Double) -> Void) {
+        guard var run = places[id]?.timed else { return }
+        tap(&run, now)
+        places[id]?.timed = run
+        places[id]?.changedAt = now
+        tell(id)
+    }
+
+    /// The end of a timed routine: what was done is saved, or nothing is, and the workout is over.
+    mutating func finishTimed(_ id: Int, saving: Bool, now: Double) {
+        guard let login = login, let place = places[id], let run = place.run, let timed = place.timed?.at(now) else { return }
+        for set in saving ? timed.sets(for: id, run: run) : [] {
+            sets.append(set)
+            send(WatchItem(key: set.key, login: login, set: set))
+        }
+        finish(id, now: now)
     }
 
     /// The workout is over: their routine, and the workout around it.
@@ -302,19 +493,17 @@ struct WatchWorkout: Codable {
     }
 
     private mutating func endRoutine(_ id: Int, now: Double) {
-        guard places[id] != nil else { return }
-        places[id]?.changedAt = now
-        tell(id, ended: now)
+        if places[id]?.run != nil { tell(id, ended: now) }
         places[id] = nil
     }
 
     private mutating func tell(_ id: Int, ended: Double? = nil) {
-        guard let login = login, var place = places[id] else { return }
+        guard let login = login, var place = places[id], let run = place.run, let key = place.key else { return }
         place.rev += 1
         places[id] = place
-        send(WatchItem(key: place.key, rev: place.rev, login: login, routine: WatchRoutine(
-            personId: id, run: place.run, index: place.index, loggedSteps: place.logged,
-            startedOnWatch: place.startedOnWatch, ended: ended)))
+        send(WatchItem(key: key, rev: place.rev, login: login, routine: WatchRoutine(
+            personId: id, run: run, index: place.index, loggedSteps: place.logged,
+            startedOnWatch: place.startedOnWatch, ended: ended, timed: place.timed?.state)))
     }
 
     private mutating func send(_ item: WatchItem) {

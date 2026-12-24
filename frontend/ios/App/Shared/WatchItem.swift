@@ -37,6 +37,11 @@ struct WatchSet: Codable, Equatable {
     let loggedAt: Double
     let routineRun: RoutineRun?
     var undone = false
+    /// A step of a timed routine, as its review saves one (frontend/src/utils/timedReview.js#rowSet).
+    var elapsedSeconds: Int?
+    var clockTimed: Bool?
+    var weightNotRecorded: Bool?
+    var repsNotRecorded: Bool?
 }
 
 struct RoutineRun: Codable, Equatable {
@@ -57,6 +62,33 @@ struct WatchRoutine: Codable, Equatable {
     let startedOnWatch: Bool
     /// When it was ended on the Watch.
     var ended: Double?
+    var timed: TimedState?
+}
+
+/// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the
+/// wall clock, so this only has to travel when someone taps something.
+struct TimedState: Codable, Equatable {
+    struct Result: Codable, Equatable {
+        var seconds: Int?
+        var skipped: Bool
+        var endedAt: Double?
+        var clockTimed: Bool
+        /// Logged from the iPhone's Log screen meanwhile, so never saved again.
+        var saved: Bool
+    }
+
+    var seg = 0
+    var segStartedAt: Double
+    var pausedAt: Double?
+    var extra = 0
+    var startedAt: Double
+    var pausedMs = 0.0
+    var lastActionAt: Double
+    var over = false
+    var endedAt: Double?
+    /// By step.
+    var results: [Int: Result] = [:]
+    var undone: [Int: Result] = [:]
 }
 
 struct WatchFinish: Codable, Equatable {
