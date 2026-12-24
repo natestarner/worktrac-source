@@ -99,15 +99,10 @@ final class LiveActivityCard {
     /// (WorkoutSessionPlugin).
     private var ahead: [Face] = []
     private var timer: Timer?
-    /// The change whose notification has been taken back, and how long before it that happens.
-    private var quieted: Date?
-    private static let quietLead: TimeInterval = 2
 
     private var current: Card? {
         Card.activities.first(where: { $0.activityState == .active || $0.activityState == .stale })
     }
-
-    private var isUp: Bool { current != nil && ActivityAuthorizationInfo().areActivitiesEnabled }
 
     func show(_ face: Face, ahead: [Face]) {
         asked = true
@@ -120,9 +115,7 @@ final class LiveActivityCard {
         timer?.invalidate()
         timer = nil
         guard let next = ahead.first?.at else { return }
-        // First to take back the step's notification, then to make the change.
-        let wake = quieted == next ? next : next.addingTimeInterval(-Self.quietLead)
-        timer = Timer.scheduledTimer(withTimeInterval: max(0, wake.timeIntervalSinceNow), repeats: false) { _ in
+        timer = Timer.scheduledTimer(withTimeInterval: max(0, next.timeIntervalSinceNow), repeats: false) { _ in
             Task { @MainActor in LiveActivityCard.shared.moveOn() }
         }
     }
@@ -133,42 +126,23 @@ final class LiveActivityCard {
         while let first = ahead.first, let at = first.at, at.timeIntervalSinceNow <= 0.05 { due = ahead.removeFirst() }
         if let due = due {
             enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate) }
-            // In sight, the page has its own sound. With no card up, the step's notification was left alone.
-            if isUp, UIApplication.shared.applicationState != .active { Self.playStepSound() }
-        }
-        if let next = ahead.first?.at, next.timeIntervalSinceNow <= Self.quietLead + 0.05 {
-            quieted = next
-            if isUp { Self.takeBackNotification(for: next) }
+            if let at = due.at { Self.clearNotifications(before: at) }
         }
         waitForNext()
     }
 
-    /// The page left a notification for every coming step (lib/native/notifications.js), for when this
-    /// process is stopped or the card isn't there. Each is taken back only seconds before the card says the
-    /// same thing, so if iOS stops us the rest still come.
-    private static func takeBackNotification(for at: Date) {
+    /// Each step's notification (lib/native/notifications.js) replaces the one before, so a routine leaves
+    /// one on the Lock Screen and never a pile. The page clears the last one when Huddle is opened.
+    private static func clearNotifications(before at: Date) {
         let center = UNUserNotificationCenter.current()
-        center.getPendingNotificationRequests { requests in
-            let ids = requests.filter { request in
+        center.getDeliveredNotifications { delivered in
+            let ids = delivered.map { $0.request }.filter { request in
                 guard let extra = request.content.userInfo["cap_extra"] as? [String: Any],
                       extra["kind"] as? String == "step",
                       let its = (extra["at"] as? NSNumber)?.doubleValue else { return false }
-                return abs(its.asDate.timeIntervalSince(at)) < 1
+                return its.asDate < at.addingTimeInterval(-0.5)
             }.map { $0.identifier }
-            center.removePendingNotificationRequests(withIdentifiers: ids)
-        }
-    }
-
-    /// A notification with a sound and no words: iOS plays it and shows nothing. Not the card's own alert
-    /// (AlertConfiguration), which made no sound on a locked phone whose screen was dark (2026-12-24), and
-    /// not audio of our own, which needs a background mode Apple refuses for a beep. It obeys the silent
-    /// switch and Focus like any other notification.
-    private static func playStepSound() {
-        let content = UNMutableNotificationContent()
-        content.sound = UNNotificationSound(named: UNNotificationSoundName("step.wav"))
-        let request = UNNotificationRequest(identifier: "huddle-step-sound", content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error = error { CAPLog.print("[live-activity] no step sound:", error.localizedDescription) }
+            center.removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
 

@@ -858,7 +858,7 @@ export default function HelpTab() {
             <p>
               Your <strong>Lock Screen</strong> shows the step you&rsquo;re on and its time, or your rest
               timer between sets (iOS 16.2 or later). With iOS 26 or later it can also move on to each
-              step while your phone is locked, with one short sound instead of a notification. For that
+              step while your phone is locked, and each step&rsquo;s notification replaces the last. For that
               Huddle runs a workout with Apple Health while a routine plays, and your iPhone asks you
               once if that&rsquo;s OK. Huddle doesn&rsquo;t read your health data or save anything there.
               If you said no, everything else works the same, and you get the notifications. To change your

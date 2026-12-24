@@ -123,8 +123,7 @@ export async function scheduleStepAlerts(items) {
         body: item.body,
         sound: BEEP,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
-        // `at` lets the Lock Screen card take this one back when it says the step itself
-        // (LiveActivityPlugin.swift), so a step is never announced twice.
+        // `at` lets the native side clear each one as the next arrives (LiveActivityPlugin.swift).
         extra: { kind: STEP_KIND, at: item.at },
       })),
     });
@@ -137,7 +136,14 @@ export async function scheduleStepAlerts(items) {
 export async function cancelStepAlerts() {
   if (!isNativeApp()) return;
   try {
-    await cancelPending((await plugin()).LocalNotifications, STEP_KIND);
+    const { LocalNotifications: notifications } = await plugin();
+    await cancelPending(notifications, STEP_KIND);
+    // Those already on the Lock Screen are old news once Huddle is open, and only then: "Routine
+    // complete" has to wait for the person to see it.
+    if (document.visibilityState !== 'visible') return;
+    const { notifications: delivered } = await notifications.getDeliveredNotifications();
+    const ours = delivered.filter((n) => n.extra?.kind === STEP_KIND);
+    if (ours.length > 0) await notifications.removeDeliveredNotifications({ notifications: ours });
   } catch (error) {
     note('failed cancelling step alerts:', error);
   }
