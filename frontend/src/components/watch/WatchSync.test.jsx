@@ -8,14 +8,18 @@ const native = vi.hoisted(() => ({
   onChange: null, forgetWatchSets: vi.fn(), openOnWatch: vi.fn(), publishToWatch: vi.fn(),
   listenForWatch: vi.fn((fn) => { native.onChange = fn; return () => {}; }),
 }));
-const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, applyWatchRoutine: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
+const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
 const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
+const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
+const live = vi.hoisted(() => ({ session: null, history: [] }));
 const work = vi.hoisted(() => ({ takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
 vi.mock('../../lib/watchSets', () => ({ takeWatchSets: work.takeWatchSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));
+vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: () => timed }));
+vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: () => ({ exercises: [] }) }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ui }));
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ account: { id: 1, defaultUnit: 'kg' }, user: { id: 2 }, people: [{ id: 7, name: 'Sam' }, { id: 8, name: 'Max' }] }),
@@ -23,8 +27,8 @@ vi.mock('../../context/AuthContext', () => ({
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => id === 7 }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: work.useRoutines }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
-vi.mock('../../hooks/useHistory', () => ({ useHistory: () => ({ history: [], updatedAt: 0 }) }));
-vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: () => ({ session: null }) }));
+vi.mock('../../hooks/useHistory', () => ({ useHistory: () => ({ history: live.history, updatedAt: 0 }) }));
+vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: () => ({ session: live.session }) }));
 
 const client = new QueryClient();
 const ui_ = () => <QueryClientProvider client={client}><WatchSync /></QueryClientProvider>;
@@ -34,6 +38,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   app.routinePlacesByPerson = {};
+  app.watchRunsByPerson = {};
+  timed.run = null;
+  Object.assign(live, { session: null, history: [] });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -106,4 +113,31 @@ it('opens Huddle on the Watch when a routine starts here, not when one was alrea
   app.routinePlacesByPerson = { 7: { run: { key: 'b' }, index: 0, loggedSteps: [] } };
   view.rerender(ui_());
   expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+});
+
+it('opens Huddle on the Watch for a workout with no routine, once it starts', () => {
+  const view = render(ui_());
+  held();
+  expect(native.openOnWatch).not.toHaveBeenCalled();
+  live.session = { id: 5, startedAt: '2026-12-24T12:00:00Z' };
+  live.history = [{ id: 5, startedAt: '2026-12-24T12:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 1, reps: 1, createdAt: '2026-12-24T12:00:00Z' }] }] }];
+  view.rerender(ui_());
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+});
+
+it('hands a timed routine to the player, and clears it once the Watch saved it', () => {
+  app.watchRunsByPerson = { 7: ['old'] };
+  render(ui_());
+  const run = { key: 'a', routineId: 3 };
+  held({ routines: [
+    { key: 'm', personId: 7, run, timed: { seg: 2 }, startedOnWatch: true },
+    { key: 'n', personId: 7, run: { key: 'old' }, timed: { seg: 1 }, startedOnWatch: true },
+  ] });
+  expect(timed.takeFromWatch.mock.calls.map(([x]) => [x.run.key, x.state.seg, x.isNew])).toEqual([['a', 2, true], ['old', 1, false]]);
+  held({ routines: [{ key: 'm', personId: 7, run, ended: Date.now(), startedOnWatch: true }] });
+  expect(timed.clear).not.toHaveBeenCalled(); // another run is on this phone, or none
+  timed.run = { people: [{ personId: 7, runKey: 'a', to: null }] };
+  render(ui_());
+  held({ routines: [{ key: 'm', personId: 7, run, ended: Date.now(), startedOnWatch: true }] });
+  expect(timed.clear).toHaveBeenCalledWith({ ended: true });
 });

@@ -19,6 +19,7 @@ import {
   back as backIn,
   catchUp,
   createRun,
+  currentPeople,
   cueBetween,
   checkAll as checkAllIn,
   done as doneIn,
@@ -34,6 +35,8 @@ import {
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
+import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
+import { watchRunsWorkout } from '../lib/watchRunning';
 import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
   applySnapshot,
@@ -174,6 +177,8 @@ export function TimedPlayProvider({ children }) {
       const current = runRef.current;
       if (document.visibilityState === 'hidden') {
         if (current?.status !== PLAYING) return;
+        // The Watch carrying this run on taps the wrist at each change itself.
+        if (watchRunsWorkout() && currentPeople(current).length === 1) return;
         const names = Object.fromEntries(current.steps.map((s) => [s.exerciseId, s.exerciseName]));
         scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null));
       } else {
@@ -353,8 +358,9 @@ export function TimedPlayProvider({ children }) {
   // review yet is told first (closeRun), or it would go on offering the routine to everyone else. Not
   // after it was discarded offline and the app closed; the server's own limit covers that.
   const closingRef = useRef(new Set());
-  const clear = useCallback(() => {
-    const current = runRef.current;
+  // `ended`: finished on the Apple Watch, so this run may still be playing here.
+  const clear = useCallback(({ ended = false } = {}) => {
+    const current = ended && runRef.current ? endIn(runRef.current, Date.now()) : runRef.current;
     const key = groupKeyOf(current);
     if (key && isStarterRun(current) && !current.group?.closed && current.status === REVIEW) {
       versionRef.current = Math.max(versionRef.current + 1, Date.now());
@@ -470,6 +476,30 @@ export function TimedPlayProvider({ children }) {
     [navigate, queryClient, startRoutine, startRoutineTogether, startWorkoutFor, update],
   );
 
+  // The Apple Watch moved this run on while this page was frozen, or started one (components/watch/
+  // WatchSync.jsx). Taken as it is there: both run on the same wall clock. Never over another run on this
+  // device, and `isNew` only for one this device hasn't seen, so a late answer can't bring back a saved one.
+  const takeFromWatch = useCallback(
+    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, isNew }) =>
+      update((current) => {
+        if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) ? withWatchState(current, personId, state) : current;
+        const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
+        if (!routine) return current;
+        const created = createRun({
+          key,
+          routineId,
+          routineName: routineName ?? routine.name,
+          steps: watchSteps(routine, personId),
+          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, freshWorkout: false }],
+          now: state.startedAt,
+          rounds: roundsOf(routine),
+          roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
+        });
+        return withWatchState({ ...created, minimized: true }, personId, state);
+      }),
+    [queryClient, update],
+  );
+
   // Joins a family routine running on someone else's phone (an invitation's link, or Join on the
   // routine), as `personId`, from the group the caller just read (`view`, with this device's clock
   // `offset`). The person keeps the run the starter named for them when they were picked; anyone else
@@ -579,6 +609,7 @@ export function TimedPlayProvider({ children }) {
       includes: (personId) => personId != null && ids.has(String(personId)),
       start,
       follow,
+      takeFromWatch,
       openPlayer,
       // The group as last heard: { view, heardAt } for this run's group, else nulls (phase 6).
       group: groupState.key != null && groupState.key === groupKey ? groupState : { key: null, view: null, heardAt: null },
@@ -586,7 +617,7 @@ export function TimedPlayProvider({ children }) {
       following: isFollowing(run),
       ...actions,
     };
-  }, [run, scopeKey, state.scopeKey, start, follow, openPlayer, actions, groupState, groupKey, role]);
+  }, [run, scopeKey, state.scopeKey, start, follow, takeFromWatch, openPlayer, actions, groupState, groupKey, role]);
 
   return <TimedPlayContext.Provider value={value}>{children}</TimedPlayContext.Provider>;
 }
@@ -602,6 +633,7 @@ const NOTHING = {
   includes: () => false,
   start: () => {},
   follow: () => 'unreadable',
+  takeFromWatch: () => {},
   openPlayer: () => {},
   group: { key: null, view: null, heardAt: null },
   role: null,

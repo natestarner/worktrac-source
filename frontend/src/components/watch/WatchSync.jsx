@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useUI } from '../../context/UIContext';
 import { asksWhoIsDoingIt } from '../routines/asksWho';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -9,6 +10,7 @@ import { useExercises } from '../../hooks/useExercises';
 import { useHistory } from '../../hooks/useHistory';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useOutboxPending } from '../../hooks/useOutboxCount';
+import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { endWorkoutNow } from '../../lib/endWorkout';
@@ -16,8 +18,11 @@ import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '..
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { setWatchRunsWorkout } from '../../lib/watchRunning';
 import { takeWatchSets } from '../../lib/watchSets';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
-import { WATCH_PLAN_VERSION, watchPerson } from '../../utils/watchPlan';
+import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
+import { isTheirsAlone, watchTimed } from '../../utils/watchTimed';
+import { starterExercises } from '../log/starterExercises';
 import { usePlayPeople } from '../timed/playPeople';
 
 // Keeps the Apple Watch and this page in step (lib/native/watch.js). Mounted once, in AppShell, so only
@@ -49,10 +54,11 @@ export default function WatchSync() {
 function useTakeFromWatch(login) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { applyWatchRoutine, endRoutineFor, setRestTimer } = useAppState();
+  const { applyWatchRoutine, endRoutineFor, setRestTimer, watchRunsByPerson } = useAppState();
+  const timedPlay = useTimedPlay();
   const { startRestTimer, clearRestTimer } = useUI();
   const latest = useRef();
-  latest.current = { people, applyWatchRoutine, endRoutineFor, setRestTimer, startRestTimer, clearRestTimer };
+  latest.current = { people, applyWatchRoutine, endRoutineFor, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
 
   return useCallback((held) => {
     if (held.login !== login) return; // another sign-in's: native keeps it for them
@@ -67,7 +73,10 @@ function useTakeFromWatch(login) {
     for (const routine of held.routines ?? []) {
       const { personId, run, ended } = routine;
       if (!ended) {
+        // A run this page has had before and no longer has was ended here: only a new one opens the player.
+        const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
         app.applyWatchRoutine(routine);
+        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, isNew });
         continue;
       }
       // With the time it ended on the Watch. AppStateContext's own watcher queues a second end when the
@@ -76,6 +85,8 @@ function useTakeFromWatch(login) {
         personId, key: run.key, routineName: run.routineName ?? null, endedAt: new Date(ended).toISOString(),
       });
       app.endRoutineFor(personId, run.key);
+      // Saved or thrown away on the Watch, so there is nothing left to review here.
+      if (isTheirsAlone(app.timedPlay.run, personId, run.key)) app.timedPlay.clear({ ended: true });
     }
 
     // The rest that is still running, for whoever last logged on the Watch.
@@ -106,6 +117,7 @@ function useTakeFromWatch(login) {
 function WatchPlan({ login, people, account, unit }) {
   const { activePersonId, routinePlacesByPerson, restTimersByPerson } = useAppState();
   const queued = useOutboxPending();
+  const { exercises } = useExercises();
   const asksWho = people.length > 1 && asksWhoIsDoingIt(account);
   const [parts, setParts] = useState({});
   const report = useCallback((id, part) => setParts((held) => ({ ...held, [id]: part })), []);
@@ -114,6 +126,7 @@ function WatchPlan({ login, people, account, unit }) {
     v: WATCH_PLAN_VERSION,
     unit,
     activePersonId,
+    exercises: watchExercises(exercises ?? []),
     people: people.map((p) => parts[p.id] && { ...parts[p.id], resting: restTimersByPerson?.[p.id]?.startedAt ?? null }).filter(Boolean),
   };
   const sent = JSON.stringify([login, plan, !queued]);
@@ -135,26 +148,31 @@ function WatchPlan({ login, people, account, unit }) {
     };
   }, [sent]);
 
-  // A routine started here opens Huddle on the Watch. Only a start: not a relaunch in the middle of one.
-  const running = people.map((p) => routinePlacesByPerson?.[p.id]?.run?.key).filter(Boolean);
+  // A workout started here, with a routine or without one, opens Huddle on the Watch. Only a start: not a
+  // relaunch in the middle of one, so nothing counts until everyone's part is in.
+  const ready = people.every((p) => parts[p.id]);
+  const running = people.flatMap((p) => [routinePlacesByPerson?.[p.id]?.run?.key, parts[p.id]?.workout && `workout-${p.id}`]).filter(Boolean);
   const seen = useRef(null);
   const runs = running.join();
   useEffect(() => {
+    if (!ready) return;
     const known = seen.current;
     seen.current = new Set(runs.split(','));
     if (known && runs && runs.split(',').some((key) => !known.has(key))) openOnWatch();
-  }, [runs]);
+  }, [ready, runs]);
 
   return people.map((person) => (
-    <WatchPersonPart key={person.id} person={person} unit={unit} asksWho={asksWho} place={routinePlacesByPerson?.[person.id] ?? null} onPart={report} />
+    <WatchPersonPart key={person.id} person={person} unit={unit} asksWho={asksWho} playsTimed={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES)} place={routinePlacesByPerson?.[person.id] ?? null} onPart={report} />
   ));
 }
 
 // One person's part, from the same hooks the screens read. Renders nothing.
-function WatchPersonPart({ person, unit, asksWho, place, onPart }) {
+function WatchPersonPart({ person, unit, asksWho, playsTimed, place, onPart }) {
   const colorOf = usePlayPeople();
   const { routines } = useRoutines(person.id);
   const { exercises } = useExercises();
+  const { exercises: theirs } = usePersonExercises(person.id);
+  const { run: played, following } = useTimedPlay();
   const { history, updatedAt } = useHistory(person.id, { fetch: false });
   const { session } = useLiveSession(person.id);
   const entries = useSessionEntries({
@@ -164,9 +182,12 @@ function WatchPersonPart({ person, unit, asksWho, place, onPart }) {
     liveOnly: true,
     confirmedAfter: updatedAt ?? 0,
   });
+  const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
+  const timed = !following && isTheirsAlone(played, person.id, place?.run?.key) ? watchTimed(played, { personId: person.id, unit, exerciseOf }) : null;
   const part = JSON.stringify(watchPerson({
-    person, unit, color: colorOf(person.id).color, active: place, routines, history, liveSessionId: session?.id ?? null,
-    entries, exercises: exercises ?? [], asksWho,
+    person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session, entries,
+    exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
+    starters: starterExercises(exercises).map((e) => e.id), asksWho, playsTimed,
   }));
   useEffect(() => onPart(person.id, JSON.parse(part)), [onPart, person.id, part]);
   return null;

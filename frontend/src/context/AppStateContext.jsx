@@ -222,6 +222,11 @@ export function selectRoutinePlacesByPerson(byPerson) {
   );
 }
 
+// The runs taken from the Apple Watch, ended ones included (APPLY_WATCH_ROUTINE).
+export function selectWatchRunsByPerson(byPerson) {
+  return Object.fromEntries(Object.entries(byPerson).map(([personId, slice]) => [personId, slice.watchRuns ?? []]));
+}
+
 // The shape every check-in draft starts from, so a patch against a null draft still produces a
 // complete one rather than an object with holes in it.
 const EMPTY_CHECK_IN_DRAFT = { bodyWeight: '', note: '', visibleToPerson: true };
@@ -818,6 +823,7 @@ export function AppStateProvider({ children }) {
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
   const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
+  const watchRunsByPerson = useMemo(() => selectWatchRunsByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
     () => ({
@@ -826,10 +832,11 @@ export function AppStateProvider({ children }) {
       restTimersByPerson,
       activeRoutinesByPerson,
       routinePlacesByPerson,
+      watchRunsByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

@@ -1,0 +1,84 @@
+// A timed routine on the Apple Watch (utils/watchPlan.js). The Watch runs it by the player's own rules
+// (utils/timedPlay.js; its copy is ios/App/Shared/TimedRun.swift) from the segments built here, and says
+// where it is in a `state` this page can take over, and the other way round. Everything in a state is a
+// wall-clock time or a result, so the two need no more than one message for each tap.
+import { buildPlaySteps } from '../components/timed/playSteps';
+import { currentPeople, PLAYING, REVIEW, segmentsOf } from './timedPlay';
+import { reviewRows, rowSet } from './timedReview';
+import { formatTarget } from './formatSet';
+import { resolveExerciseId } from '../lib/exerciseIdMap';
+
+const roundRestOf = (routine) => ({ seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true });
+
+/** One person's steps of a timed routine, as the player would start it. */
+export const watchSteps = (routine, personId, exerciseOf) => buildPlaySteps(routine, [personId], () => [routine], exerciseOf);
+
+/** What the Watch needs to run it: the player's segments, and what each step saves. */
+export function watchPlay(routine, { personId, unit, exerciseOf }) {
+  return playOf({ steps: watchSteps(routine, personId, exerciseOf), roundRest: roundRestOf(routine) }, { personId, unit, exerciseOf });
+}
+
+function playOf(run, { personId, unit, exerciseOf }) {
+  // Each step as the review would save it had it been done: the person's own targets, else not recorded.
+  const rows = reviewRows({ steps: run.steps, results: {} }, personId, { exerciseOf, defaultUnit: unit });
+  return {
+    segments: segmentsOf(run.steps, run.roundRest).map(({ kind, step, seconds }) => ({ kind, step, seconds })),
+    steps: rows.map((row, i) => {
+      const set = rowSet({ ...row, ticked: true, saved: false });
+      const target = run.steps[i].targets?.[personId];
+      return {
+        stepId: row.stepId,
+        exerciseId: resolveExerciseId(row.exerciseId),
+        name: row.exerciseName,
+        round: row.round,
+        target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,
+        hold: row.timed,
+        weight: set.weight,
+        unit: set.unit,
+        reps: set.reps,
+        seconds: set.durationSeconds,
+        weightNotRecorded: set.weightNotRecorded === true,
+        repsNotRecorded: set.repsNotRecorded === true,
+      };
+    }),
+  };
+}
+
+/** Whether the player's run is this person's alone, so their Watch can carry it on. */
+export const isTheirsAlone = (run, personId, runKey) =>
+  !!run && currentPeople(run).length === 1 && String(currentPeople(run)[0]) === String(personId) &&
+  run.people.some((p) => p.runKey === runKey && String(p.personId) === String(personId));
+
+/** The player's run for the Watch: { play, state }. */
+export function watchTimed(run, options) {
+  const mine = (steps) => Object.fromEntries(
+    Object.entries(steps ?? {}).filter(([, people]) => people[options.personId]).map(([step, people]) => {
+      const { seconds = null, skipped = false, endedAt = null, clockTimed = false, set } = people[options.personId];
+      return [step, { seconds, skipped, endedAt, clockTimed, saved: set != null }];
+    }),
+  );
+  return {
+    play: playOf(run, options),
+    state: {
+      seg: run.seg, segStartedAt: run.segStartedAt, pausedAt: run.pausedAt, extra: run.extra ?? 0, startedAt: run.startedAt,
+      pausedMs: run.pausedMs ?? 0, lastActionAt: run.lastActionAt ?? run.startedAt,
+      over: run.status !== PLAYING, endedAt: run.endedAt, results: mine(run.results), undone: mine(run.undone),
+    },
+  };
+}
+
+/** The run where the Watch has it. What the Watch doesn't know (a set logged here meanwhile) is kept. */
+export function withWatchState(run, personId, state) {
+  const merge = (held, theirs) => Object.fromEntries(
+    Object.entries(theirs ?? {}).map(([step, result]) => {
+      const { saved: _saved, ...rest } = result;
+      const before = held?.[step] ?? {};
+      return [step, { ...before, [personId]: { ...rest, set: before[personId]?.set ?? null } }];
+    }),
+  );
+  const { over, results, undone, ...clock } = state;
+  return {
+    ...run, ...clock, checks: [], pausedAt: clock.pausedAt ?? null, endedAt: clock.endedAt ?? null,
+    status: over ? REVIEW : PLAYING, results: merge(run.results, results), undone: merge(run.undone, undone),
+  };
+}
