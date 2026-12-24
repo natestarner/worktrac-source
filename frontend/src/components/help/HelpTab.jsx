@@ -860,10 +860,22 @@ export default function HelpTab() {
               timer between sets (iOS 16.2 or later). With iOS 26 or later it can also move on to each
               step while your phone is locked, and each step&rsquo;s notification replaces the last. For that
               Huddle runs a workout with Apple Health while a routine plays, and your iPhone asks you
-              once if that&rsquo;s OK. Huddle doesn&rsquo;t read your health data or save anything there.
+              once if that&rsquo;s OK. That one isn&rsquo;t saved to Apple Health.
               If you said no, everything else works the same, and you get the notifications. To change your
               answer, open the Apple Health app, tap your picture, then <T>Apps</T>, then Huddle, and turn{' '}
               <T>Workouts</T> on or off.
+            </p>
+          ) : null}
+          {isNativeApp() ? (
+            <p>
+              On an <strong>Apple Watch</strong> (watchOS 10 or later), open Huddle to start a routine and log
+              each set. The weight and reps are filled in from last time: tap one and turn the Digital Crown to
+              change it, then tap <T>Done</T>. Rest starts by itself, and your wrist gets a tap when it&rsquo;s
+              up. Swipe right for your exercises, <T>Undo set</T> and <T>Finish</T>, or left to log for someone
+              else. Your iPhone can stay locked, or in another room: sets are kept on the Watch until it&rsquo;s
+              near. If you allow Apple Health, the Watch shows your heart rate and saves the workout to Health.
+              Huddle never stores your heart rate or sends it anywhere. Timed routines play on your iPhone for
+              now.
             </p>
           ) : null}
           <p>

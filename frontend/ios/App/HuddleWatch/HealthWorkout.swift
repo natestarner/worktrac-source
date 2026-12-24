@@ -35,6 +35,9 @@ final class HealthWorkout: NSObject, ObservableObject {
     /// Runs while anyone is in a routine. Called after every change, from either side.
     /// watchOS starts a workout only for an app on screen, or one it has just opened for a workout.
     func follow(_ workout: WatchWorkout, opened: Bool = false) {
+        #if DEBUG
+        if Demo.screen != nil { return }
+        #endif
         if opened { openedForWorkout = true }
         if workout.training.isEmpty {
             if session != nil { Task { await end() } }

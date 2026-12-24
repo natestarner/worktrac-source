@@ -43,6 +43,7 @@
 		C0DE2F000000000000000065 /* HealthWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000045 /* HealthWorkout.swift */; };
 		C0DE2F000000000000000066 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000046 /* Look.swift */; };
 		C0DE2F000000000000000067 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000047 /* Screens.swift */; };
+		C0DE2F000000000000000069 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000049 /* Demo.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -127,6 +128,7 @@
 		C0DE2F000000000000000046 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000047 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000048 /* HuddleWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HuddleWatch.entitlements; sourceTree = "<group>"; };
+		C0DE2F000000000000000049 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -228,6 +230,7 @@
 			isa = PBXGroup;
 			children = (
 				C0DE2F000000000000000002 /* HuddleWatchApp.swift */,
+				C0DE2F000000000000000049 /* Demo.swift */,
 				C0DE2F000000000000000043 /* WatchWorkout.swift */,
 				C0DE2F000000000000000044 /* PhoneLink.swift */,
 				C0DE2F000000000000000045 /* HealthWorkout.swift */,
@@ -410,6 +413,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DE2F000000000000000012 /* HuddleWatchApp.swift in Sources */,
+				C0DE2F000000000000000069 /* Demo.swift in Sources */,
 				C0DE2F000000000000000061 /* WatchItem.swift in Sources */,
 				C0DE2F000000000000000063 /* WatchWorkout.swift in Sources */,
 				C0DE2F000000000000000064 /* PhoneLink.swift in Sources */,

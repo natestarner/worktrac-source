@@ -251,6 +251,35 @@ the workout bar.
 - **Signing.** Two App IDs per app. The `certificates` lane registers the extension's if it is missing. It
   needs no capability; the app's needs HealthKit (above).
 
+## The Apple Watch app
+
+Start a routine, log each set, rest, finish; free for everyone. Designs:
+https://claude.ai/artifact/9h7kTXmaSNX7DjoZSc2of7. What is in it and what isn't:
+https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
+
+1. `WatchSync.jsx` builds the plan (`utils/watchPlan.js`): the people this login can log for, their self-paced
+   routines, last time's sets and today's. `WatchLink.swift` passes it on as the application context.
+2. The Watch works from that plan alone and lays what was done on it over the top (`WatchWorkout.swift`), because
+   the page that writes the plan is frozen while the phone is locked. The same set is recognised by its time.
+3. Each set, routine move and finish is a `WatchItem`. `sendMessage` wakes the iPhone app; when the phone can't be
+   reached, `transferUserInfo` delivers it later.
+4. `WatchLink` stores it, answers, then saves the set through `POST /api/people/{id}/live-sets`. With no signal it
+   hands the request to a background `URLSession`. One request at a time, so sets land in order.
+5. When the page runs it takes everything over (`lib/watchSets.js`).
+
+- **Proven on Nate's phone and Series 8 (build 72, 2026-12-24)** with a one-button test: sets reached Huddle once each
+  with the iPhone locked, with Huddle swiped away, in airplane mode, and after a night in another room.
+- **Routine moves and Finish wait for the page.** Only sets are saved from Swift. The workout then ends with the time
+  of the tap, unless they have logged a set since.
+- **Rest's up.** While a workout runs on the Watch, the Watch taps the wrist and the page schedules no rest
+  notification (`watchRunning.js`). A notification scheduled before the Watch started can still arrive.
+- **Health** (`HealthWorkout.swift`): one workout per training session, saved from the Watch if it lasted a minute. It
+  is what keeps the Watch app running with the wrist down. The iPhone's own session (`WorkoutSessionPlugin`) is for
+  timed routines, which the Watch doesn't run yet, so the two don't overlap.
+- **Opening on the Watch**: `startWatchApp`, for a routine started on the iPhone, once Health is allowed. Its answer
+  can hang when the Watch is off, so nothing waits for it.
+- **An iPad has none of it**: a Watch pairs only with an iPhone.
+
 ## A browser sheet's return trip is the app's job, not the web page's
 
 The in-app sheet (`openExternal`) is a separate browser with **its own storage**: the person is

@@ -15,6 +15,12 @@ final class PhoneLink: NSObject, ObservableObject {
     private override init() {
         workout = (try? JSONDecoder().decode(WatchWorkout.self, from: Data(contentsOf: file))) ?? WatchWorkout()
         super.init()
+        #if DEBUG
+        if Demo.screen != nil {
+            workout = Demo.workout()
+            return
+        }
+        #endif
         WCSession.default.delegate = self
         WCSession.default.activate()
     }

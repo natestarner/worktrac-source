@@ -80,6 +80,18 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - Never add `workout-processing` to `UIBackgroundModes`: Apple refuses the upload.
 - The `certificates` lane touches only the chosen app.
 
+## The Apple Watch app
+
+- **The Watch talks only to the iPhone**: no sign-in, token or request of its own.
+- **Store, then answer.** `WatchLink` answers the Watch only once an item is on this iPhone's disk; the Watch
+  keeps it until then. An item always says how things are (never "undo"), and the highest `rev` wins.
+- **Every item names its sign-in** and is never saved to another. Every sign-out path calls `clearWatch`. The
+  token is in the Keychain only.
+- The page owns the queue (register: `resilience.md`). It may forget only the version it was shown.
+- `workout-processing` belongs in the **Watch's** Info.plist only. Heart rate is shown, never stored or sent.
+- The rules are Foundation only (`WatchWorkout.swift`, `WatchQueue.swift`), tested by
+  `scripts/test-watch-rules.sh` with no simulator. Keep SwiftUI and WatchConnectivity out of them.
+
 ## WebView and layout
 
 - `capacitorConfig.test.js` pins the settings: `allowsLinkPreview: false`, and only Apple and Google in

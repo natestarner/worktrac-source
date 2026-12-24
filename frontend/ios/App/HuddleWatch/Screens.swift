@@ -26,6 +26,9 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Color.ink)
+        #if DEBUG
+        .onAppear { if Demo.screen == "summary", let person = phone.workout.person { finish(person) } }
+        #endif
         .onChange(of: phone.workout.training.map(\.id)) { _, _ in health.follow(phone.workout) }
     }
 
@@ -190,6 +193,15 @@ struct TrainingView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
+        #if DEBUG
+        .onAppear {
+            switch Demo.screen {
+            case "controls": page = .controls
+            case "everyone": page = .everyone
+            default: break
+            }
+        }
+        #endif
     }
 }
 
