@@ -47,9 +47,8 @@ vi.mock('../../hooks/useTags', () => ({ useTags: vi.fn() }));
 
 // The Data card participates in the query cache (an undo invalidates everything derived from
 // sets), so the component needs a provider. One helper rather than a wrapper repeated per test.
-function renderTab(section) {
+function renderTab(section, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   mockRoute.section = section;
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <AppSettingsTab />
@@ -395,6 +394,16 @@ describe('AppSettingsTab as a member', () => {
     fireEvent.click(reminders);
     await waitFor(() => expect(reminders).not.toBeChecked());
     expect(setTrainerMessages).toHaveBeenCalledWith(false);
+  });
+
+  // Seen on lower: a reload right after switching it off restored the copy saved just before.
+  it('checks trainer reminders again rather than trusting a copy saved moments ago', async () => {
+    useAuth.mockReturnValue({ ...useAuth(), account: { id: 1, defaultUnit: 'lb', plan: 'PRO' } });
+    getTrainerMessages.mockResolvedValue({ on: false });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(['trainer-messages'], { on: true });
+    renderTab('reminders', client);
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Reminders' })).not.toBeChecked());
   });
 
   it('shows only their own rest-timer row, still interactive', async () => {
