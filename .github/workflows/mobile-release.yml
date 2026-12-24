@@ -66,17 +66,18 @@ jobs:
     needs: simulator
     # `certificates` builds nothing, so it skips the gate rather than being skipped by it.
     if: ${{ !cancelled() && (needs.simulator.result == 'success' || inputs.lane == 'certificates') }}
-    runs-on: ${{ matrix.copy == 3 && 'macos-15' || 'macos-26' }}
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     # GitHub drops a job that gets no Mac within 15 minutes, and every re-run needs a new approval. On
-    # 2026-12-24 three approvals of one release were lost that way. So a production build asks for three Macs
-    # under one approval, and "Is this the copy that builds?" lets only the first to start go on.
-    # The third asks for a different kind of Mac (macOS 15 also carries Xcode 26), so one shortage is less
-    # likely to drop all three. A copy that never got a Mac still leaves the run red: read the copy that built.
+    # 2026-12-24 four approvals of one release were lost that way. So a production build asks for three
+    # kinds of Mac under one approval, and "Is this the copy that builds?" lets only the first to start
+    # go on. Intel ones are a separate supply: they started within two minutes while Apple chip ones
+    # had none. All three carry Xcode 26. A copy that never got a Mac still leaves the run red: read
+    # the copy that built.
     strategy:
       fail-fast: false
       matrix:
-        copy: ${{ fromJSON(inputs.environment == 'production' && inputs.lane == 'beta' && '[1, 2, 3]' || '[1]') }}
+        mac: ${{ fromJSON(inputs.environment == 'production' && inputs.lane == 'beta' && '["macos-26-intel", "macos-15-intel", "macos-26"]' || '["macos-26-intel"]') }}
     permissions:
       contents: read
       actions: read
@@ -119,7 +120,7 @@ jobs:
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
-          ME: ${{ matrix.copy }}
+          ME: ${{ matrix.mac }}
         run: |
           set -euo pipefail
           jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100")
