@@ -29,9 +29,9 @@ runs:
 
     # The same Xcode the signed release uses (mobile-release.yml), so this gate proves the toolchain
     # that ships. Fails rather than falling back; the reason is in the script.
-    - name: Select Xcode 27
+    - name: Select Xcode 26
       shell: bash
-      run: bash "$GITHUB_WORKSPACE/scripts/select-xcode.sh" 27
+      run: bash "$GITHUB_WORKSPACE/scripts/select-xcode.sh" 26
 
     - name: Build the web bundle and copy it into the iOS project
       shell: bash

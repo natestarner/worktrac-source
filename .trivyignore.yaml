@@ -1,0 +1,12 @@
+# Known flaws the image scan in ci.yml lets through, each for a stated reason and a limited time. Only
+# with Nate's yes. After expired_at the scan fails on it again, on purpose.
+vulnerabilities:
+  # jjwt through 0.13.0: a small encrypted token (JWE) can unpack to hundreds of megabytes. The advisory
+  # names 0.13.1, which wasn't on Maven Central on 2026-12-24. Delete this entry with the bump to it.
+  - id: CVE-2026-142242
+    purls:
+      - "pkg:maven/io.jsonwebtoken/jjwt-impl@0.13.0"
+    expired_at: 2027-01-23
+    statement: >-
+      Not reachable. JwtService gives its parsers a signature key only (verifyWith, never decryptWith), so
+      jjwt refuses any encrypted token before decrypting or unpacking it. Wrong the day decryptWith is used.

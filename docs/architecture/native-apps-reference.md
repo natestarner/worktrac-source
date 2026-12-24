@@ -61,7 +61,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `requestAppReview()` | returns `false`, nothing shown | Apple's own rating sheet (`ios/App/App/AppReviewPlugin.swift`); iOS decides whether it appears | `lib/reviewPrompt.js`, from `EndWorkoutSheet`'s End tap |
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
-| `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
+| `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` / `showSiriSetup()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
 | `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
 | `keepWorkoutSession(key, until)` / `askForWorkoutAccess()` / `endWorkoutSession()` (`workoutSession.js`) | no-op; the state is always `'off'`, so nothing asks | `WorkoutSessionPlugin.swift` (iOS 26+): the workout that keeps the app running on a locked phone. See "The Live Activity" | `LockedRoutine.jsx` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
@@ -188,8 +188,13 @@ it always opens the app: both Nate's decisions of Dec 19.
 - **Silent failure:** the phrase and intent reach iOS through `Metadata.appintents`, written by an Xcode build
   step. Without it everything compiles and Siri knows nothing, so `ios-simulator-app` checks the built app.
 - **iOS asks once before the phrase works** ("Do you want to turn them on?"), quoting our phrase with one of the
-  routines. After Cancel, Siri answers that Huddle "hasn't added support for that" until Siri is turned on for
-  Huddle in Apple's Shortcuts app (Nate hit both, 2026-12-23). The app can't read that switch, so Help explains it.
+  routines. The answer is a Siri switch per app, on Huddle's page in Apple's Shortcuts app (the info button),
+  and it looks to be OFF until somebody taps Turn On: Nate found it off on 2.3.0 build 77 having never
+  touched it (2026-12-24). Apple documents no default; developer reports match (forums 775638, 794162). With
+  the switch off and Huddle closed, Siri says it "hasn't added support for that"; with Huddle open it asks.
+  Tapping the shortcut in the Shortcuts app works either way, so that proves nothing about the voice.
+- **The app can't read or flip that switch**, so the tip and Help say to have Huddle open the first time, and
+  `showSiriSetup` opens a native sheet with Apple's `ShortcutsLink`, the only supported way to Huddle's page.
 - **Names are taught twice per launch.** Right after an install or update iOS is still indexing the app, and
   the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
   mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds
@@ -535,13 +540,21 @@ secrets sign and upload as Huddle.
   another build service (Capawesome Cloud is the fallback; Appflow is end-of-life) can replace
   fastlane without moving any decision.
 - **One Xcode major everywhere, chosen loudly.** Every macOS job (`mobile-ci`, `mobile-flows`,
-  the release's `ios`) runs on the runner label for that major (`xcode-27`) and calls
-  `scripts/select-xcode.sh 27`, which picks the newest non-beta install and **fails** if there is
-  none or it lacks the iOS 27 SDK. The old step fell back silently to the image default, so builds
+  the release's `ios`) runs on the runner label for that major (`macos-26`) and calls
+  `scripts/select-xcode.sh 26`, which picks the newest non-beta install and **fails** if there is
+  none or it lacks that major's iOS SDK. The old step fell back silently to the image default, so builds
   31 and earlier went up on the iOS 26.2 SDK, and Apple warned that from April 2027 uploads need
   the iOS 27 SDK or later (ITMS-90725). Each new Xcode major means bumping the label and the
   argument together, in all three places. The deployment target (iOS 15.0) is still inside
   Xcode 27's upload range (iOS 15–27).
+  **Back on 26 since 2026-12-24, on purpose, and only until April 2027.** Builds ran on `xcode-27`
+  from November, but GitHub has too few Apple chip Macs of any kind and drops a job that waits 15
+  minutes. The 2.3.0 upload got none on four tries, three copies at once included; `macos-26` and
+  `macos-15` jobs were dropped the same afternoon. The Intel Macs are a separate supply, started
+  within two minutes and carry Xcode 26 but not 27. So the release asks for `macos-26-intel`,
+  `macos-15-intel` and `macos-26` under one approval. The simulator jobs stay on `macos-26`: they need
+  no approval, so re-run them. Go back to `xcode-27` and `27` before April 2027, once its jobs start
+  reliably.
 - **`Gemfile.lock` is committed** (from the first release run, 2026-10-24), so every release
   installs the same gems. There is no Ruby here: after bumping fastlane in the `Gemfile`, commit the
   lock the next run uploads as its `gemfile-lock` artifact.

@@ -36,7 +36,7 @@ export { endLiveActivity, showLiveActivity } from './liveActivity';
 export { askForWorkoutAccess, endWorkoutSession, keepWorkoutSession } from './workoutSession';
 export { sendPageView } from './pageViews';
 export { keepFocusedFieldVisible } from './keyboard';
-export { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, voiceStartAppName } from './shortcuts';
+export { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, showSiriSetup, voiceStartAppName } from './shortcuts';
 export { requestAppReview, appReviewUrl } from './review';
 export {
   availableSignInProviders,

@@ -66,8 +66,21 @@ jobs:
     needs: simulator
     # `certificates` builds nothing, so it skips the gate rather than being skipped by it.
     if: ${{ !cancelled() && (needs.simulator.result == 'success' || inputs.lane == 'certificates') }}
-    runs-on: xcode-27
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
+    # GitHub drops a job that gets no Mac within 15 minutes, and every re-run needs a new approval. On
+    # 2026-12-24 four approvals of one release were lost that way. So a production build asks for three
+    # kinds of Mac under one approval, and "Is this the copy that builds?" lets only the first to start
+    # go on. Intel ones are a separate supply: they started within two minutes while Apple chip ones
+    # had none. All three carry Xcode 26. A copy that never got a Mac still leaves the run red: read
+    # the copy that built.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: ${{ fromJSON(inputs.environment == 'production' && inputs.lane == 'beta' && '["macos-26-intel", "macos-15-intel", "macos-26"]' || '["macos-26-intel"]') }}
+    permissions:
+      contents: read
+      actions: read
     environment: mobile-${{ inputs.environment }}
     defaults:
       run:
@@ -98,42 +111,75 @@ jobs:
           echo "Production builds must be dispatched from main (got ${GITHUB_REF})." >&2
           exit 1
 
+      # Every copy lists the others and gives way to one that started earlier and is running or done. A
+      # copy still listed as queued (GitHub's list can lag) counts as the newest, and one that failed
+      # doesn't count, so a later copy gets its turn. If two ever slip through, App Store Connect
+      # refuses the second: they carry the same build number.
+      - name: Is this the copy that builds?
+        id: turn
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ME: ${{ matrix.mac }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100")
+          first=$(jq -r --arg me "ios ($ME)" '
+            [.jobs[] | select(.name | startswith("ios ("))
+              | select(.name == $me or .status == "in_progress" or .conclusion == "success")]
+            | sort_by([(if .status == "queued" then "9" else .started_at end), .name])
+            | .[0].name // $me' <<<"$jobs")
+          if [ "$first" = "ios ($ME)" ]; then
+            echo "This copy builds."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$first started first; nothing to do here."
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.turn.outputs.go == 'true'
 
       - uses: actions/setup-node@v7
+        if: steps.turn.outputs.go == 'true'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - uses: ruby/setup-ruby@v1
+        if: steps.turn.outputs.go == 'true'
         with:
           ruby-version: '3.3'
 
-      # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725).
-      - name: Select Xcode 27
-        run: bash ../scripts/select-xcode.sh 27
+      # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725). Until then 26 is accepted,
+      # and GitHub has too few Xcode 27 Macs: docs/architecture/native-apps-reference.md, "One Xcode major".
+      - name: Select Xcode 26
+        if: steps.turn.outputs.go == 'true'
+        run: bash ../scripts/select-xcode.sh 26
 
       - run: bundle install
+        if: steps.turn.outputs.go == 'true'
       - run: npm ci
+        if: steps.turn.outputs.go == 'true'
 
       - name: Build the web bundle for the app
-        if: inputs.lane == 'beta'
+        if: inputs.lane == 'beta' && steps.turn.outputs.go == 'true'
         # The commit Help names beside the version ("Version 2.0.0 (1a2b3c4)", lib/appBuild.js).
         env:
           APP_COMMIT: ${{ github.sha }}
         run: npm run build:native
 
       - name: Copy it into the iOS project
-        if: inputs.lane == 'beta'
+        if: inputs.lane == 'beta' && steps.turn.outputs.go == 'true'
         run: npx cap sync ios
 
       - run: bundle exec fastlane ios ${{ inputs.lane }} env:${{ inputs.environment }}
+        if: steps.turn.outputs.go == 'true'
 
       # Nothing on the dev machine can run Ruby, so this is how a new Gemfile.lock reaches the repo:
       # after a deliberate gem bump, commit the one this run resolved.
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && steps.turn.outputs.go == 'true'
         with:
           name: gemfile-lock
           path: frontend/Gemfile.lock

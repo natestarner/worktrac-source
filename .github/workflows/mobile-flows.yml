@@ -87,7 +87,7 @@ jobs:
           # On its own: it leaves Huddle for Apple's Shortcuts app.
           - shard: siri
             flows: 10-siri-starts-a-routine
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 75
     environment: mobile-e2e
     defaults:

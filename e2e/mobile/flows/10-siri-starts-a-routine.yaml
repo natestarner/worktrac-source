@@ -17,8 +17,9 @@ name: The Shortcuts app starts a routine
     env:
       EMAIL: ${MAESTRO_EMAIL_10}
 - tapOn: 'Routines'
+# iOS 27 reads the tip as one line; iOS 26 reads it in pieces, broken where the routine's name starts.
 - extendedWaitUntil:
-    visible: '.*Hey Siri, start Upper Push in Huddle.*'
+    visible: '.*Hey Siri, start ?(Upper Push in Huddle.*)?'
     timeout: 60000
 - takeScreenshot: 10-siri-tip
 - runFlow: ../subflows/run-upper-push-shortcut.yaml
