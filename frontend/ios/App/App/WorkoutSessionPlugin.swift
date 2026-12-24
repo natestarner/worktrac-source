@@ -23,7 +23,9 @@ public class WorkoutSessionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let store = HKHealthStore()
     /// A `RoutineWorkout`; untyped because iPhones before iOS 26 have none.
-    private var workout: AnyObject?
+    private var workout: AnyObject? { didSet { Self.isRunning = workout != nil } }
+    /// Whether iOS is keeping this app running for a routine (StepSound). Main queue only.
+    private(set) static var isRunning = false
     private var ending: Timer?
     /// The routine whose workout was stopped by something other than Huddle, such as another app starting
     /// one. It isn't started again: the two apps would keep taking it from each other.

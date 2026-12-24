@@ -50,6 +50,7 @@
 		C0DE2F000000000000000069 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000049 /* Demo.swift */; };
 		C0DE3F000000000000000011 /* HuddleWatchFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE3F000000000000000001 /* HuddleWatchFace.swift */; };
 		C0DE3F000000000000000012 /* HuddleWatchFace.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE3F000000000000000003 /* HuddleWatchFace.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0DE100000000000000000F1 /* StepSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE100000000000000000F0 /* StepSound.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -160,6 +161,7 @@
 		C0DE3F000000000000000001 /* HuddleWatchFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleWatchFace.swift; sourceTree = "<group>"; };
 		C0DE3F000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DE3F000000000000000003 /* HuddleWatchFace.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HuddleWatchFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE100000000000000000F0 /* StepSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepSound.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -234,6 +236,7 @@
 				C0DE2F000000000000000041 /* WatchItem.swift */,
 				C0DE2F000000000000000042 /* WatchQueue.swift */,
 				C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */,
+				C0DE100000000000000000F0 /* StepSound.swift */,
 				C0DE10000000000000000050 /* step.wav */,
 				C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -469,6 +472,7 @@
 				C0DE2F000000000000000051 /* WatchItem.swift in Sources */,
 				C0DE2F000000000000000052 /* WatchQueue.swift in Sources */,
 				C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */,
+				C0DE100000000000000000F1 /* StepSound.swift in Sources */,
 				C0DE10000000000000000012 /* HuddleActivity.swift in Sources */,
 				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,
 			);

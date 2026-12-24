@@ -240,10 +240,18 @@ the workout bar.
 - **One notification per step, never a pile.** The page leaves a notification for every coming step when it is
   hidden, whether or not a workout runs, so a step is announced even if iOS stops the app. Each has the `step.wav`
   sound. While the workout runs, the native side clears the step before as each arrives; opening Huddle clears the
-  last. Two quieter ideas failed on Nate's locked phone with the screen dark (2026-12-24): the card's own alert
-  (`AlertConfiguration`, build 69) and a notification with a sound and no words (build 72) were both silent, while
-  "Rest's up", with words and the same sound, was heard. Playing the sound ourselves would likely need the `audio`
-  background mode, an App Review risk (2.5.4), and would ignore the silent switch.
+  last.
+- **A notification's sound can't be relied on while the phone is locked.** iOS then hands notifications to a worn,
+  unlocked Apple Watch and the iPhone stays silent (support.apple.com/108369). On Nate's phone (2026-12-24) every
+  notification-based cue was silent while locked: the card's own alert (build 69), a notification with no words
+  (72) and one with words (81). The Watch didn't alert either, with every setting right; nobody knows why.
+- **So Huddle plays the beep itself** (`StepSound.swift`), **on trial in Huddle Lower only.** 1.5 seconds before a
+  step, while the workout runs, it takes the sound out of that step's notification, then plays `step.wav` on
+  time. If anything prevents that, the notification keeps its sound. It plays only in place of a waiting
+  notification, so none for someone who refused them or whose Watch runs the routine. It mixes with music and
+  ignores the silent switch. It needs the `audio` background mode, which the Fastfile adds for Huddle Lower and
+  Info.plist must not have: App Review can refuse it (2.5.4), so giving it to Huddle is Nate's decision.
+  A silenced notification doesn't tap a Watch either.
 - **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
   their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
   runs again, because only running code can end a card and keep the Dynamic Island until then.
