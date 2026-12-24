@@ -179,6 +179,7 @@ export function TimedPlayProvider({ children }) {
       } else {
         cancelStepAlerts();
         lastTickRef.current = { at: 0, view: null };
+        if (current?.status === PLAYING) primeCues();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
