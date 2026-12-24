@@ -91,6 +91,8 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - `workout-processing` belongs in the **Watch's** Info.plist only. Heart rate is shown, never stored or sent.
 - The rules are Foundation only (`WatchWorkout`, `TimedRun`, `ExerciseSearch`, `WatchQueue`), tested by
   `scripts/test-watch-rules.sh` with no simulator. Keep SwiftUI and WatchConnectivity out of them.
+- **Never make an `Int` from a time in milliseconds**: up to Series 8 it is 32 bits and crashes, and no
+  simulator shows it (build 81 crashed at every launch). Times stay `Double`; the rules tests check.
 - `TimedRun.swift` and `ExerciseSearch.swift` repeat `timedPlay.js` and `exerciseSearch.js`: change both, and the
   cases in `shared/`.
 - `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).

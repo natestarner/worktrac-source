@@ -489,7 +489,9 @@ struct WatchWorkout: Codable {
 
     mutating func setRunning(_ on: Bool, now: Double) {
         guard let login = login else { return }
-        send(WatchItem(key: "running", rev: Int(now), login: login, running: WatchRunning(on: on, at: now)))
+        // Only the latest is worth sending. Its time can't be the `rev`: too big for an Int here (WatchItem).
+        outbox.removeAll { $0.running != nil }
+        send(WatchItem(key: "running:\(UUID().uuidString)", login: login, running: WatchRunning(on: on, at: now)))
     }
 
     private mutating func endRoutine(_ id: Int, now: Double) {

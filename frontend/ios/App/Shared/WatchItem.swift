@@ -6,7 +6,8 @@ import Foundation
 /// sent again, marked undone. So items may arrive twice, late or out of order, and the highest `rev` of a
 /// key is always the whole truth about it.
 ///
-/// Times are milliseconds since 1970, as in the page (frontend/src/lib/watchSets.js).
+/// Times are milliseconds since 1970, as in the page (frontend/src/lib/watchSets.js), and always a Double:
+/// up to Series 8, Int on a Watch is 32 bits, and making one from such a time crashes. No simulator shows it.
 struct WatchItem: Codable, Equatable {
     /// A set's key is the one the server knows it by, made at the tap.
     let key: String

@@ -65,8 +65,11 @@ final class HealthWorkout: NSObject, ObservableObject {
 
     /// One left running by a crash: carried on, not started twice.
     func recover() async {
-        guard session == nil, let found = try? await store.recoverActiveWorkoutSession() else { return }
-        await run(found, source: nil)
+        guard session == nil, !starting else { return }
+        // Until it is known whether there is one, `follow` must not start another.
+        starting = true
+        if let found = try? await store.recoverActiveWorkoutSession() { await run(found, source: nil) }
+        starting = false
         follow(PhoneLink.shared.workout)
     }
 

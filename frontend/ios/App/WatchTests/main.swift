@@ -46,6 +46,29 @@ func fresh(_ p: WatchPlan) -> WatchWorkout {
     return w
 }
 
+/// Every whole number inside, however deep, that a Watch with 32-bit Ints couldn't hold.
+func tooBig(_ value: Any) -> [Int] {
+    if let number = value as? Int { return Int32(exactly: number) == nil ? [number] : [] }
+    return Mirror(reflecting: value).children.flatMap { tooBig($0.value) }
+}
+
+print("Watch: whole numbers fit the 32 bits of a Series 8 and older")
+var small = fresh(plan(at: t0))
+small.setRunning(true, now: t0 + 500)
+small.start(small.person!.routines[0], for: [7], now: t0 + 1000)
+small.log(small.draft(7), for: 7, now: t0 + 2000)
+small.undo(7)
+small.log(small.draft(7), for: 7, now: t0 + 3000)
+small.setRunning(false, now: t0 + 3500)
+check(small.outbox.filter { $0.running != nil }.map { $0.running!.on } == [false], "only the latest word on running is sent")
+small.finish(7, now: t0 + 4000)
+small.start(small.person!.routines[1], for: [7], now: t0 + 5000)
+small.play(7, now: t0 + 16_000) { $0.done($1) }
+check(tooBig(small).isEmpty, "in everything kept and sent \(tooBig(small))")
+small.finishTimed(7, saving: true, now: t0 + 90_000)
+check(tooBig(small).isEmpty, "and after a timed routine \(tooBig(small))")
+check(tooBig(WatchItem(key: "a", rev: Int(t0), login: "")).count == 1, "and this check can see one that doesn't")
+
 print("Watch: a routine from start to finish")
 var w = fresh(plan(at: t0))
 check(w.person?.id == 7 && w.training.isEmpty, "opens on the person on the iPhone, nothing running")
@@ -296,7 +319,7 @@ check(q.next(login: "1:2")!.send == .save(item("c", undone: true).set!), "an Und
 _ = q.receive(item("d"))
 _ = q.answer("d", .save(item("d").set!), status: 400, body: nil)
 check(!shown(&q).isEmpty && q.next(login: "1:2")?.key == "c", "refused: left for the page, and the rest go on")
-_ = q.receive(WatchItem(key: "running", rev: 1, login: "1:2", running: WatchRunning(on: true, at: t0)))
+_ = q.receive(WatchItem(key: "running:a", login: "1:2", running: WatchRunning(on: true, at: t0)))
 check(q.running?.on == true && q.entries.count == 3, "running is a fact, not an entry")
 q.prune(now: t0 + 40 * 86_400_000)
 check(q.entries.isEmpty, "month-old ones go")

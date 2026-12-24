@@ -297,6 +297,12 @@ https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
   can hang when the Watch is off, so nothing waits for it.
 - **An iPad has none of it**: a Watch pairs only with an iPhone.
 
+**32-bit Ints.** Series 4 to 8 run apps with a 32-bit `Int`; every simulator and newer Watch has 64. Build 81
+(2026-12-24) used `Int(now)`, a time in milliseconds, as an item's `rev` when a workout started. It passed
+every check and crashed on a Series 8, then again at every launch, because watchOS brings back the workout a
+crash left running. The rules tests now look for any whole number over 32 bits in what is kept and sent. They
+can't see the screens, so read any new `Int(…)` there with this in mind.
+
 ## A browser sheet's return trip is the app's job, not the web page's
 
 The in-app sheet (`openExternal`) is a separate browser with **its own storage**: the person is
@@ -594,8 +600,8 @@ secrets sign and upload as Huddle.
   `macos-15` jobs were dropped the same afternoon. The Intel Macs are a separate supply, started
   within two minutes and carry Xcode 26 but not 27. So the release asks for `macos-26-intel`,
   `macos-15-intel` and `macos-26` under one approval. The simulator check runs on
-  `macos-26-intel` too (43 minutes instead of about 25, but it starts at once); the phone flows stay on `macos-26`:
-  they gate nothing, so re-run them. Go back to `xcode-27` and `27` before April 2027, once its jobs start
+  `macos-26-intel` too (43 minutes instead of about 25, but it starts at once); so do the phone
+  flows, which also keeps them off Adoptium's Java download (a security incident there on 2026-12-24). Go back to `xcode-27` and `27` before April 2027, once its jobs start
   reliably.
 - **`Gemfile.lock` is committed** (from the first release run, 2026-10-24), so every release
   installs the same gems. There is no Ruby here: after bumping fastlane in the `Gemfile`, commit the
