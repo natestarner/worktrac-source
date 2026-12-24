@@ -115,6 +115,13 @@ const origin = { x: (CONTENT.left + CONTENT.right) / 2, y: (CONTENT.top + CONTEN
 const shift = CENTRE ? { x: W / 2 - origin.x + 75, y: H / 2 - origin.y } : { x: 0, y: 0 };
 const groupTransform = `translate(${shift.x}px, ${shift.y}px) scale(${GROUP_SCALE})`;
 
+// Signal, Wi-Fi and battery, drawn as on the App Store pictures.
+const statusIcons = `<span class="icons">
+  <svg viewBox="0 0 34 22" width="70" height="44" fill="currentColor"><rect y="14" width="6" height="8" rx="1.5"/><rect x="9.3" y="10" width="6" height="12" rx="1.5"/><rect x="18.6" y="5" width="6" height="17" rx="1.5"/><rect x="27.9" width="6" height="22" rx="1.5"/></svg>
+  <svg viewBox="0 0 30 22" width="62" height="44" fill="currentColor"><path d="M15 4.5c4.2 0 8 1.6 10.9 4.2l2.4-2.5C24.8 2.9 20.1 1 15 1S5.2 2.9 1.7 6.2l2.4 2.5C7 6.1 10.8 4.5 15 4.5z"/><path d="M15 11c2.4 0 4.6.9 6.3 2.4l2.4-2.5C21.4 8.8 18.3 7.6 15 7.6s-6.4 1.2-8.7 3.3l2.4 2.5c1.7-1.5 3.9-2.4 6.3-2.4z"/><path d="M15 17.4c.9 0 1.7.3 2.3.9L15 21l-2.3-2.7c.6-.6 1.4-.9 2.3-.9z"/></svg>
+  <svg viewBox="0 0 84 38" width="84" height="38"><rect x="2" y="2" width="72" height="34" rx="11" fill="none" stroke="currentColor" stroke-width="4"/><rect x="8" y="8" width="54" height="22" rx="6" fill="currentColor"/><rect x="78" y="13" width="5" height="12" rx="2" fill="currentColor"/></svg>
+</span>`;
+
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
@@ -149,8 +156,8 @@ await page.setContent(`<!doctype html><meta charset="utf-8">
     background: #fff; overflow: hidden; border-radius: ${FRAME.radius}px; }
   .frame { position: absolute; left: 0; top: 0; width: ${FRAME.w}px; height: ${FRAME.h}px; }
   .sbar { height: ${FRAME.sbar}px; display: flex; justify-content: space-between; align-items: center;
-    padding: 0 110px 0 150px; font: 600 54px 'Barlow', sans-serif; color: #1c1b19; background: #fff; }
-  .batt { width: 78px; height: 38px; border: 4px solid #1c1b19; border-radius: 11px; }
+    padding: 0 96px 0 150px; font: 600 54px 'Barlow', sans-serif; color: #1c1b19; background: #fff; }
+  .icons { display: flex; align-items: center; gap: 16px; }
   .shot { display: block; width: ${FRAME.screenW}px; height: ${FRAME.screenH - FRAME.sbar}px; object-fit: cover; object-position: top; }
   .debug { position: absolute; display: ${process.env.SAFE_AREA === '1' ? 'block' : 'none'}; }
   .group { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px;
@@ -159,7 +166,7 @@ await page.setContent(`<!doctype html><meta charset="utf-8">
 <div class="group">
 ${circles}
 <div class="disc"></div>
-<div class="dev"><div class="scr"><div class="sbar"><span>9:41</span><span class="batt"></span></div><img class="shot" src="${logShot}"></div>
+<div class="dev"><div class="scr"><div class="sbar"><span>9:41</span>${statusIcons}</div><img class="shot" src="${logShot}"></div>
   <img class="frame" src="${bezelUrl}" alt=""></div>
 <div class="lift"><div></div></div>
 <div class="safe"><img src="${lockup}" alt="Huddle"><h1>One screen,<br><em>everyone’s</em><br>workout</h1></div>
