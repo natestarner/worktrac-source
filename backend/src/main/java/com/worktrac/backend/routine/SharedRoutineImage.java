@@ -3,11 +3,12 @@ package com.worktrac.backend.routine;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
-import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
@@ -42,10 +43,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * The picture on a shared routine's link preview (Nate, Dec 24, 2026): the Huddle mark, large, with the
- * routine's first drawings standing in its circles and its length beside it. The circles are the logo's
- * own, whole and in its own colours; one with no drawing to hold stays plain, so it reads as the logo
+ * routine's first drawings standing in its circles, and its length beside it. The circles have the
+ * logo's own places, sizes and overlaps, all in frame. One that holds a drawing is cream inside with the
+ * logo's colour as its outline; one that doesn't is filled with that colour, so it reads as the logo
  * with four exercises, one, or none. The routine's name is left out because every app prints it under
- * the picture, and "Huddle" is written without its small mark because the large one is right there.
+ * the picture.
  *
  * <p>The drawings are the web app's own files, read from this environment's app, so there is one set of
  * them. A finished picture is kept in memory by what it shows. The image is built on the request, two
@@ -61,14 +63,17 @@ public class SharedRoutineImage {
     private static final int MAX_DRAWING_BYTES = 1_000_000;
 
     private static final int MARGIN = 36;
-    // How much of its circle a figure's corners reach, and the cream line around it, in pixels.
-    private static final double FIGURE_FILL = 0.92;
-    private static final double OUTLINE = 5;
+    // How much of the cream a figure's corners reach, and the width of a circle's outline, in pixels.
+    private static final double FIGURE_FILL = 0.95;
+    private static final double OUTLINE = 15;
 
     // docs/brand: the dark surface, and the words on it.
     private static final Color GROUND = new Color(0x14100E);
-    private static final Color INK = new Color(0xF2EDE1);
+    private static final int CREAM = 0xF2EDE1;
+    private static final Color INK = new Color(CREAM);
     private static final Color HIGHLIGHT = new Color(0xF2A65A);
+    // The brand's line around the cream circle where it lies on something light.
+    private static final Color HAIRLINE = new Color(0xBDB6AF);
 
     // A circle of the mark (frontend huddleMarkGeometry.js), in paint order, which is also the order the
     // drawings fill them. The last three say where a drawing may stand: the whole circle, except in the
@@ -83,7 +88,7 @@ public class SharedRoutineImage {
     static final List<Circle> MARK = List.of(
             new Circle(34, 36, 34, 0xE8734A, 34, 31.5, 30),
             new Circle(92, 29, 29, 0xF2A65A),
-            new Circle(32, 82, 25, 0xF2EDE1),
+            new Circle(32, 82, 25, CREAM),
             new Circle(84, 80, 19, 0xB5542D));
     private static final double MARK_WIDTH = 121;
     private static final double MARK_HEIGHT = 107;
@@ -220,7 +225,7 @@ public class SharedRoutineImage {
             double scale = (HEIGHT - 2.0 * MARGIN) / MARK_HEIGHT;
             double left = WIDTH - MARGIN - MARK_WIDTH * scale;
             mark(g, drawings, left, MARGIN, scale);
-            words(g, facts, left - 2.0 * MARGIN);
+            words(g, facts, left - 24);
         } finally {
             g.dispose();
         }
@@ -228,33 +233,49 @@ public class SharedRoutineImage {
     }
 
     private static void mark(Graphics2D g, List<BufferedImage> drawings, double x, double y, double scale) {
-        for (Circle c : MARK) {
+        Shape under = null;
+        for (int i = 0; i < MARK.size(); i++) {
+            Circle c = MARK.get(i);
+            Shape whole = circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale);
+            boolean held = i < drawings.size();
             g.setColor(new Color(c.colour()));
-            g.fill(new Ellipse2D.Double(x + (c.cx() - c.r()) * scale, y + (c.cy() - c.r()) * scale,
-                    2 * c.r() * scale, 2 * c.r() * scale));
+            g.fill(whole);
+            if (held) {
+                g.setColor(INK);
+                g.fill(circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale - OUTLINE));
+            }
+            // The cream circle over the orange one's cream: without a line its top edge would vanish.
+            if (c.colour() == CREAM && !drawings.isEmpty()) {
+                Shape clip = g.getClip();
+                g.clip(under);
+                g.setColor(HAIRLINE);
+                g.setStroke(new BasicStroke(3));
+                g.draw(circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale - 1.5));
+                g.setClip(clip);
+            }
+            if (i == 0) {
+                under = circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale - OUTLINE);
+            }
         }
         for (int i = 0; i < Math.min(drawings.size(), MARK.size()); i++) {
             Circle c = MARK.get(i);
-            stand(g, drawings.get(i), x + c.standX() * scale, y + c.standY() * scale, c.standR() * scale);
+            stand(g, drawings.get(i), x + c.standX() * scale, y + c.standY() * scale, c.standR() * scale - OUTLINE);
         }
     }
 
+    private static Shape circle(double cx, double cy, double r) {
+        return new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r);
+    }
+
     // The figure, trimmed of its empty edges, as large as fits in the circle: a standing one is tall, a
-    // plank wide. The cream line around it keeps rust shorts apart from a rust circle.
+    // plank wide.
     private static void stand(Graphics2D g, BufferedImage drawing, double cx, double cy, double r) {
         Rectangle figure = figureIn(drawing);
         double scale = 2 * r * FIGURE_FILL / Math.hypot(figure.width, figure.height);
         BufferedImage scaled = scaled(drawing.getSubimage(figure.x, figure.y, figure.width, figure.height),
                 (int) Math.round(figure.width * scale), (int) Math.round(figure.height * scale));
-        BufferedImage outline = silhouette(scaled);
-        double x = cx - scaled.getWidth() / 2.0;
-        double y = cy - scaled.getHeight() / 2.0;
-        for (int step = 0; step < 32; step++) {
-            double angle = 2 * Math.PI * step / 32;
-            g.drawImage(outline, AffineTransform.getTranslateInstance(
-                    x + OUTLINE * Math.cos(angle), y + OUTLINE * Math.sin(angle)), null);
-        }
-        g.drawImage(scaled, AffineTransform.getTranslateInstance(x, y), null);
+        g.drawImage(scaled, AffineTransform.getTranslateInstance(
+                cx - scaled.getWidth() / 2.0, cy - scaled.getHeight() / 2.0), null);
     }
 
     private static Rectangle figureIn(BufferedImage drawing) {
@@ -294,28 +315,25 @@ public class SharedRoutineImage {
         return to;
     }
 
-    private static BufferedImage silhouette(BufferedImage figure) {
-        BufferedImage shape = new BufferedImage(figure.getWidth(), figure.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
-        Graphics2D g = shape.createGraphics();
-        g.drawImage(figure, 0, 0, null);
-        g.setComposite(AlphaComposite.SrcIn);
+    // The logo as its lockup file draws it (huddle-lockup-horizontal-ondark.svg): the mark, then the name.
+    private static void logo(Graphics2D g, double left, double top) {
+        double unit = 0.47;
+        mark(g, List.of(), left, top, 0.96 * unit);
+        AffineTransform place = AffineTransform.getTranslateInstance(
+                left + (171.27 - 35.60) * unit, top + (131.16 - 48.64) * unit);
+        place.scale(1.06 * unit, 1.06 * unit);
+        Shape name = place.createTransformedShape(CardText.wordmark());
         g.setColor(INK);
-        g.fillRect(0, 0, shape.getWidth(), shape.getHeight());
-        g.dispose();
-        return shape;
+        g.fill(name);
+        g.setStroke(new BasicStroke((float) (1.3 * 1.06 * unit), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+        g.draw(name);
     }
 
-    // Left of the mark: "Huddle" at the top, then the length, or the number of exercises when nothing in
-    // the routine is timed, and what is left under it.
+    // Left of the mark: the logo at the top, then the length, or the number of exercises when nothing in
+    // the routine is timed, and what is left in one line under it.
     private static void words(Graphics2D g, Facts facts, double right) {
         double left = 64;
-        Path2D huddle = CardText.wordmark();
-        Rectangle2D size = huddle.getBounds2D();
-        AffineTransform place = AffineTransform.getTranslateInstance(left, 60);
-        place.scale(52 / size.getHeight(), 52 / size.getHeight());
-        place.translate(-size.getX(), -size.getY());
-        g.setColor(INK);
-        g.fill(place.createTransformedShape(huddle));
+        logo(g, left, 56);
 
         List<String> under = new ArrayList<>();
         String number;
@@ -337,12 +355,11 @@ public class SharedRoutineImage {
         }
 
         double baseline = HEIGHT - 66;
-        for (String line : under.reversed()) {
-            fill(g, CardText.of(CardText.BOLD, line, 46, -0.005), left, baseline, INK);
-            baseline -= 58;
-        }
         if (!under.isEmpty()) {
-            baseline -= 18;
+            Path2D line = CardText.of(CardText.BOLD, String.join(" · ", under), 43, -0.01);
+            shrinkTo(line, right - left);
+            fill(g, line, left, baseline, INK);
+            baseline -= 78;
         }
         Path2D big = CardText.of(CardText.HEAVY, number, 210, -0.04);
         Path2D small = CardText.of(CardText.BOLD, unit, 64, -0.02);
@@ -356,6 +373,11 @@ public class SharedRoutineImage {
         double edge = big.getBounds2D().getX();
         fill(g, big, left - edge, baseline, INK);
         fill(g, small, left - edge, baseline, HIGHLIGHT);
+    }
+
+    private static void shrinkTo(Path2D shape, double width) {
+        double fit = Math.min(1, width / shape.getBounds2D().getMaxX());
+        shape.transform(AffineTransform.getScaleInstance(fit, fit));
     }
 
     private static String counted(int n, String word) {
