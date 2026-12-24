@@ -23,17 +23,17 @@ def variant(options)
   VARIANTS.fetch(env) { UI.user_error!("env must be lower or production, got #{env}") }
 end
 
-# The app and the extension inside it (HuddleWidgets, the Live Activity). Each is an App ID of its own
-# with a profile of its own, and Apple requires the extension's id to start with the app's.
+# The app, the extension inside it (HuddleWidgets, the Live Activity) and the Watch app. Each is an App ID
+# of its own with a profile of its own, and Apple requires the other ids to start with the app's.
 def targets(v)
   {
     "App" => v[:bundle_id],
     "HuddleWidgets" => "#{v[:bundle_id]}.widgets",
-    "HuddleWatch" => "#{v[:bundle_id]}.watchkitapp", # WATCH TEST: goes before this branch merges
+    "HuddleWatch" => "#{v[:bundle_id]}.watchkitapp",
   }
 end
 
-# match makes profiles, not App IDs, and the extension's needs no capability, so it is registered here.
+# match makes profiles, not App IDs, so the other two are registered here.
 def ensure_extra_app_ids(v)
   { "HuddleWidgets" => "Widgets", "HuddleWatch" => "Watch" }.each do |target, suffix|
     identifier = targets(v).fetch(target)
@@ -43,11 +43,6 @@ def ensure_extra_app_ids(v)
     Spaceship::ConnectAPI::BundleId.create(name: "#{v[:display_name]} #{suffix}", platform: "IOS", identifier: identifier)
     UI.success("Registered #{identifier}")
   end
-end
-
-# WATCH TEST: this checkout keeps a copy of the sign-in for a test that must never reach the App Store app.
-def refuse_while_testing(options)
-  UI.user_error!("This branch holds the Watch test: Huddle Lower only.") unless variant(options) == VARIANTS["lower"]
 end
 
 def asc_api_key
@@ -65,14 +60,15 @@ platform :ios do
   # environment: each run touches ONE app, so work on Huddle Lower never re-issues Huddle's profiles.
   desc "Create the signing certificate and one app's profiles (run once, then yearly)"
   lane :certificates do |options|
-    refuse_while_testing(options)
     v = variant(options)
     api_key = asc_api_key
     ensure_extra_app_ids(v)
-    # match doesn't turn capabilities on either. This one is for the workout that keeps the Lock Screen
-    # card current (WorkoutSessionPlugin.swift).
-    app_id = Spaceship::ConnectAPI::BundleId.find(v[:bundle_id])
-    app_id.create_capability("HEALTHKIT") unless app_id.get_capabilities.any? { |c| c.capability_type == "HEALTHKIT" }
+    # match doesn't turn capabilities on either. Health is for the workout that keeps the Lock Screen card
+    # current (WorkoutSessionPlugin.swift) and the one on the Watch (HealthWorkout.swift).
+    ["App", "HuddleWatch"].each do |target|
+      app_id = Spaceship::ConnectAPI::BundleId.find(targets(v).fetch(target))
+      app_id.create_capability("HEALTHKIT") unless app_id.get_capabilities.any? { |c| c.capability_type == "HEALTHKIT" }
+    end
     # match installs what it creates into a keychain. Without setup_ci's temporary one it targets
     # the runner's login keychain, whose password nobody can type, and the run fails or hangs there.
     setup_ci
@@ -91,7 +87,6 @@ platform :ios do
 
   desc "Build a signed app for one variant and upload it to TestFlight"
   lane :beta do |options|
-    refuse_while_testing(options)
     v = variant(options)
     setup_ci # a temporary keychain on the CI runner; no Mac of our own holds the certificate
     api_key = asc_api_key

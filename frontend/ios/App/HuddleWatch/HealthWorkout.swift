@@ -1,0 +1,153 @@
+import Foundation
+import HealthKit
+import WatchKit
+
+/// The workout in Apple Health for as long as someone trains with this Watch: live heart rate, the app kept
+/// running with the wrist down (which is what lets "rest's up" tap it on time), and one workout saved to
+/// Health at the end.
+///
+/// Heart rate is only shown. Nothing read here is stored, sent to the iPhone or to Huddle's servers. With
+/// Health refused, everything else works; only the tap then waits until the wrist is raised.
+@MainActor
+final class HealthWorkout: NSObject, ObservableObject {
+    static let shared = HealthWorkout()
+
+    enum Saved { case saving, saved, not }
+
+    @Published private(set) var heartRate: Int?
+    @Published private(set) var averageHeartRate: Int?
+    @Published private(set) var saved: Saved = .not
+
+    private let store = HKHealthStore()
+    private var session: HKWorkoutSession?
+    private var builder: HKLiveWorkoutBuilder?
+    private var starting = false
+    private var openedForWorkout = false
+    private var nudges: [Int: Timer] = [:]
+
+    /// Shorter than this it was opened by mistake, and isn't kept.
+    private static let shortest: TimeInterval = 60
+
+    var isRunning: Bool { session != nil }
+
+    // MARK: Keeping up with the workout
+
+    /// Runs while anyone is in a routine. Called after every change, from either side.
+    /// watchOS starts a workout only for an app on screen, or one it has just opened for a workout.
+    func follow(_ workout: WatchWorkout, opened: Bool = false) {
+        if opened { openedForWorkout = true }
+        if workout.training.isEmpty {
+            if session != nil { Task { await end() } }
+        } else if session == nil, !starting, openedForWorkout || WKApplication.shared().applicationState != .background {
+            Task { await start() }
+        }
+        scheduleNudges(workout)
+    }
+
+    private func start() async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        starting = true
+        openedForWorkout = false
+        defer { starting = false }
+        try? await store.requestAuthorization(toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
+        guard store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized,
+              !PhoneLink.shared.workout.training.isEmpty else { return }
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        guard let session = try? HKWorkoutSession(healthStore: store, configuration: configuration) else { return }
+        let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+        await run(session, source: source)
+    }
+
+    /// One left running by a crash: carried on, not started twice.
+    func recover() async {
+        guard session == nil, let found = try? await store.recoverActiveWorkoutSession() else { return }
+        await run(found, source: nil)
+        follow(PhoneLink.shared.workout)
+    }
+
+    private func run(_ new: HKWorkoutSession, source: HKLiveWorkoutDataSource?) async {
+        let builder = new.associatedWorkoutBuilder()
+        builder.dataSource = source ?? HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: new.workoutConfiguration)
+        new.delegate = self
+        builder.delegate = self
+        session = new
+        self.builder = builder
+        heartRate = nil
+        averageHeartRate = nil
+        saved = .not
+        if source != nil {
+            let now = Date()
+            new.startActivity(with: now)
+            try? await builder.beginCollection(at: now)
+        }
+        PhoneLink.shared.change { $0.setRunning(true, now: $1) }
+    }
+
+    func end() async {
+        guard let session = session, let builder = builder else { return }
+        self.session = nil
+        self.builder = nil
+        heartRate = nil
+        let now = Date()
+        session.end()
+        PhoneLink.shared.change { $0.setRunning(false, now: $1) }
+        guard now.timeIntervalSince(builder.startDate ?? now) >= Self.shortest else {
+            builder.discardWorkout()
+            return
+        }
+        saved = .saving
+        do {
+            try await builder.endCollection(at: now)
+            saved = try await builder.finishWorkout() == nil ? .not : .saved
+        } catch {
+            saved = .not
+        }
+    }
+
+    // MARK: Rest's up
+
+    /// A tap on the wrist the moment each rest reaches its target.
+    private func scheduleNudges(_ workout: WatchWorkout) {
+        nudges.values.forEach { $0.invalidate() }
+        nudges = [:]
+        let now = nowMs()
+        for person in workout.training {
+            guard let rest = workout.rest(person.id, now: now), !rest.isUp(now) else { continue }
+            let timer = Timer(fire: Date(timeIntervalSince1970: rest.upAt / 1000), interval: 0, repeats: false) { _ in
+                WKInterfaceDevice.current().play(.notification)
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            nudges[person.id] = timer
+        }
+    }
+}
+
+extension HealthWorkout: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+                                    from fromState: HKWorkoutSessionState, date: Date) {
+        // Another app started a workout, or watchOS ended this one. What was measured is kept.
+        guard toState == .ended || toState == .stopped else { return }
+        Task { @MainActor in if self.session === workoutSession { await self.end() } }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor in if self.session === workoutSession { await self.end() } }
+    }
+
+    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        let type = HKQuantityType(.heartRate)
+        guard collectedTypes.contains(type), let statistics = workoutBuilder.statistics(for: type) else { return }
+        let unit = HKUnit.count().unitDivided(by: .minute())
+        let latest = statistics.mostRecentQuantity().map { Int($0.doubleValue(for: unit).rounded()) }
+        let average = statistics.averageQuantity().map { Int($0.doubleValue(for: unit).rounded()) }
+        Task { @MainActor in
+            guard self.session != nil else { return }
+            self.heartRate = latest
+            self.averageHeartRate = average
+        }
+    }
+}

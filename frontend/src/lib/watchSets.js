@@ -55,6 +55,8 @@ function take(client, set, changed) {
   const { personId, exerciseId } = set;
   const target = { personId, exerciseId, sessionId: set.sessionId ?? null };
   if (set.savedId != null) {
+    // Taken before native saved it too, and undone since: its copy here must not bring it back.
+    if (set.undone && isQueued(client, watchTempId(set.key))) deleteQueuedSet(client, watchTempId(set.key), target);
     if (!changed.has(personId)) changed.set(personId, new Set());
     changed.get(personId).add(set.sessionId ?? null);
     if (set.undone && !set.deleted) {

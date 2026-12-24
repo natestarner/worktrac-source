@@ -78,7 +78,12 @@ runs:
         test "$(read_plist "$widgets" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
         test "$(read_plist "$widgets" CFBundleShortVersionString)" = "$(read_plist "$app" CFBundleShortVersionString)"
 
-    # WATCH TEST: goes before this branch merges.
+    # The Watch app's rules, with no simulator, then the Watch app itself: installed with the iPhone's, so it
+    # must be inside it, name it as its companion and carry the same version.
+    - name: The Watch app's rules
+      shell: bash
+      run: bash scripts/test-watch-rules.sh
+
     - name: The Watch app is in the built app
       shell: bash
       working-directory: frontend

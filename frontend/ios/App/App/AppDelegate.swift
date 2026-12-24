@@ -23,14 +23,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             print("Huddle: launched, arguments \(ProcessInfo.processInfo.arguments.dropFirst())")
         }
         #endif
-        WatchTestInbox.shared.start() // the Watch test; goes before merging
+        WatchLink.shared.start()
         return true
     }
 
-    // The Watch test; goes before merging.
+    // A set from the Watch that iOS sent on its own, with Huddle suspended or gone (WatchLink).
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
-        guard identifier == WatchTestInbox.backgroundSession else { return completionHandler() }
-        WatchTestInbox.shared.finishBackgroundEvents(completionHandler)
+        guard identifier == WatchLink.backgroundSession else { return completionHandler() }
+        WatchLink.shared.finishBackgroundEvents(completionHandler)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

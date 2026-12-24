@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
+import { watchRunsWorkout } from '../lib/watchRunning';
 import {
   cancelRestNotifications,
   ensureRestNotificationPermission,
@@ -63,7 +64,7 @@ export function useRestNotifications() {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         const { restTimers: timers, people: everyone } = latest.current;
-        scheduleRestNotifications(restNotificationsFor(timers, everyone, Date.now()));
+        scheduleRestNotifications(watchRunsWorkout() ? [] : restNotificationsFor(timers, everyone, Date.now()));
       } else {
         cancelRestNotifications();
       }

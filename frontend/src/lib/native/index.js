@@ -33,7 +33,6 @@ export {
 export { appPathForUrl, appReturnUrl, listenForAppLinks } from './appLinks';
 export { forgetPushRegistration, listenForPushTaps, syncPushRegistration } from './push';
 export { endLiveActivity, showLiveActivity } from './liveActivity';
-export { canRunWatchTest, clearWatchTest, setUpWatchTest, watchTestResults } from './watchTest';
 export { clearWatch, forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from './watch';
 export { askForWorkoutAccess, endWorkoutSession, keepWorkoutSession } from './workoutSession';
 export { sendPageView } from './pageViews';

@@ -21,6 +21,11 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- HealthWorkout.swift. -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>Huddle shows your heart rate while you work out. It stays on your Watch.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Huddle saves your workout to Apple Health, and can tap your wrist when rest is up.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -28,6 +33,11 @@
 	</array>
 	<key>WKApplication</key>
 	<true/>
+	<!-- Allowed on the Watch only: in the iPhone app's own list Apple refuses the upload (error 90112). -->
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(APP_BUNDLE_ID)</string>
 </dict>

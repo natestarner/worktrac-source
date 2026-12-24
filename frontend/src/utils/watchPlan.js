@@ -20,6 +20,8 @@ const setFacts = (unit) => (set) => ({
   weight: Math.round((convertWeight(Number(set.weight ?? 0), set.unit || 'lb', unit) ?? 0) * 100) / 100,
   reps: set.reps ?? 0,
   seconds: set.durationSeconds ?? null,
+  // Tells the Watch which of these it logged itself.
+  at: Date.parse(set.createdAt ?? set.loggedAt) || null,
 });
 
 function stepFor(step, { exercisesById, history, liveSessionId, entries, unit }) {
@@ -49,7 +51,7 @@ export function runsOnWatch(routine) {
  * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps }),
  * or null; `routines` the ones they could start.
  */
-export function watchPerson({ person, color, unit, active, routines, history, liveSessionId = null, entries = [], exercises = [] }) {
+export function watchPerson({ person, color, unit, active, routines, history, liveSessionId = null, entries = [], exercises = [], asksWho = false }) {
   const exercisesById = Object.fromEntries(exercises.map((e) => [e.id, e]));
   const context = { exercisesById, history, liveSessionId, entries, unit };
   const usable = routines.filter(runsOnWatch);
@@ -62,11 +64,11 @@ export function watchPerson({ person, color, unit, active, routines, history, li
     secondsStep: Number(person.durationIncrementSeconds ?? 5),
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
-    active: current ? { run: active.run, index: active.index, logged: active.loggedSteps } : null,
+    active: current ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps } : null,
     routines: usable.map((r) => ({
       id: r.id,
       name: r.name,
-      family: r.family === true,
+      family: asksWho && r.family === true,
       steps: r.exercises.map((s) => stepFor(s, context)),
     })),
   };

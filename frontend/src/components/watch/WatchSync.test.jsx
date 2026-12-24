@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { watchRunsWorkout } from '../../lib/watchRunning';
 import WatchSync from './WatchSync';
 
 const native = vi.hoisted(() => ({
@@ -62,6 +63,21 @@ it('takes the sets, has native forget them once they are on disk, and carries on
   act(() => vi.advanceTimersByTime(2000));
   expect(native.forgetWatchSets).toHaveBeenCalledWith(['k']);
   expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, now - 20000);
+});
+
+it('leaves the wrist tap to the Watch while it runs the workout', () => {
+  render(ui_());
+  held({ running: true });
+  expect(watchRunsWorkout()).toBe(true);
+  held({ running: false });
+  expect(watchRunsWorkout()).toBe(false);
+});
+
+it('doesn’t end a workout for one that finished before it', () => {
+  render(ui_());
+  const now = Date.now();
+  held({ sets: [{ key: 'k', personId: 7, loggedAt: now }], finished: [{ key: 'f', personId: 7, endedAt: now - 1000 }] });
+  expect(work.endWorkoutNow).not.toHaveBeenCalled();
 });
 
 it('leaves another sign-in’s sets alone', () => {

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
+import { asksWhoIsDoingIt } from '../routines/asksWho';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useHistory } from '../../hooks/useHistory';
@@ -13,6 +14,7 @@ import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
+import { setWatchRunsWorkout } from '../../lib/watchRunning';
 import { takeWatchSets } from '../../lib/watchSets';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { WATCH_PLAN_VERSION, watchPerson } from '../../utils/watchPlan';
@@ -36,11 +38,12 @@ export default function WatchSync() {
 
   useEffect(() => listenForWatch((held) => {
     setInstalled(held.installed === true);
+    setWatchRunsWorkout(held.running === true);
     take(held);
   }), [take]);
 
   if (!installed) return null;
-  return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} unit={account?.defaultUnit || 'lb'} />;
+  return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />;
 }
 
 function useTakeFromWatch(login) {
@@ -87,6 +90,8 @@ function useTakeFromWatch(login) {
     }
 
     for (const { personId, endedAt } of held.finished ?? []) {
+      // They have logged a set since: ending now would end that workout.
+      if (lastSet[personId] > endedAt) continue;
       endWorkoutNow(personId, {
         clearRestTimer: app.clearRestTimer,
         clearAppRestTimer: () => app.setRestTimer({ personId }),
@@ -98,9 +103,10 @@ function useTakeFromWatch(login) {
   }, [login, queryClient]);
 }
 
-function WatchPlan({ login, people, unit }) {
+function WatchPlan({ login, people, account, unit }) {
   const { activePersonId, routinePlacesByPerson, restTimersByPerson } = useAppState();
   const queued = useOutboxPending();
+  const asksWho = people.length > 1 && asksWhoIsDoingIt(account);
   const [parts, setParts] = useState({});
   const report = useCallback((id, part) => setParts((held) => ({ ...held, [id]: part })), []);
 
@@ -115,9 +121,12 @@ function WatchPlan({ login, people, unit }) {
   latest.current = { login, plan, maySend: !queued };
 
   useEffect(() => {
-    // The page is about to freeze: say it now, not in a moment.
-    const publish = () => publishToWatch(latest.current);
+    const publish = () => {
+      const { plan: current, ...rest } = latest.current;
+      publishToWatch({ ...rest, plan: { ...current, at: Date.now() } });
+    };
     const timer = setTimeout(publish, PUBLISH_AFTER_MS);
+    // The page is about to freeze: say it now, not in a moment.
     const onHidden = () => document.visibilityState === 'hidden' && publish();
     document.addEventListener('visibilitychange', onHidden);
     return () => {
@@ -137,12 +146,12 @@ function WatchPlan({ login, people, unit }) {
   }, [runs]);
 
   return people.map((person) => (
-    <WatchPersonPart key={person.id} person={person} unit={unit} place={routinePlacesByPerson?.[person.id] ?? null} onPart={report} />
+    <WatchPersonPart key={person.id} person={person} unit={unit} asksWho={asksWho} place={routinePlacesByPerson?.[person.id] ?? null} onPart={report} />
   ));
 }
 
 // One person's part, from the same hooks the screens read. Renders nothing.
-function WatchPersonPart({ person, unit, place, onPart }) {
+function WatchPersonPart({ person, unit, asksWho, place, onPart }) {
   const colorOf = usePlayPeople();
   const { routines } = useRoutines(person.id);
   const { exercises } = useExercises();
@@ -157,7 +166,7 @@ function WatchPersonPart({ person, unit, place, onPart }) {
   });
   const part = JSON.stringify(watchPerson({
     person, unit, color: colorOf(person.id).color, active: place, routines, history, liveSessionId: session?.id ?? null,
-    entries, exercises: exercises ?? [],
+    entries, exercises: exercises ?? [], asksWho,
   }));
   useEffect(() => onPart(person.id, JSON.parse(part)), [onPart, person.id, part]);
   return null;

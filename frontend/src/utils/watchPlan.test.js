@@ -11,7 +11,7 @@ const routine = {
 };
 const history = [
   { id: 90, startedAt: '2026-12-24T10:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 95, reps: 5, unit: 'lb' }] }] },
-  { id: 80, startedAt: '2026-12-20T10:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 40, reps: 8, unit: 'kg' }] }, { exerciseId: 2, sets: [{ weight: 0, reps: 0, durationSeconds: 45, unit: 'lb' }] }] },
+  { id: 80, startedAt: '2026-12-20T10:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 40, reps: 8, unit: 'kg', createdAt: '2026-12-20T10:00:00Z' }] }, { exerciseId: 2, sets: [{ weight: 0, reps: 0, durationSeconds: 45, unit: 'lb' }] }] },
 ];
 const build = (over = {}) => watchPerson({
   person, color: '#111', unit: 'lb', active: null, routines: [routine], history, liveSessionId: 90, entries: [], exercises, ...over,
@@ -20,13 +20,13 @@ const build = (over = {}) => watchPerson({
 it('gives each step last time’s numbers in this household’s unit, never the workout in progress', () => {
   const [squat, plank] = build().routines[0].steps;
   expect(squat).toMatchObject({ stepId: 11, hold: false, bodyweight: false, target: '100 lb × 5', today: [] });
-  expect(squat.last).toEqual([{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null }]);
+  expect(squat.last).toEqual([{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }]);
   expect(plank).toMatchObject({ hold: true, bodyweight: true, last: [{ weight: 0, reps: 0, seconds: 45 }] });
 });
 
 it('carries today’s sets, the ones still waiting to sync included', () => {
-  const entries = [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb', optimistic: true }] }];
-  expect(build({ entries }).routines[0].steps[0].today).toEqual([{ weight: 100, reps: 5, seconds: null }]);
+  const entries = [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb', loggedAt: '2026-12-24T10:05:00Z', optimistic: true }] }];
+  expect(build({ entries }).routines[0].steps[0].today).toEqual([{ weight: 100, reps: 5, seconds: null, at: Date.parse('2026-12-24T10:05:00Z') }]);
 });
 
 it('has steppers and rest as the person set them, as numbers', () => {

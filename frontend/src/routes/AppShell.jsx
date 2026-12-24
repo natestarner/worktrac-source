@@ -36,7 +36,6 @@ import ReadOnlyPersonNotice from '../components/shared/ReadOnlyPersonNotice';
 import NoActivePersonScreen from '../components/shared/NoActivePersonScreen';
 import PausedLoginScreen from '../components/shared/PausedLoginScreen';
 import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator';
-import { WatchTestRunner } from '../components/routines/WatchTest';
 import LockedRoutine from '../components/timed/LockedRoutine';
 import VoiceStarts from '../components/routines/VoiceStarts';
 import WatchSync from '../components/watch/WatchSync';
@@ -404,7 +403,6 @@ export default function AppShell() {
       {/* "Hey Siri, start Upper Push in Huddle", in the iPhone and iPad app; nothing on the web. */}
       <VoiceStarts />
       <WatchSync />
-      <WatchTestRunner />
       {/* Keeps the Lock Screen card moving through a routine on a locked iPhone; nothing on the web. */}
       <LockedRoutine />
       <Toast />
