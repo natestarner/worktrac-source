@@ -1,6 +1,9 @@
 /* App Store screenshots, photo-led design: a licensed family photo opens the set, then real
  * captures of the app inside Apple's own device frame, on a warm charcoal ground.
  *
+ * REPLACED for 2.3.0 by the Daylight set (2026-12-24): see docs/app-store-submission.md before using
+ * this. Kept because its panels are what 2.2.0 shows.
+ *
  *   HERO_PHOTO=<jpg> PHONE_BEZEL=<png> TABLET_BEZEL=<png> \
  *     node tools/app-store-photo-panels.mjs <shotsDir> <outDir>
  *
@@ -66,7 +69,7 @@ const url = (p) => pathToFileURL(resolve(p)).href;
 const PANELS = [
   { scene: '01-one-screen', hero: true },
   { scene: '02-trade-places', shot: '01-log-mid-workout', switcher: true,
-    title: 'Tap a name.<br><em>Trade places.</em>', sub: 'Switch people without losing<br>anyone&rsquo;s place.' },
+    title: 'Tap a name.<br><em>Trade places.</em>', sub: 'Log for anyone,<br>right from your phone.' },
   // Raised on the phone so the third person's target shows whole, right under a caption about targets.
   { scene: '03-one-clock', shot: '10-routine-player', raised: true,
     title: 'One clock,<br><em>everyone&rsquo;s weights</em>', sub: 'Start a timed routine<br>for the whole group.' },

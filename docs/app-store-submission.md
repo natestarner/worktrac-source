@@ -215,7 +215,23 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
   it. Nate chose the `cream` theme on 2026-10-27 over `night` and `sunrise`, and asked for quieter
   background circles. The headlines reuse the marketing site's own claims. These captioned panels
   are what gets uploaded.
-- **The photo-led set (2026-11-19) replaces those captioned panels for the iPhone.** It comes from
+- **The Daylight set (2026-12-24) is what 2.3.0 uploads.** Nate approved it that day; it replaces the
+  photo-led charcoal set below, with the same nine headlines in the same order. Light app screens in
+  Apple's frames on the cream ground, the mark's circles solid behind them, and one piece of each real
+  screen enlarged. Upload **`iphone-6.3`** and **`ipad-13`** from
+  `../screenshots/app-store-2.3.0-2026-12-24/upload/` beside the repo.
+  - **The row is one continuous picture, so upload in number order and never swap or drop one.** The
+    gym photo runs from picture 1 into picture 2 (the dad's arm crosses the edge), and each circle
+    carries on into its neighbour, allowing for the App Store's gap (drawn as 70px on the iPhone set,
+    110px on the iPad's; both are estimates). Changing one picture's circles means redrawing the next.
+  - **Words that changed from the charcoal set.** Picture 2's line is "Log for anyone, right from your
+    phone." ("right from your iPad." on the iPad set); Nate turned down "Switch people without losing
+    anyone's place." Picture 4 shows the real offline message ("2 changes waiting to sync") instead of
+    History.
+  - It was drawn outside this repo, because it needs a cut-out of the licensed photo as well as Apple's
+    frames. The script that drew it is with the project's files, not here. The license rules under the
+    photo-led set apply to it unchanged.
+- **The photo-led set (2026-11-19, replaced 2026-12-24) had replaced those captioned panels for the iPhone.** It comes from
   `e2e/tools/app-store-photo-panels.mjs`: a licensed family photo opens the set, then the raw
   captures above inside Apple's own iPhone frame, on a warm charcoal ground. Nine panels since
   2.2 (Nate approved the order 2026-12-23): every set / log for anyone / family routine player /
@@ -259,18 +275,18 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
   `e2e/tools/app-store-header.mjs`: 21:9, 3840 x 1646. The lockup and a short headline sit inside
   the art safe area from Apple's own template (1646 x 661, centred), and the tool refuses to render
   if they don't fit.
-  - **Redone 2026-11-21: cream, the family of four, and an angled phone.** Nate chose it after six
-    rounds of side-by-side mock-ups (the charcoal two-phone header merged in #562 never shipped). A
-    cream ground that matches the app icon (the four circles on white), the icon's circles faint
-    behind the photo, and a headline in dark ink with one word in rust: "One screen, everyone's workout"
-    since 2026-12-23 ("The whole family's workout" before). On the right, the family of four (Adobe Stock #509656928, from the same shoot as the
-    screenshot-1 photo) in a rounded card, with the real log screen in Apple's iPhone frame rising
-    at an angle over its lower-left corner.
+  - **Redone 2026-12-24 in the Daylight look**, to match the pictures: the cream ground, the mark's
+    circles solid behind, and on the right the family of four (Adobe Stock #509656928, kept in
+    `../logo/v3/stock images/` beside the repo, from the same shoot as the screenshot-1 photo) seen
+    through one big circle. The real log screen stands in Apple's iPhone frame over its lower-left
+    edge, with the person switcher enlarged. The headline is "One screen, everyone's workout" with
+    "everyone's" in rust. It replaced the 2026-11-21 header (a rounded photo card, an angled phone and
+    faint circles).
   - **Run:** `FAMILY_PHOTO=<jpg> PHONE_BEZEL=<png> node tools/app-store-header.mjs <raw> <out>`. Both
     inputs stay outside the repo (the photo is licensed; the frame is App Store only). The tool
-    refuses a photo of any other size, since the card's crop is measured for that frame. The final
-    is `screenshots/app-store-2026-11-19/header-21x9.png`; it goes up with 1.4.
-  - **The photo is contained in the card, never faded into the ground.** Its dark gym ceiling can't
+    refuses a photo of any other size, since the circle's crop is measured for that frame. The final
+    is `../screenshots/app-store-2.3.0-2026-12-24/upload/header-21x9.png`.
+  - **The photo is contained in a shape, never faded into the ground.** Its dark gym ceiling can't
     blend into cream, so a fade always reads as a dark block. And **the phone never covers a face**.
   - **Rejected, so not to be proposed again:** photo-only full-bleed headers, a photo fading into
     charcoal, the father/son photo (it repeats screenshot 1 one scroll below), a couple instead of

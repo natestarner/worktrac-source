@@ -338,7 +338,7 @@ test.describe('marketing landing page', () => {
     }
   });
 
-  // The hero photo's one hard rule: the device (an iPad on desktop, an iPhone at 900px and below)
+  // The hero photo's one hard rule: the device (an iPad on desktop, an iPhone at 1000px and below)
   // covers the dad's face, at every screen size. The first mockup only managed it at one width: the
   // photo was cropped by the viewport's shape and the phone placed by the page's, so his whole face
   // showed beside the phone on a laptop and the phone vanished on phones. Asserted from what the
@@ -352,7 +352,7 @@ test.describe('marketing landing page', () => {
     const KID = { left: 0.48, right: 0.55, top: 0.29, bottom: 0.41 };
     const viewports = [
       [320, 568], [360, 740], [375, 667], [390, 844], [430, 932], [844, 390], [768, 1024],
-      [820, 1180], [900, 1000], [901, 700], [1024, 768], [1180, 820], [1280, 720], [1366, 768],
+      [820, 1180], [901, 700], [1000, 1000], [1001, 700], [1024, 768], [1180, 820], [1280, 720], [1366, 768],
       [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440],
     ];
     for (const [width, height] of viewports) {
@@ -397,7 +397,22 @@ test.describe('marketing landing page', () => {
             if (p[1] >= 0 && p[1] < window.innerHeight) words.push(p);
           }
         }
+        // Nor may a word run onto the photo itself, where ink on a dark gym can't be read. The photo
+        // is a circle, so this compares every line of text with the circle, not with a box.
+        const clip = getComputedStyle(document.querySelector('.hero__clip')!).clipPath;
+        const [r, cx, cy] = clip.match(/-?[\d.]+(?=px)/g)!.map(Number);
+        const overPhoto: string[] = [];
+        for (const el of document.querySelectorAll('.hero__title, .hero__lead, .hero__actions > *, .hero__more, .hero__trust')) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          for (const line of range.getClientRects()) {
+            const dx = Math.max(line.left - (frame.left + cx), 0, frame.left + cx - line.right);
+            const dy = Math.max(line.top - (frame.top + cy), 0, frame.top + cy - line.bottom);
+            if (Math.hypot(dx, dy) < r) overPhoto.push(el.className);
+          }
+        }
         return {
+          overPhoto,
           dadVisible: dad.length,
           boyVisible: boy.length,
           dadUncovered: dad.filter((p) => !device.contains(at(p))).map(label),
@@ -411,6 +426,7 @@ test.describe('marketing landing page', () => {
       expect.soft(result.dadUncovered, `${width}x${height}: the dad's face`).toEqual([]);
       expect.soft(result.boyCovered, `${width}x${height}: the boy's face`).toEqual([]);
       expect.soft(result.wordsCovered, `${width}x${height}: the headline and buttons`).toEqual([]);
+      expect.soft(result.overPhoto, `${width}x${height}: words over the photo`).toEqual([]);
       await context.close();
     }
   });
