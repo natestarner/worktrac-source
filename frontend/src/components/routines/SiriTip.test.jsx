@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SiriTip from './SiriTip';
-import { voiceStartAppName } from '../../lib/native';
+import { showSiriSetup, voiceStartAppName } from '../../lib/native';
 
-vi.mock('../../lib/native', () => ({ voiceStartAppName: vi.fn() }));
+vi.mock('../../lib/native', () => ({ voiceStartAppName: vi.fn(), showSiriSetup: vi.fn() }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -14,6 +14,13 @@ describe('SiriTip', () => {
   it("says the phrase with the person's own routine and this app's name", async () => {
     render(<SiriTip routineName="Upper Push" />);
     expect(await screen.findByText(/Hey Siri, start Upper Push in Huddle Lower/)).toBeInTheDocument();
+  });
+
+  it('says what to do the first time, and leads to the Siri switch', async () => {
+    render(<SiriTip routineName="Upper Push" />);
+    expect(await screen.findByText('The first time, say it with Huddle Lower open and tap Turn On.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not working?' }));
+    expect(showSiriSetup).toHaveBeenCalledTimes(1);
   });
 
   it('stays away once hidden', async () => {

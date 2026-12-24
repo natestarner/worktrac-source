@@ -60,6 +60,8 @@ jobs:
     if: needs.changed.outputs.run == 'true'
     # Intel: slower (43 minutes, against about 25), but it starts within a minute. On 2026-12-24 the Apple chip
     # ones went to other people for hours, and GitHub drops a job that waits 15 minutes.
+    # It also carries its own Java, which the Apple chip image downloads from Adoptium (offline that day after
+    # a security incident).
     runs-on: macos-26-intel
     timeout-minutes: 75
     defaults:
