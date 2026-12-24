@@ -327,6 +327,7 @@ describe('rest notifications', () => {
     expect(notifications[0]).toMatchObject({
       title: 'Rest’s up',
       body: 'Nate, time for your next set.',
+      sound: 'step.wav',
       schedule: { at },
       extra: { kind: 'rest', personId: 1 },
     });

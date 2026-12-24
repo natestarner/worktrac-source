@@ -17,6 +17,11 @@ const REST_KIND = 'rest';
 // one never touches a rest alert, or the other way round.
 const STEP_KIND = 'step';
 
+// The player's "go" beep, as a file in the app (ios/App/App/step.wav). ⚠️ A notification scheduled
+// without `sound` arrives in silence, as every one here did until 2026-12-24. The silent switch still
+// silences it, and nothing beeps twice: both kinds are cancelled when Huddle is back on screen.
+const BEEP = 'step.wav';
+
 // iOS keeps 64 pending local notifications per app; the rest alerts take at most one per person.
 export const MAX_STEP_ALERTS = 48;
 
@@ -76,6 +81,7 @@ export async function scheduleRestNotifications(items) {
         id: restNotificationId(item.personId, index),
         title: 'Rest’s up',
         body: item.name ? `${item.name}, time for your next set.` : 'Time for your next set.',
+        sound: BEEP,
         schedule: { at: item.at, allowWhileIdle: true },
         extra: { kind: REST_KIND, personId: item.personId },
       })),
@@ -115,8 +121,7 @@ export async function scheduleStepAlerts(items) {
         id: stepAlertId(index),
         title: item.title,
         body: item.body,
-        // The app's own beep (ios/App/App/step.wav). ⚠️ Without `sound` iOS delivers it in silence.
-        sound: 'step.wav',
+        sound: BEEP,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
         // `at` lets the Lock Screen card take this one back when it says the step itself
         // (LiveActivityPlugin.swift), so a step is never announced twice.
