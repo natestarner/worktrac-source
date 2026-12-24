@@ -76,8 +76,10 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
   `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
 - **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification
-  with words and a sound for every coming step; nothing else is heard with the screen dark. Save and read nothing in Health.
-- Never add `workout-processing` to `UIBackgroundModes`: Apple refuses the upload.
+  with words and a sound for every coming step. Save and read nothing in Health.
+- A locked iPhone gives notification sounds to a worn Apple Watch, so `StepSound.swift` plays the step beep itself.
+- Never add `workout-processing` to `UIBackgroundModes` (Apple refuses the upload), or `audio` to Info.plist: the
+  Fastfile adds that for Huddle Lower only, and Huddle needs Nate's yes (App Review 2.5.4).
 - The `certificates` lane touches only the chosen app.
 
 ## WebView and layout

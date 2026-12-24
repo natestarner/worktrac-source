@@ -97,6 +97,15 @@ platform :ios do
       )
     end
 
+    # The step beep a locked phone plays (StepSound.swift) needs this mode. On trial in Huddle Lower only: App
+    # Review can refuse it (2.5.4), so adding it to Huddle is Nate's decision. Without it the app never plays one.
+    if v[:bundle_id] == VARIANTS["lower"][:bundle_id]
+      update_plist(
+        plist_path: "ios/App/App/Info.plist",
+        block: proc { |plist| plist["UIBackgroundModes"] = (plist["UIBackgroundModes"] || []) | ["audio"] },
+      )
+    end
+
     # The SAME version and build number build:native baked into the bundle (lib/appBuild.js), so
     # what Contact Us reports is what the App Store shows.
     build_app(

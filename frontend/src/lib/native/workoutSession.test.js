@@ -53,4 +53,6 @@ it('declares Health, and not the background mode Apple refuses on an iPhone', ()
   expect(appInfo).toContain('<key>NSHealthUpdateUsageDescription</key>');
   expect(appInfo).toContain('<key>NSHealthShareUsageDescription</key>');
   expect(appInfo).not.toContain('<string>workout-processing</string>');
+  // Only Huddle Lower's build has it, added by the Fastfile (StepSound.swift).
+  expect(appInfo).not.toContain('<string>audio</string>');
 });

@@ -31,6 +31,7 @@
 		C0DE10000000000000000015 /* HuddleLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000004 /* HuddleLiveActivity.swift */; };
 		C0DE10000000000000000016 /* HuddleWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000006 /* HuddleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */; };
+		C0DE100000000000000000F1 /* StepSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE100000000000000000F0 /* StepSound.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -84,6 +85,7 @@
 		C0DE10000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DE10000000000000000006 /* HuddleWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HuddleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionPlugin.swift; sourceTree = "<group>"; };
+		C0DE100000000000000000F0 /* StepSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepSound.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,6 +139,7 @@
 				C0DE0000000000000000000D /* ShortcutsPlugin.swift */,
 				C0DE10000000000000000001 /* LiveActivityPlugin.swift */,
 				C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */,
+				C0DE100000000000000000F0 /* StepSound.swift */,
 				C0DE10000000000000000050 /* step.wav */,
 				C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -284,6 +287,7 @@
 				C0DE0000000000000000000E /* ShortcutsPlugin.swift in Sources */,
 				C0DE10000000000000000011 /* LiveActivityPlugin.swift in Sources */,
 				C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */,
+				C0DE100000000000000000F1 /* StepSound.swift in Sources */,
 				C0DE10000000000000000012 /* HuddleActivity.swift in Sources */,
 				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,
 			);
