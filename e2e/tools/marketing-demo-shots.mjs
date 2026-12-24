@@ -8,7 +8,10 @@
  *
  * Writes into <assetsDir>/shots/ and <assetsDir>/<OG_IMAGE>:
  *
- *   device-ipad.jpg      hero tablet: Alex mid-workout, iPad Air 11" landscape (1180 x 820)
+ *   device-ipad.jpg      hero tablet: Alex mid-workout, iPad Air 11" landscape (1180 x 820).
+ *                        The one on the site since 2026-12-24 was NOT taken by this script: it shows
+ *                        four people and four sets. Re-running the workout scene brings back three
+ *                        people and two sets, so put the committed file back afterwards.
  *   device-iphone.jpg    hero phone: the same workout on a 6.9" iPhone (440 x 956)
  *   app-log.jpg          "Log a set in two taps": the log screen's content, cropped below the app's chrome
  *   app-trends-main.jpg  Sam's squat, est. 1RM climbing, with the all-time bests under it

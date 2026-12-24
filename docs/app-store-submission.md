@@ -220,6 +220,10 @@ API=https://api.huddle.fitness node e2e/tools/demo-household.mjs --creds ../scre
   Apple's frames on the cream ground, the mark's circles solid behind them, and one piece of each real
   screen enlarged. Upload **`iphone-6.3`** and **`ipad-13`** from
   `../screenshots/app-store-2.3.0-2026-12-24/upload/` beside the repo.
+  - **The iPad set is the fuller one** (Nate approved it later the same day): four people, Alex, Sam,
+    Jordan and Riley, and more on each screen. Its originals are `ipad-13-fuller` in the project's files.
+    Check that picture 2 in `ipad-13` shows Riley before uploading; if not, that folder still holds the
+    first set. The homepage's iPad screen comes from the same captures.
   - **The row is one continuous picture, so upload in number order and never swap or drop one.** The
     gym photo runs from picture 1 into picture 2 (the dad's arm crosses the edge), and each circle
     carries on into its neighbour, allowing for the App Store's gap (drawn as 70px on the iPhone set,
