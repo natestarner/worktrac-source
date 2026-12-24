@@ -477,13 +477,18 @@ secrets sign and upload as Huddle.
   another build service (Capawesome Cloud is the fallback; Appflow is end-of-life) can replace
   fastlane without moving any decision.
 - **One Xcode major everywhere, chosen loudly.** Every macOS job (`mobile-ci`, `mobile-flows`,
-  the release's `ios`) runs on the runner label for that major (`xcode-27`) and calls
-  `scripts/select-xcode.sh 27`, which picks the newest non-beta install and **fails** if there is
-  none or it lacks the iOS 27 SDK. The old step fell back silently to the image default, so builds
+  the release's `ios`) runs on the runner label for that major (`macos-26`) and calls
+  `scripts/select-xcode.sh 26`, which picks the newest non-beta install and **fails** if there is
+  none or it lacks that major's iOS SDK. The old step fell back silently to the image default, so builds
   31 and earlier went up on the iOS 26.2 SDK, and Apple warned that from April 2027 uploads need
   the iOS 27 SDK or later (ITMS-90725). Each new Xcode major means bumping the label and the
   argument together, in all three places. The deployment target (iOS 15.0) is still inside
   Xcode 27's upload range (iOS 15–27).
+  **Back on 26 since 2026-12-24, on purpose, and only until April 2027.** Builds ran on `xcode-27`
+  from November, but GitHub has too few of those Macs and drops a job that waits 15 minutes: the
+  2.3.0 upload got none on four tries, each needing Nate's approval. Asking for three at once under
+  one approval didn't help, since all three were dropped together. Go back to `xcode-27` and `27`
+  before April 2027, once its jobs start reliably.
 - **`Gemfile.lock` is committed** (from the first release run, 2026-10-24), so every release
   installs the same gems. There is no Ruby here: after bumping fastlane in the `Gemfile`, commit the
   lock the next run uploads as its `gemfile-lock` artifact.

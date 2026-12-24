@@ -58,7 +58,7 @@ jobs:
   ios-simulator:
     needs: [changed]
     if: needs.changed.outputs.run == 'true'
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:

@@ -194,9 +194,7 @@ time.
    it to TestFlight. Its `gemfile-lock` artifact became `frontend/Gemfile.lock`; do the same after
    any gem bump, since nothing here can run Ruby.
 4. Production is the same lane with environment `production`, dispatched from `main`; promoting
-   the build from TestFlight to the App Store is a manual click in App Store Connect. It runs as three
-   copies under one approval, since GitHub drops a job that gets no Mac in 15 minutes and a re-run
-   needs approving again. Only the first copy to start builds; one that got no Mac leaves the run red.
+   the build from TestFlight to the App Store is a manual click in App Store Connect.
 
 
 ## Old builds: why the API is now additive-only
