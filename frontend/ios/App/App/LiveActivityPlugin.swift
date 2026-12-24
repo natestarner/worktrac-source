@@ -132,9 +132,9 @@ final class LiveActivityCard {
         var due: Face?
         while let first = ahead.first, let at = first.at, at.timeIntervalSinceNow <= 0.05 { due = ahead.removeFirst() }
         if let due = due {
-            // Out of sight, the card says so with a sound. In sight, the page has its own.
-            let alert = UIApplication.shared.applicationState != .active
-            enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate, alert: alert) }
+            enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate) }
+            // In sight, the page has its own sound. With no card up, the step's notification was left alone.
+            if isUp, UIApplication.shared.applicationState != .active { Self.playStepSound() }
         }
         if let next = ahead.first?.at, next.timeIntervalSinceNow <= Self.quietLead + 0.05 {
             quieted = next
@@ -159,6 +159,19 @@ final class LiveActivityCard {
         }
     }
 
+    /// A notification with a sound and no words: iOS plays it and shows nothing. Not the card's own alert
+    /// (AlertConfiguration), which made no sound on a locked phone whose screen was dark (2026-12-24), and
+    /// not audio of our own, which needs a background mode Apple refuses for a beep. It obeys the silent
+    /// switch and Focus like any other notification.
+    private static func playStepSound() {
+        let content = UNMutableNotificationContent()
+        content.sound = UNNotificationSound(named: UNNotificationSoundName("step.wav"))
+        let request = UNNotificationRequest(identifier: "huddle-step-sound", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error { CAPLog.print("[live-activity] no step sound:", error.localizedDescription) }
+        }
+    }
+
     func end() {
         asked = true
         ahead = []
@@ -178,14 +191,12 @@ final class LiveActivityCard {
         }
     }
 
-    private func apply(key: String, state: HuddleActivityAttributes.ContentState, staleDate: Date?, alert: Bool = false) async {
+    private func apply(key: String, state: HuddleActivityAttributes.ContentState, staleDate: Date?) async {
         let content = ActivityContent(state: state, staleDate: staleDate)
         // Including one an earlier launch put up: it is adopted, not replaced.
         if let card = current {
             shownKey = key
-            // An iPhone lights up and shows the card itself; the words are only for a paired Watch.
-            let sound = AlertConfiguration(title: "\(state.title)", body: "\(state.detail)", sound: .named("step.wav"))
-            await card.update(content, alertConfiguration: alert ? sound : nil)
+            await card.update(content)
             return
         }
         // It was up and isn't now, and we didn't take it down (that clears shownKey): the person did.

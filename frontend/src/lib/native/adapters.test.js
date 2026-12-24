@@ -388,7 +388,7 @@ describe('step alerts (the timed routine player)', () => {
     expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 690000000 }] });
     const [{ notifications }] = plugins.schedule.mock.calls[0];
     expect(notifications).toEqual([
-      expect.objectContaining({ title: 'Plank', body: '0:30', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at } }),
+      expect.objectContaining({ title: 'Plank', body: '0:30', sound: 'step.wav', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at } }),
     ]);
   });
 
