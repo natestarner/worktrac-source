@@ -868,14 +868,21 @@ export default function HelpTab() {
           ) : null}
           {isNativeApp() ? (
             <p>
-              On an <strong>Apple Watch</strong> (watchOS 10 or later), open Huddle to start a routine and log
-              each set. The weight and reps are filled in from last time: tap one and turn the Digital Crown to
-              change it, then tap <T>Done</T>. Rest starts by itself, and your wrist gets a tap when it&rsquo;s
-              up. Swipe right for your exercises, <T>Undo set</T> and <T>Finish</T>, or left to log for someone
-              else. Your iPhone can stay locked, or in another room: sets are kept on the Watch until it&rsquo;s
-              near. If you allow Apple Health, the Watch shows your heart rate and saves the workout to Health.
-              Huddle never stores your heart rate or sends it anywhere. Timed routines play on your iPhone for
-              now.
+              On an <strong>Apple Watch</strong> (watchOS 10 or later), open Huddle and tap a routine, or any
+              exercise. To find an exercise, tap <T>Search</T> and say its name or type it. The weight and reps
+              are filled in from last time: tap one and turn the Digital Crown to change it, then tap{' '}
+              <T>Log set</T>. Rest starts by itself, and your wrist gets a tap when it&rsquo;s up. Timed routines
+              play on the Watch too, with a tap at each change. Swipe right for <T>Undo set</T> and{' '}
+              <T>Finish</T>, or left to log for someone else.
+            </p>
+          ) : null}
+          {isNativeApp() ? (
+            <p>
+              Your iPhone can stay locked, or in another room: sets are kept on the Watch until it&rsquo;s near.
+              Start a workout on your iPhone and you can carry on with it on the Watch. If you allow Apple
+              Health, the Watch shows your heart rate and saves the workout to Health. Huddle never stores your
+              heart rate or sends it anywhere. For one tap to Huddle, add it to your watch face: touch and hold
+              the face, then tap <T>Edit</T>.
             </p>
           ) : null}
           <p>

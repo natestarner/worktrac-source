@@ -253,12 +253,12 @@ the workout bar.
 
 ## The Apple Watch app
 
-Start a routine, log each set, rest, finish; free for everyone. Designs:
+A routine (timed or not) or any exercise, each set, the rest, the finish; free for everyone. Designs:
 https://claude.ai/artifact/9h7kTXmaSNX7DjoZSc2of7. What is in it and what isn't:
 https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
 
-1. `WatchSync.jsx` builds the plan (`utils/watchPlan.js`): the people this login can log for, their self-paced
-   routines, last time's sets and today's. `WatchLink.swift` passes it on as the application context.
+1. `WatchSync.jsx` builds the plan (`utils/watchPlan.js`): every exercise with its other names, the people
+   this login can log for, their routines, last time's sets and today's, and the lists the picker opens with. `WatchLink.swift` passes it on as the application context.
 2. The Watch works from that plan alone and lays what was done on it over the top (`WatchWorkout.swift`), because
    the page that writes the plan is frozen while the phone is locked. The same set is recognised by its time.
 3. Each set, routine move and finish is a `WatchItem`. `sendMessage` wakes the iPhone app; when the phone can't be
@@ -274,8 +274,20 @@ https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
 - **Rest's up.** While a workout runs on the Watch, the Watch taps the wrist and the page schedules no rest
   notification (`watchRunning.js`). A notification scheduled before the Watch started can still arrive.
 - **Health** (`HealthWorkout.swift`): one workout per training session, saved from the Watch if it lasted a minute. It
-  is what keeps the Watch app running with the wrist down. The iPhone's own session (`WorkoutSessionPlugin`) is for
-  timed routines, which the Watch doesn't run yet, so the two don't overlap.
+  is what keeps the Watch app running with the wrist down. The iPhone's own session (`WorkoutSessionPlugin`), for
+  timed routines, never saves one.
+- **Timed routines.** Phone and Watch hold the same state (when the segment on screen began), so either can carry on
+  the other's run: the page's in the plan (`utils/watchTimed.js`), the Watch's as a `WatchRoutine`. `TimedRun.swift` is
+  `timedPlay.js` again for one person; `shared/timed-player/cases.json` runs through both. While the Watch runs one,
+  the phone sends no step alerts. A family run with several people stays on the phone. Saving on the Watch uses the
+  review's own keys (`review-<runKey>-<step>`), so saving on both makes one set.
+- **Any exercise.** The search runs on the Watch (`ExerciseSearch.swift`, the page's rules, checked by
+  `shared/exercise-search/cases.json`). Speaking is Apple's own text entry, which may need a connection, so the lists
+  come first. With no routine, "next" is what they did after this exercise last time.
+- **A workout nobody finishes** is dropped after three hours with nothing done (`forgottenAfter`), or it would hold the
+  Health workout open for days.
+- **The watch face shortcut** (`HuddleWatchFace`) only opens the app. Naming the next routine on it needs an App
+  Group, which the App Store Connect key can't create.
 - **Opening on the Watch**: `startWatchApp`, for a routine started on the iPhone, once Health is allowed. Its answer
   can hang when the Watch is off, so nothing waits for it.
 - **An iPad has none of it**: a Watch pairs only with an iPhone.

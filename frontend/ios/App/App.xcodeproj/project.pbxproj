@@ -48,6 +48,8 @@
 		C0DE2F000000000000000066 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000046 /* Look.swift */; };
 		C0DE2F000000000000000067 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000047 /* Screens.swift */; };
 		C0DE2F000000000000000069 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000049 /* Demo.swift */; };
+		C0DE3F000000000000000011 /* HuddleWatchFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE3F000000000000000001 /* HuddleWatchFace.swift */; };
+		C0DE3F000000000000000012 /* HuddleWatchFace.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE3F000000000000000003 /* HuddleWatchFace.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +66,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = C0DE2F000000000000000020;
 			remoteInfo = HuddleWatch;
+		};
+		C0DE3F000000000000000021 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE3F000000000000000020;
+			remoteInfo = HuddleWatchFace;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -88,6 +97,17 @@
 				C0DE2F000000000000000014 /* HuddleWatch.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE3F000000000000000022 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0DE3F000000000000000012 /* HuddleWatchFace.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -137,6 +157,9 @@
 		C0DE2F000000000000000047 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000048 /* HuddleWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HuddleWatch.entitlements; sourceTree = "<group>"; };
 		C0DE2F000000000000000049 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+		C0DE3F000000000000000001 /* HuddleWatchFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleWatchFace.swift; sourceTree = "<group>"; };
+		C0DE3F000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C0DE3F000000000000000003 /* HuddleWatchFace.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HuddleWatchFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -162,6 +185,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE3F000000000000000028 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -173,6 +203,7 @@
 				C0DE10000000000000000023 /* Shared */,
 				C0DE10000000000000000024 /* HuddleWidgets */,
 				C0DE2F000000000000000024 /* HuddleWatch */,
+				C0DE3F000000000000000024 /* HuddleWatchFace */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -183,6 +214,7 @@
 				504EC3041FED79650016851F /* App.app */,
 				C0DE10000000000000000006 /* HuddleWidgets.appex */,
 				C0DE2F000000000000000005 /* HuddleWatch.app */,
+				C0DE3F000000000000000003 /* HuddleWatchFace.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -255,6 +287,15 @@
 			path = HuddleWatch;
 			sourceTree = "<group>";
 		};
+		C0DE3F000000000000000024 /* HuddleWatchFace */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE3F000000000000000001 /* HuddleWatchFace.swift */,
+				C0DE3F000000000000000002 /* Info.plist */,
+			);
+			path = HuddleWatchFace;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -305,15 +346,33 @@
 				C0DE2F000000000000000027 /* Sources */,
 				C0DE2F000000000000000028 /* Frameworks */,
 				C0DE2F000000000000000029 /* Resources */,
+				C0DE3F000000000000000022 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C0DE3F000000000000000025 /* PBXTargetDependency */,
 			);
 			name = HuddleWatch;
 			productName = HuddleWatch;
 			productReference = C0DE2F000000000000000005 /* HuddleWatch.app */;
 			productType = "com.apple.product-type.application";
+		};
+		C0DE3F000000000000000020 /* HuddleWatchFace */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE3F000000000000000026 /* Build configuration list for PBXNativeTarget "HuddleWatchFace" */;
+			buildPhases = (
+				C0DE3F000000000000000027 /* Sources */,
+				C0DE3F000000000000000028 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HuddleWatchFace;
+			productName = HuddleWatchFace;
+			productReference = C0DE3F000000000000000003 /* HuddleWatchFace.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -334,6 +393,10 @@
 						ProvisioningStyle = Automatic;
 					};
 					C0DE2F000000000000000020 = {
+						CreatedOnToolsVersion = 27.0;
+						ProvisioningStyle = Automatic;
+					};
+					C0DE3F000000000000000020 = {
 						CreatedOnToolsVersion = 27.0;
 						ProvisioningStyle = Automatic;
 					};
@@ -358,6 +421,7 @@
 				504EC3031FED79650016851F /* App */,
 				C0DE10000000000000000020 /* HuddleWidgets */,
 				C0DE2F000000000000000020 /* HuddleWatch */,
+				C0DE3F000000000000000020 /* HuddleWatchFace */,
 			);
 		};
 /* End PBXProject section */
@@ -439,6 +503,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE3F000000000000000027 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE3F000000000000000011 /* HuddleWatchFace.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -451,6 +523,11 @@
 			isa = PBXTargetDependency;
 			target = C0DE2F000000000000000020 /* HuddleWatch */;
 			targetProxy = C0DE2F000000000000000021 /* PBXContainerItemProxy */;
+		};
+		C0DE3F000000000000000025 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE3F000000000000000020 /* HuddleWatchFace */;
+			targetProxy = C0DE3F000000000000000021 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -743,6 +820,58 @@
 			};
 			name = Release;
 		};
+		C0DE3F00000000000000002A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				APP_BUNDLE_ID = fitness.huddle.app;
+				APP_DISPLAY_NAME = Huddle;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HuddleWatchFace/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp.face";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		C0DE3F00000000000000002B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				APP_BUNDLE_ID = fitness.huddle.app;
+				APP_DISPLAY_NAME = Huddle;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HuddleWatchFace/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp.face";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -778,6 +907,15 @@
 			buildConfigurations = (
 				C0DE2F00000000000000002A /* Debug */,
 				C0DE2F00000000000000002B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE3F000000000000000026 /* Build configuration list for PBXNativeTarget "HuddleWatchFace" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE3F00000000000000002A /* Debug */,
+				C0DE3F00000000000000002B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

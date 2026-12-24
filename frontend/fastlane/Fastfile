@@ -23,19 +23,21 @@ def variant(options)
   VARIANTS.fetch(env) { UI.user_error!("env must be lower or production, got #{env}") }
 end
 
-# The app, the extension inside it (HuddleWidgets, the Live Activity) and the Watch app. Each is an App ID
-# of its own with a profile of its own, and Apple requires the other ids to start with the app's.
+# The app, the extension inside it (HuddleWidgets, the Live Activity), the Watch app and the extension inside
+# that (HuddleWatchFace, the watch face shortcut). Each is an App ID of its own with a profile of its own, and
+# Apple requires an id to start with that of the app around it.
 def targets(v)
   {
     "App" => v[:bundle_id],
     "HuddleWidgets" => "#{v[:bundle_id]}.widgets",
     "HuddleWatch" => "#{v[:bundle_id]}.watchkitapp",
+    "HuddleWatchFace" => "#{v[:bundle_id]}.watchkitapp.face",
   }
 end
 
-# match makes profiles, not App IDs, so the other two are registered here.
+# match makes profiles, not App IDs, so the other three are registered here.
 def ensure_extra_app_ids(v)
-  { "HuddleWidgets" => "Widgets", "HuddleWatch" => "Watch" }.each do |target, suffix|
+  { "HuddleWidgets" => "Widgets", "HuddleWatch" => "Watch", "HuddleWatchFace" => "Watch Face" }.each do |target, suffix|
     identifier = targets(v).fetch(target)
     next if Spaceship::ConnectAPI::BundleId.find(identifier)
 

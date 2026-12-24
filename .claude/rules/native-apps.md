@@ -89,8 +89,11 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   token is in the Keychain only.
 - The page owns the queue (register: `resilience.md`). It may forget only the version it was shown.
 - `workout-processing` belongs in the **Watch's** Info.plist only. Heart rate is shown, never stored or sent.
-- The rules are Foundation only (`WatchWorkout.swift`, `WatchQueue.swift`), tested by
+- The rules are Foundation only (`WatchWorkout`, `TimedRun`, `ExerciseSearch`, `WatchQueue`), tested by
   `scripts/test-watch-rules.sh` with no simulator. Keep SwiftUI and WatchConnectivity out of them.
+- `TimedRun.swift` and `ExerciseSearch.swift` repeat `timedPlay.js` and `exerciseSearch.js`: change both, and the
+  cases in `shared/`.
+- `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
 
 ## WebView and layout
 

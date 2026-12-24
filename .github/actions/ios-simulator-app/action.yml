@@ -95,6 +95,10 @@ runs:
         test "$(read_plist "$watch" WKCompanionAppBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier)"
         test "$(read_plist "$watch" CFBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier).watchkitapp"
         test "$(read_plist "$watch" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
+        face="$watch/PlugIns/HuddleWatchFace.appex"
+        test -d "$face" || { echo "::error::HuddleWatchFace.appex is not in the Watch app."; exit 1; }
+        test "$(read_plist "$face" CFBundleIdentifier)" = "$(read_plist "$watch" CFBundleIdentifier).face"
+        test "$(read_plist "$face" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
 
     # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
     # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.
