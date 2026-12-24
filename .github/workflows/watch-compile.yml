@@ -1,0 +1,51 @@
+# TEMPORARY, for the Apple Watch branch: the Watch app alone, on GitHub's macos-26 machines. The xcode-27 ones
+# that Mobile CI needs are often all taken for hours. Delete before this branch merges.
+name: Watch app compile (temporary)
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/ios/App/**'
+      - 'scripts/watch-screens.sh'
+      - '.github/workflows/watch-compile.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # The project won't open without the packages its iPhone app names.
+      - run: npm ci
+        working-directory: frontend
+      - run: bash scripts/test-watch-rules.sh
+      - name: Build
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -target HuddleWatch -configuration Debug -sdk watchsimulator \
+            SYMROOT="$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -E "error:|warning: .*HuddleWatch" "$RUNNER_TEMP/build.log" | sort -u; tail -20 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: A picture of every screen
+        run: bash scripts/watch-screens.sh "$RUNNER_TEMP/build/Debug-watchsimulator/HuddleWatch.app" "$RUNNER_TEMP/Watch"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: watch
+          path: |
+            ${{ runner.temp }}/Watch
+            ${{ runner.temp }}/build.log
+          retention-days: 7
