@@ -90,6 +90,10 @@ public class SharedRoutineImage {
             new Circle(92, 29, 29, 0xF2A65A),
             new Circle(32, 82, 25, CREAM),
             new Circle(84, 80, 19, 0xB5542D));
+    // Which circles hold one, two, three or four drawings, in the routine's order. The cream one always
+    // does: empty, it looks like something is missing, where the others look like the logo (Nate, Dec 24, 2026).
+    static final List<List<Integer>> HOLDERS = List.of(
+            List.of(), List.of(2), List.of(0, 2), List.of(0, 1, 2), List.of(0, 1, 2, 3));
     private static final double MARK_WIDTH = 121;
     private static final double MARK_HEIGHT = 107;
 
@@ -233,11 +237,12 @@ public class SharedRoutineImage {
     }
 
     private static void mark(Graphics2D g, List<BufferedImage> drawings, double x, double y, double scale) {
+        List<Integer> holders = HOLDERS.get(Math.min(drawings.size(), MARK.size()));
         Shape under = null;
         for (int i = 0; i < MARK.size(); i++) {
             Circle c = MARK.get(i);
             Shape whole = circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale);
-            boolean held = i < drawings.size();
+            boolean held = holders.contains(i);
             g.setColor(new Color(c.colour()));
             g.fill(whole);
             if (held) {
@@ -245,7 +250,7 @@ public class SharedRoutineImage {
                 g.fill(circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale - OUTLINE));
             }
             // The cream circle over the orange one's cream: without a line its top edge would vanish.
-            if (c.colour() == CREAM && !drawings.isEmpty()) {
+            if (c.colour() == CREAM && under != null) {
                 Shape clip = g.getClip();
                 g.clip(under);
                 g.setColor(HAIRLINE);
@@ -253,12 +258,12 @@ public class SharedRoutineImage {
                 g.draw(circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale - 1.5));
                 g.setClip(clip);
             }
-            if (i == 0) {
+            if (i == 0 && held) {
                 under = circle(x + c.cx() * scale, y + c.cy() * scale, c.r() * scale - OUTLINE);
             }
         }
-        for (int i = 0; i < Math.min(drawings.size(), MARK.size()); i++) {
-            Circle c = MARK.get(i);
+        for (int i = 0; i < holders.size(); i++) {
+            Circle c = MARK.get(holders.get(i));
             stand(g, drawings.get(i), x + c.standX() * scale, y + c.standY() * scale, c.standR() * scale - OUTLINE);
         }
     }

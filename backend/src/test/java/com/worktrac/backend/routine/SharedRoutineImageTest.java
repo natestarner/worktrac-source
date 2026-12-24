@@ -77,6 +77,25 @@ class SharedRoutineImageTest {
     }
 
     @Test
+    @DisplayName("the cream circle is never empty while the routine has a drawing")
+    void fillsTheCreamCircle() throws Exception {
+        double scale = (630 - 72) / 107.0;
+        SharedRoutineImage.Circle cream = SharedRoutineImage.MARK.get(2);
+        int left = (int) (1200 - 36 - 121 * scale + (cream.cx() - 15) * scale);
+        int top = (int) (36 + (cream.cy() - 15) * scale);
+        for (int drawings = 0; drawings <= 4; drawings++) {
+            BufferedImage image = picture(drawings, new SharedRoutineImage.Facts(24, 6, 3));
+            int drawn = 0;
+            for (int i = 0; i < 30 * scale; i++) {
+                for (int j = 0; j < 30 * scale; j++) {
+                    drawn += near(image.getRGB(left + i, top + j), 0xF2EDE1) ? 0 : 1;
+                }
+            }
+            assertThat(drawn > 500).as("%d drawings, %d pixels drawn", drawings, drawn).isEqualTo(drawings > 0);
+        }
+    }
+
+    @Test
     @DisplayName("every number has an outline, and none runs into the mark")
     void wordsFit() throws Exception {
         for (SharedRoutineImage.Facts facts : List.of(new SharedRoutineImage.Facts(999, 999, 999),

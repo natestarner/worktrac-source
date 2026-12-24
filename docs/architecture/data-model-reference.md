@@ -875,7 +875,8 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   runs one small function on `/r/*` (`frontend/share-preview/README.md`) that serves `index.html` with
   the routine's tags. The picture is `GET /api/shared/{code}/preview.jpg` (`SharedRoutineImage`: the
   Huddle mark with up to four drawings in its circles, cream inside and outlined in the logo's colours, and the length beside it; Nate, Dec 24, 2026). The
-  circles are `huddleMarkGeometry.js`'s, whole and unaltered, and one without a drawing stays plain. The
+  circles are `huddleMarkGeometry.js`'s, whole and unaltered, and one without a drawing stays plain. The cream one always holds a drawing when
+  there is any (one exercise goes there), because empty it looks like something is missing. The
   runtime image has no fonts, so the digits and few words are outlines (`share/card-outlines.tsv`,
   `CardText`), and the numbers come in the picture's address from the function. Any failure is the plain page. The
   route is added by `enable.mjs` in the deploy workflow, never committed to the config. The App Store
