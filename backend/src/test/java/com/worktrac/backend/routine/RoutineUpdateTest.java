@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -415,10 +416,11 @@ class RoutineUpdateTest extends AbstractIntegrationTest {
         JsonNode words = json(mockMvc.perform(get("/api/shared/" + code + "/preview")).andExpect(status().isOk()));
         assertThat(words.get("name").asText()).isEqualTo("Zorp Preview");
         assertThat(words.get("sharedBy").asText()).isEqualTo("Nate");
-        // No drawing to show: Huddle's own share image.
-        String plain = mockMvc.perform(get("/api/shared/" + code + "/preview.jpg")).andExpect(status().isFound())
-                .andReturn().getResponse().getHeader("Location");
-        assertThat(plain).endsWith("/og-image.png");
+        // Nothing to draw in it: the Huddle mark on its own, with or without the numbers.
+        for (String facts : List.of("", "?exercises=1&min=12&rounds=2&v=abc")) {
+            mockMvc.perform(get("/api/shared/" + code + "/preview.jpg" + facts)).andExpect(status().isOk())
+                    .andExpect(content().contentType("image/jpeg"));
+        }
 
         mockMvc.perform(delete("/api/people/" + ownerPersonId + "/routines/" + id + "/share")
                 .header("Authorization", bearer(ownerToken))).andExpect(status().isNoContent());

@@ -1,7 +1,7 @@
 # Link previews for shared routines
 
 A texted `/r/{code}` link should unfurl as that routine: its name, "About 24 min · 6 exercises · Shared
-by Pat S." and its drawings. Messages, Slack and the rest read a page's raw HTML and run no script, so
+by Pat S." and a picture of its exercises. Messages, Slack and the rest read a page's raw HTML and run no script, so
 the app's one `index.html` can't do it. This is a small Azure Static Web Apps function, on the web app's
 own free-tier site, that answers `/r/*` with that same `index.html` and the routine's tags filled in.
 
@@ -19,3 +19,6 @@ whose workflow doesn't run it keeps today's plain previews.
 The words come from the app's own code (`utils/routineCard.js`), the routine from
 `GET /api/shared/{code}/preview`, and the picture from `/api/shared/{code}/preview.jpg`
 (`SharedRoutineImage.java`).
+
+The picture prints the length, exercises and rounds, which `handler.js` works out and puts in the
+picture's address (`?exercises=6&min=24&rounds=3`).
