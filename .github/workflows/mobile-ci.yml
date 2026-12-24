@@ -58,7 +58,8 @@ jobs:
   ios-simulator:
     needs: [changed]
     if: needs.changed.outputs.run == 'true'
-    runs-on: macos-26
+    # Intel, because the Apple chip ones were dropped for lack of a Mac all day on 2026-12-24.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     defaults:
       run:
