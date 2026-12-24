@@ -63,6 +63,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
 | `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
+| `keepWorkoutSession(key, until)` / `askForWorkoutAccess()` / `endWorkoutSession()` (`workoutSession.js`) | no-op; the state is always `'off'`, so nothing asks | `WorkoutSessionPlugin.swift` (iOS 26+): the workout that keeps the app running on a locked phone. See "The Live Activity" | `LockedRoutine.jsx` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
 **Web Apple's popup must open inside the tap** (`socialSignIn.js#webApple`): iPhone Safari blocks a
@@ -211,9 +212,23 @@ the workout bar.
   redraws it once, at `staleAt`. A Countdown then shows what is next and "Open Huddle to carry on"; a rest
   shows the time past its target. The 2-second grace keeps an awake phone from flashing that at each step.
 - **The coming steps** (`routineCardsAhead`) go to the native side with every change. Its timer puts each on the
-  card on time for as long as the process runs. Without a workout session iOS stops the process too, so this only
-  helps with one: on Nate's phone (2026-12-23, iOS 26+) a session kept the app running every second while
-  locked, but the page stayed frozen.
+  card on time for as long as the process runs. Without a workout session iOS stops the process too. With one,
+  on Nate's phone (2026-12-23, iOS 26+), native code ran every second of an 8.5-minute lock while the page stayed
+  frozen. That is why the steps are handed over ahead instead of the page being kept alive.
+- **The workout** (`LockedRoutine.jsx`, `WorkoutSessionPlugin.swift`). A plain strength `HKWorkoutSession`, discarded
+  at the end: nothing read, nothing saved. The page says when it can end (`workoutUntil`) and a native timer ends
+  it, because the page is frozen by then: 3 seconds after a routine that finishes by itself, or 10 minutes into a
+  pause or a step that waits for a tap. The next step starts another.
+- **Permission is asked once**, at the first routine that needs it: our one explanation, then Apple's page. Apple's
+  guidelines (Privacy, "Pre-alert screens") allow only one button, which must lead to Apple's page, with no way to
+  close and no hint about what to answer. The routine is paused while it's up, unless it is someone else's.
+- **Without the workout** (refused, turned off later, iOS 25 or older, another app's workout, a failure) nothing
+  else changes: the card counts the current step and the notifications come. A phone runs one workout at a time,
+  so one lost partway is not started again for that routine, or the two apps would keep taking it from each other.
+  The same rule means that starting a routine can end a workout another app is running on the phone.
+- **The entitlement** needs the HealthKit capability on the App ID (the `certificates` lane adds it), and
+  `workout-processing` must NOT be in `UIBackgroundModes`: it is watch-only and App Store Connect refuses the
+  upload (90112). CI builds unsigned, so Health can only be tried on a phone.
 - **One announcement per step.** The page leaves a notification for every coming step when it is hidden, as
   before. When the native timer is running and the card is up, it takes each one back 2 seconds ahead and gives
   the card's own change a sound instead (`step.wav`, the player's "go" beep). If iOS stops the app or the card
@@ -228,7 +243,7 @@ the workout bar.
 - **A tap** is an ordinary link to `/app/play` or the person's last Log screen, through `AppLinkRouter`.
 - **iOS 15 to 16.1** has none of it. The app's minimum stays 15; the extension's is 16.2.
 - **Signing.** Two App IDs per app. The `certificates` lane registers the extension's if it is missing. It
-  needs no capability.
+  needs no capability; the app's needs HealthKit (above).
 
 ## A browser sheet's return trip is the app's job, not the web page's
 

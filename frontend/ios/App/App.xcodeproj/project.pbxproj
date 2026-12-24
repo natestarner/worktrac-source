@@ -30,7 +30,7 @@
 		C0DE10000000000000000014 /* HuddleWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000003 /* HuddleWidgetsBundle.swift */; };
 		C0DE10000000000000000015 /* HuddleLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000004 /* HuddleLiveActivity.swift */; };
 		C0DE10000000000000000016 /* HuddleWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000006 /* HuddleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		C0DE1F000000000000000002 /* LockedPhoneTestPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE1F000000000000000001 /* LockedPhoneTestPlugin.swift */; };
+		C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -83,7 +83,7 @@
 		C0DE10000000000000000004 /* HuddleLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleLiveActivity.swift; sourceTree = "<group>"; };
 		C0DE10000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DE10000000000000000006 /* HuddleWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HuddleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		C0DE1F000000000000000001 /* LockedPhoneTestPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedPhoneTestPlugin.swift; sourceTree = "<group>"; };
+		C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -136,7 +136,7 @@
 				C0DE0000000000000000000B /* RoutineShortcuts.swift */,
 				C0DE0000000000000000000D /* ShortcutsPlugin.swift */,
 				C0DE10000000000000000001 /* LiveActivityPlugin.swift */,
-				C0DE1F000000000000000001 /* LockedPhoneTestPlugin.swift */,
+				C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */,
 				C0DE10000000000000000050 /* step.wav */,
 				C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -283,7 +283,7 @@
 				C0DE0000000000000000000A /* PurchasesPlugin.swift in Sources */,
 				C0DE0000000000000000000E /* ShortcutsPlugin.swift in Sources */,
 				C0DE10000000000000000011 /* LiveActivityPlugin.swift in Sources */,
-				C0DE1F000000000000000002 /* LockedPhoneTestPlugin.swift in Sources */,
+				C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */,
 				C0DE10000000000000000012 /* HuddleActivity.swift in Sources */,
 				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,
 			);

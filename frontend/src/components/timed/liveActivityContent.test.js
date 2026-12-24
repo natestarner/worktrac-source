@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_END_MS, createRun, done, end, pause, skip } from '../../utils/timedPlay';
-import { MAX_RESTING, STALE_GRACE_MS, namesText, restContent, routineCardsAhead, routineContent } from './liveActivityContent';
+import { IDLE_END_MS, catchUp, createRun, done, end, pause, skip } from '../../utils/timedPlay';
+import { MAX_RESTING, STALE_GRACE_MS, namesText, restContent, routineCardsAhead, routineContent, workoutUntil } from './liveActivityContent';
 
 const T0 = Date.UTC(2026, 11, 23, 17, 0, 0);
 const NAMES = { 1: 'Nate', 2: 'Max', 3: 'Lily' };
@@ -158,5 +158,30 @@ describe('the coming steps, for the native side', () => {
     expect(routineCardsAhead(begun(run([PUSH_UP])))).toEqual([]);
     expect(routineCardsAhead(end(playing, T0 + 20_000))).toEqual([]);
     expect(routineCardsAhead(null)).toEqual([]);
+  });
+});
+
+describe('how long the workout behind a locked phone runs', () => {
+  const minutes = (n) => n * 60_000;
+
+  it('just past the end of a routine that finishes by itself', () => {
+    const at = T0 + 4000;
+    expect(workoutUntil(begun(run([PLANK, step('Squat', 30)])))).toBe(at + 75_000 + 3000);
+  });
+
+  it('ten minutes into a step that waits for a tap, or a pause', () => {
+    const at = T0 + 4000;
+    expect(workoutUntil(begun(run([PLANK, PUSH_UP])))).toBe(at + 45_000 + minutes(10));
+    expect(workoutUntil(pause(begun(run([PLANK])), at + 1000))).toBe(at + 1000 + minutes(10));
+  });
+
+  it('not at all with nothing playing', () => {
+    expect(workoutUntil(null)).toBeNull();
+    expect(workoutUntil(end(begun(run([PLANK])), T0 + 9000))).toBeNull();
+  });
+
+  it('is the same moment as the steps go by, so nothing is sent for the clock alone', () => {
+    const playing = begun(run([PLANK, step('Squat', 30)]));
+    expect(workoutUntil(catchUp(playing, T0 + 60_000))).toBe(workoutUntil(playing));
   });
 });

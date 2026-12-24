@@ -125,6 +125,23 @@ export function routineCardsAhead(run, options) {
   return ahead;
 }
 
+// How long a workout outlives the last thing it was needed for. After the routine's end, long enough to
+// put "Finished" on the card; on a pause or a step that waits for a tap, long enough that an ordinary one
+// doesn't end it, without running the battery down for someone who has wandered off.
+const FINISH_GRACE_MS = 3000;
+const WAIT_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * When the workout that keeps the card moving on a locked phone can end (lib/native/workoutSession.js), or
+ * null with no routine playing. The phone is told now, because the page is frozen when the time comes.
+ */
+export function workoutUntil(run) {
+  if (!run || run.status === REVIEW) return null;
+  let current = run;
+  for (let at = nextChangeAt(current); at != null; at = nextChangeAt(current)) current = catchUp(current, at);
+  return current.status === REVIEW ? current.endedAt + FINISH_GRACE_MS : idleSince(current) + WAIT_GRACE_MS;
+}
+
 // When the step or rest under way ends by itself, or null: paused, over, or waiting for a tap.
 function nextChangeAt(run) {
   if (!run || run.status === REVIEW || run.pausedAt != null) return null;

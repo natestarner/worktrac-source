@@ -12,14 +12,15 @@ class MainViewController: CAPBridgeViewController {
     /// The app's own plugins (not from npm), registered with the bridge the way Capacitor's docs
     /// prescribe for local plugins. Today: the App Store storefront lookup, Apple's rating request
     /// (lib/native/review.js), In-App Purchase (lib/native/purchases.js), Siri's routine starts
-    /// (lib/native/shortcuts.js) and the Lock Screen card (lib/native/liveActivity.js).
+    /// (lib/native/shortcuts.js), the Lock Screen card (lib/native/liveActivity.js) and the workout that
+    /// keeps it current (lib/native/workoutSession.js).
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(StorefrontPlugin())
         bridge?.registerPluginInstance(AppReviewPlugin())
         bridge?.registerPluginInstance(PurchasesPlugin())
         bridge?.registerPluginInstance(ShortcutsPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
-        bridge?.registerPluginInstance(LockedPhoneTestPlugin()) // the test; goes before merging
+        bridge?.registerPluginInstance(WorkoutSessionPlugin())
     }
 
     override func viewDidLoad() {

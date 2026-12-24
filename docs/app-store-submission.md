@@ -106,6 +106,11 @@ Paste into App Store Connect → the version → App Review Information → Note
 > starts, then lock the phone. The Lock Screen and Dynamic Island show the timer the person started. A
 > tap opens Huddle. It has no buttons and sends nothing.
 >
+> Apple Health (same version, iOS 26 or later): the first timed routine explains, then shows the Health
+> page for Workouts. If allowed, Huddle runs a workout session while the routine plays, so the Lock
+> Screen moves on to each exercise. It reads no health data and discards the workout, so nothing is
+> saved. If refused, the routine works the same.
+>
 > Payments: on the United States storefront, Huddle Plus is purchased through a link to our web
 > checkout (Stripe), opened in Safari, as permitted for US storefront apps under guideline 3.1.1(a).
 > On any other storefront the app shows no prices, purchase buttons or links. The app is available
