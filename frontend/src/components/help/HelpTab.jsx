@@ -11,6 +11,7 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
+import SiriSetupButton from '../routines/SiriSetupButton';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -659,12 +660,14 @@ export default function HelpTab() {
             </p>
             <p>
               The first time, your iPhone asks whether to turn on Huddle&rsquo;s shortcuts, with one of
-              your routines as an example. Tap <T>Turn On</T>, then say it again. If you tapped{' '}
-              <T>Cancel</T>, Siri says Huddle hasn&rsquo;t added support for that. Open Huddle and,
-              with it on screen, say the phrase again so your iPhone can ask once more. If it
-              doesn&rsquo;t, open Apple&rsquo;s Shortcuts app and tap the back arrow until you see its
-              Library. Under Apps, tap Huddle, then the <T>i</T> button, and turn on Siri.
+              your routines as an example. Say the phrase with Huddle open and tap <T>Turn On</T>. If Siri
+              says Huddle hasn&rsquo;t added support for that, its Siri switch is off: open Huddle and
+              say the phrase again so your iPhone can ask once more. If it doesn&rsquo;t, open
+              Apple&rsquo;s Shortcuts app and tap the back arrow until you see its Library. Under Apps,
+              tap Huddle, then the <T>i</T> button, and turn on Siri. <T>Turn on Siri</T>{' '}
+              below takes you to Huddle&rsquo;s page there.
             </p>
+            <SiriSetupButton />
           </>
         ) : null}
 

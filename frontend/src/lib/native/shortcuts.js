@@ -54,6 +54,19 @@ export async function voiceStartAppName() {
 }
 
 /**
+ * Opens the sheet that leads to this app's Siri switch in Apple's Shortcuts app. The switch looks to be
+ * off until somebody answers "Turn On" to Siri's first question, and iOS won't tell the app which it is.
+ */
+export async function showSiriSetup() {
+  if (!available()) return;
+  try {
+    await plugin().showSiriSetup();
+  } catch (error) {
+    console.warn('Could not open the Siri setup sheet.', error);
+  }
+}
+
+/**
  * Calls onStart(routineId) for each routine Siri is asked to start, including one asked for before
  * the page was ready (a cold start). Returns a function that stops listening.
  */

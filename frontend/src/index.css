@@ -2427,12 +2427,25 @@ p.routine-round-rest {
 .siri-tip-text {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  padding: var(--space-2) 0;
+  padding: var(--space-2) 0 0;
   font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--color-text);
   overflow-wrap: anywhere;
+}
+
+.siri-tip-text p {
+  margin: 0;
+}
+
+.siri-tip-text .siri-tip-first {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+}
+
+/* Its label lines up with the words above; the padding stays for the finger. */
+.btn.siri-tip-help {
+  margin-left: calc(-1 * var(--space-3));
 }
 
 .siri-tip-text strong {
