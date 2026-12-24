@@ -485,9 +485,10 @@ secrets sign and upload as Huddle.
   argument together, in all three places. The deployment target (iOS 15.0) is still inside
   Xcode 27's upload range (iOS 15–27).
   **Back on 26 since 2026-12-24, on purpose, and only until April 2027.** Builds ran on `xcode-27`
-  from November, but GitHub has too few of those Macs and drops a job that waits 15 minutes: the
-  2.3.0 upload got none on four tries, each needing Nate's approval. Asking for three at once under
-  one approval didn't help, since all three were dropped together. Go back to `xcode-27` and `27`
+  from November, but GitHub has too few of those Macs and drops a job that waits 15 minutes. The
+  2.3.0 upload got none on four tries, three copies at once included. `macos-26` is short too, but
+  less so (4 of 5 jobs got one on 2026-12-24). So the release still asks for three under one
+  approval, the third on `macos-15`, which also carries Xcode 26. Go back to `xcode-27` and `27`
   before April 2027, once its jobs start reliably.
 - **`Gemfile.lock` is committed** (from the first release run, 2026-10-24), so every release
   installs the same gems. There is no Ruby here: after bumping fastlane in the `Gemfile`, commit the
