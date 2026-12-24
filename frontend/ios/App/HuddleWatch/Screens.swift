@@ -343,12 +343,12 @@ struct SetView: View {
         return Button { editing = which } label: {
             VStack(spacing: 0) {
                 Text(value)
-                    .font(.system(size: 36, weight: .bold).monospacedDigit())
+                    .font(.system(size: 34, weight: .bold).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity, minHeight: 58)
+            .frame(maxWidth: .infinity, minHeight: 66)
             .padding(.horizontal, 4)
             .background(on ? Color.editing : Color.surface, in: RoundedRectangle(cornerRadius: 18))
             .overlay { if on { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.title, lineWidth: 2.5) } }
