@@ -657,6 +657,14 @@ export default function HelpTab() {
               needs to hear the app&rsquo;s name. The same action is in the Shortcuts app and Spotlight,
               and it works with no signal once Siri has understood you. It needs iOS 16 or later.
             </p>
+            <p>
+              The first time, your iPhone asks whether to turn on Huddle&rsquo;s shortcuts, with one of
+              your routines as an example. Tap <T>Turn On</T>, then say it again. If you tapped{' '}
+              <T>Cancel</T>, Siri says Huddle hasn&rsquo;t added support for that. Open Huddle and,
+              with it on screen, say the phrase again so your iPhone can ask once more. If it
+              doesn&rsquo;t, open Apple&rsquo;s Shortcuts app and tap the back arrow until you see its
+              Library. Under Apps, tap Huddle, then the <T>i</T> button, and turn on Siri.
+            </p>
           </>
         ) : null}
 
