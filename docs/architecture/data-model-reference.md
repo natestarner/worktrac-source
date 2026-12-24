@@ -873,8 +873,11 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
     known; its run keeps its own steps, and sets logged at a removed step stay in History.
 - **Link previews** (Dec 23, 2026). Messaging apps read raw HTML, so the web app's own Static Web App
   runs one small function on `/r/*` (`frontend/share-preview/README.md`) that serves `index.html` with
-  the routine's tags. The picture is `GET /api/shared/{code}/preview.jpg` (`SharedRoutineImage`: up to
-  four drawings, no words, since the runtime image has no fonts). Any failure is the plain page. The
+  the routine's tags. The picture is `GET /api/shared/{code}/preview.jpg` (`SharedRoutineImage`: the
+  Huddle mark with up to four drawings in its circles, and the length beside it; Nate, Dec 24, 2026). The
+  circles are `huddleMarkGeometry.js`'s, whole and unaltered, and one without a drawing stays plain. The
+  runtime image has no fonts, so the digits and few words are outlines (`share/card-outlines.tsv`,
+  `CardText`), and the numbers come in the picture's address from the function. Any failure is the plain page. The
   route is added by `enable.mjs` in the deploy workflow, never committed to the config. The App Store
   app opens these links itself and never meets the function.
   The WebP reader is named in code, not found by `ImageIO.read`: from the packaged jar ImageIO never

@@ -38,21 +38,56 @@ class SharedRoutineImageTest {
         assertThat(SharedRoutineImage.drawingKeys(routine("none", "icon-initials"))).isEmpty();
     }
 
-    @Test
-    @DisplayName("a real drawing decodes and lands on a 1200 x 630 JPEG, whatever the number of tiles")
-    void drawsTheCard() throws Exception {
+    private static BufferedImage picture(int drawings, SharedRoutineImage.Facts facts) throws Exception {
         File[] files = DRAWINGS.listFiles((dir, name) -> name.endsWith(".webp"));
-        assertThat(files).isNotEmpty();
         BufferedImage drawing = SharedRoutineImage.decode(Files.readAllBytes(files[0].toPath()));
-        for (int count = 1; count <= 4; count++) {
-            byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(count, drawing)));
-            BufferedImage back = ImageIO.read(new ByteArrayInputStream(jpeg));
-            assertThat(List.of(back.getWidth(), back.getHeight())).isEqualTo(List.of(1200, 630));
-            // Well under the few hundred KB messaging apps stop reading at.
-            assertThat(jpeg.length).isLessThan(250_000);
-            // The corner is the cover; the tile row is not.
-            assertThat(new Color(back.getRGB(4, 4)).getRed()).isLessThan(90);
+        byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(drawings, drawing), facts));
+        // Well under the few hundred KB messaging apps stop reading at.
+        assertThat(jpeg.length).isLessThan(250_000);
+        return ImageIO.read(new ByteArrayInputStream(jpeg));
+    }
+
+    // JPEG moves a colour a little.
+    private static boolean near(int rgb, int expected) {
+        Color a = new Color(rgb);
+        Color b = new Color(expected);
+        return Math.abs(a.getRed() - b.getRed()) + Math.abs(a.getGreen() - b.getGreen())
+                + Math.abs(a.getBlue() - b.getBlue()) < 24;
+    }
+
+    @Test
+    @DisplayName("the picture is the whole Huddle mark, in its own colours, with any number of drawings")
+    void drawsTheMark() throws Exception {
+        for (int drawings = 0; drawings <= 4; drawings++) {
+            BufferedImage image = picture(drawings, new SharedRoutineImage.Facts(24, 6, 3));
+            assertThat(List.of(image.getWidth(), image.getHeight())).isEqualTo(List.of(1200, 630));
+            double scale = (630 - 72) / 107.0;
+            double left = 1200 - 36 - 121 * scale;
+            for (SharedRoutineImage.Circle c : SharedRoutineImage.MARK) {
+                // Just inside the right edge, which no drawing reaches and no other circle covers.
+                double angle = c.colour() == 0xE8734A ? Math.PI : 0;
+                int x = (int) (left + (c.cx() + Math.cos(angle) * (c.r() - 1)) * scale);
+                int y = (int) (36 + c.cy() * scale);
+                assertThat(near(image.getRGB(x, y), c.colour())).as("circle %x, %d drawings", c.colour(), drawings).isTrue();
+            }
+            for (int x = 0; x < 1200; x++) {
+                assertThat(near(image.getRGB(x, 629), 0x14100E) && near(image.getRGB(x, 0), 0x14100E)).isTrue();
+            }
         }
+    }
+
+    @Test
+    @DisplayName("every number has an outline, and none runs into the mark")
+    void wordsFit() throws Exception {
+        for (SharedRoutineImage.Facts facts : List.of(new SharedRoutineImage.Facts(999, 999, 999),
+                new SharedRoutineImage.Facts(null, 888, null), new SharedRoutineImage.Facts(1234567890, 1, 1),
+                new SharedRoutineImage.Facts(45, 67, 80), new SharedRoutineImage.Facts(null, null, null))) {
+            BufferedImage image = picture(0, facts);
+            for (int y = 0; y < 630; y++) {
+                assertThat(near(image.getRGB(515, y), 0x14100E)).as("%s at y %d", facts, y).isTrue();
+            }
+        }
+        assertThat(new SharedRoutineImage.Facts(0, -1, 1)).isEqualTo(new SharedRoutineImage.Facts(null, null, null));
     }
 
     @Test
