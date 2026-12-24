@@ -62,14 +62,18 @@ struct EdgeRing: View {
 
     var body: some View {
         GeometryReader { space in
+            let width: CGFloat = dimmed ? 3 : 7, inset = width / 2 + 2
             let shape = EdgeShape(radius: space.size.width * 0.21)
-            let width: CGFloat = dimmed ? 3 : 7
+            let style = StrokeStyle(lineWidth: width, lineCap: .round)
+            // Open at the top right, where watchOS always shows the time.
+            let start = shape.pastTime(in: CGSize(width: space.size.width - inset * 2, height: space.size.height - inset * 2))
             ZStack {
-                shape.stroke(Color.track, lineWidth: width)
-                shape.trim(from: 0, to: min(1, max(0, progress)))
-                    .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                shape.trim(from: start, to: 1).stroke(Color.track, style: style)
+                if progress > 0 {
+                    shape.trim(from: start, to: start + (1 - start) * min(1, progress)).stroke(color, style: style)
+                }
             }
-            .padding(width / 2 + 2)
+            .padding(inset)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -79,6 +83,13 @@ struct EdgeRing: View {
 /// A rounded rectangle that starts at the top middle, so it fills like a clock.
 struct EdgeShape: Shape {
     let radius: CGFloat
+
+    /// How far along the path the top right corner ends.
+    func pastTime(in size: CGSize) -> CGFloat {
+        let r = min(radius, size.width / 2, size.height / 2)
+        let corner = size.width / 2 - r + .pi * r / 2
+        return corner / (2 * (size.width + size.height) - 8 * r + 2 * .pi * r)
+    }
 
     func path(in rect: CGRect) -> Path {
         let r = min(radius, rect.width / 2, rect.height / 2)

@@ -17,10 +17,15 @@ struct TimedView: View {
             EdgeRing(progress: run.progress(now) ?? 0, color: color.opacity(dimmed ? 0.5 : 1), dimmed: dimmed)
             VStack(spacing: 2) {
                 Text(title).font(.headline).foregroundStyle(working ? Color.ink : color).lineLimit(1).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
                 clock
-                Text(detail).font(.footnote.weight(.medium)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                if !detail.isEmpty {
+                    Text(detail).font(.footnote.weight(.medium)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let next = run.next, working || run.segment.kind == .rest {
                     Text("Next: \(next.name)").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if !dimmed { buttons.padding(.top, 4) }
             }
@@ -50,7 +55,7 @@ struct TimedView: View {
         } else {
             // Up to the next second left, as the iPhone's player counts.
             let seconds = left.map { Int(($0 / 1000).rounded(.up)) } ?? Int(run.elapsed(now) / 1000)
-            Text(Say.clock(seconds)).font(.system(size: 52, weight: .bold).monospacedDigit())
+            Text(Say.clock(seconds)).font(.system(size: 48, weight: .bold).monospacedDigit())
         }
     }
 
@@ -114,12 +119,13 @@ struct TimedDoneView: View {
                     .foregroundStyle(Color.title)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
                 HStack(spacing: 6) {
                     Stat(Say.clock(Int(run.worked(nowMs()) / 1000)), "Time")
-                    Stat("\(run.stepsDone)", run.stepsDone == 1 ? "Step done" : "Steps done")
+                    Stat("\(run.stepsDone)", run.stepsDone == 1 ? "Step" : "Steps")
                 }
                 if run.stepsDone > 0 {
-                    Text("Saves with your routine’s weights and reps. Fix any on your iPhone later.")
+                    Text("Uses your routine’s numbers. Edit them later on your iPhone.")
                         .font(.footnote)
                         .foregroundStyle(Color.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,6 +164,7 @@ struct TimedControls: View {
                     .foregroundStyle(Color.title)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
                 Button { tap { $0.back($1) } } label: { Label("Back", systemImage: "backward.end.fill") }.buttonStyle(Pill())
                 Button { tap { $0.skip($1) } } label: { Label("Skip", systemImage: "forward.end.fill") }.buttonStyle(Pill())
                 Button { ending = true } label: { Label("End", systemImage: "flag.checkered") }.buttonStyle(Pill(primary: true))

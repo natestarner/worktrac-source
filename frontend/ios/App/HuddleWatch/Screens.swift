@@ -103,6 +103,8 @@ struct HomeView: View {
                 PickExercise(person: person).navigationTitle { Text("Exercise").foregroundStyle(Color.title) }
             } label: { Label("Exercise", systemImage: "plus") }
                 .buttonStyle(Pill(height: 40))
+                .padding(.top, 16)
+                .background { LinearGradient(colors: [.clear, .black, .black], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         }
     }
 
@@ -299,6 +301,7 @@ struct SetView: View {
                     Text(step.name).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
                     Text(subtitle(step)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     field(.weight, Say.weight(now.weight), step.bodyweight ? "\(workout.plan?.unit ?? "lb") added" : workout.plan?.unit ?? "lb", "Weight")
                     if step.hold {
@@ -345,7 +348,7 @@ struct SetView: View {
                     .minimumScaleFactor(0.5)
                 Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity, minHeight: 70)
+            .frame(maxWidth: .infinity, minHeight: 58)
             .padding(.horizontal, 4)
             .background(on ? Color.editing : Color.surface, in: RoundedRectangle(cornerRadius: 18))
             .overlay { if on { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.title, lineWidth: 2.5) } }
@@ -451,12 +454,12 @@ struct RestView: View {
                         .font(.system(size: 40, weight: .medium).monospacedDigit())
                         .minimumScaleFactor(0.6)
                 } else {
-                    Text(Say.clock(seconds)).font(.system(size: 54, weight: .bold).monospacedDigit())
+                    Text(Say.clock(seconds)).font(.system(size: 48, weight: .bold).monospacedDigit())
                     Text("of \(Say.clock(Int(rest.target)))")
                         .font(.footnote.monospacedDigit().weight(.semibold))
                         .foregroundStyle(Color.muted)
                 }
-                Text(next).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
+                Text(next).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                 if !dimmed {
                     HStack(spacing: 6) {
                         if phone.workout.undoable(person.id) != nil {
@@ -598,6 +601,7 @@ struct ControlsView: View {
                     .foregroundStyle(Color.title)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
                 if phone.workout.routine(person.id) != nil {
                     Button { choosing = true } label: { Label("Exercises", systemImage: "list.bullet") }
                         .buttonStyle(Pill())
@@ -673,6 +677,7 @@ struct SummaryView: View {
                     .foregroundStyle(Color.title)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
                 LazyVGrid(columns: [GridItem(spacing: 6), GridItem(spacing: 6)], spacing: 6) {
                     Stat(Say.clock(finished.summary.seconds), "Time")
                     Stat("\(finished.summary.sets)", finished.summary.sets == 1 ? "Set" : "Sets")
