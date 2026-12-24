@@ -39,6 +39,9 @@ const PERSON_DEFAULTS = {
   // own phone, which now owns their run and ends it itself. Dropping the run here must not queue an
   // END for it, so the run-ending watcher skips these. The last ten, like endedSessions.js.
   handedOffRuns: [],
+  // Run keys started on the Apple Watch and taken here (APPLY_WATCH_ROUTINE). The Watch goes on reporting
+  // its routine until it hears otherwise, so a run that is over here must not start again. The last ten.
+  watchRuns: [],
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
   // object in hand when entering edit mode (History's Edit button / the Past Session modal); kept
   // per person so switching away mid-edit and back resumes it.
@@ -204,6 +207,19 @@ function updateActive(state, patch) {
 /** The active person's slice, or an empty object before one exists. */
 function activeSlice(state) {
   return state.byPerson[state.activePersonId] ?? {};
+}
+
+// Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
+// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps }.
+export function selectRoutinePlacesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .filter(([, slice]) => slice.activeRoutineId != null && slice.routineRun)
+      .map(([personId, slice]) => [
+        personId,
+        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps },
+      ]),
+  );
 }
 
 // The shape every check-in draft starts from, so a patch against a null draft still produces a
@@ -445,6 +461,30 @@ export function reducer(state, action) {
         next = { ...next, activePersonId: action.activePersonId };
       }
       return next;
+    }
+    // The Apple Watch moved a person through their routine while this page was frozen, or started one
+    // (lib/native/watch.js). A run already here takes the Watch's place in it, and keeps every step
+    // logged on either. A run not here was started on the Watch: it is taken only if it is the newer of
+    // the two, so an answer that arrives late can't bring back a routine since replaced. A run handed to
+    // another phone, or already ended here, stays gone.
+    case 'APPLY_WATCH_ROUTINE': {
+      const slice = state.byPerson[action.personId] ?? PERSON_DEFAULTS;
+      const { run, index, loggedSteps } = action;
+      if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
+      if (slice.routineRun?.key === run.key) {
+        const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
+        return updatePerson(state, action.personId, { routineIndex: index, routineLoggedSteps: logged });
+      }
+      if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
+      if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
+      return updatePerson(state, action.personId, {
+        activeRoutineId: run.routineId,
+        routineIndex: index,
+        routineLoggedSteps: [...loggedSteps],
+        routineRun: run,
+        watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
+      });
     }
     // A routine started by a build from before runs (phase 1d) and still active after the update:
     // give it a run now, so its remaining sets are counted. Only ever fills an empty one.
@@ -743,6 +783,7 @@ export function AppStateProvider({ children }) {
           })),
         });
       },
+      applyWatchRoutine: (change) => dispatch({ type: 'APPLY_WATCH_ROUTINE', ...change }),
       stampRoutineRunEnded: (personId, key, endedAt) =>
         dispatch({ type: 'STAMP_ROUTINE_RUN_ENDED', personId, key, endedAt }),
       endRoutineFor: (personId, key) => dispatch({ type: 'END_ROUTINE_FOR', personId, key }),
@@ -776,6 +817,7 @@ export function AppStateProvider({ children }) {
   // See selectRestTimersByPerson above for why this one projection spans every person.
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
+  const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
     () => ({
@@ -783,10 +825,11 @@ export function AppStateProvider({ children }) {
       hydrated,
       restTimersByPerson,
       activeRoutinesByPerson,
+      routinePlacesByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

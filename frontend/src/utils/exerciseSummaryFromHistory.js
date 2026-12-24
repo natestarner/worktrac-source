@@ -53,7 +53,7 @@ function findEntry(session, exerciseId) {
 
 // Most recent *other* session (history is already ordered most-recent-first by the backend)
 // whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion.
-function deriveLastSession(history, exerciseId, excludeSessionId) {
+export function deriveLastSession(history, exerciseId, excludeSessionId) {
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
     const entry = findEntry(session, exerciseId);
