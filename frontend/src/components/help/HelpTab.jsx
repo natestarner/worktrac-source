@@ -854,6 +854,19 @@ export default function HelpTab() {
             time and opens where the clock says it is now; in the App Store app the phone also tells you each
             step change. A routine left waiting for an hour ends itself.
           </p>
+          {isNativeApp() ? (
+            <p>
+              Your <strong>Lock Screen</strong> shows the step you&rsquo;re on and its time, or your rest
+              timer between sets (iOS 16.2 or later). With iOS 26 or later it can also move on to each
+              step while your phone is locked, with one short sound instead of a notification. For that
+              Huddle runs a workout with Apple Health while a routine plays, and your iPhone asks you
+              once if that&rsquo;s OK. Huddle doesn&rsquo;t read your health data or save anything there.
+              If you said no, everything else works the same, and you get the notifications. To change your
+              answer, open the Apple Health app, tap your picture, then <T>Apps</T>, then Huddle, and turn{' '}
+              <T>Workouts</T> on or off. Starting a workout in another app on the same phone takes over, and
+              the notifications come instead.
+            </p>
+          ) : null}
           <p>
             Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
             logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is

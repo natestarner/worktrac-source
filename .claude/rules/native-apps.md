@@ -75,6 +75,9 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - Swift decides nothing about a workout, and there are no buttons.
 - `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
   `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
+- **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification
+  for every coming step, and take one back only as the card is about to say it. Save and read nothing in Health.
+- Never add `workout-processing` to `UIBackgroundModes`: Apple refuses the upload.
 - The `certificates` lane touches only the chosen app.
 
 ## WebView and layout

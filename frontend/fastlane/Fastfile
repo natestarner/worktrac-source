@@ -45,9 +45,9 @@ def ensure_extra_app_ids(v)
   end
 end
 
-# LOCKED-PHONE TEST: this checkout carries Apple Health access that must never reach the App Store app.
+# WATCH TEST: this checkout keeps a copy of the sign-in for a test that must never reach the App Store app.
 def refuse_while_testing(options)
-  UI.user_error!("This branch holds the locked-phone test: Huddle Lower only.") unless variant(options) == VARIANTS["lower"]
+  UI.user_error!("This branch holds the Watch test: Huddle Lower only.") unless variant(options) == VARIANTS["lower"]
 end
 
 def asc_api_key
@@ -69,7 +69,8 @@ platform :ios do
     v = variant(options)
     api_key = asc_api_key
     ensure_extra_app_ids(v)
-    # LOCKED-PHONE TEST, Huddle Lower only: goes before this branch merges.
+    # match doesn't turn capabilities on either. This one is for the workout that keeps the Lock Screen
+    # card current (WorkoutSessionPlugin.swift).
     app_id = Spaceship::ConnectAPI::BundleId.find(v[:bundle_id])
     app_id.create_capability("HEALTHKIT") unless app_id.get_capabilities.any? { |c| c.capability_type == "HEALTHKIT" }
     # match installs what it creates into a keychain. Without setup_ci's temporary one it targets

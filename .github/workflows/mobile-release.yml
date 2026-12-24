@@ -52,8 +52,7 @@ jobs:
   # yet, so a red result is reported without holding a beta back. Promote it to a gate once it has a
   # track record.
   flows:
-    # Not from a branch: LOCKED-PHONE TEST, goes before merging.
-    if: inputs.lane == 'beta' && github.ref == 'refs/heads/main'
+    if: inputs.lane == 'beta'
     uses: ./.github/workflows/mobile-flows.yml
     secrets: inherit
     # A called workflow's jobs can ask for no more than this. mobile-flows' `changed` job reads the
