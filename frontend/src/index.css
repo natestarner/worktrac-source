@@ -621,6 +621,8 @@ body::before {
   left: var(--space-3);
   top: var(--space-3);
   transform: translateY(calc(-100% - var(--space-6)));
+  /* Off the top is not enough on its own: pulling the page down on an iPhone shows what is up there. */
+  opacity: 0;
   z-index: var(--z-header-menu);
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
@@ -634,6 +636,7 @@ body::before {
   transition: transform var(--dur-base) var(--ease-out);
 }
 .skip-link:focus-visible {
+  opacity: 1;
   transform: translateY(0);
 }
 
@@ -9274,6 +9277,9 @@ button.person-row {
 
 .review-line-open {
   width: 100%;
+  /* The builder's rows start with a drag grip that brings its own room; these start with the picture,
+     which touched the card's edge. Level with the Repeats line above it. */
+  padding-left: var(--space-3);
 }
 
 .review-line-add {
