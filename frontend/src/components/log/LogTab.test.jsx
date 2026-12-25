@@ -264,7 +264,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', doneCount: 1, total: 2, hadSets: true },
+        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true },
       });
       expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
       expect(appState.endRoutine).not.toHaveBeenCalled();
@@ -281,7 +281,7 @@ describe('LogTab routine nav button placement', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith(
-        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', doneCount: 2, total: 2, hadSets: true } }),
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true } }),
       );
     });
 
@@ -368,7 +368,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '0 of 2 done', doneCount: 0, total: 2, hadSets: false },
+        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false },
       });
       expect(appState.endRoutine).not.toHaveBeenCalled();
     });

@@ -235,10 +235,8 @@ bottom of the scroll.
   is UIContext's `endSheet` (`{ personId, ended, routine }`), not SessionBar's own, because the
   routine card's Finish/End routine opens the SAME sheet in its routine form (`routine` set:
   "End {name}?", three choices; `log-screen.md` has the rules). SessionBar still renders it and
-  handles everything after it. The routine form is ONE sheet: it shows the routine's card while it
-  asks, and the workout's card follows a choice only when that card has not been shown (ending both
-  on a workout that was only the routine closes at once with "Workout saved to History.";
-  `log-screen.md` has the table). Four rules:
+  handles everything after it. The routine form is ONE sheet: it shows the whole workout's
+  card while it asks, so nothing follows a choice but the household question (`log-screen.md`). Four rules:
   - **The card is live while asking and CAPTURED at the End tap, never recounted after.** The End
     nulls the live session, so a recount reports an empty workout; the "Workout done" state renders
     only the captured copy. A workout with no sets gets no card, and the plain toast after the End.

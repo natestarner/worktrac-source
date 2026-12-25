@@ -115,10 +115,9 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   (`EndWorkoutSheet`'s `RoutineActions`, facts from `routineProgress.js#routineQuestion`): "End
   routine & workout", "End routine only", "Back to routine". No second confirm, no toast instead.
   "End routine only" leaves the open exercise alone.
-- With a set in the routine, the same sheet shows its card and records (`sessionRecap.js`,
-  `workoutHeadline.js#workoutRecords`), never a first-ever set alone. "Workout done" follows only
-  when the workout held more than the routine, the routine had no set, `freshWorkout` is missing, or
-  the household question is due; otherwise a toast, "Workout saved to History."
+- That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
+  and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
+  question). Two ending sheets in a row is what Nate rejected, twice.
 - With no live session, or while editing a past one, only the routine can end (`canEndWorkout`), and
   SessionBar doesn't auto-close the sheet.
 - On Finish, "skipped" counts every step not done; on an early End, the card's own count.

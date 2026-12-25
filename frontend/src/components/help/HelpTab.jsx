@@ -959,13 +959,11 @@ export default function HelpTab() {
           <T>End routine</T>.
         </p>
         <p>
-          If you logged a set in the routine, the question also shows what you did: a card with its
-          exercises, sets and minutes (the steps done instead, if your workout started before the
-          routine), which time this is (&ldquo;6th time&rdquo;), and a line for each new best you set.
-          Whatever you choose, nothing else follows: if you ended your workout too and it was just the
-          routine, it&rsquo;s saved to History. If you did more in that workout than the routine, the
-          card for the whole workout comes next. This works the same with no signal: the routine is
-          counted once its sets sync.
+          The question shows a card for your whole workout: its exercises, sets and time, and a line for
+          each new best you set. Once you&rsquo;ve logged a set in the routine, it also says which time
+          this is (&ldquo;6th time&rdquo;). There&rsquo;s no second card after you choose. If you ended
+          your workout too, it&rsquo;s saved to History. This works the same with no signal: the routine
+          is counted once its sets sync.
         </p>
 
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>

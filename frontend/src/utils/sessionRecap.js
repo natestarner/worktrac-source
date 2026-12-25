@@ -43,14 +43,6 @@ export function sessionRecapTiles({ exerciseCount = 0, setCount = 0, elapsedMs =
   );
 }
 
-// A routine's card when its workout began before it (EndWorkoutSheet's routine form): the steps
-// done and the run's time. The sets of the workout are not the routine's then, and History does not
-// say which of them were, so the card counts what the routine itself knows. Null with no step done.
-export function routineRecapTiles({ doneCount = 0, total = 0, elapsedMs = null } = {}) {
-  if (doneCount <= 0) return null;
-  return withDuration([{ value: `${doneCount}/${total}`, label: total === 1 ? 'step' : 'steps' }], elapsedMs);
-}
-
 // The time tile, in the card's bare-number form, appended when there is a minute to report.
 function withDuration(tiles, elapsedMs) {
   if (formatWorkoutDuration(elapsedMs)) {
