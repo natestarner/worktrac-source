@@ -21,6 +21,10 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
 
+- **A 0 marked `weightNotRecorded` / `repsNotRecorded` is unknown, never a number to offer.** Each number
+  falls back on its own, ending at `lastKnownNumbers`. "Last time" skips workouts with none
+  (`setHasNumbers` = `SetMeasures#hasNumbers`; change both sides).
+
 - **What blank means depends on `load_type`** (from the CATALOG row, passed in as `loadType`):
   - `bodyweight`: blank shows **0** under "Added"; Log set is one tap.
   - `external` (default, and any unknown value): em dash, highlighted box, **Log set disabled and
@@ -48,6 +52,12 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 - Reps has a blank state too. `repsValue` (`?? 8`) and `weightValue` (`?? 0`) are what get logged.
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
   keystroke.
+
+## What a number box takes (`utils/typedNumber.js`)
+
+`WeightRepsStepper` and `TargetField` refuse a keystroke they can't use and say why. **Nothing typed is
+ever changed on the way out**: no letter becomes 0, no 5.5 becomes 6. A comma is a decimal point, or a
+thousands mark before three digits (a weight has at most two decimals). Reps are `whole`, up to 999.
 
 ## Reps or Time: `isDuration = exercise.trackingType === 'duration'`
 

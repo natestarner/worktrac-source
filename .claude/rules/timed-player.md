@@ -58,7 +58,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 ## The review (`TimedReview.jsx`)
 
 - One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.
-- A missing number is marked, never required. Edits go into the persisted run, so a reload keeps them.
+- A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
   in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."

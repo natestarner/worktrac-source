@@ -83,9 +83,10 @@ export function formatDateLabel(localDateStr) {
 }
 
 // A day as a heading: "Today", "Yesterday", "Sunday, Dec 20", and with the year once it isn't this one.
-export function formatDayHeading(localDateStr) {
+// `relative: false` never says Today or Yesterday, for a heading that names which day is being changed.
+export function formatDayHeading(localDateStr, { relative = true } = {}) {
   const label = formatDateLabel(localDateStr);
-  if (label === 'Today' || label === 'Yesterday') return label;
+  if (relative && (label === 'Today' || label === 'Yesterday')) return label;
   const [yy, mm, dd] = localDateStr.split('-').map(Number);
   const thisYear = yy === new Date().getFullYear();
   return localeFormat(new Date(yy, mm - 1, dd), thisYear ? WEEKDAY_MONTH_DAY : WEEKDAY_MONTH_DAY_YEAR);

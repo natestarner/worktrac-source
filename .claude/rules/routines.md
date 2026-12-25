@@ -55,19 +55,24 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   this workout"; null means unknown, and stays with the routine.
 - **A run that ends with no sets gives the workout's name back** (`end`, under the live-session lock); a late set names it again.
 - Routine and step ids on a run are soft references; the run keeps the routine's NAME.
+- The report's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE.
 - A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
 
 ## Family routines and targets
 
 - `is_family` shares the routine with the household only where `membersSeeEveryone`. Runs, sets and
   targets stay per person.
+- **Every Family routine belongs to the account's primary person** (`FamilyRoutines`, V175), whoever
+  made it: nobody's removal can take it. Its maker is `created_by_user_id`, never the owner. Turning
+  Family off gives it to the person whose list it was turned off from.
 - **Who may change it: `RoutineService#mayChange`** (creator, owner, Trusted, or whoever may write its
   person), else 403. `RoutineDto.editable` carries the answer.
 - **Null in a request means "leave it"** (`family`, `routineType`, rounds, sections): older builds
   don't send them. With no type sent, never write step settings.
-- **`RoutineTargets` is the one writer of `routine_step_targets`**, the one home for targets. The old
-  `routine_exercises` columns are dead. Nothing touches another person's row.
-- The DTO shows a person's own target, else on a family routine the creator's REPS, never their weight.
+- **`RoutineTargets` is the one writer of `routine_step_targets`**, the one home for targets. Of the
+  old `routine_exercises` columns only `target_reps` lives, as a family step's `sharedReps`. Nothing
+  touches another person's row.
+- The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a
   login is deleted.

@@ -478,10 +478,10 @@ test.describe('Trends analytics', () => {
 
     // Top weight/Best set are raw weight or weight x reps, always 0 for a bodyweight lift -- hidden
     // from the switcher rather than shown as flat zero lines, the chart-switcher equivalent of the
-    // records table's rep-focused view above. Est. 1RM survives (it already substitutes rep count
-    // at weight 0), and so do Reps and Volume (which is total reps for a bodyweight exercise).
+    // records table's rep-focused view above. Est. 1RM survives as "Most reps" (it substitutes rep
+    // count at weight 0), and so do Reps and Volume (which is total reps for a bodyweight exercise).
     const exerciseMetric = page.getByRole('group', { name: 'Exercise metric' });
-    await expect(exerciseMetric.getByRole('button', { name: 'Est. 1RM', exact: true })).toBeVisible();
+    await expect(exerciseMetric.getByRole('button', { name: 'Most reps', exact: true })).toBeVisible();
     await expect(exerciseMetric.getByRole('button', { name: 'Reps', exact: true })).toBeVisible();
     await expect(exerciseMetric.getByRole('button', { name: 'Volume', exact: true })).toBeVisible();
     await expect(exerciseMetric.getByRole('button', { name: 'Top weight', exact: true })).toBeHidden();

@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -20,7 +21,7 @@ import java.util.stream.Collectors;
  * wants them).
  *
  * <p>A routine's place has ONE home per list. In its own person's list it is the routine's
- * {@code sort_order} (V61/V62); in anybody else's (a family routine somebody else made) it is that
+ * {@code sort_order} (V61/V62); in anybody else's (a family routine) it is that
  * person's {@link RoutineListPosition} row (V140). Never a second copy of either.
  *
  * <p>Called from {@link RoutineService} inside its transactions, after the person guard has run;
@@ -151,6 +152,37 @@ public class RoutineListOrder {
                 positionRepository.save(new RoutineListPosition(other.getId(), routine.getId(), topOf(other)));
             }
         }
+    }
+
+    /** Where the routine sits in this person's list now, or null when they have no place for it yet. */
+    Integer placeOf(Routine routine, Person person) {
+        if (isOwn(routine, person)) {
+            return routine.getSortOrder();
+        }
+        return rowOf(routine, person).map(RoutineListPosition::getSortOrder).orElse(null);
+    }
+
+    /**
+     * The routine now belongs to {@code owner}, and nobody's list changes: the owner's place moves from
+     * their row to the routine, and the person it was taken from keeps theirs as a row.
+     */
+    void changeOwner(Routine routine, Person owner) {
+        Person before = routine.getPerson();
+        if (before.getId().equals(owner.getId())) {
+            return;
+        }
+        int placeBefore = routine.getSortOrder();
+        Integer place = placeOf(routine, owner);
+        int ownersPlace = place == null ? topOf(owner) : place;
+        rowOf(routine, owner).ifPresent(positionRepository::delete);
+        routine.moveTo(owner, ownersPlace);
+        rowOf(routine, before).ifPresentOrElse(row -> row.setSortOrder(placeBefore),
+                () -> positionRepository.save(new RoutineListPosition(before.getId(), routine.getId(), placeBefore)));
+    }
+
+    private Optional<RoutineListPosition> rowOf(Routine routine, Person person) {
+        return positionRepository.findByRoutineId(routine.getId()).stream()
+                .filter(row -> row.getPersonId().equals(person.getId())).findFirst();
     }
 
     /**

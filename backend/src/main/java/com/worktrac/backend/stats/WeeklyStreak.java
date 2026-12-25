@@ -1,6 +1,7 @@
 package com.worktrac.backend.stats;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Set;
 
 /**
@@ -16,6 +17,9 @@ import java.util.Set;
  * happened yet". So an empty current week is skipped rather than counted as a break, and the count
  * starts from last week instead.
  *
+ * <p>⚠️ <b>Give it every week the person trained, never a chosen range.</b> Trends passed the range on
+ * screen, so two years of training read "12 weeks" (Duet, 2026-12-25).
+ *
  * <p>Weeks are identified by their START DATE in the caller's zone, so the caller owns the timezone
  * decision and this stays pure. The handbook states this rule as fact — see
  * {@code .claude/rules/user-facing-help.md}.
@@ -28,21 +32,25 @@ public final class WeeklyStreak {
     /**
      * @param weeksTrained  week-start dates the person logged at least one workout in
      * @param currentWeekStart the start of the week we are in now, in the caller's zone
-     * @param earliestWeek  how far back the caller's data reaches; the count stops here rather than
-     *                      running off the end of a bounded window and reporting a broken streak as
-     *                      a complete one
      */
-    public static int consecutiveWeeks(Set<LocalDate> weeksTrained, LocalDate currentWeekStart,
-                                       LocalDate earliestWeek) {
-        LocalDate cursor = weeksTrained.contains(currentWeekStart)
-                ? currentWeekStart
-                : currentWeekStart.minusWeeks(1);
+    public static int consecutiveWeeks(Set<LocalDate> weeksTrained, LocalDate currentWeekStart) {
+        LocalDate latest = latest(weeksTrained, currentWeekStart);
+        return (int) ChronoUnit.WEEKS.between(weekBefore(weeksTrained, currentWeekStart), latest);
+    }
 
-        int streak = 0;
-        while (!cursor.isBefore(earliestWeek) && weeksTrained.contains(cursor)) {
-            streak++;
+    /**
+     * The week that ended the streak: the most recent one with no workout, the current week aside. When
+     * it falls before the first week the caller's data covers, the streak may be longer than counted.
+     */
+    public static LocalDate weekBefore(Set<LocalDate> weeksTrained, LocalDate currentWeekStart) {
+        LocalDate cursor = latest(weeksTrained, currentWeekStart);
+        while (weeksTrained.contains(cursor)) {
             cursor = cursor.minusWeeks(1);
         }
-        return streak;
+        return cursor;
+    }
+
+    private static LocalDate latest(Set<LocalDate> weeksTrained, LocalDate currentWeekStart) {
+        return weeksTrained.contains(currentWeekStart) ? currentWeekStart : currentWeekStart.minusWeeks(1);
     }
 }

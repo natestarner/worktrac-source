@@ -78,7 +78,7 @@ describe.each(WAYS)('PRs and Trends from History (%s) equal what StatsService an
     });
 
     it.each(Object.keys(expected.overview))('the overview at %s weeks', (weeks) => {
-      expect(trendsOverview(digests, { weeks: Number(weeks), zone, now, hiddenSessions: historyWindow.hiddenSessions }))
+      expect(trendsOverview(digests, { weeks: Number(weeks), zone, now, hiddenSessions: historyWindow.hiddenSessions, windowStart: historyWindow.windowStart }))
         .toEqual(expected.overview[weeks]);
     });
 
@@ -92,6 +92,37 @@ describe.each(WAYS)('PRs and Trends from History (%s) equal what StatsService an
         expect(forDevice(points, c), `${weeks} weeks`).toEqual(forDevice(expected.exercises[id].trend[weeks], c));
       }
     });
+  });
+});
+
+// Duet, 2026-12-25: two years of training every week read "12 weeks" on Trends, the range it opens on.
+describe('the streak', () => {
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  const WEEK = 7 * 86400000;
+  const trained = (weeks) =>
+    weeks.map((w) => ({
+      id: 1000 - w,
+      startedAt: new Date(now - w * WEEK).toISOString(),
+      entries: [{ exerciseId: 1, exerciseName: 'Squat', sets: [{ weight: 100, reps: 5, unit: 'lb' }] }],
+    }));
+  const upTo = (n, except) => trained([...Array(n).keys()].filter((w) => w !== except));
+  const streak = (sessions, weeks, more = {}) =>
+    trendsOverview([digestSessions(sessions)], { weeks, zone: 'UTC', now, ...more });
+
+  it.each([4, 12, 26, 260])('is the whole streak at %s weeks', (weeks) => {
+    expect(streak(upTo(105), weeks).currentStreakWeeks).toBe(105);
+    expect(streak(upTo(300), weeks).currentStreakWeeks).toBe(300);
+    expect(streak(upTo(105, 13), weeks).currentStreakWeeks).toBe(13);
+    expect(streak(upTo(105, 30), weeks).currentStreakWeeks).toBe(30);
+  });
+
+  it('may be longer only where it reaches the edge of a Free window with older workouts behind it', () => {
+    const windowStart = new Date(now - 90 * 86400000).toISOString();
+    const free = { windowStart, hiddenSessions: 40 };
+    expect(streak(upTo(13), 12, free).streakMayBeLonger).toBe(true);
+    expect(streak(upTo(13, 5), 12, free).streakMayBeLonger).toBe(false);
+    expect(streak(upTo(13), 12, { ...free, hiddenSessions: 0 }).streakMayBeLonger).toBe(false);
+    expect(streak(upTo(105), 12).streakMayBeLonger).toBe(false);
   });
 });
 

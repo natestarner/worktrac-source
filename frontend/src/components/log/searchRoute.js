@@ -43,6 +43,14 @@ export function isLogScreenPath(pathname) {
   return pathname === LOG_PATH || exerciseIdFromPath(pathname) != null;
 }
 
+// Whether a past workout being edited stays open here: the Log screens, the search included, and the
+// look at an exercise's own history that comes straight back to it ("Back to Bench Press").
+export function keepsPastWorkoutOpen({ pathname, state }) {
+  return (
+    isLogScreenPath(pathname) || pathname === EXERCISE_SEARCH_PATH || state?.historyExerciseFilter?.fromLog === true
+  );
+}
+
 // A search entry left for an exercise: what it was showing, so Back can show it again.
 export function keptSearchState(searchTerm, scrollY) {
   return { searchTerm: searchTerm ?? '', scrollY };

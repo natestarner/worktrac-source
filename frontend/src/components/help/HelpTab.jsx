@@ -411,7 +411,7 @@ export default function HelpTab() {
           workout of the exercise was an earlier one, swipe the <strong>Last time</strong> card (or
           tap the dots in its corner) to see that workout&rsquo;s sets, date and total; the numbers in
           the steppers still come from last time. Below,{' '}
-          <T>This session</T> lists what you&rsquo;ve logged so far, newest at the top, with edit and
+          <T>This workout</T> lists what you&rsquo;ve logged so far, newest at the top, with edit and
           delete on every row.
         </p>
 
@@ -469,7 +469,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing a mistake</h3>
         <p>
-          Every row under <T>This session</T> has edit and delete controls. Corrections flow everywhere
+          Every row under <T>This workout</T> has edit and delete controls. Corrections flow everywhere
           automatically. Personal records are recomputed from your actual sets, so fixing a
           fat-fingered 225 that should have been 125 also fixes the record it wrongly set.
         </p>
@@ -750,7 +750,10 @@ export default function HelpTab() {
             <T>Routines</T> tab, at the top of each list, marked <strong>{groupWord}</strong>. Everyone can
             move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
             nobody else. Whoever made it, the account holder and trusted members change its steps and
-            their order. Everyone else sees who manages it and can start it, but not change it.
+            their order. Everyone else sees who manages it and can start it, but not change it. It stays when
+            whoever made it is removed, because it belongs to the account holder. Turning{' '}
+            <T>{groupWord}</T> off makes it an ordinary routine of the person whose list you turned it off
+            in.
           </p>
           <p>
             Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
@@ -896,7 +899,7 @@ export default function HelpTab() {
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight, each
             round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
-            person has a tab. A number nobody knows is highlighted with <strong>Add</strong>; type it in if
+            person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
             you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
@@ -975,6 +978,11 @@ export default function HelpTab() {
           renaming or adding a step doesn&rsquo;t reset the others.
         </p>
         <p>
+          <T>Who has it</T> lists everybody else with the routine, whether you copied it to them or it&rsquo;s
+          a family routine: when each last did it and how many of its exercises they did, or{' '}
+          <T>Not done yet</T>. You see the people you can already see in Huddle, and nobody else.
+        </p>
+        <p>
           On <T>Free</T> the report&rsquo;s runs and each step&rsquo;s sets cover the last 90 days,
           like History. How many times you&rsquo;ve done a routine always counts every time, so the
           screen at the end of a routine never calls your tenth time your first. See{' '}
@@ -1039,7 +1047,7 @@ export default function HelpTab() {
         <p>
           <strong>Records look the same everywhere.</strong> The same shapes, in the same single
           color, mark a record on the Log tab while you are still lifting &mdash; on the set you
-          just logged, and beside the exercise in <T>Session exercises</T> &mdash; and here
+          just logged, and beside the exercise in <T>This workout</T> &mdash; and here
           afterwards. A record marks the set that <em>beat</em> your previous best, so matching your
           best again is not marked a second time.
         </p>
@@ -1077,15 +1085,21 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing an old workout</h3>
         <p>
-          Tap <T>Edit</T> on a session and it reopens on the Log tab in editing mode, with its date,
-          start and end at the top and an outline around the whole screen, so you can&rsquo;t mistake
-          it for a live workout. Add a set you forgot, correct a number, or fix the times. Tap{' '}
-          <T>Done</T> when finished.
+          Tap <T>Edit</T> on a workout and it reopens on the Log tab, headed <T>Past workout</T> and
+          its day, so you can&rsquo;t mistake it for today&rsquo;s. Add a set you forgot or correct a number;
+          the day is said again under <T>Log set</T>. Tap <T>Done</T> when finished. Going to another
+          screen, switching person or reloading finishes it too. A routine is always today&rsquo;s workout,
+          so there are none to start until you are done.
+        </p>
+        <p>
+          Tap its time, under the day, to change when it was. With an exercise open the card is only the
+          day; <T>&larr; Log</T> brings the rest back. Nothing changes until you tap{' '}
+          <T>Save</T>.
         </p>
         <ul>
           <li>
-            <strong>Date and Start</strong> move the whole workout, sets and all, and keep how long it
-            lasted. Each one saves when you leave the field.
+            <strong>The day and Start</strong> move the whole workout, sets and all, and keep how long
+            it lasted.
           </li>
           <li>
             <strong>End</strong> changes only when it finished &mdash; for when you tapped{' '}
@@ -1097,14 +1111,19 @@ export default function HelpTab() {
         </ul>
         <p>
           A time a workout can&rsquo;t have, such as one in the future or an end before the start, is
-          explained under the field, and nothing changes until you fix it. Changing a workout&rsquo;s
-          times needs a connection.
+          explained there, and nothing changes until you fix it. Changing a workout&rsquo;s times needs
+          a connection.
+        </p>
+        <p>
+          <T>Delete workout</T> removes the whole thing, with every set in it, and your PRs and Trends
+          are worked out again without it. It asks first, because it can&rsquo;t be undone. A workout
+          still in progress has to be ended before it can be deleted. <ChipWait />
         </p>
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
-          <T>&middot;&middot;&middot;</T> (beside the search) &rarr; <T>Log a past workout</T> creates a session on a date you choose, so you can backfill a
-          workout you did away from your phone. <ChipWait />
+          <T>&middot;&middot;&middot;</T> (beside the search) &rarr; <T>Log a past workout</T> creates a workout on a date you choose, today or
+          earlier, so you can backfill one you did away from your phone. <ChipWait />
         </p>
 
         <Note title="Backfilled sets have no rest times">
@@ -1266,6 +1285,10 @@ export default function HelpTab() {
             reps instead. And a <strong>hold</strong> has no rep count to estimate from, and ranks
             on seconds.
           </p>
+          <p>
+            A lift saved with <strong>0 reps</strong> is a missed attempt. It stays in your history, and it
+            is never a record.
+          </p>
         </Note>
       </Section>
 
@@ -1278,6 +1301,12 @@ export default function HelpTab() {
           The <strong>4wk / 12wk / All</strong> buttons at the top set the range for the charts. Every
           chart also carries a <strong>?</strong> that explains its own marks in plain English. Tap
           it whenever a chart surprises you.
+        </p>
+        <p>
+          <strong>Streak</strong> is how many weeks in a row you have trained, and it counts them all, not
+          just the range you picked. A week you haven&rsquo;t trained in yet doesn&rsquo;t end it until the
+          week is over. On <T>Free</T> it can show <strong>13+ weeks</strong>: that is as far back as Free
+          shows, so it may be longer.
         </p>
 
         <h3 className="help-h3">The consistency grid</h3>
@@ -1354,9 +1383,9 @@ export default function HelpTab() {
             <li>
               <strong>Some of the five disappear for a bodyweight exercise.</strong> Top weight and
               Best set are always zero with no added weight, so they&rsquo;re hidden rather than
-              shown as flat lines at 0. Est. 1RM, Volume and Reps stay &mdash; Est. 1RM falls back
-              to your rep count when there&rsquo;s no weight to estimate from, and Volume becomes
-              your total reps.
+              shown as flat lines at 0. Est. 1RM becomes <strong>Most reps</strong>, your best single
+              set, because there&rsquo;s no weight to estimate from. Reps stays, and Volume becomes your
+              total reps.
             </li>
           </ul>
         </Note>
@@ -2092,7 +2121,7 @@ export default function HelpTab() {
               <li>Standing notes, tags and setup fields</li>
               <li>Renaming or deleting an exercise</li>
               <li>Changing units or the rest-timer setting</li>
-              <li>Logging a past workout, or changing a workout&rsquo;s times</li>
+              <li>Logging a past workout, changing a workout&rsquo;s times, or deleting one</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
               <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>
@@ -2160,7 +2189,7 @@ export default function HelpTab() {
           rows={[
             [
               'A set went to the wrong person',
-              'Delete it from “This session”, switch people, log it again.',
+              'Delete it from “This workout”, switch people, log it again.',
             ],
             [
               "An exercise isn't in the picker",

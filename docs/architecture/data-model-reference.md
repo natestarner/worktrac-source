@@ -497,7 +497,7 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
-  `endedAt`, the past-session frame's End field). Only the end moves; the start, the sets and
+  `endedAt`, the Date and time sheet's End field). Only the end moves; the start, the sets and
   `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
   before the start, in the future, more than 24 hours after the start (`MAX_EDITED_LENGTH`), or on
   a workout still in progress (409). The end may equal the start: that is a past workout with no
@@ -529,6 +529,18 @@ timed and cardio steps in routines", Phase 2.
   the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
   for workout data. The one cross-person read is the routine itself, the same shape as a
   household's own exercises.
+- **It belongs to the account's primary person** (`FamilyRoutines`, V175; Nate, 2026-12-25), whoever
+  made it and whosever list it was made in. It used to be the selected person's, and removing them
+  deleted it for everyone; Huddle never removes the primary person. `share` changes the owner and places
+  it on every list; `unshare` gives it to the person whose list it was turned off from; both keep
+  everyone's places (`RoutineListOrder#changeOwner`) and touch no target. Its quota counts against that
+  owner. Agreed downside: a member in whose list the owner made one can no longer change it.
+  - **Who made it is `created_by_user_id`, a separate fact** (`FamilyRoutines#makerOf`: that login's
+    person, else the owner). It decides whose name a shared link carries, who may share it, and whose
+    reps others are shown.
+  - V175 moved the existing ones, data only, in accounts where members see each other. Any left behind
+    are moved by `keepBeforeRemoving` when their person is removed. `FamilyRoutineTest`'s `Ownership`
+    block runs the migration over old-shape rows.
 - **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
   (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
   Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
@@ -545,12 +557,14 @@ timed and cardio steps in routines", Phase 2.
 - **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
   one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
   programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
-  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
+  V139. Only `target_reps` is in use again, as `RoutineExercise.sharedReps`; don't read the others. `person_id` is a soft reference
   (no FK: the step cascades, and `people` already reaches routines another way), so
   `PersonService.remove` deletes a removed person's targets itself.
 - **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
-  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
-  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
+  else on a family routine the step's `sharedReps` and never a weight (the plan's "Targets
+  someone hasn't set"). `sharedReps` follows its maker's own saves (`RoutineTargets#shareReps`); on a
+  step somebody else adds, they start as that person's. On the step because the maker may be a login
+  with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
   person their own.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
@@ -614,6 +628,14 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   reload it starts from the list restored off the device, which can predate the last run's other sets;
   the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
   the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
+- **The report's `others` is who else has the routine and when each last did it** (Duet, 2026-12-25:
+  a trainer's report said "Not done yet." about a routine the client had done, because a client does
+  their own COPY). `Routine.sourceRoutineId` now records what Copy to was made from (set only when
+  the copy is for somebody else); copies from before that are recognized by who made them, the name
+  and the date (`findCopiesHeldByOthers`). A family routine is on everybody's tab, so everybody is
+  listed. Empty without VIEW_OTHER_PEOPLE, so a private client learns nothing about the others. "1 of
+  3 exercises" counts steps with a set in the latest run, and is left out when Free's window hides
+  that run.
 - **The report's `people` is the person first, then the others by name; only the person where
   members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
 - **History is unchanged on purpose**: naming the others there would put another person's data

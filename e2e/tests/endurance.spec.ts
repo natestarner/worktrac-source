@@ -3,7 +3,7 @@ import { registerHousehold } from './support/auth';
 import { addedWeightField, addOwnTimedExercise, dismissPrCelebration, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
 import { goHardOffline, goOnline, waitForOutboxDrain } from './support/offline';
 
-// The "This session" list. Scoping to it matters: the Best card above renders the SAME string
+// The "This workout" list. Scoping to it matters: the Best card above renders the SAME string
 // whenever the hold just logged is also the person's longest, so an unscoped getByText is a
 // strict-mode violation rather than a clean assertion.
 const setRows = (page: import('@playwright/test').Page) => page.locator('.log-sets-col');
@@ -87,7 +87,7 @@ test.describe('endurance exercises', () => {
   });
 
   // The trophy is the History key's estimated 1RM. A hold ranks on seconds through that same
-  // record, so the badge is a clock on the set, in Session exercises, and in the key itself.
+  // record, so the badge is a clock on the set, in This workout, and in the key itself.
   test('a longest-time record uses a clock everywhere the badge is drawn', async ({ page, request }) => {
     await registerHousehold(page, request, 'Clio');
     await pickExercise(page, 'Wall Sit');
@@ -97,7 +97,7 @@ test.describe('endurance exercises', () => {
     await expect(onTheSet.locator('[data-glyph="longestTime"]')).toBeVisible();
 
     // The section link stays on this exercise (its URL is the open one). "← Log" is the
-    // session list, which is where Session exercises is drawn.
+    // session list, which is where This workout is drawn.
     await page.getByRole('button', { name: '← Log' }).click();
     await expect(
       page.locator('.session-exercises').getByLabel(/personal record: longest time/i).locator('[data-glyph="longestTime"]'),

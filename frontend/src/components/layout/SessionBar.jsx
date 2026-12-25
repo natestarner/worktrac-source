@@ -49,7 +49,7 @@ export default function SessionBar() {
   // the same however it is reached (Nate, 2026-12-06). It used to end the routine silently.
   const running = useRunningRoutine(activePersonId);
 
-  // Editing a past session is an editor, not a live session -- and its own date/time card stays in
+  // Editing a past workout is an editor, not a live session -- and its own card stays in
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
   // this replaces used (`!editingSession && liveSession`).
   const visible = !editingSession && !!session;

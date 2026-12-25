@@ -7,6 +7,7 @@ import {
   matchesFilter,
   sessionDaySpan,
   sessionMatchesDateRange,
+  workoutDayCounts,
 } from './exerciseFilter';
 import { toLocalDateStr } from './datetime';
 
@@ -230,5 +231,17 @@ describe('filterPrRows', () => {
 
   it('ignores a date range -- a PR row has no session to date', () => {
     expect(filterPrRows(prs, { ...noFilter, dateRange: { from: '2026-07-01', to: '2026-07-01' } }, new Map())).toBe(prs);
+  });
+});
+
+describe('workoutDayCounts', () => {
+  it('counts a workout on every day it ran across', () => {
+    const at = (d, h) => new Date(2026, 5, d, h, 0).toISOString();
+    const counts = workoutDayCounts([
+      { startedAt: at(12, 23), endedAt: at(13, 1) },
+      { startedAt: at(12, 8), endedAt: at(12, 9) },
+    ]);
+    expect([...counts]).toEqual([['2026-06-12', 2], ['2026-06-13', 1]]);
+    expect(workoutDayCounts(undefined).size).toBe(0);
   });
 });

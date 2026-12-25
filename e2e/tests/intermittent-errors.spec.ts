@@ -145,7 +145,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     await dismissPrCelebration(page);
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
     await page.getByRole('button', { name: '← Log' }).click();
-    await expect(page.getByText('Session exercises')).toBeVisible();
+    await expect(page.getByText('This workout', { exact: true })).toBeVisible();
 
     // ⚠️ Wait for the write to land BEFORE reloading, or this spec races the query persister's
     // 1s throttle and boots from a snapshot taken before the set existed -- axis C in
@@ -177,7 +177,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     // Both must render from the persisted cache, not get stuck on a skeleton/empty state because
     // an imperative cache-warm prefetch raced the still-hydrating persisted query cache and left
     // history/live-session data-less against the dead backend (see useOfflineCacheWarming.js).
-    await expect(page.getByText('Session exercises')).toBeVisible();
+    await expect(page.getByText('This workout', { exact: true })).toBeVisible();
     // Scoped to .session-exercises, which exists for exactly this -- SessionSummary's own comment:
     // "an exercise name legitimately appears here AND in the picker below AND in search results,
     // so a bare getByText for it is a strict-mode violation waiting to happen."

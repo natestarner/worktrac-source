@@ -328,6 +328,20 @@ export function pendingLiveSetCreates(client, personId) {
     .filter(Boolean);
 }
 
+// Whether anything this person logged is still on its way to the server. Asked before deleting a whole
+// workout, whose queued sets would then have nowhere to land.
+export function hasUnsyncedWrites(client, personId) {
+  return client
+    .getMutationCache()
+    .getAll()
+    .some(
+      (m) =>
+        m.options.scope?.id === OUTBOX_SCOPE_ID &&
+        m.state.variables?.personId === personId &&
+        isUnsyncedWrite({ status: m.state.status, errorStatus: m.state.error?.status, errorTerminal: m.state.error?.terminal }),
+    );
+}
+
 // The session a set's create landed in, read off that create's own response -- for a write that
 // targeted the set by tempId before any session existed. Null if the create never landed or has been
 // collected, which leaves the caller no worse off than not asking.
@@ -518,8 +532,9 @@ export function refreshHistoryForEveryone(client) {
 // The list is the same one reconcileSetChange answers for, plus the two account-shared catalogs an
 // import can add to. If you add a read derived from logged sets, it belongs in both places -- ask
 // "if someone imports a file and opens this view five seconds later, is it right?"
+// Also after a whole workout is deleted. Resolves when History has been read again.
 export function invalidateAfterImport(client, personId) {
-  refreshHistory(client, personId);
+  const refreshed = refreshHistory(client, personId);
   client.invalidateQueries({ queryKey: queryKeys.historyWindow(personId) });
   // ⚠️ THE ROSTER DERIVES FROM SETS TOO, and it is account-shared rather than person-keyed -- so a
   // set logged for ANY person changes it. Invalidated by PREFIX because the key carries a weeks
@@ -537,6 +552,7 @@ export function invalidateAfterImport(client, personId) {
   // they're invalidated by prefix rather than by exact key.
   client.invalidateQueries({ queryKey: ['session-sets'] });
   client.invalidateQueries({ queryKey: ['exercise-summary', personId] });
+  return refreshed;
 }
 
 export function registerOfflineMutationDefaults(client, { retry } = {}) {

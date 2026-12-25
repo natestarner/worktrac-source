@@ -82,6 +82,8 @@ export default function ConfigureExerciseModal({
     : `Only ${exercise?.createdByName || 'the person who added it'} or the account owner can rename this exercise.`;
   const [name, setName] = useState(exercise?.name || '');
   const [note, setNote] = useState(exercise?.note || '');
+  // Why the typed name can't be saved, said under it: a toast is behind this dialog (Duet, 2026-12-25).
+  const [nameProblem, setNameProblem] = useState(null);
   const [newFieldName, setNewFieldName] = useState('');
   const [newTagName, setNewTagName] = useState('');
   // "Up to 50 tags" after a tag was refused at FIELD_LIMITS.maxTagsPerExercise; cleared by the next
@@ -120,6 +122,7 @@ export default function ConfigureExerciseModal({
   async function saveName() {
     const trimmed = name.trim();
     if (!trimmed || trimmed === exercise.name) return true;
+    setNameProblem(null);
     setBusy(true);
     try {
       await updateExercise(exercise.id, { name: trimmed });
@@ -313,6 +316,7 @@ export default function ConfigureExerciseModal({
   const guardedSaveName = run(saveName, {
     offlineMessage: 'Editing needs a connection.',
     showServerMessage: true,
+    onError: setNameProblem,
   });
   const guardedSaveNote = run(saveNote, { offlineMessage: 'Editing needs a connection.' });
   // showServerMessage for the same reason as rename: a 403 here says whose exercise it is.
@@ -369,11 +373,16 @@ export default function ConfigureExerciseModal({
       {canRename && (
         <>
           <SectionLabel>Name</SectionLabel>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: nameProblem ? 0 : 20 }}>
             <input
               value={name}
               aria-label="Exercise name"
-              onChange={(e) => setName(e.target.value)}
+              aria-invalid={!!nameProblem || undefined}
+              aria-describedby={nameProblem ? 'exercise-name-problem' : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameProblem(null);
+              }}
               maxLength={FIELD_LIMITS.exerciseName}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -388,6 +397,11 @@ export default function ConfigureExerciseModal({
               Save
             </Button>
           </div>
+          {nameProblem && (
+            <div id="exercise-name-problem" role="alert" className="field-error" style={{ marginBottom: 20 }}>
+              {nameProblem}
+            </div>
+          )}
         </>
       )}
 

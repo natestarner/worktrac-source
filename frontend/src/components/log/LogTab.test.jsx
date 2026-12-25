@@ -193,6 +193,16 @@ describe('LogTab routine nav button placement', () => {
     expect(routed.pathname).toBe('/app/log/exercise/2');
   });
 
+  // Today's routine and an old day must not mix: a set added to that day is not one of its steps.
+  it('puts the running routine away while a past workout is being edited, and offers no other', () => {
+    useAppState.mockReturnValue(
+      baseAppState({ editingSession: { id: 9, startedAt: '2026-06-10T18:00:00Z', endedAt: null } }),
+    );
+    render(logRoutesFor());
+    expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
+  });
+
   it('shows "Next exercise" in the routine card while mid-routine, and advances on click', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
     render(logRoutesFor());
@@ -295,7 +305,7 @@ describe('LogTab routine nav button placement', () => {
       expect(appState.recordRoutineStepLogged).toHaveBeenCalledWith(1);
     });
 
-    // Removing an exercise from "Session exercises" says it wasn't done. Every position of that
+    // Removing an exercise from "This workout" says it wasn't done. Every position of that
     // exercise is forgotten -- by index, since the routine could repeat it.
     it('forgets the routine steps of an exercise removed from the session', () => {
       const appState = baseAppState({ selectedExerciseId: null, routineIndex: 1, routineLoggedSteps: [0] });

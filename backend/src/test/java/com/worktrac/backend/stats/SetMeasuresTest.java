@@ -82,6 +82,7 @@ class SetMeasuresTest {
                 assertThat(SetMeasures.ranksOnValue(set)).isEqualTo(expected.get("onValue").asBoolean());
                 assertThat(SetMeasures.ranksOnWeight(set)).isEqualTo(expected.get("onWeight").asBoolean());
                 assertThat(SetMeasures.activeSeconds(set)).isEqualTo(expected.get("activeSeconds").asInt());
+                assertThat(SetMeasures.hasNumbers(set)).isEqualTo(expected.get("hasNumbers").asBoolean());
             }));
         }
         assertThat(tests).isNotEmpty();

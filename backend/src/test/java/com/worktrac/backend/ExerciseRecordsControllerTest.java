@@ -267,21 +267,22 @@ class ExerciseRecordsControllerTest extends AbstractIntegrationTest {
 
     @Test
     void recordsDatesUseTheRequestedZoneNotServerUtc() throws Exception {
-        // 2026-01-05 23:30 in New York, already 2026-01-06 in UTC.
-        logSet(createPastSession("2026-01-06T04:30:00Z"), 100, 5);
+        // 2026-01-04 23:30 in New York, already 2026-01-05 in UTC (and before the pinned clock: a workout
+        // can't start in the future).
+        logSet(createPastSession("2026-01-05T04:30:00Z"), 100, 5);
 
         String utcResponse = mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId + "/records")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertEquals("2026-01-06", objectMapper.readTree(utcResponse).get("heaviestWeight").get("date").asText());
+        assertEquals("2026-01-05", objectMapper.readTree(utcResponse).get("heaviestWeight").get("date").asText());
 
         String nyResponse = mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId
                         + "/records?zone=America/New_York")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertEquals("2026-01-05", objectMapper.readTree(nyResponse).get("heaviestWeight").get("date").asText());
+        assertEquals("2026-01-04", objectMapper.readTree(nyResponse).get("heaviestWeight").get("date").asText());
     }
 
     @Test

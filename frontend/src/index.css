@@ -101,12 +101,17 @@
 
   /* Raised from #bf472b (4.21:1 on the new danger-bg below). */
   --color-danger: #b34228; /* 5.36 bg / 4.70 on danger-bg */
+  /* Behind white button text, in both themes: dark's own --color-danger is a light salmon made for text,
+     and white on it was 2.95:1 (Duet, 2026-12-25). 5.6:1. */
+  --color-danger-fill: #b34228;
   --color-danger-bg: #fbe6e0;
   --color-danger-border: #f0bfae;
 
-  --color-warning-bg: #fdf3d6;
-  --color-warning-border: #eecd6b;
-  --color-warning-text: #7a5c05; /* 5.64 on warning-bg */
+  /* A real warning (weak connection, a failed payment), and only that: soft sand, never yellow (Nate,
+     Dec 25: "those yellows are really harsh"). A button on it is outlined, not filled. */
+  --color-warning-bg: #f7f0e2;
+  --color-warning-border: #e3d5b8;
+  --color-warning-text: #6b5426; /* 6.34 on warning-bg / 6.83 bg / 7.19 surface */
 
   /* A warm highlight surface for anything deliberately celebratory or set-apart that is NOT a
      personal record: the Plus upgrade celebration, the "no note yet" chip, a routine's active
@@ -137,10 +142,10 @@
      measured on the fill as well as the text.
 
        text vs --color-danger    CIEDE2000 15.11   (was 6.11)
-       text vs --color-warning   CIEDE2000 12.10
+       text vs --color-warning   CIEDE2000 11.92
        text vs --color-success   CIEDE2000 40.67   -- green means PR nowhere any more
        FILL vs --color-danger-bg CIEDE2000 10.52   (was 2.21, i.e. below JND)
-       FILL vs --color-warning-bg CIEDE2000 11.48
+       FILL vs --color-warning-bg CIEDE2000 12.05
 
      Still the mark's own warm family (#E8734A orange, #F2A65A amber, #B5542D rust) -- the
      family the confetti already uses. Blue/green/purple would separate more cheaply and read as
@@ -148,7 +153,7 @@
      the confetti's middle colour WAS green once and was removed for it.
 
      ⚠️ A pure gold is not available here and it is worth knowing why before "correcting" this
-     toward one: --color-warning-text #7a5c05 IS a dark gold. Every candidate at that hue landed
+     toward one: --color-warning-text is a muted dark gold. Every candidate at that hue landed
      inside 12 CIEDE2000 of the warning tone. This sits deliberately on the amber/apricot side of
      it, which is the only band in this palette that clears red on one side and gold on the other.
 
@@ -431,9 +436,9 @@
 
     --rest-ring-track: rgba(241, 239, 234, 0.2);
 
-    --color-warning-bg: #3a2f0c;
-    --color-warning-border: #5c4a14;
-    --color-warning-text: #e8c766;
+    --color-warning-bg: #2c271f;
+    --color-warning-border: #4a4233;
+    --color-warning-text: #d8c4a0; /* 8.70 on warning-bg / 10.61 bg / 9.62 surface */
 
     --color-highlight-bg: #3a2417;
     --color-highlight-border: #5a3520;
@@ -452,10 +457,10 @@
        the label remain the primary signal, exactly as the light block says.
 
          text vs --color-danger     CIEDE2000 18.11
-         text vs --color-warning    CIEDE2000 14.23
+         text vs --color-warning    CIEDE2000 11.63
          text vs --color-success    CIEDE2000 38.73
          FILL vs --color-danger-bg  CIEDE2000 8.65    (was 4.05 before the trio existed)
-         FILL vs --color-warning-bg CIEDE2000 9.46
+         FILL vs --color-warning-bg CIEDE2000 5.18
          FILL vs --color-surface    CIEDE2000 8.06
 
        Measured against #171614 bg / #221f1c surface. */
@@ -464,7 +469,7 @@
     --color-record-text: #efb27c; /* 7.39 own bg / 9.76 bg / 8.85 surface */
 
     /* --color-dark is meant to read as an intentionally-dark "chip" (routine progress button,
-       "editing past session" banner, numeric keypad, etc.), always paired with white text. Left
+       numeric keypad, etc.), always paired with white text. Left
        at its light-mode near-black value, it becomes ~1.05:1 against the dark-mode page/surface
        colors above -- i.e. invisible, not just low-contrast. Given a lighter, still-dark tone
        here so those chips stay visually distinct from the page in dark mode too. */
@@ -1708,6 +1713,12 @@ p.routine-round-rest {
    ~70px of padding and a 44px button, plus the safe area the toast adds itself. */
 :root:has(.routine-builder-bar) {
   --toast-clearance: 72px;
+}
+
+/* And a routine's own page, whose Start and Edit stand on top of the tabs and session bar: the "Copied"
+   toast covered them (Duet, 2026-12-25). Their bar is 76px, and the toast floats 32px above this. */
+:root:has(.routine-page-bar) {
+  --toast-clearance: calc(var(--bottom-chrome-height, 0px) + 56px);
 }
 
 /* The bar at the foot: the total and Save, always in reach. Sticky at the end of the page, so it
@@ -3448,6 +3459,29 @@ p.routine-round-rest {
   gap: var(--space-3);
 }
 
+.routine-report-others {
+  margin-bottom: var(--space-5);
+}
+
+.routine-report-others .card {
+  margin-top: var(--space-2);
+}
+
+.routine-report-others li {
+  min-height: 36px;
+  align-items: center;
+}
+
+.routine-report-person {
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.routine-report-others .routine-report-muted {
+  flex-shrink: 0;
+}
+
 .routine-report-muted {
   color: var(--color-muted);
 }
@@ -3931,7 +3965,7 @@ button.search-trigger:active {
 }
 
 .btn-danger-solid {
-  background: var(--color-danger);
+  background: var(--color-danger-fill);
   color: var(--color-accent-contrast);
 }
 
@@ -4293,6 +4327,23 @@ input[type='search']::-webkit-search-results-decoration {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Trends' five exercise measures on one row from 390px (Duet, 2026-12-25: Reps sat alone on a second
+   one). Tighter than a pill needs to be, so only this row and only on a phone. */
+@media (max-width: 599px) {
+  .seg-fill.seg-tight .seg-item {
+    padding-inline: 2px;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* An iPhone mini (375px) is the narrowest one-row fit. */
+@media (max-width: 389px) {
+  .seg-fill.seg-tight .seg-item {
+    padding-inline: 0;
+    letter-spacing: -0.025em;
+  }
 }
 
 .seg-fill .seg-item {
@@ -4927,163 +4978,203 @@ button.person-row {
   padding: var(--space-5) var(--space-6) 0;
 }
 
-/* The Log tab while adding to / editing a PAST session (LogTab.jsx). The date/time card is the
-   frame's header, and the frame's outline runs down both sides of everything below it, so the
-   mode stays visible while scrolling long after the header itself has scrolled away -- a live
-   workout and a backfill share every other pixel of this screen, and logging into the wrong one
-   is easy to do and tedious to undo.
-
-   The outline bleeds into .tab-panel's gutter by exactly the body's side padding, so the cards
-   inside lose only the border's width rather than a whole extra gutter on a phone.
-
-   No overflow here, deliberately: clipping would cut off focus rings and the picker's chips at
-   the edges, and the header's own radius already follows the frame's corners. */
-.past-session-frame {
-  --past-session-frame-w: 2px;
-  border: var(--past-session-frame-w) solid var(--color-dark);
-  border-radius: var(--radius-lg);
-  margin: 0 calc(-1 * var(--space-3));
+/* A past workout being added or edited: the card that heads the Log page (PastWorkoutHeader.jsx). The
+   shape of a History card, because that is what it is. */
+.past-workout {
+  border-radius: 16px;
 }
 
-.past-session-frame__header {
-  background: var(--color-dark);
-  /* Inner radius = outer radius minus the border, or the corners show a sliver of page between
-     the fill and the outline. */
-  border-radius: calc(var(--radius-lg) - var(--past-session-frame-w))
-    calc(var(--radius-lg) - var(--past-session-frame-w)) 0 0;
-  padding: var(--space-4) var(--space-4);
-}
-
-.past-session-frame__title-row {
+.past-workout-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
 }
 
-/* Always white, not --color-bg: --color-dark stays dark in both schemes, and --color-bg flips to
-   near-black in dark mode. */
-.past-session-frame__title {
-  color: var(--color-accent-contrast);
-}
-
-.past-session-frame__done {
-  flex-shrink: 0;
-  min-height: 40px;
-  padding: var(--space-2) var(--space-4);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-contrast);
-  color: var(--color-dark);
+.past-workout-eyebrow {
+  margin: 0 0 2px;
+  color: var(--color-muted);
   font-size: var(--text-sm);
+}
+
+.past-workout-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 20px;
   font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+/* "Wednesday, Dec 23" on one line beside Done. */
+@media (max-width: 359px) {
+  .past-workout-title {
+    font-size: var(--text-base);
+  }
+}
+
+/* With an exercise open below: the day and Done on one line, so its Log set stays on the screen. */
+.past-workout--slim {
+  padding-block: var(--space-2);
+}
+
+.past-workout--slim .past-workout-title {
+  font-size: var(--text-base);
+}
+
+/* When it was, and Delete at the far end. Below about 340px Delete takes a line of its own. */
+.past-workout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.past-workout-when,
+.past-workout-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  text-align: left;
   cursor: pointer;
 }
 
-/* Date over Start | End on a phone, where a date input's intrinsic width leaves no room for three in
-   a row at 320px; all three in one row once there is room. Each field is a <label> with a caption,
-   because two bare time inputs side by side don't say which is which. */
-.past-session-frame__fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
+.past-workout-when svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
 }
 
-.past-session-field--date {
-  grid-column: 1 / -1;
-}
-
-/* One row only once a time field has room for "08:59 AM" and the browser's clock button: at 480px
-   each time column was ~105px, and Chrome cut the AM/PM off (Duet, 493px wide, 2026-12-18). Below
-   this, Date has its own row and Start and End share the next. */
-@media (min-width: 640px) {
-  .past-session-frame__fields {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .past-session-field--date {
-    grid-column: auto;
-  }
-}
-
-/* A workout still going has no End field: Date and Start share the row with no empty column. */
-.past-session-frame__fields--ongoing .past-session-field {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 640px) {
-  .past-session-frame__fields--ongoing {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-
-  .past-session-frame__fields--ongoing .past-session-field {
-    grid-column: auto;
-  }
-}
-
-.past-session-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-/* On --color-dark in both schemes, like the title: white, softened so the fields lead. */
-.past-session-field__label {
-  color: var(--color-accent-contrast);
-  opacity: 0.8;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-}
-
-.past-session-field__note {
-  font-weight: var(--weight-normal);
-}
-
-/* Why a typed time can't be saved, under all the fields (PastSessionTimes). On --color-dark like the
-   labels, so it is white like them; the field it is about carries the warning outline. */
-.past-session-frame__problem {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--color-accent-contrast);
+.past-workout-delete {
+  color: var(--color-danger);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
 
-.past-session-frame__fields input[aria-invalid='true'] {
-  box-shadow: 0 0 0 2px var(--color-warning-border);
+.past-workout-body {
+  padding-top: var(--space-4);
 }
 
-/* The date and time fields. iOS (Safari, Brave and the App Store app alike) draws these as native
-   controls with a minimum width of their own that `width: 100%` cannot shrink, so on an iPhone they
-   ran past the frame's right edge and Start ran into End (TestFlight-sized screenshot, 2026-12-14).
-   `appearance: none` drops that minimum, and with it iOS's own fill and height, so both are set
-   here: the fill and text from the Input primitive's tokens, and a height that holds when a field
-   is empty (an empty End collapsed to its padding). The value is left-aligned under its caption;
-   iOS centres it, which made Start and End read as one box. */
-.past-session-frame__fields input {
+/* When a workout was, as rows (WorkoutWhen.jsx): Day, its calendar when open, then the times. */
+.when {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.when-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+
+.when > * + * {
+  border-top: 1px solid var(--color-border);
+}
+
+.when-day {
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.when-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.when-value svg {
+  flex-shrink: 0;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.when-day[aria-expanded='true'] .when-value svg {
+  transform: rotate(180deg);
+}
+
+.when-label {
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+
+.when-note {
+  color: var(--color-muted);
+}
+
+.when-calendar {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+/* Clear of the sheet's sticky title and foot when the calendar opens on its day (WorkoutWhen.jsx). */
+.when-calendar .date-cal-day {
+  scroll-margin: 80px 0 110px;
+}
+
+.when-problem,
+.when-offline {
+  margin: 0 0 var(--space-3);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.when-offline {
+  color: var(--color-muted);
+}
+
+/* The sheet's end, held in view while the rest scrolls under it. It covers the dialog's own padding
+   (Modal.jsx), so nothing shows below it. */
+.when-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--modal-pad-bottom));
+  padding: var(--space-4) var(--space-6) var(--modal-pad-bottom);
+  background: var(--color-dialog-surface);
+}
+
+.past-workout-ask {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* iOS (Safari and the App Store app alike) draws date and time fields as native controls with a
+   minimum width of their own that `width` cannot shrink, so on an iPhone they ran past the edge
+   (TestFlight, 2026-12-14). `appearance: none` drops that minimum, and with it iOS's own height, so one
+   that holds when a field is empty is set here (an empty End collapsed to its padding). Wide enough for
+   "12:30 PM" and the browser's own clock button at any width: half a 320px sheet cut the PM off (Duet,
+   2026-12-25). */
+.when-time {
+  flex: none;
+  width: 140px;
   -webkit-appearance: none;
   appearance: none;
   display: block;
-  width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-md); /* iOS zooms the viewport on focus below 16px */
+  min-height: 48px;
   text-align: left;
 }
 
-.past-session-frame__fields input::-webkit-date-and-time-value {
+.when-time::-webkit-date-and-time-value {
   text-align: left;
-}
-
-.past-session-frame__body {
-  padding: var(--space-4) calc(var(--space-3) - var(--past-session-frame-w)) var(--space-3);
 }
 
 /* The one sticky box. WHAT is inside it is decided in AppShell.jsx (the tab bar always; the
@@ -6676,11 +6767,13 @@ button.person-row {
   }
 }
 
-/* A phone: the weight and the reps side by side, so Log set is in view above the bottom bar without
-   scrolling. The two numbers share what the four buttons leave, the weight getting more (it runs to
+/* A phone, upright or on its side: the weight and the reps side by side, so Log set is in view above
+   the bottom bar without scrolling. The two numbers share what the four buttons leave, the weight getting more (it runs to
    five characters); a time and a weight share it evenly. Too narrow for that (a 320px phone, or a
-   large display zoom), they stack as before. */
-@media (max-width: 599px) {
+   large display zoom), they stack as before. Sized by the CARD, not the window: on its side the card is
+   one of two columns, and fixed sizes there put the weight's + over the reps' - and the last button
+   outside the card (Duet, 2026-12-25). The height bound is the landscape block's keyboard guard. */
+@media (max-width: 599px), (orientation: landscape) and (min-width: 640px) and (max-width: 999px) and (max-height: 900px) {
   .log-entry-card {
     container: log-entry / inline-size;
     padding: var(--space-3);
@@ -6766,41 +6859,20 @@ button.person-row {
     align-items: start;
   }
 
-  .stepper-pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
-    align-items: center;
-  }
-
-  /* Divider between the Weight and Reps steppers -- only meaningful once they sit
-     side by side (see .stepper-pair above); as a portrait/stacked base rule this
-     would draw a stray vertical line down the left of the (lower) Reps row instead
-     of a divider, so it lives only here. */
-  .stepper-pair > *:nth-child(2) {
-    border-left: 1px solid var(--color-border);
-    padding-left: var(--space-4);
-  }
-
-  /* WeightRepsStepper is sized for a full-width portrait row. Squeezed into one of
-     two side-by-side grid columns on a phone held sideways, that combined width doesn't fit;
-     from 1000px (an iPad, a desktop) it does, at the phone's own size (Duet loop 6). These no
-     longer need !important: the component moved off inline styles onto the
-     .stepper-* classes, so ordinary cascade order is enough to win. */
-  @media (max-width: 999px) {
-    .stepper-pair .stepper-controls {
-      gap: var(--space-2);
+  /* From 1000px (an iPad, a desktop) each half holds a full-size stepper. Below it the phone rules above
+     share the card out between them. */
+  @media (min-width: 1000px) {
+    .stepper-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-4);
+      align-items: center;
     }
 
-    .stepper-pair .stepper-value {
-      width: 56px;
-      min-width: 56px;
-      font-size: var(--text-xl);
-    }
-
-    .stepper-pair .stepper-circle-btn {
-      width: 36px;
-      height: 36px;
+    /* Divider between the Weight and Reps steppers. */
+    .stepper-pair > *:nth-child(2) {
+      border-left: 1px solid var(--color-border);
+      padding-left: var(--space-4);
     }
   }
 
@@ -7277,6 +7349,28 @@ button.person-row {
 .modal-panel {
   max-height: min(80vh, 100%);
   max-height: min(80dvh, 100%);
+}
+
+/* A whole month in view on an ordinary phone, with the button under it. */
+.modal-panel:has(.when) {
+  max-height: min(92vh, 100%);
+  max-height: min(92dvh, 100%);
+}
+
+/* A panel that scrolls keeps its rounded corners: a browser's own scrollbar runs their whole height and
+   squares them off (Duet, 2026-12-25). */
+.modal-panel::-webkit-scrollbar {
+  width: 12px;
+}
+
+.modal-panel::-webkit-scrollbar-track {
+  margin-block: var(--radius-xl);
+}
+
+.modal-panel::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-muted) padding-box;
 }
 
 /* Modal entry: the scrim fades while the dialog rises and settles. Previously both
@@ -9251,8 +9345,9 @@ button.person-row {
 
 /* The review (components/timed/TimedReview.jsx; rebuilt from the review hand-off, Dec 11): the
    player's own screen and header, the builder's sections and lines in a list that scrolls, and the
-   builder's bottom bar with Save where a thumb is. A line with a number nobody knows is amber (the
-   warning tokens) with "?" and "Add"; a line that won't be saved is muted, never hidden. */
+   builder's bottom bar with Save where a thumb is. A number nobody knows is an empty box
+   with "Add" beside it, in the ordinary colors: it is a blank, not a warning (Nate, Dec 25). A line that
+   won't be saved is muted, never hidden. */
 .player--review {
   gap: var(--space-3);
 }
@@ -9276,25 +9371,7 @@ button.person-row {
   text-align: center;
 }
 
-/* "Add weight or reps where a number is highlighted": only while a line is missing one. */
-.review-gap {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-md);
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-  font-size: var(--text-sm);
-}
-
-.review-gap svg {
-  flex: none;
-}
-
-/* The app's person pills, scrolling sideways; the count of lines missing a number in amber. */
+/* The app's person pills, scrolling sideways; the count of lines with a blank in gray. */
 .review-pills {
   flex: none;
   display: flex;
@@ -9319,10 +9396,17 @@ button.person-row {
   margin-left: calc(-1 * var(--space-1));
   padding: 0 6px;
   border-radius: var(--radius-full);
-  background: var(--color-warning-border);
-  color: var(--color-warning-text);
+  background: var(--color-subtle-bg); /* muted on it: 4.62 */
+  color: var(--color-muted);
   font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
+}
+
+/* The dark selected pill is itself --color-subtle-bg, so the count takes the next step up. */
+@media (prefers-color-scheme: dark) {
+  .review-pill-count {
+    background: var(--color-border); /* 4.74 */
+  }
 }
 
 .review-sections {
@@ -9358,44 +9442,15 @@ button.person-row {
   opacity: 0.75;
 }
 
-.review-line--need {
-  background: var(--color-warning-bg);
-  box-shadow: inset 4px 0 0 var(--color-warning-border);
-}
-
-.review-line-values--need {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-warning-text);
-  font-weight: var(--weight-semibold);
-}
-
-.review-line-values--need svg {
-  flex: none;
-}
-
-/* The need row is a flex row (the alert glyph beside the text), which drops the two-line clamp above,
-   so its text carries the clamp itself: a long step note ran five lines and buried "? lb x ?" (Duet,
-   Dec 11). */
-.review-line-values--need > span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-width: 0;
-}
-
-.review-line-chip {
+/* Where a number nobody knows would be: an empty box the size of one. */
+.review-blank {
   display: inline-block;
-  margin-top: 3px;
-  padding: 0 5px;
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-warning-text);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+  width: 24px;
+  height: 18px;
+  margin: 0 1px;
+  border: 1px solid var(--color-faint); /* non-text: 3.67 light / 3.85 dark on the row */
+  border-radius: 5px;
+  vertical-align: -4px;
 }
 
 .review-line-open {
@@ -9408,10 +9463,8 @@ button.person-row {
 .review-line-add {
   flex: none;
   margin-left: auto;
-  padding: 5px 11px;
-  border-radius: var(--radius-full);
-  background: var(--color-warning-text);
-  color: var(--color-accent-contrast);
+  padding-right: var(--space-1);
+  color: var(--color-accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
@@ -9428,14 +9481,6 @@ button.person-row {
   margin-top: 0;
 }
 
-.review-bar-missing {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-warning-text);
-  font-weight: var(--weight-semibold);
-}
-
 /* The sheet: one exercise for one person. */
 .review-sheet-context {
   display: block;
@@ -9449,15 +9494,9 @@ button.person-row {
   color: var(--color-text);
 }
 
-.review-warn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-bottom: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
+.review-sheet-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
   font-size: var(--text-sm);
 }
 
@@ -9507,13 +9546,9 @@ button.person-row {
   text-align: center;
 }
 
+/* A blank field: the same outline as the line's empty box. */
 .review-num--need input {
-  border-color: var(--color-warning-border);
-  box-shadow: 0 0 0 2px var(--color-warning-bg);
-}
-
-.review-num--need input::placeholder {
-  color: var(--color-warning-text);
+  border-color: var(--color-faint);
 }
 
 .review-time {
@@ -9616,16 +9651,11 @@ button.person-row {
   color: var(--color-muted);
 }
 
-.review-link {
-  display: inline-block;
+/* An outlined button, not a link: Nate didn't know a round could have its own weight (Dec 25). */
+.review-split {
+  width: 100%;
   min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
+  margin: var(--space-1) 0 var(--space-3);
 }
 
 /* --- The playing bar (components/timed/PlayingBar.jsx) --------------------------------------------
@@ -10717,7 +10747,7 @@ button.person-row {
   font-size: 28px;
 }
 
-/* The narrower boxes: a sheet's (64px), and a phone on its side (56px). */
+/* The narrower box: a sheet's (64px). */
 .stepper-value-sm.stepper-value--fit-0 {
   font-size: var(--text-xl);
 }
@@ -10728,20 +10758,6 @@ button.person-row {
 
 .stepper-value-sm.stepper-value--fit-2 {
   font-size: var(--text-base);
-}
-
-@media (orientation: landscape) and (min-width: 640px) and (max-width: 999px) and (max-height: 900px) {
-  .stepper-pair .stepper-value.stepper-value--fit-0 {
-    font-size: var(--text-lg);
-  }
-
-  .stepper-pair .stepper-value.stepper-value--fit-1 {
-    font-size: var(--text-base);
-  }
-
-  .stepper-pair .stepper-value.stepper-value--fit-2 {
-    font-size: var(--text-sm);
-  }
 }
 
 /* N32: "+ Add weight" on a bodyweight move, under the reps, until it is asked for. */

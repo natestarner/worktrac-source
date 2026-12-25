@@ -3,7 +3,7 @@ import { registerHousehold } from './support/auth';
 import { backToPicker, dismissPrCelebration, pickExercise, logSetAt, tapLogSet, searchTrigger } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
 import { expectHistoryMatchesServer } from './support/historyConvergence';
-import { openLogPastWorkout } from './support/history';
+import { expectEditingPastWorkout, openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 // Two writes to workouts in DIFFERENT months that reach the server back to back -- here, both queued
 // offline and drained together on reconnect -- must both reach History.
@@ -54,10 +54,10 @@ test('two writes to different months, drained together, both reach History', asy
   await page.getByRole('link', { name: 'History' }).click();
   await openLogPastWorkout(page);
   const modal = page.getByRole('dialog');
-  await modal.locator('input[type="date"]').fill(pastDay());
+  await pickWorkoutDay(modal, pastDay());
   await modal.locator('input[type="time"]').fill('12:00');
   await modal.getByRole('button', { name: 'Start adding sets' }).click();
-  await expect(page.getByText('Adding/editing past session')).toBeVisible();
+  await expectEditingPastWorkout(page);
   await toExercise(page, PAST_EXERCISE);
   await logSetAt(page, 315, 3);
   await page.getByRole('button', { name: 'Done' }).click();
@@ -84,7 +84,7 @@ test('two writes to different months, drained together, both reach History', asy
     .filter({ has: page.getByRole('button', { name: 'Edit', exact: true }) })
     .last();
   await pastBlock.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.getByText('Adding/editing past session')).toBeVisible();
+  await expectEditingPastWorkout(page);
   await toExercise(page, PAST_EXERCISE);
   await logAnotherSet(page, 2);
   await page.getByRole('button', { name: 'Done' }).click();
@@ -116,10 +116,10 @@ test('app opened with a queued set still picks up another device\'s change in an
   await page.getByRole('link', { name: 'History' }).click();
   await openLogPastWorkout(page);
   const modal = page.getByRole('dialog');
-  await modal.locator('input[type="date"]').fill(pastDay());
+  await pickWorkoutDay(modal, pastDay());
   await modal.locator('input[type="time"]').fill('12:00');
   await modal.getByRole('button', { name: 'Start adding sets' }).click();
-  await expect(page.getByText('Adding/editing past session')).toBeVisible();
+  await expectEditingPastWorkout(page);
   await toExercise(page, PAST_EXERCISE);
   await logSetAt(page, 315, 3);
   await page.getByRole('button', { name: 'Done' }).click();

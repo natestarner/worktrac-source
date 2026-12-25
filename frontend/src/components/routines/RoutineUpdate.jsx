@@ -6,6 +6,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { refreshExerciseLists } from '../../hooks/useExercises';
 import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { updateGroups } from '../../utils/routineUpdate';
 import Button from '../shared/Button';
@@ -79,6 +80,7 @@ export function RoutineUpdateSheet({ routine, personId, onClose }) {
   const take = run(
     async () => {
       await takeRoutineUpdate(personId, routine.id, update.version);
+      await refreshExerciseLists(queryClient, personId);
       return finish(`Updated to ${possessive(who)} latest. Your weights stayed.`);
     },
     { offlineMessage: 'Updating a routine needs a connection.', errorMessage: "Couldn't update your copy. Try again." },

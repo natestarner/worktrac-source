@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise } from './support/exercises';
-import { openLogPastWorkout } from './support/history';
+import { openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 // History's date picker must not move under the thumb that is paging it.
 //
@@ -40,7 +40,7 @@ test('paging months in the date picker never moves its header', async ({ page, r
   await page.getByRole('link', { name: 'History' }).click();
   await openLogPastWorkout(page);
   const modal = page.getByRole('dialog');
-  await modal.locator('input[type="date"]').fill(iso);
+  await pickWorkoutDay(modal, iso);
   await modal.locator('input[type="time"]').fill('09:00');
   await modal.getByRole('button', { name: 'Start adding sets' }).click();
   await pickExercise(page, 'Barbell Deadlift');

@@ -102,24 +102,40 @@ export function displayWeight(lb, unit) {
 // The same walk resolves the second measure too: `reps` for a lift, `durationSeconds` for a hold.
 // Both are always returned so ExerciseDetail can read whichever its exercise uses without the
 // prefill needing to know the exercise's type.
-export function computePrefillDraft(lastSession, todaysSets, defaultUnit) {
+//
+// A timed routine can save a set whose weight or reps nobody knew (weightNotRecorded /
+// repsNotRecorded). Its stored 0 is "unknown", so it is never offered as a number: Log set opened
+// ready to save "BW × 0" (Duet, 2026-12-25). Each number is looked up on its own: the set the order
+// above picks, then the nearest set of that workout that has it, then today's latest, then
+// `earlier` (exerciseSummaryFromHistory.js#lastKnownNumbers: the last ones recorded in any workout).
+export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlier = null) {
   const todays = todaysSets || [];
-  if (!lastSession || lastSession.sets.length === 0) {
-    const carry = todays[todays.length - 1];
-    if (!carry) return { weight: null, reps: 8, durationSeconds: 30 };
-    return {
-      weight: convertWeight(carry.weight, carry.unit || 'lb', defaultUnit),
-      reps: carry.reps,
-      durationSeconds: carry.durationSeconds ?? 30,
-    };
-  }
-  const idx = Math.min(todays.length, lastSession.sets.length - 1);
-  const refSet = lastSession.sets[idx];
+  const last = lastSession?.sets ?? [];
+  const idx = last.length > 0 ? Math.min(todays.length, last.length - 1) : -1;
+  const candidates = [
+    ...last.slice(0, idx + 1).reverse(),
+    ...last.slice(idx + 1),
+    ...[...todays].reverse(),
+  ];
+  const picked = candidates[0];
+  const weighed = candidates.find((s) => !s.weightNotRecorded) ?? earlier?.weighed;
+  const counted = candidates.find((s) => !s.repsNotRecorded) ?? earlier?.counted;
+  // A hold with no added load on record is an ordinary bodyweight hold, so it still opens at 0.
+  const noWeight = picked?.durationSeconds != null ? 0 : null;
   return {
-    weight: convertWeight(refSet.weight, refSet.unit || 'lb', defaultUnit),
-    reps: refSet.reps,
-    durationSeconds: refSet.durationSeconds ?? 30,
+    weight: weighed ? convertWeight(weighed.weight, weighed.unit || 'lb', defaultUnit) : noWeight,
+    reps: counted ? counted.reps : 8,
+    durationSeconds: picked?.durationSeconds ?? 30,
   };
+}
+
+// Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of
+// them has none, and a load of 0 is only "bodyweight", so without reps it says nothing either: it stood
+// as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Mirrors
+// SetMeasures.java#hasNumbers (shared cases).
+export function setHasNumbers(set) {
+  if (set == null) return false;
+  return set.durationSeconds != null || !set.repsNotRecorded || (!set.weightNotRecorded && Number(set.weight) !== 0);
 }
 
 // Epley collapses to 0 at weight 0 regardless of reps, so a bodyweight set (no added
@@ -151,16 +167,23 @@ export function comparableValue(set) {
 // any PR flag that reads it). A weight not recorded (a timed routine's step saved by someone with
 // no weight to use, phase 5) knows only its reps. A Countdown's hold DOES rank on its time (Nate,
 // Dec 8: the review lets the time be lowered, so one left as it is was held for the whole
-// countdown). Mirrors SetMeasures.java#ranksOnValue, pinned by the shared "ranks" cases.
+// countdown). A lift with 0 reps never does: it is a failed attempt, and 1,000 lb x 0 took "New PR!" for
+// top weight and est. 1RM (Duet, 2026-12-25). Mirrors SetMeasures.java#ranksOnValue, pinned by the
+// shared "ranks" cases.
 export function ranksOnValue(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded;
+  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
+}
+
+// A hold carries reps 0, so its time is what says it was done.
+function didWork(set) {
+  return set.durationSeconds != null || Number(set.reps) > 0;
 }
 
 // Whether a set competes for the records ranked by its LOAD (top weight, Heaviest load held) and
-// counts toward volume. A Countdown's load is real; an unrecorded weight is not. Mirrors
-// SetMeasures.java#ranksOnWeight.
+// counts toward volume. A Countdown's load is real; an unrecorded weight, or one never lifted (0 reps),
+// is not. Mirrors SetMeasures.java#ranksOnWeight.
 export function ranksOnWeight(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded;
+  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
 }
 
 // Seconds of work a set records: a hold's duration, or the time a timed routine's rep step took

@@ -109,7 +109,7 @@ export function prBadgeTitle(types, set) {
 }
 
 // The hover title for a badge that leads an exercise's NAME rather than sitting in a set pill
-// (History's and Session exercises' entry headers). There is no number beside it to say what it
+// (History's and This workout' entry headers). There is no number beside it to say what it
 // marks, so a session-wide record says so: "Personal record: most volume in one workout". Without a
 // title the glyph meant nothing on hover (1.6 test pass); the accessible label was already there.
 export function prEntryBadgeTitle(type) {

@@ -19,7 +19,7 @@ import { forEachConnectivityMode } from './support/parity';
 // workout someone has just finished -- and it would do so in exactly the conditions this app is
 // built for, a basement gym with no signal.
 //
-// What makes it correct is `useSessionEntries`, the same merge LogTab's "Session exercises" list
+// What makes it correct is `useSessionEntries`, the same merge LogTab's "This workout" list
 // uses: server entries plus the pending log-set mutations, which are the ONLY record of those sets
 // while degraded. No branch on connectivity is involved, which is why this adds no row to
 // resilience.md's register -- and why the assertion below must never grow one either.

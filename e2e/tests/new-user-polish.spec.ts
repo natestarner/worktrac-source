@@ -70,22 +70,6 @@ test.describe('on a phone', () => {
     // Still one text for tests and screen readers, middot included.
     await expect(bar.getByText(/Session in progress · started/)).toBeVisible();
   });
-
-  // A date and a time input side by side ran past the dialog's right edge at 390px.
-  test("Log a past workout's date and time stay inside the dialog", async ({ page, request }) => {
-    await registerHousehold(page, request, 'Jordan');
-    await page.getByRole('link', { name: 'History' }).click();
-    await openLogPastWorkout(page);
-    const dialog = page.getByRole('dialog', { name: 'Log a past workout' });
-    await expect(dialog).toBeVisible();
-
-    const panel = (await dialog.boundingBox())!;
-    for (const input of [dialog.locator('input[type="date"]'), dialog.locator('input[type="time"]')]) {
-      const box = (await input.boundingBox())!;
-      expect(box.x, 'starts inside the dialog').toBeGreaterThanOrEqual(panel.x - 1);
-      expect(box.x + box.width, 'ends inside the dialog').toBeLessThanOrEqual(panel.x + panel.width + 1);
-    }
-  });
 });
 
 test.describe('on an iPad held sideways', () => {

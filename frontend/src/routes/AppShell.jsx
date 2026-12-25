@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +16,7 @@ import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
-import { EXERCISE_SEARCH_PATH, LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen } from '../components/log/searchRoute';
 
 // Screens a person switch keeps you on rather than taking you to the new person's last tab.
 const STAY_ON_PERSON_SWITCH = ['/app/check-ins'];
@@ -29,6 +29,7 @@ import PRCelebration from '../components/shared/PRCelebration';
 import OfflineBanner from '../components/shared/OfflineBanner';
 import ConnectionTroubleBanner from '../components/shared/ConnectionTroubleBanner';
 import UpdateAppBanner from '../components/shared/UpdateAppBanner';
+import { useLostEditNotice } from '../hooks/useLostEditNotice';
 import { useLiveActivity } from '../hooks/useLiveActivity';
 import { useRestNotifications } from '../hooks/useRestNotifications';
 import { useStoreTransactions } from '../hooks/useStoreTransactions';
@@ -47,13 +48,14 @@ import { usePushRegistration } from '../hooks/usePushRegistration';
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
-  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, restTimersByPerson, setRestTimer } =
+  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, editingSession, doneEditingSession, restTimersByPerson, setRestTimer } =
     useAppState();
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
   const { selfPersonId, isPaused } = useAccountAccess();
   const play = useTimedPlay();
   const phone = usePhoneLayout();
+  useLostEditNotice();
   // "Rest's up" while the app is in the background -- the App Store app only; a no-op on the web.
   useRestNotifications();
   // The workout's clock on the Lock Screen and in the Dynamic Island -- the App Store app only.
@@ -192,6 +194,20 @@ export default function AppShell() {
     if (onboardingDeferred && !held) releaseOnboarding();
   }, [location.pathname, onboardingDeferred, releaseOnboarding]);
 
+  // A past workout being edited lasts only as long as the Log screens it was opened on. Every other way
+  // out closes it: a tab, App settings, a link, and a reload (the first run here). Left open, Log came
+  // back to the old day and the next set went into it (Duet, 2026-12-25). Switching person closes it in
+  // the reducer.
+  const shellOpenedRef = useRef(false);
+  useLayoutEffect(() => {
+    const opening = !shellOpenedRef.current;
+    shellOpenedRef.current = true;
+    if (!editingSession || (!opening && keepsPastWorkoutOpen(location))) return;
+    doneEditingSession();
+    // Asked on arriving somewhere, not when editing starts: Edit opens the editor a beat before Log.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
   // A relaunch reopens the exercise that was open. The App Store app always starts on /app/log
   // (and a Home Screen web app on its start URL), so a cold start there goes on to this person's
   // last Log screen, as the persisted selection used to. Once, on mount: any later arrival on the
@@ -200,6 +216,12 @@ export default function AppShell() {
   useEffect(() => {
     if (relaunchRestoredRef.current) return;
     relaunchRestoredRef.current = true;
+    // Unless a past workout was being edited, just closed above: the exercise belonged to that day, and
+    // still up it would quietly take today's sets. So a reload there goes to the Log page.
+    if (editingSession) {
+      if (exerciseIdFromPath(location.pathname) != null) navigate(LOG_PATH, { replace: true });
+      return;
+    }
     if (location.pathname === LOG_PATH && lastLogPath && lastLogPath !== LOG_PATH && isLogScreenPath(lastLogPath)) {
       navigate(lastLogPath, { replace: true });
     }
@@ -257,21 +279,22 @@ export default function AppShell() {
   // hasn't reached a durable (paused-or-settled) state yet.
   useEffect(() => {
     if (prevPathRef.current !== location.pathname) {
-      tryForceUpdate(queryClient, activePersonId);
+      // Not while a past workout is open: the reload would close it under the person adding to it.
+      if (!editingSession) tryForceUpdate(queryClient, activePersonId);
       prevPathRef.current = location.pathname;
     }
-  }, [location.pathname, activePersonId, queryClient]);
+  }, [location.pathname, activePersonId, queryClient, editingSession]);
 
   // "Tab regains visibility" forced-reload trigger -- the moment someone returns to a backgrounded
   // tab (laptop wake, app-switch back) is a low-risk pause point, and often coincides with the
   // longest idle gap (so the most likely time an update has been sitting available for a while).
   useEffect(() => {
     function onVisibilityChange() {
-      if (document.visibilityState === 'visible') tryForceUpdate(queryClient, activePersonId);
+      if (document.visibilityState === 'visible' && !editingSession) tryForceUpdate(queryClient, activePersonId);
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [queryClient, activePersonId]);
+  }, [queryClient, activePersonId, editingSession]);
 
   // ⚠️ BEFORE the no-active-person check, and before any chrome. A paused login is refused on
   // every route, so rendering the normal app would draw a screen whose every control fails --

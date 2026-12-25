@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
-import SectionLabel from '../shared/SectionLabel';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useExerciseScreen } from './useExerciseScreen';
 import ExerciseSearchScreen from './ExerciseSearchScreen';
@@ -25,7 +24,7 @@ import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
-import PastSessionTimes from './PastSessionTimes';
+import PastWorkoutHeader, { dayWithinSentence } from './PastWorkoutHeader';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import RoutineRunCard from './RoutineRunCard';
 import { useRoutineStart } from '../routines/useRoutineStart';
@@ -56,11 +55,6 @@ const NO_ROUTINES = Object.freeze([]);
 
 export default function LogTab() {
   const navigate = useNavigate();
-  // The past-session frame's field holding a time that can't be saved, or null (PastSessionTimes).
-  const timesProblemRef = useRef(null);
-  const noteTimesProblem = useCallback((element) => {
-    timesProblemRef.current = element;
-  }, []);
   const { setEndSheet } = useUI();
   const { canWritePerson } = useAccountAccess();
   const {
@@ -132,7 +126,7 @@ export default function LogTab() {
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
   // Opened by the Log page's search "field" (a button), it replaces the page until Cancel, Back or
   // a choice. The page stays MOUNTED underneath (hidden), so lists stay expanded and the
-  // past-session frame keeps its tree position (log-screen.md). The full story of why it is a
+  // past-workout wrapper keeps its tree position (log-screen.md). The full story of why it is a
   // screen: docs/architecture/exercise-search-history.md.
   //
   // State is UIContext's `exerciseSearchOpen`, because it must change synchronously inside the tap
@@ -288,7 +282,9 @@ export default function LogTab() {
   // hidden on the next screen.
   useEffect(() => () => setExerciseSearchOpen(false), [setExerciseSearchOpen]);
 
-  const activeRoutine = activeRoutineId ? routines.find((r) => r.id === activeRoutineId) : null;
+  // While a past workout is open, today's routine waits out of sight: its card, targets and ticks are
+  // today's, and a set added to that day must not count as one of its steps. Done brings it back.
+  const activeRoutine = activeRoutineId && !editingSession ? routines.find((r) => r.id === activeRoutineId) : null;
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
   // joins the run, at the step the player is on when it is for that step's exercise.
@@ -348,7 +344,7 @@ export default function LogTab() {
   const progress = activeRoutine ? progressOfRun(activeRoutine, routineIndex, routineLoggedSteps, sessionEntries) : null;
 
   // Record marks for the workout in progress, from the SAME fold History uses -- so an exercise
-  // row in "Session exercises" and the same row on History cannot disagree about which records
+  // row in "This workout" and the same row on History cannot disagree about which records
   // fell. `sessionEntries` already merges still-queued writes off the MutationCache, and the fold
   // keys an unsynced session under LIVE_SESSION_FLAG_KEY, so this works with no signal by one code
   // path. Deliberately not a connectivity branch: nothing here reads useOnlineStatus.
@@ -501,10 +497,17 @@ export default function LogTab() {
 
   // An exercise opened as a new screen starts at its top. A list scrolled down (the last routine on
   // Routines, say) otherwise opened it part way down, with the routine card out of sight. Not on Back,
-  // whose place the browser keeps, nor on a routine's own steps, which replace the entry.
+  // whose place the browser keeps. A routine's own steps replace the entry, and go to the top in
+  // useStepSlide.
   useLayoutEffect(() => {
     if (navigationType === 'PUSH' && exerciseIdFromPath(location.pathname) != null) window.scrollTo(0, 0);
   }, [location.key, location.pathname, navigationType]);
+
+  // Edit on a workout far down History opened its editor part way down too (Duet, L8).
+  const editingSessionId = editingSession?.id;
+  useLayoutEffect(() => {
+    if (editingSessionId != null) window.scrollTo(0, 0);
+  }, [editingSessionId]);
 
   const exerciseScreenRef = useStepSlide(routineIndex, `${activePersonId}-${activeRoutineId}`);
 
@@ -563,10 +566,10 @@ export default function LogTab() {
   return (
     <div>
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
-          expanded state and the past-session frame keeps its tree position (log-screen.md). */}
+          expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
       {/* On the Log landing only, never over an exercise or its sheets (Duet loop 5, N29). */}
-      {!selectedExerciseId && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
+      {!selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
         <div
           style={{
             background: 'var(--color-surface)',
@@ -612,52 +615,29 @@ export default function LogTab() {
         </div>
       )}
 
-      {/* While adding to or editing a PAST session, everything below is framed, with the date/time
-          card as the frame's header -- so a backfill can't be mistaken for a live workout even
-          after the header has scrolled away. The wrapper and body are ALWAYS rendered, only their
-          classes change: toggling a wrapper element in and out would change the tree position of
-          ExercisePicker/ExerciseDetail below and remount them, dropping their local state. */}
-      <section
-        className={editingSession ? 'past-session-frame' : undefined}
-        aria-labelledby={editingSession ? 'past-session-frame-title' : undefined}
-      >
+      {/* While a PAST workout is being added or edited, its card heads the page (PastWorkoutHeader).
+          The section and body are ALWAYS rendered, only their label and gap change: toggling a
+          wrapper in and out would change the tree position of ExercisePicker/ExerciseDetail below
+          and remount them, dropping their local state. */}
+      <section aria-labelledby={editingSession ? 'past-workout-title' : undefined}>
         {editingSession && (
-          <div className="past-session-frame__header">
-            <div className="past-session-frame__title-row">
-              {/* "Adding/editing", not "Editing": "Log a past workout" lands here with a brand-new,
-                  empty session, where nothing is being edited yet. */}
-              <SectionLabel id="past-session-frame-title" className="past-session-frame__title">
-                Adding/editing past session
-              </SectionLabel>
-              <button
-                className="past-session-frame__done pressable"
-                onClick={() => {
-                  // A typed time that can't be saved stays on screen with its reason; leaving now
-                  // would throw it away (PastSessionTimes). Back to the field instead.
-                  if (timesProblemRef.current?.isConnected) {
-                    timesProblemRef.current.focus();
-                    return;
-                  }
-                  // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at
-                  // its top with only the newest page drawn.
-                  const sessionId = editingSession.id;
-                  doneEditingSession();
-                  navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
-                }}
-              >
-                Done
-              </button>
-            </div>
-            <PastSessionTimes
-              session={editingSession}
-              personId={activePersonId}
-              onSaved={updateEditingSession}
-              onProblem={noteTimesProblem}
-            />
-          </div>
+          <PastWorkoutHeader
+            key={editingSession.id}
+            session={editingSession}
+            personId={activePersonId}
+            slim={selectedExerciseId != null}
+            onSaved={updateEditingSession}
+            onDone={() => {
+              // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at its
+              // top with only the newest page drawn.
+              const sessionId = editingSession.id;
+              doneEditingSession();
+              navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
+            }}
+          />
         )}
 
-        <div className={editingSession ? 'past-session-frame__body' : undefined}>
+        <div className={editingSession ? 'past-workout-body' : undefined}>
           {/* A timed routine waiting for its review (phase 5): it is never saved without the person,
               and only one waits at a time (useRoutineStart refuses another timed start). Shown on the
               Log page of everyone in it; Review opens the player's review. */}
@@ -680,7 +660,7 @@ export default function LogTab() {
               mounted the instant a set was logged (at onMutate, so in every connectivity mode) and cost
               ~66px in flow, shoving the primary "Log set" button down out from under the thumb that had
               just pressed it. It now lives in SessionBar -- fixed bottom chrome, mounted app-wide, which
-              reserves its own space rather than displacing anything. The past-session header
+              reserves its own space rather than displacing anything. The past workout's card
               above stays in flow deliberately: that one is a form, not a status. */}
 
           {/* Above the routine card, not inside ExerciseDetail below it: these two links are how you
@@ -734,9 +714,8 @@ export default function LogTab() {
               progress={progress}
               catalog={catalog}
               // On a phone Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has
-              // the bar's place (a timed routine on this device, a past workout being edited), the card
-              // keeps its own.
-              barHasNext={!timedPlay.run && !editingSession}
+              // the bar's place (a timed routine on this device), the card keeps its own.
+              barHasNext={!timedPlay.run}
               onJump={(idx) => {
                 jumpToRoutineIndex(idx);
                 showRoutineStep(activeRoutine.exercises[idx]?.exerciseId);
@@ -788,8 +767,9 @@ export default function LogTab() {
               personExercises={personExercises}
               // Starting a routine is the front door to a write for this person, so a login that may
               // only look at them is offered none -- as on Routines, where Start is ReadOnlyWrapped
-              // (Duet run, Dec 8: a member started a sibling's routine that could log nothing).
-              routines={canWriteActive ? routines : NO_ROUTINES}
+              // (Duet run, Dec 8: a member started a sibling's routine that could log nothing). Nor while a
+              // past workout is open: a routine starts today's workout, not that one.
+              routines={canWriteActive && !editingSession ? routines : NO_ROUTINES}
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
               unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
               loading={personExercisesLoading}
@@ -827,6 +807,7 @@ export default function LogTab() {
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
               editingSessionId={editingSession?.id || null}
+              goesInto={editingSession ? dayWithinSentence(editingSession.startedAt) : null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}
               onBack={leaveDeletedExercise}
@@ -920,6 +901,9 @@ function useStepSlide(index, run) {
     const before = last.current;
     last.current = { index, run };
     if (before.run !== run || before.index === index) return;
+    // Next is in a bar that is always in reach, so it is often tapped from far down the last exercise,
+    // and the new one opened part way down, its name out of sight (Duet, 2026-12-25).
+    if (ref.current) window.scrollTo(0, 0);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     ref.current?.animate?.(
       [{ opacity: 0, transform: `translateX(${index > before.index ? 12 : -12}px)` }, { opacity: 1, transform: 'none' }],
