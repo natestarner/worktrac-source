@@ -12,7 +12,7 @@ import { addPerson } from './support/people';
 const NAME = 'Zorp Family Circuit';
 
 function personPill(page: Page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
 function playingBar(page: Page) {
