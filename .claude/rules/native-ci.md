@@ -1,6 +1,7 @@
 ---
 paths:
   - ".github/workflows/mobile-*.yml"
+  - ".github/workflows/app-store-listing*.yml"
   - ".github/actions/ios-simulator-app/**"
   - "frontend/scripts/ios-*"
   - "scripts/select-xcode.sh"
@@ -48,3 +49,10 @@ red run.**
 - **One Xcode major everywhere**: bump the runner label and the `select-xcode.sh` argument in all three
   places. It is 26 for now because GitHub drops Xcode 27 jobs; Apple needs 27 from April 2027.
 - Commit `Gemfile.lock`; keep decisions out of the Fastfile.
+
+## `app-store-listing.yml`
+
+- **Never submits, and never touches a version that is with Apple.** `Listing::WriteGuard` is the allowlist;
+  don't widen it to reach either.
+- Its log is public: never print reviewer notes, contact or login. Don't hand text or notes to `deliver`
+  (`docs/app-store-listing-automation.md` says what it breaks).

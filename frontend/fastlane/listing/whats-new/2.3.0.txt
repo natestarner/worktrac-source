@@ -1,0 +1,9 @@
+Start a routine by voice: say "Hey Siri, start Push Day in Huddle", with your own routine's name. The first time, say it with Huddle open and tap Turn On.
+
+Choose from more than 700 exercises, up from 460, for the gym and for home.
+
+History is easier to read, with the date on every workout, and exercises you added along the way listed apart from the routine.
+
+When someone updates a routine they sent you, you decide: update your copy or keep yours.
+
+Plus fixes that make logging and syncing more reliable.

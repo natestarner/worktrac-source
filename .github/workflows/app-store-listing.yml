@@ -1,0 +1,97 @@
+name: Fill in the App Store listing
+
+# Fills in Huddle's version page in App Store Connect: the text, the TestFlight build and, when asked, the
+# pictures and the reviewer's notes. It NEVER submits for review; that stays a click by hand.
+#
+# Manual only, from main, behind the same approval as a production build: this repo is public and the key
+# can change the App Store page. The run log is public too, so nothing here may print the reviewer's notes
+# or login. Runbook: docs/app-store-listing-automation.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '"check" only reads and says what would change; "fill-in" changes the page'
+        type: choice
+        options: [check, fill-in]
+        default: check
+      version:
+        description: The version, e.g. 2.4.0 (needs frontend/fastlane/listing/whats-new/<version>.txt)
+        type: string
+        required: true
+      build:
+        description: The TestFlight build number that was tested
+        type: string
+        required: true
+      pictures:
+        description: '"keep" leaves the last version''s pictures; "replace" uploads the set in the private repository'
+        type: choice
+        options: [keep, replace]
+        default: keep
+      reviewer_notes:
+        description: '"keep" leaves the last version''s notes; "replace" uses the ones in the private repository'
+        type: choice
+        options: [keep, replace]
+        default: keep
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-listing
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/app-store-listing-check.yml
+
+  listing:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: mobile-production
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      BUNDLE_FROZEN: 'true'
+      BUNDLE_WITHOUT: test
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Licensed photos, Apple's device frames and the reviewer's notes can't be in a public repo.
+      # LISTING_ASSETS_TOKEN reads that one repository and nothing else.
+      - name: Get the private files
+        if: inputs.pictures == 'replace' || inputs.reviewer_notes == 'replace'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/huddle-app-store
+          token: ${{ secrets.LISTING_ASSETS_TOKEN }}
+          path: private
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: bundle install
+
+      - name: ${{ inputs.mode == 'fill-in' && 'Fill in the page' || 'Check the page' }}
+        env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          PICTURES: ${{ inputs.pictures }}
+          REVIEWER_NOTES: ${{ inputs.reviewer_notes }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          args=("mode:$MODE" "version:$VERSION" "build:$BUILD")
+          if [ "$PICTURES" = replace ]; then args+=("pictures:$GITHUB_WORKSPACE/private/$VERSION/pictures"); fi
+          if [ "$REVIEWER_NOTES" = replace ]; then args+=("notes:$GITHUB_WORKSPACE/private/$VERSION/reviewer-notes.txt"); fi
+          bundle exec fastlane ios listing "${args[@]}"
