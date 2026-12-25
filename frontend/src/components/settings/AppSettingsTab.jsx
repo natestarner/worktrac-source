@@ -29,6 +29,8 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ImportDataModal from './ImportDataModal';
 import AiConnectionsSection from './AiConnectionsSection';
 import TrainerMessagesSection from './TrainerMessagesSection';
+import HealthSection, { healthValue, useHealthAccess } from './HealthSection';
+import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
@@ -61,6 +63,8 @@ export default function AppSettingsTab() {
   // Anyone a trainer can remind: not the owner, and only a login that is a person, on a plan with it.
   const hearsFromTrainer = !isOwner && selfPersonId != null && planIncludes(plan, 'CLIENT_REMINDERS');
   const { data: trainerMessages } = useTrainerMessages(hearsFromTrainer);
+  const [healthAccess, setHealthAccess] = useHealthAccess();
+  const { saving: healthSaving } = useHealthSaving();
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm } = useUI();
@@ -486,6 +490,12 @@ export default function AppSettingsTab() {
           </div>
         </Card>
       ),
+    },
+    healthAccess !== 'none' && writablePeople.length > 0 && {
+      id: 'health',
+      title: 'Apple Health',
+      value: healthValue(healthAccess, healthSaving.personId, writablePeople),
+      body: <HealthSection people={writablePeople} access={healthAccess} onAccess={setHealthAccess} />,
     },
     {
       id: 'tags',

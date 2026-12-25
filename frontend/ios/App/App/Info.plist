@@ -55,7 +55,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Huddle doesn't read your health data.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Huddle runs a workout while you play a routine, so your Lock Screen can show each exercise in turn. It doesn't save anything to Apple Health.</string>
+	<string>Huddle runs a workout while you play a routine, so your Lock Screen can show each exercise in turn. If you turn it on in App settings, it also saves your finished workouts.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

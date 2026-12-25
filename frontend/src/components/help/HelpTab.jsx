@@ -863,7 +863,7 @@ export default function HelpTab() {
               timer between sets (iOS 16.2 or later). With iOS 26 or later it can also move on to each
               step while your phone is locked, and each step&rsquo;s notification replaces the last. For that
               Huddle runs a workout with Apple Health while a routine plays, and your iPhone asks you
-              once if that&rsquo;s OK. That one isn&rsquo;t saved to Apple Health.
+              once if that&rsquo;s OK. To save your workouts to Apple Health, see <a href="#settings">Settings</a>.
               If you said no, everything else works the same, and you get the notifications. To change your
               answer, open the Apple Health app, tap your picture, then <T>Apps</T>, then Huddle, and turn{' '}
               <T>Workouts</T> on or off.
@@ -1462,10 +1462,26 @@ export default function HelpTab() {
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
+            ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the categories you tag exercises with.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
           ]}
         />
+        {isNativeApp() ? (
+          <Note title="Saving workouts to Apple Health">
+            <p>
+              On an iPhone, <T>App settings</T> &rarr; <T>Apple Health</T> saves the workouts you finish from
+              then on, with the time and length each has in <T>History</T>. It works with or without an Apple
+              Watch, and a workout the Watch saved isn&rsquo;t saved twice. Health on an iPhone belongs to one
+              person, so you choose whose workouts go there. They&rsquo;re saved while Huddle is open.
+            </p>
+            <p>
+              Change a workout&rsquo;s time in Huddle and Health follows, unless the Watch saved it. Delete one in
+              Huddle and it stays in Health until you delete it there. Workouts you add for a past day aren&rsquo;t saved. Huddle never
+              reads your health data.
+            </p>
+          </Note>
+        ) : null}
         <Note title="Changing units never rewrites your history">
           <p>
             Sets already logged keep the unit they were recorded in. Switching to kg won&rsquo;t

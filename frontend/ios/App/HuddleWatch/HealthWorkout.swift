@@ -23,6 +23,7 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var builder: HKLiveWorkoutBuilder?
     private var starting = false
     private var openedForWorkout = false
+    private var startedAt = 0.0
     private var nudges: [Timer] = []
 
     /// Shorter than this it was opened by mistake, and isn't kept.
@@ -88,7 +89,13 @@ final class HealthWorkout: NSObject, ObservableObject {
             new.startActivity(with: now)
             try? await builder.beginCollection(at: now)
         }
-        PhoneLink.shared.change { $0.setRunning(true, now: $1) }
+        // A recovered one was told when it started, and may have started long ago.
+        startedAt = ((builder.startDate ?? Date()).timeIntervalSince1970 * 1000).rounded()
+        let from = startedAt
+        PhoneLink.shared.change {
+            $0.setRunning(true, now: $1)
+            $0.setRecording(from: from)
+        }
     }
 
     func end() async {
@@ -97,19 +104,29 @@ final class HealthWorkout: NSObject, ObservableObject {
         self.builder = nil
         heartRate = nil
         let now = Date()
+        let from = startedAt
         session.end()
         PhoneLink.shared.change { $0.setRunning(false, now: $1) }
         guard now.timeIntervalSince(builder.startDate ?? now) >= Self.shortest else {
             builder.discardWorkout()
+            tell(from, now, .tooShort)
             return
         }
         saved = .saving
         do {
             try await builder.endCollection(at: now)
-            saved = try await builder.finishWorkout() == nil ? .not : .saved
+            let done = try await builder.finishWorkout() != nil
+            saved = done ? .saved : .not
+            tell(from, now, done ? .saved : .unsure)
         } catch {
             saved = .not
+            tell(from, now, .failed)
         }
+    }
+
+    private func tell(_ from: Double, _ to: Date, _ outcome: WatchRecording.Outcome) {
+        let to = (to.timeIntervalSince1970 * 1000).rounded()
+        PhoneLink.shared.change { workout, _ in workout.setRecording(from: from, to: to, outcome: outcome) }
     }
 
     // MARK: Rest's up

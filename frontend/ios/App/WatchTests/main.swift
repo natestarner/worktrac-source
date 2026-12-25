@@ -64,6 +64,8 @@ check(small.outbox.filter { $0.running != nil }.map { $0.running!.on } == [false
 small.finish(7, now: t0 + 4000)
 small.start(small.person!.routines[1], for: [7], now: t0 + 5000)
 small.play(7, now: t0 + 16_000) { $0.done($1) }
+small.setRecording(from: t0 + 500)
+small.setRecording(from: t0 + 500, to: t0 + 3500, outcome: .saved)
 check(tooBig(small).isEmpty, "in everything kept and sent \(tooBig(small))")
 small.finishTimed(7, saving: true, now: t0 + 90_000)
 check(tooBig(small).isEmpty, "and after a timed routine \(tooBig(small))")
@@ -321,6 +323,34 @@ _ = q.answer("d", .save(item("d").set!), status: 400, body: nil)
 check(!shown(&q).isEmpty && q.next(login: "1:2")?.key == "c", "refused: left for the page, and the rest go on")
 _ = q.receive(WatchItem(key: "running:a", login: "1:2", running: WatchRunning(on: true, at: t0)))
 check(q.running?.on == true && q.entries.count == 3, "running is a fact, not an entry")
+
+print("iPhone: what the Watch has in Apple Health")
+let hour = 3_600_000.0
+func records(_ all: (Double, Double?, WatchRecording.Outcome?)...) -> WatchQueue {
+    var q = WatchQueue()
+    for (i, r) in all.enumerated() {
+        _ = q.receive(WatchItem(key: "recording:\(i)", login: "1:2", recording: WatchRecording(from: t0 + r.0, to: r.1.map { t0 + $0 }, outcome: r.2)))
+    }
+    return q
+}
+func asked(_ q: WatchQueue, at: Double = hour) -> WatchQueue.OnWatch { q.onWatch(from: t0, to: t0 + hour, now: t0 + at) }
+check(asked(records()) == .no, "never heard from the Watch: the iPhone saves")
+check(asked(records((60_000, nil, nil))) == .notYet, "still recording: wait")
+check(asked(records((60_000, hour, .saved))) == .yes && asked(records((60_000, hour, .unsure))) == .yes, "saved, or perhaps: never twice")
+check(asked(records((60_000, hour, .failed))) == .no && asked(records((60_000, 90_000, .tooShort))) == .no, "not saved there: saved here")
+check(asked(records((hour, 2 * hour, .saved), (-hour, 0, .saved))) == .no, "the workouts either side of it don't count")
+check(asked(records((60_000, nil, nil)), at: 13 * hour) == .yes, "never said how it went: left alone")
+check(asked(records((-13 * hour, nil, nil))) == .no, "and one lost long before doesn't hold this one up")
+check(asked(records((60_000, hour, .failed), (60_000, nil, nil))) == .no, "its start arriving after its end")
+check(asked(records((10, nil, nil), (60_000, hour, .failed))) == .no, "a later one closes one a crash left open")
+var told = fresh(plan(at: t0))
+told.setRecording(from: t0)
+told.setRecording(from: t0, to: t0 + 1, outcome: .saved)
+told.setRecording(from: t0 + 2)
+check(told.outbox.compactMap { $0.recording?.outcome } == [.saved] && told.outbox.count == 2, "each is sent, in its latest form")
+let before = Data(#"{"entries":[],"receipts":[]}"#.utf8)
+check((try? JSONDecoder().decode(WatchQueue.self, from: before)) != nil, "a queue stored by an older Huddle still opens")
+
 q.prune(now: t0 + 40 * 86_400_000)
 check(q.entries.isEmpty, "month-old ones go")
 

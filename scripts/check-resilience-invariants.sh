@@ -309,7 +309,10 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 # 95 with lib/copyText.js (Duet loop 2, round 1): a refused Clipboard API falls through to copying by
 #   selection, and a browser that throws on execCommand answers "not copied", which the share sheet
 #   turns into "the link is selected: copy it from there". Copying is not a write; nothing is lost.
-EXPECTED_LIB_SWALLOWS=95
+# 97 with lib/healthSaving.js's read and write (+2): storage refused or damaged reads as "off", which the
+#   Apple Health settings page shows; a refused write only means a workout is saved again, which
+#   replaces the first (its sync identifier). No Huddle data is involved.
+EXPECTED_LIB_SWALLOWS=97
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

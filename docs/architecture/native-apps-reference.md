@@ -264,6 +264,38 @@ the workout bar.
 - **Signing.** Two App IDs per app. The `certificates` lane registers the extension's if it is missing. It
   needs no capability; the app's needs HealthKit (above).
 
+## Saving workouts to Apple Health
+
+Finished workouts from the iPhone, no Watch needed (2026-12-25). App settings → Apple Health, off by default.
+
+1. `healthSaving.js` keeps, per sign-in on this phone, whose workouts are saved, since when, and what was saved.
+   `workoutsForHealth` picks from History the ones that ended since then, lasted a minute and aren't in Health yet.
+2. `HealthSync.jsx` hands them over one at a time whenever History changes or Huddle comes back on screen.
+3. `HealthSavePlugin.swift` checks with `WatchLink`, then writes the start, the end and "strength training".
+
+- **Why from History and not the End tap.** A workout can end on another device, on the Watch, by itself after 8
+  hours, or offline; its end can also move later (a review saved afterwards, an edit). History has all of that, so
+  there is one path. The cost: one logged with no signal is saved once it has synced.
+- **Why while Huddle is open.** A locked iPhone can't write to Health: since iOS 26.4 `finishWorkout` is reported to
+  answer with neither a workout nor an error, and nothing is saved (developer.apple.com/forums/thread/825838). The
+  same is reported for a few unlocked phones. So only a returned workout counts, and anything else is tried again:
+  30 seconds later while Huddle is open, and each time it is opened.
+- **Why a repeat is safe.** `HKMetadataKeySyncIdentifier` names the workout and the time of saving is its version;
+  Health replaces the older one. An edited time reaches Health the same way.
+- **The Watch wins.** Health merges nothing across apps, and an iPhone app's identifier doesn't cover the Watch's.
+  So the Watch sends a `WatchRecording` when its Health workout starts and when it ends, with how it went. Overlapping
+  a saved one, or one Health was unsure about: never saved here. Still open: wait, up to 12 hours, then leave it
+  alone. Failed, too short, or never heard from (Health refused, no Watch): the iPhone saves it.
+- **iPhone only.** An iPad doesn't hear from the Watch, so it would save a second copy that iCloud then brings to the
+  phone.
+- **One permission, two features.** The Lock Screen's workout (above) asks for the same thing, and iOS asks once.
+  Whoever said no is sent to the Health app; whoever turns this on first never sees the Lock Screen explanation, so
+  the settings page mentions it.
+- **Not done:** deleting a workout in Huddle leaves it in Health; past workouts added by hand and imports aren't saved;
+  no calories, because Huddle doesn't know them.
+- **Not testable in CI:** builds there are unsigned, so Health only works on a phone. `test-watch-rules.sh` covers
+  `onWatch`.
+
 ## The Apple Watch app
 
 A routine (timed or not) or any exercise, each set, the rest, the finish; free for everyone. Designs:
@@ -288,7 +320,8 @@ https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
   notification (`watchRunning.js`). A notification scheduled before the Watch started can still arrive.
 - **Health** (`HealthWorkout.swift`): one workout per training session, saved from the Watch if it lasted a minute. It
   is what keeps the Watch app running with the wrist down. The iPhone's own session (`WorkoutSessionPlugin`), for
-  timed routines, never saves one.
+  timed routines, never saves one. What the iPhone saves later, and how it leaves out the Watch's: "Saving workouts to
+  Apple Health" above.
 - **Timed routines.** Phone and Watch hold the same state (when the segment on screen began), so either can carry on
   the other's run: the page's in the plan (`utils/watchTimed.js`), the Watch's as a `WatchRoutine`. `TimedRun.swift` is
   `timedPlay.js` again for one person; `shared/timed-player/cases.json` runs through both. While the Watch runs one,
