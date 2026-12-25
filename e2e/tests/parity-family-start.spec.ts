@@ -122,7 +122,7 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
 
     // Each person's routine ends on its own sheet, and ending Nate's leaves Sam's running.
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const end = page.getByRole('dialog', { name: 'End Family Night?' });
     await expect(end.getByText(/ · 1st time$/)).toBeVisible();
     await end.getByRole('button', { name: 'End routine only' }).click();

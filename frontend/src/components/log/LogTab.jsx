@@ -519,11 +519,7 @@ export default function LogTab() {
   }
 
   function handleNextExercise() {
-    if (!activeRoutine) return;
-    if (progress.nextIndex == null) {
-      askToEndRoutine();
-      return;
-    }
+    if (!activeRoutine || progress.nextIndex == null) return;
     nextExerciseInRoutine(progress.nextIndex);
     showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
   }

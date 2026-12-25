@@ -22,9 +22,9 @@ function card(props = {}, exerciseNames = names) {
   );
 }
 
-const finishing = (done, skipped = done.map(() => false)) => ({ index: done.length - 1, progress: { done, skipped, nextIndex: null } });
+const ending = (done, skipped = done.map(() => false)) => ({ index: done.length - 1, progress: { done, skipped, nextIndex: null } });
 const next = () => screen.getByRole('button', { name: 'Next exercise' });
-const finish = () => screen.getByRole('button', { name: 'Finish routine' });
+const end = () => screen.getByRole('button', { name: /^(End|Finish) routine$/ });
 const checks = () => [...document.querySelectorAll('.routine-run-check')];
 
 describe('RoutineRunCard', () => {
@@ -59,20 +59,24 @@ describe('RoutineRunCard', () => {
     expect(next()).toHaveClass('routine-next--long');
   });
 
+  // Nate, 2026-12-25: a finish block at the card's end looked out of place.
   it.each([
-    ['the last one still to do', [true, true, false], undefined, 'Last one'],
-    ['one passed over', [true, false, true], [false, true, false], '1 skipped'],
-    ['everything done', [true, true, true], undefined, 'All 3 done'],
-  ])('finishing with %s', (_, done, skipped, eyebrow) => {
-    render(card(finishing(done, skipped)));
-    expect(finish()).toHaveTextContent(eyebrow);
-    if (done.every(Boolean)) expect(finish()).toHaveClass('routine-next--done');
-    else expect(finish()).toHaveTextContent(`${done.filter(Boolean).length}/3`);
+    ['the last one still to do', [true, true, false], undefined],
+    ['one passed over', [true, false, true], [false, true, false]],
+  ])('with %s and nothing ahead, only End routine is left', (_, done, skipped) => {
+    render(card(ending(done, skipped)));
+    expect(screen.queryByRole('button', { name: 'Next exercise' })).not.toBeInTheDocument();
+    expect(end()).toHaveTextContent('End routine');
+    expect(end()).not.toHaveClass('routine-run-end--finish');
   });
 
-  it('draws one smooth ring once there are too many exercises for pieces', () => {
-    render(card(finishing(Array.from({ length: 20 }, (_, i) => i < 5)), Array.from({ length: 20 }, (_, i) => `Lift ${i}`)));
-    expect(document.querySelectorAll('.routine-ring-arc')).toHaveLength(2);
+  it('End routine becomes Finish routine once every exercise is done, wherever the routine is', () => {
+    const onEnd = vi.fn();
+    render(card({ onEnd, ...ending([true, true, true]), index: 0 }));
+    expect(end()).toHaveTextContent('Finish routine');
+    expect(end()).toHaveClass('routine-run-end--finish');
+    fireEvent.click(end());
+    expect(onEnd).toHaveBeenCalledTimes(1);
   });
 
   // Next turns into the exercise after it, so the second half of a double tap would skip one.
@@ -82,6 +86,15 @@ describe('RoutineRunCard', () => {
     fireEvent.click(next(), { detail: 1 });
     fireEvent.click(next(), { detail: 2 });
     expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  // The panel goes on the last step, and a picture can be where it was.
+  it('does not take the second half of a double click on Next as a tap on a picture', () => {
+    const onJump = vi.fn();
+    render(card({ onJump }));
+    fireEvent.click(next(), { detail: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Dips' }), { detail: 2 });
+    expect(onJump).not.toHaveBeenCalled();
   });
 
   it('animates a check only for a set logged while it is on screen', () => {

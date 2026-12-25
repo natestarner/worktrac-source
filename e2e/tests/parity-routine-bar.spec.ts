@@ -38,7 +38,7 @@ forEachConnectivityMode('the bottom bar carries a self-paced routine from tab to
 
   assert: async (page) => {
     // The routine moved on and the person stayed where they were.
-    await expect(bar(page).getByText('2 of 2 · Next: Finish')).toBeVisible();
+    await expect(bar(page).getByText('2 of 2 · Last one')).toBeVisible();
     await expect(page).toHaveURL(/\/app\/prs/);
 
     await bar(page).getByRole('button', { name: 'Open this exercise' }).click();
@@ -46,7 +46,7 @@ forEachConnectivityMode('the bottom bar carries a self-paced routine from tab to
     await expect(pictures.getByRole('button', { name: PRESS, exact: true })).toHaveAttribute('aria-current', 'step');
     await expect(pictures.getByRole('button', { name: `${BENCH}, done`, exact: true })).toBeVisible();
 
-    // One Next on screen, whichever it is.
+    // Not everything is done, so the card still says End routine and Finish is the bar's.
     await expect(page.getByRole('button', { name: 'Finish routine' })).toHaveCount(1);
     await page.getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });

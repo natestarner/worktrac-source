@@ -34,7 +34,7 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
   const total = routine.exercises.length;
   const step = routine.exercises[Math.min(index, total - 1)];
   const next = progress.nextIndex == null ? null : routine.exercises[progress.nextIndex];
-  const allDone = !next && progress.done.every(Boolean);
+  const allDone = progress.done.every(Boolean);
   const onLog = isLogScreenPath(pathname);
 
   function openStep() {
@@ -77,7 +77,8 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
         <span className="playing-bar-title" id="routine-bar-title">{step?.exerciseName}</span>
         <span className="playing-bar-detail" id="routine-bar-detail">
           <span className="routine-bar-routine">{routine.name} · </span>{' '}
-          {Math.min(index + 1, total)} of {total} · Next: {next ? next.exerciseName : 'Finish'}
+          {Math.min(index + 1, total)} of {total} ·{' '}
+          {next ? `Next: ${next.exerciseName}` : allDone ? 'All done' : 'Last one'}
         </span>
       </button>
       {rest && (
@@ -88,8 +89,9 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
           </span>
         </span>
       )}
-      {/* On Log from 600px up the routine card's panel is this button, so the bar leaves it out
-          (index.css); there is only ever one on screen. */}
+      {/* On Log from 600px up the routine card's panel is Next, so the bar leaves it out (index.css)
+          until everything is done. Then Finish is here at every size: the card's Finish routine can
+          be scrolled away, as it is after the last set on a phone on its side. */}
       <button
         type="button"
         className={`routine-bar-next pressable${allDone ? ' routine-bar-next--done' : ''}`}
@@ -99,8 +101,9 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
         {next ? 'Next' : 'Finish'}
         {allDone ? <IconCheck size={17} /> : <IconChevronRight size={17} />}
       </button>
-      {/* No room for it on a phone (index.css): there, End routine on Log ends the workout too. */}
-      {onEndWorkout && (
+      {/* No room for it on a phone (index.css): there, End routine on Log ends the workout too. All
+          done, Finish takes its place, since both open the same sheet. */}
+      {onEndWorkout && !allDone && (
         <ReadOnlyWrap personId={personId}>
           <Button variant="ghost" size="sm" onClick={onEndWorkout} className="routine-bar-end">
             End workout

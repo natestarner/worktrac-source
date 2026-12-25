@@ -870,8 +870,8 @@ earlier exercise as complete.
   done — accepted, not an oversight.
 - **Skipped = not done and before the furthest point reached** (the later of the current step and
   the last done one), so going back to fill a gap leaves the steps in between reading as skipped.
-- **"Next exercise" goes forward only**, to the next step that is not done; with none ahead it reads
-  "Finish routine". Wrapping back to earlier skipped steps would mean a deliberately skipped step
+- **"Next exercise" goes forward only**, to the next step that is not done; with none ahead there is
+  no Next (a phone's bar says "Finish"). Wrapping back to earlier skipped steps would mean a deliberately skipped step
   could never be finished past — the pills are how you go back.
 - A pill's status is carried by `aria-label` (`"Bench Press, done"` / `", skipped"`) and a check
   icon, not colour alone. Use `aria-label` rather than an `sr-only` span: browsers differ on
@@ -1039,13 +1039,18 @@ the mini player's look, so the two kinds of routine read as one app.
   there from the start of the routine, before the first set, because a phone has no other Next.
 - **A phone's bar has no End workout**: there is no room beside the clock and Next, and End routine on Log
   offers it. The workout's start time is left out for the same reason; History has it.
-- **Finishing.** With nothing left ahead the panel draws a ring, one arc per exercise, gray where one was
-  passed over, and "4/5". All done, it becomes a check on a peach glow. Over 16 exercises the ring is
-  one smooth arc (`RoutineRing.jsx`).
+- **Finishing.** With nothing left ahead the panel goes and the pictures take its room. The card's own
+  `End routine` is the way out, and once every exercise has its check it becomes a softly tinted
+  `Finish routine`. At the same moment the bar has a `Finish` in the same tint at every size, in place
+  of `End workout` on wide screens (same sheet): after the last set the card can be scrolled away. Nate turned down
+  a finish block in the panel's place (a ring and a peach glow) once it was on a real screen: it looked
+  out of place in this app (2026-12-25). A finish tile at the end of the row was the other idea; it
+  would scroll out of view and read as one more exercise.
 - **Long names.** The library's longest is 48 letters and a household's can be 200. Past 30 the panel
   drops a size and gives up its arrow for three lines.
 - **Double taps.** Next turns into the exercise after it, so the second half of a double tap would skip
-  one. iPhone Safari reports every tap as a first click, so `useMultiTapGuard` also goes by time there.
+  one, or on the last step land on a picture where the panel was (so the pictures share its guard).
+  iPhone Safari reports every tap as a first click, so `useMultiTapGuard` also goes by time there.
 - **On a phone the weight and reps sit side by side** and the muscles go under the name, so Log set
   stays above the bars at 402px wide. At 320px the steppers stack as before.
 - The step slide is the Web Animations API on a wrapper, not a remount: `ExerciseDetail` holds drafts and
@@ -1061,12 +1066,12 @@ above), and why a gate on `selectedExercise` is wrong on any of them: the picker
 place to be (back out, log something off-script, resume), and a gated control leaves a position
 readout there with nothing but the pictures to act on.
 
-- **`Next exercise` / `Finish routine` is deliberately ungated.** It briefly wasn't: the condition
+- **`Next exercise` is deliberately ungated.** It briefly wasn't: the condition
   came along verbatim in #64 when the button moved up out of `ExerciseDetail` (which only renders
   *with* an exercise open), so it was incidental, never a decision. From the picker the label still
   means what it says — it advances a step and opens it.
 - **`End routine` is the early exit, and it must stay reachable from step 1.** Before it, the only
-  control that cleared routine state was `Finish routine`, which appears on the **last** step
+  control that cleared routine state was `Finish routine`, which appeared on the **last** step
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
 - **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03), and so does the

@@ -39,7 +39,7 @@ test.describe('Routine interrupted by off-routine logging', () => {
 
     // The off-routine squat is not credited to either step, so both count as skipped. It did start
     // a workout, and "End routine only" leaves that running, on the exercise in front of you.
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('0 of 2 done · 2 skipped', { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();

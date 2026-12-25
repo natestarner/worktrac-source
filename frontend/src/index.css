@@ -11183,6 +11183,27 @@ button.person-row {
   color: var(--color-muted);
 }
 
+/* Every exercise done: the same soft tint as the bar's Finish, which arrives rather than snaps. The
+   clear border keeps the full tap height around a slimmer pill, off the checks below it. */
+.routine-run-end--finish.btn {
+  gap: 6px;
+  margin-right: -4px;
+  padding: 0 14px 0 var(--space-3);
+  border: 4px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+  background-clip: padding-box;
+  color: var(--color-highlight-text);
+  animation: routineFinishIn var(--dur-slow) var(--ease-out) both;
+}
+
+/* The wider button needs the room for the routine's name, and the bar still has the count. */
+@media (max-width: 599px) {
+  .routine-run-place:has(~ .routine-run-end--finish) {
+    display: none;
+  }
+}
+
 .routine-run-row {
   position: relative;
   display: flex;
@@ -11310,9 +11331,6 @@ button.person-row {
 /* What comes next. The whole panel is one button. */
 .routine-next {
   --next-muted: #6a6355;
-  --next-glow: radial-gradient(120% 110% at 78% 18%, #fff3e2 0%, #ffdcb8 52%, #fbc38f 100%);
-  --next-track: rgba(120, 84, 40, 0.16);
-  --next-check: #a8481f;
   position: relative;
   display: none;
   flex: none;
@@ -11324,24 +11342,6 @@ button.person-row {
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
-}
-
-/* The glow a finished routine warms to. A layer of its own, since a gradient cannot fade. */
-.routine-next::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--next-glow);
-  opacity: 0;
-  transition: opacity 600ms var(--ease-out);
-}
-
-.routine-next--done {
-  --next-muted: #7a4a1c;
-}
-
-.routine-next--done::before {
-  opacity: 1;
 }
 
 .routine-next:focus-visible {
@@ -11400,62 +11400,6 @@ button.person-row {
   background: none;
 }
 
-.routine-ring {
-  position: relative;
-  display: block;
-  width: 108px;
-  height: 108px;
-}
-
-.routine-ring > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.routine-ring-arc {
-  stroke: url(#routine-ring-fill);
-  stroke-width: 9;
-  stroke-linecap: round;
-}
-
-.routine-ring-arc--track {
-  stroke: var(--next-track);
-}
-
-.routine-ring-arc--just-done {
-  stroke-dasharray: 1;
-  animation: routineRingDraw 500ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-.routine-ring-stop-1 {
-  stop-color: #f0925c;
-}
-
-.routine-ring-stop-2 {
-  stop-color: #b8532d;
-}
-
-.routine-ring-center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  font-variant-numeric: tabular-nums;
-}
-
-.routine-ring-check {
-  display: grid;
-  color: var(--next-check);
-}
-
-.routine-ring-check--new {
-  animation: routineCheckPop 340ms var(--ease-out) 380ms both;
-}
-
 /* A phone, with something else in the bottom bar: the panel is one row under the pictures. */
 @media (max-width: 599px) {
   .routine-run--own-next .routine-next {
@@ -11473,21 +11417,11 @@ button.person-row {
     padding: var(--space-2) var(--run-pad);
   }
 
-  .routine-next-picture,
-  .routine-next .routine-ring {
+  .routine-next-picture {
     grid-row: 1 / 3;
     grid-column: 1;
     width: 48px;
     height: 48px;
-  }
-
-  .routine-next .routine-ring-center {
-    font-size: var(--text-xs);
-  }
-
-  .routine-ring-check svg {
-    width: 20px;
-    height: 20px;
   }
 
   .routine-next-eyebrow {
@@ -11526,6 +11460,8 @@ button.person-row {
     --run-pic: 68px;
     --run-gap: 6px;
     display: flex;
+    /* The panel's height, kept once it goes so the page below doesn't jump. */
+    min-height: 176px;
     margin-bottom: var(--space-5);
   }
 
@@ -11540,7 +11476,6 @@ button.person-row {
   .routine-next {
     display: block;
     width: 206px;
-    min-height: 176px;
     box-shadow: inset 1px 0 0 rgba(120, 96, 60, 0.12);
   }
 
@@ -11555,8 +11490,7 @@ button.person-row {
     top: var(--space-4);
   }
 
-  .routine-next-picture,
-  .routine-next .routine-ring {
+  .routine-next-picture {
     position: absolute;
     right: 14px;
     top: 14px;
@@ -11638,6 +11572,7 @@ button.person-row {
     --run-col: 86px;
     --run-pic: 52px;
     --run-gap: 10px;
+    min-height: 116px;
     margin-bottom: var(--space-3);
   }
 
@@ -11649,25 +11584,11 @@ button.person-row {
     font-size: var(--text-xs);
   }
 
-  .routine-next {
-    min-height: 116px;
-  }
-
   .routine-next-picture,
-  .routine-next .routine-ring,
   .routine-next--long .routine-next-picture {
     top: 10px;
     width: 80px;
     height: 80px;
-  }
-
-  .routine-next .routine-ring-center {
-    font-size: var(--text-xl);
-  }
-
-  .routine-ring-check svg {
-    width: 32px;
-    height: 32px;
   }
 
   .routine-next-name {
@@ -11688,14 +11609,7 @@ button.person-row {
 @media (prefers-color-scheme: dark) {
   .routine-next {
     --next-muted: #b5ad9f;
-    --next-glow: radial-gradient(120% 110% at 78% 18%, #6b3a1d 0%, #4a2a16 55%, #38210f 100%);
-    --next-track: rgba(255, 255, 255, 0.14);
-    --next-check: #ffd9b8;
     background: linear-gradient(160deg, #37322b, #26221e);
-  }
-
-  .routine-next--done {
-    --next-muted: #e3c3a4;
   }
 
   .routine-next-arrow {
@@ -11731,12 +11645,10 @@ button.person-row {
   }
 }
 
-@keyframes routineRingDraw {
+@keyframes routineFinishIn {
   from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
+    opacity: 0;
+    transform: scale(0.94);
   }
 }
 
@@ -11772,8 +11684,14 @@ button.person-row {
 }
 
 .routine-bar-next--done {
-  background: var(--color-record-bg);
-  color: var(--color-record-text);
+  padding: 0 var(--space-4) 0 14px;
+  gap: 6px;
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+}
+
+.routine-bar-next--done svg {
+  color: inherit;
 }
 
 .routine-bar-end.btn {
@@ -11795,7 +11713,7 @@ button.person-row {
 
 /* The routine card's panel is Next here. */
 @media (min-width: 600px) {
-  .routine-bar--on-log .routine-bar-next {
+  .routine-bar--on-log .routine-bar-next:not(.routine-bar-next--done) {
     display: none;
   }
 }

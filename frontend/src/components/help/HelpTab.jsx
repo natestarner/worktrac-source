@@ -927,8 +927,10 @@ export default function HelpTab() {
         </p>
         <p>
           On a phone, tap <T>Next</T> in the bar at the bottom to move to the next exercise you
-          haven&rsquo;t done. On a bigger screen, tap the picture of it at the end of the card. Once
-          there are none left ahead of you, it says <T>Finish</T> or <T>Finish routine</T> instead.
+          haven&rsquo;t done. On a bigger screen, tap the picture of it at the end of the card. When
+          every exercise has its check, <T>End routine</T> at the top of the card becomes{' '}
+          <T>Finish routine</T>. The bar at the bottom
+          says <T>Finish</T> then too.
         </p>
         <p>
           The bar at the bottom stays with you on every tab, with the exercise you&rsquo;re on, what

@@ -73,7 +73,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Family Night?' });
     await expect(ask.getByText(/ · 1st time$/)).toBeVisible();
     await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();

@@ -66,7 +66,7 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
     // counted there until it has landed.
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('1 of 2 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
     await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();

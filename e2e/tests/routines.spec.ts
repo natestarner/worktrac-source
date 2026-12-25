@@ -44,7 +44,7 @@ test.describe('Routines', () => {
     // Finishing asks rather than ending on the spot. Nothing was logged, so the question owns up
     // to both steps being skipped -- and with no workout started there is no workout to end, so
     // only the routine is offered.
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('0 of 2 done · 2 skipped', { exact: true })).toBeVisible();
     await expect(ask.getByRole('button', { name: 'End routine & workout' })).toHaveCount(0);
@@ -115,7 +115,7 @@ test.describe('Routines', () => {
     // Finishing mid-workout offers all three answers. Ending both is the
     // End workout tap itself. A one-person household is then asked who else trains with them on
     // "Workout done", as after any workout, and the bar is gone.
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Cycle?' });
     await expect(ask.getByText('2 of 3 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
     await expect(ask.getByText('Your workout keeps going until you end it.', { exact: true })).toBeVisible();

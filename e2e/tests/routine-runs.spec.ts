@@ -43,7 +43,11 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await page.getByRole('button', { name: 'Next exercise' }).click();
   await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 40, 8);
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  // All done: the card's button and the bar's say so together, and End workout makes way.
+  const bar = page.getByRole('region', { name: 'Workout session' });
+  await expect(bar.getByRole('button', { name: 'Finish routine' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
   // One sheet: the routine's card and which time this is, while it asks.
   const ask = page.getByRole('dialog', { name: 'End Push Day?' });
   await expect(ask.getByText('2 of 2 done · 1st time', { exact: true })).toBeVisible();
@@ -83,7 +87,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await dismissPrCelebration(page);
   await expect(page.getByText(/^Set \d+$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Next exercise' }).click();
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('button', { name: 'End routine' }).click();
   const second = page.getByRole('dialog', { name: 'End Push Day?' });
   await expect(second.getByText('1 of 2 done · 1 skipped · 2nd time', { exact: true })).toBeVisible();
   await second.getByRole('button', { name: 'End routine only' }).click();
@@ -116,7 +120,7 @@ test('the routine\'s end sheet names a best set during the run', async ({ page, 
   await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 100, 5);
   await logSetAt(page, 110, 5);
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
 
   const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
   await expect(ask.getByRole('list', { name: 'New records' }).getByText(`New best on ${BENCH}`, { exact: true })).toBeVisible();
@@ -145,7 +149,7 @@ test('ending a routine and a workout that held more shows the workout card after
   await page.getByRole('button', { name: /^Start / }).click();
   await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
   const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
   await expect(ask.getByText('1 of 1 done · 1st time', { exact: true })).toBeVisible();
   // The routine's steps, not the workout's exercises: the press set before it is not the routine's.

@@ -77,6 +77,18 @@ describe('RoutineBar', () => {
     expect(nextExerciseInRoutine).toHaveBeenCalledTimes(1);
   });
 
+  it('says Last one until everything is done, then All done', () => {
+    const { unmount } = renderBar({ run: { ...lastStep, progress: { ...lastStep.progress, done: [true, true, false] } } });
+    expect(open()).toHaveAccessibleDescription('Dips Push Day · 3 of 3 · Last one');
+    expect(screen.getByRole('button', { name: 'Finish routine' })).not.toHaveClass('routine-bar-next--done');
+    unmount();
+    renderBar({ run: lastStep });
+    expect(open()).toHaveAccessibleDescription('Dips Push Day · 3 of 3 · All done');
+    // One button, not two that ask the same thing.
+    expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finish routine' })).toHaveClass('routine-bar-next--done');
+  });
+
   it('Finish asks, and moves nothing', () => {
     const onFinish = vi.fn();
     renderBar({ run: lastStep, onFinish });

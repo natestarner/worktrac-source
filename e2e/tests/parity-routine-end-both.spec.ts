@@ -54,7 +54,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
   },
 
   assert: async (page, { personName }) => {
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('1 of 1 done · 1st time', { exact: true })).toBeVisible();
     const card = ask.locator('.brand-card');

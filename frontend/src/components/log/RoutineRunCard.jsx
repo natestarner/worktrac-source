@@ -6,11 +6,13 @@ import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import ScrollArrows from '../shared/ScrollArrows';
 import { IconCheck, IconChevronRight } from '../shared/icons';
-import RoutineRing from './RoutineRing';
 
 // A self-paced routine while it runs, above the Log page and the exercise screen (LogTab): its
 // exercises as a row of pictures to jump between, and one big panel for what comes next. The design,
 // and what was turned down: docs/architecture/log-screen.md, "The routine card".
+//
+// With nothing left ahead there is no panel: the card's own End routine is the way out, and once every
+// exercise has its check it reads Finish routine, tinted (Nate, 2026-12-25).
 //
 // The panel is the card's right end from 600px up. On a phone it is hidden and Next lives in the
 // bottom bar (layout/RoutineBar.jsx), which is on every tab -- unless the bar's place is taken
@@ -24,6 +26,10 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
   const scroll = useSideScroll(rowRef, steps.length);
   const { justDone, moved } = useRunChanges(progress);
   useCurrentStepInView(rowRef, index);
+  // One guard for Next and the pictures: on the last step the panel goes, and the second half of a
+  // double tap on it would land on whichever picture took its place.
+  const isRepeat = useMultiTapGuard();
+  const allDone = progress.done.every(Boolean);
 
   return (
     <section
@@ -37,11 +43,17 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
             {Math.min(index + 1, steps.length)} of {steps.length}
           </span>
           <ScrollArrows scroll={scroll} noun="exercises" />
-          {/* On screen for the routine's whole life: Finish shows only with nothing left ahead, so
-              without this, leaving early meant stepping to the end. Muted, so it is not a rival to
-              the panel. */}
-          <Button variant="ghost" size="sm" onClick={onEnd} className="routine-run-end">
-            End routine
+          {/* On screen for the routine's whole life, or leaving early would mean stepping to the end.
+              Muted until every exercise is done, when it is the thing to tap. Both words ask the same
+              question. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onEnd}
+            className={`routine-run-end${allDone ? ' routine-run-end--finish' : ''}`}
+          >
+            {allDone && <IconCheck size={16} />}
+            {allDone ? 'Finish routine' : 'End routine'}
           </Button>
         </div>
         <div
@@ -59,7 +71,9 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
                 key={`${step.exerciseId}-${idx}`}
                 type="button"
                 className={`routine-run-step${isSkipped ? ' routine-run-step--skipped' : ''}`}
-                onClick={() => onJump(idx)}
+                onClick={(e) => {
+                  if (!isRepeat(e)) onJump(idx);
+                }}
                 aria-current={idx === index ? 'step' : undefined}
                 // A check means a set was logged at that step, not that it is behind you (utils/
                 // routineProgress.js), and the status is in the name: no colour has to be seen.
@@ -80,7 +94,15 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
           })}
         </div>
       </div>
-      <NextPanel routine={routine} progress={progress} catalog={catalog} justDone={justDone} moved={moved} onNext={onNext} />
+      {progress.nextIndex != null && (
+        <NextPanel
+          exercise={stepExercise(steps[progress.nextIndex], catalog)}
+          index={progress.nextIndex}
+          moved={moved}
+          isRepeat={isRepeat}
+          onNext={onNext}
+        />
+      )}
     </section>
   );
 }
@@ -89,55 +111,30 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
 // 48 letters; a household's own can be 200, cut after three lines (the exercise screen has it all).
 const LONG_NAME = 30;
 
-// The whole panel is the button. Its name is "Next exercise" / "Finish routine" and never the
-// exercise's own, which is its description: the picture in the row has that name (log-screen.md).
-function NextPanel({ routine, progress, catalog, justDone, moved, onNext }) {
-  const isRepeat = useMultiTapGuard();
-  const { done, nextIndex } = progress;
-  const finishing = nextIndex == null;
-  const next = finishing ? null : routine.exercises[nextIndex];
-  const doneCount = done.filter(Boolean).length;
-  const left = done.length - doneCount;
-  const allDone = left === 0;
-  const long = !finishing && (next.exerciseName?.length ?? 0) > LONG_NAME;
-  // Finishing with the exercise on screen not logged yet, that is the one left; more than it were
-  // passed over.
-  const eyebrow = !finishing
-    ? 'Up next'
-    : allDone
-      ? done.length === 1
-        ? 'All done'
-        : `All ${done.length} done`
-      : left === 1 && !progress.skipped.includes(true)
-        ? 'Last one'
-        : `${progress.skipped.filter(Boolean).length} skipped`;
+// The whole panel is the button. Its name is "Next exercise" and never the exercise's own, which is
+// its description: the picture in the row has that name (log-screen.md).
+function NextPanel({ exercise, index, moved, isRepeat, onNext }) {
+  const long = exercise.name.length > LONG_NAME;
 
   return (
     <button
       type="button"
-      className={`routine-next${finishing && allDone ? ' routine-next--done' : ''}${long ? ' routine-next--long' : ''}`}
-      aria-label={finishing ? 'Finish routine' : 'Next exercise'}
+      className={`routine-next${long ? ' routine-next--long' : ''}`}
+      aria-label="Next exercise"
       aria-describedby="routine-next-what"
       onClick={(e) => {
         if (!isRepeat(e)) onNext();
       }}
     >
       {/* Keyed by what it shows, so a change draws the new one in. */}
-      <span
-        key={finishing ? 'finish' : nextIndex}
-        className={`routine-next-body${moved ? ' routine-next-body--new' : ''}`}
-      >
-        <span className="routine-next-eyebrow">{eyebrow}</span>
-        {finishing ? (
-          <RoutineRing done={done} justDone={justDone} />
-        ) : (
-          <span className="routine-next-picture">
-            <ExerciseThumb exercise={stepExercise(next, catalog)} large />
-          </span>
-        )}
+      <span key={index} className={`routine-next-body${moved ? ' routine-next-body--new' : ''}`}>
+        <span className="routine-next-eyebrow">Up next</span>
+        <span className="routine-next-picture">
+          <ExerciseThumb exercise={exercise} large />
+        </span>
         <span className="routine-next-foot">
           <span className="routine-next-name" id="routine-next-what">
-            {finishing ? 'Finish routine' : next.exerciseName}
+            {exercise.name}
           </span>
           <span className="routine-next-arrow">
             <IconChevronRight size={20} />

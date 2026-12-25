@@ -43,7 +43,7 @@ test.describe('State survives reload and stays live without a full reload', () =
     // Still in the routine, at the same position, on the Log tab -- not reset to the picker.
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Finish routine' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'End routine' })).toBeVisible();
   });
 
   test("a person's live-session dot appears and clears without a full page reload", async ({ page, request }) => {

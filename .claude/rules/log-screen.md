@@ -88,7 +88,7 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
   save and `history`'s refetch, so a step just logged would count as skipped.
 - Un-greening is explicit (Remove on "Session exercises"); deleting sets one by one leaves it done.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
-  nothing ahead it reads "Finish routine". The pictures are the way back.
+  nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
 - **The Target line is text and NEVER prefills anything**, read by position. On a timed routine it
   adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
@@ -103,8 +103,11 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 - **Exactly one Next is on screen.** Under 600px it is the bar's, on every tab; from 600px it is the
   card's panel on Log and the bar's elsewhere. Where the bar is taken (`barHasNext` false: a timed run,
   a past workout being edited) the card shows its own. Change one side and check the other.
-- **Next is named `Next exercise` / `Finish routine`, never the exercise's name** (that is its
-  description), or it collides with the picture of the same name.
+- **`End routine` becomes a tinted `Finish routine` only when every exercise has its check.** The
+  bar then shows `Finish` at every size, in place of `End workout`. No finish block in the card: Nate
+  turned one down.
+- **Next is named `Next exercise` (the bar's last is `Finish routine`), never the exercise's name**
+  (that is its description), or it collides with the picture of the same name.
 - **Next ignores the second half of a double tap** (`useMultiTapGuard`): it would skip an exercise.
 - Motion only for a change made while the card is on screen, and never one that delays a tap.
 

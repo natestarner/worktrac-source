@@ -209,11 +209,11 @@ describe('LogTab routine nav button placement', () => {
     expect(routed.pathname).not.toBe('/app/log/exercise/1');
   });
 
-  it('shows "Finish routine" in the routine card on the last exercise', () => {
+  it('offers no Next on the last exercise, and End routine until it is done', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1 }));
     render(logRoutesFor());
 
-    expect(screen.getByRole('button', { name: 'Finish routine' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Next exercise' })).not.toBeInTheDocument();
   });
 
@@ -259,7 +259,7 @@ describe('LogTab routine nav button placement', () => {
       useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
+      fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
@@ -321,7 +321,7 @@ describe('LogTab routine nav button placement', () => {
     });
   });
 
-  // Ending a routine early. Before this button the only exit was "Finish routine", which shows
+  // Ending a routine early. Before this button the only exit was "Finish routine", which showed
   // solely on the LAST step -- so bailing out at step 1 of 8 meant scrubbing the pill strip to
   // the end and tapping in, or stepping through every remaining exercise.
   // Ending both later shows the workout's card after the routine's end sheet only when the workout held

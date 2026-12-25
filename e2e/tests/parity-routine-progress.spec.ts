@@ -58,8 +58,8 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await expect(pill(page, `${BENCH}, skipped`)).toBeVisible();
     await expect(pill(page, PRESS)).toHaveAttribute('aria-current', 'step');
 
-    // Nothing is left AHEAD of Press, so the button finishes rather than revisiting Squat.
-    await expect(page.getByRole('button', { name: 'Finish routine' })).toBeVisible();
+    // Nothing is left AHEAD of Press, so there is no Next: it never revisits Squat.
+    await expect(page.getByRole('button', { name: 'Next exercise' })).toHaveCount(0);
 
     // Log Press, then finish: the question owns up to the one step that was skipped, and the
     // workout carries on after "End routine only" in every mode. The sheet already showed what was
@@ -67,7 +67,7 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('2 of 3 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
