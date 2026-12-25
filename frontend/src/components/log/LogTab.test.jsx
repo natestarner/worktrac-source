@@ -197,8 +197,8 @@ describe('LogTab routine nav button placement', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
     render(logRoutesFor());
 
-    const button = screen.getByText('Next exercise');
-    expect(button).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Next exercise' });
+    expect(button).toHaveAccessibleDescription('Overhead Press');
     expect(screen.getByText('Push Day')).toBeInTheDocument();
 
     fireEvent.click(button);
@@ -209,12 +209,12 @@ describe('LogTab routine nav button placement', () => {
     expect(routed.pathname).not.toBe('/app/log/exercise/1');
   });
 
-  it('shows "Finish routine" in the routine card on the last exercise', () => {
+  it('offers no Next on the last exercise, and End routine until it is done', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1 }));
     render(logRoutesFor());
 
-    expect(screen.getByText('Finish routine')).toBeInTheDocument();
-    expect(screen.queryByText('Next exercise')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next exercise' })).not.toBeInTheDocument();
   });
 
   // A pill used to turn green purely for being behind the current position, so skipping ahead
@@ -259,7 +259,7 @@ describe('LogTab routine nav button placement', () => {
       useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
+      fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
@@ -321,7 +321,7 @@ describe('LogTab routine nav button placement', () => {
     });
   });
 
-  // Ending a routine early. Before this button the only exit was "Finish routine", which shows
+  // Ending a routine early. Before this button the only exit was "Finish routine", which showed
   // solely on the LAST step -- so bailing out at step 1 of 8 meant scrubbing the pill strip to
   // the end and tapping in, or stepping through every remaining exercise.
   // Ending both later shows the workout's card after the routine's end sheet only when the workout held
@@ -423,19 +423,6 @@ describe('LogTab routine nav button placement', () => {
 
       expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
     });
-  });
-
-  it('scrolls the current routine pill into view as the routine advances', () => {
-    // jsdom has no real layout/scrolling, so this only verifies the effect calls
-    // scrollIntoView on the newly-current pill -- not actual on-screen movement.
-    Element.prototype.scrollIntoView = vi.fn();
-    useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
-    render(logRoutesFor());
-
-    useAppState.mockReturnValue(baseAppState({ routineIndex: 1 }));
-    act(() => routed.navigate(exercisePath(2), { replace: true }));
-
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   });
 
   // Regression test: `routinesLoading`/`isFetching` both read as "settled" (false) in states where

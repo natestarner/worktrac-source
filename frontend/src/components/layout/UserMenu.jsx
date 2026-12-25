@@ -7,6 +7,9 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useHouseholdSwitch, unsyncedSwitchMessage } from '../../hooks/useHouseholdSwitch';
 import { planIncludes } from '../../utils/planFeatures';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
+import { useGoPlus } from '../billing/PlanBadge';
+import HuddleMark from '../shared/HuddleMark';
+import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { appReviewUrl, openInBrowser } from '../../lib/native';
 import {
@@ -38,8 +41,14 @@ import {
 // Playwright's actionability check waits for a disabled button, so a click issued mid-boot now
 // lands after the real Header mounts instead of opening a menu that is about to disappear.
 // See docs/incidents/2026-08-13-e2e-parallel-flakiness.md.
-export default function UserMenu({ booting = false }) {
+//
+// `compact` is the phone's: a plain round button at the end of the person bar instead of the viewer's
+// name in the logo row, which phones don't have. Never drawn as a person's circle, or it reads as one
+// more person to switch to. The menu itself also takes in what left with that row: "Go Plus", and
+// "Add a person" (`onAddPerson`), whose pill is scrolled out of sight in a household of three.
+export default function UserMenu({ booting = false, compact = false, onAddPerson = null }) {
   const { people, logout, isAdmin, account, client } = useAuth();
+  const goPlus = useGoPlus();
   const reviewUrl = appReviewUrl(client?.appStoreUrl);
   const vocab = accountVocab(account?.vocab);
   const { selfPersonId, isMember, isOwner } = useAccountAccess();
@@ -124,14 +133,16 @@ export default function UserMenu({ booting = false }) {
   }
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', minWidth: 0 }}>
+    <div ref={containerRef} className="account-menu" style={{ position: 'relative', minWidth: 0 }}>
       <button
         onClick={() => setOpen((o) => !o)}
         disabled={booting}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={compact ? `${displayName}, account menu` : undefined}
+        className={compact ? 'account-button pressable' : undefined}
         data-tour-anchor={TOUR_ANCHORS.ACCOUNT_MENU}
-        style={{
+        style={compact ? undefined : {
           display: 'flex',
           alignItems: 'center',
           gap: 6,
@@ -145,17 +156,26 @@ export default function UserMenu({ booting = false }) {
           maxWidth: '100%',
         }}
       >
+        {compact ? (
+          <span className="account-button-circle">
+            <IconUser size={19} />
+          </span>
+        ) : (
+          <>
         {/* Shortened with "…" when the header runs out of room: at 320px the logo, Go Plus and a
             long name were wider than the screen, and every tab scrolled sideways (Duet, Dec 13). */}
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {displayName}
         </span>
         <span style={{ fontSize: 10, transform: open ? 'rotate(180deg)' : 'none' }}>&#9662;</span>
+          </>
+        )}
       </button>
 
       {open && (
         <div
           role="menu"
+          className="account-menu-panel"
           style={{
             position: 'absolute',
             top: '100%',
@@ -173,6 +193,12 @@ export default function UserMenu({ booting = false }) {
             zIndex: 'var(--z-header-menu)',
           }}
         >
+          {compact && goPlus && (
+            <>
+              <MenuItem mark label="Go Plus" onClick={() => go('/app/billing')} />
+              <div style={{ borderTop: '1px solid var(--color-border)' }} />
+            </>
+          )}
           {/* Pro's entry point, and the ONE place ROSTER is asked about. The endpoint itself is
               gated on VIEW_OTHER_PEOPLE rather than on the plan (see PlanFeature.ROSTER): a roster
               of four people who live in the same house, sorted by who trained least recently, is
@@ -214,6 +240,19 @@ export default function UserMenu({ booting = false }) {
           {/* Icons and sentence case (Duet loop 5, N26): "App settings", "Contact us", and "Sign
               out" set apart at the bottom. */}
           <MenuItem icon={IconUser} label="Profile" onClick={() => go('/app/profile')} />
+          {/* "Add a person", as on Profile, never "Add person": that is the pill's own name. */}
+          {onAddPerson && !isMember && (
+            <OfflineDisabledWrap message="Adding a person needs a connection.">
+              <MenuItem
+                icon={IconUsers}
+                label="Add a person"
+                onClick={() => {
+                  setOpen(false);
+                  onAddPerson();
+                }}
+              />
+            </OfflineDisabledWrap>
+          )}
           <MenuItem icon={IconSliders} label="App settings" onClick={() => go('/app/settings')} />
           {/* "Plan & billing" -- checked against every other label on this screen for the
               substring rule below. It shares none, and crucially it is NOT "Upgrade to Plus":
@@ -343,8 +382,8 @@ const cancelInlineStyle = {
 };
 
 // An icon (decoration, aria-hidden) before the label, which stays the item's whole accessible name.
-// `muted`: Sign out, quieter than the places the menu goes.
-function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, muted = false }) {
+// `muted`: Sign out, quieter than the places the menu goes. `mark`: the Huddle mark in the icon's place.
+function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, muted = false, mark = false }) {
   return (
     <button
       role="menuitem"
@@ -362,11 +401,12 @@ function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, mut
         padding: '10px 16px',
         fontSize: 14,
         fontWeight: 600,
-        color: muted ? 'var(--color-muted)' : 'var(--color-text)',
+        color: muted ? 'var(--color-muted)' : mark ? 'var(--color-accent-text)' : 'var(--color-text)',
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : 1,
       }}
     >
+      {mark && <HuddleMark size={18} />}
       {ItemIcon && (
         <span style={{ color: 'var(--color-muted)', display: 'inline-flex' }}>
           <ItemIcon size={18} />

@@ -101,7 +101,7 @@ test.describe('Multi-person switching', () => {
     await expect(page).toHaveURL(/\/app\/trends/);
 
     // Log out and back in as the same household -- this IS a fresh login, not a reload.
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
 
@@ -164,7 +164,7 @@ test.describe('Multi-person switching', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/app\/trends/);
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
 

@@ -63,7 +63,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
 
   act: async (page) => {
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
@@ -72,8 +72,8 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
   assert: async (page, { personName }) => {
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Family Night?' });
     await expect(ask.getByText(/ · 1st time$/)).toBeVisible();
     await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();

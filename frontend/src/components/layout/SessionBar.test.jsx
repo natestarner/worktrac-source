@@ -14,7 +14,7 @@ import { askForReviewAfterWorkout, noteWorkoutEnded } from '../../lib/reviewProm
 import { useAuth } from '../../context/AuthContext';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { useRoutines } from '../../hooks/useRoutines';
-import { useRoutineQuestion } from '../../hooks/useRoutineQuestion';
+import { useRunningRoutine } from '../../hooks/useRunningRoutine';
 import { workoutRecords } from '../../utils/workoutHeadline';
 import { historyDigests } from '../../utils/statsFromHistory';
 import { queryClient } from '../../lib/queryClient';
@@ -57,9 +57,18 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 // The Routines list, for the routine sheet's "Nth time" (phase 1d).
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
-// The running routine's question, for End workout during a routine; its derivation is
-// routineProgress's (routineProgress.test.js). Null: no routine running.
-vi.mock('../../hooks/useRoutineQuestion', () => ({ useRoutineQuestion: vi.fn(() => null) }));
+// The running self-paced routine, null for none; its progress is routineProgress.test.js's.
+vi.mock('../../hooks/useRunningRoutine', () => ({ useRunningRoutine: vi.fn(() => null) }));
+// The routine's own contents are RoutineBar.test.jsx's; here, that the bar draws them and what it hands over.
+vi.mock('./RoutineBar', () => ({
+  default: ({ run, rest, onFinish, onEndWorkout }) => (
+    <div data-testid="routine-bar" data-rest={rest ? rest.elapsed : ''}>
+      {run.routine.name}
+      <button type="button" onClick={onFinish}>Finish routine</button>
+      {onEndWorkout && <button type="button" onClick={onEndWorkout}>End workout</button>}
+    </div>
+  ),
+}));
 // The routine sheet's record lines; the rule itself is workoutHeadline.test.js's.
 vi.mock('../../utils/workoutHeadline', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -115,7 +124,7 @@ beforeEach(() => {
   useAuth.mockReturnValue({ people: [{ id: 7 }], account: { id: 1 }, refreshPeople: vi.fn() });
   useStatsFromHistory.mockReturnValue({ digests: [], status: 'loading', historyWindow: null });
   useRoutines.mockReturnValue({ routines: [] });
-  useRoutineQuestion.mockReturnValue(null);
+  useRunningRoutine.mockReturnValue(null);
   workoutRecords.mockReturnValue([]);
   // The household ask's "It's just me" answer is remembered per account on the device.
   localStorage.clear();
@@ -124,6 +133,52 @@ beforeEach(() => {
 
 afterEach(() => {
   document.documentElement.style.removeProperty('--bottom-bar-height');
+});
+
+// A self-paced routine at its last step, the second one passed over.
+const pushDayRun = {
+  routine: { id: 9, name: 'Push Day', exercises: [1, 2, 3].map((exerciseId) => ({ exerciseId, exerciseName: `Lift ${exerciseId}` })) },
+  index: 2,
+  progress: { done: [true, false, true], skipped: [false, true, false], nextIndex: null },
+  catalog: [],
+};
+
+describe('SessionBar with a self-paced routine', () => {
+  it('draws the routine instead of the workout, with the rest timer', () => {
+    useRunningRoutine.mockReturnValue(pushDayRun);
+    mockUI(baseUI({ restTimers: restTimer({ elapsed: 30 }) }));
+    render(<SessionBar />);
+
+    expect(screen.getByRole('region', { name: 'Workout session' })).toContainElement(screen.getByTestId('routine-bar'));
+    expect(screen.getByTestId('routine-bar')).toHaveAttribute('data-rest', '30');
+    expect(screen.queryByText(/Session in progress/)).not.toBeInTheDocument();
+  });
+
+  // On a phone Next is only here, and the workout opens with the first set.
+  it('is there before the first set, with no workout to end', () => {
+    useRunningRoutine.mockReturnValue(pushDayRun);
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    render(<SessionBar />);
+
+    expect(screen.getByTestId('routine-bar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
+  });
+
+  it('Finish asks the routine\'s question', () => {
+    useRunningRoutine.mockReturnValue(pushDayRun);
+    render(<SessionBar />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
+    expect(screen.getByRole('dialog', { name: 'End Push Day?' })).toBeInTheDocument();
+  });
+
+  it('gives way to a past workout being edited', () => {
+    useRunningRoutine.mockReturnValue(pushDayRun);
+    useAppState.mockReturnValue(baseAppState({ editingSession: { id: 3 } }));
+    render(<SessionBar />);
+
+    expect(screen.queryByTestId('routine-bar')).not.toBeInTheDocument();
+  });
 });
 
 describe('SessionBar visibility', () => {
@@ -842,7 +897,7 @@ describe('SessionBar end routine', () => {
   // End workout on the bar while a routine runs asks the routine's question (Nate, 2026-12-06): it
   // used to end the routine silently, with nothing to show what was done.
   it('End workout during a routine asks the routine\'s question', () => {
-    useRoutineQuestion.mockReturnValue({ name: 'Push Day', status: '2 of 3 done · 1 skipped', hadSets: true });
+    useRunningRoutine.mockReturnValue(pushDayRun);
     render(<SessionBar />);
 
     fireEvent.click(screen.getByRole('button', { name: 'End workout' }));

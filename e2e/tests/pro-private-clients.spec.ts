@@ -113,7 +113,7 @@ test.describe('Pro — private clients', () => {
     await expect(page.getByRole('button', { name: `Delete tag ${alexTag}` })).toBeVisible();
     await expect(page.getByText(privateTag)).toHaveCount(0);
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await expect(page.getByRole('menuitem', { name: 'App settings' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Plan & billing' })).toHaveCount(0);
     await page.keyboard.press('Escape');

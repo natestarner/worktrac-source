@@ -98,7 +98,7 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Nate holds the device and is on the first step.
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
@@ -107,28 +107,28 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
   assert: async (page) => {
     // Sam has their own run, at their own first step, with nothing logged.
     await personPill(page, 'Sam').click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await expect(pill(page, `${BENCH}, done`)).toHaveCount(0);
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
 
     // Nate is where Nate left off, not where Sam is.
     await personPill(page, 'Nate').click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
 
     // Each person's routine ends on its own sheet, and ending Nate's leaves Sam's running.
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const end = page.getByRole('dialog', { name: 'End Family Night?' });
     await expect(end.getByText(/ · 1st time$/)).toBeVisible();
     await end.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await personPill(page, 'Sam').click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
     await personPill(page, 'Nate').click();
   },
 
