@@ -33,9 +33,37 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # A merge to main is the same app its branch already proved, byte for byte, so main's run repeated it
+  # every time (10 of the 10 merges before 2026-12-23): ~25 minutes of a Mac, of which GitHub allows
+  # five at once. Skipped only when these exact files passed in the last 7 days. A release's gate and a
+  # hand-started run never skip.
+  changed:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      name: ${{ steps.tested.outputs.name }}
+      run: ${{ github.event_name != 'push' || steps.tested.outputs.tested != 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Has this exact app already started?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          bash scripts/tested-before.sh ios-tested
+          frontend e2e/mobile .github/workflows/mobile-ci.yml .github/actions/ios-simulator-app scripts/select-xcode.sh
+
   ios-simulator:
-    runs-on: xcode-27
-    timeout-minutes: 45
+    needs: [changed]
+    if: needs.changed.outputs.run == 'true'
+    # Intel: slower (43 minutes, against about 25), but it starts within a minute. On 2026-12-24 the Apple chip
+    # ones went to other people for hours, and GitHub drops a job that waits 15 minutes.
+    # It also carries its own Java, which the Apple chip image downloads from Adoptium (offline that day after
+    # a security incident).
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: frontend
@@ -46,10 +74,13 @@ jobs:
         with:
           native-api-url: https://api.dev.huddle.fitness
 
-      - name: Boot, launch, screenshot
-        run: bash scripts/ios-simulator-smoke.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out
+      - name: iPad -- boot, launch, screenshot
+        run: bash scripts/ios-simulator-smoke.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out iPad
 
-      - name: The app starts (reaches the login screen)
+      # The iPhone's screenshots are taken here too, in the same boot, rather than in one of their own.
+      - name: iPhone -- screenshot, and the app starts (reaches the login screen)
+        env:
+          SCREENSHOTS: mobile-ci-out/iPhone
         run: bash scripts/ios-maestro.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/maestro ../e2e/mobile/launch.yaml
 
       - uses: actions/upload-artifact@v7
@@ -58,3 +89,14 @@ jobs:
           name: ios-simulator
           path: frontend/mobile-ci-out/
           retention-days: 14
+
+      # What tested-before.sh looks for on the next push of the same files.
+      - name: Record that this exact app started
+        working-directory: .
+        run: echo "$GITHUB_SHA" > ios-tested.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.changed.outputs.name }}
+          path: ios-tested.txt
+          retention-days: 7
+          overwrite: true

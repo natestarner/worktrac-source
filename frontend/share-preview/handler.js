@@ -1,5 +1,6 @@
 import { routineFromShared } from '../src/components/routines/sharedRoutine';
-import { routineMeta } from '../src/utils/routineCard';
+import { exerciseCount, routineMeta } from '../src/utils/routineCard';
+import { isTimedRoutine, roundsOf, routineTotal } from '../src/utils/timedSteps';
 
 // The page a shared link answers with: the app's own index.html, with the routine's name, a line about it
 // and its picture in the tags a link preview reads (README.md). Everyone gets the same page, a person's
@@ -62,7 +63,7 @@ export function withPreview(site, code, shared) {
     'og:title': title,
     'og:description': description,
     'og:url': `${site.appOrigin}/r/${code}`,
-    'og:image': `${site.apiUrl}/api/shared/${code}/preview.jpg?v=${pictureVersion(shared)}`,
+    'og:image': `${site.apiUrl}/api/shared/${code}/preview.jpg?${pictureFacts(routine)}&v=${pictureVersion(shared)}`,
   };
   let html = site.html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)} · Huddle</title>`);
   for (const [property, content] of Object.entries(tags)) {
@@ -80,6 +81,19 @@ export function withPreview(site, code, shared) {
       `</head>`,
     ].join('\n    '),
   );
+}
+
+// The numbers the picture prints (SharedRoutineImage.Facts), worked out here because the app's own code
+// is where a routine's length is worked out. The same ones as the card's line: no length when nothing is
+// timed, and no rounds on a standard routine, which doesn't play them.
+function pictureFacts(routine) {
+  const facts = new URLSearchParams({ exercises: exerciseCount(routine) });
+  if (isTimedRoutine(routine)) {
+    const { seconds } = routineTotal(routine.exercises, routine);
+    if (seconds > 0) facts.set('min', Math.max(1, Math.round(seconds / 60)));
+    if (roundsOf(routine) > 1) facts.set('rounds', roundsOf(routine));
+  }
+  return facts;
 }
 
 // Changes when the routine's pictures do, so an app that keeps pictures by address asks for the new one.

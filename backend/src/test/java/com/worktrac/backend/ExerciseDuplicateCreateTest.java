@@ -3,6 +3,8 @@ package com.worktrac.backend;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
+import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseRepository;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
@@ -52,6 +54,9 @@ class ExerciseDuplicateCreateTest extends AbstractIntegrationTest {
 
     @Autowired
     private TestCodeCache testCodeCache;
+
+    @Autowired
+    private ExerciseRepository exerciseRepository;
 
     @MockitoBean
     private EmailService emailService;
@@ -237,6 +242,23 @@ class ExerciseDuplicateCreateTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertEquals("Zorp Curl", objectMapper.readTree(response).get("name").asText());
+    }
+
+    // The library gains names (V159-V173 added 256), and a household may have made one of them first.
+    // Saving its own exercise again, or fixing its capitals, is not a rename onto a taken name.
+    @Test
+    void anOwnExerciseTheLibraryLaterGainsCanStillBeSavedAndIsStillTheOneACreateFinds() throws Exception {
+        long mine = add("zorp twin", "strength").get("id").asLong();
+        exerciseRepository.save(new Exercise(null, "Zorp Twin"));
+
+        for (String name : new String[] {"zorp twin", "Zorp Twin"}) {
+            mockMvc.perform(put("/api/exercises/" + mine)
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(body(name, null, null))))
+                    .andExpect(status().isOk());
+        }
+        assertEquals(mine, add("Zorp Twin", "strength").get("id").asLong());
     }
 
     // A timed exercise and a reps one may share a name (the create rule above), so a rename may too.

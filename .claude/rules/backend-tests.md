@@ -43,6 +43,11 @@ Full narrative: `docs/architecture/testing.md`.
     grep -q registerDatasource "$f" || echo "MISSING: $f"
   done
   ```
+- **CI splits the classes over three runners** (`scripts/backend-test-shard.sh`), each with its own JVM
+  and container. Classes are found by name, so a new one needs no registering.
+- **Integration tests hash passwords at BCrypt strength 4** (`support/FastPasswordHashing`, imported by the
+  base class). Production's 10 is pinned by `SecurityConfigPasswordStrengthTest`.
+- Before a PR run `bash scripts/test-backend.sh related`, not everything: the PR runs everything, faster.
 - `bash scripts/test-backend.sh unit` runs just the ~10 non-container unit classes (seconds, not
   minutes) via `-DexcludedGroups=integration`. `bash scripts/test-backend.sh` or plain
   `mvn verify` runs everything.

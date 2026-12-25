@@ -10,7 +10,7 @@ vi.mock('@capacitor/core', () => ({
   },
 }));
 
-import { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, voiceStartAppName } from './shortcuts';
+import { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, showSiriSetup, voiceStartAppName } from './shortcuts';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -33,6 +33,7 @@ beforeEach(() => {
       nudge = fn;
       return { remove: vi.fn() };
     }),
+    showSiriSetup: vi.fn(async () => {}),
   };
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -46,6 +47,7 @@ describe('on the web', () => {
     await setVoiceRoutines([{ id: 1, name: 'Upper Push' }]);
     clearVoiceRoutines();
     await expect(voiceStartAppName()).resolves.toBeNull();
+    await showSiriSetup();
     const stop = listenForVoiceStarts(vi.fn());
     await settle();
     stop();
@@ -110,6 +112,13 @@ describe('in the iPhone app', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await settle();
     expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it('opens the Siri setup sheet, and a failure to is not an error on screen', async () => {
+    await showSiriSetup();
+    expect(env.calls.showSiriSetup).toHaveBeenCalledTimes(1);
+    env.calls.showSiriSetup.mockRejectedValue(new Error('no such plugin'));
+    await expect(showSiriSetup()).resolves.toBeUndefined();
   });
 
   it('says there is no Siri start on an iPhone too old for it, or when the plugin fails', async () => {

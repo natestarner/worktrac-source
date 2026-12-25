@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { queryKeys } from '../../api/queryKeys';
 import { listRoster } from '../../api/roster';
@@ -8,6 +9,12 @@ import Card from '../shared/Card';
 import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import BackLink from '../shared/BackLink';
+import IconButton from '../shared/IconButton';
+import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
+import { IconBell, IconBellOff, IconCheck } from '../shared/icons';
+import { planIncludes } from '../../utils/planFeatures';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import RemindClientModal from './RemindClientModal';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useAppState } from '../../context/AppStateContext';
 
@@ -27,6 +34,10 @@ export default function RosterTab() {
   const { account, people } = useAuth();
   const { selectPerson } = useAppState();
   const vocab = accountVocab(account?.vocab);
+  const { selfPersonId } = useAccountAccess();
+  const [reminding, setReminding] = useState(null); // the roster entry being reminded, or null
+  const queryClient = useQueryClient();
+  const canRemind = planIncludes(account?.plan, 'CLIENT_REMINDERS');
 
   const { data: roster, isLoading, isError } = useQuery({
     queryKey: queryKeys.roster(undefined),
@@ -85,9 +96,27 @@ export default function RosterTab() {
               vocab={vocab}
               last={index === clients.length - 1}
               onOpen={() => selectPerson(entry.personId)}
+              // Only someone with their own login can be told anything, and an assistant on this list
+              // is not reminded by themselves.
+              onRemind={canRemind && entry.hasLogin && String(entry.personId) !== String(selfPersonId)
+                ? () => setReminding(entry)
+                : null}
             />
           ))}
         </Card>
+      )}
+
+      {reminding && (
+        <RemindClientModal
+          client={reminding}
+          onClose={() => setReminding(null)}
+          onSent={(personId) => {
+            // Shown at once, then confirmed: the refetch must not be what the check mark waits for.
+            queryClient.setQueryData(queryKeys.roster(undefined), (rows) => rows?.map((row) => (
+              row.personId === personId ? { ...row, daysSinceReminded: 0 } : row)));
+            queryClient.invalidateQueries({ queryKey: queryKeys.roster(undefined) });
+          }}
+        />
       )}
     </div>
   );
@@ -95,45 +124,72 @@ export default function RosterTab() {
 
 // A tap opens that client: it selects them, and AppShell's person switch takes the trainer to that
 // client's last screen, exactly as the person bar does. Rows were not tappable until the 2026-12-05
-// Pro test pass.
-function RosterRow({ entry, vocab, last, onOpen }) {
+// Pro test pass. The bell is beside that button, not inside it: one button can't hold another.
+function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
   return (
-    <button
-      type="button"
-      className="pressable"
-      onClick={onOpen}
-      style={{
-        width: '100%',
-        textAlign: 'left',
-        background: 'none',
-        border: 'none',
-        color: 'inherit',
-        font: 'inherit',
-        cursor: 'pointer',
-        minHeight: 44,
-        display: 'flex',
-        alignItems: 'baseline',
-        justifyContent: 'space-between',
-        gap: 'var(--space-2)',
-        padding: 'var(--space-3)',
-        borderBottom: last ? 'none' : '1px solid var(--color-border)',
-      }}
-    >
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
-          {entry.personName}
+    <div className="roster-row" style={{ borderBottom: last ? 'none' : undefined }}>
+      <button
+        type="button"
+        className="pressable"
+        onClick={onOpen}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          textAlign: 'left',
+          background: 'none',
+          border: 'none',
+          color: 'inherit',
+          font: 'inherit',
+          cursor: 'pointer',
+          minHeight: 44,
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          gap: 'var(--space-2)',
+          padding: 'var(--space-3)',
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
+            {entry.personName}
+          </div>
+          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
+            {describeActivity(entry, vocab)}
+          </div>
+          {onRemind && entry.daysSinceReminded != null && (
+            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
+              {describeReminder(entry.daysSinceReminded)}
+            </div>
+          )}
         </div>
-        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-          {describeActivity(entry, vocab)}
+        {/* The number a trainer scans down the column for. Rendered as its own element rather than
+            folded into the sentence above so the eye can run down it. */}
+        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>
+          {entry.sessionsInWindow} in 4 wks
         </div>
+      </button>
+      <div className="roster-row-action">
+        {onRemind && (entry.remindersOff ? (
+          <span className="roster-reminders-off" role="img" aria-label={`${entry.personName} has turned off reminders`}>
+            <IconBellOff size={18} />
+          </span>
+        ) : entry.daysSinceReminded === 0 ? (
+          <span className="roster-reminded" role="img" aria-label={`${entry.personName} was reminded today`}>
+            <IconCheck size={18} />
+          </span>
+        ) : (
+          <OfflineDisabledWrap message="Sending a reminder needs a connection.">
+            <IconButton icon={IconBell} label={`Remind ${entry.personName}`} onClick={onRemind} />
+          </OfflineDisabledWrap>
+        ))}
       </div>
-      {/* The number a trainer scans down the column for. Rendered as its own element rather than
-          folded into the sentence above so the eye can run down it. */}
-      <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>
-        {entry.sessionsInWindow} in 4 wks
-      </div>
-    </button>
+    </div>
   );
+}
+
+function describeReminder(days) {
+  if (days === 0) return 'Reminded today';
+  return days === 1 ? 'Reminded yesterday' : `Reminded ${days} days ago`;
 }
 
 /**

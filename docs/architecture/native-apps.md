@@ -59,7 +59,7 @@ npx cap sync ios                                                # copies dist/ i
   `NATIVE_API_URL`, which has no default: a store binary pointed at the wrong backend cannot be
   fixed by redeploying.
 - There is no Mac in this project. Every iOS build happens on a GitHub macOS runner.
-  `mobile-ci.yml` builds unsigned for the simulator on every push that touches `frontend/`, boots
+  `mobile-ci.yml` builds unsigned for the simulator on every push that touches `frontend/` (unless those exact files passed in the last 7 days, as after a merge), boots
   an iPhone and an iPad, uploads screenshots and the app's console, and then has Maestro check the
   login screen actually appeared (`e2e/mobile/launch.yaml`) -- the console can't say, because a
   healthy boot logs nothing. Signed TestFlight/App Store builds come from the manually triggered
@@ -111,8 +111,8 @@ recorded here as it lands:
   in-app routing of a link that opened the app, and the web host serving
   `/.well-known/apple-app-site-association`.
 - **The link-ownership file** (`feat/native-aasa-file`): `frontend/public/.well-known/apple-app-site-association.json`,
-  naming both apps under the Apple Team ID `R73HV8H48W` and claiming `/join*`, `/app/*` and
-  `/checkout-complete*` (Huddle Lower also `/r/*`; see `.claude/rules/native-apps.md`). After it deploys, `curl -i https://app.dev.huddle.fitness/.well-known/apple-app-site-association`
+  naming both apps under the Apple Team ID `R73HV8H48W` and claiming `/join*`, `/r/*`, `/app/*`
+  and `/checkout-complete*`. After it deploys, `curl -i https://app.dev.huddle.fitness/.well-known/apple-app-site-association`
   must return that JSON (not `index.html`) with `Content-Type: application/json`. That is also the
   first check that the deploy repo's Static Web Apps upload kept the dot directory. The first
   deploy served it as `application/octet-stream`: Static Web Apps takes a file's type from its
@@ -194,7 +194,9 @@ time.
    it to TestFlight. Its `gemfile-lock` artifact became `frontend/Gemfile.lock`; do the same after
    any gem bump, since nothing here can run Ruby.
 4. Production is the same lane with environment `production`, dispatched from `main`; promoting
-   the build from TestFlight to the App Store is a manual click in App Store Connect.
+   the build from TestFlight to the App Store is a manual click in App Store Connect. It runs as three
+   copies under one approval, since GitHub drops a job that gets no Mac in 15 minutes and a re-run
+   needs approving again. Only the first copy to start builds; one that got no Mac leaves the run red.
 
 
 ## Old builds: why the API is now additive-only

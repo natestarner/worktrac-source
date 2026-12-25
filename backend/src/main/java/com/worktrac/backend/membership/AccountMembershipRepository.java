@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -126,6 +127,29 @@ public interface AccountMembershipRepository extends JpaRepository<AccountMember
     @Query("SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId "
             + "AND m.accountRole <> com.worktrac.backend.membership.AccountRole.MEMBER")
     List<Long> findStaffUserIds(@Param("accountId") Long accountId);
+
+    /**
+     * Takes this login's reminder for the day: 1 when it was free to take, 0 when one went out after
+     * {@code notSince}. One statement, so two reminders sent together can't both win, and it rolls back
+     * with the message it was taken for.
+     */
+    @Modifying
+    @Query("UPDATE AccountMembership m SET m.lastReminderAt = :now WHERE m.id = :id "
+            + "AND (m.lastReminderAt IS NULL OR m.lastReminderAt <= :notSince)")
+    int claimReminder(@Param("id") Long id, @Param("now") Instant now, @Param("notSince") Instant notSince);
+
+    /** {@link #claimReminder} for "you have a new routine". */
+    @Modifying
+    @Query("UPDATE AccountMembership m SET m.lastRoutineNoticeAt = :now WHERE m.id = :id "
+            + "AND (m.lastRoutineNoticeAt IS NULL OR m.lastRoutineNoticeAt <= :notSince)")
+    int claimRoutineNotice(@Param("id") Long id, @Param("now") Instant now, @Param("notSince") Instant notSince);
+
+    /** The login's own choice about both. By user, so nobody can set it for someone else. */
+    @Modifying
+    @Query("UPDATE AccountMembership m SET m.trainerMessagesOff = :off "
+            + "WHERE m.account.id = :accountId AND m.user.id = :userId")
+    int setTrainerMessagesOff(@Param("accountId") Long accountId, @Param("userId") Long userId,
+                              @Param("off") boolean off);
 
     void deleteByAccount_Id(Long accountId);
 

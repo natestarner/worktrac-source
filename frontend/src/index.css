@@ -2427,12 +2427,25 @@ p.routine-round-rest {
 .siri-tip-text {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  padding: var(--space-2) 0;
+  padding: var(--space-2) 0 0;
   font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--color-text);
   overflow-wrap: anywhere;
+}
+
+.siri-tip-text p {
+  margin: 0;
+}
+
+.siri-tip-text .siri-tip-first {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+}
+
+/* Its label lines up with the words above; the padding stays for the finger. */
+.btn.siri-tip-help {
+  margin-left: calc(-1 * var(--space-3));
 }
 
 .siri-tip-text strong {
@@ -3083,6 +3096,85 @@ p.routine-round-rest {
 /* Copy to...'s person checkboxes in the app's colour, not the browser's blue. */
 .copy-routine-person input[type='checkbox'] {
   accent-color: var(--color-accent-strong);
+}
+
+/* Copy to...'s "Let them know" (Pro): the switch sits level with its two lines. */
+.copy-routine-notify {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* A client on the roster: the row opens them, the bell beside it reminds them. The bell's column is kept
+   on rows without one, so the "in 4 wks" column stays straight. */
+.roster-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.roster-row-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  margin-right: var(--space-2);
+}
+
+.roster-reminded,
+.roster-reminders-off {
+  display: inline-flex;
+  color: var(--color-accent-text);
+}
+
+.roster-reminders-off {
+  color: var(--color-muted);
+}
+
+/* What the client will get, drawn as the notification it arrives as (RemindClientModal). */
+.reminder-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-subtle-bg);
+}
+
+.reminder-preview-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1), var(--elevation-hairline);
+}
+
+.reminder-preview-title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.reminder-preview-body {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  line-height: 1.4;
+}
+
+.reminder-note {
+  margin: var(--space-4) 0 var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  line-height: 1.5;
 }
 
 /* "Who's doing this?" (WhoIsDoingThisSheet): one tick-box row per person, a full 44px tap target. */

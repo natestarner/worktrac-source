@@ -46,7 +46,7 @@ describe('a shared link', () => {
     expect(meta(body, 'og:title')).toBe('Morning Burn');
     expect(meta(body, 'og:description')).toBe('About 6 min · 2 exercises · 3 rounds · Shared by Pat S.');
     expect(meta(body, 'og:url')).toBe(LINK);
-    expect(meta(body, 'og:image')).toMatch(/^https:\/\/api\.dev\.huddle\.fitness\/api\/shared\/AbCdE12345\/preview\.jpg\?v=\w+$/);
+    expect(meta(body, 'og:image')).toMatch(/^https:\/\/api\.dev\.huddle\.fitness\/api\/shared\/AbCdE12345\/preview\.jpg\?exercises=2&min=6&rounds=3&v=\w+$/);
     expect(meta(body, 'twitter:card')).toBe('summary_large_image');
     expect(body).toContain('<title>Morning Burn · Huddle</title>');
     // Still the app: a person's browser gets this page too.
@@ -58,6 +58,8 @@ describe('a shared link', () => {
     const shared = timed({ sharedBy: 'Huddle', creator: { key: 'huddle', name: 'Huddle' }, routineType: 'standard' });
     const { body } = await createHandler(site, { fetch: answering(shared) })(LINK);
     expect(meta(body, 'og:description')).toBe('2 exercises · By Huddle');
+    // A standard routine has no length to print, and its rounds aren't played.
+    expect(meta(body, 'og:image')).toMatch(/preview\.jpg\?exercises=2&v=\w+$/);
   });
 
   it('keeps a hostile name inside its tag', async () => {

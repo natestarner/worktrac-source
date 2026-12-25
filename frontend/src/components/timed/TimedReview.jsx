@@ -77,12 +77,14 @@ function usePeopleNames() {
   }, [people]);
 }
 
-// The run belongs to this person's workout in progress when that workout is open and began no later
-// than the run did. Otherwise (ended since, or a newer workout begun) the review's sets go to the
+// The run belongs to this person's workout in progress when that workout is open and is the one the
+// server put the run in (`sessionId`, TimedPlayContext). Until the server has answered (a start still
+// queued offline), it is the one that began no later than the run did. Otherwise (ended since, or a newer workout begun) the review's sets go to the
 // run's own workout on the server, and History is where they show.
 function runInLiveWorkout(queryClient, person) {
   const live = queryClient.getQueryData(queryKeys.liveSession(person.personId));
   if (!live || isSessionEnded(person.personId, live.id) || live.endedAt != null) return false;
+  if (person.sessionId != null && live.id != null) return String(live.id) === String(person.sessionId);
   if (!live.startedAt || !person.startedAt) return true;
   return Date.parse(live.startedAt) <= Date.parse(person.startedAt) + 1000;
 }

@@ -11,6 +11,7 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
+import SiriSetupButton from '../routines/SiriSetupButton';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -657,6 +658,16 @@ export default function HelpTab() {
               needs to hear the app&rsquo;s name. The same action is in the Shortcuts app and Spotlight,
               and it works with no signal once Siri has understood you. It needs iOS 16 or later.
             </p>
+            <p>
+              The first time, your iPhone asks whether to turn on Huddle&rsquo;s shortcuts, with one of
+              your routines as an example. Say the phrase with Huddle open and tap <T>Turn On</T>. If Siri
+              says Huddle hasn&rsquo;t added support for that, its Siri switch is off: open Huddle and
+              say the phrase again so your iPhone can ask once more. If it doesn&rsquo;t, open
+              Apple&rsquo;s Shortcuts app and tap the back arrow until you see its Library. Under Apps,
+              tap Huddle, then the <T>i</T> button, and turn on Siri. <T>Turn on Siri</T>{' '}
+              below takes you to Huddle&rsquo;s page there.
+            </p>
+            <SiriSetupButton />
           </>
         ) : null}
 
@@ -1419,6 +1430,7 @@ export default function HelpTab() {
             ['Offline mode', 'Pins the app offline on this device.'],
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
+            ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ['Tags', 'Create and delete the categories you tag exercises with.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
           ]}
@@ -1677,6 +1689,10 @@ export default function HelpTab() {
             moment it is <strong>their</strong> copy &mdash; changing yours afterwards does not
             change theirs, so a tweak you make for one client&rsquo;s knee stays made.
           </p>
+          <p>
+            Leave <T>Let them know</T> on and each client with their own login hears that a new
+            routine is waiting. Copy several in a row and they hear about it once an hour at most.
+          </p>
         </Note>
 
         {/* Targets on a routine (a weight and reps per exercise, shown on the client's log screen)
@@ -1698,6 +1714,18 @@ export default function HelpTab() {
             The <T>Clients</T> screen puts anyone who has <strong>never</strong> logged a workout at
             the very top, ahead of everyone who has simply been away a while. That is deliberate:
             the client who quietly never started is the one easiest to lose and hardest to notice.
+          </p>
+          <p>
+            Tap the bell beside a client to send them a reminder. You see exactly what it says before
+            it goes, and each client gets one a day at most, from you or an assistant. It arrives as a
+            notification on their iPhone if they allow those, and as an email if not. A client
+            without their own login has no bell: there is nowhere to send it. The row says when you
+            last reminded them.
+          </p>
+          <p>
+            A client can turn these off in their own <T>App settings</T> &rarr;{' '}
+            <T>Trainer reminders</T>, which covers new routines too. Their bell is then crossed out,
+            and only they can turn it back on.
           </p>
         </Note>
 

@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useTags } from '../../hooks/useTags';
 import { __resetOfflineModeForTests, isOfflinePinned } from '../../lib/offlineMode';
+import { getTrainerMessages, setTrainerMessages } from '../../api/reminders';
 import { listImports } from '../../api/dataImport';
 import { getHistory, getHistoryWindow } from '../../api/sessions';
 
@@ -39,15 +40,15 @@ vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
 vi.mock('../../api/sessions', () => ({ getHistory: vi.fn(), getHistoryWindow: vi.fn() }));
 vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepperIncrements: vi.fn() }));
+vi.mock('../../api/reminders', () => ({ getTrainerMessages: vi.fn(), setTrainerMessages: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useTags', () => ({ useTags: vi.fn() }));
 
 // The Data card participates in the query cache (an undo invalidates everything derived from
 // sets), so the component needs a provider. One helper rather than a wrapper repeated per test.
-function renderTab(section) {
+function renderTab(section, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   mockRoute.section = section;
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <AppSettingsTab />
@@ -368,6 +369,43 @@ describe('AppSettingsTab as a member', () => {
 
   // A sibling's rest-timer preference is not information a member needs, and their own row must
   // stay live -- turning the timer off mid-workout must not require the owner.
+  // Asked of nobody who has no trainer: this household is on Plus.
+  it('has no trainer reminders on a family plan', async () => {
+    renderTab();
+    await screen.findByText('Units');
+    expect(screen.queryByText(/reminders/i)).not.toBeInTheDocument();
+    expect(getTrainerMessages).not.toHaveBeenCalled();
+  });
+
+  it('lets a client turn their trainer’s reminders off', async () => {
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      account: { id: 1, defaultUnit: 'lb', plan: 'PRO', vocab: { owner: 'trainer', member: 'client' } },
+    });
+    getTrainerMessages.mockResolvedValue({ on: true });
+    setTrainerMessages.mockResolvedValue({ on: false });
+    renderTab();
+    expect(await screen.findByRole('link', { name: /Trainer reminders\s*On/ })).toBeInTheDocument();
+    cleanup();
+
+    renderTab('reminders');
+    const reminders = await screen.findByRole('switch', { name: 'Reminders' });
+    expect(reminders).toBeChecked();
+    fireEvent.click(reminders);
+    await waitFor(() => expect(reminders).not.toBeChecked());
+    expect(setTrainerMessages).toHaveBeenCalledWith(false);
+  });
+
+  // Seen on lower: a reload right after switching it off restored the copy saved just before.
+  it('checks trainer reminders again rather than trusting a copy saved moments ago', async () => {
+    useAuth.mockReturnValue({ ...useAuth(), account: { id: 1, defaultUnit: 'lb', plan: 'PRO' } });
+    getTrainerMessages.mockResolvedValue({ on: false });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(['trainer-messages'], { on: true });
+    renderTab('reminders', client);
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Reminders' })).not.toBeChecked());
+  });
+
   it('shows only their own rest-timer row, still interactive', async () => {
     renderTab('rest');
     await screen.findAllByText('Samuel');
