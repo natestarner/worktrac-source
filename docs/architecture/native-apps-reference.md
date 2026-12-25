@@ -624,7 +624,7 @@ secrets sign and upload as Huddle.
   fastlane without moving any decision.
 - **One Xcode major everywhere, chosen loudly.** Every macOS job (`mobile-ci`, `mobile-flows`,
   the release's `ios`) runs on the runner label for that major (`xcode-27`) and calls
-  `scripts/select-xcode.sh 27`, which picks the newest non-beta install and **fails** if there is
+  `scripts/select-xcode.sh 27.0`, which picks the newest non-beta install and **fails** if there is
   none or it lacks that major's iOS SDK. The old step fell back silently to the image default, so builds
   31 and earlier went up on the iOS 26.2 SDK, and Apple warned that from April 2027 uploads need
   the iOS 27 SDK or later (ITMS-90725). Each new Xcode major means bumping the label and the
@@ -636,13 +636,17 @@ secrets sign and upload as Huddle.
   went back to Xcode 26 on Intel Macs from then until this move, so 2.3.0 (build 77) carries the iOS 26.5
   SDK, while 2.2.0 (build 62) carried 27.3. If the shortage returns before April 2027, reverting the commit
   that moved them here is a safe way out; after that Apple refuses such a build.
+  **Which 27.** 27.0, though the Macs carry newer ones. Pictures from the iPhone Duo simulator on
+  2026-12-25: built with 27.3, the login card ran under the clock and Wi-Fi symbol down the phone's right
+  side; built with 27.0, iOS keeps the app to their left. Before moving to 27.1 or later, the pages must
+  leave room for a one-sided `safe-area-inset-right`, and Apple then wants iPhone Duo screenshots too.
+  If GitHub drops 27.0 from its Macs first, the build fails loudly here.
 - **What the iOS 27 SDK changes for Huddle.** Almost everything on screen is the web page, which looks the
   same whichever SDK built the app. What does depend on it:
   - Scenes are required (`SceneDelegate.swift`) and so is a launch screen; Huddle has both.
   - **iPhone Duo** (the folding one): built with 26 the app sits in a small centered window; with 27.0 it
     stops at the status bar; with 27.1 or later it fills the screen, with the status bar down one side. So
-    the left and right safe areas differ, and `mobile-ci`'s `iPhoneDuo` pictures are there to be looked at.
-    Apple also asks for iPhone Duo screenshots from April 2027.
+    the left and right safe areas differ. `mobile-ci` takes a picture of it folded; nothing opens it there.
   - **Dynamic Island in landscape and on iPhone Duo**: built with 26, iOS shows the `minimal` view there;
     with 27 it shows the compact pair in less width. Never leave `compactTrailing` empty: iOS 27 draws a gap.
 - **`scripts/check-ios-upload.sh` looks inside the signed app before it goes to Apple**: every bundle built

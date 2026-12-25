@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Selects the newest RELEASED Xcode of one version, major (27) or minor (27.0), on a GitHub macOS runner, and fails the job
-# if there is none or if it doesn't carry that version's iOS SDK.
+# Selects the newest RELEASED Xcode of one version, major (27) or minor (27.0), on a GitHub macOS runner,
+# and fails the job if there is none or if it doesn't carry that version's iOS SDK.
 #
 #   bash scripts/select-xcode.sh 27.0
 #
