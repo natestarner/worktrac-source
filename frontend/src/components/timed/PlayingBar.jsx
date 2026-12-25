@@ -15,7 +15,7 @@ import PartsBar from './PartsBar';
 // The mini player (phase 4, reworked from the player hand-off, Dec 10, and slimmed in Duet loop 4,
 // Dec 21): what the session bar shows while a timed routine plays and the player is not on screen.
 // One 52px row in the session bar's place and at its height, in the surface color with a top border:
-// the parts as one unlabeled line along the top edge, the step's 36px picture (the next one, faded
+// the parts as one unlabeled line along the top edge (the bottom one on a phone), the step's 36px picture (the next one, faded
 // under "Next", while resting), its name and note, where the run is, the big time, and ONE button for
 // what the moment needs (Pause/Play, Done, "1 of 3", Next, Start, Review).
 //

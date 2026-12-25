@@ -4892,6 +4892,7 @@ button.person-row {
 }
 
 /* The tabs' icons are a phone's ("Phone chrome"); across the top the tabs are words alone. */
+.tab-marker,
 .tab-icon {
   display: none;
 }
@@ -10979,8 +10980,19 @@ button.person-row {
 }
 
 @media (max-width: 599px) {
+  /* 62px of tabs, of which up to 10px sit in the home indicator's strip: that strip is 34px and the
+     indicator itself takes the bottom 13. So the tabs are taller without taking the room from the page,
+     and this is only what they take above the strip. */
   :root {
-    --tab-bar-height: 50px;
+    --tab-bar-dip: min(10px, env(safe-area-inset-bottom));
+    --tab-bar-height: calc(62px - var(--tab-bar-dip));
+  }
+
+  /* A very short window (an iPhone SE's browser) with a workout running: the page needs the room more. */
+  @media (max-height: 560px) {
+    :root {
+      --tab-bar-height: calc(54px - var(--tab-bar-dip));
+    }
   }
 
   /* No tabs on the page, no room for them: signed out, the admin portal, and the full-page screens
@@ -10997,9 +11009,39 @@ button.person-row {
     bottom: 0;
     z-index: var(--z-bottom-bar);
     overflow: visible;
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background: var(--color-surface);
+    padding: 0 env(safe-area-inset-right) calc(env(safe-area-inset-bottom) - var(--tab-bar-dip)) env(safe-area-inset-left);
     border-top: 1px solid var(--color-border);
+    background: none;
+  }
+
+  /* The page passes softly behind the bars. Faint on purpose: a muted label still has to clear 4.5:1
+     over a white exercise picture in dark mode, so the bars are nearly solid, and more so at the bottom.
+     On ::before, because a backdrop-filter on the bar itself would trap anything `fixed` inside it. */
+  .tabs-nav-bar::before,
+  .session-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+
+  .tabs-nav-bar::before {
+    background: linear-gradient(
+      color-mix(in srgb, var(--color-surface) 92%, transparent),
+      color-mix(in srgb, var(--color-surface) 97%, transparent) 60%
+    );
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .tabs-nav-bar::before,
+    .session-bar::before {
+      background: var(--color-surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
   .tabs-nav-bar .seg {
@@ -11008,7 +11050,8 @@ button.person-row {
     gap: 0;
     width: 100%;
     /* The top border is inside the reserved height. */
-    height: calc(var(--tab-bar-height) - 1px);
+    height: calc(var(--tab-bar-height) + var(--tab-bar-dip) - 1px);
+    position: relative;
     padding: 0;
     border-radius: 0;
     background: none;
@@ -11019,11 +11062,12 @@ button.person-row {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
+    position: relative; /* over the marker */
     min-width: 0;
     min-height: 0;
     height: 100%;
-    padding: var(--space-1) 0 0;
+    padding: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
@@ -11036,25 +11080,94 @@ button.person-row {
   .tabs-nav-bar .seg-item.is-active {
     background: none;
     box-shadow: none;
-    color: var(--color-accent-text);
+    color: var(--color-text);
+  }
+
+  /* Nate's pick (Dec 25): a quiet gray block, never the accent, which read as harsh this large. The
+     chosen tab is told apart by the block, the filled icon and the darker name as well as by color. */
+  .tab-marker {
+    display: block;
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    width: 20%;
+    transform: translateX(calc(var(--active-tab) * 100%));
+    transition: transform var(--dur-slow) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+  }
+
+  .tab-marker::before {
+    content: '';
+    position: absolute;
+    inset: 0 3px;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  }
+
+  .tab-marker--none {
+    opacity: 0;
   }
 
   .tab-icon {
     display: block;
-    height: 23px;
+    position: relative;
+    height: 24px;
   }
 
-  /* The lit tab is told apart by shape as well as color. */
-  .tabs-nav-bar .is-active .tab-icon svg {
-    fill: color-mix(in srgb, currentColor 18%, transparent);
+  .tab-icon svg {
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+  }
+
+  .tab-icon svg + svg {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  .is-active .tab-icon {
+    color: var(--color-accent-text);
+  }
+
+  .is-active .tab-icon svg {
+    opacity: 0;
+  }
+
+  .is-active .tab-icon svg + svg {
+    opacity: 1;
+    transform: none;
   }
 
   /* On the tabs, not on the edge of the screen: they take the home indicator's strip. */
   .session-bar {
-    bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+    /* Its bottom line lies on the tabs' top one, so no sliver of page shows between the two where a
+       screen's pixels don't divide evenly. */
+    bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) - 1px);
     padding-bottom: 0;
-    /* Upward only: the ordinary shadow fell on the tabs and split the two into separate bars. */
-    box-shadow: 0 -6px 16px -8px rgb(0 0 0 / 0.16);
+    border-bottom: 1px solid var(--color-border);
+    background: none;
+    /* None: it fell on the tabs and split the two into separate bars. */
+    box-shadow: none;
+  }
+
+  .playing-bar {
+    background: none;
+  }
+
+  /* The rest line, and a timed routine's parts, are the divider between the bar and the tabs. */
+  .session-bar-progress {
+    top: auto;
+    bottom: -1px;
+    height: 2px;
+  }
+
+  .playing-bar-parts {
+    top: auto;
+    bottom: -1px;
+  }
+
+  .playing-bar-parts .parts-bar-track {
+    height: 2px;
   }
 
   .routine-page-bar {
