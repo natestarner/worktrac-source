@@ -50,7 +50,7 @@ test.describe('App Settings', () => {
 
     await openProfile(page);
     await (await openPersonSheet(page, 'Sam')).getByRole('button', { name: 'Remove Sam' }).click();
-    await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Remove' }).click();
     await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toHaveCount(0);
 
     // Switch default unit to kg.
@@ -100,8 +100,8 @@ test.describe('App Settings', () => {
     await (await openPersonSheet(page, 'Sam')).getByRole('button', { name: 'Remove Sam' }).click();
     await expect(page.getByRole('heading', { name: 'Remove Sam?' })).toBeVisible();
     const confirm = page.getByRole('dialog', { name: 'Remove Sam?' });
-    await expect(confirm).toContainText('This permanently deletes all of their sessions, sets, routines, and setup values.');
-    await confirm.getByRole('button', { name: 'Delete' }).click();
+    await expect(confirm).toContainText('This permanently deletes all of their workouts, their own routines and their setup values.');
+    await confirm.getByRole('button', { name: 'Remove' }).click();
     // Scoped to .person-pill-bar for the same reason as the earlier /Sam/ checks in this
     // file: an unscoped match can also catch the header's account-holder dropdown trigger
     // or a per-person settings control showing the same name elsewhere on screen.
