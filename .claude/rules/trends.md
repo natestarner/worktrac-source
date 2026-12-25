@@ -27,7 +27,7 @@ Narrative: `docs/architecture/trends.md`.
 | est. 1RM / rank value | `formulas.js#epley`, `#comparableValue` | `EpleyCalculator`, `SetMeasures` | `set-measures-cases.json` |
 | pounds | `formulas.js#weightLb`, `#toLb` | `SetMeasures#weightLb`, `UnitConverter` | same |
 | session volume | `sessionVolume.js` | `SessionVolume` | `session-volume-cases.json` |
-| does it rank | `ranksOnValue`, `ranksOnWeight` | same names | `set-measures-cases.json` |
+| does it rank (never a lift of 0 reps: it failed) | `ranksOnValue`, `ranksOnWeight` | same names | `set-measures-cases.json` |
 | active time | `activeSeconds` | same name | same |
 
 - **Nothing else re-derives these.** Cases are in `shared/record-rules/`, run by both suites, with no
@@ -73,6 +73,8 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 
 ## Ranges and empty states
 
+- **The streak ignores the range**: every week trained, one rule for Trends, the roster and the
+  end-of-workout line. On Free it may reach the window's edge: `streakMayBeLonger`, "13+ weeks".
 - The heatmap (182 days) and records ignore the range. **No `weeks` on the records endpoint or key.**
 - **`hasAnyHistory` is read BEFORE the Free clamp.** Three empty states: never trained, nothing in this
   range, nothing in range with more behind the window (`HistoryWindowNotice`).

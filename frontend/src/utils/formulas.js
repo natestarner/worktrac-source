@@ -167,16 +167,23 @@ export function comparableValue(set) {
 // any PR flag that reads it). A weight not recorded (a timed routine's step saved by someone with
 // no weight to use, phase 5) knows only its reps. A Countdown's hold DOES rank on its time (Nate,
 // Dec 8: the review lets the time be lowered, so one left as it is was held for the whole
-// countdown). Mirrors SetMeasures.java#ranksOnValue, pinned by the shared "ranks" cases.
+// countdown). A lift with 0 reps never does: it is a failed attempt, and 1,000 lb x 0 took "New PR!" for
+// top weight and est. 1RM (Duet, 2026-12-25). Mirrors SetMeasures.java#ranksOnValue, pinned by the
+// shared "ranks" cases.
 export function ranksOnValue(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded;
+  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
+}
+
+// A hold carries reps 0, so its time is what says it was done.
+function didWork(set) {
+  return set.durationSeconds != null || Number(set.reps) > 0;
 }
 
 // Whether a set competes for the records ranked by its LOAD (top weight, Heaviest load held) and
-// counts toward volume. A Countdown's load is real; an unrecorded weight is not. Mirrors
-// SetMeasures.java#ranksOnWeight.
+// counts toward volume. A Countdown's load is real; an unrecorded weight, or one never lifted (0 reps),
+// is not. Mirrors SetMeasures.java#ranksOnWeight.
 export function ranksOnWeight(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded;
+  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
 }
 
 // Seconds of work a set records: a hold's duration, or the time a timed routine's rep step took

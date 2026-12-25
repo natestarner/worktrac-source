@@ -1285,6 +1285,10 @@ export default function HelpTab() {
             reps instead. And a <strong>hold</strong> has no rep count to estimate from, and ranks
             on seconds.
           </p>
+          <p>
+            A lift saved with <strong>0 reps</strong> is a missed attempt. It stays in your history, and it
+            is never a record.
+          </p>
         </Note>
       </Section>
 
@@ -1297,6 +1301,12 @@ export default function HelpTab() {
           The <strong>4wk / 12wk / All</strong> buttons at the top set the range for the charts. Every
           chart also carries a <strong>?</strong> that explains its own marks in plain English. Tap
           it whenever a chart surprises you.
+        </p>
+        <p>
+          <strong>Streak</strong> is how many weeks in a row you have trained, and it counts them all, not
+          just the range you picked. A week you haven&rsquo;t trained in yet doesn&rsquo;t end it until the
+          week is over. On <T>Free</T> it can show <strong>13+ weeks</strong>: that is as far back as Free
+          shows, so it may be longer.
         </p>
 
         <h3 className="help-h3">The consistency grid</h3>

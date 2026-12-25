@@ -3447,7 +3447,7 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
   // parseFloat happily returns -50 for a typed "-50", and LogSetRequest answers a negative weight
   // with a 400 -- which shouldRetryWrite treats as terminal, so an offline-queued set would be
   // DISCARDED rather than corrected. Clamping here is what keeps an unloggable number off the wire.
-  it('clamps a typed negative weight to zero rather than letting it reach the wire', async () => {
+  it('takes a typed minus as nothing, so no negative weight reaches the wire', async () => {
     const draft = typedDraft({ weight: 135 });
     useAppState.mockReturnValue(draft);
     renderExerciseDetail();
@@ -3455,9 +3455,12 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
     const input = await screen.findByLabelText('Weight (lb)');
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: '-50' } });
+    expect(input).toHaveValue('135');
+    expect(screen.getByText('Numbers only')).toBeInTheDocument();
     fireEvent.blur(input);
 
-    expect(draft.setDraft).toHaveBeenCalledWith(expect.objectContaining({ weight: 0, source: 'user' }));
+    expect(draft.setDraft).not.toHaveBeenCalledWith(expect.objectContaining({ weight: -50 }));
+    expect(draft.setDraft).not.toHaveBeenCalledWith(expect.objectContaining({ weight: 0 }));
   });
 
   it('marks the weight decrement as at its bound once the weight is zero', async () => {

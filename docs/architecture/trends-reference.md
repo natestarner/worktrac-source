@@ -71,6 +71,14 @@ backend and frontend for that reason; don't drop either entry.
 - `ExerciseSummaryDto.bestSessionVolumeLb` is the pre-kinds field, kept only so a stale cached
   bundle mid-deploy doesn't read `undefined` as "no prior" and celebrate every first set.
 
+### A lift of 0 reps ranks for nothing
+
+It is how people record a missed attempt. 1,000 lb x 0 took "New PR!" for top weight and est. 1RM
+(Epley returns the weight itself at 0 reps; Duet, 2026-12-25). `ranksOnValue` and `ranksOnWeight` say no
+on both sides, so it is in no record, badge, hint, trend point or volume, and old ones dropped out with
+no migration. It stays in History as x 0 and in the week's set count. A hold also stores 0 reps, so the
+test is "has a time, or some reps", never the reps alone.
+
 ## Weight 0 is a bodyweight lift, and it breaks every weight-based metric
 
 `SetMeasures#comparableLb` returns the **rep count** instead of an Epley estimate when
@@ -286,6 +294,19 @@ so it cannot reach what it is hiding. `TrendsTab` renders `HistoryWindowNotice` 
 grid ignores the range toggle and is therefore clipped on all of them — but the range-specific lead
 ("this range shows…") appears only when the selected range really does reach past the window,
 since at 4wk and 12wk the charts for that range are complete and the lead would be false.
+
+### The streak never follows the range
+
+It is the person's whole run of weeks, wherever it is shown: Trends at any range, the Clients page and
+the end-of-workout line. All three read one rule (`WeeklyStreak.java`, `trendsOverview`: weeks start
+Monday, and a current week with nothing yet doesn't break it). Trends used to stop at the range on
+screen and the roster at 26 weeks, so two years of training read 12, 27 and 105 (Duet, 2026-12-25).
+
+- **The roster still reads 26 weeks for everyone**, then in one more query the older workouts of only
+  those whose streak runs off the end (`workoutTimesBefore`). Five queries at most, whatever its size.
+- **On Free the device holds only the History window**, so a streak that reaches its edge with older
+  workouts behind it is `streakMayBeLonger`: "13+ weeks", "At least 13 weeks in a row". Never the
+  bare number, which reads as a streak that began then.
 
 ## The muscle map: one set per main muscle, half per helper
 

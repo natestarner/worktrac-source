@@ -103,7 +103,7 @@ export default function TimedReview() {
   const queryClient = useQueryClient();
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, activePersonId, setRestTimer, selectPerson } = useAppState();
+  const { endRoutineFor, activePersonId, setRestTimer, selectPerson, setLastTab } = useAppState();
   const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
   const { exercises } = useExercises();
 
@@ -233,7 +233,11 @@ export default function TimedReview() {
     }
     play.clear();
     // The sheet's routine choices act on the person on screen, so the phone moves to whoever it asks.
-    if (you && String(you.person.personId) !== String(activePersonId)) selectPerson?.(you.person.personId);
+    // Log is made their last tab, since the switch itself goes there (AppShell) after this navigate.
+    if (you && String(you.person.personId) !== String(activePersonId)) {
+      selectPerson?.(you.person.personId);
+      setLastTab?.(LOG_PATH);
+    }
     navigate(LOG_PATH);
     if (you) {
       // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.

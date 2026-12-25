@@ -94,6 +94,12 @@ describe('setPrTypes', () => {
     expect(setPrTypes(LOADED, NOTHING)).toEqual(['heaviest', 'est1rm']);
   });
 
+  // Duet, 2026-12-25: a missed attempt at 1,000 lb got "New PR!" for top weight and est. 1RM.
+  it('gives a failed lift nothing, however heavy', () => {
+    expect(setPrTypes({ weight: 1000, reps: 0, unit: 'lb' }, { comparable: 200, heaviestLb: 185 })).toEqual([]);
+    expect(setPrTypes({ weight: 1000, reps: 0, unit: 'lb' }, {})).toEqual([]);
+  });
+
   it('tolerates a missing set', () => {
     expect(setPrTypes(null, NOTHING)).toEqual([]);
   });

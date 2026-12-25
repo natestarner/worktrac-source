@@ -418,6 +418,14 @@ pop an unrequested keypad over a mouse-and-keyboard session.) It commits on blur
 every keystroke — see the component's header comment for why a plain controlled input can't
 support typing a decimal digit by digit.
 
+**What can't be part of the number is refused as it is typed, with the reason under the row**
+(`utils/typedNumber.js`, shared with the targets' `TargetField`). The box used to take anything and read
+it with `parseFloat` on blur, so 1,250 was saved as 1, 62,5 as 62, letters as 0 and 5.5 reps as 6
+(Duet, 2026-12-25). Refused in `beforeinput`, so the selected prefill stays selected, and again in
+`change` for a paste. A comma is a decimal point on many phones: it is one unless three digits follow a
+number of one to three digits, which can only be thousands, since a weight has two decimals at most. A
+lone "." puts the number back; an emptied box is still 0.
+
 ## The second stepper's meaning is the whole endurance feature
 
 `isDuration = exercise.trackingType === 'duration'` is the single flag. Same screen, same two
