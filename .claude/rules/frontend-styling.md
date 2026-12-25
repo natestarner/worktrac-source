@@ -65,7 +65,7 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 - **While a field that opens a keyboard has focus, every bottom bar is `display: none`** (phones and touch
   screens) and its room stays reserved, so nothing moves. Don't show one over the keyboard.
 - **One `position: fixed` box, never stacked siblings.** The phone's tabs are the one exception, because
-  their height is a constant (`--tab-bar-height`). Its height never changes when the timer
+  their height is a constant (`--tab-bar-height`). The chosen tab's block is gray, never the accent. Its height never changes when the timer
   starts, and it **reserves** its space.
 - **The bar itself sets `--bottom-bar-height` on `document.documentElement`**: `ServiceWorkerUpdater`
   and `Toast` need it too. Tests must check that the END of a scrolling page clears the bar.

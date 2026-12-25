@@ -153,6 +153,15 @@ doc). Everything wider keeps the chrome above.
   account button, and the refresh line hangs from its box, which would otherwise be empty.
 - **"Go Plus" and "Add a person" are in the account menu** on phones: the first lost its row, and the
   second's pill is scrolled out of sight with three or more people.
+- **The look (Nate, 2026-12-25).** First try: "it feels like there is something missing". A floating
+  rounded bar "looks unprofessional", and a tab that opened to show its name was "so cool" but every name
+  showing is "most intuitive". So: full width, nearly solid with a soft blur, a gray block that slides to
+  the chosen tab, its icon filled in with the accent. Never a solid accent block: "harsh".
+- **The tabs are 62px but take 52 on a phone with a home indicator**: 10px of them sit in its 34px strip
+  (`--tab-bar-dip`), over the indicator's own 13. Browsers have no strip, so there they take all 62, or 54
+  in a window 560px tall or less.
+- **The bar above laps the tabs by 1px**, and its rest line (or a timed routine's parts) lies on that seam
+  as the divider. Without the lap a sliver of page showed there at some screen densities.
 - **`--tab-bar-height` is 0 when there are no tabs on the page** (signed out, admin, the full-page
   screens), so a toast there doesn't float over nothing.
 - **The bars hide while a field has focus.** In the app the page ends at the keyboard's top, so they would

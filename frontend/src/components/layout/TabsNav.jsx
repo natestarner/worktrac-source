@@ -1,24 +1,38 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
-import { IconClipboardList, IconClock, IconDumbbell, IconTrendingUp, IconTrophy } from '../shared/icons';
+import { nativeHaptic } from '../../lib/native';
+import {
+  IconClipboardList,
+  IconClipboardListFilled,
+  IconClock,
+  IconClockFilled,
+  IconDumbbell,
+  IconDumbbellFilled,
+  IconTrendingUp,
+  IconTrendingUpFilled,
+  IconTrophy,
+  IconTrophyFilled,
+} from '../shared/icons';
 
 const TABS = [
   // tourAnchor is undefined on every tab but Log -- spread as data-tour-anchor={tab.tourAnchor}
   // below, so `undefined` simply renders no attribute at all and no per-tab branch is needed.
-  { path: '/app/log', label: 'Log', icon: IconDumbbell, tourAnchor: TOUR_ANCHORS.LOG_TAB },
-  { path: '/app/history', label: 'History', icon: IconClock },
-  { path: '/app/prs', label: 'PRs', icon: IconTrophy },
-  { path: '/app/routines', label: 'Routines', icon: IconClipboardList },
-  { path: '/app/trends', label: 'Trends', icon: IconTrendingUp },
+  { path: '/app/log', label: 'Log', icon: IconDumbbell, filled: IconDumbbellFilled, tourAnchor: TOUR_ANCHORS.LOG_TAB },
+  { path: '/app/history', label: 'History', icon: IconClock, filled: IconClockFilled },
+  { path: '/app/prs', label: 'PRs', icon: IconTrophy, filled: IconTrophyFilled },
+  { path: '/app/routines', label: 'Routines', icon: IconClipboardList, filled: IconClipboardListFilled },
+  { path: '/app/trends', label: 'Trends', icon: IconTrendingUp, filled: IconTrendingUpFilled },
 ];
 
 // Drawn on phones only (index.css, "Phone chrome"): the tabs across the top of a wider screen are words
-// alone. Decoration, so the label stays the tab's whole accessible name.
-function TabIcon({ icon: Icon }) {
+// alone. Decoration, so the label stays the tab's whole accessible name. Both drawings are always there,
+// one on the other, so the chosen tab's icon fills in with a fade.
+function TabIcon({ icon: Icon, filled: Filled }) {
   return (
     <span className="tab-icon" aria-hidden="true">
-      <Icon size={23} />
+      <Icon size={24} />
+      <Filled size={24} />
     </span>
   );
 }
@@ -61,6 +75,8 @@ export default function TabsNav({ logPath = '/app/log' }) {
   const openAtTop = (e) => {
     // Opening it in a new browser tab or window leaves this page where it is.
     tapped.current = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+    // A light tap to feel, in the iPhone app only, and only when it changes the tab.
+    if (tapped.current && !e.currentTarget.hasAttribute('aria-current')) nativeHaptic('tap');
   };
   useLayoutEffect(() => {
     if (!tapped.current) return;
@@ -69,9 +85,18 @@ export default function TabsNav({ logPath = '/app/log' }) {
   }, [location]);
   const routineFromLog = pathname.startsWith('/app/routines/') && state?.from === 'log';
   const onLog = pathname === '/app/log' || pathname.startsWith('/app/log/') || routineFromLog;
+  // Which tab the sliding block is behind; none on a page that belongs to no tab (App settings).
+  const activeTab = onLog ? 0 : TABS.findIndex((tab) => pathname === tab.path || pathname.startsWith(`${tab.path}/`));
   return (
     <div className="tabs-nav-bar">
       <nav className="seg" aria-label="Sections">
+        {/* The block behind a phone's chosen tab. It moves by its own width, a fifth of the row, so
+            nothing is measured. Only CSS draws it (index.css, "Phone chrome"). */}
+        <span
+          className={`tab-marker${activeTab < 0 ? ' tab-marker--none' : ''}`}
+          style={{ '--active-tab': Math.max(activeTab, 0) }}
+          aria-hidden="true"
+        />
         {TABS.map((tab) =>
           tab.path === '/app/log' ? (
             <Link
@@ -82,7 +107,7 @@ export default function TabsNav({ logPath = '/app/log' }) {
               onClick={openAtTop}
               className={['seg-item', onLog && 'is-active', 'pressable'].filter(Boolean).join(' ')}
             >
-              <TabIcon icon={tab.icon} />
+              <TabIcon icon={tab.icon} filled={tab.filled} />
               {tab.label}
             </Link>
           ) : (
@@ -96,7 +121,7 @@ export default function TabsNav({ logPath = '/app/log' }) {
               }
               aria-current={routineFromLog && tab.path === '/app/routines' ? false : undefined}
             >
-              <TabIcon icon={tab.icon} />
+              <TabIcon icon={tab.icon} filled={tab.filled} />
               {tab.label}
             </NavLink>
           ),
