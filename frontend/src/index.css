@@ -6726,6 +6726,11 @@ button.person-row {
       font-size: var(--text-2xl);
     }
 
+    /* A time beside a weight has an even half, not the weight's larger share. */
+    .stepper-pair--time > .stepper-row:not(:only-child) .stepper-value.stepper-value--fit-0 {
+      font-size: var(--text-xl);
+    }
+
     .stepper-pair > .stepper-row:not(:only-child) .stepper-value--fit-1 {
       font-size: var(--text-lg);
     }
@@ -10705,6 +10710,38 @@ button.person-row {
 
 .stepper-value.stepper-value--fit-2 {
   font-size: var(--text-xl);
+}
+
+/* Five characters are the everyday ones, "36:30" and "172.5", and at full size the last was cut. */
+.stepper-value.stepper-value--fit-0 {
+  font-size: 28px;
+}
+
+/* The narrower boxes: a sheet's (64px), and a phone on its side (56px). */
+.stepper-value-sm.stepper-value--fit-0 {
+  font-size: var(--text-xl);
+}
+
+.stepper-value-sm.stepper-value--fit-1 {
+  font-size: var(--text-lg);
+}
+
+.stepper-value-sm.stepper-value--fit-2 {
+  font-size: var(--text-base);
+}
+
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 999px) and (max-height: 900px) {
+  .stepper-pair .stepper-value.stepper-value--fit-0 {
+    font-size: var(--text-lg);
+  }
+
+  .stepper-pair .stepper-value.stepper-value--fit-1 {
+    font-size: var(--text-base);
+  }
+
+  .stepper-pair .stepper-value.stepper-value--fit-2 {
+    font-size: var(--text-sm);
+  }
 }
 
 /* N32: "+ Add weight" on a bodyweight move, under the reps, until it is asked for. */
