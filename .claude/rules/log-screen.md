@@ -86,7 +86,7 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
   recorded synchronously. An off-script set credits the first position only if none is recorded.
 - **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
   save and `history`'s refetch, so a step just logged would count as skipped.
-- Un-greening is explicit (Remove on "Session exercises"); deleting sets one by one leaves it done.
+- Un-greening is explicit (Remove on "This workout"); deleting sets one by one leaves it done.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
   nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
@@ -101,8 +101,8 @@ The card renders above both the picker and the exercise, and both are normal mid
 nothing in it is gated on `selectedExercise`. `End routine` is reachable from step 1.
 
 - **Exactly one Next is on screen.** Under 600px it is the bar's, on every tab; from 600px it is the
-  card's panel on Log and the bar's elsewhere. Where the bar is taken (`barHasNext` false: a timed run,
-  a past workout being edited) the card shows its own. Change one side and check the other.
+  card's panel on Log and the bar's elsewhere. Where the bar is taken (`barHasNext` false: a timed run)
+  the card shows its own. Change one side and check the other.
 - **`End routine` becomes a tinted `Finish routine` only when every exercise has its check.** The
   bar then shows `Finish` at every size, in place of `End workout`. No finish block in the card: Nate
   turned one down.
@@ -163,19 +163,24 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   portrait page "landscape" and the form collapsed to 0px. Same for any height-based query
   (`docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`).
 - The empty sets column (`.log-sets-empty`) shows only in that layout and not while loading. A test
-  for "the list is showing" looks for `.log-sets-list`, not the "This session" heading.
+  for "the list is showing" looks for `.log-sets-list`, not the "This workout" heading.
 
 ## Editing a past workout
 
 - **The wrapper `<section>` and body `<div>` always render; only classes toggle**, or the picker and
   exercise remount and lose state.
-- **The day says which workout this is**: `PastWorkoutHeader`'s "Editing {day}" (e2e selects by it) and
-  "Goes into {day}" under Log set. Keep both; the header scrolls away.
-- `PastSessionTimes.jsx` (the Date and time sheet) is one gated write on Save. The calendar and Start
+- **The day says which workout this is**: `PastWorkoutHeader`'s date, never "Today", and
+  "Goes into {day}" under Log set. Keep both; the header scrolls away. With an exercise open the card is
+  one line (`slim`), so Log set is on a phone's screen.
+- `PastSessionTimes.jsx` (the Date and time sheet) is one gated write on Save. The day and Start
   move the whole workout; End moves only the end (`endIsoFor`). It saves nothing when half-typed
   (`validity.badInput`), which would clear the length. No End and no Delete while in progress.
-- **Tapping any other tab closes it** (`TabsNav`'s `onLeaveLog`): left open, the next set meant for
-  today went into the old workout. A reload and a person switch keep it.
+- **It closes on every way out**: another screen or a reload (`AppShell`, `keepsPastWorkoutOpen`), a
+  person switch and a routine start (the reducer). Left open, the next set meant for today went into the
+  old workout. So the app never reloads itself for an update while it is open.
+- **No routine mixes with it**: `LogTab` offers none to start, and puts a running one away until Done.
+- **Its sheet and "Log a past workout" ask with the same rows, `WorkoutWhen.jsx`**; the button stays in
+  view in `.when-foot`.
 - **Delete workout waits for the outbox** (`hasUnsyncedWrites`), then leaves only after the server
   answers.
 - **`UPDATE_EDITING_SESSION` takes a `personId` and checks the session id**, so a late answer can't

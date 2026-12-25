@@ -52,7 +52,7 @@ see `.claude/rules/offline-internals.md`.
 `setQueryData`, which stamps `dataUpdatedAt = Date.now()` on a value the client invented — so once it
 survives a reload it satisfies every staleness check and nothing ever fetches the real session id.
 `contextSessionId` then stays null *after* connectivity returns and the outbox has drained, and the
-person's synced sets are missing from "This session" entirely. `useLiveSession`'s `staleTime` is a
+person's synced sets are missing from "This workout" entirely. `useLiveSession`'s `staleTime` is a
 function for exactly this reason — don't flatten it back to a number
 (`docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md`).
 
@@ -69,7 +69,7 @@ A pending row leaves `pendingBeforeSession` the instant its mutation reports `su
 (`isUnsyncedWrite`). Nothing else was putting it back: on the FIRST set of a workout `onMutate` had
 no session id to write an optimistic `sessionSets` row against, and `contextSessionId` was still
 null pending a `liveSession` refetch. So the set vanished for **two sequential round trips** and the
-"This session" card unmounted around it. The same `null -> real` key flip cold-keyed
+"This workout" card unmounted around it. The same `null -> real` key flip cold-keyed
 `exerciseSummary`, dropping the summary cards to skeletons and blinking the steppers through an em
 dash (`prefill` derives from `summary.lastSession`).
 
@@ -166,7 +166,7 @@ That is a narrowing, not a merge: keep them as two functions. Folding the celebr
 `historyPrFlags` would make it depend on a cache that freezes offline — the exact thing
 `mergeBestWithLocalSets` exists to work around.
 
-### One fold now feeds History, the Log screen and Session exercises
+### One fold now feeds History, the Log screen and This workout
 
 `historyPrFlags.js#buildHistoryPrFlags(history, { liveSession, exerciseId })` is the single
 derivation behind every record badge. The old objection to putting it on the log screen — that it
@@ -417,6 +417,14 @@ buffer" flag; the native input gets the same behaviour from the platform, for fr
 pop an unrequested keypad over a mouse-and-keyboard session.) It commits on blur/Enter, not on
 every keystroke — see the component's header comment for why a plain controlled input can't
 support typing a decimal digit by digit.
+
+**What can't be part of the number is refused as it is typed, with the reason under the row**
+(`utils/typedNumber.js`, shared with the targets' `TargetField`). The box used to take anything and read
+it with `parseFloat` on blur, so 1,250 was saved as 1, 62,5 as 62, letters as 0 and 5.5 reps as 6
+(Duet, 2026-12-25). Refused in `beforeinput`, so the selected prefill stays selected, and again in
+`change` for a paste. A comma is a decimal point on many phones: it is one unless three digits follow a
+number of one to three digits, which can only be thousands, since a weight has two decimals at most. A
+lone "." puts the number back; an emptied box is still 0.
 
 ## The second stepper's meaning is the whole endurance feature
 
@@ -873,11 +881,13 @@ earlier exercise as complete.
   refetch lands (the window `SessionSummary#mayHaveServerRows` describes). Online, finishing inside
   it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
   intermittently; delaying `/history` reproduces it every time.
-- **Un-greening is explicit:** Remove on "Session exercises" forgets that exercise's steps
+- **Un-greening is explicit:** Remove on "This workout" forgets that exercise's steps
   (`FORGET_ROUTINE_STEPS_LOGGED`). Deleting sets one by one on the exercise screen leaves the step
   done — accepted, not an oversight.
 - **Skipped = not done and before the furthest point reached** (the later of the current step and
   the last done one), so going back to fill a gap leaves the steps in between reading as skipped.
+- **A step opens at its top** (`useStepSlide`'s `scrollTo`; Duet, 2026-12-25). Next is always in reach in
+  the bar, so it was tapped from far down the last exercise and the next one opened part way down.
 - **"Next exercise" goes forward only**, to the next step that is not done; with none ahead there is
   no Next (a phone's bar says "Finish"). Wrapping back to earlier skipped steps would mean a deliberately skipped step
   could never be finished past — the pills are how you go back.
@@ -1268,11 +1278,11 @@ the page above the keyboard, so a portrait phone typing a weight is ~390x300, wh
 ### The empty sets column (Duet loop 4, option A)
 
 On the two-column layout only, an exercise with no sets this session shows a quiet placeholder in
-the sets column ("This session", "Nothing logged yet", "{Name}'s sets show up here as you log
+the sets column ("This workout", "Nothing logged yet", "{Name}'s sets show up here as you log
 them."; "Your sets" in a one-person household) instead of an empty column. It is
 `.log-sets-empty`, `display: none` outside that media query, so a phone in portrait draws nothing
 new. Not while `sessionSetsQuery.isLoading`, so a slow first read never reads as "nothing". The real
-list is `.log-sets-list`; the placeholder repeats its "This session" heading, so tests that mean "the
+list is `.log-sets-list`; the placeholder repeats its "This workout" heading, so tests that mean "the
 list is showing" must look for `.log-sets-list`, never the heading text. Not a connectivity branch:
 `displaySets` already folds in queued sets, so the swap to the list is the same in every mode.
 
@@ -1285,8 +1295,8 @@ in-flight attempt.
 ## Editing a past workout
 
 While `editingSession` is set (History's "Log a past workout" or a workout's Edit), `LogTab` shows
-`PastWorkoutHeader.jsx` at the top: "Editing Thursday, Dec 24", when it was, **Done** and **Delete
-workout**. Everything below is the ordinary Log screen, writing to that day.
+`PastWorkoutHeader.jsx` at the top: "Past workout" over "Thursday, Dec 24" (the date even for today:
+"Editing today" read as today's own workout), when it was, **Done** and **Delete workout**. Everything below is the ordinary Log screen, writing to that day.
 
 It used to be a dark outline down both sides of the whole screen, with "Adding/editing past session"
 and three raw date and time fields. Duet's design review (2026-12-25, H1) called it the least finished
@@ -1297,15 +1307,25 @@ eyes are once the header has scrolled away.
 - **The wrapper `<section>` and its body `<div>` are always rendered; only their classes toggle.**
   Rendering them conditionally would change the tree position of `ExercisePicker`/`ExerciseDetail`
   and remount them on entering or leaving the mode, dropping their local state.
-- **Done is the one orange button until an exercise is open**; then Log set is, and Done is quiet
-  (`quietDone`).
-- **Tapping another tab closes the editor** (`TabsNav`'s `onLeaveLog` → `doneEditingSession`; Duet,
-  L7). Left open, coming back to Log later put today's sets into the old workout. A reload and a
-  person switch keep it, since neither is a choice to leave.
-- **Date, start and end are the "Date and time" sheet, `PastSessionTimes.jsx`**: History's own
-  calendar (dots on workout days, nothing after today), Start, End and one Save. A gated write
+- **Done is the one orange button until an exercise is open**; then Log set is, and the card is one
+  line, the day and a quiet Done (`slim`), so Log set is on a 395x689 screen without scrolling. The time
+  and Delete are a tap away, on the Log page.
+- **Every way out closes the editor** (Duet, L7, then the retest). Left open, coming back to Log later
+  put today's sets into the old workout. `AppShell` closes it on arriving anywhere that isn't a Log
+  screen (`searchRoute.js#keepsPastWorkoutOpen`; an exercise's own history, which comes back to it,
+  counts as one) and on a reload, where an exercise of that day goes to the Log page rather than staying
+  up to take today's sets. The reducer closes it on a person switch and when a routine starts, whatever
+  starts it. Because a reload closes it, `tryForceUpdate` waits until it is closed.
+- **No routine mixes with it.** One started here logged its first set to today while the header still
+  named the old day. The picker offers none, and `LogTab` treats a routine already running as absent
+  until Done: its card, targets and step checks are today's.
+- **Date, start and end are the "Date and time" sheet, `PastSessionTimes.jsx`**: rows for Day, Start and
+  End (`WorkoutWhen.jsx`, which "Log a past workout" asks with too) and one Save that stays in view. Day
+  opens History's own calendar in place (dots on workout days, nothing after today, only the weeks the
+  month has) and a day picked closes it. The calendar used to be always open, and on a phone it pushed
+  the times and Save off the sheet. A gated write
   (`useGatedMutation`, like logging a past workout), so Save is off with the reason while offline. The
-  calendar and Start move the whole workout (`editSession`'s shift) and End follows on screen until
+  day and Start move the whole workout (`editSession`'s shift) and End follows on screen until
   someone sets it; End changes only the end (`utils/sessionTimes.js#endIsoFor`: an earlier time is
   the next day up to 12 hours, else that day, which the server refuses as an end before the start;
   empty is the start). A time that can't be is said in the sheet, as is the server's own refusal: a

@@ -100,21 +100,3 @@ describe('TabsNav on a routine page', () => {
     expect(log).not.toHaveClass('is-active');
   });
 });
-
-// AppShell closes a past workout being edited on this.
-describe('TabsNav onLeaveLog', () => {
-  it('is called for another tab, not for Log or a tab opened in a new window', () => {
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    const onLeaveLog = vi.fn();
-    render(
-      <MemoryRouter initialEntries={['/app/log']}>
-        <TabsNav onLeaveLog={onLeaveLog} />
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('link', { name: 'Log' }));
-    fireEvent.click(screen.getByRole('link', { name: 'History' }), { ctrlKey: true });
-    expect(onLeaveLog).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('link', { name: 'History' }));
-    expect(onLeaveLog).toHaveBeenCalledTimes(1);
-  });
-});

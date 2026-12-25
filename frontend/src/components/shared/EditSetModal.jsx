@@ -137,6 +137,8 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
           onInc={() => setReps(reps + 1)}
           onChange={(next) => setReps(Math.max(0, next))}
           atMin={reps <= 0}
+          whole
+          max={FIELD_LIMITS.maxReps}
         />
       )}
       <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>

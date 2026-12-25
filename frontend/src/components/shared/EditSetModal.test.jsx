@@ -215,7 +215,7 @@ describe('EditSetModal negative values', () => {
   // Same reasoning as the log screen: EditSetRequest declares @DecimalMin("0") / @Min(0), so a
   // negative reaches the server as a 400 -- and a definitive 4xx permanently DISCARDS a durable
   // write rather than bouncing it back to be fixed. The correction would simply vanish.
-  it('clamps a typed negative weight to zero', async () => {
+  it('does not take a typed negative weight', async () => {
     renderWithQuery(
       <EditSetModal
         set={{ id: 55, weight: 135, reps: 5, unit: 'lb' }}
@@ -235,11 +235,11 @@ describe('EditSetModal negative values', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
-      expect(editSet).toHaveBeenCalledWith(55, { weight: 0, reps: 5, durationSeconds: null }),
+      expect(editSet).toHaveBeenCalledWith(55, { weight: 135, reps: 5, durationSeconds: null }),
     );
   });
 
-  it('clamps typed negative reps to zero', async () => {
+  it('does not take typed negative reps', async () => {
     renderWithQuery(
       <EditSetModal
         set={{ id: 55, weight: 135, reps: 5, unit: 'lb' }}
@@ -259,7 +259,7 @@ describe('EditSetModal negative values', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
-      expect(editSet).toHaveBeenCalledWith(55, { weight: 135, reps: 0, durationSeconds: null }),
+      expect(editSet).toHaveBeenCalledWith(55, { weight: 135, reps: 5, durationSeconds: null }),
     );
   });
 });

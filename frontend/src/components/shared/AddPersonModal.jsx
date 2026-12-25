@@ -70,6 +70,8 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   async function afterAdd() {
     await refreshPeople();
     queryClient.invalidateQueries({ queryKey: ['roster'] });
+    // Plan's "12 of 15 clients", and the full-plan notice above, count people too.
+    queryClient.invalidateQueries({ queryKey: queryKeys.subscription() });
     await onAdded?.();
   }
 

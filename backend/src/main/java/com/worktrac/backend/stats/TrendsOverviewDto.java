@@ -9,9 +9,13 @@ import java.util.List;
 //
 // workoutDays covers its own fixed trailing window rather than the requested range -- see
 // StatsService#getOverview.
+//
+// currentStreakWeeks is the person's whole streak, never cut off at the range. streakMayBeLonger: it
+// reaches the edge of a Free account's History window with older workouts behind it.
 public record TrendsOverviewDto(
         List<WeeklyPointDto> weeks,
         int currentStreakWeeks,
+        boolean streakMayBeLonger,
         int workoutsThisWeek,
         int workoutsLastWeek,
         BigDecimal volumeThisMonthLb,

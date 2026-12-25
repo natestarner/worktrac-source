@@ -2,6 +2,7 @@ import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
 import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
+import { openPersonSheet, openProfile } from './support/peopleList';
 import { enterReorder, openRoutineMenu, routineCard, routineMenuItem, routineNames } from './support/routineCards';
 
 // Family routines (phase 2a): one routine shared with the household, behind a per-household early
@@ -114,6 +115,26 @@ test.describe('Family routines', () => {
     // ...but can start it, as their own run.
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
+  });
+
+  test('removing the person whose list it was made in leaves a family routine for everyone else', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Nate');
+    await addPerson(page, 'Sam');
+    await seedRoutine(page, request, 'Sam', 'Family Night', true);
+    await seedRoutine(page, request, 'Sam', "Sam's Legs", false);
+    await page.reload();
+    await routinesTab(page).click();
+    await expect.poll(() => routineOrder(page)).toEqual(["Sam's Legs", 'Family Night']);
+
+    await openProfile(page);
+    await (await openPersonSheet(page, 'Sam')).getByRole('button', { name: 'Remove Sam' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Remove Sam?' });
+    await expect(confirm).toContainText('Family routines stay.');
+    await confirm.getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.goto('/app/routines');
+    await expect.poll(() => routineOrder(page)).toEqual(['Family Night']);
   });
 
   test('each person puts a family routine where they like, and it moves for nobody else', async ({ page, request }) => {

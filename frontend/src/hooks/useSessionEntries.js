@@ -49,7 +49,7 @@ function resolveExerciseName(exerciseId, exercisesById, tempExerciseNames, carri
   return exercisesById[exerciseId]?.name || 'an exercise';
 }
 
-// The Log tab's "Session exercises" list (SessionSummary.jsx) is normally sourced entirely from
+// The Log tab's "This workout" list (SessionSummary.jsx) is normally sourced entirely from
 // the server `history` query (see LogTab.jsx). Offline -- or in the instant before an online
 // write settles -- the server has no record of these sets at all; they exist only as pending
 // mutations. This merges those in by exerciseId so the list is never empty just because nothing

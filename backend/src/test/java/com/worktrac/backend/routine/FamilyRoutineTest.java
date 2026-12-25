@@ -638,10 +638,260 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
         }
     }
 
+    // ── it belongs to the account's primary person (V175) ───────────────────────────────────
+
+    @Nested
+    @DisplayName("every family routine belongs to the account holder")
+    class Ownership {
+
+        private long lily;
+
+        @BeforeEach
+        void aKidWithNoLogin() throws Exception {
+            earlyAccess(true);
+            lily = addPerson("Lily");
+        }
+
+        private long addPerson(String name) throws Exception {
+            return json(mockMvc.perform(post("/api/people").header("Authorization", bearer(ownerToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", name))))).get("id").asLong();
+        }
+
+        private long madeBy(String token, long personId, String name, Boolean family) throws Exception {
+            return json(create(token, personId, body(name, family, List.of(
+                    row(null, exerciseIds.get(0), 50, 12), row(null, exerciseIds.get(1), null, null))))
+                    .andExpect(status().isOk())).get("id").asLong();
+        }
+
+        private long ownerOf(long routineId) {
+            return jdbc.queryForObject("SELECT person_id FROM routines WHERE id = ?", Long.class, routineId);
+        }
+
+        private List<String> names(JsonNode list) {
+            List<String> names = new java.util.ArrayList<>();
+            list.forEach(r -> names.add(r.get("name").asText()));
+            return names;
+        }
+
+        private void remove(long personId) throws Exception {
+            mockMvc.perform(delete("/api/people/" + personId).header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().isNoContent());
+        }
+
+        private List<Map<String, Object>> sameSteps(long routineId, Number weight, Integer reps) throws Exception {
+            JsonNode steps = find(list(ownerToken, ownerPersonId), routineId).get("exercises");
+            return List.of(row(steps.get(0).get("id").asLong(), exerciseIds.get(0), weight, reps),
+                    row(steps.get(1).get("id").asLong(), exerciseIds.get(1), null, null));
+        }
+
+        @Test
+        void removingThePersonItWasMadeForLeavesItWithEveryoneTargetsAndAll() throws Exception {
+            long personal = madeBy(ownerToken, lily, "Lily's Own", null);
+            long routineId = madeBy(ownerToken, lily, "Family Night", true);
+            assertThat(ownerOf(routineId)).isEqualTo(ownerPersonId);
+            long step1 = find(list(memberToken, memberPersonId), routineId).get("exercises").get(0).get("id").asLong();
+            saveTargets(memberToken, memberPersonId, routineId, List.of(target(step1, 40, 8))).andExpect(status().isOk());
+
+            remove(lily);
+
+            // Sam's own numbers, and for Nate, who set none, the reps it was planned with.
+            JsonNode sams = find(list(memberToken, memberPersonId), routineId).get("exercises").get(0);
+            assertThat(sams.get("targetWeight").decimalValue().intValue()).isEqualTo(40);
+            JsonNode nates = find(list(ownerToken, ownerPersonId), routineId).get("exercises").get(0);
+            assertThat(nates.get("targetReps").asInt()).isEqualTo(12);
+            assertThat(nates.get("ownTarget").asBoolean()).isFalse();
+            // Her own personal routine goes with her.
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routines WHERE id = ?", Integer.class, personal)).isZero();
+        }
+
+        @Test
+        void oneStillBelongingToTheRemovedPersonMovesFirst() throws Exception {
+            // What V175 leaves alone: a household whose members couldn't see each other.
+            long routineId = madeBy(ownerToken, lily, "Family Night", true);
+            jdbc.update("UPDATE routines SET person_id = ? WHERE id = ?", lily, routineId);
+            remove(lily);
+            assertThat(ownerOf(routineId)).isEqualTo(ownerPersonId);
+            assertThat(find(list(memberToken, memberPersonId), routineId)).isNotNull();
+        }
+
+        @Test
+        void sharingAnExistingRoutineMovesNobodysList() throws Exception {
+            long shared = madeBy(memberToken, memberPersonId, "Sam's Circuit", null);
+            madeBy(memberToken, memberPersonId, "Sam's Legs", null);
+            madeBy(ownerToken, ownerPersonId, "Nate's Arms", null);
+
+            save(memberToken, memberPersonId, shared, body("Sam's Circuit", true, List.of(
+                    row(null, exerciseIds.get(0), 50, 12), row(null, exerciseIds.get(1), null, null))))
+                    .andExpect(status().isOk());
+
+            assertThat(ownerOf(shared)).isEqualTo(ownerPersonId);
+            assertThat(names(list(memberToken, memberPersonId))).containsExactly("Sam's Legs", "Sam's Circuit");
+            assertThat(names(list(ownerToken, ownerPersonId))).containsExactly("Sam's Circuit", "Nate's Arms");
+            // Sam made it, so Sam still manages it, and Sam's reps are what others are shown.
+            JsonNode sams = find(list(memberToken, memberPersonId), shared);
+            assertThat(sams.get("editable").asBoolean()).isTrue();
+            assertThat(sams.get("exercises").get(0).get("ownTarget").asBoolean()).isTrue();
+            assertThat(find(list(ownerToken, ownerPersonId), shared).get("exercises").get(0).get("targetReps").asInt())
+                    .isEqualTo(12);
+        }
+
+        @Test
+        void turningFamilyOffGivesItToWhoeversListItWasTurnedOffFrom() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            madeBy(memberToken, memberPersonId, "Sam's Legs", null);
+
+            save(memberToken, memberPersonId, routineId, body("Sam's Circuit", false, sameSteps(routineId, 50, 12)))
+                    .andExpect(status().isOk());
+
+            assertThat(ownerOf(routineId)).isEqualTo(memberPersonId);
+            assertThat(names(list(memberToken, memberPersonId))).containsExactly("Sam's Legs", "Sam's Circuit");
+            assertThat(find(list(ownerToken, ownerPersonId), routineId)).isNull();
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isTrue();
+        }
+
+        @Test
+        void havingItMadeInYourListDoesntMakeItYoursToChange() throws Exception {
+            long routineId = madeBy(ownerToken, memberPersonId, "Family Night", true);
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isFalse();
+            save(memberToken, memberPersonId, routineId, body("Renamed", null, sameSteps(routineId, null, null)))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void onlyTheMakersOwnRepsBecomeEveryonesAndAPlannedStepKeepsItsOwn() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            // Nate, who may change it, saves his own number: Lily keeps seeing Sam's.
+            save(ownerToken, ownerPersonId, routineId, body("Sam's Circuit", null, sameSteps(routineId, 100, 5)))
+                    .andExpect(status().isOk());
+            assertThat(find(list(ownerToken, lily), routineId).get("exercises").get(0).get("targetReps").asInt()).isEqualTo(12);
+            // Sam changes theirs, and it follows.
+            save(memberToken, memberPersonId, routineId, body("Sam's Circuit", null, sameSteps(routineId, 50, 15)))
+                    .andExpect(status().isOk());
+            assertThat(find(list(ownerToken, lily), routineId).get("exercises").get(0).get("targetReps").asInt()).isEqualTo(15);
+            assertThat(find(list(ownerToken, ownerPersonId), routineId).get("exercises").get(0).get("targetReps").asInt()).isEqualTo(5);
+        }
+
+        @Test
+        void whoeverMadeItIsWhoCanShareItAndWhoseNameTheLinkCarries() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("canShare").asBoolean()).isTrue();
+            assertThat(find(list(ownerToken, ownerPersonId), routineId).get("canShare").asBoolean()).isFalse();
+            mockMvc.perform(post("/api/people/" + ownerPersonId + "/routines/" + routineId + "/share")
+                            .header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().isForbidden());
+            String code = json(mockMvc.perform(post("/api/people/" + memberPersonId + "/routines/" + routineId + "/share")
+                            .header("Authorization", bearer(memberToken)))
+                    .andExpect(status().isOk())).get("code").asText();
+            JsonNode page = json(mockMvc.perform(get("/api/shared/" + code)).andExpect(status().isOk()));
+            assertThat(page.toString()).contains("Sam").doesNotContain("Nate");
+            // Sam opening their own link has it already.
+            JsonNode added = json(mockMvc.perform(post("/api/shared/" + code + "/add")
+                    .header("Authorization", bearer(memberToken)).contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("personId", memberPersonId))))
+                    .andExpect(status().isOk()));
+            assertThat(added.get("alreadyHad").asBoolean()).isTrue();
+        }
+
+        @Test
+        void itsMakerKeepsItWhenTheHouseholdStopsSeeingEachOther() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            long natesOwn = madeBy(ownerToken, ownerPersonId, "Family Night", true);
+            jdbc.update("UPDATE accounts SET members_see_everyone = 0 WHERE id = ?", accountId);
+            accountAccessService.invalidateAccount(accountId);
+            assertThat(names(list(memberToken, memberPersonId))).containsExactly("Sam's Circuit");
+            assertThat(find(list(memberToken, memberPersonId), natesOwn)).isNull();
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isTrue();
+        }
+
+        // V175 itself, on routines put back the way they were stored before it: every list, order, target
+        // and right to edit has to read the same after it as before, for everyone.
+        @Test
+        void movingTheExistingOnesChangesNothingAnyoneSees() throws Exception {
+            long sams = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            long lilys = madeBy(ownerToken, lily, "Lily's Swim", true);
+            long unplaced = madeBy(ownerToken, lily, "Lily's Second", true);
+            long unplacedToo = madeBy(ownerToken, lily, "Lily's Third", true);
+            long nates = madeBy(ownerToken, ownerPersonId, "Family Night", true);
+            madeBy(ownerToken, ownerPersonId, "Nate's Arms", null);
+            madeBy(memberToken, memberPersonId, "Sam's Legs", null);
+            putBack(sams, memberPersonId);
+            putBack(lilys, lily);
+            putBack(unplaced, lily);
+            putBack(unplacedToo, lily);
+            jdbc.update("DELETE FROM routine_list_positions WHERE person_id = ? AND routine_id IN (?, ?)",
+                    ownerPersonId, unplaced, unplacedToo);
+            // Nate's own numbers on Sam's; Lily's cleared on hers, so nobody is shown any there.
+            long samStep = find(list(ownerToken, ownerPersonId), sams).get("exercises").get(0).get("id").asLong();
+            saveTargets(ownerToken, ownerPersonId, sams, List.of(target(samStep, 90, 6))).andExpect(status().isOk());
+            jdbc.update("DELETE FROM routine_step_targets WHERE person_id = ? AND routine_exercise_id IN "
+                    + "(SELECT id FROM routine_exercises WHERE routine_id = ?)", lily, lilys);
+            // What the old code showed there: nothing. A stale number in the column has to go.
+            jdbc.update("UPDATE routine_exercises SET target_reps = NULL WHERE routine_id = ?", lilys);
+
+            Map<Long, List<String>> before = whatEveryoneSees();
+            jdbc.update("UPDATE routine_exercises SET target_reps = 99 WHERE routine_id IN (?, ?, ?)", sams, lilys, nates);
+
+            runMigration();
+
+            assertThat(whatEveryoneSees()).isEqualTo(before);
+            for (long routineId : List.of(sams, lilys, unplaced, unplacedToo, nates)) {
+                assertThat(ownerOf(routineId)).isEqualTo(ownerPersonId);
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_list_positions WHERE routine_id = ? "
+                        + "AND person_id = ?", Integer.class, routineId, ownerPersonId)).isZero();
+            }
+        }
+
+        @Test
+        void aHouseholdWhoseMembersCantSeeEachOtherIsLeftAsItIs() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            putBack(routineId, memberPersonId);
+            jdbc.update("UPDATE accounts SET members_see_everyone = 0 WHERE id = ?", accountId);
+            runMigration();
+            assertThat(ownerOf(routineId)).isEqualTo(memberPersonId);
+        }
+
+        // As a family routine was stored before V175: its person's place on the routine, everyone
+        // else's (the primary person's included) in a row.
+        private void putBack(long routineId, long personId) {
+            int primarysPlace = jdbc.queryForObject("SELECT sort_order FROM routines WHERE id = ?", Integer.class, routineId);
+            int place = jdbc.queryForObject("SELECT sort_order FROM routine_list_positions WHERE routine_id = ? AND person_id = ?",
+                    Integer.class, routineId, personId);
+            jdbc.update("DELETE FROM routine_list_positions WHERE routine_id = ? AND person_id = ?", routineId, personId);
+            jdbc.update("INSERT INTO routine_list_positions (person_id, routine_id, sort_order) VALUES (?, ?, ?)",
+                    ownerPersonId, routineId, primarysPlace);
+            jdbc.update("UPDATE routines SET person_id = ?, sort_order = ? WHERE id = ?", personId, place, routineId);
+        }
+
+        private void runMigration() {
+            jdbc.execute((java.sql.Connection connection) -> {
+                org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                        new org.springframework.core.io.ClassPathResource(
+                                "db/migration/V175__give_family_routines_to_the_account_holder.sql"));
+                return null;
+            });
+        }
+
+        private Map<Long, List<String>> whatEveryoneSees() throws Exception {
+            Map<Long, List<String>> seen = new HashMap<>();
+            for (long personId : List.of(ownerPersonId, memberPersonId, lily)) {
+                List<String> rows = new java.util.ArrayList<>();
+                list(ownerToken, personId).forEach(r -> rows.add(r.get("name").asText() + r.get("exercises")
+                        + r.get("managedByName") + r.get("editable")));
+                seen.put(personId, rows);
+            }
+            List<String> samsOwnLogin = new java.util.ArrayList<>();
+            list(memberToken, memberPersonId).forEach(r -> samsOwnLogin.add(r.get("name").asText() + r.get("editable")
+                    + r.get("canShare")));
+            seen.put(-1L, samsOwnLogin);
+            return seen;
+        }
+    }
+
     @Test
-    void aFamilyRoutineWhoseCreatorIsUnknownStaysWithItsOwnPersonAndTheOwner() throws Exception {
+    void aFamilyRoutineWhoseCreatorIsUnknownIsTheOwnersToChange() throws Exception {
         // A null stamp is what a removed login leaves (AccountDeletionService clears it). Nobody is
-        // named, and the routine is still changeable by its own person and the owner.
+        // named, and nobody in the household but the owner (and a Trusted login) may change it.
         earlyAccess(true);
         long routineId = json(create(memberToken, memberPersonId, body("Orphan", true,
                 List.of(row(null, exerciseIds.get(0), null, null))))).get("id").asLong();
@@ -650,6 +900,6 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
         JsonNode onNates = find(list(ownerToken, ownerPersonId), routineId);
         assertThat(onNates.get("managedByName").isNull()).isTrue();
         assertThat(onNates.get("editable").asBoolean()).isTrue();
-        assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isTrue();
+        assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isFalse();
     }
 }

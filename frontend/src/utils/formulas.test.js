@@ -43,6 +43,7 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnValue(c.set)).toBe(c.expected.onValue);
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
+      expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
     });
   }
 });

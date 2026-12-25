@@ -43,8 +43,9 @@ const PERSON_DEFAULTS = {
   // its routine until it hears otherwise, so a run that is over here must not start again. The last ten.
   watchRuns: [],
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
-  // object in hand when entering edit mode (History's Edit button / the Past Session modal); kept
-  // per person so switching away mid-edit and back resumes it.
+  // object in hand when entering edit mode (History's Edit button / the Past Session modal). Only ever
+  // the person on screen's: switching person closes it, as leaving Log or reloading does (AppShell), so
+  // nobody comes back to an old day still open and logs today's sets into it (Duet, 2026-12-25).
   // null, not a number: "no history yet". Rendered as an em dash and logged as 0 -- see
   // utils/formulas.js#computePrefillDraft for why the old 45 lb default was wrong for every
   // exercise that isn't a barbell lift.
@@ -270,6 +271,13 @@ export function selectActiveRoutinesByPerson(byPerson) {
   );
 }
 
+// A past workout left open by this person, closed: their Log tab opens on the Log page next, not on an
+// exercise that was being added to that day.
+function closeEditor(state, personId) {
+  if (personId == null || !state.byPerson[personId]?.editingSession) return state;
+  return updatePerson(state, personId, { editingSession: null, lastLogPath: LOG_PATH });
+}
+
 // Exported (alongside initialState/PERSON_DEFAULTS) so the reducer's transitions can be unit
 // tested directly without rendering a component tree.
 export { initialState, PERSON_DEFAULTS };
@@ -316,7 +324,9 @@ export function reducer(state, action) {
       const byPerson = state.byPerson[action.personId]
         ? state.byPerson
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
-      return { ...state, activePersonId: action.personId, byPerson };
+      const next = { ...state, activePersonId: action.personId, byPerson };
+      // Both ends of the switch: a slice saved before the switch closed editors may still hold one.
+      return [state.activePersonId, action.personId].reduce(closeEditor, next);
     }
     case 'SET_LAST_TAB':
       return updateActive(state, {
@@ -403,6 +413,9 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineRun: action.run ?? null,
+        // A routine is today's. Started with a past workout open, its sets went to neither place the
+        // person expected, so starting one closes the editor, whatever started it (Siri included).
+        editingSession: null,
       });
     // The timed routine player (phase 4) records WHEN a person's run ended -- the moment the routine
     // finished or End was tapped -- on the run itself, while it is still running here. The run-ending
@@ -449,7 +462,7 @@ export function reducer(state, action) {
     case 'START_ROUTINE_TOGETHER': {
       let next = state;
       for (const { personId, run } of action.starts) {
-        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run };
+        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run, editingSession: null };
         // Holding the device = the person on screen when Start was tapped, who stays where they are. Not
         // the person the start switches TO: started only for Max, Max was taken for the holder, got no
         // first step, and the switch left the phone on Routines (Duet, Dec 17).

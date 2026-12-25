@@ -44,6 +44,9 @@ export default function RoutineReport() {
     queryKey: queryKeys.routineReport(activePersonId, routineId),
     queryFn: () => getRoutineReport(activePersonId, routineId),
     enabled: !!activePersonId && Number.isFinite(routineId),
+    // Read again every time it opens, over the copy on screen: a client may have trained, or been given
+    // this routine, on another device since (Duet, 2026-12-25).
+    refetchOnMount: 'always',
     // A routine that is gone (deleted, or another person's) answers 404; asking again won't change it.
     retry: (count, error) => error?.status !== 404 && count < 3,
   });

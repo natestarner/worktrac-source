@@ -526,12 +526,17 @@ public class StatsService {
 
         // Shared with the trainer roster (WeeklyStreak), so the number a client sees on Trends and
         // the number their trainer sees on the roster cannot disagree. The current-week-in-progress
-        // rule lives there.
-        Set<LocalDate> weeksTrained = workoutCountByWeek.entrySet().stream()
-                .filter(e -> e.getValue() > 0)
-                .map(Map.Entry::getKey)
+        // rule lives there. From every workout this person may see, whatever the range on screen.
+        Set<LocalDate> weeksTrained = sessionDate.values().stream()
+                .map(date -> date.with(DayOfWeek.MONDAY))
                 .collect(Collectors.toSet());
-        int currentStreakWeeks = WeeklyStreak.consecutiveWeeks(weeksTrained, currentWeekStart, rangeStart);
+        int currentStreakWeeks = WeeklyStreak.consecutiveWeeks(weeksTrained, currentWeekStart);
+        // On Free the count can only reach the History window's edge: "13+ weeks", not a number that
+        // looks like a streak that began then.
+        Instant floor = subscriptionService.historyFloor(access.accountId());
+        boolean streakMayBeLonger = floor != null && all.size() < loaded.size()
+                && !WeeklyStreak.weekBefore(weeksTrained, currentWeekStart)
+                        .isAfter(LocalDate.ofInstant(floor, zoneId).with(DayOfWeek.MONDAY));
 
         LocalDate thisWindowStart = today.minusDays(29);
         LocalDate lastWindowStart = today.minusDays(59);
@@ -550,6 +555,7 @@ public class StatsService {
         return new TrendsOverviewDto(
                 weeklyPoints,
                 currentStreakWeeks,
+                streakMayBeLonger,
                 workoutCountByWeek.getOrDefault(currentWeekStart, 0),
                 workoutCountByWeek.getOrDefault(currentWeekStart.minusWeeks(1), 0),
                 volumeThisMonthLb.setScale(1, RoundingMode.HALF_UP),

@@ -126,14 +126,16 @@ export function workoutHeadline(digests, { workoutId, ready, zone, now, windowSt
   }
 
   // 3. The week.
-  const overview = trendsOverview(digests, { weeks: ALL_WEEKS, zone, now, hiddenSessions });
+  const overview = trendsOverview(digests, { weeks: ALL_WEEKS, zone, now, hiddenSessions, windowStart });
   const thisWeek = overview.workoutsThisWeek;
   const earlier = overview.weeks.slice(0, -1).map((w) => w.workoutCount);
   if (thisWeek >= 2 && earlier.some((n) => n > 0) && earlier.every((n) => n < thisWeek)) {
     return line(`${thisWeek} workouts this week, your most yet.`, 'your most yet');
   }
   if (overview.currentStreakWeeks >= 2) {
-    return line(`${overview.currentStreakWeeks} weeks in a row with a workout.`, `${overview.currentStreakWeeks} weeks in a row`);
+    const inARow = `${overview.currentStreakWeeks} weeks in a row`;
+    // On Free the count stops at the History window, so it says no more than it knows.
+    return line(overview.streakMayBeLonger ? `At least ${inARow} with a workout.` : `${inARow} with a workout.`, inARow);
   }
 
   // 4. Plainly, where this one falls. A workout begun before midnight on Sunday is last week's, so

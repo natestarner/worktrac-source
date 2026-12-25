@@ -7,12 +7,13 @@ import { historyScopeFor, refreshHistory } from '../../lib/queryClient';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { localDateTimeToIso, localDateTimeToMs, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
-import { todayStr } from '../../utils/dateRange';
-import { TimeField } from '../log/PastSessionTimes';
+import { workoutDayCounts } from '../../utils/exerciseFilter';
+import WorkoutWhen, { TimeField } from '../log/WorkoutWhen';
 import Modal from '../shared/Modal';
-import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import Button from '../shared/Button';
 import PlusUpsell from '../shared/PlusUpsell';
 import { windowLabel } from '../shared/historyWindowCopy';
@@ -23,6 +24,8 @@ export default function PastSessionModal({ onClose }) {
   const { activePersonId, startEditingSession } = useAppState();
   const { people, account } = useAuth();
   const { online, run } = useGatedMutation();
+  const compact = useMediaQuery('(max-width: 599px)');
+  const { history } = useHistory(activePersonId, { fetch: false }); // History, under this sheet, fetches it
   const { historyWindow } = useHistoryWindow(activePersonId);
   const activePersonName = people.find((p) => p.id === activePersonId)?.name || '';
 
@@ -30,8 +33,8 @@ export default function PastSessionModal({ onClose }) {
   const [date, setDate] = useState(toLocalDateStr(now));
   const [time, setTime] = useState(toLocalTimeStr(now));
 
-  // Warn, never block. The workout genuinely is saved and comes back on upgrade, so putting a `min`
-  // on the input would turn a DISPLAY limit into a data-entry limit -- the app refusing to record
+  // Warn, never block. The workout genuinely is saved and comes back on upgrade, so a `minDate` on the
+  // calendar would turn a DISPLAY limit into a data-entry limit -- the app refusing to record
   // something that actually happened, which is the opposite of "nothing is deleted, ever".
   //
   // The boundary comes from the server's windowStart, never a client-side 90 days, so this warning
@@ -69,58 +72,45 @@ export default function PastSessionModal({ onClose }) {
     errorMessage: "Couldn't start that past workout.",
   });
 
-  // initialFocus="dialog": the first control here is <input type="date">, and focusing it makes the
-  // browser highlight its month segment -- so the modal opened with a stray selected number in the
-  // date, which reads as a glitch. See Modal.jsx for why this is not an a11y downgrade.
+  // initialFocus="dialog": nothing is asked for first, so nothing opens with a stray focus ring.
   return (
-    <Modal width={340} onClose={onClose} title="Log a past workout" initialFocus="dialog">
+    <Modal
+      title="Log a past workout"
+      onClose={onClose}
+      align={compact ? 'bottom' : 'center'}
+      width={compact ? 420 : 360}
+      initialFocus="dialog"
+    >
       <p className="past-workout-ask">When did {activePersonName} work out?</p>
-      <div className="workout-times past-workout-ask-times">
-        <label className="workout-time-field">
-          <span className="workout-time-label">Date</span>
-          <input
-            type="date"
-            className="input"
-            value={date}
-            max={todayStr()}
-            aria-describedby={inFuture ? 'past-workout-problem' : undefined}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </label>
+      <WorkoutWhen date={date} onDateChange={setDate} workoutCounts={workoutDayCounts(history)}>
         <TimeField
           label="Start"
+          ariaLabel="Start time"
           value={time}
           onChange={setTime}
           describedBy={inFuture ? 'past-workout-problem' : undefined}
         />
-        {inFuture && (
-          <p id="past-workout-problem" className="workout-times-problem" role="alert">
-            A workout can&rsquo;t start in the future.
-          </p>
-        )}
-      </div>
+      </WorkoutWhen>
       {outsideWindow && (
-        <div style={{ marginBottom: 12 }}>
+        <div style={{ marginTop: 'var(--space-3)' }}>
           <PlusUpsell plan={account?.plan}>
             That&rsquo;s outside {windowLabel(windowStart)}, which is what History, PRs and Trends
             show on Free. The workout still saves to your full history.
           </PlusUpsell>
         </div>
       )}
-      {!online && (
-        <div style={{ fontSize: 12, color: 'var(--color-muted)', marginBottom: 12 }}>
-          Logging a past workout needs a connection.
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <button onClick={onClose} style={cancelButtonStyle}>
-          Cancel
-        </button>
+      <div className="when-foot">
+        {inFuture && (
+          <p id="past-workout-problem" className="when-problem" role="alert">
+            A workout can&rsquo;t start in the future.
+          </p>
+        )}
+        {!online && <p className="when-offline">Logging a past workout needs a connection.</p>}
         <Button
           variant="primary"
+          fullWidth
           onClick={handleStart}
           disabled={!online || inFuture || chosenAtMs === null}
-          style={{ flex: 1 }}
         >
           Start adding sets
         </Button>

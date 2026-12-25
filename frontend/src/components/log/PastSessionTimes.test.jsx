@@ -37,11 +37,15 @@ function renderTimes(session) {
   return { onSaved, onClose, queryClient };
 }
 
-const startField = () => screen.getByLabelText('Session time');
-const endField = () => screen.getByLabelText('Session end time');
+const startField = () => screen.getByLabelText('Start time');
+const endField = () => screen.getByLabelText('End time');
 const type = (field, value) => fireEvent.change(field, { target: { value } });
 const save = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
-const pickDay = (name) => fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name }));
+const openDay = () => fireEvent.click(screen.getByRole('button', { name: /^Day/ }));
+const pickDay = (name) => {
+  openDay();
+  fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name }));
+};
 
 describe('PastSessionTimes', () => {
   beforeEach(() => {
@@ -52,10 +56,23 @@ describe('PastSessionTimes', () => {
     renderTimes(HOUR);
 
     expect(screen.getByRole('dialog', { name: 'Date and time' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /June 10/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Day\s?Wednesday, Jun 10/ })).toBeInTheDocument();
     expect(startField()).toHaveValue('18:00');
     expect(endField()).toHaveValue('19:00');
     expect(screen.queryByText('· not set')).not.toBeInTheDocument();
+  });
+
+  // Always open, the calendar pushed the times and Save off a phone's screen (Duet, 2026-12-25).
+  it('opens the calendar from Day, with only the weeks the month has, and closes it on a day', () => {
+    renderTimes(HOUR);
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    openDay();
+    expect(screen.getByRole('button', { name: /June 10/, pressed: true })).toBeInTheDocument();
+    expect(within(screen.getByRole('grid')).getAllByRole('row')).toHaveLength(1 + 5);
+
+    fireEvent.click(screen.getByRole('button', { name: /June 9/ }));
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Day\s?Tuesday, Jun 9/ })).toHaveFocus();
   });
 
   it('says a past workout with no length has no end yet', () => {
@@ -67,7 +84,7 @@ describe('PastSessionTimes', () => {
 
   it('offers no End for a workout still going', () => {
     renderTimes({ ...HOUR, endedAt: null });
-    expect(screen.queryByLabelText('Session end time')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('End time')).not.toBeInTheDocument();
     expect(startField()).toBeInTheDocument();
   });
 

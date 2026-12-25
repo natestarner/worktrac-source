@@ -6,6 +6,7 @@ import SummaryCards from './SummaryCards';
 function overview(overrides = {}) {
   return {
     currentStreakWeeks: 1,
+    streakMayBeLonger: false,
     workoutsThisWeek: 1,
     workoutsLastWeek: 0,
     volumeThisMonthLb: 2835,
@@ -56,5 +57,14 @@ describe('SummaryCards with no weighted sets', () => {
   it('says there were none when the last ones are older', () => {
     render(<SummaryCards overview={overview({ ...none, workoutDays: [{ date: addDays(todayStr(), -30), setCount: 3 }] })} defaultUnit="lb" />);
     expect(screen.getByText('No sets logged in the last 30 days')).toBeInTheDocument();
+  });
+});
+
+describe('SummaryCards streak', () => {
+  it('counts the weeks, and says there may be more where a Free window hides them', () => {
+    const { rerender } = render(<SummaryCards overview={overview({ currentStreakWeeks: 105 })} defaultUnit="lb" />);
+    expect(screen.getByText('105 weeks')).toBeInTheDocument();
+    rerender(<SummaryCards overview={overview({ currentStreakWeeks: 13, streakMayBeLonger: true })} defaultUnit="lb" />);
+    expect(screen.getByText('13+ weeks')).toBeInTheDocument();
   });
 });

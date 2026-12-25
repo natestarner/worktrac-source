@@ -859,7 +859,7 @@ describe('flushOutbox / clearOutboxMutations / resetQueryCache (singleton client
 });
 
 // The display counterpart to shouldRetryWrite: which not-yet-synced writes a screen must keep
-// showing. Shared by ExerciseDetail's row list and useSessionEntries' "Session exercises" list so
+// showing. Shared by ExerciseDetail's row list and useSessionEntries' "This workout" list so
 // the two can't drift -- they did, and a lie-fi write that exhausted its retries vanished from one
 // while still showing on the other and still counting in the outbox badge.
 describe('isUnsyncedWrite', () => {

@@ -113,7 +113,7 @@ function renderExerciseDetail(props = {}) {
   );
 }
 
-// This session's list of sets. Not its "This session" heading: the empty-sets placeholder (Duet
+// This session's list of sets. Not its "This workout" heading: the empty-sets placeholder (Duet
 // loop 4) carries that heading too, on the two-column layout.
 function setsList() {
   return document.querySelector('.log-sets-list');
@@ -1714,7 +1714,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
   // Logging the very first set of a brand-new workout has no live session yet, so
   // onMutate has nowhere to write an optimistic row (queryKeys.sessionSets needs a real
-  // session id). Without a placeholder, the "This session" section stays entirely absent
+  // session id). Without a placeholder, the "This workout" section stays entirely absent
   // until the full create-session-and-log-set round trip completes -- these three tests
   // cover the placeholder that fills that gap (see pendingBeforeSession in
   // ExerciseDetail.jsx), derived from the shared MutationCache rather than local state.
@@ -1742,7 +1742,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     }
     renderWithQuery(<Harness />);
 
-    // Before the click there's no session and nothing to show in "This session" -- the
+    // Before the click there's no session and nothing to show in "This workout" -- the
     // heading only renders once displaySets is non-empty.
     expect(setsList()).toBeNull();
 
@@ -2209,7 +2209,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
   });
 });
 
-// Regression tests: the "This session" sets column used to be gated on `ready`
+// Regression tests: the "This workout" sets column used to be gated on `ready`
 // (!summaryQuery.isLoading && !customFieldsQuery.isLoading), even though displaySets
 // (optimistic rows + sessionSets) needs neither query. Against a down/hanging backend,
 // summaryQuery.isLoading can stay true for tens of seconds (15s timeout x retries), during
@@ -3447,7 +3447,7 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
   // parseFloat happily returns -50 for a typed "-50", and LogSetRequest answers a negative weight
   // with a 400 -- which shouldRetryWrite treats as terminal, so an offline-queued set would be
   // DISCARDED rather than corrected. Clamping here is what keeps an unloggable number off the wire.
-  it('clamps a typed negative weight to zero rather than letting it reach the wire', async () => {
+  it('takes a typed minus as nothing, so no negative weight reaches the wire', async () => {
     const draft = typedDraft({ weight: 135 });
     useAppState.mockReturnValue(draft);
     renderExerciseDetail();
@@ -3455,9 +3455,12 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
     const input = await screen.findByLabelText('Weight (lb)');
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: '-50' } });
+    expect(input).toHaveValue('135');
+    expect(screen.getByText('Numbers only')).toBeInTheDocument();
     fireEvent.blur(input);
 
-    expect(draft.setDraft).toHaveBeenCalledWith(expect.objectContaining({ weight: 0, source: 'user' }));
+    expect(draft.setDraft).not.toHaveBeenCalledWith(expect.objectContaining({ weight: -50 }));
+    expect(draft.setDraft).not.toHaveBeenCalledWith(expect.objectContaining({ weight: 0 }));
   });
 
   it('marks the weight decrement as at its bound once the weight is zero', async () => {

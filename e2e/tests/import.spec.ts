@@ -82,6 +82,7 @@ test.describe('CSV import', () => {
 
     // Jordan has it...
     await page.getByRole('button', { name: 'View Jordan’s history' }).click();
+    await expect(page).toHaveURL(/\/app\/history$/);
     await expect(page.getByRole('button', { name: 'View options for Barbell Bench Press' })).toBeVisible();
 
     // ...and Casey still has exactly the one set they logged, not two.

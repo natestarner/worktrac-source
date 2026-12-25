@@ -118,6 +118,7 @@ describe('AddPersonModal validation', () => {
   // nothing observes.
   it('invalidates the roster, which is account-shared and derives from people as well as sets', async () => {
     queryClient.setQueryData(queryKeys.roster(undefined), []);
+    queryClient.setQueryData(queryKeys.subscription(), {}); // Plan's client count, too
     render(<AddPersonModal onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
@@ -125,6 +126,7 @@ describe('AddPersonModal validation', () => {
 
     await waitFor(() => expect(addPerson).toHaveBeenCalledWith('Sam', 'terracotta'));
     expect(queryClient.getQueryState(queryKeys.roster(undefined)).isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.subscription()).isInvalidated).toBe(true);
   });
 
   // The person bar's quick add stays exactly what it was: a name and nothing else.

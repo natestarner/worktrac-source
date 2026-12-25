@@ -24,7 +24,7 @@ import {
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
-import { comparableValue, computePrefillDraft, convertWeight, epley, setHasNumbers, weightLb } from '../../utils/formulas';
+import { comparableValue, computePrefillDraft, convertWeight, epley, ranksOnValue, setHasNumbers, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
   captionVolumeKind,
@@ -1366,7 +1366,8 @@ export default function ExerciseDetail({
     // "ess", so it takes "an".
     const article = /^[AEIOU]/.test(recordName) ? 'an' : 'a';
     const current = comparableValue(draftSet);
-    if (Number.isFinite(current) && current > bestComparable) {
+    // A failed set (0 reps) is no record, whatever is on the bar.
+    if (ranksOnValue(draftSet) && Number.isFinite(current) && current > bestComparable) {
       return { arrived: true, text: `This would be ${article} ${recordName} PR`, set: draftSet };
     }
     if (isDuration) {
@@ -1751,6 +1752,8 @@ export default function ExerciseDetail({
                 onDec={decSecond}
                 onInc={incSecond}
                 onChange={changeSecond}
+                whole={!isDuration}
+                max={isDuration ? undefined : FIELD_LIMITS.maxReps}
                 // Reps dims at 0 because another - genuinely does nothing there. Time deliberately
                 // does NOT: on this screen there is no value where - is inert -- from blank it
                 // jumps to durationValue's ?? 30 default -- so dimming it would be a lie.
@@ -1875,7 +1878,7 @@ export default function ExerciseDetail({
               words, which tests look up, so this says something else. */}
           {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
             <div className="log-sets-empty">
-              <div className="log-sets-heading">This session</div>
+              <div className="log-sets-heading">This workout</div>
               <div className="log-sets-placeholder">
                 <span className="log-sets-placeholder-icon" aria-hidden="true">
                   <IconClipboardList size={18} />
@@ -1895,7 +1898,7 @@ export default function ExerciseDetail({
               cards above legitimately wait on `ready`. */}
           {displaySets.length > 0 && (
             <>
-              <div className="log-sets-heading">This session</div>
+              <div className="log-sets-heading">This workout</div>
               <div
                 className="log-sets-list"
                 style={{

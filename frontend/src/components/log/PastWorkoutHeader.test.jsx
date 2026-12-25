@@ -54,8 +54,23 @@ beforeEach(() => {
 describe('PastWorkoutHeader', () => {
   it('names the day and when it was', () => {
     renderHeader();
-    expect(screen.getByRole('heading', { name: 'Editing Wednesday, Jun 10' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wednesday, Jun 10' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change date and time: 6:00–7:00 PM' })).toBeInTheDocument();
+  });
+
+  // "Editing today" read as today's own workout.
+  it('names the date even for today', () => {
+    const now = new Date();
+    renderHeader({ id: 5, startedAt: now.toISOString(), endedAt: now.toISOString() });
+    const day = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    expect(screen.getByRole('heading', { name: day })).toBeInTheDocument();
+    expect(screen.getByText('Past workout')).toBeInTheDocument();
+  });
+
+  it('is only the day and Done with an exercise open', () => {
+    renderHeader(WORKOUT, { slim: true });
+    expect(screen.getByRole('heading', { name: 'Wednesday, Jun 10' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Done' })]);
   });
 
   it('says so when there is no end time', () => {

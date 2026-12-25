@@ -49,6 +49,27 @@ test.describe('Routine interrupted by off-routine logging', () => {
     await expect(logSetButton(page)).toBeVisible();
   });
 
+  // Next is in reach from anywhere on the page, so it was tapped from far down one exercise and the next
+  // opened part way down (Duet, 2026-12-25).
+  test('Next opens the next exercise at its top', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await registerHousehold(page, request, 'Drew');
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await startNewRoutine(page);
+    await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
+    await addExerciseToRoutine(page, 'Barbell Bench Press');
+    await addExerciseToRoutine(page, 'Dumbbell Overhead Press');
+    await page.getByRole('button', { name: 'Save routine' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
+    await expect(logSetButton(page)).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await page.getByRole('button', { name: /^Next/ }).click();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   // Both routine controls have to work from the PICKER, not just from an open exercise screen.
   // The nav button used to be hidden there (a condition inherited from when it lived inside
   // ExerciseDetail), so backing out left the card showing a position with no way to move it.

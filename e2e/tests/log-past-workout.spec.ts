@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
-import { expectEditingPastWorkout, openDateAndTime, openLogPastWorkout, saveDateAndTime } from './support/history';
+import { openAppSettingsList } from './support/appSettings';
+import { addPerson } from './support/people';
+import { expectEditingPastWorkout, openDateAndTime, openLogPastWorkout, pastWorkout, pickWorkoutDay, saveDateAndTime, showWholePastWorkout } from './support/history';
 
 // Full "Log a past workout" round trip: create a retroactive session, add and remove
 // sets into it without triggering the live rest timer, change its date from the card at the top,
@@ -25,12 +27,12 @@ test.describe('Log a past workout', () => {
     await openLogPastWorkout(page);
 
     const modal = page.getByRole('dialog');
-    await modal.locator('input[type="date"]').fill('2026-01-15');
+    await pickWorkoutDay(modal, '2026-01-15');
     await modal.locator('input[type="time"]').fill('09:00');
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
 
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByRole('heading', { name: 'Editing Thursday, Jan 15' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Thursday, Jan 15' })).toBeVisible();
 
     // Log two sets into the retroactive session (picker is empty for a new person -- search).
     await pickExercise(page, 'Barbell Bench Press');
@@ -61,9 +63,9 @@ test.describe('Log a past workout', () => {
 
     // Change its date from the card at the top (a second, independent path from the dialog above).
     const sheet = await openDateAndTime(page);
-    await sheet.getByRole('grid').getByRole('button', { name: /January 16/ }).click();
+    await pickWorkoutDay(sheet, '2026-01-16');
     expect((await saveDateAndTime(page)).status()).toBe(200);
-    await expect(page.getByRole('heading', { name: 'Editing Friday, Jan 16' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Friday, Jan 16' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
@@ -77,7 +79,7 @@ test.describe('Log a past workout', () => {
     await expect(
       page.getByRole('button', { name: 'Log set' }).or(searchTrigger(page)),
     ).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^Editing / })).toHaveCount(0);
+    await expect(pastWorkout(page)).toHaveCount(0);
   });
 
   test('a workout logged by mistake can be deleted', async ({ page, request }) => {
@@ -90,7 +92,7 @@ test.describe('Log a past workout', () => {
     await page.getByRole('link', { name: 'History' }).click();
     await openLogPastWorkout(page);
     const modal = page.getByRole('dialog');
-    await modal.locator('input[type="date"]').fill(yesterday());
+    await pickWorkoutDay(modal, yesterday());
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
     await expectEditingPastWorkout(page);
     await pickExercise(page, 'Barbell Back Squat');
@@ -98,6 +100,7 @@ test.describe('Log a past workout', () => {
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1')).toBeVisible();
 
+    await showWholePastWorkout(page);
     await page.getByRole('button', { name: 'Delete workout' }).click();
     const confirm = page.getByRole('dialog', { name: 'Delete this workout?' });
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -122,15 +125,82 @@ test.describe('Log a past workout', () => {
     await page.getByRole('link', { name: 'Trends' }).click();
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await expect(searchTrigger(page)).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^Editing / })).toHaveCount(0);
+    await expect(pastWorkout(page)).toHaveCount(0);
   });
 
-  test('a day that has not happened yet is refused before anything is made', async ({ page, request }) => {
+  // The same, for the ways out the tabs aren't: a reload, an account page, another person.
+  test('a reload, App settings and switching person close it too', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jamie');
+    await addPerson(page, 'Robin');
+    const switchTo = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await switchTo('Jamie');
+    const openEditor = async () => {
+      await page.getByRole('link', { name: 'History' }).click();
+      await openLogPastWorkout(page);
+      const modal = page.getByRole('dialog');
+      await pickWorkoutDay(modal, yesterday());
+      await modal.getByRole('button', { name: 'Start adding sets' }).click();
+      await expectEditingPastWorkout(page);
+    };
+
+    // On an exercise that was being added to that day: up on its own, it would take today's sets.
+    await openEditor();
+    await pickExercise(page, 'Barbell Bench Press');
+    await page.reload();
+    await expect(page).toHaveURL(/\/app\/log$/);
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(pastWorkout(page)).toHaveCount(0);
+
+    await openEditor();
+    await openAppSettingsList(page);
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(pastWorkout(page)).toHaveCount(0);
+
+    await openEditor();
+    await switchTo('Robin');
+    await switchTo('Jamie');
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(pastWorkout(page)).toHaveCount(0);
+  });
+
+  // A routine is today's workout: started here, its sets went to neither place (Duet, 2026-12-25).
+  test('no routine can be started while a past workout is open', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    const headers = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('workout-tracker-token'))}` };
+    const { apiUrl } = await (await request.get('/config.json')).json();
+    const [person] = await (await request.get(`${apiUrl}/api/people`, { headers })).json();
+    const [exercise] = await (await request.get(`${apiUrl}/api/exercises`, { headers })).json();
+    const made = await request.post(`${apiUrl}/api/people/${person.id}/routines`, {
+      headers,
+      data: { name: 'Push Day', exercises: [{ exerciseId: exercise.id }] },
+    });
+    expect(made.ok()).toBeTruthy();
+    await page.reload();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(page.getByText('Start a routine')).toBeVisible();
+
     await page.getByRole('link', { name: 'History' }).click();
     await openLogPastWorkout(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Start adding sets' }).click();
+    await expectEditingPastWorkout(page);
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(page.getByText('Start a routine')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(page.getByText('Start a routine')).toBeVisible();
+  });
+
+  test('a time that has not happened yet is refused before anything is made', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await page.getByRole('link', { name: 'History' }).click();
+    // Only on the browser's own day, so the day before the last minute of it can't be tested.
+    await page.clock.setFixedTime(new Date(new Date().setHours(12, 0, 0, 0)));
+    await openLogPastWorkout(page);
     const modal = page.getByRole('dialog');
-    await modal.locator('input[type="date"]').fill('2099-01-01');
+    await modal.getByLabel('Start time').fill('23:59');
     await expect(modal.getByText('A workout can’t start in the future.')).toBeVisible();
     await expect(modal.getByRole('button', { name: 'Start adding sets' })).toBeDisabled();
   });

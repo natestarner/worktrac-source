@@ -4,9 +4,10 @@ import Card from '../shared/Card';
 import { addDays, todayStr } from '../../utils/dateRange';
 import { formatWhole } from '../../utils/formatSet';
 
-function streakText(weeks) {
+// "13+ weeks": a Free account's streak that reaches the edge of its History window (statsFromHistory.js).
+function streakText(weeks, mayBeLonger) {
   if (weeks === 0) return 'No streak yet';
-  return `${weeks} week${weeks === 1 ? '' : 's'}`;
+  return `${weeks}${mayBeLonger ? '+' : ''} week${weeks === 1 && !mayBeLonger ? '' : 's'}`;
 }
 
 // Plain words rather than "+1 vs last week (0)": the bare signed number plus a bracketed count
@@ -64,7 +65,7 @@ export default function SummaryCards({ overview, defaultUnit }) {
     <div className="summary-tiles">
       <Card size="dense">
         <SectionLabel>Streak</SectionLabel>
-        <div style={{ fontSize: 22, fontWeight: 'var(--weight-bold)' }}>{streakText(overview.currentStreakWeeks)}</div>
+        <div style={{ fontSize: 22, fontWeight: 'var(--weight-bold)' }}>{streakText(overview.currentStreakWeeks, overview.streakMayBeLonger)}</div>
       </Card>
       <Card size="dense">
         <SectionLabel>This week</SectionLabel>

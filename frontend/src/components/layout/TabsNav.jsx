@@ -64,10 +64,7 @@ function TabIcon({ icon: Icon, filled: Filled }) {
 //
 // Tapping the lit Log tab goes back to the Log page from an exercise, as every other tab already goes to
 // its own first page.
-//
-// `onLeaveLog`: a tap on any other tab. AppShell closes a past workout being edited with it (Duet, L7):
-// left open, Log came back to the old day and the next set went into it.
-export default function TabsNav({ logPath = '/app/log', onLeaveLog }) {
+export default function TabsNav({ logPath = '/app/log' }) {
   const location = useLocation();
   const { pathname, state } = location;
   // The page is one long document, so a tab opened as far down as the last one had been scrolled. Only
@@ -118,10 +115,7 @@ export default function TabsNav({ logPath = '/app/log', onLeaveLog }) {
               key={tab.path}
               to={tab.path}
               data-tour-anchor={tab.tourAnchor}
-              onClick={(e) => {
-                openAtTop(e);
-                if (tapped.current) onLeaveLog?.();
-              }}
+              onClick={openAtTop}
               className={({ isActive }) =>
                 ['seg-item', isActive && !routineFromLog && 'is-active', 'pressable'].filter(Boolean).join(' ')
               }

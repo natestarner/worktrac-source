@@ -53,6 +53,12 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
   keystroke.
 
+## What a number box takes (`utils/typedNumber.js`)
+
+`WeightRepsStepper` and `TargetField` refuse a keystroke they can't use and say why. **Nothing typed is
+ever changed on the way out**: no letter becomes 0, no 5.5 becomes 6. A comma is a decimal point, or a
+thousands mark before three digits (a weight has at most two decimals). Reps are `whole`, up to 999.
+
 ## Reps or Time: `isDuration = exercise.trackingType === 'duration'`
 
 - `handleLogSet` sends exactly one measure: `reps: 0` + `durationSeconds`, or `reps` + `null`.

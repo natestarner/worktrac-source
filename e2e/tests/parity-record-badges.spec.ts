@@ -11,7 +11,7 @@ import { forEachConnectivityMode } from './support/parity';
 //   2. The Log screen asked a DIFFERENT question -- formulas.js#isPrSet, a +-0.5 TIE with the
 //      all-time best -- so hitting your best three times pilled three rows here and badged one
 //      there. It also only knew about est. 1RM, so a top-weight record went unmarked on Log.
-//   3. "Session exercises" showed no record marks at all, for any record, ever.
+//   3. "This workout" showed no record marks at all, for any record, ever.
 //
 // Every record mark now comes from historyPrFlags.js#buildHistoryPrFlags, with the live session
 // folded in. Because those live entries come from caches that already merge still-queued writes,
@@ -115,7 +115,7 @@ forEachConnectivityMode<{ personName: string }>('records are badged on the sets 
   },
 });
 
-// "Session exercises" is the other half of the Log tab, and it showed nothing at all. Its rows are
+// "This workout" is the other half of the Log tab, and it showed nothing at all. Its rows are
 // entry rows -- the same shape as History's -- so they take the same treatment: set-level records
 // on the set pill, and the session total beside the exercise NAME, because no single set is the
 // answer to "most volume".
