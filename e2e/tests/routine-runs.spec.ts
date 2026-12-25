@@ -38,10 +38,10 @@ test('a finished routine is counted, named in History and reported', async ({ pa
 
   // First run: a set at each step, then end the routine and the workout together.
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.getByRole('button', { name: 'Next exercise' }).click();
-  await expect(page.getByText('2 of 2')).toBeVisible();
+  await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 40, 8);
   await page.getByRole('button', { name: 'Finish routine' }).click();
   // One sheet: the routine's card and which time this is, while it asks.
@@ -78,7 +78,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
 
   // Second run, ending the routine only: the workout carries on, and this is the 2nd time.
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await tapLogSet(page);
   await dismissPrCelebration(page);
   await expect(page.getByText(/^Set \d+$/).first()).toBeVisible();
@@ -113,7 +113,7 @@ test('the routine\'s end sheet names a best set during the run', async ({ page, 
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 1')).toBeVisible();
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 100, 5);
   await logSetAt(page, 110, 5);
   await page.getByRole('button', { name: 'Finish routine' }).click();
@@ -143,7 +143,7 @@ test('ending a routine and a workout that held more shows the workout card after
 
   await routinesTab(page).click();
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 1')).toBeVisible();
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.getByRole('button', { name: 'Finish routine' }).click();
   const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
@@ -177,7 +177,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.locator('.session-bar').getByRole('button', { name: 'End workout' }).click();
 

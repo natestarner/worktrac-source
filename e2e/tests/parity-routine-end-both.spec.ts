@@ -47,7 +47,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
 
   act: async (page) => {
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 1')).toBeVisible();
+    await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
@@ -72,7 +72,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     // own Set 1, every step ticked (Duet run, Dec 8).
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 1')).toBeVisible();
+    await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
     await expect(page.getByText(/^Exercise history/)).toBeVisible();
     await expect(page.getByText('Set 1', { exact: true })).toHaveCount(0);
   },

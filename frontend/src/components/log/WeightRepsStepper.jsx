@@ -122,7 +122,7 @@ export default function WeightRepsStepper({
   const [draft, setDraft] = useState(null);
   // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
   const shownLength = String(draft ?? displayValue ?? value ?? '').length;
-  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : '';
+  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : shownLength === 5 ? ' stepper-value--fit-0' : '';
 
   const valueClass = valueClassBase + fitClass;
 
@@ -143,7 +143,7 @@ export default function WeightRepsStepper({
         alignItems: 'center',
         justifyContent: hideLabel ? 'center' : 'space-between',
         gap: 'var(--space-3)',
-        marginBottom: isLarge ? 'var(--space-5)' : 'var(--space-4)',
+        marginBottom: isLarge ? 'var(--stepper-row-gap, var(--space-5))' : 'var(--space-4)',
         minWidth: 0,
         flexWrap: 'wrap',
         rowGap: 'var(--space-2)',
@@ -158,7 +158,7 @@ export default function WeightRepsStepper({
       )}
       <div
         className="stepper-controls"
-        style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 'var(--stepper-gap, var(--space-3))', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
       >
         <button
           type="button"

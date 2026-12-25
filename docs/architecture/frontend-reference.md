@@ -216,6 +216,8 @@ bottom of the scroll.
   ("Legs", "Finished 4:12 PM · not saved yet" (or "Ended" when End stopped it early), Review). Don't
   add a second fixed bar for the player: one box, as above. The sheet keeps its tree position here
   too.
+- **While a self-paced routine runs, the bar draws it** (`layout/RoutineBar.jsx`): the mini player's
+  look with Next in place of Pause and the rest along its top edge. `log-screen.md`, "The routine card".
 - **"End workout" opens ONE sheet (`EndWorkoutSheet`): the question and the workout's card
   together.** Titled "End this workout?" with Cancel / End workout; after the End it either closes,
   or — only while "Who else trains with you?" is due — stays open, retitled "Workout done", with that

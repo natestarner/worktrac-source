@@ -447,7 +447,8 @@ export default function HelpTab() {
         <p>
           There is no &ldquo;start workout&rdquo; button. Logging your first set starts the session,
           and a bar appears at the bottom of the screen reading <T>Session in progress</T> with the
-          time you began.
+          time you began. During a routine it shows the routine instead (see{' '}
+          <Jump to="routines">Routines</Jump>).
         </p>
         <p>
           When you&rsquo;re done, tap <T>End workout</T> in that bar. Huddle shows what the
@@ -919,17 +920,25 @@ export default function HelpTab() {
         </p>
         <p>
           A card appears at the top of the Log tab with the routine&rsquo;s name, your position
-          (&ldquo;3 of 6&rdquo;), and a strip of pills, with the current exercise highlighted. A pill
-          turns green with a check once you&rsquo;ve logged a set for it; one you moved past without
-          logging anything gets a dashed outline, so a skip stays obvious. Tap{' '}
-          <T>Next exercise</T> to move to the next step you haven&rsquo;t done; once there are none
-          left ahead of you the button reads <T>Finish routine</T>. Tap any pill to jump straight to
+          (&ldquo;3 of 6&rdquo;), and a row of pictures, with the current exercise outlined. A picture
+          gets a green check once you&rsquo;ve logged a set for it; one you moved past without logging
+          anything gets a dashed outline, so a skip stays obvious. Tap any picture to jump straight to
           that exercise.
+        </p>
+        <p>
+          On a phone, tap <T>Next</T> in the bar at the bottom to move to the next exercise you
+          haven&rsquo;t done. On a bigger screen, tap the picture of it at the end of the card. Once
+          there are none left ahead of you, it says <T>Finish</T> or <T>Finish routine</T> instead.
+        </p>
+        <p>
+          The bar at the bottom stays with you on every tab, with the exercise you&rsquo;re on, what
+          comes next and your rest timer. Tap it to go back to that exercise.
         </p>
         <p>
           A routine and a workout are separate: your workout keeps going until you end it.{' '}
           <T>Finish routine</T> and <T>End routine</T> both ask the same question, showing how many
-          steps you did and skipped. So does <T>End workout</T> while a routine is running:
+          steps you did and skipped. So does <T>End workout</T>, which a bigger screen also has in the bar
+          at the bottom while a routine is running:
         </p>
         <ul>
           <li>

@@ -1,5 +1,5 @@
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
-// One derivation, so the pill strip, the Next/Finish button and the finish toast cannot disagree.
+// One derivation, so the picture strip, the Next/Finish panel, the bottom bar and the finish question cannot disagree.
 //
 // A step is DONE only when a set was actually logged for it -- not because it is behind the
 // current position:
@@ -55,7 +55,7 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
 // A running routine's progress from what a screen holds: the routine, AppState's routineIndex and
 // routineLoggedSteps, and the workout's session entries (useSessionEntries, still-queued sets
 // included). The ONE way LogTab's routine card and the session bar's routine question
-// (useRoutineQuestion) derive it, so the two can never count a step differently.
+// (useRunningRoutine) derive it, so the two can never count a step differently.
 export function progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries) {
   return routineProgress(
     routine.exercises,
@@ -82,4 +82,13 @@ export function routineQuestion(routine, progress) {
     total,
     hadSets: doneCount > 0,
   };
+}
+
+// Steps as the routine card and the bottom bar draw them: the exercise's CATALOG row (its picture;
+// the routine's own step carries none), named as the routine names it. A step whose exercise the
+// catalog doesn't have still draws, with the app's dumbbell (ExerciseThumb).
+export function stepExercise(step, catalog) {
+  if (!step) return null;
+  const row = catalog?.find((e) => String(e.id) === String(step.exerciseId));
+  return { ...(row ?? { id: step.exerciseId }), name: step.exerciseName ?? row?.name ?? '' };
 }

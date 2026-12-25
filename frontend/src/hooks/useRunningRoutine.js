@@ -1,18 +1,20 @@
 import { useAppState } from '../context/AppStateContext';
-import { progressOfRun, routineQuestion } from '../utils/routineProgress';
+import { progressOfRun } from '../utils/routineProgress';
 import { useExercises } from './useExercises';
 import { useHistory } from './useHistory';
 import { useLiveSession } from './useLiveSession';
 import { useRoutines } from './useRoutines';
 import { useSessionEntries } from './useSessionEntries';
 
-// The routine question for the active person's running routine, or null when none is running --
-// for the session bar, whose End workout during a routine asks the same question as the routine
-// card's Finish / End routine (Nate, 2026-12-06: ending a routine always looks the same). The bar
-// is on every tab and LogTab is not, so the bar cannot borrow LogTab's progress; this derives it
-// through the same helper from the same inputs (routineProgress.js#progressOfRun), read from the
-// caches only.
-export function useRoutineQuestion(personId) {
+// The active person's running self-paced routine, or null when none is running: the routine, the step
+// it is on and its progress. For the session bar, which is on every tab while LogTab is not, so it
+// cannot borrow LogTab's progress; this derives it through the same helper from the same inputs
+// (routineProgress.js#progressOfRun), read from the caches only.
+//
+// The bar draws the routine from it (layout/RoutineBar.jsx), and its End workout asks the same
+// question as the routine card's Finish / End routine (Nate, 2026-12-06: ending a routine always
+// looks the same).
+export function useRunningRoutine(personId) {
   const { activeRoutineId, routineIndex, routineLoggedSteps } = useAppState();
   const { routines } = useRoutines(personId);
   const { exercises: catalog } = useExercises();
@@ -23,5 +25,10 @@ export function useRoutineQuestion(personId) {
 
   const routine = activeRoutineId != null ? routines.find((r) => r.id === activeRoutineId) : null;
   if (!routine) return null;
-  return routineQuestion(routine, progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries));
+  return {
+    routine,
+    index: routineIndex,
+    progress: progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries),
+    catalog,
+  };
 }

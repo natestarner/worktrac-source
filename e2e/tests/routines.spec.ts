@@ -35,11 +35,11 @@ test.describe('Routines', () => {
 
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await expect(logSetButton(page)).toBeVisible();
 
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
 
     // Finishing asks rather than ending on the spot. Nothing was logged, so the question owns up
     // to both steps being skipped -- and with no workout started there is no workout to end, so
@@ -50,7 +50,7 @@ test.describe('Routines', () => {
     await expect(ask.getByRole('button', { name: 'End routine & workout' })).toHaveCount(0);
     await ask.getByRole('button', { name: 'End routine', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('2 of 2')).toHaveCount(0);
+    await expect(page.getByText('2 of 2', { exact: true })).toHaveCount(0);
   });
 
   // A routine is meant to walk you through a whole workout, and plenty of workouts cycle back to
@@ -87,7 +87,7 @@ test.describe('Routines', () => {
 
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('1 of 3')).toBeVisible();
+    await expect(page.getByText('1 of 3', { exact: true })).toBeVisible();
 
     // Log at position 1, walk to position 3 (the same exercise again), and log there too. Both
     // sets belong to one exercise in one session, so the second position resumes the first's list
@@ -97,10 +97,10 @@ test.describe('Routines', () => {
     await prCelebration(page).click({ force: true }); // dismiss (scrim click)
 
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('2 of 3')).toBeVisible();
+    await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('3 of 3')).toBeVisible();
+    await expect(page.getByText('3 of 3', { exact: true })).toBeVisible();
 
     // Each bench position is done on its own account (a set was logged AT it): the set logged at
     // position 1 does not make position 3 done, and the press between them was passed over.
@@ -242,7 +242,7 @@ test.describe('Routines', () => {
 
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('1 of 3')).toBeVisible();
+    await expect(page.getByText('1 of 3', { exact: true })).toBeVisible();
 
     // The point of the whole change: at step 1 there is no "Finish routine" anywhere, and there
     // does not need to be.
@@ -255,12 +255,12 @@ test.describe('Routines', () => {
     await expect(ask.getByText('0 of 3 done', { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'Back to routine' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('1 of 3')).toBeVisible();
+    await expect(page.getByText('1 of 3', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'End routine' }).click();
     await ask.getByRole('button', { name: 'End routine', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('1 of 3')).toHaveCount(0);
+    await expect(page.getByText('1 of 3', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'End routine' })).toHaveCount(0);
 
     // Ending the routine is not ending the workout, and it doesn't yank you off the exercise you

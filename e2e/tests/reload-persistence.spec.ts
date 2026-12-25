@@ -31,18 +31,18 @@ test.describe('State survives reload and stays live without a full reload', () =
 
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
 
     // Advance one exercise in before reloading, so we're confirming the routine's ACTUAL
     // position survives, not just that a routine happens to be active.
     await page.getByRole('button', { name: 'Dumbbell Overhead Press' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
 
     await page.reload();
 
     // Still in the routine, at the same position, on the Log tab -- not reset to the picker.
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Finish routine' })).toBeVisible();
   });
 
