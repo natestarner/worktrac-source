@@ -48,11 +48,10 @@ it('a failure is the same as no workout', async () => {
 });
 
 // Each of these fails only on a phone or in App Store Connect.
-it('declares Health, and not the background mode Apple refuses on an iPhone', () => {
+it('declares Health, and none of the background modes Apple can refuse', () => {
   expect(entitlements).toMatch(/<key>com\.apple\.developer\.healthkit<\/key>\s*<true\/>/);
   expect(appInfo).toContain('<key>NSHealthUpdateUsageDescription</key>');
   expect(appInfo).toContain('<key>NSHealthShareUsageDescription</key>');
   expect(appInfo).not.toContain('<string>workout-processing</string>');
-  // Only Huddle Lower's build has it, added by the Fastfile (StepSound.swift).
   expect(appInfo).not.toContain('<string>audio</string>');
 });

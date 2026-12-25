@@ -114,7 +114,6 @@ final class LiveActivityCard {
     private func waitForNext() {
         timer?.invalidate()
         timer = nil
-        StepSound.shared.expect(ahead.first?.at)
         guard let next = ahead.first?.at else { return }
         timer = Timer.scheduledTimer(withTimeInterval: max(0, next.timeIntervalSinceNow), repeats: false) { _ in
             Task { @MainActor in LiveActivityCard.shared.moveOn() }
@@ -127,10 +126,7 @@ final class LiveActivityCard {
         while let first = ahead.first, let at = first.at, at.timeIntervalSinceNow <= 0.05 { due = ahead.removeFirst() }
         if let due = due {
             enqueue { await self.apply(key: due.key, state: due.state, staleDate: due.staleDate) }
-            if let at = due.at {
-                StepSound.shared.play(at)
-                Self.clearNotifications(before: at)
-            }
+            if let at = due.at { Self.clearNotifications(before: at) }
         }
         waitForNext()
     }
@@ -141,18 +137,13 @@ final class LiveActivityCard {
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
             let ids = delivered.map { $0.request }.filter { request in
-                guard let its = stepTime(request) else { return false }
-                return its < at.addingTimeInterval(-0.5)
+                guard let extra = request.content.userInfo["cap_extra"] as? [String: Any],
+                      extra["kind"] as? String == "step",
+                      let its = (extra["at"] as? NSNumber)?.doubleValue else { return false }
+                return its.asDate < at.addingTimeInterval(-0.5)
             }.map { $0.identifier }
             center.removeDeliveredNotifications(withIdentifiers: ids)
         }
-    }
-
-    /// When the step a notification announces begins, or nil when it is about something else.
-    nonisolated static func stepTime(_ request: UNNotificationRequest) -> Date? {
-        guard let extra = request.content.userInfo["cap_extra"] as? [String: Any],
-              extra["kind"] as? String == "step" else { return nil }
-        return (extra["at"] as? NSNumber)?.doubleValue.asDate
     }
 
     func end() {
