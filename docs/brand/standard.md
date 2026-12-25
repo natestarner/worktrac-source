@@ -28,6 +28,7 @@ Nate has chosen these. Don't change one without asking.
 | Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |
 | Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
 | Ending | One charcoal card, about this person's progress | Two cards in a row |
+| Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
 | History cards | The date is the divider, and the routine name is quieter | |
 | Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
 | Marketing | The Daylight look, below | The charcoal pictures |
@@ -42,7 +43,7 @@ Rows marked 2.4 arrive with that version. Until it ships, the app on `main` can 
 - **Orange:** `--color-accent` fills the one large button, `--color-accent-strong` small ones, and
   `--color-accent-text` is for words. The logo's `#E8734A` is for the logo and marketing circles only.
 - **Meaning:** peach (`--color-highlight-*`) is finished, new or tagged. Apricot (`--color-record-*`) is
-  a personal record and nothing else. Green is done, blue gray is resting, red is a problem.
+  a personal record and nothing else. Green is done, blue gray is resting, sand is a warning, red is a problem.
   A color never carries the meaning alone.
 - **People:** a person's color is theirs on every screen, and is never used for anything else.
 - **Icons:** thin rounded Lucide lines, filled only when chosen. Never emoji.
