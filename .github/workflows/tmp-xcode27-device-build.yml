@@ -22,7 +22,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: bash ../scripts/select-xcode.sh 27
+      - run: bash ../scripts/select-xcode.sh 27.0
       - run: npm ci && npm run build:native && npx cap sync ios
       - name: Build
         run: |
@@ -36,3 +36,13 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/App.app ipa/Payload/
           (cd ipa && zip -qry ../App.ipa Payload)
           bash ../scripts/check-ios-upload.sh App.ipa
+      - name: Can the simulator unfold an iPhone Duo?
+        if: always()
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          xcrun simctl help || true
+          xcrun simctl help ui || true
+          xcrun simctl help io || true
+          for c in $(xcrun simctl help 2>&1 | awk '/^\t/{print $1}'); do xcrun simctl help "$c" 2>&1 | grep -iE 'fold|hinge|posture|pose' | sed "s/^/$c: /" || true; done
+          ls "$DEVELOPER_DIR/usr/bin" | grep -iE 'device|sim|fold' || true
+          xcrun devicectl help 2>&1 | head -60 || true

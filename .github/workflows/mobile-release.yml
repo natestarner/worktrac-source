@@ -153,7 +153,7 @@ jobs:
       # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725).
       - name: Select Xcode 27
         if: steps.turn.outputs.go == 'true'
-        run: bash ../scripts/select-xcode.sh 27
+        run: bash ../scripts/select-xcode.sh 27.0
 
       - run: bundle install
         if: steps.turn.outputs.go == 'true'
