@@ -175,6 +175,10 @@ jobs:
 
       - run: bundle exec fastlane ios ${{ inputs.lane }} env:${{ inputs.environment }}
         if: steps.turn.outputs.go == 'true'
+        env:
+          # An Intel Mac can take minutes to read the project the first time; the default gives up after
+          # about 90 seconds in all (build 83, 2026-12-25).
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '120'
 
       # Nothing on the dev machine can run Ruby, so this is how a new Gemfile.lock reaches the repo:
       # after a deliberate gem bump, commit the one this run resolved.
