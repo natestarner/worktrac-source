@@ -2,7 +2,7 @@
 
 # First device of the given kind on the newest iOS runtime installed.
 # Only GENERAL runtimes count: keys that end in the version, like ...SimRuntime.iOS-27-2. Xcode 27's
-# image also ships device-specific ones (...iOS-27-2-iPhone19-4, holding a two-screen "iPhone Duo"
+# image also ships device-specific ones (...iOS-27-2-iPhone19-4, holding a two-screen "iPhone Duo", which ios-duo-pictures.sh uses
 # whose screenshot needs --display); picking from that broke this step twice. The keys are logged
 # to stderr so the next change of shape shows up in the job log.
 pick() {

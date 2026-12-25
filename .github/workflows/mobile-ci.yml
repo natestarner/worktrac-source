@@ -58,11 +58,9 @@ jobs:
   ios-simulator:
     needs: [changed]
     if: needs.changed.outputs.run == 'true'
-    # Intel: slower (43 minutes, against about 25), but it starts within a minute. On 2026-12-24 the Apple chip
-    # ones went to other people for hours, and GitHub drops a job that waits 15 minutes.
-    # It also carries its own Java, which the Apple chip image downloads from Adoptium (offline that day after
-    # a security incident).
-    runs-on: macos-26-intel
+    # The only standard GitHub Mac with Xcode 27 (it doesn't run on Intel). GitHub can run short of them and
+    # drops a job that waits 15 minutes: "cancelled" with no steps is that, not the app. Re-run it.
+    runs-on: xcode-27
     timeout-minutes: 75
     defaults:
       run:
@@ -88,6 +86,14 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: bash ../scripts/watch-screens.sh build/Build/Products/Debug-iphonesimulator/App.app/Watch/HuddleWatch.app mobile-ci-out/Watch
+
+      # Pictures too. Built with the iOS 27.1 SDK or later, the app fills the folding iPhone edge to edge, so
+      # someone has to look at it there.
+      - name: iPhone Duo -- a picture of each screen
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash scripts/ios-duo-pictures.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/iPhoneDuo
 
       # Pictures and a record, not checks: a release must not stop because GitHub couldn't store them
       # (2026-12-25, after everything had passed).
