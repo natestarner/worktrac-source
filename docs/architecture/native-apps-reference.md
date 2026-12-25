@@ -584,7 +584,7 @@ contains it.
   has no Associated Domains), a real Stripe purchase, Password AutoFill, haptics, keep-awake, the
   real App Store storefront, and hard offline (the simulator shares the Mac's network).
 - **Maestro matches the WHOLE accessibility label, as a regex.** iOS often reports a compound control
-  as one label: the account menu is `"Alex ▾"`, a History card is its name plus its set pills. Use
+  as one label: the account menu is `"Alex, account menu"`, a History card is its name plus its set pills. Use
   `.*name.*` or the full label. Section labels use `(?i)` (`text-transform: uppercase`).
 - **A field under the keyboard can't be tapped: Maestro taps its frame, which is a keyboard key.**
   Pick flows whose next field stays above the keyboard, or set values without it (the weight's
