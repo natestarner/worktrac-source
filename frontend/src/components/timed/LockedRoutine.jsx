@@ -68,7 +68,7 @@ export default function LockedRoutine() {
       </p>
       <p className="locked-routine-text">
         To keep up, it runs a workout with Apple Health while a routine plays. Huddle doesn&rsquo;t read your
-        health data or save anything there.
+        health data. It saves your workouts there only if you turn that on in App settings.
       </p>
       <button type="button" className="btn btn-primary btn-lg btn-full pressable" disabled={waiting} onClick={onContinue}>
         Continue

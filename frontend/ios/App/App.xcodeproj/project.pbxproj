@@ -35,6 +35,7 @@
 		C0DE2F000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000003 /* Assets.xcassets */; };
 		C0DE2F000000000000000014 /* HuddleWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000005 /* HuddleWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */; };
+		C0DE4F000000000000000002 /* HealthSavePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4F000000000000000001 /* HealthSavePlugin.swift */; };
 		C0DE2F000000000000000051 /* WatchItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000041 /* WatchItem.swift */; };
 		C0DE2F000000000000000061 /* WatchItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000041 /* WatchItem.swift */; };
 		C0DE2F000000000000000052 /* WatchQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000042 /* WatchQueue.swift */; };
@@ -145,6 +146,7 @@
 		C0DE2F000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DE2F000000000000000005 /* HuddleWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HuddleWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionPlugin.swift; sourceTree = "<group>"; };
+		C0DE4F000000000000000001 /* HealthSavePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSavePlugin.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000041 /* WatchItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Shared/WatchItem.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000042 /* WatchQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchQueue.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000071 /* TimedRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimedRun.swift; sourceTree = "<group>"; };
@@ -236,6 +238,7 @@
 				C0DE2F000000000000000041 /* WatchItem.swift */,
 				C0DE2F000000000000000042 /* WatchQueue.swift */,
 				C0DE10000000000000000060 /* WorkoutSessionPlugin.swift */,
+				C0DE4F000000000000000001 /* HealthSavePlugin.swift */,
 				C0DE100000000000000000F0 /* StepSound.swift */,
 				C0DE10000000000000000050 /* step.wav */,
 				C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */,
@@ -472,6 +475,7 @@
 				C0DE2F000000000000000051 /* WatchItem.swift in Sources */,
 				C0DE2F000000000000000052 /* WatchQueue.swift in Sources */,
 				C0DE10000000000000000061 /* WorkoutSessionPlugin.swift in Sources */,
+				C0DE4F000000000000000002 /* HealthSavePlugin.swift in Sources */,
 				C0DE100000000000000000F1 /* StepSound.swift in Sources */,
 				C0DE10000000000000000012 /* HuddleActivity.swift in Sources */,
 				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,

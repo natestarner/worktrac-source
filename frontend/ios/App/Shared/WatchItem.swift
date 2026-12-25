@@ -19,6 +19,7 @@ struct WatchItem: Codable, Equatable {
     var finish: WatchFinish?
     /// Whether a workout is running on the Watch, so the iPhone leaves the "rest's up" to it.
     var running: WatchRunning?
+    var recording: WatchRecording?
 
     /// Names this version of it: how the iPhone says what it has stored.
     var receipt: String { "\(key)#\(rev)" }
@@ -100,6 +101,20 @@ struct WatchFinish: Codable, Equatable {
 struct WatchRunning: Codable, Equatable {
     let on: Bool
     let at: Double
+}
+
+/// A workout the Watch put in Apple Health, or is still running. The iPhone saves finished workouts there too
+/// (App/HealthSavePlugin.swift), and never one the Watch has.
+struct WatchRecording: Codable, Equatable {
+    enum Outcome: String, Codable {
+        /// `unsure`: Health gave no error, but no workout either.
+        case saved, unsure, failed, tooShort
+    }
+
+    let from: Double
+    /// Both nil while it runs.
+    var to: Double?
+    var outcome: Outcome?
 }
 
 /// What the iPhone app tells the Watch app: the latest of everything, replacing the one before.

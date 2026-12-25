@@ -40,6 +40,7 @@ import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator
 import LockedRoutine from '../components/timed/LockedRoutine';
 import VoiceStarts from '../components/routines/VoiceStarts';
 import WatchSync from '../components/watch/WatchSync';
+import HealthSync from '../components/health/HealthSync';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
@@ -410,6 +411,8 @@ export default function AppShell() {
       {/* "Hey Siri, start Upper Push in Huddle", in the iPhone and iPad app; nothing on the web. */}
       <VoiceStarts />
       <WatchSync />
+      {/* Finished workouts to Apple Health, for whoever turned it on; nothing on the web. */}
+      <HealthSync />
       {/* Keeps the Lock Screen card moving through a routine on a locked iPhone; nothing on the web. */}
       <LockedRoutine />
       <Toast />

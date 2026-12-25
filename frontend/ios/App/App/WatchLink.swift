@@ -175,6 +175,9 @@ final class WatchLink: NSObject {
         tellWatch()
     }
 
+    /// Whether the Watch has this workout in Apple Health (HealthSavePlugin).
+    func onWatch(from: Double, to: Double) -> WatchQueue.OnWatch { queue.onWatch(from: from, to: to, now: nowMs()) }
+
     // MARK: Huddle's server. One at a time, oldest first.
 
     private func sendNext() {

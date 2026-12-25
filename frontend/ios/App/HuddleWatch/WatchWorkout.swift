@@ -494,6 +494,14 @@ struct WatchWorkout: Codable {
         send(WatchItem(key: "running:\(UUID().uuidString)", login: login, running: WatchRunning(on: on, at: now)))
     }
 
+    /// What the Watch puts in Apple Health, told when it starts and again when it ends, so the iPhone doesn't
+    /// save the same workout. Unlike `setRunning`, every one is worth sending.
+    mutating func setRecording(from: Double, to: Double? = nil, outcome: WatchRecording.Outcome? = nil) {
+        guard let login = login else { return }
+        send(WatchItem(key: "recording:\(from)", rev: to == nil ? 0 : 1, login: login,
+                       recording: WatchRecording(from: from, to: to, outcome: outcome)))
+    }
+
     private mutating func endRoutine(_ id: Int, now: Double) {
         if places[id]?.run != nil { tell(id, ended: now) }
         places[id] = nil

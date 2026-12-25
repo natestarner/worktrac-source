@@ -4,8 +4,8 @@
 //
 // App (iOS 26 and later): iOS stops an app on a locked phone unless it is running a workout. While a
 // routine plays, the native half (ios/App/App/WorkoutSessionPlugin.swift) runs one, so it can put each
-// coming step on the card (liveActivity.js). It reads nothing from Health and discards the workout, so
-// nothing is saved or sent.
+// coming step on the card (liveActivity.js). It reads nothing from Health and discards the workout.
+// Saving finished workouts is separate (health.js).
 //
 // Refused, turned off later or lost partway: 'off'. The card then counts the step it is on, and the
 // step notifications (notifications.js) say the rest, as on any iPhone without this.

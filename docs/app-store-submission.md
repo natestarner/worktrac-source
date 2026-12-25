@@ -108,8 +108,11 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Apple Health (same version, iOS 26 or later): the first timed routine explains, then shows the Health
 > page for Workouts. If allowed, Huddle runs a workout session while the routine plays, so the Lock
-> Screen moves on to each exercise. It reads no health data and discards the workout, so nothing is
-> saved. If refused, the routine works the same.
+> Screen moves on to each exercise. It reads no health data and discards that workout. If refused, the
+> routine works the same.
+>
+> Saving to Apple Health (iPhone, off by default): account menu → App settings → Apple Health → turn on
+> Save workouts. Finish a workout of a minute or more and it appears in the Health app under Workouts.
 >
 > Payments: on the United States storefront, Huddle Plus is purchased through a link to our web
 > checkout (Stripe), opened in Safari, as permitted for US storefront apps under guideline 3.1.1(a).
