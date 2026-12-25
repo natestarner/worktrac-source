@@ -78,39 +78,49 @@ pattern. For any new derived value ask: is it wrong for someone with sets that h
 ## Routine stepping is index-based
 
 A routine may repeat an exercise, so `routineIndex`, `JUMP_TO_ROUTINE_INDEX`,
-`NEXT_EXERCISE_IN_ROUTINE` and the pills key on **position, never exercise id**. With adjacent
+`NEXT_EXERCISE_IN_ROUTINE` and the card's pictures key on **position, never exercise id**. With adjacent
 duplicates "Next exercise" leaves the exercise unchanged, and both write to one set list. Correct.
 
-- **A green pill means a set was logged AT that step**, never "it's behind you"
+- **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
   recorded synchronously. An off-script set credits the first position only if none is recorded.
 - **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
   save and `history`'s refetch, so a step just logged would count as skipped.
 - Un-greening is explicit (Remove on "Session exercises"); deleting sets one by one leaves it done.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
-  nothing ahead it reads "Finish routine". The pills are the way back.
-- A pill's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
+  nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
+- A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
 - **The Target line is text and NEVER prefills anything**, read by position. On a timed routine it
   adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
 - **While the player runs someone's routine** (`inPlayer`): no routine card, no Target line, no rest
   timer, and a set logged carries the player's step (`playerStepIdFor`). See `timed-player.md`.
 
-### Routine controls live in the card, never gated on `selectedExercise`
+### The routine card (`RoutineRunCard.jsx`) and the routine's bar (`layout/RoutineBar.jsx`)
 
-The card renders above both the picker and the exercise, and both are normal mid-routine places.
-`Next exercise` / `Finish routine` is ungated, and `End routine` is reachable from step 1.
+The card renders above both the picker and the exercise, and both are normal mid-routine places, so
+nothing in it is gated on `selectedExercise`. `End routine` is reachable from step 1.
+
+- **Exactly one Next is on screen.** Under 600px it is the bar's, on every tab; from 600px it is the
+  card's panel on Log and the bar's elsewhere. Where the bar is taken (`barHasNext` false: a timed run,
+  a past workout being edited) the card shows its own. Change one side and check the other.
+- **`End routine` becomes a tinted `Finish routine` only when every exercise has its check.** The
+  bar then shows `Finish` at every size, in place of `End workout`. No finish block in the card: Nate
+  turned one down.
+- **Next is named `Next exercise` (the bar's last is `Finish routine`), never the exercise's name**
+  (that is its description), or it collides with the picture of the same name.
+- **Next ignores the second half of a double tap** (`useMultiTapGuard`): it would skip an exercise.
+- Motion only for a change made while the card is on screen, and never one that delays a tap.
 
 - **`Finish routine`, `End routine` and the bar's `End workout` during a routine open ONE sheet**
   (`EndWorkoutSheet`'s `RoutineActions`, facts from `routineProgress.js#routineQuestion`): "End
   routine & workout", "End routine only", "Back to routine". No second confirm, no toast instead.
   "End routine only" leaves the open exercise alone.
-- With a set in the routine, the same sheet shows its card and records (`sessionRecap.js`,
-  `workoutHeadline.js#workoutRecords`), never a first-ever set alone. "Workout done" follows only
-  when the workout held more than the routine, the routine had no set, `freshWorkout` is missing, or
-  the household question is due; otherwise a toast, "Workout saved to History."
+- That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
+  and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
+  question). Two ending sheets in a row is what Nate rejected, twice.
 - With no live session, or while editing a past one, only the routine can end (`canEndWorkout`), and
   SessionBar doesn't auto-close the sheet.
-- On Finish, "skipped" counts every step not done; on an early End, the pills' own count.
+- On Finish, "skipped" counts every step not done; on an early End, the card's own count.
 - Labels contain each other ("End routine" ⊂ "End routine only"): scope test selectors to the dialog.
 - "← Log" and "Exercise history →" sit ABOVE the card and belong to `LogTab`, not `ExerciseDetail`.
 

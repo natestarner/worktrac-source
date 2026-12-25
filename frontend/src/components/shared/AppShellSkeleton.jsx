@@ -1,5 +1,6 @@
 import Header from '../layout/Header';
 import TabsNav from '../layout/TabsNav';
+import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import Skeleton from './Skeleton';
 
 // Shown while the initial /api/auth/me call is in flight, before we know whether the
@@ -13,29 +14,47 @@ import Skeleton from './Skeleton';
 // `booting` on the Header, which leaves the account control visible but unarmed rather than
 // letting someone open a menu that is about to be unmounted. If you add another interactive
 // control here, it needs the same treatment. See UserMenu.jsx.
+//
+// A phone has no logo row, and its one top row is the people and the account button (AppShell.jsx), so
+// the skeleton draws that instead: the page must not jump when the real one arrives.
 export default function AppShellSkeleton() {
+  const phone = usePhoneLayout();
   return (
     <div style={{ minHeight: 'var(--viewport-min-height)', background: 'var(--color-bg)' }}>
-      <Header booting />
+      {phone ? (
+        <div className="person-pill-bar person-pill-bar--account" style={{ borderBottom: '1px solid var(--color-border)' }}>
+          <div className="person-pill-scroll">
+            <Skeleton width={90} height={44} radius={999} />
+            <Skeleton width={84} height={44} radius={999} />
+          </div>
+          <span className="account-button">
+            <Skeleton width={36} height={36} radius={999} />
+          </span>
+        </div>
+      ) : (
+        <>
+          <Header booting />
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '14px 24px',
-          background: 'var(--color-surface)',
-          borderBottom: '1px solid var(--color-border)',
-        }}
-      >
-        <Skeleton width={120} height={42} radius={999} />
-        <Skeleton width={100} height={42} radius={999} />
-        <Skeleton width={128} height={37} radius={999} />
-      </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '14px 24px',
+              background: 'var(--color-surface)',
+              borderBottom: '1px solid var(--color-border)',
+            }}
+          >
+            <Skeleton width={120} height={42} radius={999} />
+            <Skeleton width={100} height={42} radius={999} />
+            <Skeleton width={128} height={37} radius={999} />
+          </div>
+        </>
+      )}
 
       <TabsNav />
 
-      <div style={{ maxWidth: 840, margin: '0 auto', padding: '0 24px' }}>
+      <div style={{ maxWidth: 840, margin: '0 auto', padding: phone ? 'var(--space-5) 24px 0' : '0 24px' }}>
         <Skeleton width="100%" height={46} radius={14} style={{ marginBottom: 18 }} />
         <Skeleton width={90} height={12} style={{ marginBottom: 10 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>

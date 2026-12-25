@@ -71,7 +71,8 @@ name: The first rest timer asks to send notifications
 - scrollUntilVisible:
     element: '^Apps$'
     direction: DOWN
-    timeout: 20000
+    # Reached just as 20s ran out on an Intel Mac (2026-12-24).
+    timeout: 60000
 # Retried: a tap on Apps while Settings was still settling from the scroll was dropped once
 # (run 45732972677), leaving Settings on its first page.
 - retry:
@@ -84,11 +85,15 @@ name: The first rest timer asks to send notifications
             text: '^Huddle$'
             below: '^Apps$'
           direction: DOWN
+          timeout: 45000
+# The same, one page on (2026-12-24): the list was still there ten seconds after the tap.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          text: '^Huddle$'
+          below: '^Apps$'
+      - extendedWaitUntil:
+          visible: '^Notifications$'
           timeout: 15000
-- tapOn:
-    text: '^Huddle$'
-    below: '^Apps$'
-- extendedWaitUntil:
-    visible: '^Notifications$'
-    timeout: 10000
 - takeScreenshot: mobile-flows-out/07-settings-huddle

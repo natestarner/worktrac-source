@@ -310,8 +310,8 @@ export default function HelpTab() {
           <ChipWait />
         </p>
         <p>
-          <strong>To switch:</strong> tap their name in that bar. Once there are two or more of you,
-          it stays pinned to the top of the screen while you scroll.
+          <strong>To switch:</strong> tap their name in that bar. It stays at the top of the screen
+          while you scroll: always on a phone, and on a bigger screen once there are two or more of you.
         </p>
 
         <p>
@@ -447,7 +447,8 @@ export default function HelpTab() {
         <p>
           There is no &ldquo;start workout&rdquo; button. Logging your first set starts the session,
           and a bar appears at the bottom of the screen reading <T>Session in progress</T> with the
-          time you began.
+          time you began. During a routine it shows the routine instead (see{' '}
+          <Jump to="routines">Routines</Jump>).
         </p>
         <p>
           When you&rsquo;re done, tap <T>End workout</T> in that bar. Huddle shows what the
@@ -857,6 +858,37 @@ export default function HelpTab() {
             time and opens where the clock says it is now; in the App Store app the phone also tells you each
             step change. A routine left waiting for an hour ends itself.
           </p>
+          {isNativeApp() ? (
+            <p>
+              Your <strong>Lock Screen</strong> shows the step you&rsquo;re on and its time, or your rest
+              timer between sets (iOS 16.2 or later). With iOS 26 or later it can also move on to each
+              step while your phone is locked, and each step&rsquo;s notification replaces the last. For that
+              Huddle runs a workout with Apple Health while a routine plays, and your iPhone asks you
+              once if that&rsquo;s OK. To save your workouts to Apple Health, see <a href="#settings">Settings</a>.
+              If you said no, everything else works the same, and you get the notifications. To change your
+              answer, open the Apple Health app, tap your picture, then <T>Apps</T>, then Huddle, and turn{' '}
+              <T>Workouts</T> on or off.
+            </p>
+          ) : null}
+          {isNativeApp() ? (
+            <p>
+              On an <strong>Apple Watch</strong> (watchOS 10 or later), open Huddle and tap a routine, or any
+              exercise. To find an exercise, tap <T>Search</T> and say its name or type it. The weight and reps
+              are filled in from last time: tap one and turn the Digital Crown to change it, then tap{' '}
+              <T>Log set</T>. Rest starts by itself, and your wrist gets a tap when it&rsquo;s up. Timed routines
+              play on the Watch too, with a tap at each change. Swipe right for <T>Undo set</T> and{' '}
+              <T>Finish</T>, or left to log for someone else.
+            </p>
+          ) : null}
+          {isNativeApp() ? (
+            <p>
+              Your iPhone can stay locked, or in another room: sets are kept on the Watch until it&rsquo;s near.
+              Start a workout on your iPhone and you can carry on with it on the Watch. If you allow Apple
+              Health, the Watch shows your heart rate and saves the workout to Health. Huddle never stores your
+              heart rate or sends it anywhere. For one tap to Huddle, add it to your watch face: touch and hold
+              the face, then tap <T>Edit</T>.
+            </p>
+          ) : null}
           <p>
             Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
             logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
@@ -888,17 +920,27 @@ export default function HelpTab() {
         </p>
         <p>
           A card appears at the top of the Log tab with the routine&rsquo;s name, your position
-          (&ldquo;3 of 6&rdquo;), and a strip of pills, with the current exercise highlighted. A pill
-          turns green with a check once you&rsquo;ve logged a set for it; one you moved past without
-          logging anything gets a dashed outline, so a skip stays obvious. Tap{' '}
-          <T>Next exercise</T> to move to the next step you haven&rsquo;t done; once there are none
-          left ahead of you the button reads <T>Finish routine</T>. Tap any pill to jump straight to
+          (&ldquo;3 of 6&rdquo;), and a row of pictures, with the current exercise outlined. A picture
+          gets a green check once you&rsquo;ve logged a set for it; one you moved past without logging
+          anything gets a dashed outline, so a skip stays obvious. Tap any picture to jump straight to
           that exercise.
+        </p>
+        <p>
+          On a phone, tap <T>Next</T> in the bar at the bottom to move to the next exercise you
+          haven&rsquo;t done. On a bigger screen, tap the picture of it at the end of the card. When
+          every exercise has its check, <T>End routine</T> at the top of the card becomes{' '}
+          <T>Finish routine</T>. The bar at the bottom
+          says <T>Finish</T> then too.
+        </p>
+        <p>
+          The bar at the bottom stays with you on every tab, with the exercise you&rsquo;re on, what
+          comes next and your rest timer. Tap it to go back to that exercise.
         </p>
         <p>
           A routine and a workout are separate: your workout keeps going until you end it.{' '}
           <T>Finish routine</T> and <T>End routine</T> both ask the same question, showing how many
-          steps you did and skipped. So does <T>End workout</T> while a routine is running:
+          steps you did and skipped. So does <T>End workout</T>, which a bigger screen also has in the bar
+          at the bottom while a routine is running:
         </p>
         <ul>
           <li>
@@ -917,13 +959,11 @@ export default function HelpTab() {
           <T>End routine</T>.
         </p>
         <p>
-          If you logged a set in the routine, the question also shows what you did: a card with its
-          exercises, sets and minutes (the steps done instead, if your workout started before the
-          routine), which time this is (&ldquo;6th time&rdquo;), and a line for each new best you set.
-          Whatever you choose, nothing else follows: if you ended your workout too and it was just the
-          routine, it&rsquo;s saved to History. If you did more in that workout than the routine, the
-          card for the whole workout comes next. This works the same with no signal: the routine is
-          counted once its sets sync.
+          The question shows a card for your whole workout: its exercises, sets and time, and a line for
+          each new best you set. Once you&rsquo;ve logged a set in the routine, it also says which time
+          this is (&ldquo;6th time&rdquo;). There&rsquo;s no second card after you choose. If you ended
+          your workout too, it&rsquo;s saved to History. This works the same with no signal: the routine
+          is counted once its sets sync.
         </p>
 
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>
@@ -1431,10 +1471,26 @@ export default function HelpTab() {
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
+            ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the categories you tag exercises with.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
           ]}
         />
+        {isNativeApp() ? (
+          <Note title="Saving workouts to Apple Health">
+            <p>
+              On an iPhone, <T>App settings</T> &rarr; <T>Apple Health</T> saves the workouts you finish from
+              then on, with the time and length each has in <T>History</T>. It works with or without an Apple
+              Watch, and a workout the Watch saved isn&rsquo;t saved twice. Health on an iPhone belongs to one
+              person, so you choose whose workouts go there. They&rsquo;re saved while Huddle is open.
+            </p>
+            <p>
+              Change a workout&rsquo;s time in Huddle and Health follows, unless the Watch saved it. Delete one in
+              Huddle and it stays in Health until you delete it there. Workouts you add for a past day aren&rsquo;t saved. Huddle never
+              reads your health data.
+            </p>
+          </Note>
+        ) : null}
         <Note title="Changing units never rewrites your history">
           <p>
             Sets already logged keep the unit they were recorded in. Switching to kg won&rsquo;t

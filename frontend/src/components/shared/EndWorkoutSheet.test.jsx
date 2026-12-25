@@ -146,7 +146,7 @@ describe("EndWorkoutSheet: ending everyone's workout", () => {
         <EndWorkoutSheet
           personId={PERSON}
           sessionId={55}
-          routine={{ name: 'Fam', status: '3 of 3 done', doneCount: 3, total: 3, hadSets: true }}
+          routine={{ name: 'Fam', status: '3 of 3 done', hadSets: true }}
           alsoEnds={[8]}
           onCancel={() => {}}
           onEndRoutineOnly={() => {}}

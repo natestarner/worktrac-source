@@ -870,8 +870,8 @@ earlier exercise as complete.
   done — accepted, not an oversight.
 - **Skipped = not done and before the furthest point reached** (the later of the current step and
   the last done one), so going back to fill a gap leaves the steps in between reading as skipped.
-- **"Next exercise" goes forward only**, to the next step that is not done; with none ahead it reads
-  "Finish routine". Wrapping back to earlier skipped steps would mean a deliberately skipped step
+- **"Next exercise" goes forward only**, to the next step that is not done; with none ahead there is
+  no Next (a phone's bar says "Finish"). Wrapping back to earlier skipped steps would mean a deliberately skipped step
   could never be finished past — the pills are how you go back.
 - A pill's status is carried by `aria-label` (`"Bench Press, done"` / `", skipped"`) and a check
   icon, not colour alone. Use `aria-label` rather than an `sr-only` span: browsers differ on
@@ -1019,20 +1019,59 @@ save (phase 5), so in-player logging can later go through the same save path. It
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
 
+### The routine card: pictures, and one panel for what comes next
+
+A self-paced routine felt "less premium" than the timed player (Nate, 2026-12-24). `RoutineRunCard.jsx`
+replaced a row of text pills, a scrollbar and a dark button; `layout/RoutineBar.jsx` gave the bottom bar
+the mini player's look, so the two kinds of routine read as one app.
+
+- **Turned down by Nate:** a big hero picture per exercise (too much space, too much scrolling), a
+  checklist you log from (too different from logging a set), a big dark Next button ("clunky"), and a
+  small peach Next in the card's top line. The picked one is the cream panel at the card's right end,
+  which is one button.
+- **Where Next is.** On a phone the panel would cost the row that keeps Log set in view, so Next is in
+  the bottom bar, which is also on every other tab. From 600px the panel is there on Log, so the bar
+  leaves its Next out. `barHasNext` covers the bar being taken by something else.
+- **Next on another tab moves the routine and stays on that tab**, as the timed bar's button does; it
+  sets the Log tab's place (`setLastLogPath`). A tap on the rest of the bar, or a swipe up, opens the
+  exercise.
+- **The bar shows the ACTIVE person's routine**, as the plain session bar shows their workout. It is
+  there from the start of the routine, before the first set, because a phone has no other Next.
+- **A phone's bar has no End workout**: there is no room beside the clock and Next, and End routine on Log
+  offers it. The workout's start time is left out for the same reason; History has it.
+- **Finishing.** With nothing left ahead the panel goes and the pictures take its room. The card's own
+  `End routine` is the way out, and once every exercise has its check it becomes a softly tinted
+  `Finish routine`. At the same moment the bar has a `Finish` in the same tint at every size, in place
+  of `End workout` on wide screens (same sheet): after the last set the card can be scrolled away. Nate turned down
+  a finish block in the panel's place (a ring and a peach glow) once it was on a real screen: it looked
+  out of place in this app (2026-12-25). A finish tile at the end of the row was the other idea; it
+  would scroll out of view and read as one more exercise.
+- **Long names.** The library's longest is 48 letters and a household's can be 200. Past 30 the panel
+  drops a size and gives up its arrow for three lines.
+- **Double taps.** Next turns into the exercise after it, so the second half of a double tap would skip
+  one, or on the last step land on a picture where the panel was (so the pictures share its guard).
+  iPhone Safari reports every tap as a first click, so `useMultiTapGuard` also goes by time there.
+- **On a phone the weight and reps sit side by side** and the muscles go under the name, so Log set
+  stays above the bars at 402px wide. At 320px the steppers stack as before.
+- The step slide is the Web Animations API on a wrapper, not a remount: `ExerciseDetail` holds drafts and
+  timers that must outlive a step.
+- Pinned by `RoutineRunCard.test.jsx`, `RoutineBar.test.jsx`, `useMultiTapGuard.test.jsx`,
+  `parity-routine-bar.spec.ts` and `routine-card-layout.spec.ts`.
+
 ### Every routine control lives in the card, and none of them may be gated on `selectedExercise`
 
 `LogTab`'s routine card renders above **both** the picker and the exercise screen, which makes it
-the only chrome present for the whole life of a routine. That is why it carries the controls, and
-why a gate on `selectedExercise` is wrong on any of them: the picker is a normal mid-routine
+on Log for the whole life of a routine. That is why it carries the controls (Next aside, on a phone:
+above), and why a gate on `selectedExercise` is wrong on any of them: the picker is a normal mid-routine
 place to be (back out, log something off-script, resume), and a gated control leaves a position
-readout there with nothing but the pills to act on.
+readout there with nothing but the pictures to act on.
 
-- **`Next exercise` / `Finish routine` is deliberately ungated.** It briefly wasn't: the condition
+- **`Next exercise` is deliberately ungated.** It briefly wasn't: the condition
   came along verbatim in #64 when the button moved up out of `ExerciseDetail` (which only renders
   *with* an exercise open), so it was incidental, never a decision. From the picker the label still
   means what it says — it advances a step and opens it.
 - **`End routine` is the early exit, and it must stay reachable from step 1.** Before it, the only
-  control that cleared routine state was `Finish routine`, which appears on the **last** step
+  control that cleared routine state was `Finish routine`, which appeared on the **last** step
   alone — so leaving a routine early meant stepping through the remainder or scrubbing the pill
   strip to its end and tapping in. Reaching the end is not a precondition for stopping.
 - **`Finish routine` and `End routine` open the SAME question (Nate, 2026-12-03), and so does the
@@ -1040,12 +1079,11 @@ readout there with nothing but the pills to act on.
   silently)** — the end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`,
   rendered by `SessionBar`; `LogTab#askToEndRoutine` and the bar open it through UIContext's
   `endSheet`, both building the facts with `routineProgress.js#routineQuestion`, the bar through
-  `hooks/useRoutineQuestion.js` since LogTab is not mounted on other tabs). Title
+  `hooks/useRunningRoutine.js` since LogTab is not mounted on other tabs). Title
   "End {routine}?", a status line ("2 of 3 done · 1 skipped"), "Your workout keeps going until
   you end it.", then three stacked buttons, each naming what it ENDS. **ONE sheet** (Nate,
   2026-12-06; a question with no card followed by a "Routine complete" screen was the version he
-  rejected): with a set in the routine it shows what was done while it asks (below), and nothing
-  follows a choice unless the workout held more than the routine:
+  rejected): it shows what was done while it asks, and nothing follows a choice (below):
   - **End routine & workout** = the End workout tap exactly (no second confirm); what follows is
     below.
   - **End routine only** = `END_ROUTINE`, which leaves the open exercise **alone**, so the person
@@ -1056,34 +1094,26 @@ readout there with nothing but the pills to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
-- **A run with a set in it is reported ON the question (phase 1d; one sheet since Nate,
-  2026-12-06).** When a step has a set logged (`routine.hadSets`), the status line adds "Nth time"
-  ("2 of 3 done · 6th time"), and above the buttons sit the routine's card and any new records as
-  quiet lines, all read live while it asks, from what the device holds:
-  - **The card** is the brand card with who and the date. When the workout began with the routine
-    (`routineRun.freshWorkout`: no live session when Start was tapped, recorded by `startRoutine`'s
-    callers) the workout IS the routine: its exercises and sets, over the RUN's minutes. When it
-    began before, the steps done ("2/3 steps") and the run's minutes
-    (`sessionRecap.js#routineRecapTiles`): History doesn't say which of the workout's sets were the
-    routine's. The workout's headline shows on it only when the workout is the routine and no record
-    line is listed (they would name the same best).
+- **The question carries the WHOLE workout's card, and nothing follows it (phase 1d; one sheet since
+  Nate, 2026-12-06; the whole workout always since 2026-12-25).** Read live while it asks, from what
+  the device holds, the same for a self-paced routine and after a timed one's review:
+  - **The card** is the brand card: exercises, sets, time and headline. When the workout began with
+    the routine (`routineRun.freshWorkout`: no live session when Start was tapped, recorded by
+    `startRoutine`'s callers) the time is the RUN's, whose end a timed review has stamped; otherwise,
+    or when a run doesn't say, the workout's.
+  - Until 2026-12-25 a workout that began before the routine got a thin card here ("5/5 steps") and
+    then the workout's own card on "Workout done" after the choice: two ending sheets in a row, the
+    second with "much more meaningful information" (Nate). Don't bring the steps card back; the
+    status line has the steps.
+  - **The status line** adds "Nth time" ("2 of 3 done · 6th time") for a run with a set in it.
   - **Records** come from `workoutHeadline.js#workoutRecords`, the headline's own rule: every
     exercise whose badges show a record in this workout -- top weight and session volume included,
-    and a first workout's later set that beat its first -- never a first-ever set alone. It read
-    only `exerciseTrend`'s comparable best until 2a's test pass, when Bench got "New PR!" mid-run and
-    no line at the end. When the workout began before the routine, only the routine's own
-    exercises' records (`onlyExerciseIds`); the workout's card has the rest.
-  - What follows a choice:
-    - **"End routine only"**: the sheet closes; the workout carries on, and its card comes at End
-      workout.
-    - **"& workout", the workout was only the routine**: closes, and SessionBar toasts "Workout
-      saved to History." No second screen.
-    - **"& workout", the workout held more, or the routine had no set**: "Workout done" with the
-      card for the WHOLE workout, captured at the End tap, which nothing had shown. A run missing
-      `freshWorkout` (an older build's, or adopted) reads as false, so the card shows: the safe
-      side.
-    - The household question ("who else trains with you?"), when due, is asked on "Workout done",
-      as after a plain End (so a one-person household sees "Workout done" after ending both).
+    and a first workout's later set that beat its first -- never a first-ever set alone. With any
+    listed, the card leaves its headline out (they would name the same best).
+  - **"End routine only"** closes the sheet; the workout carries on, and its card comes at End
+    workout. **"& workout"** closes it too, and SessionBar toasts "Workout saved to History."
+  - The one thing that can follow is the household question ("who else trains with you?"), on
+    "Workout done", as after a plain End.
 - **With no workout to end, only the routine can end.** No live session (a routine started,
   nothing logged) or a past session being edited → `canEndWorkout` false: no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the

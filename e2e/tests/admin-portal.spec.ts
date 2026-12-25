@@ -13,7 +13,7 @@ test.describe('Admin portal', () => {
     await registerHousehold(page, request, 'Casey');
 
     // No admin link in the user menu for a plain user.
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await expect(page.getByRole('menuitem', { name: 'Admin Portal' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 

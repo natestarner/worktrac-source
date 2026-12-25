@@ -64,7 +64,7 @@ test.describe('Cold backend recovery', () => {
     request,
   }) => {
     const email = await registerHousehold(page, request, 'StrandedTokenTest');
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.evaluate(() => localStorage.removeItem('worktrac-auth-snapshot'));

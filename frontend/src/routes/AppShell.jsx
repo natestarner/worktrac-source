@@ -10,6 +10,7 @@ import { tryForceUpdate } from '../lib/swUpdate';
 import { clearOnboardingPending, isOnboardingPending } from '../lib/onboardingPending';
 import { useOfflineCacheWarming } from '../hooks/useOfflineCacheWarming';
 import { useAccountAccess } from '../hooks/useAccountAccess';
+import { usePhoneLayout } from '../hooks/usePhoneLayout';
 import { screenTitleFor } from '../utils/screenTitle';
 import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
@@ -28,6 +29,7 @@ import PRCelebration from '../components/shared/PRCelebration';
 import OfflineBanner from '../components/shared/OfflineBanner';
 import ConnectionTroubleBanner from '../components/shared/ConnectionTroubleBanner';
 import UpdateAppBanner from '../components/shared/UpdateAppBanner';
+import { useLiveActivity } from '../hooks/useLiveActivity';
 import { useRestNotifications } from '../hooks/useRestNotifications';
 import { useStoreTransactions } from '../hooks/useStoreTransactions';
 import ErrorBoundary from '../components/shared/ErrorBoundary';
@@ -35,7 +37,10 @@ import ReadOnlyPersonNotice from '../components/shared/ReadOnlyPersonNotice';
 import NoActivePersonScreen from '../components/shared/NoActivePersonScreen';
 import PausedLoginScreen from '../components/shared/PausedLoginScreen';
 import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator';
+import LockedRoutine from '../components/timed/LockedRoutine';
 import VoiceStarts from '../components/routines/VoiceStarts';
+import WatchSync from '../components/watch/WatchSync';
+import HealthSync from '../components/health/HealthSync';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
@@ -48,8 +53,11 @@ export default function AppShell() {
     useUI();
   const { selfPersonId, isPaused } = useAccountAccess();
   const play = useTimedPlay();
+  const phone = usePhoneLayout();
   // "Rest's up" while the app is in the background -- the App Store app only; a no-op on the web.
   useRestNotifications();
+  // The workout's clock on the Lock Screen and in the Dynamic Island -- the App Store app only.
+  useLiveActivity();
   // This device's push address, for the invitation to follow a family routine; a no-op on the web.
   usePushRegistration();
   // App Store purchases, renewals and Ask to Buy approvals that arrive with no purchase screen open,
@@ -296,7 +304,7 @@ export default function AppShell() {
 
   // See the chrome comment below. Read straight off `people` rather than held in state, so a
   // household that grows or shrinks re-lays-out on the same render as the pill row itself.
-  const personBarSticks = people.length >= 2;
+  const personBarSticks = phone || people.length >= 2;
 
   return (
     <div
@@ -337,6 +345,11 @@ export default function AppShell() {
             - The Huddle lockup never sticks. It is branding; the account menu it carries is not
               something you reach for between sets.
 
+          On a phone (usePhoneLayout) the tabs are at the bottom instead: same place in this box,
+          moved by CSS alone (index.css, "Phone chrome"). There is no logo row there, and the person
+          bar always sticks, one person or five, because it is the whole top of the app: it carries
+          the account button, and the refresh slot below hangs from it.
+
           Note the person bar MOVES between the two positions rather than toggling a CSS class.
           That keeps the sticky region a contiguous suffix of the chrome in both cases, so it stays
           one sticky box at top:0 -- no measured height for a second sticky element to offset
@@ -344,10 +357,10 @@ export default function AppShell() {
           always stuck. Crossing 1->2 people therefore remounts PersonPillBar, which is fine: its
           only local state is `showAddPerson`, and the add flow that triggers the crossing calls
           onClose() itself (AddPersonModal.jsx). */}
-      <Header />
+      {!phone && <Header />}
       {!personBarSticks && <PersonPillBar />}
       <div className="app-chrome" ref={publishChromeHeight}>
-        {personBarSticks && <PersonPillBar />}
+        {personBarSticks && <PersonPillBar withAccount={phone} />}
         <TabsNav logPath={lastLogPath} />
         {/* The background-refresh bar's home. Empty until a tab's RefreshIndicator portals into
             it, and absolutely positioned on the chrome's bottom edge either way -- so a refetch
@@ -397,6 +410,11 @@ export default function AppShell() {
       <SessionBar />
       {/* "Hey Siri, start Upper Push in Huddle", in the iPhone and iPad app; nothing on the web. */}
       <VoiceStarts />
+      <WatchSync />
+      {/* Finished workouts to Apple Health, for whoever turned it on; nothing on the web. */}
+      <HealthSync />
+      {/* Keeps the Lock Screen card moving through a routine on a locked iPhone; nothing on the web. */}
+      <LockedRoutine />
       <Toast />
       <PRCelebration />
       <ConfirmDialog />

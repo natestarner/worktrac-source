@@ -25,6 +25,8 @@ const plugins = vi.hoisted(() => ({
   schedule: vi.fn(),
   getPending: vi.fn(),
   cancel: vi.fn(),
+  getDelivered: vi.fn(),
+  removeDelivered: vi.fn(),
 }));
 vi.mock('@capacitor-community/keep-awake', () => ({
   KeepAwake: { keepAwake: plugins.keepAwake, allowSleep: plugins.allowSleep },
@@ -40,6 +42,8 @@ vi.mock('@capacitor/local-notifications', () => {
     schedule: plugins.schedule,
     getPending: plugins.getPending,
     cancel: plugins.cancel,
+    getDeliveredNotifications: plugins.getDelivered,
+    removeDeliveredNotifications: plugins.removeDelivered,
   };
   const LocalNotifications = new Proxy(methods, {
     get: (target, prop) =>
@@ -327,6 +331,7 @@ describe('rest notifications', () => {
     expect(notifications[0]).toMatchObject({
       title: 'Rest’s up',
       body: 'Nate, time for your next set.',
+      sound: 'step.wav',
       schedule: { at },
       extra: { kind: 'rest', personId: 1 },
     });
@@ -388,12 +393,18 @@ describe('step alerts (the timed routine player)', () => {
     expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 690000000 }] });
     const [{ notifications }] = plugins.schedule.mock.calls[0];
     expect(notifications).toEqual([
-      expect.objectContaining({ title: 'Plank', body: '0:30', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step' } }),
+      expect.objectContaining({ title: 'Plank', body: '0:30', sound: 'step.wav', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at } }),
     ]);
   });
 
-  it('cancel only step alerts when the app comes back', async () => {
+  it('cancel only step alerts when the app comes back, and clear the one left on the Lock Screen', async () => {
     native.on = true;
+    plugins.getDelivered.mockResolvedValue({
+      notifications: [
+        { id: 690000002, extra: { kind: 'step' } },
+        { id: 700000001, extra: { kind: 'rest' } },
+      ],
+    });
     plugins.getPending.mockResolvedValue({
       notifications: [
         { id: 690000003, extra: { kind: 'step' } },
@@ -402,5 +413,6 @@ describe('step alerts (the timed routine player)', () => {
     });
     await cancelStepAlerts();
     expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 690000003 }] });
+    expect(plugins.removeDelivered).toHaveBeenCalledWith({ notifications: [{ id: 690000002, extra: { kind: 'step' } }] });
   });
 });

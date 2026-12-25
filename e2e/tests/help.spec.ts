@@ -19,7 +19,7 @@ import { goHardOffline, goOnline } from './support/offline';
 // pin. The tab-switching cost is real; the added confidence is not.
 
 async function openHelp(page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Help' }).click();
   await expect(page).toHaveURL(/\/app\/help/);
 }
@@ -43,7 +43,7 @@ test.describe('Handbook', () => {
   test('reaches the handbook from the profile dropdown, directly above Contact Us', async ({ page, request }) => {
     await registerHousehold(page, request, 'Thackeray');
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     const items = await page.getByRole('menuitem').allTextContents();
     // Adjacency is the claim: answer it yourself, then ask a human.
     expect(items.indexOf('Contact us') - items.indexOf('Help')).toBe(1);

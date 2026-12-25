@@ -227,8 +227,6 @@ export default function TimedReview() {
         freshWorkout: !!person.freshWorkout,
         startedAt: run.startedAt,
         endedAt: run.endedAt ?? null,
-        doneCount: counted.done,
-        total: counted.total,
         hadSets: counted.done > 0,
       });
     }
@@ -256,8 +254,6 @@ export default function TimedReview() {
           ]
             .filter(Boolean)
             .join(' · '),
-          doneCount: done,
-          total,
           hadSets: done > 0,
           // The run itself, which has already left this person's state (EndWorkoutSheet).
           run: {

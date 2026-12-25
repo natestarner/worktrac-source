@@ -38,12 +38,16 @@ test('a finished routine is counted, named in History and reported', async ({ pa
 
   // First run: a set at each step, then end the routine and the workout together.
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.getByRole('button', { name: 'Next exercise' }).click();
-  await expect(page.getByText('2 of 2')).toBeVisible();
+  await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 40, 8);
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  // All done: the card's button and the bar's say so together, and End workout makes way.
+  const bar = page.getByRole('region', { name: 'Workout session' });
+  await expect(bar.getByRole('button', { name: 'Finish routine' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
   // One sheet: the routine's card and which time this is, while it asks.
   const ask = page.getByRole('dialog', { name: 'End Push Day?' });
   await expect(ask.getByText('2 of 2 done · 1st time', { exact: true })).toBeVisible();
@@ -78,12 +82,12 @@ test('a finished routine is counted, named in History and reported', async ({ pa
 
   // Second run, ending the routine only: the workout carries on, and this is the 2nd time.
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await tapLogSet(page);
   await dismissPrCelebration(page);
   await expect(page.getByText(/^Set \d+$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Next exercise' }).click();
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('button', { name: 'End routine' }).click();
   const second = page.getByRole('dialog', { name: 'End Push Day?' });
   await expect(second.getByText('1 of 2 done · 1 skipped · 2nd time', { exact: true })).toBeVisible();
   await second.getByRole('button', { name: 'End routine only' }).click();
@@ -113,19 +117,18 @@ test('the routine\'s end sheet names a best set during the run', async ({ page, 
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 1')).toBeVisible();
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 100, 5);
   await logSetAt(page, 110, 5);
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
 
   const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
   await expect(ask.getByRole('list', { name: 'New records' }).getByText(`New best on ${BENCH}`, { exact: true })).toBeVisible();
 });
 
-// A workout that began before the routine (Nate, 2026-12-06): the routine's sheet counts its steps,
-// and ending both then shows "Workout done" with the card for the WHOLE workout, which nothing has
-// shown yet. A one-person household's "who else trains with you?" rides on it.
-test('ending a routine and a workout that held more shows the workout card after the routine\'s', async ({ page, request }) => {
+// A workout that began before the routine: the one sheet shows the WHOLE workout (Nate, 2026-12-25; it
+// used to count the routine's steps, with the workout's card on a second sheet after it).
+test('ending a routine shows the whole workout, even one that began before it', async ({ page, request }) => {
   await registerHousehold(page, request, 'Petra');
 
   await routinesTab(page).click();
@@ -143,19 +146,16 @@ test('ending a routine and a workout that held more shows the workout card after
 
   await routinesTab(page).click();
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 1')).toBeVisible();
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
-  await page.getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
   const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
   await expect(ask.getByText('1 of 1 done · 1st time', { exact: true })).toBeVisible();
-  // The routine's steps, not the workout's exercises: the press set before it is not the routine's.
-  await expect(ask.locator('.brand-card__stat').first()).toHaveText(/^1\/1\s*step$/);
+  await expect(ask.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
   await ask.getByRole('button', { name: 'End routine & workout' }).click();
 
+  // A one-person household is still asked who else trains, as after any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
-  await expect(done.locator('.brand-card')).toBeVisible();
-  // Both exercises: the card is the whole workout, not the routine.
-  await expect(done.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -177,7 +177,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.locator('.session-bar').getByRole('button', { name: 'End workout' }).click();
 

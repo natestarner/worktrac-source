@@ -113,7 +113,7 @@ test.describe('Family routines', () => {
 
     // ...but can start it, as their own run.
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 1')).toBeVisible();
+    await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   });
 
   test('each person puts a family routine where they like, and it moves for nobody else', async ({ page, request }) => {
@@ -170,7 +170,7 @@ test.describe('Family routines', () => {
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await personPill(page, 'Lily').click();
-    await expect(page.getByText('1 of 1')).toBeVisible();
+    await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();

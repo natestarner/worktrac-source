@@ -72,13 +72,11 @@ function newBests(digests, workoutId) {
   return new Set(workoutRecordExerciseIds(digestedWorkouts(digests), workoutId));
 }
 
-// `onlyExerciseIds` (a Set, or null for all) narrows it to some of the workout's exercises:
-// the routine's, on its end sheet, when the workout began before the routine did.
-export function workoutRecords(digests, { workoutId, ready, onlyExerciseIds = null }) {
+export function workoutRecords(digests, { workoutId, ready }) {
   if (!ready) return [];
   const bests = newBests(digests, workoutId);
   return workoutExercises(digests, workoutId)
-    .filter(({ exerciseId }) => bests.has(exerciseId) && (!onlyExerciseIds || onlyExerciseIds.has(exerciseId)))
+    .filter(({ exerciseId }) => bests.has(exerciseId))
     .map(({ name }) => name);
 }
 

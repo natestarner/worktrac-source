@@ -14,7 +14,7 @@ import {
 // flag (worktrac-deploy). Where it does not, this skips with that reason rather than failing.
 
 async function openProfile(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 
@@ -25,7 +25,7 @@ async function openDeleteAccount(page: Page) {
 }
 
 async function logout(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }

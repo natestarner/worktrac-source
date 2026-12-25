@@ -52,7 +52,7 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
 
   act: async (page) => {
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
@@ -65,14 +65,14 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
     // the Routines list the device holds, so it reads "1st time" in every mode -- the run is not
     // counted there until it has landed.
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('1 of 2 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
     await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('2 of 2')).toHaveCount(0);
+    await expect(page.getByText('2 of 2', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Session in progress')).toBeVisible();
   },
 

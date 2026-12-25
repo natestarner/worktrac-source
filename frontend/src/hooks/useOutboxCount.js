@@ -84,3 +84,16 @@ function countUnsyncedWrites(queryClient) {
 export function getUnsyncedWriteCount(queryClient) {
   return countUnsyncedWrites(queryClient);
 }
+
+/**
+ * Whether any write at all has yet to reach the server, live. The safety question above, for the iPhone's
+ * native code: while something waits here, it keeps a Watch set back so the order holds.
+ */
+export function useOutboxPending() {
+  const queryClient = useQueryClient();
+  return useSyncExternalStore(
+    (onChange) => queryClient.getMutationCache().subscribe(() => notifyManager.schedule(onChange)),
+    () => countUnsyncedWrites(queryClient) > 0,
+    () => false,
+  );
+}

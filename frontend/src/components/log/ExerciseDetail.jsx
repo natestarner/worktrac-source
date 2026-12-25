@@ -61,6 +61,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import {
+  IconCheck,
   IconChevronLeft,
   IconChevronRight,
   IconNote,
@@ -89,6 +90,12 @@ import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 // for every warm-up set of every exercise. See `prHint`.
 const MAX_HINT_REPS = 3;
 const MAX_HINT_SECONDS = 20;
+
+// A name past this many letters is drawn a size smaller (index.css, .exercise-detail-top--long).
+const LONG_NAME = 18;
+
+// How long the log button says "Set 3 logged" (showLogged).
+const LOGGED_MS = 1100;
 
 export default function ExerciseDetail({
   exercise,
@@ -171,6 +178,8 @@ export default function ExerciseDetail({
     showCelebration,
     showToast,
     startRestTimer,
+    restTimers = {},
+    setRestNext,
     openConfirm,
     holdTimers = {},
     startHoldTimer,
@@ -200,6 +209,12 @@ export default function ExerciseDetail({
   const [showConfigureModal, setShowConfigureModal] = useState(false);
   const [editingSet, setEditingSet] = useState(null);
   const [justAddedSetId, setJustAddedSetId] = useState(null);
+  // { exerciseId, setNumber } for the second after a set is logged. Held with its exercise, so moving
+  // on right after logging never shows the last exercise's set on the next one's button.
+  const [justLogged, setJustLogged] = useState(null);
+  const loggedTimer = useRef(null);
+  useEffect(() => () => clearTimeout(loggedTimer.current), []);
+  const loggedSetNumber = justLogged && justLogged.exerciseId === exercise.id ? justLogged.setNumber : null;
   const [showSessionNoteModal, setShowSessionNoteModal] = useState(false);
   // false, or 'about' / 'video' -- which strip button opened it (the play button scrolls to the video).
   const [showAboutSheet, setShowAboutSheet] = useState(false);
@@ -976,6 +991,16 @@ export default function ExerciseDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDuration, holdStartedAt, personId]);
 
+  // While this person rests, the Lock Screen's card names the set these fields would log.
+  const restStart = editingSessionId ? null : (restTimers[personId]?.startedAt ?? null);
+  const nextSet = isDuration
+    ? { weight: weightValue, durationSeconds: durationValue, unit: defaultUnit }
+    : { weight: weightValue, reps: repsValue, unit: defaultUnit };
+  const restNext = restStart == null ? null : needsWeight ? exercise.name : `${exercise.name} ${formatSetSpaced(nextSet)}`;
+  useEffect(() => {
+    if (restNext) setRestNext(personId, restNext);
+  }, [restNext, restStart, personId, setRestNext]);
+
   // Commits the computed prefill and claims the stamp for this exercise. Still needed alongside the
   // render-time derivation above: this is what re-seeds the carry-forward after a set is logged,
   // and what records that the value on screen is a prefill rather than the person's own.
@@ -995,6 +1020,12 @@ export default function ExerciseDetail({
     // one, so it cannot loop -- and `userOwnsDraft` above still keeps it off a typed value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft]);
+
+  function showLogged(setNumber) {
+    clearTimeout(loggedTimer.current);
+    setJustLogged({ exerciseId: exercise.id, setNumber });
+    loggedTimer.current = setTimeout(() => setJustLogged(null), LOGGED_MS);
+  }
 
   function handleLogSet() {
     // The button is disabled while a first set's weight is missing; this is the backstop for a
@@ -1214,6 +1245,7 @@ export default function ExerciseDetail({
       routineRun: editingSessionId ? null : routineRun,
     };
     logSetMutation.mutate(logged);
+    showLogged(displaySets.length + 1);
     // The variables, so a timed routine's player can mark its step saved (LogTab).
     onSetLogged?.(logged);
     return ack;
@@ -1369,6 +1401,8 @@ export default function ExerciseDetail({
               Tapping it opens the About sheet; it is a pointer shortcut only (out of the tab order
               and hidden from screen readers), because the strip's About button is the named way
               there, and a second "About this exercise" would collide with it in tests. */}
+          <div className={`exercise-detail-top${exercise.name.length > LONG_NAME ? ' exercise-detail-top--long' : ''}`} style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-4)' }}>
+          <div className="exercise-detail-top-inner">
           <div className="exercise-detail-head">
             <button
               type="button"
@@ -1393,7 +1427,6 @@ export default function ExerciseDetail({
               />
             </ReadOnlyWrap>
           </div>
-          <div style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-5)' }}>
           <ExerciseAboutStrip
             muscles={muscles}
             onOpen={() => setShowAboutSheet('about')}
@@ -1458,6 +1491,7 @@ export default function ExerciseDetail({
             </ReadOnlyWrap>
             </>}
           />
+          </div>
           </div>
           {exercise.tags?.length > 0 && (
             <div style={{ marginBottom: 18 }}>
@@ -1662,7 +1696,7 @@ export default function ExerciseDetail({
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
               since a brand-new exercise draws no cards since P2 (Duet loop 5). */}
           <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
-            <div className="stepper-pair" data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
+            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
                   until there is added weight to show (Duet loop 5, N32). */}
               {showWeightStepper && (
@@ -1785,22 +1819,30 @@ export default function ExerciseDetail({
               size="lg"
               fullWidth
               disabled={needsWeight}
+              className="log-set-button"
               data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
-              <span
-                style={{
-                  display: 'block',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+              <span className={`log-set-label${loggedSetNumber != null ? ' log-set-label--logged' : ''}`}>
                 {needsWeight
                   ? 'Enter a weight'
                   : activePersonFirstName
                     ? `Log set for ${activePersonFirstName}`
                     : 'Log set'}
               </span>
+              {/* For a second, the button says what it just did, where the eyes already are. Drawn over
+                  its words and not read out: the button keeps its name, and the next set can be logged
+                  at once. The words are drawn by the CSS (attr), so the row below stays the only
+                  "Set 3" in the page's text, which is what tests find it by. */}
+              {loggedSetNumber != null && (
+                <span
+                  key={loggedSetNumber}
+                  className="log-set-logged"
+                  data-words={`Set ${loggedSetNumber} logged`}
+                  aria-hidden="true"
+                >
+                  <IconCheck size={20} />
+                </span>
+              )}
             </Button>
             </ReadOnlyWrap>
             {/* Only while a first set's weight is missing (needsWeight above): how to log one with

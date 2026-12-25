@@ -3,12 +3,12 @@ import { registerHousehold, setBillingPlan } from './support/auth';
 import { goHardOffline } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
-// The account dropdown is reached by scoping to .header-bar rather than matching the account
+// The account dropdown is reached by scoping to .account-menu rather than matching the account
 // holder's name, which varies per test -- the same idiom admin.spec.ts uses, and for the same
 // reason. Note PlanBadge now also lives in that bar: on both Free and Plus it renders a LINK (not
 // a button), so the "only button in the header" assumption those specs rely on still holds.
 async function openAccountMenu(page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
 }
 
 // The claim: a household sees its own plan identically in every connectivity mode.

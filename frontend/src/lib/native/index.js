@@ -32,6 +32,10 @@ export {
 } from './purchases';
 export { appPathForUrl, appReturnUrl, listenForAppLinks } from './appLinks';
 export { forgetPushRegistration, listenForPushTaps, syncPushRegistration } from './push';
+export { endLiveActivity, showLiveActivity } from './liveActivity';
+export { clearWatch, forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from './watch';
+export { askForWorkoutAccess, endWorkoutSession, keepWorkoutSession } from './workoutSession';
+export { askForHealthAccess, healthAccess, saveToHealth } from './health';
 export { sendPageView } from './pageViews';
 export { keepFocusedFieldVisible } from './keyboard';
 export { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, showSiriSetup, voiceStartAppName } from './shortcuts';
