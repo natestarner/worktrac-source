@@ -76,11 +76,20 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
   `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
 - **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification
-  with words and a sound for every coming step. Save and read nothing in Health.
+  with words and a sound for every coming step. It saves and reads nothing in Health.
 - A locked iPhone gives notification sounds to a worn Apple Watch, so `StepSound.swift` plays the step beep itself.
 - Never add `workout-processing` to `UIBackgroundModes` (Apple refuses the upload), or `audio` to Info.plist: the
   Fastfile adds that for Huddle Lower only, and Huddle needs Nate's yes (App Review 2.5.4).
 - The `certificates` lane touches only the chosen app.
+
+## Saving workouts to Apple Health
+
+- **Only `healthSaving.js` decides what is saved, from History**, never from an End tap or a live session, and only
+  for the one person chosen on this iPhone. Off until turned on. Never offer it on an iPad.
+- **Never twice.** The Watch wins: it reports each recording (`WatchRecording`), and the iPhone asks
+  `WatchQueue.onWatch` first. Every save carries the workout's sync identifier, so a repeat replaces it.
+- No workout back from `finishWorkout` means not saved, even without an error: leave it for the next try.
+- Read nothing from Health. Send nothing about it to the server.
 
 ## The Apple Watch app
 

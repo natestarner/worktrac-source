@@ -26,9 +26,13 @@ struct WatchQueue: Codable {
     /// Watch has heard that it arrived.
     private(set) var receipts: [String] = []
     private(set) var running: WatchRunning?
+    /// Optional: a queue stored before this existed has none.
+    private var recordings: [WatchRecording]?
 
     static let receiptsKept = 300
     static let daysKept = 30.0
+    /// A recording still open after this long never told us how it went.
+    static let longestRecording = 12 * 3_600_000.0
 
     /// False when there was nothing new in it.
     mutating func receive(_ item: WatchItem) -> Bool {
@@ -36,6 +40,10 @@ struct WatchQueue: Codable {
         receipts = (receipts + [item.receipt]).suffix(Self.receiptsKept)
         if let now = item.running {
             if now.at >= running?.at ?? 0 { running = now }
+            return true
+        }
+        if let new = item.recording {
+            record(new)
             return true
         }
         guard let i = entries.firstIndex(where: { $0.item.key == item.key }) else {
@@ -48,6 +56,29 @@ struct WatchQueue: Codable {
         guard item.rev > entries[i].item.rev else { return false }
         entries[i].item = item
         return true
+    }
+
+    private mutating func record(_ new: WatchRecording) {
+        var all = recordings ?? []
+        if let to = new.to {
+            // It also closes the one a crash left open.
+            all.removeAll { $0.to == nil && $0.from <= to }
+        } else if all.contains(where: { $0.from == new.from }) {
+            return // arrived after its own end
+        }
+        recordings = all.filter { $0.from != new.from } + [new]
+    }
+
+    enum OnWatch: String { case no, notYet, yes }
+
+    /// Whether the Watch has this stretch of time in Apple Health. When it can't be known the answer is yes:
+    /// a workout missing there is better than one counted twice.
+    func onWatch(from: Double, to: Double, now: Double) -> OnWatch {
+        let during = (recordings ?? []).filter { $0.from < to && ($0.to ?? .infinity) > from }
+        if during.contains(where: { $0.outcome == .saved || $0.outcome == .unsure }) { return .yes }
+        let open = during.filter { $0.to == nil && from < $0.from + Self.longestRecording }
+        guard !open.isEmpty else { return .no }
+        return open.contains { now < $0.from + Self.longestRecording } ? .notYet : .yes
     }
 
     /// The oldest thing still to be said to the server.
@@ -152,5 +183,6 @@ struct WatchQueue: Codable {
             let at = entry.item.set?.loggedAt ?? entry.item.finish?.endedAt ?? entry.item.routine?.ended
             return at.map { $0 < oldest } ?? false
         }
+        recordings?.removeAll { $0.from < oldest }
     }
 }
