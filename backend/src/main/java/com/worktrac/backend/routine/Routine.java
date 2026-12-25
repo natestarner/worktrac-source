@@ -69,7 +69,8 @@ public class Routine {
     // ── Family routines (V138, phase 2a) ───────────────────────────────────────────────────────
     //
     // `family`: shared with the whole household, on everyone's Routines tab. Off for every routine
-    // until someone turns it on, and a routine with it off behaves exactly as before. A property of
+    // until someone turns it on. A family routine's `person` is the account's primary person, whoever
+    // made it (FamilyRoutines); a personal one's is whose list it is on. A property of
     // the routine, not a kind of routine, so later kinds (Timed) get it for nothing.
     //
     // `createdByUserId`: the LOGIN that made it, set once at construction and never transferred, like
@@ -170,6 +171,12 @@ public class Routine {
 
     public Person getPerson() {
         return person;
+    }
+
+    /** Whose routine it is, and its place in their list. Only {@link FamilyRoutines} moves one. */
+    void moveTo(Person owner, int sortOrder) {
+        this.person = owner;
+        this.sortOrder = sortOrder;
     }
 
     public String getName() {

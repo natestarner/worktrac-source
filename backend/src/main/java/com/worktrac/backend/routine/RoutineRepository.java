@@ -25,7 +25,9 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     //
     // A person sees their own routines and, when `family` is true, every Family routine in their
     // household. `family` is the caller's AccountAccess.membersSeeEveryone(): where people can't see
-    // each other (a Pro practice) nothing is shared, so a family routine is only its own person's.
+    // each other (a Pro practice) nothing is shared, so a family routine is only its own person's
+    // (the account's primary person) -- and its maker's, who would otherwise lose the routine they
+    // made when a family account became a practice.
     //
     // Ordered by the routines' own sort_order, which is the person's order only for routines that are
     // theirs: RoutineListOrder#listFor places somebody else's family routine by the person's
@@ -38,15 +40,20 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // "A list that reads a lazy collection ... loads it in the list's own queries").
     // RoutineListQueryCostTest pins it. The steps come in Routine.exercises' @OrderBy, which Hibernate
     // appends to the fetch; naming re.sortOrder here as well is a duplicate SQL Server refuses.
+    String MADE_BY_THEM = "OR (:family = false AND r.family = true AND r.person.account.id = :accountId "
+            + "AND r.createdByUserId IN (SELECT m.user.id FROM AccountMembership m WHERE m.person.id = :personId)) ";
+
     @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
             + "WHERE r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
+            + MADE_BY_THEM
             + "ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                 @Param("family") boolean family);
 
     @Query("SELECT r FROM Routine r WHERE r.id = :id AND (r.person.id = :personId "
-            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId))")
+            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
+            + MADE_BY_THEM + ")")
     Optional<Routine> findVisibleTo(@Param("id") Long id, @Param("personId") Long personId,
                                     @Param("accountId") Long accountId, @Param("family") boolean family);
 
@@ -88,8 +95,17 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     @Query("SELECT r FROM Routine r JOIN FETCH r.person p JOIN FETCH p.account WHERE r.id IN :ids AND r.shareCode IS NOT NULL")
     List<Routine> findSharedByIdIn(@Param("ids") Collection<Long> ids);
 
-    /** A person's copy of a shared routine, if they already added it (the oldest, if several). */
-    Optional<Routine> findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc(Long personId, Long sourceRoutineId);
+    /**
+     * The copies of a shared routine already on a person's list, oldest first: their own, or one that has
+     * since been made a Family routine and so belongs to the account's primary person.
+     */
+    @Query("SELECT r FROM Routine r WHERE r.sourceRoutineId = :sourceId AND (r.person.id = :personId "
+            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId)) ORDER BY r.id ASC")
+    List<Routine> findCopiesOnListOf(@Param("personId") Long personId, @Param("accountId") Long accountId,
+                                     @Param("family") boolean family, @Param("sourceId") Long sourceId);
+
+    /** The Family routines that belong to one person (FamilyRoutines, when that person is removed). */
+    List<Routine> findByPerson_IdAndFamilyTrue(Long personId);
 
     /**
      * The routines in a login's own lists (its own person in each household it belongs to), in each

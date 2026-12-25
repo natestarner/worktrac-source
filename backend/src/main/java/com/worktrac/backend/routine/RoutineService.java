@@ -47,6 +47,7 @@ public class RoutineService {
     private final RoutineListOrder listOrder;
     private final RoutineLinks links;
     private final ClientReminderService clientReminders;
+    private final FamilyRoutines familyRoutines;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
@@ -54,7 +55,8 @@ public class RoutineService {
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
-                           ClientReminderService clientReminders, Clock clock) {
+                           ClientReminderService clientReminders, FamilyRoutines familyRoutines, Clock clock) {
+        this.familyRoutines = familyRoutines;
         this.clientReminders = clientReminders;
         this.links = links;
         this.listOrder = listOrder;
@@ -80,18 +82,6 @@ public class RoutineService {
         Person person = personService.requireVisiblePerson(personId, access);
         List<Routine> routines = listOrder.listFor(access, person);
 
-        // ⚠️ ONE lookup for every assigner's and creator's name, resolved BEFORE the mapping loop. Asking
-        // per routine would be an N+1 on a list a client opens constantly -- the same rule
-        // ExerciseAttributionResolver follows for the catalogue.
-        //
-        // Skipped entirely when nothing here was assigned and nothing is shared, which is most
-        // households.
-        Map<Long, String> nameByUserId = routines.stream().anyMatch(r -> r.getAssignedByUserId() != null || r.isFamily())
-                ? membershipRepository.findPersonNamesByUser(access.accountId()).stream()
-                        .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName,
-                                (first, second) -> first))
-                : Map.of();
-
         // How often each has been done (phase 1d): one statement for the whole list, like the names.
         Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty()
                 ? Map.of()
@@ -107,6 +97,7 @@ public class RoutineService {
                         .collect(Collectors.toMap(Routine::getId, source -> source));
 
         View view = viewFor(access, person, routines);
+        Map<Long, String> nameByUserId = view.nameByUserId();
         return routines.stream()
                 .map(routine -> toDto(routine, view,
                         routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
@@ -120,13 +111,15 @@ public class RoutineService {
     public RoutineDto create(AccountAccess access, Long personId, RoutineRequest sent) {
         RoutineRequest request = sent.inSectionOrder();
         Person person = personService.requireWritablePerson(personId, access);
-        quotaService.requireRoutineCapacity(access.accountId(), person.getId(),
-                routineRepository.countByPerson_Id(person.getId()));
+        // Counted against whoever it will belong to.
+        Person owner = Boolean.TRUE.equals(request.family()) ? familyRoutines.primaryPersonOf(person) : person;
+        quotaService.requireRoutineCapacity(access.accountId(), owner.getId(),
+                routineRepository.countByPerson_Id(owner.getId()));
         Routine routine = new Routine(person, request.name().trim(), access.userId());
         routine.setSortOrder(listOrder.topOf(person));
-        if (Boolean.TRUE.equals(request.family())) {
+        boolean family = Boolean.TRUE.equals(request.family());
+        if (family) {
             requireFamilyAllowed(access);
-            routine.setFamily(true);
         }
         if (Routine.TIMED.equals(request.routineType())) {
             requireTimedAllowed(access);
@@ -139,10 +132,11 @@ public class RoutineService {
         favorite(person, exercises);
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
-        if (routine.isFamily()) {
-            listOrder.placeForHousehold(routine);
-        }
         targets.writeFromRows(person, routine, request.exercises());
+        if (family) {
+            familyRoutines.share(routine);
+            targets.shareReps(person, routine, true, Set.of());
+        }
         return single(access, person, routine);
     }
 
@@ -158,15 +152,16 @@ public class RoutineService {
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, true);
         String contentBefore = contentOf(routine);
+        boolean newlyShared = false;
         if (request.family() != null && request.family() != routine.isFamily()) {
             if (request.family()) {
                 requireFamilyAllowed(access);
                 // Newly shared: on top of everyone else's list, like a routine they just made.
-                listOrder.placeForHousehold(routine);
+                familyRoutines.share(routine);
+                newlyShared = true;
             } else {
-                listOrder.forgetPlaces(routine);
+                familyRoutines.unshare(routine, person);
             }
-            routine.setFamily(request.family());
         }
         // Null is an older build: the type stays what it is (RoutineRequest#routineType). Turning Timed
         // on is the gated direction; keeping it, or turning it off, never is.
@@ -179,6 +174,7 @@ public class RoutineService {
         routine.setName(request.name().trim());
         List<Exercise> exercises = resolveVisibleExercises(access, routine.getPerson().getId(), request.exerciseIds());
         boolean hadRoundsOrSections = usesRoundsOrSections(routine);
+        Set<Long> stepsBefore = routine.getExercises().stream().map(RoutineExercise::getId).collect(Collectors.toSet());
         keepSteps(routine, request.exercises(), exercises);
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request, hadRoundsOrSections);
@@ -190,6 +186,11 @@ public class RoutineService {
         }
         routineRepository.saveAndFlush(routine);
         targets.writeFromRows(person, routine, request.exercises());
+        if (routine.isFamily()) {
+            Set<Long> added = routine.getExercises().stream().map(RoutineExercise::getId)
+                    .filter(id -> !stepsBefore.contains(id)).collect(Collectors.toSet());
+            targets.shareReps(person, routine, newlyShared || isMaker(person, routine), added);
+        }
         return single(access, person, routine);
     }
 
@@ -223,7 +224,14 @@ public class RoutineService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         targets.writeFromRequest(person, routine, request);
+        if (routine.isFamily() && isMaker(person, routine)) {
+            targets.shareReps(person, routine, true, Set.of());
+        }
         return single(access, person, routine);
+    }
+
+    private boolean isMaker(Person person, Routine routine) {
+        return familyRoutines.makerOf(routine).getId().equals(person.getId());
     }
 
     @Transactional
@@ -244,7 +252,7 @@ public class RoutineService {
         List<Exercise> exercises = resolveVisibleExercises(access, sourcePerson.getId(),
                 source.getExercises().stream().map(re -> re.getExercise().getId()).toList());
 
-        // The targets as the source person sees them (their own, or on a family routine the creator's
+        // The targets as the source person sees them (their own, or on a family routine the shared
         // reps), position by position: what a copy carries unless its new person has their own.
         View sourceView = viewFor(access, sourcePerson, List.of(source));
         List<RoutineExerciseDto> sourceSteps = steps(source, sourceView);
@@ -500,34 +508,32 @@ public class RoutineService {
 
     /**
      * What one person's view of some routines needs, loaded up front in a fixed number of statements:
-     * their own targets, the creators' targets on family routines (where an unset target takes its
-     * reps from), and whether this login may write the person at all.
+     * their own targets, the household's logins by the name of their person (who assigned or made a
+     * routine; empty when nothing needs one), and whether this login may write the person at all.
      */
     private record View(Person person, AccountAccess access, boolean mayWritePerson,
-                        Map<Long, RoutineStepTarget> own, Map<Long, RoutineStepTarget> creators) {
+                        Map<Long, RoutineStepTarget> own, Map<Long, String> nameByUserId) {
     }
 
     private View viewFor(AccountAccess access, Person person, Collection<Routine> routines) {
-        Map<Long, RoutineStepTarget> own = new HashMap<>();
-        Map<Long, RoutineStepTarget> creators = new HashMap<>();
-        if (!routines.isEmpty()) {
-            own = targets.ownByStep(person.getId());
-            // Only needed for a family routine somebody else made, and then for the whole household in
-            // one statement rather than per routine.
-            boolean othersFamily = routines.stream()
-                    .anyMatch(r -> r.isFamily() && !RoutineListOrder.isOwn(r, person));
-            if (othersFamily) {
-                creators = targets.familyCreatorsByStep(access.accountId());
-            }
-        }
-        return new View(person, access, personService.mayWrite(person, access), own, creators);
+        Map<Long, RoutineStepTarget> own = routines.isEmpty() ? Map.of() : targets.ownByStep(person.getId());
+        // ⚠️ ONE lookup for every assigner's and creator's name, resolved BEFORE the mapping loop. Asking
+        // per routine would be an N+1 on a list a client opens constantly -- the same rule
+        // ExerciseAttributionResolver follows for the catalogue.
+        //
+        // Skipped entirely when nothing here was assigned and nothing is shared, which is most
+        // households.
+        Map<Long, String> nameByUserId = routines.stream().anyMatch(r -> r.getAssignedByUserId() != null || r.isFamily())
+                ? membershipRepository.findPersonNamesByUser(access.accountId()).stream()
+                        .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName,
+                                (first, second) -> first))
+                : Map.of();
+        return new View(person, access, personService.mayWrite(person, access), own, nameByUserId);
     }
 
     private List<RoutineExerciseDto> steps(Routine routine, View view) {
-        boolean someoneElses = routine.isFamily() && !RoutineListOrder.isOwn(routine, view.person());
         return routine.getExercises().stream()
-                .map(step -> RoutineExerciseDto.from(step, view.own().get(step.getId()),
-                        someoneElses ? view.creators().get(step.getId()) : null))
+                .map(step -> RoutineExerciseDto.from(step, view.own().get(step.getId()), routine.isFamily()))
                 .toList();
     }
 
@@ -544,7 +550,8 @@ public class RoutineService {
                 routine.getCreatedByUserId() != null
                         && routine.getCreatedByUserId().equals(view.access().userId()),
                 view.access().membersSeeEveryone(),
-                mayShare(view.access(), routine),
+                mayShare(view.access(), routine,
+                        routine.getCreatedByUserId() != null && view.nameByUserId().containsKey(routine.getCreatedByUserId())),
                 source == null ? null : source.getShareCode(),
                 // The link's rule is read only for a copy that is behind, so an ordinary list costs nothing more.
                 editable && source != null && routine.isBehind(source.getVersion()) && links.isLive(source));
@@ -561,8 +568,8 @@ public class RoutineService {
      * A routine in a person's own list is theirs (the person guard has already decided). A Family
      * routine is changed under the shared-resource rule, as a household's own exercises are: whoever
      * made it, the owner and Trusted logins (EDIT_ANY_SHARED_RESOURCE) -- and whoever may write the
-     * person it belongs to, so a routine somebody made in your list stays yours to change. Everyone
-     * else changes only their own targets.
+     * person it belongs to, which is the account's primary person (FamilyRoutines) and so nobody new.
+     * Everyone else, somebody whose list it was made in included, changes only their own targets.
      */
     boolean mayChange(AccountAccess access, Routine routine) {
         return !routine.isFamily()
@@ -571,18 +578,29 @@ public class RoutineService {
     }
 
     /**
-     * Whether this login may share the routine by link (Duet loop 2): only a routine in its OWN list
-     * (the login's own person), that it may change, and that no trainer assigned. "Shared by" is built
-     * from the routine's person, so sharing a child's routine would publish the child's name to anyone
-     * with the link; a trainer's assigned program is the trainer's to share (Nate, Dec 20).
+     * Whether this login may share the routine by link (Duet loop 2): only a routine that is its own,
+     * that it may change, and that no trainer assigned. "Shared by" names that person
+     * ({@code RoutineLinks#sharedBy}), so sharing a child's routine would publish the child's name to
+     * anyone with the link; a trainer's assigned program is the trainer's to share (Nate, Dec 20).
+     *
+     * <p>Its own is: on its own person's list for a personal routine, made by this login for a Family one
+     * ({@code FamilyRoutines#makerOf}), or left behind by a maker who is gone, for the account's owner.
      */
-    // Any routine on your own list that you may change, except one a trainer assigned (Q6). A copy from
-    // a link, Explore or Copy to may be shared too, and reads "Shared by" its sharer (Nate, Dec 20,
-    // round 2: the simpler rule replaced "only routines you made").
+    // A copy from a link, Explore or Copy to may be shared too, and reads "Shared by" its sharer (Nate,
+    // Dec 20, round 2: the simpler rule replaced "only routines you made").
     boolean mayShare(AccountAccess access, Routine routine) {
-        return access.isSelf(routine.getPerson().getId())
-                && routine.getAssignedByUserId() == null
+        return routine.getAssignedByUserId() == null
+                && access.isSelf(familyRoutines.makerOf(routine).getId())
                 && mayChange(access, routine);
+    }
+
+    // The same answer for a list, without a read per routine: `makerIsHere` is whether the login that
+    // made it still has a person in this household.
+    private boolean mayShare(AccountAccess access, Routine routine, boolean makerIsHere) {
+        boolean theirs = routine.isFamily() && makerIsHere
+                ? access.selfPersonId() != null && routine.getCreatedByUserId().equals(access.userId())
+                : access.isSelf(routine.getPerson().getId());
+        return theirs && routine.getAssignedByUserId() == null && mayChange(access, routine);
     }
 
     private void requireMayChange(AccountAccess access, Routine routine, boolean saving) {

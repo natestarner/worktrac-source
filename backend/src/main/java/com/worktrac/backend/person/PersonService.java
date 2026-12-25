@@ -11,6 +11,7 @@ import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.FamilyRoutines;
 import com.worktrac.backend.routine.RoutineListPositionRepository;
 import com.worktrac.backend.routine.RoutineStepTargetRepository;
 import org.springframework.stereotype.Service;
@@ -39,12 +40,14 @@ public class PersonService {
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
     private final ImportBatchCleanup importBatchCleanup;
+    private final FamilyRoutines familyRoutines;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
                           QuotaService quotaService, AccountMembershipRepository membershipRepository,
                           RoutineStepTargetRepository routineStepTargetRepository,
                           RoutineListPositionRepository routineListPositionRepository,
-                          ImportBatchCleanup importBatchCleanup) {
+                          ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines) {
+        this.familyRoutines = familyRoutines;
         this.importBatchCleanup = importBatchCleanup;
         this.routineStepTargetRepository = routineStepTargetRepository;
         this.routineListPositionRepository = routineListPositionRepository;
@@ -250,6 +253,8 @@ public class PersonService {
         if (person.isPrimary()) {
             throw new ConflictException("Cannot remove the primary person on an account");
         }
+        // A Family routine is the household's, never deleted along with one person (FamilyRoutines).
+        familyRoutines.keepBeforeRemoving(person);
         // Their own targets on other people's family routines go with them: routine_step_targets has
         // no FK to people (V139), so nothing else would. Their own routines' targets go with the steps.
         routineStepTargetRepository.deleteByPersonId(person.getId());

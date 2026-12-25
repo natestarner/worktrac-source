@@ -19,13 +19,6 @@ public interface RoutineStepTargetRepository extends JpaRepository<RoutineStepTa
             + "(SELECT re.id FROM RoutineExercise re WHERE re.routine.id = :routineId)")
     List<RoutineStepTarget> findForRoutine(@Param("personId") Long personId, @Param("routineId") Long routineId);
 
-    // The targets each family routine's OWN person (its creator's side) set on it, across the household:
-    // where somebody who hasn't set a target takes the reps from (never the weight). One statement.
-    @Query("SELECT t FROM RoutineStepTarget t, RoutineExercise re "
-            + "WHERE t.stepId = re.id AND re.routine.family = true "
-            + "AND t.personId = re.routine.person.id AND re.routine.person.account.id = :accountId")
-    List<RoutineStepTarget> findFamilyRoutineOwnersTargets(@Param("accountId") Long accountId);
-
     // A person removed from the household takes their targets with them (person_id has no FK, V139).
     @Modifying
     @Query("DELETE FROM RoutineStepTarget t WHERE t.personId = :personId")

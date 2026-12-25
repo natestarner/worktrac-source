@@ -35,16 +35,15 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
 
     /**
      * The step with the targets of the person whose list it is in (phase 2a): their own when they have
-     * set some ({@code ownTarget} true); on a family routine they haven't, the creator's REPS and never
-     * the creator's weight (the plan's "Targets someone hasn't set"); otherwise none. A build from
+     * set some ({@code ownTarget} true); on a family routine they haven't, the REPS its maker planned
+     * and never a weight (the plan's "Targets someone hasn't set"); otherwise none. A build from
      * before phase 2 reads these three fields as it always did, so its Log screen shows each person
      * their own target.
      *
-     * @param own     the person's own targets for this step, or null
-     * @param creator on a family routine opened by someone else, the routine's own person's targets
-     *                for this step, or null
+     * @param own    the person's own targets for this step, or null
+     * @param family whether the routine is a Family one, where the step's shared reps count
      */
-    public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, RoutineStepTarget creator) {
+    public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, boolean family) {
         BigDecimal weight = null;
         Integer reps = null;
         String unit = null;
@@ -52,8 +51,8 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
             weight = own.getTargetWeight();
             reps = own.getTargetReps();
             unit = own.getTargetUnit();
-        } else if (creator != null) {
-            reps = creator.getTargetReps();
+        } else if (family) {
+            reps = step.getSharedReps();
         }
         return new RoutineExerciseDto(
                 step.getExercise().getId(),
