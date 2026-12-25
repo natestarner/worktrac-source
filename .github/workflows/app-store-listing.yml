@@ -69,7 +69,8 @@ jobs:
         if: inputs.pictures == 'replace' || inputs.reviewer_notes == 'replace'
         uses: actions/checkout@v7
         with:
-          repository: ${{ github.repository_owner }}/huddle-app-store
+          repository: ${{ github.repository_owner }}/worktrac-assets
+          sparse-checkout: app-store
           token: ${{ secrets.LISTING_ASSETS_TOKEN }}
           path: private
           persist-credentials: false
@@ -92,6 +93,6 @@ jobs:
         run: |
           set -euo pipefail
           args=("mode:$MODE" "version:$VERSION" "build:$BUILD")
-          if [ "$PICTURES" = replace ]; then args+=("pictures:$GITHUB_WORKSPACE/private/$VERSION/pictures"); fi
-          if [ "$REVIEWER_NOTES" = replace ]; then args+=("notes:$GITHUB_WORKSPACE/private/$VERSION/reviewer-notes.txt"); fi
+          if [ "$PICTURES" = replace ]; then args+=("pictures:$GITHUB_WORKSPACE/private/app-store/$VERSION/pictures"); fi
+          if [ "$REVIEWER_NOTES" = replace ]; then args+=("notes:$GITHUB_WORKSPACE/private/app-store/$VERSION/reviewer-notes.txt"); fi
           bundle exec fastlane ios listing "${args[@]}"

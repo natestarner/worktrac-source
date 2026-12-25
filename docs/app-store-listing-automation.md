@@ -35,13 +35,16 @@ reviewer sign-in that is not required or not filled in.
 
 ## The private repository
 
-`natestarner/huddle-app-store` holds what can't be public (licensed photos, Apple's frames, reviewer notes):
+`natestarner/worktrac-assets` is the home for what can't be public. This step reads only its `app-store` folder:
 
 ```
-2.4.0/pictures/en-US/iphone63-01-one-screen.png   number order is store order
-2.4.0/pictures/en-US/ipad-01-one-screen.png
-2.4.0/reviewer-notes.txt                          never the demo login
+app-store/2.4.0/pictures/en-US/iphone63-01-one-screen.png   number order is store order
+app-store/2.4.0/pictures/en-US/ipad-01-one-screen.png
+app-store/2.4.0/reviewer-notes.txt
 ```
+
+**No passwords, signing keys or reviewer sign-in in there**: anything that can read it can read all of it. The
+sign-in stays in App Store Connect.
 
 `replace` swaps **every** picture on the page for that folder, so it must hold the whole set: iPhone 6.3"
 (1206 x 2622), iPad 13" (2064 x 2752), and Apple Watch once the app has one. The secret
