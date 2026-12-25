@@ -1019,13 +1019,47 @@ save (phase 5), so in-player logging can later go through the same save path. It
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
 
+### The routine card: pictures, and one panel for what comes next
+
+A self-paced routine felt "less premium" than the timed player (Nate, 2026-12-24). `RoutineRunCard.jsx`
+replaced a row of text pills, a scrollbar and a dark button; `layout/RoutineBar.jsx` gave the bottom bar
+the mini player's look, so the two kinds of routine read as one app.
+
+- **Turned down by Nate:** a big hero picture per exercise (too much space, too much scrolling), a
+  checklist you log from (too different from logging a set), a big dark Next button ("clunky"), and a
+  small peach Next in the card's top line. The picked one is the cream panel at the card's right end,
+  which is one button.
+- **Where Next is.** On a phone the panel would cost the row that keeps Log set in view, so Next is in
+  the bottom bar, which is also on every other tab. From 600px the panel is there on Log, so the bar
+  leaves its Next out. `barHasNext` covers the bar being taken by something else.
+- **Next on another tab moves the routine and stays on that tab**, as the timed bar's button does; it
+  sets the Log tab's place (`setLastLogPath`). A tap on the rest of the bar, or a swipe up, opens the
+  exercise.
+- **The bar shows the ACTIVE person's routine**, as the plain session bar shows their workout. It is
+  there from the start of the routine, before the first set, because a phone has no other Next.
+- **A phone's bar has no End workout**: there is no room beside the clock and Next, and End routine on Log
+  offers it. The workout's start time is left out for the same reason; History has it.
+- **Finishing.** With nothing left ahead the panel draws a ring, one arc per exercise, gray where one was
+  passed over, and "4/5". All done, it becomes a check on a peach glow. Over 16 exercises the ring is
+  one smooth arc (`RoutineRing.jsx`).
+- **Long names.** The library's longest is 48 letters and a household's can be 200. Past 30 the panel
+  drops a size and gives up its arrow for three lines.
+- **Double taps.** Next turns into the exercise after it, so the second half of a double tap would skip
+  one. iPhone Safari reports every tap as a first click, so `useMultiTapGuard` also goes by time there.
+- **On a phone the weight and reps sit side by side** and the muscles go under the name, so Log set
+  stays above the bars at 402px wide. At 320px the steppers stack as before.
+- The step slide is the Web Animations API on a wrapper, not a remount: `ExerciseDetail` holds drafts and
+  timers that must outlive a step.
+- Pinned by `RoutineRunCard.test.jsx`, `RoutineBar.test.jsx`, `useMultiTapGuard.test.jsx`,
+  `parity-routine-bar.spec.ts` and `routine-card-layout.spec.ts`.
+
 ### Every routine control lives in the card, and none of them may be gated on `selectedExercise`
 
 `LogTab`'s routine card renders above **both** the picker and the exercise screen, which makes it
-the only chrome present for the whole life of a routine. That is why it carries the controls, and
-why a gate on `selectedExercise` is wrong on any of them: the picker is a normal mid-routine
+on Log for the whole life of a routine. That is why it carries the controls (Next aside, on a phone:
+above), and why a gate on `selectedExercise` is wrong on any of them: the picker is a normal mid-routine
 place to be (back out, log something off-script, resume), and a gated control leaves a position
-readout there with nothing but the pills to act on.
+readout there with nothing but the pictures to act on.
 
 - **`Next exercise` / `Finish routine` is deliberately ungated.** It briefly wasn't: the condition
   came along verbatim in #64 when the button moved up out of `ExerciseDetail` (which only renders
@@ -1040,7 +1074,7 @@ readout there with nothing but the pills to act on.
   silently)** — the end-workout sheet in its routine form (`EndWorkoutSheet`'s `RoutineActions`,
   rendered by `SessionBar`; `LogTab#askToEndRoutine` and the bar open it through UIContext's
   `endSheet`, both building the facts with `routineProgress.js#routineQuestion`, the bar through
-  `hooks/useRoutineQuestion.js` since LogTab is not mounted on other tabs). Title
+  `hooks/useRunningRoutine.js` since LogTab is not mounted on other tabs). Title
   "End {routine}?", a status line ("2 of 3 done · 1 skipped"), "Your workout keeps going until
   you end it.", then three stacked buttons, each naming what it ENDS. **ONE sheet** (Nate,
   2026-12-06; a question with no card followed by a "Routine complete" screen was the version he
