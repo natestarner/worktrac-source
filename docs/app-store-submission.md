@@ -7,9 +7,10 @@ submission time.
 
 ## Listing (checklist 10.3)
 
-**This is the listing for the version after 2.2.0**, approved by Nate on 2026-12-23. Until that version
-ships, the App Store shows the older one ("Huddle: Family Workout Tracker" / "Celebrate your PRs
-together"). The matching marketing site wording goes live the same day.
+**This is the 2.3.0 listing.** Nate approved it on 2026-12-23, and it went to Apple with 2.3.0 on
+2026-12-25 (00:12 UTC). It goes live by itself when Apple approves that version; until then the App Store
+shows the older one ("Huddle: Family Workout Tracker" / "Celebrate your PRs together"). The matching
+marketing site wording goes live the same day.
 
 | Field | Draft | Limit |
 |---|---|---|
@@ -91,7 +92,7 @@ with the name; Apple routes by the numeric id and redirects, so the existing lin
 > Terms of Use: https://huddle.fitness/terms.html
 > Privacy Policy: https://huddle.fitness/privacy.html
 
-### What's New (2.2.0, approved by Nate 2026-12-23, not submitted yet)
+### What's New (2.2.0, approved by Nate 2026-12-23, submitted that day)
 
 > Share a routine with a link: anyone can open it, and people with Huddle can add their own copy.
 > Routines have a new look, with a page for each one that shows its exercises, times and pictures.
@@ -114,7 +115,10 @@ details must match `billing.md`.
 ## Notes for the reviewer (checklist 10.8)
 
 Paste into App Store Connect → the version → App Review Information → Notes, with the demo login
-(checklist 10.1) in the sign-in fields. This is the text submitted with 1.2.0 (2026-11-12).
+(checklist 10.1) in the sign-in fields. This is the text submitted with 1.2.0 (2026-11-12),
+with later additions. **The real field differs, so read it in App Store Connect before editing it**: the
+2.3.0 notes open with how to try Siri, shorten the parts on sharing, notifications and Apple sign-in, and
+are 3,958 of 4,000 characters.
 
 > Huddle is a workout log for households: one account holds several people (for example a parent
 > and their children), each with a separate log. Profiles for children are created and managed by
