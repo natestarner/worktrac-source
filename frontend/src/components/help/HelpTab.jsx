@@ -310,8 +310,8 @@ export default function HelpTab() {
           <ChipWait />
         </p>
         <p>
-          <strong>To switch:</strong> tap their name in that bar. Once there are two or more of you,
-          it stays pinned to the top of the screen while you scroll.
+          <strong>To switch:</strong> tap their name in that bar. It stays at the top of the screen
+          while you scroll: always on a phone, and on a bigger screen once there are two or more of you.
         </p>
 
         <p>

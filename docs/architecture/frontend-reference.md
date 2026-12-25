@@ -136,6 +136,31 @@ held sideways mid-set.
 Covered by `AppShell.test.jsx` (structure) and `e2e/tests/sticky-chrome.spec.ts` (the actual
 pixels — jsdom computes no layout, so only the e2e file can prove the behaviour).
 
+### The phone layout: tabs at the bottom
+
+Under 600px wide (Nate, 2026-12-24; review and pictures in the project's "moving the tabs to the bottom"
+doc). Everything wider keeps the chrome above.
+
+- **Why the logo row went too.** Moving only the tabs gave most of the disruption and half the gain: on a
+  402x874 iPhone with three people the page's content starts at 272px with the old chrome, 200px with only
+  the tabs moved, and 122px with the logo row gone.
+- **Why people stay at the top.** A family switches after almost every set, and the row also shows whose
+  screen it is and everyone's rest ring. It is the only place that exists in every state: there is no
+  session bar between workouts, and no room in the mini player.
+- **Why the tabs are words alone at 600px and up.** iPad's own top tab bar shows titles only, and five
+  icons under the colored person circles read as noise.
+- **The person bar always sticks here**, even for one person: it is the app's only top row and carries the
+  account button, and the refresh line hangs from its box, which would otherwise be empty.
+- **"Go Plus" and "Add a person" are in the account menu** on phones: the first lost its row, and the
+  second's pill is scrolled out of sight with three or more people.
+- **`--tab-bar-height` is 0 when there are no tabs on the page** (signed out, admin, the full-page
+  screens), so a toast there doesn't float over nothing.
+- **The bars hide while a field has focus.** In the app the page ends at the keyboard's top, so they would
+  ride on it; in Safari, fixed bars have drifted around the keyboard in several iOS 26 versions (WebKit
+  297779, 301857, 311821). The rule keys on focus, not the keyboard, which no browser reports the same way.
+- **The open account menu lifts `.app-chrome` over the bottom bars** and scrolls inside itself, because the
+  row it hangs from never scrolls away.
+
 ### The bottom chrome: one fixed bar that reserves its own space
 
 `SessionBar` is the counterpart to `.app-chrome` at the other edge — **one** `position: fixed` box
@@ -145,7 +170,8 @@ the Log tab (~66px, which shoved the primary button down out from under the thum
 moment a set was logged) and a floating rest-timer pill that hovered over whatever was at the
 bottom of the scroll.
 
-- **One box, never a stack of fixed siblings** — `.app-chrome`'s rule pointed the other way.
+- **One box, never a stack of fixed siblings** (a phone's tabs, whose height is a constant, are the one
+  exception) — `.app-chrome`'s rule pointed the other way.
   Siblings cannot know each other's height and no CSS token can supply it.
 - **`fixed`, not `sticky`.** Sticky-to-bottom only works for an element in flow at the end of a
   scroll container; this has to hold its place over every tab.
@@ -160,7 +186,7 @@ bottom of the scroll.
 - **Its height must not change when the rest timer starts.** A bar that grew would move the same
   tap-jump from the top of the screen to the bottom, and desync the reserved padding.
 - **It must RESERVE space, not float over content.** `.app-shell`'s `padding-bottom` adds
-  `--bottom-bar-height` in both the portrait and landscape rules. Growing padding-bottom moves
+  `--bottom-chrome-height` (this bar, plus a phone's tabs) in both the portrait and landscape rules. Growing padding-bottom moves
   nothing on screen (it only extends the scroll range), which is why this placement has no
   tap-jump. Without it the end of every tab is unreachable — and the failure presents as pointer
   interception, which is how `c100a4f` (#176) surfaced as *seven unrelated specs* failing on

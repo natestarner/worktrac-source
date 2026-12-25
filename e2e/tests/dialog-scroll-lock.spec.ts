@@ -14,7 +14,7 @@ import { openPersonSheet } from './support/peopleList';
 test.use({ viewport: { width: 390, height: 560 } });
 
 async function openProfile(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 

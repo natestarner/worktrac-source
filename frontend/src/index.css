@@ -322,6 +322,11 @@
      scoped to a class on the shell. */
   --session-bar-height: 52px; /* the mini player (timed routines) is the same height */
   --bottom-bar-height: 0px;
+  /* The phone's tabs (set in "Phone chrome" below; 0 wherever the tabs are at the top), and the two
+     together. ⚠️ Anything that has to clear the bottom of the screen reads --bottom-chrome-height,
+     never the session bar's own number, or it lands on the tabs. */
+  --tab-bar-height: 0px;
+  --bottom-chrome-height: calc(var(--bottom-bar-height) + var(--tab-bar-height));
 
   /* --- Top chrome clearance ----------------------------------------------
      How far anything scrolled-to under the sticky .app-chrome needs to clear
@@ -2668,11 +2673,11 @@ p.routine-round-rest {
   font-variant-numeric: tabular-nums;
 }
 
-/* Start + Edit, stuck to the bottom of the page above the session bar (which reserves its own
-   height as --bottom-bar-height), full width. In flow, so it never covers the last step. */
+/* Start + Edit, stuck to the bottom of the page above the bottom bars (which reserve their own
+   height as --bottom-chrome-height), full width. In flow, so it never covers the last step. */
 .routine-page-bar {
   position: sticky;
-  bottom: var(--bottom-bar-height, 0px);
+  bottom: var(--bottom-chrome-height, 0px);
   z-index: 2;
   display: flex;
   align-items: center;
@@ -4205,52 +4210,18 @@ input[type='search']::-webkit-search-results-decoration {
   justify-content: center;
 }
 
-/* TabsNav (Log/History/PRs/Routines/Trends) keeps `.seg`'s default look -- sized to its own
-   content, NOT stretched full-width like `.seg-fill` -- whenever there's room for it. Below a
-   phone-portrait width there isn't: at full padding the five tabs are wider than the content
-   column beside them (the search box, a routine card), so the row either needs to scroll (the
-   old behaviour -- and iOS's overlay scrollbar is invisible until you already know to swipe, so
-   it just looked cut off) or shrink.
-   `flex-shrink` alone can't do this: a flex item's automatic minimum width already INCLUDES its
-   current padding, so shrinking never reaches into the padding -- it either leaves the box alone
-   or starts overflowing the text past it, which is the exact bug .seg-fill's own item rule
-   documents above. Padding has to be a value we write, not a width flex-shrink discovers.
-   A CSS lock, not a breakpoint: the row needs to trim by a different amount at 320px than at
-   414px, so a single cutover would either undershoot (still short of the edge) or overshoot
-   (tighter than it needs to be) everywhere except the one width it was tuned for. `10vw - 25px`
-   is fitted to two points measured LOCALLY (Windows Chrome, which -- like every non-Apple
-   platform -- already falls through this app's `-apple-system, BlinkMacSystemFont, 'SF Pro
-   Text'` stack to a substitute font): full padding (--space-4, 16px) at a ~410px-wide screen,
-   and 7px (just under --space-2) at 320px. `.app-chrome` (and this bar with it) is always full
-   viewport width with no narrower wrapper of its own, which is what makes `vw` an exact stand-in
-   for "this element's own available width" here.
-
-   That measurement being platform-specific is exactly why the fit-content/flex-shrink pair below
-   exists, and why this alone was not enough: lower's e2e run (Linux/Chromium, a third fallback
-   font again) rendered these same five labels ~40px wider in total than the Windows measurement
-   the constants above were fitted to, so the same padding floor that fits comfortably on the two
-   platforms actually measured here still overflowed by ~40px on a THIRD. No fixed pixel constant
-   can be fitted against a font stack this app never actually gets to render outside real Apple
-   hardware -- so padding shrinking first is the common-case polish, verified only for the
-   fallback fonts on hand, and the pair below is what turns "must never overflow" into a real
-   guarantee instead of a measurement that happened to hold on the machines used to take it. */
+/* TabsNav (Log/History/PRs/Routines/Trends) keeps `.seg`'s default look at the top of a wider screen:
+   sized to its own content, NOT stretched full-width like `.seg-fill`. On a phone the tabs are the
+   bottom bar and share the width equally ("Phone chrome").
+   Never wider than the row, whatever font renders: past that a label shortens with an ellipsis rather
+   than overflowing or needing a swipe. The ellipsis truncates the PAINT only, so a screen reader still
+   hears the whole name. sticky-chrome.spec.ts pins it under a much wider font. */
 .tabs-nav-bar .seg {
-  /* A definite width for `.seg-item`'s flex-shrink below to compress against once the padding
-     floor above isn't enough on its own -- `fit-content` keeps hugging its own content exactly
-     as before whenever that content is narrower than the row (the common case), so this changes
-     nothing visible unless the floor above has already been reached. */
   width: fit-content;
   max-width: 100%;
 }
 
 .tabs-nav-bar .seg-item {
-  padding-inline: clamp(7px, 10vw - 25px, var(--space-4));
-  /* The unconditional safety net: if the padding floor above still isn't enough (a wider font
-     than either fallback this was measured against), shrink into the label itself rather than
-     overflow or scroll -- ellipsis, not the overlap `.seg-fill`'s own item rule documents, since
-     this overrides the automatic min-content floor that rule relies on. Ellipsis truncates the
-     PAINT only; the text node (and therefore the accessible name) is untouched, so a screen
-     reader still hears "Routines" even on a screen narrow/wide-fonted enough to show "Routi…". */
   flex-shrink: 1;
   min-width: 0;
   overflow: hidden;
@@ -4853,7 +4824,14 @@ button.person-row {
   box-shadow: 0 0 0 2px var(--pill-ground);
 }
 
+/* The tabs' icons are a phone's ("Phone chrome"); across the top the tabs are words alone. */
+.tab-icon {
+  display: none;
+}
+
 .tabs-nav-bar {
+  display: flex;
+  overflow-x: auto;
   padding: var(--space-3) var(--space-6);
   padding-left: max(var(--column-inset), env(safe-area-inset-left));
   padding-right: max(var(--column-inset), env(safe-area-inset-right));
@@ -4915,11 +4893,11 @@ button.person-row {
 
 /* The bottom padding is what keeps the fixed session bar from covering the end of a tab --
    most importantly the full-width "Log set" button, the most-clicked control in the e2e suite.
-   --bottom-bar-height is 0 unless the bar is actually mounted, and growing padding-bottom moves
+   --bottom-chrome-height is the bars actually on screen (a phone's tabs always count), and growing padding-bottom moves
    nothing on screen (it only extends the scroll range), so the bar appearing causes no jump --
    which is the whole point of moving the session banner out of the top of the tab. */
 .app-shell {
-  padding-bottom: calc(var(--bottom-bar-height) + var(--space-10) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--bottom-chrome-height) + var(--space-10) + env(safe-area-inset-bottom));
 }
 
 /* Shared width cap for every tab's content (Log, History, PRs, Routines, Trends,
@@ -6640,7 +6618,7 @@ button.person-row {
   }
 
   .app-shell {
-    padding-bottom: calc(var(--bottom-bar-height) + var(--space-4) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--bottom-chrome-height) + var(--space-4) + env(safe-area-inset-bottom));
   }
 
   /* Landscape on a phone is where permanent chrome hurts most -- see the .app-chrome comment.
@@ -6800,7 +6778,7 @@ button.person-row {
   /* The chrome term only -- not .app-shell's extra --space-10 breathing room -- so the tour's own
      bottomInset can read this computed style directly and can never drift from what SessionBar
      actually reserves. */
-  padding-bottom: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--bottom-chrome-height) + env(safe-area-inset-bottom));
   animation: fadeIn var(--dur-base) var(--ease-out);
 }
 
@@ -10835,5 +10813,196 @@ button.person-row {
   .switch-track,
   .switch-thumb {
     transition: none;
+  }
+}
+
+/* ===========================================================================
+   Phone chrome: every window narrower than 600px.
+
+   The tabs sit at the bottom under the thumb, with the session bar (or the timed routine's mini
+   player, the same box) directly on top of them as one block. The logo row is gone, and one slim row
+   is the whole top: the people, then the account button. 600px and wider is unchanged: an iPad, a
+   desktop, a phone on its side. The width decides, never the device, and usePhoneLayout.js holds the
+   same number for the one thing CSS can't move, the account menu.
+
+   ⚠️ Two fixed boxes here, where the session bar's own comment allows only one. That works because the
+   tabs' height is a constant, not a measurement: --tab-bar-height places the session bar above them
+   and, through --bottom-chrome-height, everything else that clears the bottom.
+   =========================================================================== */
+
+/* Out of the phone block because the account button is drawn wherever UserMenu is `compact`. */
+.account-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+/* An outline, never a filled color: filled, it read as one more person. */
+.account-button-circle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+
+@media (max-width: 599px) {
+  :root {
+    --tab-bar-height: 50px;
+  }
+
+  /* No tabs on the page, no room for them: signed out, the admin portal, and the full-page screens
+     that hide the chrome. Written as an exception, so a browser without :has() keeps the room. */
+  :root:not(:has(.tabs-nav-bar)),
+  :root:has(.app-shell--searching) {
+    --tab-bar-height: 0px;
+  }
+
+  .tabs-nav-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-bottom-bar);
+    overflow: visible;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .tabs-nav-bar .seg {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    width: 100%;
+    /* The top border is inside the reserved height. */
+    height: calc(var(--tab-bar-height) - 1px);
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .tabs-nav-bar .seg-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: var(--space-1) 0 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--color-muted);
+    font-size: 11px;
+    font-weight: var(--weight-semibold);
+    line-height: 13px;
+  }
+
+  .tabs-nav-bar .seg-item.is-active {
+    background: none;
+    box-shadow: none;
+    color: var(--color-accent-text);
+  }
+
+  .tab-icon {
+    display: block;
+    height: 23px;
+  }
+
+  /* The lit tab is told apart by shape as well as color. */
+  .tabs-nav-bar .is-active .tab-icon svg {
+    fill: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  /* On the tabs, not on the edge of the screen: they take the home indicator's strip. */
+  .session-bar {
+    bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+    padding-bottom: 0;
+    /* Upward only: the ordinary shadow fell on the tabs and split the two into separate bars. */
+    box-shadow: 0 -6px 16px -8px rgb(0 0 0 / 0.16);
+  }
+
+  .routine-page-bar {
+    bottom: calc(var(--bottom-chrome-height) + env(safe-area-inset-bottom));
+  }
+
+  .person-pill-bar--account {
+    display: flex;
+    align-items: center;
+    padding-right: max(var(--space-3), env(safe-area-inset-right));
+    /* .app-chrome draws the hairline: the row is the bottom of the chrome here. */
+    border-bottom: none;
+  }
+
+  .person-pill-bar--account .person-pill-scroll {
+    flex: 1;
+    min-width: 0;
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+    padding-right: var(--space-3);
+  }
+
+  .person-pill-bar--account .account-menu {
+    flex: none;
+    /* Over the fade beside it, which cut into the button's focus ring. */
+    z-index: 1;
+  }
+
+  /* The fade ends where the pills do, short of the account button. */
+  .person-pill-bar--account::after {
+    right: calc(44px + max(var(--space-3), env(safe-area-inset-right)));
+  }
+
+  /* The open menu hangs from a row that never scrolls away, so a long one (Pro, or several
+     households) scrolls in itself, and is drawn over the bars at the bottom. */
+  .app-chrome:has(.account-menu-panel) {
+    z-index: calc(var(--z-bottom-bar) + 1);
+  }
+
+  .account-menu-panel {
+    max-height: calc(100dvh - var(--sticky-chrome-clearance) - var(--space-4) - env(safe-area-inset-bottom));
+    overflow-y: auto !important;
+  }
+}
+
+/* While something is being typed, the bars at the bottom go: in the app the page ends at the top of
+   the keyboard, so they rode on it and took what little room was left, and Safari has drawn fixed bars
+   adrift around its keyboard. Phones, and any touch screen (an iPad's session bar); a desktop has no
+   keyboard on the screen. The focused field decides, because no browser says where the keyboard is
+   the same way.
+   `display: none` for the reason at `.exercise-filter-input` above. The room they take stays reserved
+   (.app-shell's padding), so nothing on the page moves when they go or come back. Fields that open no
+   keyboard are left out. */
+@media (max-width: 599px), (hover: none) and (pointer: coarse) {
+  .app-shell:has(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local']):focus,
+      textarea:focus,
+      [contenteditable='true']:focus
+    )
+    .session-bar {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .app-shell:has(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local']):focus,
+      textarea:focus,
+      [contenteditable='true']:focus
+    )
+    .tabs-nav-bar {
+    display: none;
   }
 }

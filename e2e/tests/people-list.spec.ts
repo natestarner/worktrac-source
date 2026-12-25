@@ -254,7 +254,7 @@ test.describe('A person\u2019s color', () => {
     await addPerson(page, 'Sam');
     const sam = await addMemberLogin(page, request, ownerEmail, 'Sam');
     await loginAs(page, sam.email, sam.password);
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
 
     await page.getByRole('button', { name: 'Change color' }).click();

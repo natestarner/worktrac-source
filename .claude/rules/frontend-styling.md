@@ -45,17 +45,27 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 
 ## Sticky chrome (top)
 
+- **Two layouts, one rule: a window under 600px is a phone** (`usePhoneLayout` and index.css's "Phone
+  chrome", the same number). Phone: tabs fixed at the bottom with icons, no logo row, and the person bar
+  always sticks with the account button at its end. 600px and up: as below, tabs are words alone. No
+  setting, no third layout, no device check.
+- **One `UserMenu`, one `TabsNav`.** CSS moves the tabs; only the account menu changes parent. e2e finds
+  the menu's button by `.account-menu`, never `.header-bar` (a phone has none).
 - `AppShell` renders **one** sticky box (`.app-chrome`), a contiguous run ending at the tab bar. The
-  person bar appears only at 2+ people; the lockup is never in it.
+  person bar appears only at 2+ people (always on a phone); the lockup is never in it.
 - `.refresh-indicator-slot` and the `::after` hairline are positioned on its bottom edge: keep them in.
 - Menus hanging out of the header use `--z-header-menu`, above `--z-app-chrome`, or the chrome eats
   their clicks.
 - Crossing 1↔2 people remounts `PersonPillBar`; new local state there must survive or not matter.
 - Pixels are proven only in `sticky-chrome.spec.ts`; jsdom has no layout.
 
-## Bottom chrome (`SessionBar`)
+## Bottom chrome (`SessionBar`, and a phone's tabs)
 
-- **One `position: fixed` box, never stacked siblings.** Its height never changes when the timer
+- **Clear the bottom with `--bottom-chrome-height`** (session bar + tabs), never `--bottom-bar-height`.
+- **While a field that opens a keyboard has focus, every bottom bar is `display: none`** (phones and touch
+  screens) and its room stays reserved, so nothing moves. Don't show one over the keyboard.
+- **One `position: fixed` box, never stacked siblings.** The phone's tabs are the one exception, because
+  their height is a constant (`--tab-bar-height`). Its height never changes when the timer
   starts, and it **reserves** its space.
 - **The bar itself sets `--bottom-bar-height` on `document.documentElement`**: `ServiceWorkerUpdater`
   and `Toast` need it too. Tests must check that the END of a scrolling page clears the bar.

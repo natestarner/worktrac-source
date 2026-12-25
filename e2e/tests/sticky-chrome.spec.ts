@@ -1,6 +1,5 @@
 import { test, expect, Page, Locator } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { searchTrigger } from './support/exercises';
 
 // What survives a scroll at the top of the screen, and what doesn't.
 //
@@ -9,12 +8,14 @@ import { searchTrigger } from './support/exercises';
 // sticks. All three used to travel together, which spent 218px portrait / 178px landscape on
 // permanent chrome -- on a phone held sideways mid-set, close to half the viewport.
 //
+// A window under 600px wide has the phone's chrome instead: tabs at the bottom, no logo, and the person
+// bar always at the top with the account button in it. Its own describe block is below.
+//
 // AppShell.test.jsx asserts the STRUCTURE (which bar is inside the sticky box). jsdom computes no
 // layout, so only this file can tell you the structure actually produces the behaviour.
 
-// A phone-sized viewport, both because that is where the vertical budget actually matters and
-// because it is the tightest case for fitting the chrome plus content.
-test.use({ viewport: { width: 390, height: 664 } });
+// The narrowest window with the tabs at the top, about an iPad's in split view.
+test.use({ viewport: { width: 620, height: 664 } });
 
 const logo = (page: Page) => page.locator('img[alt="Huddle"]');
 const personBar = (page: Page) => page.locator('.person-pill-bar');
@@ -27,7 +28,7 @@ const tabs = (page: Page) => page.locator('.tabs-nav-bar');
 // keeps settling after the first paint, so wait for it to hold still before scrolling.
 async function openLongTab(page: Page) {
   if (!/\/app\/help/.test(page.url())) {
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Help' }).click();
     await expect(page).toHaveURL(/\/app\/help/);
   }
@@ -126,7 +127,7 @@ test.describe('Sticky chrome by household size', () => {
     // Two people, so the person bar is the thing sitting directly under the menu.
     await addPerson(page, 'Sam');
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     const profile = page.getByRole('menuitem', { name: 'Profile' });
     await expect(profile).toBeVisible();
 
@@ -157,28 +158,77 @@ test.describe('Sticky chrome by household size', () => {
   });
 });
 
-// The tab bar's own describe block, separate from this file's 390px default: these tests need to
-// sweep a RANGE of widths, from a narrow phone up through desktop, rather than assert at one.
-test.describe('Tab bar: full padding when there is room, a CSS lock when there is not', () => {
+// A phone. The rule is the window's width (usePhoneLayout.js and index.css's "Phone chrome").
+test.describe('Phone chrome', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+
+  test('one person: the person bar stays at the top and the tabs at the bottom, with no logo', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await expect(logo(page)).toHaveCount(0);
+    await openLongTab(page);
+    await scrollToBottom(page);
+
+    expect(await topOf(personBar(page))).toBeLessThanOrEqual(2);
+    const tabBox = (await tabs(page).boundingBox())!;
+    expect(tabBox.y + tabBox.height).toBeCloseTo(664, 0);
+  });
+
+  test('the end of a page clears the tabs', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await openLongTab(page);
+    await scrollToBottom(page);
+
+    const end = await page.locator('.tab-panel').evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(end).toBeLessThanOrEqual(await topOf(tabs(page)));
+  });
+
+  test('the tabs go while a field is being typed in, and nothing moves', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await page.locator('.account-menu').getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'Contact us' }).click();
+    const field = page.locator('#main-content textarea').first();
+    await expect(field).toBeVisible();
+    const before = (await field.boundingBox())!.y;
+
+    await field.focus();
+    await expect(tabs(page)).toBeHidden();
+    expect((await field.boundingBox())!.y).toBeCloseTo(before, 0);
+
+    await field.blur();
+    await expect(tabs(page)).toBeVisible();
+  });
+
+  test('the account menu carries Go Plus and Add a person, and opens over the page', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await page.locator('.account-menu').getByRole('button').click();
+    await expect(page.getByRole('menuitem', { name: 'Go Plus' })).toBeVisible();
+
+    await page.getByRole('menuitem', { name: 'Add a person' }).click({ timeout: 5000 });
+    await expect(page.getByRole('dialog').getByPlaceholder('Name', { exact: true })).toBeVisible();
+  });
+
+  // Turning the phone, or dragging an iPad's split view, changes the layout under an open page.
+  test('widening the window past 600px brings the wide chrome back', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Alex');
+    await expect(logo(page)).toHaveCount(0);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(logo(page)).toBeVisible();
+    expect(await topOf(tabs(page))).toBeLessThan(200);
+    await expect(page.locator('.account-menu')).toHaveCount(1);
+  });
+});
+
+// The tab bar's own describe block, separate from this file's one width: these tests sweep a RANGE,
+// from a narrow phone up through desktop.
+test.describe('Tab bar: every tab fits at every width', () => {
   // Only a real browser can prove any of this: jsdom lays nothing out.
 
-  // Regression for three bugs now, each found fixing the last one:
-  //   1. Original: `.seg` at its full intrinsic padding is wider than a phone -- reaching the
-  //      last tab needed a swipe with no visible scrollbar to suggest one was possible.
-  //   2. Introduced fixing #1, then reverted: switching to `.seg-fill` DID stop the overflow, but
-  //      it also stretches the row to the container's full width on every screen -- correct on a
-  //      phone, wrong on a tablet/desktop where `.seg` living at its own content width (not
-  //      filling the row) is the look this bar has always had.
-  //   3. Introduced fixing #2, caught on lower rather than here: a padding lock fitted from pixel
-  //      constants measured on ONE font (this repo's dev machines, which -- like every non-Apple
-  //      platform -- fall through this app's `-apple-system` stack to a substitute) still
-  //      overflowed by ~40px against lower e2e's Linux/Chromium fallback, a THIRD font again.
-  // #1 and #2 are what this file can actually reproduce (this machine's own font never triggers
-  // #3). What it CAN assert about #3 is the guarantee `.tabs-nav-bar .seg`'s `max-width: 100%`
-  // plus its item rule's `flex-shrink`/ellipsis pair make true regardless of which font renders:
-  // never wider than the row, never stretched to fill it.
-  for (const width of [320, 375, 390, 414, 768, 1280]) {
-    test(`fits without scrolling and without stretching full-width at ${width}px`, async ({ page, request }) => {
+  // Two old bugs: the row was wider than a phone, so the last tab needed a swipe nothing suggested; and
+  // the first fix stretched it to the full width everywhere, wrong on a tablet or desktop, where it hugs
+  // its own content.
+  for (const width of [320, 375, 414, 599, 600, 768, 1280]) {
+    test(`fits without scrolling at ${width}px`, async ({ page, request }) => {
       await page.setViewportSize({ width, height: 700 });
       await registerHousehold(page, request, 'Alex');
 
@@ -204,30 +254,10 @@ test.describe('Tab bar: full padding when there is room, a CSS lock when there i
     });
   }
 
-  // The specific ask this was built for: on a phone narrow enough to need the lock at all, the
-  // shrunk row's right edge should never run PAST the same content column beside it (the search
-  // box) -- a structural guarantee from `.seg`'s own `max-width: 100%`, true on any font. How
-  // close it lands short of that edge is font-metric-dependent (bug #3 above) and deliberately
-  // NOT asserted here -- verified instead against real renders in the fix's own commit message.
-  test('on a narrow phone, the shrunk row never runs past the content column beside it', async ({ page, request }) => {
-    await page.setViewportSize({ width: 375, height: 700 });
-    await registerHousehold(page, request, 'Alex');
-
-    const segRight = (await page.locator('.tabs-nav-bar .seg').boundingBox())!;
-    const searchRight = (await searchTrigger(page).boundingBox())!;
-    const gap = searchRight.x + searchRight.width - (segRight.x + segRight.width);
-
-    expect(gap, `the tab bar's right edge is ${-gap}px PAST the content column's`).toBeGreaterThanOrEqual(-1);
-  });
-
-  // Bug #3 above, reproduced directly rather than hoped for: this machine's own fallback font
-  // never triggers it, and lower's Linux/Chromium fallback isn't available to test against here,
-  // so the only way to actually exercise "a font wider than whatever this was measured on" is to
-  // force one. A generic serif plus extra letter-spacing stands in for "some font this was never
-  // measured against" -- the point isn't THIS specific font, it's that the guarantee holds for a
-  // font unlike either one actually measured (see index.css's comment on .tabs-nav-bar .seg-item).
-  test('still fits without scrolling under a font much wider than any this was tuned against', async ({ page, request }) => {
-    await page.setViewportSize({ width: 375, height: 700 });
+  // The app never renders outside Apple's own fonts with the font it was measured in, so force one much
+  // wider and check the guarantee holds: a label may shorten, the row may not overflow.
+  for (const width of [375, 600]) test(`still fits under a much wider font at ${width}px`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 700 });
     await registerHousehold(page, request, 'Alex');
 
     await page.addStyleTag({
