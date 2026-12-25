@@ -722,8 +722,8 @@ bottom sheet: the weight once for every round (or per round, "Different weight e
 round's check and reps or time, and "Don't save any rounds". Numbers start from the time that
 actually happened and the person's own targets (never their last set: Nate, Dec 11), else 0 weight
 for a bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
-Dec 11): the line is amber with "?" and "Add", the pill counts it, a note above the pills says
-"Anything left empty still saves", and Save saves it as done with that number not recorded. Not now
+Dec 11): the line shows an empty box and "Add", the pill counts it, the bottom bar says "Blanks are fine
+to leave", and Save saves it as done with that number not recorded. Not now
 keeps the review on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
 It is never saved without the person, and only one waits at a time, because there is one run per
 device. The player expands rounds into one step per round (`playSteps.js`), so each round is its own
