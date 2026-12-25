@@ -173,6 +173,7 @@ a rule section you can't find in the rule means that file too.
 | Flyway migrations | `flyway-tsql.md` | — |
 | Frontend state, query cache, boot | `frontend-core.md`, `frontend-cache.md`, `frontend-boot.md` | `frontend-state.md`, `frontend-reference.md` |
 | History sync (fingerprinted months, the rowversion fingerprint) | `backend-history.md`, `frontend-cache.md` | `history-sync.md` |
+| Brand standard (look, patterns, words, photos; what Nate has decided) | `brand.md` | `docs/brand/standard.md` |
 | Design system (tokens, primitives, contrast, motion) | `frontend-styling.md` | `design-system.md` |
 | Offline mode & the durable outbox | `offline-internals.md` | `offline-mode.md`, `offline-reference.md` |
 | Log screen, records, picker, timed player | `log-screen.md`, `log-entry.md`, `log-records.md`, `exercise-picker.md`, `timed-player.md` | `log-screen.md` |

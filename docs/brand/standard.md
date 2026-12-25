@@ -1,0 +1,87 @@
+# The brand standard
+
+How Huddle looks, behaves and talks, beyond the logo. The logo's own rules are in
+[README.md](README.md), and token values are in
+[design-system.md](../architecture/design-system.md). This is the short version of the illustrated
+guide, kept as the artifact "Huddle brand guide" in the Huddle project (it is not public).
+
+Huddle should feel like a premium app: calm, clear and finished. People use it with a dumbbell in the
+other hand, often several of them on one device.
+
+## Before a screen is done
+
+1. **Is it calm?** One strong orange thing at most.
+2. **Can a new person use it without guessing?** Words beside icons, and an obvious next step.
+3. **Does it match its neighbors?** The same job looks and sits the same on every screen and device.
+4. **Does every card earn its place?** Nothing repeated, nothing the person doesn't need now.
+5. **Is it finished?** Long names, dark mode, no signal, nothing logged yet, one person and five.
+
+## Decided
+
+Nate has chosen these. Don't change one without asking.
+
+| What | Decision | Turned down |
+|---|---|---|
+| Phone tabs (2.4) | Bottom, full width, every name shown, soft gray block behind the chosen one, its icon filled in orange. Five at most | A floating rounded bar, a solid orange pill, icons without names |
+| Wider than 600px (2.4) | Tabs stay at the top, as words | |
+| Workout and routine bars (2.4) | One bar joined to the tabs. Self-paced and timed routines match | A second bar |
+| Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |
+| Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
+| Ending | One charcoal card, about this person's progress | Two cards in a row |
+| History cards | The date is the divider, and the routine name is quieter | |
+| Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
+| Marketing | The Daylight look, below | The charcoal pictures |
+| Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
+| Tone | Never looks or sounds like a social app | "Community", "train together", "share" as a selling point |
+| Photos | Resistance training. The banner is all home workouts | Stretching, young children, stock poses |
+
+Rows marked 2.4 arrive with that version. Until it ships, the app on `main` can still look different.
+
+## How the app already works
+
+- **Orange:** `--color-accent` fills the one large button, `--color-accent-strong` small ones, and
+  `--color-accent-text` is for words. The logo's `#E8734A` is for the logo and marketing circles only.
+- **Meaning:** peach (`--color-highlight-*`) is finished, new or tagged. Apricot (`--color-record-*`) is
+  a personal record and nothing else. Green is done, blue gray is resting, red is a problem.
+  A color never carries the meaning alone.
+- **People:** a person's color is theirs on every screen, and is never used for anything else.
+- **Icons:** thin rounded Lucide lines, filled only when chosen. Never emoji.
+- **Exercise drawings:** Huddle's own, on the cream tile, which stays cream in dark mode.
+- **Movement:** 120ms for a press, 180ms for color, 280ms to enter or slide. It confirms something and
+  never makes anyone wait. Reduce Motion turns it off. Confetti is for a personal record, and once
+  when Plus starts.
+- **Watch:** black ground, one number readable mid-set, one orange button at most, rest around the edge.
+- **Lock Screen card:** dark on any wallpaper, with no buttons.
+
+## Marketing: Daylight
+
+- Cream ground, light app screens, and Huddle's circles behind them, large and cropped.
+- One headline in Barlow Bold: the first part in ink, the second in rust. One plain sentence under it.
+- One piece of the real screen enlarged. Never a made-up screen or a feature that isn't out.
+- Photos sit in a large circle that runs off the edge.
+- The website may only use a drawn Watch. Apple's device frames are for App Store pictures.
+
+Every photo of a person needs a license that covers advertising. Licensed photos and Apple's frames
+never go in this repo, which is public.
+
+## Words
+
+| Say | Not |
+|---|---|
+| Log set for Alex | Submit |
+| Next step | Done |
+| Workout saved to History. | Success! |
+| Tap a name. Trade places. | Switch people without losing anyone's place. |
+
+Short sentences, in sentence case. Say what Huddle does well, and never claim to be the only app that
+does it.
+
+## Proposed, not decided
+
+Don't build these without a yes.
+
+- One arrangement for the top of every page: a way back, a title, then the tools in one row.
+- No solid black buttons (`variant="dark"`).
+- "Workout" everywhere, in place of "session".
+- An offer for Plus never comes before the content.
+- New photos are always at home, not only on the banner, and never show AI-made people.
