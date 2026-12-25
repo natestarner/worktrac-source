@@ -96,7 +96,8 @@ class FakeAppStoreConnect
     in [:post, "appScreenshots"]
       number, type = data.dig("relationships", "appScreenshotSet", "data", "id").delete_prefix("set-").split("~")
       picture = attributes.merge("id" => next_id, "uploadOperations" => [], "assetDeliveryState" => { "state" => "AWAITING_UPLOAD" })
-      @sets[number][type] << picture
+      # Pictures upload in parallel and land in any order. Always the wrong one here, so putting them right is tested.
+      @sets[number][type].push(picture).sort_by! { |p| p["fileName"] }.reverse!
       one("appScreenshots", picture)
     in [:patch, "appScreenshots", id]
       picture = @sets.values.flat_map(&:values).flatten.find { |p| p["id"] == id }
@@ -151,7 +152,11 @@ class FakeAdapter < Faraday::Adapter
     raise "Unexpected host #{env.url.host}" unless env.url.host == "api.appstoreconnect.apple.com"
 
     answer = self.class.lock.synchronize { self.class.server.call(env.method, env.url.path, URI.decode_www_form(env.url.query.to_s).to_h, env.request_body) }
-    save_response(env, answer ? 200 : 204, answer ? answer.to_json : "", { "Content-Type" => "application/json" })
+    if answer
+      save_response(env, 200, answer.to_json, { "Content-Type" => "application/json" })
+    else
+      save_response(env, 204, "", {}) # no body, so no content type either
+    end
     @app.call(env)
   end
 end
