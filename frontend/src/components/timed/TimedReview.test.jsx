@@ -141,13 +141,17 @@ describe('TimedReview, on your own', () => {
     play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: {} } : s)) };
     mount();
     const line = screen.getByRole('button', { name: 'Goblet Squat, missing lb × missing, no weight and reps yet. Add' });
-    expect(within(line).getByText('No weight and reps yet')).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent('Add weight or reps where a number is highlighted. Anything left empty still saves.');
-    expect(screen.getByText('1 without all their numbers')).toBeInTheDocument();
+    // Said once: an empty box for the weight and one for the reps, and Add. No notice above the list.
+    expect(line.querySelectorAll('.review-blank')).toHaveLength(2);
+    expect(line).not.toHaveTextContent('?');
+    expect(within(line).getByText('Add')).toBeInTheDocument();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByText('Check what you did. Fill in any blanks you know.')).toBeInTheDocument();
+    expect(screen.getByText('Blanks are fine to leave')).toBeInTheDocument();
 
     fireEvent.click(line);
-    expect(screen.getByText('Add your weight and reps if you know them.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reps')).toHaveAttribute('placeholder', '?');
+    expect(screen.getByText('Fill in what you know. A blank saves as not recorded.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reps')).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -405,7 +409,7 @@ describe('TimedReview, together', () => {
     fireEvent.click(max);
     const line = screen.getByRole('button', { name: 'Max, Goblet Squat, missing lb × missing, no weight and reps yet. Add' });
     fireEvent.click(line);
-    expect(screen.getByText('Add Max’s weight and reps if you know them.')).toBeInTheDocument();
+    expect(screen.getByText('Fill in what you know. A blank saves as not recorded.')).toBeInTheDocument();
   });
 
   it('nobody this login cannot log for gets a pill or a set', () => {

@@ -957,8 +957,9 @@ save (phase 5), so in-player logging can later go through the same save path. It
   exercise (`reviewLines`, by `baseIndex`) under the builder's sections and repeat box. No edit mode:
   each line is a button opening a bottom sheet (weight once or per round, each round's check and reps
   or time, typed `TargetField`s). Person pills (`PersonPillButton`) only for two or more people this
-  login may log for, the person on the phone first, an amber count of lines missing a number. A
-  missing number is marked (amber, "?", "Add"), never required. Edits go into the persisted run
+  login may log for, the person on the phone first, a gray count of lines with a blank. A
+  missing number is a blank (an empty box and "Add", in ordinary colors, never the warning ones: Nate,
+  Dec 25), never required. Edits go into the persisted run
   (`play.replace` + `editRows`/`editLine`), so a reload keeps them. Save dispatches one durable
   `LOG_SET` per ticked round (`reviewWrites`), then the
   routine's end question for the active person if the run is in their OPEN workout
