@@ -1535,7 +1535,9 @@ export default function ExerciseDetail({
           )}
 
           {!ready && (
-            <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+            // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
+            // the whole page wider than a 320px screen until the numbers loaded.
+            <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
               <div className="summary-card" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
                 <Skeleton width={90} height={11} style={{ marginBottom: 8 }} />
                 <Skeleton width={110} height={20} />
