@@ -3,6 +3,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listExercises } from '../api/exercises';
 import { queryKeys } from '../api/queryKeys';
 
+// Read the exercise lists again after a write that made exercises on the server without this device
+// asking for each one: adding a shared routine brings the sender's own exercises with it. Without it
+// the new routine's rows had no name or picture until a reload (Duet, 2026-12-25). Cancelled first for
+// the reason in useRoutines.js#refreshRoutineLists.
+export function refreshExerciseLists(queryClient, personId) {
+  return Promise.all(
+    [queryKeys.exercises(), queryKeys.personExercises(personId)].map((queryKey) =>
+      queryClient
+        .cancelQueries({ queryKey })
+        .then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
+    ),
+  );
+}
+
 // The full exercise catalog. Account-shared (no personId in the key), so the Log picker and the
 // Routines editor read ONE shared cache entry -- the catalog is fetched once and reused, not
 // re-fetched per person or per tab. Kept fresh for a long window since the catalog rarely changes.

@@ -21,6 +21,10 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
 
+- **A 0 marked `weightNotRecorded` / `repsNotRecorded` is unknown, never a number to offer.** Each number
+  falls back on its own, ending at `lastKnownNumbers`. "Last time" skips workouts with none
+  (`setHasNumbers` = `SetMeasures#hasNumbers`; change both sides).
+
 - **What blank means depends on `load_type`** (from the CATALOG row, passed in as `loadType`):
   - `bodyweight`: blank shows **0** under "Added"; Log set is one tap.
   - `external` (default, and any unknown value): em dash, highlighted box, **Log set disabled and

@@ -497,7 +497,7 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
-  `endedAt`, the past-session frame's End field). Only the end moves; the start, the sets and
+  `endedAt`, the Date and time sheet's End field). Only the end moves; the start, the sets and
   `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
   before the start, in the future, more than 24 hours after the start (`MAX_EDITED_LENGTH`), or on
   a workout still in progress (409). The end may equal the start: that is a past workout with no
@@ -614,6 +614,14 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   reload it starts from the list restored off the device, which can predate the last run's other sets;
   the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
   the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
+- **The report's `others` is who else has the routine and when each last did it** (Duet, 2026-12-25:
+  a trainer's report said "Not done yet." about a routine the client had done, because a client does
+  their own COPY). `Routine.sourceRoutineId` now records what Copy to was made from (set only when
+  the copy is for somebody else); copies from before that are recognized by who made them, the name
+  and the date (`findCopiesHeldByOthers`). A family routine is on everybody's tab, so everybody is
+  listed. Empty without VIEW_OTHER_PEOPLE, so a private client learns nothing about the others. "1 of
+  3 exercises" counts steps with a set in the latest run, and is left out when Free's window hides
+  that run.
 - **The report's `people` is the person first, then the others by name; only the person where
   members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
 - **History is unchanged on purpose**: naming the others there would put another person's data

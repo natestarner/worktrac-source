@@ -51,3 +51,28 @@ export async function closeHistoryMenu(page: Page) {
   await page.keyboard.press('Escape');
   await expect(historyMenu(page)).toBeHidden();
 }
+
+// The card at the top of Log while a past workout is added or edited (PastWorkoutHeader.jsx).
+export async function expectEditingPastWorkout(page: Page) {
+  await expect(page.getByRole('heading', { name: /^Editing / })).toBeVisible();
+}
+
+export function dateAndTime(page: Page) {
+  return page.getByRole('dialog', { name: 'Date and time' });
+}
+
+// Opens the edited workout's Date and time sheet.
+export async function openDateAndTime(page: Page) {
+  await page.getByRole('button', { name: /^Change date and time/ }).click();
+  await expect(dateAndTime(page)).toBeVisible();
+  return dateAndTime(page);
+}
+
+// Saves the open sheet and returns the server's answer.
+export async function saveDateAndTime(page: Page) {
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && /\/api\/sessions\/\d+$/.test(r.url()),
+  );
+  await dateAndTime(page).getByRole('button', { name: 'Save' }).click();
+  return saved;
+}

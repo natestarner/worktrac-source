@@ -596,8 +596,8 @@ function BuilderPage({
                     {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
                     <strong>{capitalize(vocab.group)}</strong>
                     <span id="routine-family-help" className="routine-builder-switch-hint">
-                      Everyone in the {vocab.account} sees this routine and sets their own targets. Only you, the {vocab.owner}{' '}
-                      and {vocab.manager}s change its steps.
+                      Everyone in the {vocab.account} sees this routine{timed ? ' and sets their own targets' : ''}. Only you,
+                      the {vocab.owner} and {vocab.manager}s change its steps.
                     </span>
                   </span>
                   <Switch checked={!!draft.family} onChange={onFamily} label={capitalize(vocab.group)} />

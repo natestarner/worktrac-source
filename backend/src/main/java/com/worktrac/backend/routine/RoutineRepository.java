@@ -50,6 +50,20 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     Optional<Routine> findVisibleTo(@Param("id") Long id, @Param("personId") Long personId,
                                     @Param("accountId") Long accountId, @Param("family") boolean family);
 
+    /**
+     * The copies of a routine that other people in the account have, for its report: made with Copy
+     * to, or added from its link. A copy made before Copy to recorded where it came from (2.4) has no
+     * source, so it is recognized by what is known: this login put it there, under the same name, since
+     * the original was made.
+     */
+    @Query("SELECT r FROM Routine r JOIN FETCH r.person p WHERE p.account.id = :accountId "
+            + "AND p.id <> :personId AND (r.sourceRoutineId = :routineId "
+            + "OR (r.sourceRoutineId IS NULL AND r.assignedByUserId = :userId AND r.name = :name "
+            + "AND r.assignedAt >= :since)) ORDER BY p.name ASC, p.id ASC, r.id ASC")
+    List<Routine> findCopiesHeldByOthers(@Param("accountId") Long accountId, @Param("personId") Long personId,
+                                         @Param("routineId") Long routineId, @Param("userId") Long userId,
+                                         @Param("name") String name, @Param("since") java.time.Instant since);
+
     // Before a login is deleted (its last household gone), the routines it made elsewhere stop naming
     // it: FK_routines_created_by is NO ACTION (V138). Like clearing membership_invites.invited_by.
     @Modifying

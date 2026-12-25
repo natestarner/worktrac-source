@@ -975,6 +975,11 @@ export default function HelpTab() {
           renaming or adding a step doesn&rsquo;t reset the others.
         </p>
         <p>
+          <T>Who has it</T> lists everybody else with the routine, whether you copied it to them or it&rsquo;s
+          a family routine: when each last did it and how many of its exercises they did, or{' '}
+          <T>Not done yet</T>. You see the people you can already see in Huddle, and nobody else.
+        </p>
+        <p>
           On <T>Free</T> the report&rsquo;s runs and each step&rsquo;s sets cover the last 90 days,
           like History. How many times you&rsquo;ve done a routine always counts every time, so the
           screen at the end of a routine never calls your tenth time your first. See{' '}
@@ -1077,15 +1082,19 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing an old workout</h3>
         <p>
-          Tap <T>Edit</T> on a session and it reopens on the Log tab in editing mode, with its date,
-          start and end at the top and an outline around the whole screen, so you can&rsquo;t mistake
-          it for a live workout. Add a set you forgot, correct a number, or fix the times. Tap{' '}
-          <T>Done</T> when finished.
+          Tap <T>Edit</T> on a workout and it reopens on the Log tab, headed <T>Editing</T> and its day,
+          so you can&rsquo;t mistake it for today&rsquo;s. Add a set you forgot or correct a number; the
+          day is said again under <T>Log set</T>. Tap <T>Done</T> when finished. Going to another tab
+          finishes it too.
+        </p>
+        <p>
+          Tap its time, under the day, to change when it was. Nothing changes until you tap{' '}
+          <T>Save</T>.
         </p>
         <ul>
           <li>
-            <strong>Date and Start</strong> move the whole workout, sets and all, and keep how long it
-            lasted. Each one saves when you leave the field.
+            <strong>The day and Start</strong> move the whole workout, sets and all, and keep how long
+            it lasted.
           </li>
           <li>
             <strong>End</strong> changes only when it finished &mdash; for when you tapped{' '}
@@ -1097,14 +1106,19 @@ export default function HelpTab() {
         </ul>
         <p>
           A time a workout can&rsquo;t have, such as one in the future or an end before the start, is
-          explained under the field, and nothing changes until you fix it. Changing a workout&rsquo;s
-          times needs a connection.
+          explained there, and nothing changes until you fix it. Changing a workout&rsquo;s times needs
+          a connection.
+        </p>
+        <p>
+          <T>Delete workout</T> removes the whole thing, with every set in it, and your PRs and Trends
+          are worked out again without it. It asks first, because it can&rsquo;t be undone. A workout
+          still in progress has to be ended before it can be deleted. <ChipWait />
         </p>
 
         <h3 className="help-h3">Logging something you did days ago</h3>
         <p>
-          <T>&middot;&middot;&middot;</T> (beside the search) &rarr; <T>Log a past workout</T> creates a session on a date you choose, so you can backfill a
-          workout you did away from your phone. <ChipWait />
+          <T>&middot;&middot;&middot;</T> (beside the search) &rarr; <T>Log a past workout</T> creates a workout on a date you choose, today or
+          earlier, so you can backfill one you did away from your phone. <ChipWait />
         </p>
 
         <Note title="Backfilled sets have no rest times">
@@ -1354,9 +1368,9 @@ export default function HelpTab() {
             <li>
               <strong>Some of the five disappear for a bodyweight exercise.</strong> Top weight and
               Best set are always zero with no added weight, so they&rsquo;re hidden rather than
-              shown as flat lines at 0. Est. 1RM, Volume and Reps stay &mdash; Est. 1RM falls back
-              to your rep count when there&rsquo;s no weight to estimate from, and Volume becomes
-              your total reps.
+              shown as flat lines at 0. Est. 1RM becomes <strong>Most reps</strong>, your best single
+              set, because there&rsquo;s no weight to estimate from. Reps stays, and Volume becomes your
+              total reps.
             </li>
           </ul>
         </Note>
@@ -2092,7 +2106,7 @@ export default function HelpTab() {
               <li>Standing notes, tags and setup fields</li>
               <li>Renaming or deleting an exercise</li>
               <li>Changing units or the rest-timer setting</li>
-              <li>Logging a past workout, or changing a workout&rsquo;s times</li>
+              <li>Logging a past workout, changing a workout&rsquo;s times, or deleting one</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
               <li>Opening a routine&rsquo;s report for the first time on a device</li>
               <li>Import and export</li>

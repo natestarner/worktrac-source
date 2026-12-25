@@ -6,6 +6,7 @@ import {
   computePrefillDraft,
   convertWeight,
   epley,
+  setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
   ranksOnValue,
@@ -166,6 +167,46 @@ describe('computePrefillDraft', () => {
     const draft = computePrefillDraft(lastSession, [], 'lb');
     expect(draft.weight).toBeCloseTo(220.5, 1);
     expect(draft.reps).toBe(5);
+  });
+});
+
+// A timed routine can save a set nobody gave a weight or reps: its 0 means "unknown". Log set opened
+// ready to save "BW × 0" (Duet, 2026-12-25).
+describe('computePrefillDraft over sets saved without numbers', () => {
+  const unknown = { weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true };
+  const known = { weight: 135, reps: 8, unit: 'lb' };
+
+  it('opens blank with 8 reps when nothing was ever recorded', () => {
+    expect(computePrefillDraft({ sets: [unknown] }, [], 'lb')).toMatchObject({ weight: null, reps: 8 });
+  });
+
+  it('takes the nearest set of that workout that has the number', () => {
+    expect(computePrefillDraft({ sets: [unknown, known] }, [], 'lb')).toMatchObject({ weight: 135, reps: 8 });
+    expect(computePrefillDraft({ sets: [known, unknown] }, [known], 'lb')).toMatchObject({ weight: 135, reps: 8 });
+  });
+
+  it('looks each number up on its own', () => {
+    const repsOnly = { weight: 0, reps: 12, unit: 'lb', weightNotRecorded: true };
+    expect(computePrefillDraft({ sets: [repsOnly, known] }, [], 'lb')).toMatchObject({ weight: 135, reps: 12 });
+  });
+
+  it("then today's sets, then the last ones recorded in any workout", () => {
+    const earlier = { weighed: { weight: 95, reps: 5, unit: 'lb' }, counted: { weight: 0, reps: 6, unit: 'lb' } };
+    expect(computePrefillDraft({ sets: [unknown] }, [known], 'lb', earlier)).toMatchObject({ weight: 135, reps: 8 });
+    expect(computePrefillDraft({ sets: [unknown] }, [], 'lb', earlier)).toMatchObject({ weight: 95, reps: 6 });
+  });
+
+  it('keeps a real 0: a bodyweight set, and a hold with no added weight on record', () => {
+    expect(computePrefillDraft({ sets: [{ weight: 0, reps: 12, unit: 'lb' }] }, [], 'lb')).toMatchObject({ weight: 0, reps: 12 });
+    const hold = { weight: 0, reps: 0, durationSeconds: 40, unit: 'lb', weightNotRecorded: true };
+    expect(computePrefillDraft({ sets: [hold] }, [], 'lb')).toMatchObject({ weight: 0, durationSeconds: 40 });
+  });
+
+  it('counts a set as having numbers when any one of them is known', () => {
+    expect(setHasNumbers(unknown)).toBe(false);
+    expect(setHasNumbers({ ...unknown, repsNotRecorded: false })).toBe(true);
+    expect(setHasNumbers({ ...unknown, durationSeconds: 30 })).toBe(true);
+    expect(setHasNumbers(null)).toBe(false);
   });
 });
 

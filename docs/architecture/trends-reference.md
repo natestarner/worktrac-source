@@ -84,6 +84,8 @@ backend and frontend for that reason; don't drop either entry.
   a column of `0 lb` is worse than no column. `bestEst1rm` is `null` for the same reason, and
   `sortPrRows` groups bodyweight rows last under the est.-1RM sort rather than letting them all
   tie at 0. The exercise chart's metric switcher applies the same rule one level up:
+  est. 1RM is labelled "Most reps" there, in the pill, the title and the chart's bubble (`metricTitle`):
+  the number is a rep count, and "Est. 1RM 9 lb" named a weight nobody lifted (Duet, 2026-12-25).
   `exerciseMetrics.js#visibleMetricOptions` drops "Top weight"/"Best set" (raw weight or
   weight × reps, so a flat zero line regardless of rep count) whenever `records.bodyweightOnly` is
   true, reusing that same already-fetched field rather than adding a new one. "Est. 1RM", "Volume"

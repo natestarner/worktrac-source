@@ -337,6 +337,14 @@ offline/lie-fi stretch, so the flag would be dead in precisely the modes this fe
 
 ## Weight prefill: blank, then today, then last session
 
+**A set can be saved without its weight or reps** (a timed routine nobody typed numbers into:
+`weightNotRecorded`, `repsNotRecorded`), and its stored 0 means "unknown". Log set used to open on it,
+ready to save "BW × 0" (Duet, 2026-12-25). So `computePrefillDraft` looks each number up on its own:
+the set the order below picks, then the nearest set of that workout that has it, then today's latest,
+then the last one recorded in any workout (`lastKnownNumbers`), then blank. "Last time" passes over a
+workout with no numbers at all while an earlier one has some (`deriveLastSession` and
+`StatsService#buildLastSession`, one rule on both sides), and with none anywhere the card isn't drawn.
+
 `utils/formulas.js#computePrefillDraft` resolves in one fixed order — the prior session's set at
 the same index, else **the last set logged today**, else `weight: null`. Three things must hold:
 
@@ -714,7 +722,7 @@ opened**. Here nothing moves.
     `AppShell.test.jsx` (relaunch), `AppStateContext.test.js` (`lastLogPath`), `searchRoute.test.js`
     and `keyboard-scroll.spec.ts`; each rule was verified red on its own.
 - **The Log page stays MOUNTED, hidden (`hidden` attribute), while the screen is up.** Expanded
-  lists stay expanded, and the past-session frame keeps its tree position (below). The Add exercise
+  lists stay expanded, and the past-workout wrapper keeps its tree position (below). The Add exercise
   dialog renders outside it, so "+ Add your own exercise" on the screen opens it over the screen.
 - **Nothing on the screen is fixed, sized from JS, scroll-locked or moved.** The bar is
   `position: sticky` in flow at `top: var(--safe-top)`; the results are ordinary content. In the app
@@ -1274,31 +1282,47 @@ list is showing" must look for `.log-sets-list`, never the heading text. Not a c
 immediately instead of an indefinite "Saving…" spinner. "Saving…" is only for a write's first
 in-flight attempt.
 
-## The past-session frame
+## Editing a past workout
 
-While `editingSession` is set (History's "Log a past workout" or a session's Edit), `LogTab`
-draws its date/time card as the header of a frame whose outline (`.past-session-frame` in
-`index.css`) runs down both sides of everything below it — picker, routine card, summary and
-`ExerciseDetail`. The header alone scrolls away on the exercise screen; the outline is what keeps
-"this is a backfill, not a live workout" visible at every scroll position.
+While `editingSession` is set (History's "Log a past workout" or a workout's Edit), `LogTab` shows
+`PastWorkoutHeader.jsx` at the top: "Editing Thursday, Dec 24", when it was, **Done** and **Delete
+workout**. Everything below is the ordinary Log screen, writing to that day.
+
+It used to be a dark outline down both sides of the whole screen, with "Adding/editing past session"
+and three raw date and time fields. Duet's design review (2026-12-25, H1) called it the least finished
+screen in the app: it looked like an error state. What tells a past workout from today's is now the
+day itself, in the heading and again under Log set ("Goes into Thursday, Dec 24"), which is where the
+eyes are once the header has scrolled away.
 
 - **The wrapper `<section>` and its body `<div>` are always rendered; only their classes toggle.**
   Rendering them conditionally would change the tree position of `ExercisePicker`/`ExerciseDetail`
   and remount them on entering or leaving the mode, dropping their local state.
-- **The outline means "past session" and nothing else.** Don't reuse it for another mode — a live
-  workout is deliberately unframed. `log-past-workout.spec.ts` asserts both halves.
-- The heading says **"Adding/editing"**, not "Editing": "Log a past workout" lands here on a
-  brand-new, empty session. Four e2e specs select it by that text.
-- **Its date, start and end are `PastSessionTimes.jsx`**, a gated write (`useGatedMutation`, like
-  logging a past workout). Date and Start move the whole workout (`editSession`'s shift); End changes
-  only the end (`utils/sessionTimes.js#endIsoFor`: an earlier time is the next day up to 12 hours,
-  else that day, which the server refuses as an end before the start; empty is the start). Every
-  field shows the SAVED workout, so a refused change goes back. **All three keep a draft while
-  focused and save on blur or Enter** (Date and Start saved on every change until Duet's run,
-  2026-12-14: a time field reports each keystroke and each turn of the iPhone wheel), and a field
-  the browser holds half-typed (`validity.badInput`, value '') saves nothing, which for End would
-  otherwise clear the length. No End while the workout is in progress; its moved start is patched
-  into `liveSession` so the session bar shows it (which names the day when it isn't today).
+- **Done is the one orange button until an exercise is open**; then Log set is, and Done is quiet
+  (`quietDone`).
+- **Tapping another tab closes the editor** (`TabsNav`'s `onLeaveLog` → `doneEditingSession`; Duet,
+  L7). Left open, coming back to Log later put today's sets into the old workout. A reload and a
+  person switch keep it, since neither is a choice to leave.
+- **Date, start and end are the "Date and time" sheet, `PastSessionTimes.jsx`**: History's own
+  calendar (dots on workout days, nothing after today), Start, End and one Save. A gated write
+  (`useGatedMutation`, like logging a past workout), so Save is off with the reason while offline. The
+  calendar and Start move the whole workout (`editSession`'s shift) and End follows on screen until
+  someone sets it; End changes only the end (`utils/sessionTimes.js#endIsoFor`: an earlier time is
+  the next day up to 12 hours, else that day, which the server refuses as an end before the start;
+  empty is the start). A time that can't be is said in the sheet, as is the server's own refusal: a
+  toast would be behind it. A field the browser holds half-typed (`validity.badInput`, value '') is
+  asked for, since for End it would otherwise clear the length. A new start and a new end go in one
+  PATCH; the server then checks only the new end, not the old one moved with the start. No End while
+  the workout is in progress; its moved start is patched into `liveSession` so the session bar shows
+  it (which names the day when it isn't today).
+- **Delete workout** (`DELETE /api/sessions/{id}`) is a gated write behind a confirm. Sets still in
+  the outbox for this person stop it ("Some changes are still saving"): they would arrive after the
+  workout was gone and be refused for good. A 404 is already-deleted, so it counts as done. A workout
+  still going answers 409 and the button isn't shown: end it first. Afterwards the PR celebration
+  latch is cleared for its exercises and every number built from its sets is read again
+  (`invalidateAfterImport`).
+- **A workout can't start in the future**, from "Log a past workout" or the sheet, checked on both
+  sides (`createPastSession`, `editSession`). One dated next week sat at the top of History as the
+  latest and became everybody's "Last time".
 - **The answer lands on the person it was asked for, and only while they still edit that workout**
   (`UPDATE_EDITING_SESSION` takes a `personId` and checks the id). It used to write the ACTIVE
   person unconditionally, so a slow answer after Done reopened the frame, and after a person switch

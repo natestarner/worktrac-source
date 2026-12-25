@@ -165,13 +165,18 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 - The empty sets column (`.log-sets-empty`) shows only in that layout and not while loading. A test
   for "the list is showing" looks for `.log-sets-list`, not the "This session" heading.
 
-## The past-session frame
+## Editing a past workout
 
 - **The wrapper `<section>` and body `<div>` always render; only classes toggle**, or the picker and
-  exercise remount and lose state. The outline means "past session" and nothing else.
-- The heading says "Adding/editing"; e2e selects by it.
-- `PastSessionTimes.jsx` is a gated write. Date and Start move the whole workout; End moves only the
-  end (`endIsoFor`). Fields keep a draft while focused, save on blur or Enter, and save nothing when
-  half-typed (`validity.badInput`), which would clear the length. No End while in progress.
+  exercise remount and lose state.
+- **The day says which workout this is**: `PastWorkoutHeader`'s "Editing {day}" (e2e selects by it) and
+  "Goes into {day}" under Log set. Keep both; the header scrolls away.
+- `PastSessionTimes.jsx` (the Date and time sheet) is one gated write on Save. The calendar and Start
+  move the whole workout; End moves only the end (`endIsoFor`). It saves nothing when half-typed
+  (`validity.badInput`), which would clear the length. No End and no Delete while in progress.
+- **Tapping any other tab closes it** (`TabsNav`'s `onLeaveLog`): left open, the next set meant for
+  today went into the old workout. A reload and a person switch keep it.
+- **Delete workout waits for the outbox** (`hasUnsyncedWrites`), then leaves only after the server
+  answers.
 - **`UPDATE_EDITING_SESSION` takes a `personId` and checks the session id**, so a late answer can't
   reopen the frame or land on another person.

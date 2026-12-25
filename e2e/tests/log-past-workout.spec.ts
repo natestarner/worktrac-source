@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
-import { openLogPastWorkout } from './support/history';
+import { expectEditingPastWorkout, openDateAndTime, openLogPastWorkout, saveDateAndTime } from './support/history';
 
 // Full "Log a past workout" round trip: create a retroactive session, add and remove
-// sets into it without triggering the live rest timer, edit its date from the "Adding/editing
-// past session" header, then Done back to History and confirm it landed correctly.
+// sets into it without triggering the live rest timer, change its date from the card at the top,
+// then Done back to History and confirm it landed correctly.
 test.describe('Log a past workout', () => {
   test('create a retroactive session, edit its sets and date, and see it in History', async ({ page, request }) => {
     // Plus, because the retroactive date below is months back -- outside the Free tier's 90-day
@@ -30,8 +30,7 @@ test.describe('Log a past workout', () => {
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
 
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('Adding/editing past session')).toBeVisible();
-    await expect(page.locator('input[type="date"]')).toHaveValue('2026-01-15');
+    await expect(page.getByRole('heading', { name: 'Editing Thursday, Jan 15' })).toBeVisible();
 
     // Log two sets into the retroactive session (picker is empty for a new person -- search).
     await pickExercise(page, 'Barbell Bench Press');
@@ -44,17 +43,12 @@ test.describe('Log a past workout', () => {
 
     // Sets added while editing a past session must never start the live rest timer -- and the
     // session bar stays away entirely, because editing a past session is an editor, not a live
-    // session. (Its own date/time card above stays in flow; that one IS a form.)
+    // session.
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toHaveCount(0);
     await expect(page.getByText(/Session in progress/)).toHaveCount(0);
 
-    // The whole screen -- not just the header -- sits inside the past-session frame, so the mode
-    // stays visible below the fold. A drawn outline, not merely a wrapper: the header alone
-    // scrolls away on the exercise screen.
-    const frame = page.getByRole('region', { name: 'Adding/editing past session' });
-    await expect(frame.getByRole('button', { name: 'Log set' })).toBeVisible();
-    await expect(frame).toHaveCSS('border-top-style', 'solid');
-    await expect(frame).not.toHaveCSS('border-left-width', '0px');
+    // The day is said again at the button that writes to it: the card at the top has scrolled away.
+    await expect(page.getByText('Goes into Thursday, Jan 15')).toBeVisible();
 
     // Remove the newest set (rows render newest-first, so the first "Delete" link in DOM
     // order belongs to Set 2's row). Two "Delete" buttons exist before the confirm dialog
@@ -65,10 +59,11 @@ test.describe('Log a past workout', () => {
     await expect(page.getByText('Set 2')).toHaveCount(0);
     await expect(page.getByText('Set 1')).toBeVisible();
 
-    // Edit the session's date from the "Adding/editing past session" header (a second,
-    // independent edit path from the creation modal above).
-    await page.locator('input[type="date"]').fill('2026-01-16');
-    await expect(page.locator('input[type="date"]')).toHaveValue('2026-01-16');
+    // Change its date from the card at the top (a second, independent path from the dialog above).
+    const sheet = await openDateAndTime(page);
+    await sheet.getByRole('grid').getByRole('button', { name: /January 16/ }).click();
+    expect((await saveDateAndTime(page)).status()).toBe(200);
+    await expect(page.getByRole('heading', { name: 'Editing Friday, Jan 16' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
@@ -76,12 +71,73 @@ test.describe('Log a past workout', () => {
     await expect(page.getByText('Jan 16')).toBeVisible();
     await expect(page.getByText('Barbell Bench Press')).toBeVisible();
 
-    // …and once Done, the Log tab is unframed: that outline must mean "past session" and nothing
-    // else. Wait for the tab's own content first, or the zero count passes before it renders.
+    // …and once Done, Log is today's again. Wait for the tab's own content first, or the zero count
+    // passes before it renders.
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Log set' }).or(searchTrigger(page)),
     ).toBeVisible();
-    await expect(page.locator('.past-session-frame')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /^Editing / })).toHaveCount(0);
+  });
+
+  test('a workout logged by mistake can be deleted', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await pickExercise(page, 'Barbell Bench Press');
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1')).toBeVisible();
+
+    await page.getByRole('link', { name: 'History' }).click();
+    await openLogPastWorkout(page);
+    const modal = page.getByRole('dialog');
+    await modal.locator('input[type="date"]').fill(yesterday());
+    await modal.getByRole('button', { name: 'Start adding sets' }).click();
+    await expectEditingPastWorkout(page);
+    await pickExercise(page, 'Barbell Back Squat');
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete workout' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Delete this workout?' });
+    await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+
+    // Only that workout: today's is still there, online and after a fresh read.
+    await expect(page).toHaveURL(/\/app\/history/);
+    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+  });
+
+  // Left open, the next set meant for today went into the old workout (Duet, 2026-12-25).
+  test('leaving Log closes the past workout', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await page.getByRole('link', { name: 'History' }).click();
+    await openLogPastWorkout(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Start adding sets' }).click();
+    await expectEditingPastWorkout(page);
+
+    await page.getByRole('link', { name: 'Trends' }).click();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Editing / })).toHaveCount(0);
+  });
+
+  test('a day that has not happened yet is refused before anything is made', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await page.getByRole('link', { name: 'History' }).click();
+    await openLogPastWorkout(page);
+    const modal = page.getByRole('dialog');
+    await modal.locator('input[type="date"]').fill('2099-01-01');
+    await expect(modal.getByText('A workout can’t start in the future.')).toBeVisible();
+    await expect(modal.getByRole('button', { name: 'Start adding sets' })).toBeDisabled();
   });
 });
+
+function yesterday() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

@@ -55,7 +55,8 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 
 ## Weight 0 and holds
 
-- `comparableLb` is a **rep count** at weight 0: never label it a weight.
+- `comparableLb` is a **rep count** at weight 0: never label it a weight. Trends calls est. 1RM "Most
+  reps" there (`metricTitle`, `visibleMetricOptions`).
 - **Weight-based readouts disappear, never show zeros** (`bodyweightOnly`, `durationTracked`,
   `visibleMetricOptions`). A fallback metric never overwrites the stored preference.
 - **On the PRs board that decision is per ROW**; never filter its picker. `measureEntry` returns null,

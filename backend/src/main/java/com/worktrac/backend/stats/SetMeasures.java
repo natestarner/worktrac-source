@@ -42,6 +42,13 @@ public class SetMeasures {
         return !set.isWeightNotRecorded() && !set.isRepsNotRecorded();
     }
 
+    // Whether a set has a number to show as "Last time". One saved from a timed routine with neither its
+    // weight nor its reps known has none; a hold always has its time. Mirrored by
+    // formulas.js#setHasNumbers.
+    public static boolean hasNumbers(WorkoutSet set) {
+        return set.getDurationSeconds() != null || !set.isWeightNotRecorded() || !set.isRepsNotRecorded();
+    }
+
     // A set's active time (Trends' Time, the consistency grid's minutes): a hold's seconds, or the time
     // a timed routine's rep step took (phase 5, elapsedSeconds). Never rest, never how long a workout
     // was open. Mirrored by formulas.js#activeSeconds.

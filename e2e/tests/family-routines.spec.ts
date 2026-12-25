@@ -191,5 +191,14 @@ test.describe('Family routines', () => {
     await expect(ask.getByRole('checkbox', { name: 'Sam' })).not.toBeChecked();
     // Both are still partway through it, and starting begins it again for them.
     await expect(ask.getByText('Partway through this one. Starting begins it again.', { exact: true })).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeHidden();
+
+    // Its report says who else did it and who hasn't: "Not done yet" used to be all a trainer saw
+    // about a routine a client had done (Duet, 2026-12-25).
+    await routineMenuItem(await openRoutineMenu(page, 'Family Night'), 'See report').click();
+    const others = page.getByRole('region', { name: 'Who has it' });
+    await expect(others.getByRole('listitem').filter({ hasText: 'Lily' })).toContainText(/Today · 1 of 1 exercise/);
+    await expect(others.getByRole('listitem').filter({ hasText: 'Sam' })).toContainText('Not done yet');
   });
 });

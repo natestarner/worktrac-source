@@ -116,7 +116,8 @@ public class Routine {
     // sharing clears it and sharing again makes a new one, so a stopped link never comes back.
     // version: goes up when the routine's own content changes (RoutineService#update), never for
     // targets or list order. The source* fields are set once, by Add, on the copy: where it came
-    // from, the label it was added under, and that routine's version then. None of them is a
+    // from, the label it was added under, and that routine's version then. Copy to sets only the
+    // routine (markCopyOf), so a source with no version is a trainer's or parent's copy. None is a
     // foreign key (V153 says why); a missing source only means no updates.
     @Column(name = "share_code", length = 10)
     private String shareCode;
@@ -329,6 +330,14 @@ public class Routine {
     public boolean isBehind(int version) {
         return sourceVersion != null && version > sourceVersion
                 && (updateDismissedVersion == null || version > updateDismissedVersion);
+    }
+
+    /**
+     * Set once, by Copy to, on a copy made for somebody else in the account, so the original's report
+     * can say who has done theirs. No label and no version: this copy is never offered updates.
+     */
+    public void markCopyOf(Long routineId) {
+        this.sourceRoutineId = routineId;
     }
 
     /** Set once, by Add, on a copy made from a shared link. */

@@ -3566,3 +3566,32 @@ describe('ExerciseDetail picture beside the name', () => {
     expect(screen.getAllByRole('button', { name: /^About this exercise/ })).toHaveLength(1);
   });
 });
+
+// A timed routine can save a workout with no weights or reps in it (Duet, 2026-12-25): the card read
+// "— — —" and Log set opened ready to save "BW × 0".
+describe('ExerciseDetail after a workout saved without numbers', () => {
+  const unknown = { id: 1, weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], account: { defaultUnit: 'lb', plan: 'PLUS' } });
+    useUI.mockReturnValue({ showToast: vi.fn(), openConfirm: vi.fn() });
+    useAppState.mockReturnValue({ ...typedDraft(), weightDraft: 0, repsDraft: 0, draftExerciseId: null, draftSource: null });
+    listSessionSets.mockResolvedValue([]);
+    getExerciseSummary.mockResolvedValue({
+      lastSession: { sessionId: 3, startedAt: '2026-12-24T12:00:00Z', sets: [unknown], note: null },
+      best: null,
+    });
+  });
+
+  it('shows no Last time card made of dashes', async () => {
+    const { container } = renderExerciseDetail();
+    await waitFor(() => expect(container.querySelector('.log-entry-card')).toHaveAttribute('data-ready', 'true'));
+    expect(screen.queryByText('Last time')).not.toBeInTheDocument();
+  });
+
+  it('names the day a past workout is being added to', async () => {
+    renderExerciseDetail({ editingSessionId: 9, goesInto: 'Thursday, Dec 24' });
+    expect(await screen.findByText('Goes into Thursday, Dec 24')).toBeInTheDocument();
+  });
+});

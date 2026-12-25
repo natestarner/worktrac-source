@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import AddPersonModal from './AddPersonModal';
 import { addPerson } from '../../api/people';
 import { addAndInviteLogin } from '../../api/logins';
@@ -19,6 +20,8 @@ vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+
+const renderInRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('AddPersonModal validation', () => {
   let refreshPeople;
@@ -183,5 +186,39 @@ describe('AddPersonModal with a login offered', () => {
     render(<AddPersonModal offerLogin onClose={vi.fn()} />);
 
     expect(screen.getByText(/never see or set their password/)).toBeInTheDocument();
+  });
+});
+
+// A trainer filled the form in, then read the limit in a toast behind the dialog (Duet, 2026-12-25).
+describe('AddPersonModal on a full plan', () => {
+  const people = [{ id: 1, name: 'Riley' }, { id: 2, name: 'Casey' }];
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    useAppState.mockReturnValue({ selectPerson: vi.fn() });
+    useAuth.mockReturnValue({ refreshPeople: vi.fn(), people, account: { plan: 'PRO', vocab: 'COACHING' } });
+  });
+
+  it('says the places are taken before the form is filled in', () => {
+    queryClient.setQueryData(queryKeys.subscription(), { plan: 'PRO', clientSeats: 1 });
+    renderInRouter(<AddPersonModal onClose={vi.fn()} />);
+    expect(screen.getByText(/Your plan covers 1 .*all 1 places are taken/)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Name')).not.toBeInTheDocument();
+  });
+
+  it('shows the form while there is a place left', () => {
+    queryClient.setQueryData(queryKeys.subscription(), { plan: 'PRO', clientSeats: 5 });
+    renderInRouter(<AddPersonModal onClose={vi.fn()} />);
+    expect(screen.getByPlaceholderText('Name')).toBeInTheDocument();
+  });
+
+  it("shows the server's refusal in place of the form, not as a toast", async () => {
+    queryClient.setQueryData(queryKeys.subscription(), { plan: 'PRO', clientSeats: 5 });
+    addPerson.mockRejectedValue(Object.assign(new Error('Your plan covers 5 clients. Move up a plan to add more.'), { status: 403 }));
+    renderInRouter(<AddPersonModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/Your plan covers 5 clients/)).toBeInTheDocument();
+    expect(showToast).not.toHaveBeenCalled();
   });
 });

@@ -292,6 +292,7 @@ public class RoutineService {
             // Routines list claim a trainer put it there.
             if (!access.isSelf(target.getId())) {
                 copy.markAssignedBy(access.userId(), clock.instant());
+                copy.markCopyOf(source.getId());
             }
             routineRepository.saveAndFlush(copy);
             targets.copyOnto(source, sourceSteps, target, copy);

@@ -24,7 +24,7 @@ import {
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
-import { comparableValue, computePrefillDraft, convertWeight, epley, weightLb } from '../../utils/formulas';
+import { comparableValue, computePrefillDraft, convertWeight, epley, setHasNumbers, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
   captionVolumeKind,
@@ -40,6 +40,7 @@ import { buildHistoryPrFlags, liveSessionPrFlagKey } from '../../utils/historyPr
 import { resolveRestTargetSeconds } from '../../utils/restTarget';
 import {
   deriveExerciseSummaryFromHistory,
+  lastKnownNumbers,
   mergeBestWithHistory,
   mergeBestVolumeSessionWithHistory,
   mergeBestWithLocalSets,
@@ -103,6 +104,8 @@ export default function ExerciseDetail({
   tags = [],
   onPersonalizationChanged,
   editingSessionId,
+  // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
+  goesInto = null,
   liveSession,
   refetchLiveSession,
   // Where to go once this exercise is deleted (back to where it was opened from). The "← Log" link
@@ -751,7 +754,11 @@ export default function ExerciseDetail({
   // unchanged; only WHICH last session is used once there is one. Always one of its two inputs, so
   // it is safe in the recording effect's dependency list below.
   const lastSession = summary ? mergeLastSessionWithHistory(summary.lastSession ?? null, derivedSummary?.lastSession ?? null) : null;
-  const prefill = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit) : null;
+  const earlierNumbers = useMemo(
+    () => lastKnownNumbers(history, exercise.id, contextSessionId),
+    [history, exercise.id, contextSessionId],
+  );
+  const prefill = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers) : null;
 
   // The "Last time" card's other view: the earlier session holding this exercise's volume record.
   // Checked against history's like lastSession is, ranked in one merged kind like the volume prior.
@@ -767,8 +774,10 @@ export default function ExerciseDetail({
   const bestVolumeSession = summary
     ? mergeBestVolumeSessionWithHistory(summary.bestVolumeSession ?? null, derivedSummary?.bestVolumeSession ?? null, cardVolumeKind)
     : null;
+  // What "Last time" draws: a workout saved with no weights, reps or times has nothing to say ("— — —").
+  const shownLast = lastSession?.sets.some((s) => setHasNumbers(s) || s.elapsedSeconds != null) ? lastSession : null;
   const lastIsBestVolume = !!lastSession && !!bestVolumeSession && bestVolumeSession.sessionId === lastSession.sessionId;
-  const canShowBestVolume = !!lastSession && !!bestVolumeSession && !lastIsBestVolume;
+  const canShowBestVolume = !!shownLast && !!bestVolumeSession && !lastIsBestVolume;
   const showingBestVolume =
     canShowBestVolume && lastCardView.exerciseId === exercise.id && lastCardView.view === 'bestVolume';
 
@@ -1014,12 +1023,13 @@ export default function ExerciseDetail({
       setCount: displaySets.length,
       source: 'prefill',
     });
-    // `prefill` is deliberately not a dep -- it's a fresh object every render, which would loop.
+    // `prefill` is deliberately not a dep -- it's a fresh object every render, which would loop. Its
+    // numbers are: an edit, or History arriving, can change them with everything else unchanged.
     // `lastSession` IS one (#326): history can now change the prefill without `summary` changing, and
     // the recorded seed must follow it. It is always one of two stable cached objects, never a fresh
     // one, so it cannot loop -- and `userOwnsDraft` above still keeps it off a typed value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft]);
+  }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft, prefill?.weight, prefill?.reps, prefill?.durationSeconds]);
 
   function showLogged(setNumber) {
     clearTimeout(loggedTimer.current);
@@ -1279,7 +1289,7 @@ export default function ExerciseDetail({
     clearVolumePrCelebrated(exercise.id);
   }
 
-  const lastLabel = lastSession ? formatDateLabel(toLocalDateStr(lastSession.startedAt)) : '';
+  const lastLabel = shownLast ? formatDateLabel(toLocalDateStr(shownLast.startedAt)) : '';
   // Both read effectiveBest, not summary.best -- the card and the pills must agree with each other
   // and with the rows on screen, in every connectivity mode.
   //
@@ -1581,7 +1591,7 @@ export default function ExerciseDetail({
           {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
-          {ready && (lastSession || effectiveBest) && (
+          {ready && (shownLast || effectiveBest) && (
             <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
               <div
                 className={canShowBestVolume ? 'summary-card summary-card--paged' : 'summary-card'}
@@ -1631,12 +1641,8 @@ export default function ExerciseDetail({
                                 its row with the pager pill -- and beside it the total, which is
                                 what "best volume" is best at. */}
                             <div className="summary-card-caption">
-                              {formatDateLabel(toLocalDateStr(session.startedAt))} ·{' '}
-                              {formatVolume(
-                                sessionVolume(session.sets, captionVolumeKind(session.sets, cardVolumeKind)),
-                                captionVolumeKind(session.sets, cardVolumeKind),
-                                defaultUnit,
-                              )}
+                              {formatDateLabel(toLocalDateStr(session.startedAt))}
+                              {captionVolume(session.sets, cardVolumeKind, defaultUnit)}
                             </div>
                             {!isBest && session.note && <LastSessionNote note={session.note} />}
                           </div>
@@ -1664,12 +1670,12 @@ export default function ExerciseDetail({
                         </span>
                       )}
                     </div>
-                    {lastSession ? (
-                      <SetPillRow sets={lastSession.sets} style={{ marginTop: 2 }} />
+                    {shownLast ? (
+                      <SetPillRow sets={shownLast.sets} style={{ marginTop: 2 }} />
                     ) : (
                       <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>No sets yet</div>
                     )}
-                    {lastSession?.note && <LastSessionNote note={lastSession.note} />}
+                    {shownLast?.note && <LastSessionNote note={shownLast.note} />}
                   </>
                 )}
               </div>
@@ -1853,6 +1859,9 @@ export default function ExerciseDetail({
                 anyway (TestFlight 1.4) and, when it went away, moved Log set up under the thumb.
                 Below, it moves nothing above it; typing 0 is the same act as any other weight. */}
             {needsWeight && <p className="first-set-weight-hint">Enter 0 for bodyweight</p>}
+            {/* The one thing that tells a past workout from today's at the moment of logging: the card
+                that names the day has scrolled away by here. */}
+            {goesInto && <p className="first-set-weight-hint">Goes into {goesInto}</p>}
           </div>
         </div>
 
@@ -2153,6 +2162,14 @@ const cardLabelStyle = {
   letterSpacing: 'var(--tracking-label)',
   marginBottom: 'var(--space-1)',
 };
+
+// " · 4,200 lb" after the card's date, or nothing when the workout's volume isn't known: its sets were
+// saved without a weight or reps, and "Today · 0 lb" read as a result.
+function captionVolume(sets, kind, unit) {
+  const shownKind = captionVolumeKind(sets, kind);
+  const volume = sessionVolume(sets, shownKind);
+  return volume > 0 ? ` · ${formatVolume(volume, shownKind, unit)}` : '';
+}
 
 // The note left on the last session, under its sets on the "Last time" card -- in both the plain
 // card and the paged one, so it lives here once.

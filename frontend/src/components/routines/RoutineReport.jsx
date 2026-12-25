@@ -15,7 +15,7 @@ import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import { IconClipboardList } from '../shared/icons';
-import { formatDate } from '../../utils/datetime';
+import { formatDate, formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 import { formatSetSpaced } from '../../utils/formatSet';
 import { formatRunLength, timesDoneLabel } from '../../utils/routineRuns';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -92,17 +92,22 @@ export default function RoutineReport() {
 function ReportBody({ report, notice }) {
   const done = timesDoneLabel(report.timesDone);
   const average = formatRunLength(report.averageSeconds);
+  // Everybody else with this routine (a trainer's clients, the family). Absent from an older server.
+  const others = report.others ?? [];
+  const nobody = !done && others.every((o) => !o.lastDoneAt);
   return (
     <div className="routine-report">
       <h1 className="routine-report-title">{report.name}</h1>
 
-      {!done ? (
+      {nobody && (
         <EmptyState
           icon={IconClipboardList}
-          title="Not done yet."
+          title={others.length > 0 ? 'Nobody has done this yet.' : 'Not done yet.'}
           body="Start it from Routines, and each time you do it shows here."
         />
-      ) : (
+      )}
+      <Others others={others} />
+      {done && (
         <>
           <Card as="section" aria-label="Summary">
             <dl className="routine-report-stats">
@@ -182,4 +187,33 @@ function ReportBody({ report, notice }) {
       )}
     </div>
   );
+}
+
+// Who else has this routine and when each last did it. "Not done yet" on the trainer's own page was
+// true of the trainer and read as true of everyone (Duet, 2026-12-25).
+function Others({ others }) {
+  if (others.length === 0) return null;
+  return (
+    <section className="routine-report-others" aria-labelledby="routine-report-others">
+      <SectionLabel as="h2" id="routine-report-others">
+        Who has it
+      </SectionLabel>
+      <Card size="dense">
+        <ul className="routine-report-points">
+          {others.map((o) => (
+            <li key={o.personId}>
+              <span className="routine-report-person">{o.name}</span>
+              <span className="routine-report-muted">{othersLine(o)}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+function othersLine({ lastDoneAt, exercisesDone, exercises }) {
+  if (!lastDoneAt) return 'Not done yet';
+  const day = formatDateLabel(toLocalDateStr(lastDoneAt));
+  return exercisesDone == null ? day : `${day} · ${exercisesDone} of ${exercises} exercises`;
 }

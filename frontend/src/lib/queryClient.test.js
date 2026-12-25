@@ -17,6 +17,7 @@ import {
   shouldDehydrateQuery,
   isDeadWrite,
   isUnsyncedWrite,
+  hasUnsyncedWrites,
   shouldRetryWrite,
   refreshHistory,
   historyScopeFor,
@@ -908,6 +909,29 @@ describe('isUnsyncedWrite', () => {
       expect(isDeadWrite({ status: 'error', errorStatus: status })).toBe(false);
     }
     expect(isDeadWrite({ status: 'error', errorStatus: 401 })).toBe(false);
+  });
+});
+
+// Asked before a whole workout is deleted.
+describe('hasUnsyncedWrites', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it("is true only for the person whose write is still waiting, and false once it lands", async () => {
+    const client = new QueryClient();
+    registerOfflineMutationDefaults(client, { retry: false });
+    logLiveSet.mockResolvedValue({ id: 1, sessionId: 5 });
+    expect(hasUnsyncedWrites(client, 7)).toBe(false);
+
+    onlineManager.setOnline(false);
+    new MutationObserver(client, { mutationKey: LOG_SET_MUTATION_KEY })
+      .mutate({ personId: 7, exerciseId: 42, weight: 100, reps: 5, unit: 'lb', editingSessionId: null, clientGeneratedId: 'c1' })
+      .catch(() => {});
+    expect(hasUnsyncedWrites(client, 7)).toBe(true);
+    expect(hasUnsyncedWrites(client, 8)).toBe(false);
+
+    onlineManager.setOnline(true);
+    await client.resumePausedMutations();
+    await vi.waitFor(() => expect(hasUnsyncedWrites(client, 7)).toBe(false));
   });
 });
 

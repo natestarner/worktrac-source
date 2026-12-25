@@ -1,19 +1,25 @@
+import { cloneElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ExerciseTrendChart from './ExerciseTrendChart';
 
 // jsdom lays nothing out, so recharts draws nothing meaningful here; stub it to plain boxes. What
 // is under test is the line beside the chart, not the chart.
+const chart = vi.hoisted(() => ({ data: [] }));
 vi.mock('recharts', () => {
   const Box = ({ children }) => <div>{children}</div>;
   const Empty = () => null;
   return {
     ResponsiveContainer: Box,
-    LineChart: Box,
+    LineChart: ({ data, children }) => {
+      chart.data = data;
+      return <div>{children}</div>;
+    },
     Line: Empty,
     XAxis: Empty,
     YAxis: Empty,
-    Tooltip: Empty,
+    // Its bubble, as if the last point were pressed.
+    Tooltip: ({ content }) => cloneElement(content, { active: true, payload: [{ payload: chart.data.at(-1) }] }),
   };
 });
 
@@ -38,5 +44,26 @@ describe('ExerciseTrendChart with one workout', () => {
       />,
     );
     expect(screen.queryByText(/One workout so far/)).toBeNull();
+  });
+});
+
+// "Est. 1RM 9 lb, best 0 lb × 9" on a push-up named a weight nobody lifted (Duet, 2026-12-25).
+describe('ExerciseTrendChart bubble', () => {
+  const at = (weightLb, reps, est1rm) => [
+    { ...point('2026-11-20', 1) },
+    { date: '2026-11-23', est1rmLb: est1rm, weightLb, reps, isPr: false },
+  ];
+
+  it('speaks in reps for a bodyweight set', () => {
+    const { container } = render(<ExerciseTrendChart points={at(0, 9, 9)} metric="est1rm" defaultUnit="lb" />);
+    expect(container).toHaveTextContent('most reps 9');
+    expect(container).toHaveTextContent('best 9 reps');
+    expect(container).not.toHaveTextContent('lb');
+  });
+
+  it('speaks in weight for a weighted one', () => {
+    const { container } = render(<ExerciseTrendChart points={at(100, 5, 116.7)} metric="est1rm" defaultUnit="lb" />);
+    expect(container).toHaveTextContent('est. 1RM 116.7 lb');
+    expect(container).toHaveTextContent('best 100 lb × 5');
   });
 });
