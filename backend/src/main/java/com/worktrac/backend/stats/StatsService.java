@@ -146,7 +146,9 @@ public class StatsService {
     }
 
     // The sets from the most recent *other* session (excluding excludeSessionId) for
-    // this person + exercise.
+    // this person + exercise, passing over one with no numbers in it (a timed routine saved without
+    // any) while an earlier one has some. The device picks the same way
+    // (exerciseSummaryFromHistory.js#deriveLastSession).
     public Optional<LastSessionDto> getLastSession(Long personId, Long exerciseId, Long excludeSessionId) {
         return buildLastSession(workoutSetRepository.loadExerciseChronologically(personId, exerciseId),
                 exerciseId, excludeSessionId);
@@ -157,8 +159,13 @@ public class StatsService {
     private Optional<LastSessionDto> buildLastSession(List<WorkoutSet> all, Long exerciseId, Long excludeSessionId) {
         Long bestSessionId = null;
         java.time.Instant bestStartedAt = null;
+        boolean anyNumbers = all.stream().anyMatch(s ->
+                !s.getSession().getId().equals(excludeSessionId) && SetMeasures.hasNumbers(s));
         for (WorkoutSet s : all) {
             if (excludeSessionId != null && s.getSession().getId().equals(excludeSessionId)) {
+                continue;
+            }
+            if (anyNumbers && !SetMeasures.hasNumbers(s)) {
                 continue;
             }
             java.time.Instant startedAt = s.getSession().getStartedAt();

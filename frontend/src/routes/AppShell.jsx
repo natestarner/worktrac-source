@@ -47,7 +47,7 @@ import { usePushRegistration } from '../hooks/usePushRegistration';
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
-  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, restTimersByPerson, setRestTimer } =
+  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, editingSession, doneEditingSession, restTimersByPerson, setRestTimer } =
     useAppState();
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
@@ -361,7 +361,7 @@ export default function AppShell() {
       {!personBarSticks && <PersonPillBar />}
       <div className="app-chrome" ref={publishChromeHeight}>
         {personBarSticks && <PersonPillBar withAccount={phone} />}
-        <TabsNav logPath={lastLogPath} />
+        <TabsNav logPath={lastLogPath} onLeaveLog={editingSession ? doneEditingSession : undefined} />
         {/* The background-refresh bar's home. Empty until a tab's RefreshIndicator portals into
             it, and absolutely positioned on the chrome's bottom edge either way -- so a refetch
             starting and finishing cannot move a single pixel of the tab below. Rendering the slot

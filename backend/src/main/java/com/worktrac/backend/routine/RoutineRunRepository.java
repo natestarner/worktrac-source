@@ -29,6 +29,25 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             """)
     List<RoutineRun> findDoneRuns(@Param("personId") Long personId, @Param("routineId") Long routineId);
 
+    // Every run of these routines that has a set, by anyone in the account but this person, oldest
+    // first: [person id, name, run]. For the report's "Who has done it". The caller keeps the people this
+    // login may see.
+    @Query("""
+            SELECT p.id, p.name, r FROM RoutineRun r JOIN Person p ON p.id = r.personId
+            WHERE r.routineId IN :routineIds AND p.account.id = :accountId AND p.id <> :personId
+              AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.routineRunId = r.id AND s.person.id = p.id)
+            ORDER BY r.startedAt ASC, r.id ASC
+            """)
+    List<Object[]> findDoneRunsByOthers(@Param("routineIds") java.util.Collection<Long> routineIds,
+                                        @Param("accountId") Long accountId, @Param("personId") Long personId);
+
+    // [run id, step id (null if unknown), exercise id] for each step or exercise with a set in these runs.
+    @Query("""
+            SELECT DISTINCT s.routineRunId, s.routineStepId, s.exercise.id FROM WorkoutSet s
+            WHERE s.routineRunId IN :runIds
+            """)
+    List<Object[]> findStepsWithSets(@Param("runIds") java.util.Collection<Long> runIds);
+
     // The names of the person's runs that have a set in this workout, first started first: what the
     // workout may be named for once a run that saved nothing gives its name up.
     @Query("""

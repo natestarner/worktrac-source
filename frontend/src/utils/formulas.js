@@ -102,24 +102,37 @@ export function displayWeight(lb, unit) {
 // The same walk resolves the second measure too: `reps` for a lift, `durationSeconds` for a hold.
 // Both are always returned so ExerciseDetail can read whichever its exercise uses without the
 // prefill needing to know the exercise's type.
-export function computePrefillDraft(lastSession, todaysSets, defaultUnit) {
+//
+// A timed routine can save a set whose weight or reps nobody knew (weightNotRecorded /
+// repsNotRecorded). Its stored 0 is "unknown", so it is never offered as a number: Log set opened
+// ready to save "BW × 0" (Duet, 2026-12-25). Each number is looked up on its own: the set the order
+// above picks, then the nearest set of that workout that has it, then today's latest, then
+// `earlier` (exerciseSummaryFromHistory.js#lastKnownNumbers: the last ones recorded in any workout).
+export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlier = null) {
   const todays = todaysSets || [];
-  if (!lastSession || lastSession.sets.length === 0) {
-    const carry = todays[todays.length - 1];
-    if (!carry) return { weight: null, reps: 8, durationSeconds: 30 };
-    return {
-      weight: convertWeight(carry.weight, carry.unit || 'lb', defaultUnit),
-      reps: carry.reps,
-      durationSeconds: carry.durationSeconds ?? 30,
-    };
-  }
-  const idx = Math.min(todays.length, lastSession.sets.length - 1);
-  const refSet = lastSession.sets[idx];
+  const last = lastSession?.sets ?? [];
+  const idx = last.length > 0 ? Math.min(todays.length, last.length - 1) : -1;
+  const candidates = [
+    ...last.slice(0, idx + 1).reverse(),
+    ...last.slice(idx + 1),
+    ...[...todays].reverse(),
+  ];
+  const picked = candidates[0];
+  const weighed = candidates.find((s) => !s.weightNotRecorded) ?? earlier?.weighed;
+  const counted = candidates.find((s) => !s.repsNotRecorded) ?? earlier?.counted;
+  // A hold with no added load on record is an ordinary bodyweight hold, so it still opens at 0.
+  const noWeight = picked?.durationSeconds != null ? 0 : null;
   return {
-    weight: convertWeight(refSet.weight, refSet.unit || 'lb', defaultUnit),
-    reps: refSet.reps,
-    durationSeconds: refSet.durationSeconds ?? 30,
+    weight: weighed ? convertWeight(weighed.weight, weighed.unit || 'lb', defaultUnit) : noWeight,
+    reps: counted ? counted.reps : 8,
+    durationSeconds: picked?.durationSeconds ?? 30,
   };
+}
+
+// Whether a set has a number to show or start from. One saved with neither its weight nor its reps
+// known has none; a hold always has its time. Mirrors SetMeasures.java#hasNumbers.
+export function setHasNumbers(set) {
+  return set != null && (set.durationSeconds != null || !set.weightNotRecorded || !set.repsNotRecorded);
 }
 
 // Epley collapses to 0 at weight 0 regardless of reps, so a bodyweight set (no added

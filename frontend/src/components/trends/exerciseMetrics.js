@@ -195,9 +195,20 @@ export const SESSION_PR_TYPES = CELEBRATED_PR_TYPES.filter(
 // because it is total reps there (utils/sessionVolume.js).
 const WEIGHT_ONLY_METRICS = new Set(['heaviest', 'bestSetVolume']);
 
+// What est. 1RM is called for that exercise: the number IS the best set's reps, and "Est. 1RM 9 lb"
+// on a push-up is a claim about a weight nobody lifted (Duet, 2026-12-25).
+const BODYWEIGHT_BEST = { label: 'Most reps', title: 'most reps' };
+
+export function metricTitle(metric, bodyweightOnly = false) {
+  const spec = metricSpec(metric);
+  return bodyweightOnly && spec === EXERCISE_METRICS.est1rm ? BODYWEIGHT_BEST.title : spec.title;
+}
+
 export function visibleMetricOptions(bodyweightOnly, durationTracked = false) {
   if (durationTracked) return TIME_METRIC_OPTIONS;
   return bodyweightOnly
-    ? EXERCISE_METRIC_OPTIONS.filter((opt) => !WEIGHT_ONLY_METRICS.has(opt.value))
+    ? EXERCISE_METRIC_OPTIONS.filter((opt) => !WEIGHT_ONLY_METRICS.has(opt.value)).map((opt) =>
+        opt.value === 'est1rm' ? { ...opt, label: BODYWEIGHT_BEST.label } : opt,
+      )
     : EXERCISE_METRIC_OPTIONS;
 }

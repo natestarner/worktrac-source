@@ -1,6 +1,7 @@
 import { convertWeight } from '../../utils/formulas';
 import SectionLabel from '../shared/SectionLabel';
 import Card from '../shared/Card';
+import { addDays, todayStr } from '../../utils/dateRange';
 import { formatWhole } from '../../utils/formatSet';
 
 function streakText(weeks) {
@@ -18,6 +19,13 @@ function weekDeltaText(thisWeek, lastWeek) {
   if (thisWeek === 0) return `${lastWeek} last week`;
   const n = Math.abs(diff);
   return `${n} ${diff > 0 ? 'more' : 'fewer'} than last week (${lastWeek})`;
+}
+
+// Volume adds up weight, so a month of push-ups and planks is 0: that is not a month of nothing. The
+// window is the tile's own, today and the 29 days before (statsFromHistory.js#trendsOverview).
+function trainedInLast30Days(workoutDays) {
+  const from = addDays(todayStr(), -29);
+  return (workoutDays ?? []).some((d) => d.date >= from && d.setCount > 0);
 }
 
 export default function SummaryCards({ overview, defaultUnit }) {
@@ -38,7 +46,9 @@ export default function SummaryCards({ overview, defaultUnit }) {
   // to compare this with".
   let volumeNote = null;
   if (thisMonth === 0 && !hasComparison) {
-    volumeText = 'No sets logged in the last 30 days';
+    volumeText = trainedInLast30Days(overview.workoutDays)
+      ? 'No weighted sets in the last 30 days'
+      : 'No sets logged in the last 30 days';
   } else if (!hasComparison) {
     volumeText = `${formatWhole(thisMonth)} ${defaultUnit}`;
     volumeNote = 'Nothing the 30 days before to compare';

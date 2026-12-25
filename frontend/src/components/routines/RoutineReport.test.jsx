@@ -141,4 +141,33 @@ describe('RoutineReport', () => {
     expect(await screen.findByText('This routine is gone.')).toBeInTheDocument();
     expect(screen.queryByText('The report needs a connection the first time.')).not.toBeInTheDocument();
   });
+
+  // A trainer's report said "Not done yet." about a routine the client had done (Duet, 2026-12-25).
+  it('says who else has it and when each last did it', async () => {
+    getRoutineReport.mockResolvedValue({
+      ...report,
+      timesDone: 0,
+      lastDoneAt: null,
+      others: [
+        { personId: 8, name: 'Casey', timesDone: 1, lastDoneAt: '2026-12-03T18:00:00Z', exercisesDone: 1, exercises: 3 },
+        { personId: 9, name: 'Dana', timesDone: 0, lastDoneAt: null, exercisesDone: null, exercises: 3 },
+      ],
+    });
+    renderReport();
+    const others = within(await screen.findByRole('region', { name: 'Who has it' }));
+    expect(others.getByText('Casey').closest('li')).toHaveTextContent('Dec 3 · 1 of 3 exercises');
+    expect(others.getByText('Dana').closest('li')).toHaveTextContent('Not done yet');
+    expect(screen.queryByText('Nobody has done this yet.')).not.toBeInTheDocument();
+  });
+
+  it('says nobody has done it only when nobody has', async () => {
+    getRoutineReport.mockResolvedValue({
+      ...report,
+      timesDone: 0,
+      lastDoneAt: null,
+      others: [{ personId: 9, name: 'Dana', timesDone: 0, lastDoneAt: null, exercisesDone: null, exercises: 3 }],
+    });
+    renderReport();
+    expect(await screen.findByText('Nobody has done this yet.')).toBeInTheDocument();
+  });
 });

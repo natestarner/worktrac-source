@@ -76,7 +76,7 @@ describe('ExerciseTrendSection metric switcher', () => {
 
   it('hides Top weight and Best set for a bodyweight-only exercise, but keeps Volume', () => {
     setup({ bodyweightOnly: true });
-    expect(screen.getByRole('button', { name: 'Est. 1RM' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Most reps' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reps' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Volume' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Top weight' })).not.toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('ExerciseTrendSection metric switcher', () => {
     const onMetricChange = vi.fn();
     setup({ bodyweightOnly: true, metric: 'heaviest', onMetricChange });
 
-    expect(screen.getByRole('button', { name: 'Est. 1RM' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Most reps' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('chart-metric:est1rm')).toBeInTheDocument();
     expect(onMetricChange).not.toHaveBeenCalled();
   });

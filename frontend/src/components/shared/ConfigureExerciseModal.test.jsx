@@ -685,3 +685,20 @@ describe('ConfigureExerciseModal tag limit', () => {
     await waitFor(() => expect(field).toHaveValue(''));
   });
 });
+
+describe('ConfigureExerciseModal name refusal', () => {
+  it('says it under the name, where it can be read, and clears it on the next change', async () => {
+    const showToast = vi.fn();
+    useUI.mockReturnValue({ showToast });
+    updateExercise.mockRejectedValue(Object.assign(new Error('You already have an exercise called Squat.'), { status: 409 }));
+    renderModal({ id: 1, name: 'My Curl', isGlobal: false, createdByYou: true, renamable: true });
+    const field = screen.getByLabelText('Exercise name');
+    fireEvent.change(field, { target: { value: 'Squat' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('You already have an exercise called Squat.');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(showToast).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'Squat 2' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

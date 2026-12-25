@@ -9,6 +9,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { localDateTimeToIso, localDateTimeToMs, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
+import { todayStr } from '../../utils/dateRange';
+import { TimeField } from '../log/PastSessionTimes';
 import Modal from '../shared/Modal';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import Button from '../shared/Button';
@@ -42,6 +44,9 @@ export default function PastSessionModal({ onClose }) {
   // lexicographic comparison would disagree with the server at the exact boundary.
   const windowStart = historyWindow?.windowStart;
   const chosenAtMs = localDateTimeToMs(date, time);
+  // The server's refusal, said before the workout is made (WorkoutSessionService#createPastSession): a
+  // workout dated next week sat at the top of History as the latest one (Duet, 2026-12-25).
+  const inFuture = chosenAtMs !== null && chosenAtMs > Date.now();
   const outsideWindow =
     Boolean(windowStart) && chosenAtMs !== null && chosenAtMs < new Date(windowStart).getTime();
 
@@ -60,6 +65,7 @@ export default function PastSessionModal({ onClose }) {
     navigate('/app/log');
   }, {
     offlineMessage: 'You need a connection to log a past workout.',
+    showServerMessage: true,
     errorMessage: "Couldn't start that past workout.",
   });
 
@@ -68,24 +74,30 @@ export default function PastSessionModal({ onClose }) {
   // date, which reads as a glitch. See Modal.jsx for why this is not an a11y downgrade.
   return (
     <Modal width={340} onClose={onClose} title="Log a past workout" initialFocus="dialog">
-      <div style={{ fontSize: 13, color: 'var(--color-muted)', marginBottom: 18 }}>When did {activePersonName} work out?</div>
-      {/* A date or time input has a wide intrinsic minimum, so as plain flex: 1 items they ran past
-          the dialog's right edge on a 390px phone. minWidth: 0 lets them shrink, and the wrap
-          stacks them when even that won't fit. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          // 16px avoids iOS Safari's input-zoom -- see ExercisePicker.jsx's fontSize comment.
-          style={{ flex: '1 1 140px', minWidth: 0, padding: 12, border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', fontSize: 16 }}
-        />
-        <input
-          type="time"
+      <p className="past-workout-ask">When did {activePersonName} work out?</p>
+      <div className="workout-times past-workout-ask-times">
+        <label className="workout-time-field">
+          <span className="workout-time-label">Date</span>
+          <input
+            type="date"
+            className="input"
+            value={date}
+            max={todayStr()}
+            aria-describedby={inFuture ? 'past-workout-problem' : undefined}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+        <TimeField
+          label="Start"
           value={time}
-          onChange={(e) => setTime(e.target.value)}
-          style={{ flex: '1 1 140px', minWidth: 0, padding: 12, border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', fontSize: 16 }}
+          onChange={setTime}
+          describedBy={inFuture ? 'past-workout-problem' : undefined}
         />
+        {inFuture && (
+          <p id="past-workout-problem" className="workout-times-problem" role="alert">
+            A workout can&rsquo;t start in the future.
+          </p>
+        )}
       </div>
       {outsideWindow && (
         <div style={{ marginBottom: 12 }}>
@@ -100,24 +112,15 @@ export default function PastSessionModal({ onClose }) {
           Logging a past workout needs a connection.
         </div>
       )}
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>
         <Button
+          variant="primary"
           onClick={handleStart}
-          disabled={!online}
-          style={{
-            flex: 1,
-            padding: 14,
-            background: online ? 'var(--color-accent)' : 'var(--color-faint)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 'var(--radius-md)',
-            fontSize: 15,
-            fontWeight: 700,
-            cursor: online ? 'pointer' : 'not-allowed',
-          }}
+          disabled={!online || inFuture || chosenAtMs === null}
+          style={{ flex: 1 }}
         >
           Start adding sets
         </Button>

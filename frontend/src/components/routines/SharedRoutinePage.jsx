@@ -9,6 +9,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
+import { refreshExerciseLists } from '../../hooks/useExercises';
 import { refreshRoutineLists, useRoutines } from '../../hooks/useRoutines';
 import { queryKeys } from '../../api/queryKeys';
 import { addSharedRoutine } from '../../api/shared';
@@ -287,7 +288,7 @@ function AddBar({ code, name, onHandOff }) {
   const add = run(
     async (personId) => {
       const result = await addSharedRoutine(code, personId);
-      await refreshRoutineLists(queryClient);
+      await Promise.all([refreshRoutineLists(queryClient), refreshExerciseLists(queryClient, personId)]);
       // The copy's page reads the list this device holds. If that refresh could not land (a signal
       // that went after the Add), put the copy the server answered with on top, where it is on the
       // server, rather than open a page saying it isn't in the list.

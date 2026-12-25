@@ -110,3 +110,25 @@ describe('PastSessionModal and the Free-tier window', () => {
     expect(screen.getByRole('button', { name: 'Start adding sets' })).toBeInTheDocument();
   });
 });
+
+// A workout dated next week sat at the top of History as the latest one (Duet, 2026-12-25).
+describe('PastSessionModal and the future', () => {
+  it('refuses a start that has not happened yet, and says why', () => {
+    vi.clearAllMocks();
+    useAppState.mockReturnValue({ activePersonId: 7, startEditingSession: vi.fn() });
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], account: { plan: 'PLUS' } });
+    useHistoryWindow.mockReturnValue({ historyWindow: null });
+    renderModal();
+    const today = isoToDateInput(new Date().toISOString());
+    const date = screen.getByLabelText('Date');
+    expect(date).toHaveAttribute('max', today);
+
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('A workout can’t start in the future.');
+    expect(screen.getByRole('button', { name: 'Start adding sets' })).toBeDisabled();
+
+    fireEvent.change(date, { target: { value: '2026-06-01' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start adding sets' })).toBeEnabled();
+  });
+});

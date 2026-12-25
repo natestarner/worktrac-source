@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
+import { expectEditingPastWorkout } from './support/history';
 
 // Exercise notes are two independent, coexisting features (see CLAUDE.md's Data Model
 // Notes): a standing per-person note shown every session, and a per-session note scoped
@@ -69,7 +70,7 @@ test.describe('Exercise notes', () => {
     // editing routes through the Log screen; History itself stays read-only. ---
     await page.getByRole('button', { name: 'Edit' }).first().click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('Adding/editing past session')).toBeVisible();
+    await expectEditingPastWorkout(page);
     await page.getByRole('button', { name: 'Edit' }).click();
 
     await expect(page.getByRole('button', { name: 'Edit note for this session' })).toBeVisible();
