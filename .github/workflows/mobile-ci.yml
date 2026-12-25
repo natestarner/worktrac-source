@@ -87,9 +87,8 @@ jobs:
         timeout-minutes: 12
         run: bash ../scripts/watch-screens.sh build/Build/Products/Debug-iphonesimulator/App.app/Watch/HuddleWatch.app mobile-ci-out/Watch
 
-      # Pictures too. Built with the iOS 27.1 SDK or later, the app fills the folding iPhone edge to edge, so
-      # someone has to look at it there.
-      - name: iPhone Duo -- a picture of each screen
+      # A picture too. How the app fits the folding iPhone depends on the SDK it was built with.
+      - name: iPhone Duo -- a picture of the app, folded
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 10

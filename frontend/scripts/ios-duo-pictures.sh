@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Photographs the app on the iPhone Duo simulator, folded. Its
-# runtimes are apart from the general ones ios-simulator-lib.sh picks from, and its two screens each need
-# naming. Pictures to look at, not a check.
+# Photographs the app on the iPhone Duo simulator, folded: the page must stay clear of the clock down its
+# right side. A picture to look at, not a check. Its runtimes are apart from the general ones that
+# ios-simulator-lib.sh picks from, and its two screens each need naming.
 #
 # Usage: bash scripts/ios-duo-pictures.sh <path/to/App.app> <out-dir>
 set -euo pipefail
@@ -22,6 +22,7 @@ trap 'xcrun simctl shutdown "$UDID" || true' EXIT
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl install "$UDID" "$APP"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
-sleep 20
+# On a runner its first launch drew nothing for over two minutes.
+sleep 180
 # 1 is the outer screen, 3 the inner one. The simulator starts folded, so the inner picture is black.
 xcrun simctl io "$UDID" screenshot --display=1 "$OUT/folded.png"
