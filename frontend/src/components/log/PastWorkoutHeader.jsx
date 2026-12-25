@@ -22,39 +22,46 @@ import PastSessionTimes from './PastSessionTimes';
 //
 // It replaced a black frame around the whole screen (Duet's design review, H1, 2026-12-25). The day
 // is what tells this from today's workout now: large here, and again under Log set
-// (ExerciseDetail's `goesInto`), where the header has usually scrolled away.
+// (ExerciseDetail's `goesInto`), where the header has usually scrolled away. Always the date, even
+// for today and yesterday: "Editing today" read as today's own workout.
 //
-// `quietDone`: an exercise is open below, whose Log set is the screen's one orange button.
-export default function PastWorkoutHeader({ session, personId, quietDone, onSaved, onDone }) {
+// `slim`: an exercise is open below. Only the day and Done stay, on one line, so that exercise's Log
+// set is on a phone's screen without scrolling; and Done is quiet, since Log set is the orange button.
+export default function PastWorkoutHeader({ session, personId, slim, onSaved, onDone }) {
   const [editingTimes, setEditingTimes] = useState(false);
   const ongoing = session.endedAt == null;
 
   return (
-    <Card size="dense" className="past-workout">
+    <Card size="dense" className={`past-workout${slim ? ' past-workout--slim' : ''}`}>
       <div className="past-workout-top">
-        <h2 id="past-workout-title" className="past-workout-title">
-          Editing {dayWithinSentence(session.startedAt)}
-        </h2>
-        <Button variant={quietDone ? 'secondary' : 'primary'} onClick={onDone}>
+        <div>
+          {!slim && <p className="past-workout-eyebrow">{ongoing ? 'Workout in progress' : 'Past workout'}</p>}
+          <h2 id="past-workout-title" className="past-workout-title">
+            {formatDayHeading(toLocalDateStr(session.startedAt), { relative: false })}
+          </h2>
+        </div>
+        <Button variant={slim ? 'secondary' : 'primary'} size={slim ? 'sm' : undefined} onClick={onDone}>
           Done
         </Button>
       </div>
-      <div className="past-workout-actions">
-        <OfflineDisabledWrap message="Changing a workout's time needs a connection.">
-          <button
-            type="button"
-            className="past-workout-when pressable"
-            aria-label={`Change date and time: ${whenLabel(session)}`}
-            onClick={() => setEditingTimes(true)}
-          >
-            <IconCalendar size={18} aria-hidden="true" />
-            <span>{whenLabel(session)}</span>
-            <IconChevronRight size={16} aria-hidden="true" />
-          </button>
-        </OfflineDisabledWrap>
-        {/* A workout still going is ended from the session bar first; the server refuses it too. */}
-        {!ongoing && <DeleteWorkoutButton session={session} personId={personId} />}
-      </div>
+      {!slim && (
+        <div className="past-workout-actions">
+          <OfflineDisabledWrap message="Changing a workout's time needs a connection.">
+            <button
+              type="button"
+              className="past-workout-when pressable"
+              aria-label={`Change date and time: ${whenLabel(session)}`}
+              onClick={() => setEditingTimes(true)}
+            >
+              <IconCalendar size={18} aria-hidden="true" />
+              <span>{whenLabel(session)}</span>
+              <IconChevronRight size={16} aria-hidden="true" />
+            </button>
+          </OfflineDisabledWrap>
+          {/* A workout still going is ended from the session bar first; the server refuses it too. */}
+          {!ongoing && <DeleteWorkoutButton session={session} personId={personId} />}
+        </div>
+      )}
       {editingTimes && (
         <PastSessionTimes
           session={session}

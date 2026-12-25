@@ -105,7 +105,7 @@ parallel table.
 
 The `pr` block is `{ scope, celebrates, badgeLabel }`. `scope: 'set'` badges an individual
 set pill; `scope: 'session'` badges the exercise **entry header** instead, because no single set is
-the answer to a session total. Both apply on History *and* on the Log tab's "Session exercises"
+the answer to a session total. Both apply on History *and* on the Log tab's "This workout"
 list, which is the same entry shape.
 
 **There is deliberately no `tone` any more** (removed 2026-09-20). Every record renders in the one

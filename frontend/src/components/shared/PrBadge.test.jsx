@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prEntryBadgeTitle, recordGlyph, recordLegendEntries } from './PrBadge';
 
-// The badge that leads an exercise's name (History, Session exercises) has no number beside it, so
+// The badge that leads an exercise's name (History, This workout) has no number beside it, so
 // its hover title has to say what it marks on its own.
 describe('prEntryBadgeTitle', () => {
   it('says a session record is the most in one workout', () => {

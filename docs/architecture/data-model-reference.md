@@ -529,6 +529,18 @@ timed and cardio steps in routines", Phase 2.
   the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
   for workout data. The one cross-person read is the routine itself, the same shape as a
   household's own exercises.
+- **It belongs to the account's primary person** (`FamilyRoutines`, V175; Nate, 2026-12-25), whoever
+  made it and whosever list it was made in. It used to be the selected person's, and removing them
+  deleted it for everyone; Huddle never removes the primary person. `share` changes the owner and places
+  it on every list; `unshare` gives it to the person whose list it was turned off from; both keep
+  everyone's places (`RoutineListOrder#changeOwner`) and touch no target. Its quota counts against that
+  owner. Agreed downside: a member in whose list the owner made one can no longer change it.
+  - **Who made it is `created_by_user_id`, a separate fact** (`FamilyRoutines#makerOf`: that login's
+    person, else the owner). It decides whose name a shared link carries, who may share it, and whose
+    reps others are shown.
+  - V175 moved the existing ones, data only, in accounts where members see each other. Any left behind
+    are moved by `keepBeforeRemoving` when their person is removed. `FamilyRoutineTest`'s `Ownership`
+    block runs the migration over old-shape rows.
 - **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
   (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
   Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
@@ -545,12 +557,14 @@ timed and cardio steps in routines", Phase 2.
 - **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
   one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
   programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
-  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
+  V139. Only `target_reps` is in use again, as `RoutineExercise.sharedReps`; don't read the others. `person_id` is a soft reference
   (no FK: the step cascades, and `people` already reaches routines another way), so
   `PersonService.remove` deletes a removed person's targets itself.
 - **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
-  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
-  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
+  else on a family routine the step's `sharedReps` and never a weight (the plan's "Targets
+  someone hasn't set"). `sharedReps` follows its maker's own saves (`RoutineTargets#shareReps`); on a
+  step somebody else adds, they start as that person's. On the step because the maker may be a login
+  with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
   person their own.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may

@@ -42,11 +42,13 @@ public class SetMeasures {
         return !set.isWeightNotRecorded() && !set.isRepsNotRecorded();
     }
 
-    // Whether a set has a number to show as "Last time". One saved from a timed routine with neither its
-    // weight nor its reps known has none; a hold always has its time. Mirrored by
-    // formulas.js#setHasNumbers.
+    // Whether a set has a number to show as "Last time": its time, its reps, or a load. One saved from a
+    // timed routine with none of them has none, and a load of 0 is only "bodyweight", so without reps it
+    // says nothing either. Mirrored by formulas.js#setHasNumbers and pinned by the shared set-measure
+    // cases.
     public static boolean hasNumbers(WorkoutSet set) {
-        return set.getDurationSeconds() != null || !set.isWeightNotRecorded() || !set.isRepsNotRecorded();
+        return set.getDurationSeconds() != null || !set.isRepsNotRecorded()
+                || (!set.isWeightNotRecorded() && set.getWeight().signum() != 0);
     }
 
     // A set's active time (Trends' Time, the consistency grid's minutes): a hold's seconds, or the time

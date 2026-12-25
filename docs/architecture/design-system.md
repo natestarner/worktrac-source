@@ -109,6 +109,10 @@ theme and sat at ~3.3:1 — under AA while carrying every success and every dest
 They're re-derived toward the muted/warm end rather than a saturated neon, which would fight the
 terracotta.
 
+**A filled danger button uses `--color-danger-fill`, never `--color-danger`**: dark's danger is a light
+salmon made for text, and white on it was 2.95:1 (Duet, 2026-12-25). The fill is the same red in both
+themes, 5.6:1.
+
 One non-obvious constraint: **dark `--color-danger` must stay visually separable from the
 celebratory warms.** The obvious brighter reds (`#e8836a`, `#f0907a`) land within 1.1:1 of
 `--color-highlight-text` — the same colour to the eye — which would make a failure and a

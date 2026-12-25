@@ -129,10 +129,13 @@ export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlie
   };
 }
 
-// Whether a set has a number to show or start from. One saved with neither its weight nor its reps
-// known has none; a hold always has its time. Mirrors SetMeasures.java#hasNumbers.
+// Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of
+// them has none, and a load of 0 is only "bodyweight", so without reps it says nothing either: it stood
+// as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Mirrors
+// SetMeasures.java#hasNumbers (shared cases).
 export function setHasNumbers(set) {
-  return set != null && (set.durationSeconds != null || !set.weightNotRecorded || !set.repsNotRecorded);
+  if (set == null) return false;
+  return set.durationSeconds != null || !set.repsNotRecorded || (!set.weightNotRecorded && Number(set.weight) !== 0);
 }
 
 // Epley collapses to 0 at weight 0 regardless of reps, so a bodyweight set (no added

@@ -411,7 +411,7 @@ export default function HelpTab() {
           workout of the exercise was an earlier one, swipe the <strong>Last time</strong> card (or
           tap the dots in its corner) to see that workout&rsquo;s sets, date and total; the numbers in
           the steppers still come from last time. Below,{' '}
-          <T>This session</T> lists what you&rsquo;ve logged so far, newest at the top, with edit and
+          <T>This workout</T> lists what you&rsquo;ve logged so far, newest at the top, with edit and
           delete on every row.
         </p>
 
@@ -469,7 +469,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing a mistake</h3>
         <p>
-          Every row under <T>This session</T> has edit and delete controls. Corrections flow everywhere
+          Every row under <T>This workout</T> has edit and delete controls. Corrections flow everywhere
           automatically. Personal records are recomputed from your actual sets, so fixing a
           fat-fingered 225 that should have been 125 also fixes the record it wrongly set.
         </p>
@@ -750,7 +750,10 @@ export default function HelpTab() {
             <T>Routines</T> tab, at the top of each list, marked <strong>{groupWord}</strong>. Everyone can
             move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
             nobody else. Whoever made it, the account holder and trusted members change its steps and
-            their order. Everyone else sees who manages it and can start it, but not change it.
+            their order. Everyone else sees who manages it and can start it, but not change it. It stays when
+            whoever made it is removed, because it belongs to the account holder. Turning{' '}
+            <T>{groupWord}</T> off makes it an ordinary routine of the person whose list you turned it off
+            in.
           </p>
           <p>
             Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
@@ -1044,7 +1047,7 @@ export default function HelpTab() {
         <p>
           <strong>Records look the same everywhere.</strong> The same shapes, in the same single
           color, mark a record on the Log tab while you are still lifting &mdash; on the set you
-          just logged, and beside the exercise in <T>Session exercises</T> &mdash; and here
+          just logged, and beside the exercise in <T>This workout</T> &mdash; and here
           afterwards. A record marks the set that <em>beat</em> your previous best, so matching your
           best again is not marked a second time.
         </p>
@@ -1082,13 +1085,15 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing an old workout</h3>
         <p>
-          Tap <T>Edit</T> on a workout and it reopens on the Log tab, headed <T>Editing</T> and its day,
-          so you can&rsquo;t mistake it for today&rsquo;s. Add a set you forgot or correct a number; the
-          day is said again under <T>Log set</T>. Tap <T>Done</T> when finished. Going to another tab
-          finishes it too.
+          Tap <T>Edit</T> on a workout and it reopens on the Log tab, headed <T>Past workout</T> and
+          its day, so you can&rsquo;t mistake it for today&rsquo;s. Add a set you forgot or correct a number;
+          the day is said again under <T>Log set</T>. Tap <T>Done</T> when finished. Going to another
+          screen, switching person or reloading finishes it too. A routine is always today&rsquo;s workout,
+          so there are none to start until you are done.
         </p>
         <p>
-          Tap its time, under the day, to change when it was. Nothing changes until you tap{' '}
+          Tap its time, under the day, to change when it was. With an exercise open the card is only the
+          day; <T>&larr; Log</T> brings the rest back. Nothing changes until you tap{' '}
           <T>Save</T>.
         </p>
         <ul>
@@ -2174,7 +2179,7 @@ export default function HelpTab() {
           rows={[
             [
               'A set went to the wrong person',
-              'Delete it from “This session”, switch people, log it again.',
+              'Delete it from “This workout”, switch people, log it again.',
             ],
             [
               "An exercise isn't in the picker",

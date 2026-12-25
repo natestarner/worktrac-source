@@ -29,7 +29,7 @@ import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMet
 // ## THE LIVE SESSION FOLDS IN HERE TOO -- that is what makes the Log screen agree with History
 //
 // This is now the single derivation behind History's badges, the Log screen's set rows AND the
-// "Session exercises" list. Before, the Log screen asked formulas.js#isPrSet ("is this my best",
+// "This workout" list. Before, the Log screen asked formulas.js#isPrSet ("is this my best",
 // a +-0.5 TIE) while History asked this ("did this beat everything before it", a strict >), so
 // hitting your best three times badged one row on History and pilled all three on Log -- one idea
 // with two answers depending on the tab. There is now one answer.

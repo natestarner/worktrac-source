@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { backToPicker, logSetAt, pickExercise, searchTrigger } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
-import { expectEditingPastWorkout, openLogPastWorkout } from './support/history';
+import { expectEditingPastWorkout, openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 // History's "Search by date": tap the calendar beside the search box, pick a day, see only that
 // day's workouts.
@@ -50,7 +50,7 @@ forEachConnectivityMode<{ day: Date }>('History can be searched by date', {
     await page.getByRole('link', { name: 'History' }).click();
     await openLogPastWorkout(page);
     const modal = page.getByRole('dialog');
-    await modal.locator('input[type="date"]').fill(isoDay(day));
+    await pickWorkoutDay(modal, isoDay(day));
     await modal.locator('input[type="time"]').fill('09:00');
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
     await expectEditingPastWorkout(page);

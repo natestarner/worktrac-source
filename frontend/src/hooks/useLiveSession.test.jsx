@@ -20,7 +20,7 @@ function renderWithClient(client, personId) {
 // navigation whenever a new SW build is available (always true just after a deploy), so a reload
 // inside that window hydrates a snapshot from BEFORE the end and the finished session comes back
 // carrying a REAL id -- which contextSessionId then treats as live, rendering that session's
-// still-cached sets under "This session". Only reproducible with the service worker, which is why
+// still-cached sets under "This workout". Only reproducible with the service worker, which is why
 // this only ever showed on lower (SW is disabled in vite dev and Vitest).
 describe('useLiveSession suppresses a session this device already ended', () => {
   beforeEach(() => {
@@ -52,7 +52,7 @@ describe('useLiveSession suppresses a session this device already ended', () => 
     const { result } = renderWithClient(afterReload, 7);
 
     // The hook must not report it as live, or contextSessionId picks up a real id for a finished
-    // session and its cached sets render as "This session".
+    // session and its cached sets render as "This workout".
     expect(result.current.session).toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe('useLiveSession suppresses a session this device already ended', () => 
 // survives a reload it satisfies this query's staleTime, the global 60s default AND
 // offlineCacheWarm's 30s check, so nothing ever asks the server for the real session id.
 // contextSessionId then stays null, the sessionSets query never runs, and the person's own sets
-// vanish from "This session" despite having synced fine.
+// vanish from "This workout" despite having synced fine.
 // See docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md.
 //
 // Suppression would be wrong here (that would kill the offline "Session in progress" banner) --
@@ -188,7 +188,7 @@ describe('useLiveSession revalidates a provisional session restored from the per
   // The sibling trap: a restored `null` ("no live session"). Logging the first set online turns
   // null into a real session, but the persister writes at most once a second -- so a reload inside
   // that second (swUpdate's post-deploy reload) restores the pre-log null looking fresh, and the
-  // workout just started shows as "Last time" instead of "This session".
+  // workout just started shows as "Last time" instead of "This workout".
   // docs/incidents/2026-09-22-restored-no-session-hides-first-set.md
   //
   // Stamped just before this "page" loaded -- i.e. restored from disk -- yet well inside the 10s

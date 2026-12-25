@@ -93,7 +93,7 @@ export const deleteButtonStyle = {
   flex: 1,
   minHeight: 44,
   padding: 'var(--space-3) var(--space-4)',
-  background: 'var(--color-danger)',
+  background: 'var(--color-danger-fill)',
   color: 'var(--color-accent-contrast)',
   border: 'none',
   borderRadius: 'var(--radius-md)',

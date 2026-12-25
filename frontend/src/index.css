@@ -101,6 +101,9 @@
 
   /* Raised from #bf472b (4.21:1 on the new danger-bg below). */
   --color-danger: #b34228; /* 5.36 bg / 4.70 on danger-bg */
+  /* Behind white button text, in both themes: dark's own --color-danger is a light salmon made for text,
+     and white on it was 2.95:1 (Duet, 2026-12-25). 5.6:1. */
+  --color-danger-fill: #b34228;
   --color-danger-bg: #fbe6e0;
   --color-danger-border: #f0bfae;
 
@@ -1710,6 +1713,12 @@ p.routine-round-rest {
    ~70px of padding and a 44px button, plus the safe area the toast adds itself. */
 :root:has(.routine-builder-bar) {
   --toast-clearance: 72px;
+}
+
+/* And a routine's own page, whose Start and Edit stand on top of the tabs and session bar: the "Copied"
+   toast covered them (Duet, 2026-12-25). Their bar is 76px, and the toast floats 32px above this. */
+:root:has(.routine-page-bar) {
+  --toast-clearance: calc(var(--bottom-chrome-height, 0px) + 56px);
 }
 
 /* The bar at the foot: the total and Save, always in reach. Sticky at the end of the page, so it
@@ -3956,7 +3965,7 @@ button.search-trigger:active {
 }
 
 .btn-danger-solid {
-  background: var(--color-danger);
+  background: var(--color-danger-fill);
   color: var(--color-accent-contrast);
 }
 
@@ -4982,12 +4991,34 @@ button.person-row {
   gap: var(--space-3);
 }
 
+.past-workout-eyebrow {
+  margin: 0 0 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .past-workout-title {
   margin: 0;
   min-width: 0;
   font-size: 20px;
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
+}
+
+/* "Wednesday, Dec 23" on one line beside Done. */
+@media (max-width: 359px) {
+  .past-workout-title {
+    font-size: var(--text-base);
+  }
+}
+
+/* With an exercise open below: the day and Done on one line, so its Log set stays on the screen. */
+.past-workout--slim {
+  padding-block: var(--space-2);
+}
+
+.past-workout--slim .past-workout-title {
+  font-size: var(--text-base);
 }
 
 /* When it was, and Delete at the far end. Below about 340px Delete takes a line of its own. */
@@ -5030,64 +5061,110 @@ button.person-row {
   padding-top: var(--space-4);
 }
 
-/* Start and End under the calendar (PastSessionTimes), and the start of a workout being logged late
-   (PastSessionModal). */
-.workout-times {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+/* When a workout was, as rows (WorkoutWhen.jsx): Day, its calendar when open, then the times. */
+.when {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
-.workout-time-field {
+.when-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
 }
 
-.workout-time-label {
-  color: var(--color-muted);
-  font-size: var(--text-sm);
+.when > * + * {
+  border-top: 1px solid var(--color-border);
+}
+
+.when-day {
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.when-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  color: var(--color-accent-text);
   font-weight: var(--weight-semibold);
 }
 
-.workout-time-note {
-  font-weight: var(--weight-normal);
+.when-value svg {
+  flex-shrink: 0;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
-.workout-times-problem,
-.workout-times-offline {
-  grid-column: 1 / -1;
-  margin: 0;
+.when-day[aria-expanded='true'] .when-value svg {
+  transform: rotate(180deg);
+}
+
+.when-label {
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+
+.when-note {
+  color: var(--color-muted);
+}
+
+.when-calendar {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+/* Clear of the sheet's sticky title and foot when the calendar opens on its day (WorkoutWhen.jsx). */
+.when-calendar .date-cal-day {
+  scroll-margin: 80px 0 110px;
+}
+
+.when-problem,
+.when-offline {
+  margin: 0 0 var(--space-3);
   color: var(--color-danger);
   font-size: var(--text-sm);
 }
 
-.workout-times-offline {
+.when-offline {
   color: var(--color-muted);
 }
 
-.workout-times-save {
-  grid-column: 1 / -1;
+/* The sheet's end, held in view while the rest scrolls under it. It covers the dialog's own padding
+   (Modal.jsx), so nothing shows below it. */
+.when-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--modal-pad-bottom));
+  padding: var(--space-4) var(--space-6) var(--modal-pad-bottom);
+  background: var(--color-dialog-surface);
 }
 
 .past-workout-ask {
-  margin: 0;
+  margin: 0 0 var(--space-4);
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
 
-.past-workout-ask-times {
-  margin: var(--space-4) 0 var(--space-5);
-}
-
 /* iOS (Safari and the App Store app alike) draws date and time fields as native controls with a
-   minimum width of their own that `width: 100%` cannot shrink, so on an iPhone they ran past the edge
-   and Start ran into End (TestFlight, 2026-12-14). `appearance: none` drops that minimum, and with it
-   iOS's own height, so one that holds when a field is empty is set here (an empty End collapsed to its
-   padding). The value is left-aligned under its caption; iOS centres it. */
-.workout-time-field input {
+   minimum width of their own that `width` cannot shrink, so on an iPhone they ran past the edge
+   (TestFlight, 2026-12-14). `appearance: none` drops that minimum, and with it iOS's own height, so one
+   that holds when a field is empty is set here (an empty End collapsed to its padding). Wide enough for
+   "12:30 PM" and the browser's own clock button at any width: half a 320px sheet cut the PM off (Duet,
+   2026-12-25). */
+.when-time {
+  flex: none;
+  width: 140px;
   -webkit-appearance: none;
   appearance: none;
   display: block;
@@ -5096,7 +5173,7 @@ button.person-row {
   text-align: left;
 }
 
-.workout-time-field input::-webkit-date-and-time-value {
+.when-time::-webkit-date-and-time-value {
   text-align: left;
 }
 
@@ -7272,6 +7349,28 @@ button.person-row {
 .modal-panel {
   max-height: min(80vh, 100%);
   max-height: min(80dvh, 100%);
+}
+
+/* A whole month in view on an ordinary phone, with the button under it. */
+.modal-panel:has(.when) {
+  max-height: min(92vh, 100%);
+  max-height: min(92dvh, 100%);
+}
+
+/* A panel that scrolls keeps its rounded corners: a browser's own scrollbar runs their whole height and
+   squares them off (Duet, 2026-12-25). */
+.modal-panel::-webkit-scrollbar {
+  width: 12px;
+}
+
+.modal-panel::-webkit-scrollbar-track {
+  margin-block: var(--radius-xl);
+}
+
+.modal-panel::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-muted) padding-box;
 }
 
 /* Modal entry: the scrim fades while the dialog rises and settles. Previously both

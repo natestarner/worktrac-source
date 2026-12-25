@@ -113,7 +113,7 @@ function renderExerciseDetail(props = {}) {
   );
 }
 
-// This session's list of sets. Not its "This session" heading: the empty-sets placeholder (Duet
+// This session's list of sets. Not its "This workout" heading: the empty-sets placeholder (Duet
 // loop 4) carries that heading too, on the two-column layout.
 function setsList() {
   return document.querySelector('.log-sets-list');
@@ -1714,7 +1714,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
   // Logging the very first set of a brand-new workout has no live session yet, so
   // onMutate has nowhere to write an optimistic row (queryKeys.sessionSets needs a real
-  // session id). Without a placeholder, the "This session" section stays entirely absent
+  // session id). Without a placeholder, the "This workout" section stays entirely absent
   // until the full create-session-and-log-set round trip completes -- these three tests
   // cover the placeholder that fills that gap (see pendingBeforeSession in
   // ExerciseDetail.jsx), derived from the shared MutationCache rather than local state.
@@ -1742,7 +1742,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     }
     renderWithQuery(<Harness />);
 
-    // Before the click there's no session and nothing to show in "This session" -- the
+    // Before the click there's no session and nothing to show in "This workout" -- the
     // heading only renders once displaySets is non-empty.
     expect(setsList()).toBeNull();
 
@@ -2209,7 +2209,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
   });
 });
 
-// Regression tests: the "This session" sets column used to be gated on `ready`
+// Regression tests: the "This workout" sets column used to be gated on `ready`
 // (!summaryQuery.isLoading && !customFieldsQuery.isLoading), even though displaySets
 // (optimistic rows + sessionSets) needs neither query. Against a down/hanging backend,
 // summaryQuery.isLoading can stay true for tens of seconds (15s timeout x retries), during

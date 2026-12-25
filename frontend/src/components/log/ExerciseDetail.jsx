@@ -1875,7 +1875,7 @@ export default function ExerciseDetail({
               words, which tests look up, so this says something else. */}
           {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
             <div className="log-sets-empty">
-              <div className="log-sets-heading">This session</div>
+              <div className="log-sets-heading">This workout</div>
               <div className="log-sets-placeholder">
                 <span className="log-sets-placeholder-icon" aria-hidden="true">
                   <IconClipboardList size={18} />
@@ -1895,7 +1895,7 @@ export default function ExerciseDetail({
               cards above legitimately wait on `ready`. */}
           {displaySets.length > 0 && (
             <>
-              <div className="log-sets-heading">This session</div>
+              <div className="log-sets-heading">This workout</div>
               <div
                 className="log-sets-list"
                 style={{

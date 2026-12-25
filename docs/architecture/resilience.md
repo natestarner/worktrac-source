@@ -159,7 +159,7 @@ Recorded here rather than fixed silently, so they are visible to the next person
   into branch CI is a shared-infra decision with its own cost profile.
 - **Storage-unavailable is largely untested.** The swallow-and-degrade paths exist and are
   commented, but almost nothing exercises them.
-- **A set logged during lie-fi or while pinned offline disappears from "This session" after a
+- **A set logged during lie-fi or while pinned offline disappears from "This workout" after a
   reload**, even though it reached the server (the summary and Est. 1RM both show it). Online and
   hard-offline repopulate correctly; only the two modes where the session never had a server id
   fail. Found by the parity harness on its first run and reproducible at `--workers=1`; recorded

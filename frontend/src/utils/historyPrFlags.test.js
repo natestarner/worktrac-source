@@ -245,7 +245,7 @@ describe('buildHistoryPrFlags', () => {
   // ============================================================================================
   //
   // The workout in progress is not in `history` yet, and offline it has no server id for the
-  // person's entire stretch. Both the Log screen's set rows and the "Session exercises" list fold
+  // person's entire stretch. Both the Log screen's set rows and the "This workout" list fold
   // it in here rather than asking a different question, which is what the retired
   // formulas.js#isPrSet used to do.
   describe('the live session', () => {
@@ -313,7 +313,7 @@ describe('buildHistoryPrFlags', () => {
       expect(setMarks.get(historyPrFlagKey(2, 1))).toEqual([['heaviest', 'est1rm'], ['heaviest', 'est1rm']]);
     });
 
-    // The session-level record has to see the live total too, or the "Session exercises" entry
+    // The session-level record has to see the live total too, or the "This workout" entry
     // header stays unbadged for the whole workout that earned it.
     it('marks the session-volume record for the workout in progress', () => {
       const history = [session(1, '2026-07-01T12:00:00Z', 1, 'Bench Press', [{ weight: 100, reps: 5, unit: 'lb' }])];

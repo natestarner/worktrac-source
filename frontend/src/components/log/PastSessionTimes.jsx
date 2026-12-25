@@ -7,14 +7,13 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useHistory } from '../../hooks/useHistory';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
-import { todayStr } from '../../utils/dateRange';
 import { workoutDayCounts } from '../../utils/exerciseFilter';
 import { endFieldValue, endIsoFor, endProblem, endsNextDay, startProblem } from '../../utils/sessionTimes';
 import Button from '../shared/Button';
-import DateCalendar from '../shared/DateCalendar';
 import Modal from '../shared/Modal';
+import WorkoutWhen, { TimeField } from './WorkoutWhen';
 
-// When a past workout was: History's own calendar, with Start and End under it and one Save
+// When a past workout was: its day, Start and End as rows (WorkoutWhen) and one Save, always in view
 // (PastWorkoutHeader opens it).
 //
 // Date and Start MOVE the whole workout: its sets stay in it and its length is kept, so End is shown
@@ -28,7 +27,7 @@ import Modal from '../shared/Modal';
 // everything typed in it.
 //
 // A time the server would refuse (an end before the start, an end or start in the future) is said
-// here before anything is sent, under the fields. The server's own checks stay the authority; these
+// here before anything is sent, above Save. The server's own checks stay the authority; these
 // mirror them (WorkoutSessionService#editSession, #checkedEnd). A field the browser reports as
 // half-typed ("--:50 PM", `validity.badInput`) has the value '', which for End would otherwise save
 // as "no length", so it is asked for instead.
@@ -122,54 +121,43 @@ export default function PastSessionTimes({ session, personId, onSaved, onClose }
       width={compact ? 420 : 360}
       initialFocus="dialog"
     >
-      <DateCalendar
-        selection={{ from: date, to: date }}
-        onSelectDay={change(setDate)}
-        initialFocusDate={date}
-        maxDate={todayStr()}
-        workoutCounts={workoutDayCounts(history)}
-      />
       <form
         ref={formRef}
-        className="workout-times"
         onSubmit={(e) => {
           e.preventDefault();
         }}
       >
-        <TimeField
-          label="Start"
-          ariaLabel="Session time"
-          value={start}
-          onChange={change(setStart)}
-          describedBy={problem ? problemId : undefined}
-        />
-        {!ongoing && (
+        <WorkoutWhen date={date} onDateChange={change(setDate)} workoutCounts={workoutDayCounts(history)}>
           <TimeField
-            label="End"
-            // An empty time field is a blank box on an iPhone, with no placeholder to explain it.
-            note={shownEnd === '' ? 'not set' : nextDay ? 'next day' : null}
-            ariaLabel="Session end time"
-            value={shownEnd}
-            onChange={change(setEnd)}
+            label="Start"
+            ariaLabel="Start time"
+            value={start}
+            onChange={change(setStart)}
             describedBy={problem ? problemId : undefined}
           />
-        )}
-        {problem && (
-          <p id={problemId} className="workout-times-problem" role="alert">
-            {problem}
-          </p>
-        )}
-        {!online && <p className="workout-times-offline">Changing a workout&rsquo;s time needs a connection.</p>}
-        <Button
-          type="submit"
-          variant="primary"
-          fullWidth
-          onClick={save}
-          disabled={!online}
-          className="workout-times-save"
-        >
-          Save
-        </Button>
+          {!ongoing && (
+            <TimeField
+              label="End"
+              // An empty time field is a blank box on an iPhone, with no placeholder to explain it.
+              note={shownEnd === '' ? 'not set' : nextDay ? 'next day' : null}
+              ariaLabel="End time"
+              value={shownEnd}
+              onChange={change(setEnd)}
+              describedBy={problem ? problemId : undefined}
+            />
+          )}
+        </WorkoutWhen>
+        <div className="when-foot">
+          {problem && (
+            <p id={problemId} className="when-problem" role="alert">
+              {problem}
+            </p>
+          )}
+          {!online && <p className="when-offline">Changing a workout&rsquo;s time needs a connection.</p>}
+          <Button type="submit" variant="primary" fullWidth onClick={save} disabled={!online}>
+            Save
+          </Button>
+        </div>
       </form>
     </Modal>
   );
@@ -177,24 +165,4 @@ export default function PastSessionTimes({ session, personId, onSaved, onClose }
 
 function hasNoLength(session) {
   return session.endedAt === session.startedAt;
-}
-
-export function TimeField({ label, note, ariaLabel, describedBy, value, onChange, ...rest }) {
-  return (
-    <label className="workout-time-field">
-      <span className="workout-time-label">
-        {label}
-        {note && <span className="workout-time-note"> · {note}</span>}
-      </span>
-      <input
-        type="time"
-        className="input"
-        aria-label={ariaLabel}
-        aria-describedby={describedBy}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        {...rest}
-      />
-    </label>
-  );
 }

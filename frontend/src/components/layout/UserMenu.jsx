@@ -361,7 +361,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
 const dangerButtonStyle = {
   flex: 1,
   padding: '8px 10px',
-  background: 'var(--color-danger)',
+  background: 'var(--color-danger-fill)',
   color: '#fff',
   border: 'none',
   borderRadius: 8,

@@ -19,7 +19,7 @@
 // the moment it syncs: its LOG_SET leaves the pending list on success, and `history` only has it
 // once its refetch lands (the same window SessionSummary's mayHaveServerRows describes). Online,
 // finishing a routine in that window counted the step just logged as skipped. Removing an
-// exercise from "Session exercises" un-records its steps explicitly instead (LogTab); deleting its
+// exercise from "This workout" un-records its steps explicitly instead (LogTab); deleting its
 // sets one by one on the exercise screen leaves the step done.
 export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedExerciseIds) {
   const recorded = new Set(loggedSteps);
