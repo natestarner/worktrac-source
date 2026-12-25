@@ -35,21 +35,21 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await addExerciseToRoutine(page, SQUAT);
     await page.getByRole('button', { name: 'Save routine' }).click();
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 3')).toBeVisible();
+    await expect(page.getByText('1 of 3', { exact: true })).toBeVisible();
     return { personName };
   },
 
   act: async (page) => {
     // Skip straight past Bench and Press to Squat, and log it.
     await pill(page, SQUAT).click();
-    await expect(page.getByText('3 of 3')).toBeVisible();
+    await expect(page.getByText('3 of 3', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
 
     // Go back to fill in Press.
     await pill(page, `${PRESS}, skipped`).click();
-    await expect(page.getByText('2 of 3')).toBeVisible();
+    await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
   },
 
   assert: async (page) => {
@@ -72,7 +72,7 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await expect(ask.getByText('2 of 3 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('3 of 3')).toHaveCount(0);
+    await expect(page.getByText('3 of 3', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Session in progress')).toBeVisible();
   },
 });
