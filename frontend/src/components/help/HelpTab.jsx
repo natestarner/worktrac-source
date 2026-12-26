@@ -1049,7 +1049,8 @@ export default function HelpTab() {
         </p>
         <p>
           In <a href="#history">History</a>, each workout is headed by its date, with the routine&rsquo;s
-          name over the exercises you did in it. Anything you logged outside the routine is listed below
+          name over the exercises you did in it. An exercise you did in two routines is listed under both,
+          each with its own sets. Anything you logged outside the routine is listed below
           them, under <T>Also in this workout</T>. A routine you discard without saving any sets
           isn&rsquo;t named there.
         </p>

@@ -312,7 +312,31 @@ public class HistoryMonths {
                         routineOf(exerciseSets, runNames)))
                 .toList();
         return new HistorySessionDto(session.id(), session.startedAt(), session.endedAt(), session.manual(),
-                session.routineName(), entries);
+                session.routineName(), entries,
+                partsOf(sessionSets, byExercise, runNames));
+    }
+
+    // The workout split by exercise AND routine, or null when no exercise was done in two routines. A set in
+    // no routine (one logged after the routine ended) stays with the exercise's last one, as it does when
+    // there is only one.
+    private static List<HistoryPartDto> partsOf(List<SetRow> sessionSets, Map<Long, List<SetRow>> byExercise,
+                                                Map<Long, String> runNames) {
+        record PartKey(long exerciseId, String routineName) {}
+        Map<PartKey, List<Integer>> parts = new LinkedHashMap<>();
+        Map<Long, String> current = new HashMap<>();
+        byExercise.forEach((exerciseId, exerciseSets) -> current.put(exerciseId, routineOf(exerciseSets, runNames)));
+        Map<Long, Integer> position = new HashMap<>();
+        for (SetRow set : sessionSets) {
+            String own = set.routineRunId() == null ? null : runNames.get(set.routineRunId());
+            if (own != null) current.put(set.exerciseId(), own);
+            int at = position.merge(set.exerciseId(), 1, Integer::sum) - 1;
+            parts.computeIfAbsent(new PartKey(set.exerciseId(), current.get(set.exerciseId())), k -> new ArrayList<>())
+                    .add(at);
+        }
+        if (parts.size() == byExercise.size()) return null;
+        return parts.entrySet().stream()
+                .map(p -> new HistoryPartDto(p.getKey().exerciseId(), p.getKey().routineName(), p.getValue()))
+                .toList();
     }
 
     // The routine an exercise was done in: its first set that belongs to a run says which.
