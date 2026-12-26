@@ -38,6 +38,7 @@ import {
   weightLb,
 } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
+import { withGains } from '../../utils/prCard';
 import {
   captionVolumeKind,
   crossesSessionVolume,
@@ -1325,10 +1326,9 @@ export default function ExerciseDetail({
               type,
               valueText: `${loggedWeight} ${defaultUnit}`,
               // The value IS the weight, so repeating it would say nothing -- the reps are the
-              // new information. Exactly the rule PRsTab's own "heaviest" branch follows, and it
-              // also keeps this caption distinct from the est.-1RM row's when both fire at once.
-              // On a hold reps are 0, so naming the record is the only honest caption there.
-              caption: isHold ? 'Heaviest load held' : `× ${loggedSet.reps}`,
+              // new information. The card reads "Top weight · for 8 reps". On a hold reps are 0,
+              // so naming the record is the only honest caption there.
+              caption: isHold ? 'Heaviest load held' : `for ${loggedSet.reps} ${loggedSet.reps === 1 ? 'rep' : 'reps'}`,
             };
           }
           if (type === 'sessionVolume') {
@@ -1390,7 +1390,33 @@ export default function ExerciseDetail({
             caption,
           };
         });
-        showCelebration({ exerciseName: exercise.name, prs: rows, firstTime: false });
+        showCelebration({
+          exerciseName: exercise.name,
+          picture: exercisePicture,
+          firstTime: false,
+          ...withGains(rows, {
+            set: loggedSet,
+            unit: defaultUnit,
+            distanceStyle,
+            volumeKind,
+            volumeAfter,
+            priors: {
+              best: effectiveBest,
+              heaviestLb: effectiveHeaviestLb,
+              longestDistance: distanceBests?.longestDistance,
+              bestPace: distanceBests?.bestPace,
+              volume: priorVolume,
+            },
+            history: historyWithSaved,
+            exerciseId: exercise.id,
+            current: {
+              sets: todaysSets,
+              sessionId: contextSessionId,
+              startedAt: editingStartedAt ?? liveSession?.startedAt ?? null,
+              past: !!editingSessionId,
+            },
+          }),
+        });
       }
     } catch {
       // Deliberately silent. There is nothing a person could do about it and nothing to retry;

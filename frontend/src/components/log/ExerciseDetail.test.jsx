@@ -393,6 +393,36 @@ describe('ExerciseDetail PR celebration payload', () => {
     expect(rowFor('est1rm')).toMatchObject({ caption: '185 lb × 5', valueText: '215.8 lb' });
   });
 
+  // What the card adds: how much was beaten, from the priors the record was judged against, and the climb,
+  // from the History on this device. The two read different sources on purpose (Free's History is 90 days).
+  it('says what each record beat, and draws the climb from History', async () => {
+    useAppState.mockReturnValue(typedDraft({ weight: 185, reps: 5 }));
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null,
+      best: { weight: 175, reps: 5, unit: 'lb', est1rm: 204.2, sessionStartedAt: '2026-03-01T10:00:00Z' },
+      heaviestWeightLb: 180,
+    });
+    const workout = (id, startedAt, weight) => ({
+      id, startedAt, entries: [{ exerciseId: 1, sets: [{ id, weight, reps: 5, unit: 'lb' }], note: null }],
+    });
+    getHistory.mockResolvedValue([workout(3, '2026-02-01T10:00:00Z', 155), workout(2, '2026-01-01T10:00:00Z', 135)]);
+    const { queryClient } = renderExerciseDetail();
+    await waitFor(() => {
+      expect(queryClient.getQueryData(queryKeys.history(7))).toHaveLength(2);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    fireEvent.click(await screen.findByText('Log set'));
+
+    await waitFor(() => expect(showCelebration).toHaveBeenCalled());
+    expect(rowFor('est1rm').gain).toEqual({ words: '11.6 lb', short: '+11.6 lb' });
+    expect(rowFor('heaviest')).toMatchObject({ caption: 'for 5 reps', gain: { short: '+5 lb' } });
+    expect(showCelebration.mock.calls[0][0]).toMatchObject({
+      picture: { name: 'Bench Press' },
+      climb: { points: [{ label: '157.5 lb' }, { label: '180.8 lb' }, { label: '215.8 lb' }], prs: 2 },
+    });
+  });
+
   // THE REGRESSION, reported from the app: create a timed exercise, put a weight AND a time on it,
   // log it, and the PR overlay called it "Bodyweight".
   //

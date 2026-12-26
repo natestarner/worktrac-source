@@ -91,18 +91,27 @@ export function formatDistance(distance, unit, { tight = false } = {}) {
   return `${formatDistanceNumber(distance)}${tight ? '' : ' '}${unit}`;
 }
 
-// The pace as { value, unit } ("8:54", "/mi"), or null when a half is missing. In `inUnit` when given,
+// The pace as numbers: { n, unit, style }, where `n` is whole seconds per `unit` (lower is better) or, for
+// a bike, miles or kilometers an hour to one decimal. Null when a half is missing. In `inUnit` when given,
 // else the set's own.
-export function paceParts({ distance, distanceUnit, durationSeconds } = {}, style, inUnit = distanceUnit) {
+export function paceNumber({ distance, distanceUnit, durationSeconds } = {}, style, inUnit = distanceUnit) {
   const seconds = Number(durationSeconds);
   if (!(Number(distance) > 0) || !(seconds > 0) || METERS_PER[distanceUnit] == null) return null;
   const meters = Number(distance) * METERS_PER[distanceUnit];
   const read = styleForSet({ distanceUnit }, style);
-  if (read === 'split') return { value: formatRestTime(Math.round((seconds * 500) / meters)), unit: '/500 m' };
+  if (read === 'split') return { n: Math.round((seconds * 500) / meters), unit: '/500 m', style: read };
   const per = inUnit === METERS ? MILES : inUnit;
   const count = meters / METERS_PER[per];
-  if (read === 'speed') return { value: (count / (seconds / 3600)).toFixed(1), unit: per === KILOMETERS ? 'km/h' : 'mph' };
-  return { value: formatRestTime(Math.round(seconds / count)), unit: `/${per}` };
+  if (read === 'speed') {
+    return { n: Number((count / (seconds / 3600)).toFixed(1)), unit: per === KILOMETERS ? 'km/h' : 'mph', style: read };
+  }
+  return { n: Math.round(seconds / count), unit: `/${per}`, style: read };
+}
+
+// The same as text: { value, unit } ("8:54", "/mi").
+export function paceParts(set, style, inUnit) {
+  const pace = paceNumber(set, style, inUnit);
+  return pace && { value: pace.style === 'speed' ? pace.n.toFixed(1) : formatRestTime(pace.n), unit: pace.unit };
 }
 
 export function formatPace(set, style, inUnit) {

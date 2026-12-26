@@ -152,10 +152,10 @@ describe('logging cardio with a distance', () => {
     expect(screen.getByRole('status')).toHaveTextContent('This would be a Longest distance PR');
     logSet();
     expect(showCelebration).toHaveBeenCalledWith(
-      expect.objectContaining({ 
+      expect.objectContaining({
         prs: [
-          { type: 'longestDistance', valueText: '4.3 mi', caption: '36:30 · 8:29 /mi' },
-          { type: 'bestPace', label: 'Best pace', valueText: '8:29 /mi', caption: '4.3 mi in 36:30' },
+          { type: 'longestDistance', valueText: '4.3 mi', caption: '36:30 · 8:29 /mi', gain: { words: '0.1 mi', short: '+0.1 mi' } },
+          { type: 'bestPace', label: 'Best pace', valueText: '8:29 /mi', caption: '4.3 mi in 36:30', gain: { words: '14 seconds per mile', short: '0:14 faster' } },
         ],
       }),
     );

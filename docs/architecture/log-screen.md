@@ -225,6 +225,18 @@ gym basement was silently never celebrated.
     improvements on day one) was considered and deferred — add it on top if first workouts still pop
     too often.
   - The "New PR!" literal stays pinned for every other card (`PRCelebration.jsx` header).
+- **The "New PR!" card is a keepsake (Nate chose it 2026-12-26).** `NewPrCard.jsx` draws the exercise's
+  picture with the record's own symbol, ONE large number (est. 1RM whenever it fell, else the first
+  record), "Beat your best by 5 lb", and the other records as rows under it. With at least three workouts
+  that each raised that best, a second page, "Your climb", draws them (`PrClimbChart.jsx`): one dot per
+  workout, not per set, so a warm-up ladder doesn't read as six records.
+  - The gain and the climb come from `prCard.js#withGains`, read from the priors the detection already
+    holds and from `history` folded with today's sets, so both work with no signal. A prior that is
+    missing or in another measure gives no line rather than a wrong one. It is wrapped in its own
+    `try/catch`: a decoration must never cost anyone the celebration, or the set.
+  - On Free the climb starts at the 90-day window, and says "since <day>", never "all time".
+  - A tap on the front page closes the card like the scrim does; a tap on the climb page does not, and a
+    swipe only turns the page. All four exits work from both pages.
 - **Prior bests come from `exerciseSummary`, checked against `history` — never replaced by it.**
   `getSummary` applies no Free-tier window (unlike `getPrList`), so a Free household is never
   congratulated for beating a 90-day best; deriving the priors from the window-clamped `history`
