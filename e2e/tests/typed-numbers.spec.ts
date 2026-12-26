@@ -33,6 +33,16 @@ test.describe('Numbers typed on Log', () => {
     await expect(page.getByText(/1,?250 lb × 5/).first()).toBeVisible();
   });
 
+  test('typing over a number that was just tapped replaces it', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    const reps = page.getByRole('textbox', { name: 'Reps' });
+    await expect(reps).toHaveValue('8');
+    await reps.click();
+    await reps.pressSequentially('5');
+    await expect(reps).toHaveValue('5');
+  });
+
   test('a lift of 0 reps stays in the list and is never a record', async ({ page, request }) => {
     await registerHousehold(page, request, 'Casey');
     await pickExercise(page, 'Barbell Bench Press');

@@ -3621,6 +3621,7 @@ button.search-trigger:active {
    visible`, which overrides a hidden ancestor (fixed in Button.jsx too). The bar is position: fixed,
    so removing it moves nothing on the page, and the space .app-shell reserves for it is a token,
    not a measurement. */
+:root[data-bars-wait] .session-bar,
 .app-shell:has(.exercise-filter-input:focus) .session-bar {
   display: none;
 }
@@ -11554,7 +11555,8 @@ button.person-row {
    `display: none` for the reason at `.exercise-filter-input` above. The room they take stays reserved
    (.app-shell's padding), so nothing on the page moves when they go or come back. Fields that open no
    keyboard are left out, the read-only Time box with them: it opens a wheel, and the bars coming back
-   as a finger landed on Log set took the tap. */
+   as a finger landed on Log set took the tap.
+   `data-bars-wait` keeps them away until the tap that ends the typing is over (lib/bottomBarsWait.js). */
 @media (max-width: 599px), (hover: none) and (pointer: coarse) {
   .app-shell:has(
       input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [readonly]):focus,
@@ -11567,6 +11569,7 @@ button.person-row {
 }
 
 @media (max-width: 599px) {
+  :root[data-bars-wait] .tabs-nav-bar,
   .app-shell:has(
       input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [readonly]):focus,
       textarea:focus,

@@ -164,6 +164,8 @@ test('ending a routine shows the whole workout, even one that began before it', 
 // 2026-12-06), so ending a routine looks the same however it is reached. It used to end the routine
 // silently, with nothing to show what was done.
 test('End workout during a routine asks the routine question', async ({ page, request }) => {
+  // Wide: a phone's bar has no End workout during a routine, only the card's End routine (log-screen.md).
+  await page.setViewportSize({ width: 1024, height: 768 });
   await registerHousehold(page, request, 'Quill');
 
   await routinesTab(page).click();
