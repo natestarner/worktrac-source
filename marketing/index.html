@@ -4,22 +4,22 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-  <title>Huddle: One screen, the whole family's workout</title>
-  <meta name="description" content="A workout log built for a family sharing one screen. Separate tracking for every person, personal records worth celebrating together, and it keeps working when your service is out." />
+  <title>Huddle: One screen, everyone's workout</title>
+  <meta name="description" content="A workout tracker for people who lift in the same room. Tap a name, log the set, trade places. Everyone keeps their own weights, history and records." />
   <link rel="canonical" href="__SITE_ORIGIN__/" />
   <meta name="robots" content="__SITE_ROBOTS__" />
 
   <meta property="og:type" content="website" />
   <meta property="og:url" content="__SITE_ORIGIN__/" />
-  <meta property="og:title" content="Huddle: One screen, the whole family's workout" />
-  <meta property="og:description" content="Separate workout tracking for every person in the house, on one shared screen. Celebrate your PRs together." />
-  <meta property="og:image" content="__SITE_ORIGIN__/assets/og-image-2026-12.png" />
+  <meta property="og:title" content="Huddle: One screen, everyone's workout" />
+  <meta property="og:description" content="A workout tracker for people who lift in the same room. Tap a name, log the set, trade places." />
+  <meta property="og:image" content="__SITE_ORIGIN__/assets/og-image-2026-12-3.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Huddle: One screen, the whole family's workout" />
-  <meta name="twitter:description" content="Separate workout tracking for every person in the house, on one shared screen. Celebrate your PRs together." />
-  <meta name="twitter:image" content="__SITE_ORIGIN__/assets/og-image-2026-12.png" />
+  <meta name="twitter:title" content="Huddle: One screen, everyone's workout" />
+  <meta name="twitter:description" content="A workout tracker for people who lift in the same room. Tap a name, log the set, trade places." />
+  <meta name="twitter:image" content="__SITE_ORIGIN__/assets/og-image-2026-12-3.png" />
 
   <!-- Safari's Smart App Banner on iPhone and iPad: "Open" if the app is installed, "Get" if not.
        Same app id as every apps.apple.com link (check-marketing.sh check 10). -->
@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,700&display=swap" />
-  <link rel="stylesheet" href="/styles.css?v=20261214" />
+  <link rel="stylesheet" href="/styles.css?v=20261224" />
 
   <!-- Structured data: tells search engines and AI assistants, in a format they read directly,
        that Huddle is an app, what it runs on and costs, who makes it, and what the FAQ says. The
@@ -76,7 +76,7 @@
           "Huddle Workout Tracker",
           "Huddle Fitness"
         ],
-        "description": "A workout log built for a family sharing one screen. Separate tracking for every person, personal records worth celebrating together, and it keeps working with no internet connection. Huddle Pro adds private client logins and assigned programs for personal trainers.",
+        "description": "A workout tracker for people who lift in the same room, sharing one screen. Everyone keeps their own weights, history and records, and it keeps working with no internet connection. Huddle Pro adds private client logins and assigned programs for personal trainers.",
         "applicationCategory": "HealthApplication",
         "operatingSystem": "iOS, iPadOS, web browser",
         "url": "__SITE_ORIGIN__/",
@@ -84,7 +84,7 @@
         "sameAs": [
           "https://apps.apple.com/us/app/huddle-workout-tracker/id6826555272"
         ],
-        "image": "__SITE_ORIGIN__/assets/og-image-2026-12.png",
+        "image": "__SITE_ORIGIN__/assets/og-image-2026-12-3.png",
         "publisher": {
           "@id": "__SITE_ORIGIN__/#organization"
         },
@@ -169,7 +169,7 @@
             "name": "Who is this actually for?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "It was built for a dad and his kids sharing one screen in a basement. If that sounds like your house, it will fit."
+              "text": "It was built for a dad and his kids sharing one screen in a basement. It works just as well for couples and lifting partners: anyone who lifts in the same room and wants their own numbers."
             }
           },
           {
@@ -197,7 +197,7 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header site-header--over-photo">
+  <header class="site-header site-header--over-hero">
     <a class="brand" href="/" aria-label="Huddle home">
       <svg class="brand__mark" width="52" height="47" viewBox="162 134 130 117" aria-hidden="true" focusable="false">
         <circle cx="200" cy="175" r="34" fill="#e8734a" />
@@ -229,17 +229,20 @@
            however the photo is cropped. The crop itself is computed in CSS rather than
            left to object-fit, because object-fit would move the face without telling the phone. -->
       <div class="hero__photo">
+        <span class="orb orb--amber" aria-hidden="true"></span>
+        <span class="orb orb--orange" aria-hidden="true"></span>
+        <span class="orb orb--rust" aria-hidden="true"></span>
         <div class="hero__clip">
           <div class="hero__stage">
             <img class="hero__stage-img" src="/assets/photos/hero-row.jpg?v=20261125" width="1800" height="1200" fetchpriority="high" alt="A boy and his dad side by side on a gym floor, each holding a plank on one dumbbell and rowing the other." />
           </div>
-          <div class="hero__scrim"></div>
+          <div class="hero__light"></div>
         </div>
         <!-- The device's own layer: an unclipped twin of the photo's stage, so it is placed in the
-             photo's coordinates but is never cut off by the photo's edges. -->
+             photo's coordinates but is never cut off by the circle. -->
         <div class="hero__stage hero__stage--over">
           <!-- One frame that changes shape with the layout: an iPad over the desktop hero, an iPhone
-               in the phone layout (<=900px, the same breakpoint as styles.css). The <picture>
+               in the phone layout (<=1000px, the same breakpoint as styles.css). The <picture>
                means only the screenshot on screen is downloaded. -->
           <div class="device device--iphone hero__device">
             <div class="device__screen">
@@ -249,8 +252,8 @@
                 <svg viewBox="0 0 74 13" focusable="false"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" /><rect x="10" y="3.5" width="3" height="8.5" rx="1" /><rect x="15" y="1" width="3" height="11" rx="1" /><path d="M31 3.2a9.6 9.6 0 0 1 7.6 3.1l1.3-1.4A11.5 11.5 0 0 0 31 1.2a11.5 11.5 0 0 0-8.9 3.7l1.3 1.4A9.6 9.6 0 0 1 31 3.2Zm0 3.6a6 6 0 0 1 4.9 2.2l1.3-1.4A7.9 7.9 0 0 0 31 4.8a7.9 7.9 0 0 0-6.2 2.8L26.1 9A6 6 0 0 1 31 6.8Zm0 3.5a2.6 2.6 0 0 1 2.3 1.2L31 13l-2.3-1.5a2.6 2.6 0 0 1 2.3-1.2Z" /><rect x="46.5" y="1.5" width="24" height="10" rx="3" fill="none" stroke="currentColor" stroke-opacity=".4" /><rect x="48.5" y="3.5" width="20" height="6" rx="1.6" /><path d="M72 5v3a1.6 1.6 0 0 0 0-3Z" fill-opacity=".45" /></g></svg>
               </div>
               <picture>
-                <source srcset="/assets/shots/device-iphone.jpg?v=20261223" media="(max-width: 900px)" width="800" height="1738" />
-                <img src="/assets/shots/device-ipad.jpg?v=20261223" width="1700" height="1181" fetchpriority="high" alt="Huddle open on Barbell Back Squat for Alex: Alex, Sam and Jordan along the top, last time and the best est. 1RM above the weight and reps, and two sets logged this session." />
+                <source srcset="/assets/shots/device-iphone.jpg?v=20261224" media="(max-width: 1000px)" width="800" height="1738" />
+                <img src="/assets/shots/device-ipad.jpg?v=20261224" width="1700" height="1181" fetchpriority="high" alt="Huddle open on Barbell Back Squat for Alex: Alex, Sam, Jordan and Riley along the top, last time and the best est. 1RM above the weight and reps, and four sets logged this session." />
               </picture>
             </div>
           </div>
@@ -258,8 +261,8 @@
       </div>
 
       <div class="hero__copy">
-        <h1 class="hero__title">One screen, the <em>whole family's</em> workout.</h1>
-        <p class="hero__lead">The workout tracker for families who lift together. Everyone keeps their own log and records: tap a name, log the set, and celebrate your PRs together.</p>
+        <h1 class="hero__title">One screen, <em>everyone's</em> workout.</h1>
+        <p class="hero__lead">The workout tracker for people who lift in the same room. Tap a name, log the set, and trade places. Everyone keeps their own weights, history and records.</p>
         <div class="hero__cta">
           <div class="hero__actions">
             <a class="btn btn--primary" href="__APP_ORIGIN__/register">Start free</a>
@@ -270,7 +273,7 @@
           <a class="hero__more" href="#features">See how it works
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
           </a>
-          <p class="hero__trust">Free for the whole family. No ads, no credit card.</p>
+          <p class="hero__trust">Free for everyone in the house. No ads, no credit card.</p>
         </div>
       </div>
     </section>
@@ -284,7 +287,7 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
           </span>
           <h3 class="pillar__title">Everyone, on one screen</h3>
-          <p class="prose">Easily switch between family members as you're working out together. Separate logs, history, PRs and rest timers.</p>
+          <p class="prose">Prop it up where you can all see it and switch with a tap. Separate logs, history, PRs and rest timers.</p>
         </div>
         <div class="pillar">
           <span class="pillar__icon">
@@ -315,8 +318,8 @@
         <div class="split__media">
           <figure class="figure">
             <picture>
-              <source srcset="/assets/shots/app-log-phone.jpg?v=20261223" media="(max-width: 700px)" width="440" height="777" />
-              <img src="/assets/shots/app-log.jpg?v=20261223" width="840" height="745" loading="lazy" alt="Barbell Back Squat in Huddle: the exercise's picture and name, the muscles it works, and How-to, Note and Customize buttons, then last time's four sets and the best est. 1RM above weight and reps steppers prefilled from last time, a note of how many more reps would be a PR, a Log set for Alex button, and the two sets just logged below it." />
+              <source srcset="/assets/shots/app-log-phone.jpg?v=20261224" media="(max-width: 700px)" width="440" height="777" />
+              <img src="/assets/shots/app-log.jpg?v=20261224" width="840" height="745" loading="lazy" alt="Barbell Back Squat in Huddle: the exercise's picture and name, the muscles it works, and How-to, Note and Customize buttons, then last time's four sets and the best est. 1RM above weight and reps steppers prefilled from last time, a note of how many more reps would be a PR, a Log set for Alex button, and the two sets just logged below it." />
             </picture>
           </figure>
         </div>
@@ -331,7 +334,8 @@
         <img src="/assets/photos/family-coach.jpg?v=20261125" width="1100" height="699" loading="lazy" alt="A mom coaching one son through a dumbbell squat while dad, across the room, coaches the other son on a kettlebell lift." />
       </figure>
       <div class="container split reveal">
-        <div class="split__media">
+        <div class="split__media split__media--orb">
+          <span class="orb orb--orange" aria-hidden="true"></span>
           <!-- Nine seconds of the real app (tools/marketing-demo-clip.mjs): switch to Sam, + weight,
                + reps, Log set, the New PR! celebration, then her squat chart with the set just
                logged as its new high. Nothing loads until this scrolls near the viewport
@@ -346,11 +350,11 @@
               <video
                 class="js-lazy-video"
                 width="720" height="1608"
-                poster="/assets/shots/app-household-poster.jpg?v=20261223"
+                poster="/assets/shots/app-household-poster.jpg?v=20261224"
                 muted loop playsinline preload="none"
                 aria-label="Huddle on an iPhone: switching from Alex to Sam, tapping plus on weight and reps, logging the set, a New PR! celebration with confetti, then Sam's squat chart with today's set as its new high point.">
-                <source data-src="/assets/shots/app-household.mp4?v=20261223" type='video/mp4; codecs="avc1.640028"' />
-                <source data-src="/assets/shots/app-household.webm?v=20261223" type='video/webm; codecs="vp9"' />
+                <source data-src="/assets/shots/app-household.mp4?v=20261224" type='video/mp4; codecs="avc1.640028"' />
+                <source data-src="/assets/shots/app-household.webm?v=20261224" type='video/webm; codecs="vp9"' />
               </video>
             </div>
           </div>
@@ -369,12 +373,13 @@
       <div class="container split reveal">
         <div class="split__text">
           <p class="eyebrow">Routines</p>
-          <h2 class="section__title">Work out together</h2>
-          <p class="prose">Build a routine once &mdash; a warm-up, a circuit that repeats, a cool-down &mdash; and share it with the whole family. Countdowns and rest run themselves.</p>
-          <p class="prose">Start it for everyone at once: one clock up top, and each person&rsquo;s own weight and reps under their name. When you&rsquo;re done, everyone&rsquo;s sets land in their own history.</p>
-          <p class="prose">Got a routine worth passing on? Share it with a link, and anyone with Huddle can add their own copy.</p>
+          <h2 class="section__title">One clock for everyone</h2>
+          <p class="prose">Build a routine once, with a warm-up, a circuit that repeats and a cool-down, then start it for the whole group. Countdowns and rest run themselves.</p>
+          <p class="prose">One clock up top, and each person&rsquo;s own weight and reps under their name. When you&rsquo;re done, everyone&rsquo;s sets land in their own history.</p>
+          <p class="prose">Send someone a routine with a link, and they can add their own copy.</p>
         </div>
-        <div class="split__media">
+        <div class="split__media split__media--orb">
+          <span class="orb orb--amber" aria-hidden="true"></span>
           <!-- The family routine playing for Alex, Sam and Jordan (tools/marketing-demo-shots.mjs,
                routine scene), in the same phone frame as the offline phone. -->
           <div class="device device--iphone device--solo">
@@ -383,7 +388,7 @@
                 <span>9:41</span>
                 <svg viewBox="0 0 74 13" focusable="false"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" /><rect x="10" y="3.5" width="3" height="8.5" rx="1" /><rect x="15" y="1" width="3" height="11" rx="1" /><path d="M31 3.2a9.6 9.6 0 0 1 7.6 3.1l1.3-1.4A11.5 11.5 0 0 0 31 1.2a11.5 11.5 0 0 0-8.9 3.7l1.3 1.4A9.6 9.6 0 0 1 31 3.2Zm0 3.6a6 6 0 0 1 4.9 2.2l1.3-1.4A7.9 7.9 0 0 0 31 4.8a7.9 7.9 0 0 0-6.2 2.8L26.1 9A6 6 0 0 1 31 6.8Zm0 3.5a2.6 2.6 0 0 1 2.3 1.2L31 13l-2.3-1.5a2.6 2.6 0 0 1 2.3-1.2Z" /><rect x="46.5" y="1.5" width="24" height="10" rx="3" fill="none" stroke="currentColor" stroke-opacity=".4" /><rect x="48.5" y="3.5" width="20" height="6" rx="1.6" /><path d="M72 5v3a1.6 1.6 0 0 0 0-3Z" fill-opacity=".45" /></g></svg>
               </div>
-              <img src="/assets/shots/app-routine.jpg?v=20261223" width="800" height="1625" loading="lazy" alt="A family routine playing in Huddle: Saturday Circuit, round 1 of 3, with a large picture of the Kettlebell Swing and one clock for everyone, and Alex, Sam and Jordan listed below with their own targets of 44 lb by 15, 26 lb by 15 and 18 lb by 12." />
+              <img src="/assets/shots/app-routine.jpg?v=20261224" width="800" height="1625" loading="lazy" alt="A family routine playing in Huddle: Saturday Circuit, round 1 of 3, with a large picture of the Kettlebell Swing and one clock for everyone, and Alex, Sam and Jordan listed below with their own targets of 44 lb by 15, 26 lb by 15 and 18 lb by 12." />
             </div>
           </div>
         </div>
@@ -400,14 +405,14 @@
       <div class="figure-stack figure-stack--trends reveal">
         <figure class="figure">
           <picture>
-            <source srcset="/assets/shots/app-trends-main-phone.jpg?v=20261223" media="(max-width: 700px)" width="392" height="668" />
-            <img src="/assets/shots/app-trends-main.jpg?v=20261223" width="792" height="668" loading="lazy" alt="Exercise progress for Sam's Barbell Back Squat: estimated one-rep max climbing from about 180 lb in early October to 228 lb in mid-December, records marked, with the all-time bests listed below." />
+            <source srcset="/assets/shots/app-trends-main-phone.jpg?v=20261224" media="(max-width: 700px)" width="392" height="668" />
+            <img src="/assets/shots/app-trends-main.jpg?v=20261224" width="792" height="668" loading="lazy" alt="Exercise progress for Sam's Barbell Back Squat: estimated one-rep max climbing from about 180 lb in early October to 228 lb in mid-December, records marked, with the all-time bests listed below." />
           </picture>
         </figure>
         <figure class="figure figure--quiet">
           <picture>
-            <source srcset="/assets/shots/app-trends-secondary-phone.jpg?v=20261223" media="(max-width: 700px)" width="392" height="282" />
-            <img src="/assets/shots/app-trends-secondary.jpg?v=20261223" width="792" height="282" loading="lazy" alt="Workouts per week for Sam: one to four workouts a week from early October to mid-December." />
+            <source srcset="/assets/shots/app-trends-secondary-phone.jpg?v=20261224" media="(max-width: 700px)" width="392" height="282" />
+            <img src="/assets/shots/app-trends-secondary.jpg?v=20261224" width="792" height="282" loading="lazy" alt="Workouts per week for Sam: one to four workouts a week from early October to mid-December." />
           </picture>
         </figure>
       </div>
@@ -424,8 +429,8 @@
       <div class="figure-stack figure-stack--trends reveal">
         <figure class="figure">
           <picture>
-            <source srcset="/assets/shots/app-muscles-phone.jpg?v=20261223" media="(max-width: 700px)" width="392" height="498" />
-            <img src="/assets/shots/app-muscles.jpg?v=20261223" width="792" height="554" loading="lazy" alt="Muscles worked for Sam over the last 12 weeks: a front and back body with the trained muscles shaded red, beside a list of sets per muscle led by biceps, lats, glutes and quads." />
+            <source srcset="/assets/shots/app-muscles-phone.jpg?v=20261224" media="(max-width: 700px)" width="392" height="498" />
+            <img src="/assets/shots/app-muscles.jpg?v=20261224" width="792" height="554" loading="lazy" alt="Muscles worked for Sam over the last 12 weeks: a front and back body with the trained muscles shaded red, beside a list of sets per muscle led by biceps, lats, glutes and quads." />
           </picture>
         </figure>
       </div>
@@ -440,7 +445,8 @@
           <p class="prose">Most apps show a spinner and lose the set. Huddle writes every set, edit and note to the device first, then syncs when the signal comes back, in order and without ever double-logging.</p>
           <p class="prose">Your history, PRs and routines stay readable the whole time, for everyone in the house.</p>
         </div>
-        <div class="split__media">
+        <div class="split__media split__media--orb">
+          <span class="orb orb--rust" aria-hidden="true"></span>
           <!-- A whole phone screen in the hero's phone frame: no signal in the basement is a story
                about the phone in your hand (tools/marketing-demo-shots.mjs, offline scene). -->
           <div class="device device--iphone device--solo device--offline">
@@ -450,8 +456,8 @@
                 <svg viewBox="0 0 74 13" focusable="false"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" /><rect x="10" y="3.5" width="3" height="8.5" rx="1" /><rect x="15" y="1" width="3" height="11" rx="1" /><path d="M31 3.2a9.6 9.6 0 0 1 7.6 3.1l1.3-1.4A11.5 11.5 0 0 0 31 1.2a11.5 11.5 0 0 0-8.9 3.7l1.3 1.4A9.6 9.6 0 0 1 31 3.2Zm0 3.6a6 6 0 0 1 4.9 2.2l1.3-1.4A7.9 7.9 0 0 0 31 4.8a7.9 7.9 0 0 0-6.2 2.8L26.1 9A6 6 0 0 1 31 6.8Zm0 3.5a2.6 2.6 0 0 1 2.3 1.2L31 13l-2.3-1.5a2.6 2.6 0 0 1 2.3-1.2Z" /><rect x="46.5" y="1.5" width="24" height="10" rx="3" fill="none" stroke="currentColor" stroke-opacity=".4" /><rect x="48.5" y="3.5" width="20" height="6" rx="1.6" /><path d="M72 5v3a1.6 1.6 0 0 0 0-3Z" fill-opacity=".45" /></g></svg>
               </div>
               <picture>
-                <source srcset="/assets/shots/app-offline-dark.jpg?v=20261223" media="(prefers-color-scheme: dark)" width="800" height="1738" />
-                <img src="/assets/shots/app-offline.jpg?v=20261223" width="800" height="1738" loading="lazy" alt="Huddle on an iPhone with no connection: a banner reads &quot;Offline: 2 changes waiting to sync. They'll sync when you reconnect.&quot; above Alex's Barbell Deadlift, ready for the next set." />
+                <source srcset="/assets/shots/app-offline-dark.jpg?v=20261224" media="(prefers-color-scheme: dark)" width="800" height="1738" />
+                <img src="/assets/shots/app-offline.jpg?v=20261224" width="800" height="1738" loading="lazy" alt="Huddle on an iPhone with no connection: a banner reads &quot;Offline: 2 changes waiting to sync. They'll sync when you reconnect.&quot; above Alex's Barbell Deadlift, ready for the next set." />
               </picture>
             </div>
           </div>
@@ -463,7 +469,7 @@
     <section class="section section--subtle" id="pricing">
       <div class="section__head reveal">
         <p class="eyebrow">Pricing</p>
-        <h2 class="section__title">The whole family</h2>
+        <h2 class="section__title">Free for the whole house</h2>
         <p class="prose prose--lead">Everybody in the house gets their own log, at no cost, with no ads on either plan. Pay only when you want your whole history back, and your past workouts brought in.</p>
       </div>
 
@@ -613,7 +619,7 @@
         </div>
         <div class="faq__item">
           <h3 class="faq__q">Who is this actually for?</h3>
-          <p class="prose">It was built for a dad and his kids sharing one screen in a basement. If that sounds like your house, it will fit.</p>
+          <p class="prose">It was built for a dad and his kids sharing one screen in a basement. It works just as well for couples and lifting partners: anyone who lifts in the same room and wants their own numbers.</p>
         </div>
         <div class="faq__item">
           <h3 class="faq__q">Why not just track this in a spreadsheet?</h3>
@@ -652,14 +658,15 @@
     </section>
 
     <!-- ================= FINAL CTA ================= -->
-    <section class="section section--tight band-inverse band-photo">
-      <!-- Decorative: the heading carries the message, so the photo is alt="" and hidden. -->
-      <img class="band-photo__img" src="/assets/photos/family-group.jpg?v=20261125" width="1600" height="1251" loading="lazy" alt="" aria-hidden="true" />
+    <section class="section section--tight band-sun">
+      <span class="orb orb--amber" aria-hidden="true"></span>
+      <span class="orb orb--orange" aria-hidden="true"></span>
+      <span class="orb orb--rust" aria-hidden="true"></span>
       <div class="cta-final reveal">
         <h2 class="section__title">Get everyone logging tonight</h2>
         <p class="prose">Sign up with an email, confirm the code, add the people you train with. You'll be logging your first set in about two minutes.</p>
         <div class="cta-final__actions">
-          <a class="btn btn--on-dark" href="__APP_ORIGIN__/register">Start free</a>
+          <a class="btn btn--primary" href="__APP_ORIGIN__/register">Start free</a>
           <a class="store-badge" href="https://apps.apple.com/us/app/huddle-workout-tracker/id6826555272">
             <img src="/assets/app-store-badge.svg" width="162" height="54" alt="Download on the App Store" />
           </a>
@@ -674,7 +681,7 @@
         <circle cx="200" cy="175" r="34" fill="#e8734a" /><circle cx="258" cy="168" r="29" fill="#f2a65a" /><circle cx="198" cy="221" r="25" fill="#f2ede1" /><circle class="brand__mark-hairline" cx="198" cy="221" r="25" fill="none" /><circle cx="250" cy="219" r="19" fill="#b5542d" />
       </svg>
       <span class="brand__word" style="font-size: 19px">Huddle</span>
-      <span class="site-footer__tagline">Track workouts. Break PRs. Celebrate with the whole family.</span>
+      <span class="site-footer__tagline">One screen, everyone's workout.</span>
     </div>
     <nav class="site-footer__links" aria-label="Footer">
       <a href="#pricing">Pricing</a>

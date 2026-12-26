@@ -8,7 +8,10 @@
  *
  * Writes into <assetsDir>/shots/ and <assetsDir>/<OG_IMAGE>:
  *
- *   device-ipad.jpg      hero tablet: Alex mid-workout, iPad Air 11" landscape (1180 x 820)
+ *   device-ipad.jpg      hero tablet: Alex mid-workout, iPad Air 11" landscape (1180 x 820).
+ *                        The one on the site since 2026-12-24 was NOT taken by this script: it shows
+ *                        four people and four sets. Re-running the workout scene brings back three
+ *                        people and two sets, so put the committed file back afterwards.
  *   device-iphone.jpg    hero phone: the same workout on a 6.9" iPhone (440 x 956)
  *   app-log.jpg          "Log a set in two taps": the log screen's content, cropped below the app's chrome
  *   app-trends-main.jpg  Sam's squat, est. 1RM climbing, with the all-time bests under it
@@ -54,7 +57,7 @@ if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=.
 // and point every page's og:image / twitter:image at it.
 // Declared up here, not beside ogImage(): the scenes run from top-level code above that function,
 // so a const declared below them is still uninitialised when the og scene reads it.
-const OG_IMAGE = 'og-image-2026-12.png';
+const OG_IMAGE = 'og-image-2026-12-3.png';
 const SCENES = (process.env.SCENES || 'trends,muscles,workout,routine,offline,og').split(',');
 for (const writer of ['workout', 'routine']) {
   if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
@@ -400,40 +403,55 @@ async function offline(scheme) {
   await s.ctx.close();
 }
 
-// The card a shared link unfurls into (iMessage, Slack, social): the site's hero line beside the
-// real hero phone capture, on the App Store art's cream ground. The phone wears a bezel drawn here,
-// after the site's old flat phone frame (styles.css has since moved to .device--iphone): warm near-black frame, a status band in the app header's white, and
-// a drawn island -- bare, the capture read as a floating card rather than a phone.
-//
+// The card a shared link unfurls into (iMessage, Slack, social): the homepage hero in miniature. The
+// gym through one of the mark's circles, the phone over the dad's face (placed in the PHOTO's
+// coordinates, as on the page), and the person switcher enlarged. The phone wears a bezel drawn here:
+// warm near-black frame, a status band in the app header's white, and a drawn island. Never Apple's
+// frame, which is licensed for the App Store only.
 async function ogImage() {
   const data = (file, type) => `data:${type};base64,${readFileSync(file).toString('base64')}`;
   const lockup = data(new URL('../../frontend/src/assets/huddle-lockup-horizontal-onlight.svg', import.meta.url), 'image/svg+xml');
   const phone = data(join(SHOTS, 'device-iphone.jpg'), 'image/jpeg');
+  const photo = data(join(ASSETS, 'photos/hero-row.jpg'), 'image/jpeg');
+  const STAGE = { x: 318, y: 22, w: 880 }; // the whole photo; the circle and the phone follow it
+  const DISC = { x: STAGE.x + 0.5 * STAGE.w, y: 315, r: 0.325 * STAGE.w };
+  const SWITCHER = { x: 12, y: 78, w: 306, h: 52 }; // the person pills, in the capture's CSS pixels
+  const k = 312 / SWITCHER.w;
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await page.setContent(`<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&display=block">
 <style>
   * { margin: 0; box-sizing: border-box; }
   body { position: relative; width: 1200px; height: 630px; overflow: hidden; font-family: 'Barlow', sans-serif;
-         background: linear-gradient(165deg, #fbf8f3 0%, #f4ebe0 100%); }
-  i { position: absolute; border-radius: 50%; opacity: 0.1; }
-  .copy { position: absolute; left: 80px; top: 0; bottom: 0; width: 640px; display: flex; flex-direction: column; justify-content: center; }
-  .copy img { height: 64px; align-self: flex-start; margin-bottom: 40px; }
-  h1 { color: #3e3a37; font-size: 68px; font-weight: 700; line-height: 1.04; letter-spacing: -0.015em; }
-  p { color: #6e655e; margin-top: 22px; font-size: 30px; font-weight: 500; }
-  .phone { position: absolute; left: 800px; top: 52px; width: 334px; padding: 11px; border-radius: 52px;
+         background: linear-gradient(180deg, #fbf7ef 0%, #f4ecdf 100%); }
+  i, .disc { position: absolute; border-radius: 50%; }
+  .disc { left: ${DISC.x - DISC.r}px; top: ${DISC.y - DISC.r}px; width: ${2 * DISC.r}px; height: ${2 * DISC.r}px;
+          background: linear-gradient(110deg, rgba(251, 197, 136, 0.3) 10%, rgba(251, 197, 136, 0) 60%),
+                      url('${photo}') ${STAGE.x - DISC.x + DISC.r}px ${STAGE.y - DISC.y + DISC.r}px / ${STAGE.w}px auto no-repeat; }
+  .copy { position: absolute; left: 60px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+  .copy img { height: 58px; align-self: flex-start; margin-bottom: 34px; }
+  h1 { color: #1c1b19; font-size: 80px; font-weight: 700; line-height: 0.98; letter-spacing: -0.028em; }
+  em { font-style: normal; color: #b5542d; }
+  .phone { position: absolute; left: 874px; top: 86px; width: 288px; padding: 9px; border-radius: 45px;
            background: linear-gradient(160deg, #33302b, #14130f);
-           box-shadow: 0 30px 70px rgba(90, 50, 20, 0.3), 0 0 0 1px rgba(62, 58, 55, 0.25),
+           box-shadow: 0 30px 60px rgba(92, 48, 22, 0.36), 0 0 0 1px rgba(62, 58, 55, 0.25),
                        inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
-  .screen { position: relative; overflow: hidden; border-radius: 41px; padding-top: 30px; background: #fff; line-height: 0; }
+  .screen { position: relative; overflow: hidden; border-radius: 36px; padding-top: 26px; background: #fff; line-height: 0; }
   .screen img { width: 100%; }
-  .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px;
-            border-radius: 13px; background: #14130f; }
+  .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 80px; height: 22px;
+            border-radius: 11px; background: #14130f; }
+  .lift { position: absolute; left: 850px; top: 164px; width: 336px; height: ${SWITCHER.h * k + 8}px; border-radius: 40px;
+          overflow: hidden; background: #faf9f7; box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.06), 0 16px 32px rgba(70, 34, 14, 0.34); }
+  .lift div { position: absolute; left: 12px; top: 4px; width: 312px; height: ${SWITCHER.h * k}px;
+              background: url('${phone}') ${-SWITCHER.x * k}px ${-SWITCHER.y * k}px / ${440 * k}px auto no-repeat; }
 </style>
-<i style="left:770px;top:150px;width:420px;height:420px;background:#E8734A"></i>
-<i style="left:980px;top:40px;width:330px;height:330px;background:#F2A65A"></i>
-<div class="copy"><img src="${lockup}" alt=""><h1>One screen, the whole family’s workout.</h1><p>Track and celebrate your PRs together.</p></div>
-<div class="phone"><div class="screen"><span class="island"></span><img src="${phone}"></div></div>`);
+<i style="left:478px;top:-40px;width:190px;height:190px;background:radial-gradient(circle at 34% 26%, #fbc588, #f0a052 78%)"></i>
+<i style="left:1050px;top:470px;width:230px;height:230px;background:radial-gradient(circle at 34% 26%, #f79468, #e2673b 78%)"></i>
+<i style="left:498px;top:520px;width:58px;height:58px;background:radial-gradient(circle at 34% 26%, #cf6d43, #a94a25 78%)"></i>
+<div class="copy"><img src="${lockup}" alt=""><h1>One screen,<br><em>everyone’s</em><br>workout</h1></div>
+<div class="disc"></div>
+<div class="phone"><div class="screen"><span class="island"></span><img src="${phone}"></div></div>
+<div class="lift"><div></div></div>`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: join(ASSETS, OG_IMAGE) });
   console.log(OG_IMAGE);
