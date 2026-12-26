@@ -126,7 +126,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   if (entries.length === 0) {
     return (
       <Card size="dense" style={{ marginBottom: 16, color: 'var(--color-muted)', fontSize: 14 }}>
-        Nothing logged in this workout yet — pick an exercise below to start.
+        Nothing logged in this workout yet. Pick an exercise below to start.
       </Card>
     );
   }
@@ -168,7 +168,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                     <PrBadge type={type} size={12} pill />
                   </span>
                 ))}
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <div id={`session-exercise-${entry.exerciseId}`} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', minWidth: 0, overflowWrap: 'anywhere' }}>
                   {entry.exerciseName}
                 </div>
               </div>
@@ -181,7 +181,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
             {canWrite && (
               <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
-                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" icon={IconPencil} tone="accent" />
+                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />
                 {/* Removing an entry that may have server rows still needs a connection: the deletes
                     themselves are durable now, but enumerating which rows to delete needs a live
                     listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged
@@ -194,9 +194,10 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                     onClick={() => openConfirm(
                         `The ${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'} you logged for it in this workout will be deleted.`,
                         () => handleRemove(entry),
-                        { title: `Remove ${entry.exerciseName}?` },
+                        { title: `Remove ${entry.exerciseName}?`, confirmLabel: 'Remove' },
                       )}
                     label="Remove"
+                    aria-describedby={`session-exercise-${entry.exerciseId}`}
                     icon={IconTrash}
                     tone="danger"
                   />

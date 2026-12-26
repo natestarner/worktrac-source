@@ -146,11 +146,17 @@ describe('RoutinesTab offline', () => {
   });
 
   it('disables New/Edit/Copy/Delete and shows the offline data notice while offline', () => {
+    const showToast = vi.fn();
+    useUI.mockReturnValue({ openConfirm: vi.fn(), showToast });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
     act(() => onlineManager.setOnline(false));
 
-    expect(screen.getByRole('button', { name: 'New routine' })).toBeDisabled();
+    // Taps are answered, not swallowed: it says why (Duet, 2026-12-25).
+    const newRoutine = screen.getByRole('button', { name: 'New routine' });
+    expect(newRoutine).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(newRoutine);
+    expect(showToast).toHaveBeenCalledWith('Creating a routine needs a connection.');
     // A disabled row says why under its label, which joins its accessible name.
     const menu = openMenu('Push day');
     expect(menu.getByRole('button', { name: /^Edit/ })).toBeDisabled();

@@ -184,7 +184,7 @@ describe('with nothing to show', () => {
 
   it('says a routine that is not on the list is gone, but only once the list is here', () => {
     const { unmount } = renderPage({ ...never, routines: [] });
-    expect(screen.getByText('This routine is gone.')).toBeInTheDocument();
+    expect(screen.getByText("This routine isn't in your list.")).toBeInTheDocument();
     unmount();
     renderPage({ ...never, routines: [], list: { unavailable: true } });
     expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();

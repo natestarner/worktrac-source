@@ -8,7 +8,9 @@ import { commitImport, previewImport } from '../../api/dataImport';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
+import Spinner from '../shared/Spinner';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
+import { IconUpload } from '../shared/icons';
 
 // Reading a workout CSV (or the same layout as an .xlsx) into one person's history.
 //
@@ -24,6 +26,8 @@ import { cancelButtonStyle } from '../shared/ConfirmDialog';
 // between them; recomputing duplicates at commit time against live data is what makes the commit
 // safe to retry.
 const MAX_VISIBLE_ERRORS = 20;
+// From here an import takes long enough to be worth saying so.
+const SLOW_IMPORT_SETS = 1000;
 
 export default function ImportDataModal({ onClose }) {
   const navigate = useNavigate();
@@ -41,11 +45,12 @@ export default function ImportDataModal({ onClose }) {
   const [fileError, setFileError] = useState(null);
   const [reading, setReading] = useState(false);
 
+  // The file, the person and the preview are all in, so what is in flight is the import itself.
+  const importing = pending && preview != null;
   const targetName = people.find((p) => p.id === targetPersonId)?.name || 'this person';
 
-  async function handleFileChosen(event) {
-    const chosen = event.target.files?.[0];
-    if (!chosen) return;
+  async function handleFileChosen(chosen) {
+    if (!chosen || importing) return;
     setFile(chosen);
     setPreview(null);
     setResult(null);
@@ -129,16 +134,16 @@ export default function ImportDataModal({ onClose }) {
     return (
       <Modal width={420} onClose={onClose} title="Import complete">
         <div style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-4)' }}>
-          Added <strong>{result.setCount}</strong> {result.setCount === 1 ? 'set' : 'sets'} across{' '}
-          <strong>{result.sessionCount}</strong> {result.sessionCount === 1 ? 'workout' : 'workouts'} to {targetName}
+          Added <strong>{count(result.setCount)}</strong> {result.setCount === 1 ? 'set' : 'sets'} across{' '}
+          <strong>{count(result.sessionCount)}</strong> {result.sessionCount === 1 ? 'workout' : 'workouts'} to {targetName}
           &rsquo;s history.
         </div>
         <Summary summary={result} targetName={targetName} sheetName={sheetName} done />
-        <div style={{ display: 'flex', gap: 10, marginTop: 'var(--space-5)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'var(--space-5)' }}>
           <button onClick={onClose} style={cancelButtonStyle}>
             Done
           </button>
-          <Button variant="primary" style={{ flex: 1 }} onClick={handleViewHistory}>
+          <Button variant="primary" style={{ flex: '2 1 160px', minWidth: 0, whiteSpace: 'normal' }} onClick={handleViewHistory}>
             View {targetName}&rsquo;s history
           </Button>
         </div>
@@ -164,6 +169,7 @@ export default function ImportDataModal({ onClose }) {
         id="import-person"
         value={targetPersonId}
         onChange={handlePersonChange}
+        disabled={importing}
         style={selectStyle}
       >
         {people.map((person) => (
@@ -173,20 +179,16 @@ export default function ImportDataModal({ onClose }) {
         ))}
       </select>
 
-      <label htmlFor="import-file" style={{ ...labelStyle, marginTop: 'var(--space-5)' }}>
-        Choose a file
-      </label>
-      <input
-        id="import-file"
-        type="file"
-        accept=".csv,.xlsx,text/csv"
-        onChange={handleFileChosen}
-        style={fileInputStyle}
-      />
+      <FileDrop file={file} disabled={importing} onChosen={handleFileChosen} />
 
       <WhatGetsImported />
 
-      {reading && <div style={noticeStyle}>Reading {file?.name}&hellip;</div>}
+      {(reading || (pending && !preview)) && (
+        <div role="status" className="import-progress">
+          <Spinner size={16} />
+          <span>Reading {file?.name}&hellip;</span>
+        </div>
+      )}
 
       {fileError && (
         <div role="alert" style={{ ...noticeStyle, color: 'var(--color-danger)', fontWeight: 600 }}>
@@ -203,8 +205,8 @@ export default function ImportDataModal({ onClose }) {
                 <NothingToImport skipped={preview.skippedDuplicateCount} unreadable={rowErrorCount} targetName={targetName} />
               ) : (
                 <>
-                  <strong>{preview.setCount}</strong> {preview.setCount === 1 ? 'set' : 'sets'} across{' '}
-                  <strong>{preview.sessionCount}</strong>{' '}
+                  <strong>{count(preview.setCount)}</strong> {preview.setCount === 1 ? 'set' : 'sets'} across{' '}
+                  <strong>{count(preview.sessionCount)}</strong>{' '}
                   {preview.sessionCount === 1 ? 'workout' : 'workouts'} will be added to {targetName}
                   &rsquo;s history.
                 </>
@@ -215,13 +217,26 @@ export default function ImportDataModal({ onClose }) {
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 'var(--space-5)' }}>
+      {/* Thousands of sets take a while to write, and the button's spinner alone said nothing about how
+          many or how long (Duet, 2026-12-25). */}
+      {importing && (
+        <div role="status" className="import-progress">
+          <Spinner size={16} />
+          <span>
+            Importing {count(importable)} {importable === 1 ? 'set' : 'sets'}&hellip;
+            {importable >= SLOW_IMPORT_SETS && ' This can take a minute.'}
+          </span>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'var(--space-5)' }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>
         <Button
           variant="primary"
-          style={{ flex: 1 }}
+          // "Import 3,021 sets into Alex Carter" takes two lines on a phone, and its own row on the narrowest, rather than running off the sheet.
+          style={{ flex: '2 1 160px', minWidth: 0, whiteSpace: 'normal' }}
           onClick={handleImport}
           disabled={!online || pending || reading || !preview || nothingToDo}
         >
@@ -244,9 +259,64 @@ function buttonLabel(importable, rowErrorCount, targetName) {
   const total = importable + rowErrorCount;
   const noun = importable === 1 ? 'set' : 'sets';
   if (rowErrorCount > 0) {
-    return `Import ${importable} of ${total} rows`;
+    return `Import ${count(importable)} of ${count(total)} rows`;
   }
-  return `Import ${importable} ${noun} into ${targetName}`;
+  return `Import ${count(importable)} ${noun} into ${targetName}`;
+}
+
+const count = (n) => n.toLocaleString('en-US');
+
+// The app's own box in place of the browser's file button, which looked like nothing else in Huddle and
+// read "No file chosen" (Duet, 2026-12-25). The input is still there and still named "Choose a file": it is
+// what a tap, the keyboard and a screen reader use. A file can be dropped on the box too, and only a
+// screen with a mouse says so.
+function FileDrop({ file, disabled, onChosen }) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      className={`file-drop pressable${over ? ' is-over' : ''}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        if (!disabled) onChosen(event.dataTransfer?.files?.[0]);
+      }}
+    >
+      <input
+        id="import-file"
+        type="file"
+        accept=".csv,.xlsx,text/csv"
+        aria-label="Choose a file"
+        className="sr-only"
+        disabled={disabled}
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          onChosen(chosen);
+          // So choosing the same file again, once it is fixed, reads it again.
+          event.target.value = '';
+        }}
+      />
+      <span className="file-drop-icon">
+        <IconUpload size={20} />
+      </span>
+      <span className="file-drop-text">
+        <span className="file-drop-title">{file ? file.name : 'Choose a file'}</span>
+        <span className="file-drop-hint">
+          {file ? (
+            'Choose a different file'
+          ) : (
+            <>
+              CSV or Excel<span className="file-drop-mouse">, or drop it here</span>
+            </>
+          )}
+        </span>
+      </span>
+    </label>
+  );
 }
 
 // Everything the preview found that isn't the headline count: what was assumed, what was skipped,
@@ -262,17 +332,17 @@ function Summary({ summary, targetName, sheetName, done = false }) {
     const one = summary.skippedDuplicateCount === 1;
     notes.push(
       done
-        ? `${summary.skippedDuplicateCount} ${one ? 'row was' : 'rows were'} already in ${targetName}'s history and ${one ? 'was' : 'were'} skipped.`
-        : `${summary.skippedDuplicateCount} ${one ? 'row is' : 'rows are'} already in ${targetName}'s history and will be skipped.`,
+        ? `${count(summary.skippedDuplicateCount)} ${one ? 'row was' : 'rows were'} already in ${targetName}'s history and ${one ? 'was' : 'were'} skipped.`
+        : `${count(summary.skippedDuplicateCount)} ${one ? 'row is' : 'rows are'} already in ${targetName}'s history and will be skipped.`,
     );
   }
   if (summary.newExerciseNames.length > 0 || summary.newTagNames.length > 0) {
     const parts = [];
     if (summary.newExerciseNames.length > 0) {
-      parts.push(`${summary.newExerciseNames.length} ${summary.newExerciseNames.length === 1 ? 'exercise' : 'exercises'}`);
+      parts.push(`${count(summary.newExerciseNames.length)} ${summary.newExerciseNames.length === 1 ? 'exercise' : 'exercises'}`);
     }
     if (summary.newTagNames.length > 0) {
-      parts.push(`${summary.newTagNames.length} ${summary.newTagNames.length === 1 ? 'tag' : 'tags'}`);
+      parts.push(`${count(summary.newTagNames.length)} ${summary.newTagNames.length === 1 ? 'tag' : 'tags'}`);
     }
     // Exercises and tags are account-scoped, so this is the one household-wide effect of a
     // per-person import. Saying so beats someone discovering it in another person's picker.
@@ -283,8 +353,8 @@ function Summary({ summary, targetName, sheetName, done = false }) {
     const one = summary.notesSkipped === 1;
     notes.push(
       done
-        ? `${summary.notesSkipped} exercise ${one ? 'note' : 'notes'} already existed and ${one ? "wasn't" : "weren't"} replaced.`
-        : `${summary.notesSkipped} exercise ${one ? 'note' : 'notes'} already ${one ? 'exists' : 'exist'} and won't be replaced.`,
+        ? `${count(summary.notesSkipped)} exercise ${one ? 'note' : 'notes'} already existed and ${one ? "wasn't" : "weren't"} replaced.`
+        : `${count(summary.notesSkipped)} exercise ${one ? 'note' : 'notes'} already ${one ? 'exists' : 'exist'} and won't be replaced.`,
     );
   }
   for (const applied of summary.appliedDefaults) notes.push(applied);
@@ -309,7 +379,7 @@ function Summary({ summary, targetName, sheetName, done = false }) {
       {summary.rowErrors.length > 0 && (
         <div style={{ marginTop: 'var(--space-4)' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-danger)', marginBottom: 6 }}>
-            {summary.rowErrors.length} {summary.rowErrors.length === 1 ? 'row' : 'rows'} can&rsquo;t be read
+            {count(summary.rowErrors.length)} {summary.rowErrors.length === 1 ? 'row' : 'rows'} can&rsquo;t be read
           </div>
           {/* Capped and scrollable: a file with 500 problems would otherwise push the primary
               action off the bottom of a phone screen. */}
@@ -321,7 +391,7 @@ function Summary({ summary, targetName, sheetName, done = false }) {
             ))}
           </ul>
           {hiddenErrors > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--color-muted)', marginTop: 4 }}>&hellip;and {hiddenErrors} more.</div>
+            <div style={{ fontSize: 12, color: 'var(--color-muted)', marginTop: 4 }}>&hellip;and {count(hiddenErrors)} more.</div>
           )}
         </div>
       )}
@@ -332,7 +402,7 @@ function Summary({ summary, targetName, sheetName, done = false }) {
 // The headline when a file brings nothing in. It said "All 0 rows are already in Sam's history" for a
 // file where every row failed to read (Duet, 2026-12-18): say which of the two it was.
 function NothingToImport({ skipped, unreadable, targetName }) {
-  const rows = (n) => `${n} ${n === 1 ? 'row' : 'rows'}`;
+  const rows = (n) => `${count(n)} ${n === 1 ? 'row' : 'rows'}`;
   if (unreadable === 0) {
     return (
       <>
@@ -424,13 +494,6 @@ const selectStyle = {
   borderRadius: 'var(--radius-md)',
   fontSize: 16,
   background: 'var(--color-surface)',
-  color: 'var(--color-text)',
-  minHeight: 44,
-};
-
-const fileInputStyle = {
-  width: '100%',
-  fontSize: 16,
   color: 'var(--color-text)',
   minHeight: 44,
 };

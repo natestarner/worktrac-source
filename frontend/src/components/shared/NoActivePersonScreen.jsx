@@ -67,7 +67,7 @@ export default function NoActivePersonScreen({ people }) {
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-5)' }}>
           {isMember
             ? "Your login isn't attached to anyone in this household right now. The household owner can sort that out. Anything you've already logged is still saved."
-            : 'This household has no people set up on this device. Add someone to start logging — anything you’ve already logged is still saved and will sync.'}
+            : 'This household has no people set up on this device. Add someone to start logging. Anything you’ve already logged is still saved and will sync.'}
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
           {!isMember && (

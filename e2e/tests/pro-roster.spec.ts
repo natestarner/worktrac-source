@@ -108,7 +108,7 @@ test.describe('Pro — the roster', () => {
     // branch, for somebody with a login. `addPerson` creates a person with none (that needs
     // `addMemberLogin`), so the correct copy names the no-login case instead.
     const rosterCard = page.locator('.card.card-flush');
-    await expect(rosterCard).toContainText('No workouts yet — this client has no login');
+    await expect(rosterCard).toContainText('No workouts yet. This client has no login');
     await expect(rosterCard).toContainText('Trained today · 1 week running');
 
     // The claim is about what a reader sees top to bottom, and innerText is that -- read once,

@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
     setSubmitting(true);
     try {
       await resetPassword({ email, code: trimmedCode, password });
-      navigate('/login', { state: { message: 'Password reset — sign in with your new password.' } });
+      navigate('/login', { state: { message: 'Password reset. Sign in with your new password.' } });
     } catch (err) {
       setError(err.message || 'Could not reset your password');
     } finally {

@@ -68,7 +68,7 @@ describe('ChangePasswordSection', () => {
         newPassword: 'a-brand-new-one',
       }),
     );
-    expect(showToast).toHaveBeenCalledWith('Password changed.');
+    expect(showToast).toHaveBeenCalledWith('Password changed');
   });
 
   // A typo'd new password is a typing mistake, not an invalid request -- there is nothing for the

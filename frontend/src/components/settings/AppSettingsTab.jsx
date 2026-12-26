@@ -522,7 +522,7 @@ export default function AppSettingsTab() {
                       <button
                         onClick={() => openConfirm("It will be removed from every exercise it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
                         aria-label={`Delete tag ${t.name}`}
-                        style={{ background: 'none', border: 'none', color: 'var(--color-muted)', fontSize: 15, cursor: 'pointer' }}
+                        className="tag-chip-delete"
                       >
                         &times;
                       </button>
@@ -792,8 +792,8 @@ const importRowStyle = {
 const categoryChipStyle = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  padding: '8px 8px 8px 14px',
+  padding: '2px 0 2px 14px',
+  minHeight: 44,
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border)',
   borderRadius: 999,

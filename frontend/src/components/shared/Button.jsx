@@ -111,7 +111,7 @@ export default function Button({
       className={classes}
       onClick={handleClick}
       disabled={disabled}
-      aria-disabled={pending || undefined}
+      aria-disabled={pending || rest['aria-disabled'] || undefined}
       aria-busy={pending || undefined}
       style={style}
     >

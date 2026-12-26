@@ -115,7 +115,7 @@ export default function ExerciseFilterBar({
       )}
 
       {tagVocabulary.length > 0 && (
-        <div style={{ display: 'flex', gap: 'var(--space-2)', overflowX: 'auto', paddingBottom: 2 }}>
+        <div className="filter-tag-row">
           {tagVocabulary.map((tag) => {
             const active = selectedTagIds.has(tag.id);
             return (

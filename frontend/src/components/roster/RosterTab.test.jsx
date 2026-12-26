@@ -80,7 +80,7 @@ describe('RosterTab', () => {
     ]);
     renderTab();
 
-    expect(await screen.findByText(/this client has no login/)).toBeInTheDocument();
+    expect(await screen.findByText(/This client has no login/)).toBeInTheDocument();
   });
 
   it('reads today and yesterday as words rather than 0 and 1 days', async () => {
@@ -153,6 +153,7 @@ describe('RosterTab', () => {
       renderTab();
 
       expect(await screen.findByRole('img', { name: 'Casey has turned off reminders' })).toBeInTheDocument();
+      expect(screen.getByText('Turned off reminders')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Remind Casey' })).not.toBeInTheDocument();
     });
 

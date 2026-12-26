@@ -84,6 +84,7 @@ import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
+import { shortPersonName } from '../../utils/shortPersonName';
 import LastWorkoutNote from './LastWorkoutNote';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
@@ -203,8 +204,7 @@ export default function ExerciseDetail({
   const { account, people } = useAuth();
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
-  const activePersonName = people.length >= 2 ? people.find((p) => p.id === personId)?.name : null;
-  const activePersonFirstName = activePersonName?.split(' ')[0];
+  const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
   // The Target line, for a TIMED routine followed here rather than in the player:
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
@@ -2273,7 +2273,7 @@ export default function ExerciseDetail({
                             through its parent, so both stay direct children here); the circle's
                             digit is decoration. */}
                         <span className="set-number-circle" aria-hidden="true">{setNumber}</span>
-                        <span className="sr-only">Set {setNumber}</span>
+                        <span id={`set-number-${rowKey}`} className="sr-only">Set {setNumber}</span>
                         {/* Deliberately one text node. Styling the unit and the "x" down to
                             --color-muted would read better typographically, but it requires
                             splitting this into spans, and ~20 assertions in this component's
@@ -2281,7 +2281,7 @@ export default function ExerciseDetail({
                             concatenates only DIRECT text-node children -- and then navigate
                             to the row via .parentElement. Not worth destabilising the offline
                             set-handling and PR-badge coverage for a subtle refinement. */}
-                        <div style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--color-text)' }}>
+                        <div id={`set-row-${rowKey}`} style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--color-text)' }}>
                           {formatSetSpaced(set)}
                           {distanceStyle && hasDistance(set) && <span className="set-row-pace">{formatPace(set, distanceStyle)}</span>}
                         </div>
@@ -2333,10 +2333,11 @@ export default function ExerciseDetail({
                         // select these by accessible name.
                         // The labels stay exactly "Edit" and "Delete" -- ReadOnlyWrap clones the
                         // control in place and adds no DOM node, so the ~40 e2e assertions that
-                        // select these by accessible name are unaffected.
+                        // select these by accessible name are unaffected. Which set they are for is
+                        // their description, read after the label.
                         <div style={{ display: 'flex', gap: 'var(--space-1)' }}>
                           <ReadOnlyWrap personId={personId}>
-                            <IconButton onClick={() => setEditingSet(set)} label="Edit" icon={IconPencil} tone="accent" />
+                            <IconButton onClick={() => setEditingSet(set)} label="Edit" aria-describedby={`set-number-${rowKey} set-row-${rowKey}`} icon={IconPencil} tone="accent" />
                           </ReadOnlyWrap>
                           <ReadOnlyWrap personId={personId}>
                             <IconButton
@@ -2348,6 +2349,7 @@ export default function ExerciseDetail({
                                   { title: `Delete set ${setNumber} (${formatSetSpaced(set)})?` },
                                 )}
                               label="Delete"
+                              aria-describedby={`set-number-${rowKey} set-row-${rowKey}`}
                               icon={IconTrash}
                               tone="danger"
                             />

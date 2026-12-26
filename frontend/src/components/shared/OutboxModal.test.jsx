@@ -16,7 +16,7 @@ describe('OutboxModal', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('logged 135 lb × 5');
     expect(rows[1]).toHaveTextContent('logged 225 lb × 3');
-    expect(screen.getByText('Nate — Bench Press')).toBeInTheDocument();
+    expect(screen.getByText('Nate, Bench Press')).toBeInTheDocument();
   });
 
   it('shows an empty state when there is nothing queued', () => {

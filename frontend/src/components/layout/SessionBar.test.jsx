@@ -627,7 +627,7 @@ describe('SessionBar end workout', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Workout saved to History.'));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Workout saved to History'));
   });
 
   it('falls back to the plain sentence when there is nothing to report', async () => {
@@ -873,7 +873,7 @@ describe('SessionBar end routine', () => {
 
       await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(ui.showToast).toHaveBeenCalledWith('Workout saved to History.');
+      expect(ui.showToast).toHaveBeenCalledWith('Workout saved to History');
       expect(tryForceUpdate).toHaveBeenCalled();
     });
 

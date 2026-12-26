@@ -128,7 +128,7 @@ export default function SessionBar() {
     // the workout went. When the sheet stays open as "Workout done", that is the confirmation and
     // the sheet replaces the toast.
     if (!hadSets) showToast('Workout ended. Logging a set anytime starts a new one.');
-    else if (!staysOpen) showToast('Workout saved to History.');
+    else if (!staysOpen) showToast('Workout saved to History');
   }
 
   // Everything that used to happen at the End tap and would land ON the sheet happens as it closes

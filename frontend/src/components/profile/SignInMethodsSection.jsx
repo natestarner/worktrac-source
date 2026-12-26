@@ -75,7 +75,7 @@ export default function SignInMethodsSection() {
         async () => {
           await disconnectSignInMethod(provider);
           await queryClient.invalidateQueries({ queryKey: queryKeys.signInMethods(user?.id) });
-          showToast(`${NAMES[provider]} disconnected.`);
+          showToast(`${NAMES[provider]} disconnected`);
         },
         {
           offlineMessage: 'Disconnecting needs a connection.',

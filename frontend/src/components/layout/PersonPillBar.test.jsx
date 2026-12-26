@@ -78,6 +78,19 @@ describe('PersonPillBar green live-session dot', () => {
 });
 
 describe('PersonPillBar rest ring', () => {
+  beforeEach(() => useLiveSession.mockReturnValue({ session: { id: 55, startedAt: 't' } }));
+
+  // Ended or deleted on another device (Duet, 2026-12-25): the timer is this device's own, so it runs on.
+  it('goes with the workout, whatever the timer on this device says', () => {
+    useLiveSession.mockImplementation((personId) => ({ session: personId === 1 ? { id: 55, startedAt: 't' } : null }));
+    const resting = { startedAt: 1, targetSeconds: 90, elapsed: 45, capped: false };
+    useUI.mockReturnValue({ restTimers: { 1: resting, 2: resting } });
+    render(<PersonPillBar />);
+
+    expect(ring('Alex')).not.toBeNull();
+    expect(ring('Sam')).toBeNull();
+  });
+
   it('shows no ring for a person who is not resting', () => {
     render(<PersonPillBar />);
     expect(ring('Alex')).toBeNull();

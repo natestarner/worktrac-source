@@ -109,7 +109,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
     async (trimmed, address) => {
       await addAndInviteLogin(trimmed, address, color);
       await afterAdd();
-      showToast('Invite sent.');
+      showToast('Invite sent');
       onClose();
     },
     {
@@ -196,8 +196,8 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
           {/* The same promise the Profile screen, the invitation email and the privacy policy carry,
               stated at the moment somebody decides to hand out a login. */}
           <p style={hintStyle}>
-            Add an email to send them their own login. They&rsquo;ll choose their own password
-            &mdash; you&rsquo;ll be able to see their workouts and remove their login, but never see
+            Add an email to send them their own login. They&rsquo;ll choose their own password.
+            You&rsquo;ll be able to see their workouts and remove their login, but never see
             or set their password.
           </p>
         </>

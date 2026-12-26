@@ -264,9 +264,9 @@ function PRsTabContent() {
                     value/chevron column onto a line of its own -- those stay exactly where they are
                     regardless of name length. See rowMainStyle's comment for why this has to be a
                     nested flex row rather than flex-wrap on the button itself. */}
-                <div style={rowMainStyle}>
+                <div className="pr-row-main" style={rowMainStyle}>
                   <ExerciseThumb exercise={exerciseById.get(pr.exerciseId) ?? { id: pr.exerciseId }} />
-                  <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                  <div className="pr-row-what">
                     <div style={{ fontSize: 16, fontWeight: 700, overflowWrap: 'anywhere' }}>{pr.exerciseName}</div>
                     {dateSource && (
                       <div style={{ fontSize: 13, color: 'var(--color-muted)', marginTop: 2 }}>
@@ -288,8 +288,8 @@ function PRsTabContent() {
                       a breakdown of the work behind it ("135lb×10, 3×155lb×8"), which is far longer
                       than the "One session" it replaced -- unbounded it would push the exercise name
                       on the left out of the row on a phone. */}
-                  <div className="pr-row-side" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                    <div style={{ textAlign: 'right', minWidth: 0 }}>
+                  <div className="pr-row-side">
+                    <div className="pr-row-record">
                       {shown ? (
                         <>
                           <div className="pr-row-value">{shown.value}</div>
@@ -417,12 +417,12 @@ const rowListStyle = { display: 'flex', flexDirection: 'column', gap: 'var(--spa
 // line is what forces the name column to shrink (and its text to wrap internally) instead of the
 // whole column wrapping below. The value/chevron column's `flexShrink: 0` then guarantees it never
 // gives up so much as a pixel -- shrinking is entirely the name column's job, via its own
-// `minWidth: 0` + `overflowWrap: 'anywhere'`.
+// `minWidth: 0` + `overflowWrap: 'anywhere'`. Under 360px it does wrap, on purpose (`.pr-row-main`).
 const rowMainStyle = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
-  gap: 12,
+  columnGap: 12,
 };
 
 const NEW_RECORD_MS = 7 * 24 * 60 * 60 * 1000;

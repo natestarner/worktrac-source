@@ -161,6 +161,8 @@ export default function TimedReview() {
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
   const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
   const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
+  // Whose sets those are: someone who logged nothing isn't one of them ("9 sets for 6 people", Duet).
+  const savingFor = reviewPeople.filter((p) => setsToSave(linesOf(p.personId)) > 0);
   const anySaved = here.some((p) => (rowsByPerson[p.personId] ?? []).some((r) => r.saved));
   const awayNames = run.people.filter((p) => p.away && p.to == null).map((p) => nameOf(p.personId));
 
@@ -394,7 +396,9 @@ export default function TimedReview() {
                 ? 'Save still ends the routine'
                 : alone
                   ? 'to your workout'
-                  : `for ${reviewPeople.length} people`}
+                  : savingFor.length === 1
+                    ? `for ${nameOf(savingFor[0].personId)}`
+                    : `for ${savingFor.length} people`}
           </span>
         </div>
         <Button variant="primary" onClick={save} className="routine-builder-save">

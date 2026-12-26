@@ -60,6 +60,7 @@ import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { RoundRestLine, RoutineSection, StepSheetHead } from './RoutineParts';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
+import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
   addRowAlternative,
@@ -196,7 +197,7 @@ export default function RoutineBuilder() {
   }, []);
 
   const [nameError, setNameError] = useState(false);
-  const [exercisesError, setExercisesError] = useState(false);
+  const [exercisesError, setExercisesError] = useState(null); // the sentence, or null
   const nameInputRef = useRef(null);
 
   // Checked BEFORE the gated save, so a missing name or exercise shows its message without the
@@ -206,8 +207,14 @@ export default function RoutineBuilder() {
     const request = routineRequest(draft, account?.defaultUnit, exerciseOf);
     if (!request.name || request.exercises.length === 0) {
       setNameError(!request.name);
-      setExercisesError(request.exercises.length === 0);
+      setExercisesError(request.exercises.length === 0 ? 'Add at least one exercise.' : null);
       if (!request.name) nameInputRef.current?.focus();
+      return;
+    }
+    // The add screen stops at the limit, but Duplicate can pass it. The server's own refusal read
+    // "exercises cannot hold more than 100 exercises" (Duet, 2026-12-25).
+    if (request.exercises.length > MAX_ROUTINE_EXERCISES) {
+      showToast(routineFullMessage(request.exercises.length - MAX_ROUTINE_EXERCISES));
       return;
     }
     return save(request);
@@ -289,7 +296,7 @@ export default function RoutineBuilder() {
 
   function handleAdd(exerciseIds, section) {
     updateRoutineDraft((d) => appendExercises(d, exerciseIds, exerciseOf, section));
-    setExercisesError(false);
+    setExercisesError(null);
     closeAddScreen();
   }
 
@@ -353,6 +360,7 @@ export default function RoutineBuilder() {
       <RoutineExercisePicker
         personId={activePersonId}
         routineName={draft.name}
+        rowCount={draft.rows.length}
         // Sections play only in the timed player, so only a Timed routine offers them (Nate, Dec 13:
         // a standard routine runs on the Log page, which has none).
         showSections={!!draft.timed && (hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft))}
@@ -708,7 +716,7 @@ function BuilderPage({
         <>
           <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
           <p className={exercisesError ? 'field-error' : 'routine-builder-empty'}>
-            {exercisesError ? 'Add at least one exercise.' : 'No exercises yet. Add some below.'}
+            {exercisesError ?? 'No exercises yet. Add some below.'}
           </p>
         </>
       ) : (

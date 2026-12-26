@@ -227,7 +227,7 @@ test.describe('Session recap after deleting everything logged', () => {
 
     await page.getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('Nothing logged in this workout yet — pick an exercise below to start.')).toBeVisible();
+    await expect(page.getByText('Nothing logged in this workout yet. Pick an exercise below to start.')).toBeVisible();
 
     await page.getByRole('button', { name: 'End workout' }).click();
     const dialog = page.getByRole('dialog', { name: 'End this workout?' });
