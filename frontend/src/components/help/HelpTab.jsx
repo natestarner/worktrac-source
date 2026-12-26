@@ -862,7 +862,8 @@ export default function HelpTab() {
           <p>
             The bar at the top shows the warm-up, each round and the cool-down, filling as you go, with your
             time so far and what&rsquo;s left. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
-            <T>Skip</T> or <T>Back</T> to move. Between rounds you rest for the routine&rsquo;s time, or, set to Until
+            <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds
+            you&rsquo;ve done, then gets a check. Between rounds you rest for the routine&rsquo;s time, or, set to Until
             ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
             <T>Review and save</T>.
           </p>

@@ -10401,7 +10401,7 @@ button.person-row {
 .plan-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-2);
   border-radius: var(--radius-md);
 }
@@ -10421,23 +10421,16 @@ button.person-row {
   display: inline-flex;
 }
 
+/* Big enough that the badge on its corner leaves the figure to be seen. */
 .plan-thumb .exercise-thumb {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
-.plan-check {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--color-success);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.plan-thumb .routine-run-sets,
+.plan-thumb .routine-run-check {
+  top: -8px;
+  right: -10px;
 }
 
 .plan-text {
@@ -10477,6 +10470,7 @@ button.person-row {
 
 .plan-time {
   flex: none;
+  margin-left: calc(-1 * var(--space-2)); /* the room is for three rounds of targets on one line */
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
@@ -10489,7 +10483,7 @@ button.person-row {
 
 .plan-rest {
   margin: 0;
-  padding: var(--space-1) 0 var(--space-1) calc(40px + var(--space-3) + var(--space-2));
+  padding: var(--space-1) 0 var(--space-1) calc(44px + var(--space-4) + var(--space-2));
   font-size: var(--text-xs);
   color: var(--color-muted);
 }
@@ -11755,8 +11749,9 @@ button.person-row {
   color: #fff;
 }
 
-/* A target's sets, in the check's corner until it becomes the check: "×3", then "1/3". Quiet until the
-   first set is in. As tall as the check, so the change is a change of face and not of place. */
+/* A target's sets (the timed player's list: an exercise's rounds), in the check's corner until it becomes
+   the check: "×3", then "1/3". Quiet until the first is in. As tall as the check, so the change is a
+   change of face and not of place. */
 .routine-run-sets {
   position: absolute;
   right: -6px;
