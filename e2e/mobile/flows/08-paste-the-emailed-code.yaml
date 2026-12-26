@@ -1,4 +1,12 @@
 # clipboard: Your code is 482 913. It expires in 15 minutes.
+#
+# Pasting an emailed code the ordinary way: touch and hold the box, tap iOS's own Paste, and the code is
+# in the box, with the words around it gone. It replaced a "Paste code" link, which iOS answered with a
+# permission bubble (Nate, 2026-12-26). The link stood in for this menu, which TestFlight 1.4 dropped
+# because the box moved as the keyboard opened. Only a real iOS shows that menu, so only this flow can
+# tell if something on the page makes it go again. Story: native-apps-reference.md, "Pasting an emailed code".
+#
+# "clipboard:" above is what ios-maestro.sh puts on the phone. Maestro's setClipboard doesn't reach it.
 appId: fitness.huddle.app
 name: Paste the emailed code
 ---
@@ -19,7 +27,7 @@ name: Paste the emailed code
     timeout: 60000
 # Through Forgot password, not sign-up: sign-up's Email and Password sit under the keyboard once
 # the name field has focus, so Maestro's taps landed on keyboard keys and everything was typed into
-# the name (2026-11-25). The reset screen has the same code box and the same Paste code button.
+# the name (2026-11-25). The reset screen has the same code box (CodeInput).
 # Any address reaches it (the request never says whether an account exists).
 - tapOn: 'Forgot password\?'
 - extendedWaitUntil:
@@ -32,35 +40,21 @@ name: Paste the emailed code
     visible: 'Reset code'
     timeout: 60000
 
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-a-arrived
-- pressKey: Home
-- waitForAnimationToEnd:
-    timeout: 3000
-- launchApp:
-    stopApp: false
-    arguments:
-      huddleConsoleToFile: true
-- waitForAnimationToEnd:
-    timeout: 5000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-b-back-from-mail
+# iOS reports the label and the box under the same words; the box is the lower one (index 1).
+# 1. Straight away: the box has the focus and the keyboard is up.
 - longPressOn:
     text: 'Reset code'
     index: 1
-    point: "50%,50%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-c-press
-- tapOn:
-    text: 'Paste'
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-d-pasted
+- takeScreenshot: mobile-flows-out/08-press-and-hold
+- tapOn: 'Paste'
+- extendedWaitUntil:
+    visible: '482913'
+    timeout: 15000
+- takeScreenshot: mobile-flows-out/08-pasted
 - eraseText: 6
+- assertNotVisible: '482913'
+
+# 2. What people do: leave for Mail, copy, come back. One tap on the box is enough then.
 - pressKey: Home
 - waitForAnimationToEnd:
     timeout: 3000
@@ -68,52 +62,18 @@ name: Paste the emailed code
     stopApp: false
     arguments:
       huddleConsoleToFile: true
+- extendedWaitUntil:
+    visible: 'Reset code'
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
     text: 'Reset code'
     index: 1
-    point: "50%,50%"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-e-back-then-one-tap
-- tapOn:
-    text: 'Paste'
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-f-pasted
-- eraseText: 6
-- tapOn: 'Check your email'
-- pressKey: Home
-- waitForAnimationToEnd:
-    timeout: 3000
-- launchApp:
-    stopApp: false
-    arguments:
-      huddleConsoleToFile: true
-- waitForAnimationToEnd:
-    timeout: 5000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-g-keyboard-was-away
-- longPressOn:
-    text: 'Reset code'
-    index: 1
-    point: "50%,50%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-h-press
-- longPressOn:
-    text: 'Reset code'
-    index: 1
-    point: "50%,50%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-i-press-again
-- tapOn:
-    text: 'Paste'
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-j-pasted
+- takeScreenshot: mobile-flows-out/08-back-from-mail
+- tapOn: 'Paste'
+- extendedWaitUntil:
+    visible: '482913'
+    timeout: 15000
