@@ -1,14 +1,17 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restNotificationsFor, useRestNotifications } from './useRestNotifications';
-import { useUI } from '../context/UIContext';
+import { UIProvider, useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
 import {
   ensureRestNotificationPermission,
   scheduleRestNotifications,
 } from '../lib/native';
 
-vi.mock('../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../context/UIContext', async (real) => {
+  const actual = await real();
+  return { ...actual, realUseUI: actual.useUI, useUI: vi.fn() };
+});
 vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../lib/native', () => ({
   ensureRestNotificationPermission: vi.fn(),
@@ -100,6 +103,31 @@ describe('useRestNotifications', () => {
     expect(last()).toEqual([]);
     scheduleRestNotifications.mockClear();
     unmount();
+    expect(last()).toEqual([]);
+  });
+
+  // Through the app's own timers: what each thing a person can do leaves iOS holding.
+  it('follows a new set, a hold, an ended workout, the setting and signing out', async () => {
+    const { realUseUI } = await import('../context/UIContext');
+    useUI.mockImplementation(realUseUI);
+    const { result, rerender, unmount } = renderHook(() => (useRestNotifications(), realUseUI()), { wrapper: UIProvider });
+    act(() => result.current.startRestTimer(1, 90, NOW));
+    act(() => result.current.startRestTimer(3, 60, NOW));
+    expect(last()).toEqual([['1', NOW + 90_000], ['3', NOW + 60_000]]);
+    act(() => result.current.startRestTimer(1, 120, NOW + 10)); // the next set, before the rest was over
+    expect(last()).toEqual([['1', NOW + 120_010], ['3', NOW + 60_000]]);
+    act(() => result.current.startHoldTimer(3, NOW)); // a hold ends that person's rest
+    expect(last()).toEqual([['1', NOW + 120_010]]);
+    useAuth.mockReturnValue({ people: [{ id: 1, name: 'Nate', restTimerEnabled: false }] });
+    rerender();
+    expect(last()).toEqual([]);
+    useAuth.mockReturnValue({ people });
+    rerender();
+    expect(last()).toEqual([['1', NOW + 120_010]]);
+    act(() => result.current.clearRestTimer(1)); // ending the workout, or starting a routine
+    expect(last()).toEqual([]);
+    act(() => result.current.startRestTimer(1, 90, NOW));
+    unmount(); // signed out
     expect(last()).toEqual([]);
   });
 
