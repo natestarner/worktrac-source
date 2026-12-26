@@ -12044,3 +12044,33 @@ button.person-row {
     display: none;
   }
 }
+
+/* An iPad on its side, or a small laptop: a little less air, so Log set clears the bottom bar while a routine runs
+   (its card, the Target and the numbers all above it). Nothing moves; below the rules it adjusts. */
+@media (orientation: landscape) and (min-width: 1000px) and (max-height: 860px) {
+  .routine-run {
+    --run-pic: 56px;
+    min-height: 0;
+    margin-bottom: var(--space-3);
+  }
+
+  .routine-run-main {
+    padding: var(--space-2) 0;
+  }
+
+  .routine-run ~ * .exercise-detail-picture .exercise-thumb,
+  .routine-run ~ .exercise-detail-picture .exercise-thumb {
+    width: 52px;
+    height: 52px;
+  }
+
+  .routine-run ~ * .summary-cards-grid,
+  .routine-run ~ .summary-cards-grid {
+    margin-bottom: var(--space-2);
+  }
+
+  .routine-run ~ * .log-entry-card,
+  .routine-run ~ .log-entry-card {
+    padding: var(--space-3) var(--space-5);
+  }
+}

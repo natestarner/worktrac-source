@@ -299,7 +299,7 @@ describe('ExerciseDetail with a self-paced target', () => {
 
   it('picks out the next set’s pill where the sets differ, and none once they are done', async () => {
     const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
-    expect(await screen.findByText('55lb×10')).toHaveClass('set-pill--next');
+    expect(await screen.findByText('55×10')).toHaveClass('set-pill--next');
     expect(document.querySelectorAll('.set-pill--next')).toHaveLength(1);
     unmount();
     renderExerciseDetail({ target: each, targetSetsLogged: 3 });

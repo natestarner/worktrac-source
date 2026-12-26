@@ -2204,15 +2204,21 @@ function captionVolume(sets, kind, unit) {
 function TargetPage({ target, logged, paged = false }) {
   const { count, sets, differ } = target;
   const done = count != null && logged >= count;
+  // Pills that share a unit say it once, beside the label: with it in every pill, three sets stack one
+  // to a line on a phone and push Log set under the bottom bar.
+  const units = new Set(sets.filter((set) => Number(set.targetWeight) > 0).map((set) => set.targetUnit || 'lb'));
+  const sharedUnit = differ && units.size === 1 ? [...units][0] : null;
   const allDone = count === 1 ? 'Set done' : count === 2 ? 'Both sets done' : `All ${count} sets done`;
   return (
     <>
-      <div style={{ ...cardLabelStyle, paddingRight: paged ? 'var(--space-8)' : undefined }}>Target</div>
+      <div style={{ ...cardLabelStyle, paddingRight: paged ? 'var(--space-8)' : undefined }}>
+        Target{sharedUnit && ` · ${sharedUnit}`}
+      </div>
       {differ ? (
         <div className="set-pill-row" style={{ marginTop: 2 }}>
           {sets.map((set, i) => (
             <span key={i} className={`set-pill${i === logged ? ' set-pill--next' : ''}`}>
-              {formatTarget(set, { tight: true }) ?? '–'}
+              {formatTarget(set, { tight: true, unitless: sharedUnit != null }) ?? '–'}
             </span>
           ))}
         </div>
