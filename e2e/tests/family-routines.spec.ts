@@ -24,7 +24,7 @@ async function addPerson(page: Page, name: string) {
 
 // A person's pill by name, mid-workout or not ("Resting Nate Workout in progress").
 function personPill(page: Page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
 function routinesTab(page: Page) {

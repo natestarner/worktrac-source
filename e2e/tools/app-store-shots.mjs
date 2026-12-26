@@ -105,7 +105,7 @@ async function capture(device) {
     await page.evaluate(() => window.scrollTo(0, 0));
   };
   const person = async (name) => {
-    await page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) }).click();
     await settle();
   };
   // Scroll so `locator`'s top sits `gap` CSS px under the sticky chrome. Repeats because charts lay

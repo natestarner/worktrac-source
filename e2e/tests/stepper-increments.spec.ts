@@ -90,12 +90,12 @@ test.describe('Stepper increments', () => {
     await leaveAppSettings(page);
 
     // Explicit rather than assumed: adding a person must not silently decide who is active.
-    await page.locator('.person-pill-bar').getByRole('button', { name: 'Odessa', exact: true }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: 'Odessa', exact: true }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByTitle('Increase Weight (lb)').click();
     await expect(weightValue(page)).toHaveValue('10');
 
-    await page.locator('.person-pill-bar').getByRole('button', { name: 'Rune', exact: true }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: 'Rune', exact: true }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByTitle('Increase Weight (lb)').click();
     await expect(weightValue(page)).toHaveValue('2.5');
