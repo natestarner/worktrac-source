@@ -57,7 +57,7 @@ import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
 import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
 import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
-import { RoutineSection, StepSheetHead } from './RoutineParts';
+import { RoundRestLine, RoutineSection, StepSheetHead } from './RoutineParts';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
 import RoutineExercisePicker from './RoutineExercisePicker';
@@ -910,14 +910,7 @@ function roundRestText(draft) {
 // The foot of the repeating Workout container: the rest after each round but the last.
 function RoundRestRow({ draft, locked, onOpen }) {
   const value = roundRestText(draft);
-  if (locked) {
-    return (
-      <p className="routine-round-rest">
-        <span>Rest between rounds</span>
-        <span>{value}</span>
-      </p>
-    );
-  }
+  if (locked) return <RoundRestLine value={value} />;
   return (
     <button type="button" className="routine-round-rest pressable" aria-label={`Rest between rounds ${value}`} onClick={onOpen}>
       <span>Rest between rounds</span>

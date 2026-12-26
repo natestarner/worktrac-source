@@ -72,5 +72,5 @@ test('the routine card fits every size, with one Next', async ({ page, request }
     await next(page).click();
     await expect(page.getByText(`${i + 1} of ${EXERCISES.length}`, { exact: true })).toBeVisible();
   }
-  await expect(pictures(page).getByRole('button', { name: 'Plank', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(pictures(page).getByRole('button', { name: 'Plank', exact: true })).toBeInViewport({ ratio: 0.99 }); // iPhone Safari scrolls to within a fraction of a pixel
 });

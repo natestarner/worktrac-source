@@ -28,7 +28,7 @@ async function openImportModal(page) {
 }
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 async function chooseCsv(page, name: string, csv: string) {

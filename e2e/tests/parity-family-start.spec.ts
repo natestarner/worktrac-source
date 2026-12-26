@@ -12,9 +12,10 @@ function pill(page: Page, name: string) {
 }
 
 // The pill row's own buttons, by name: a person mid-workout's pill reads "Resting Nate Workout in
-// progress", and the header's account menu is also named after the account holder.
+// progress", and the account menu is also named after the account holder -- on a phone it sits at
+// the end of the person bar, outside this row.
 function personPill(page: Page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
 // Every person's routines list the app fetches that already has `routine` on it, by person id. A list asked

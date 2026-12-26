@@ -52,7 +52,9 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
 - **A phone on its side puts a family beside the clock** (`index.css`, landscape block), so every name is
   clear of the dock. `timed-player-layout.spec.ts`.
-- The routine list is to read, never to jump: rows are not buttons.
+- The routine list is to read, never to jump: rows are not buttons. Its boxes are `RoutineSection`, shared with the
+  builder and the review; the workout shows once. A picture's corner counts the rounds really done, over the
+  whole routine (`roundsDone`); the current round is told by the highlight and muted names, never a second mark.
 - The finish shows only for a run that reached its end, once, before the review. Its Exercises count
   is exercises done.
 - Minimized, the SessionBar is the mini player (`frontend-core.md`).

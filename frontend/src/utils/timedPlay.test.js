@@ -21,11 +21,13 @@ import {
   removePerson,
   resultsFor,
   resume,
+  roundsDone,
   segmentsOf,
   skip,
   stepAlertsFrom,
   toggleCheck,
   viewOf,
+  wasSkipped,
 } from './timedPlay';
 
 const T0 = 1_700_000_000_000;
@@ -450,5 +452,43 @@ describe('dropping out and coming back', () => {
     const back1 = addPerson(removePerson(three, 1, AT_STEP_1), { personId: 1, runKey: 'r1' }, AT_STEP_1 + s(5));
     expect(back1.people.map((p) => p.personId)).toEqual([1, 2, 3]);
     expect(back1.people[0].to).toBeNull();
+  });
+});
+
+describe('roundsDone', () => {
+  const steps = [
+    { baseIndex: 0 },
+    { baseIndex: 1, round: 1 },
+    { baseIndex: 1, round: 2 },
+    { baseIndex: 1, round: 3 },
+  ];
+  const did = { seconds: 40, skipped: false };
+  const skipped = { seconds: null, skipped: true };
+
+  it('counts the rounds really done: a skipped one never does', () => {
+    const run = { steps, results: { 0: { 7: did }, 1: { 7: did }, 2: { 7: skipped } } };
+    expect(roundsDone(run, 0)).toEqual({ done: 1, of: 1 });
+    expect(roundsDone(run, 1)).toEqual({ done: 1, of: 3 });
+    expect(wasSkipped(run, 2)).toBe(true);
+    expect(wasSkipped(run, 1)).toBe(false);
+    expect(wasSkipped(run, 3)).toBe(false); // not reached yet
+  });
+
+  it('counts a family\u2019s round once anyone did it', () => {
+    const run = { steps, results: { 1: { 7: skipped, 8: did } } };
+    expect(roundsDone(run, 1)).toEqual({ done: 1, of: 3 });
+    expect(wasSkipped(run, 1)).toBe(false);
+  });
+
+  it('takes a round off while Back has it open, and gives it back when it is left as a skip', () => {
+    const now = 1_000_000;
+    const loop = [1, 2].map((round) => ({ baseIndex: 0, section: 'main', round, stepMode: 'until_done', targets: {} }));
+    let run = createRun({ key: 'k', routineId: 1, steps: loop, rounds: 2, people: [{ personId: 7, runKey: 'k7' }], now });
+    run = done(skip(run, now + 1_000), now + 40_000);
+    expect(roundsDone(run, 0)).toEqual({ done: 1, of: 2 });
+    run = back(run, now + 41_000);
+    expect(roundsDone(run, 0)).toEqual({ done: 0, of: 2 });
+    run = skip(run, now + 42_000);
+    expect(roundsDone(run, 0)).toEqual({ done: 1, of: 2 });
   });
 });

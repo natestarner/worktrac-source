@@ -2,13 +2,14 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 import SectionLabel from '../shared/SectionLabel';
 import { IconRepeat } from '../shared/icons';
 
-// The pieces the routine builder and the routine review draw alike (the review hand-off: the review
-// is the builder's look). One copy each, so the two screens cannot drift apart.
+// The pieces the routine builder, the player's routine list and the routine review draw alike (the
+// review hand-off: the review is the builder's look). One copy each, so the screens cannot drift apart.
 
 // One section of a routine: a bare heading (no "Plays once" on either screen: Nate, Dec 9 for the
 // builder, Dec 13 for the review), and its steps in one container. A repeating Workout is the accent box, "Repeats N times" at its
-// top; `footer` goes at its foot (the builder's round rest).
-export function RoutineSection({ heading, rounds = 1, repeats = false, count, footer, children }) {
+// top; `footer` goes at its foot (the rest between rounds). `status` takes the exercise count's place
+// (the player's "Round 2 of 3").
+export function RoutineSection({ heading, rounds = 1, repeats = false, count, status, footer, children }) {
   return (
     <div className="routine-section" role="group" aria-label={heading}>
       <SectionLabel className="routine-section-head">
@@ -19,15 +20,23 @@ export function RoutineSection({ heading, rounds = 1, repeats = false, count, fo
           <p className="routine-repeats-label">
             <IconRepeat size={14} />
             <strong>Repeats {rounds} times</strong>
-            <span>
-              {count} {count === 1 ? 'exercise' : 'exercises'}
-            </span>
+            <span>{status ?? `${count} ${count === 1 ? 'exercise' : 'exercises'}`}</span>
           </p>
         )}
         <ol className="routine-steps">{children}</ol>
         {footer}
       </div>
     </div>
+  );
+}
+
+// "Rest between rounds 1:00" at the foot of the repeating box, to read (the builder's own is a button).
+export function RoundRestLine({ value }) {
+  return (
+    <p className="routine-round-rest">
+      <span>Rest between rounds</span>
+      <span className="routine-round-rest-value">{value}</span>
+    </p>
   );
 }
 

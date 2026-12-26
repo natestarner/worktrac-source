@@ -297,6 +297,13 @@ describe('ExerciseDetail with a self-paced target', () => {
     expect(screen.getByText('Target').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
   });
 
+  it('gives a target the row to itself until there is a best', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
+  });
+
   it('picks out the next set’s pill where the sets differ, and none once they are done', async () => {
     const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
     expect(await screen.findByText('55×10')).toHaveClass('set-pill--next');

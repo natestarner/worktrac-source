@@ -115,5 +115,5 @@ test('Return in the Add a person name field adds them', async ({ page, request }
   await name.fill('Sam');
   await name.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toBeVisible();
+  await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toBeVisible();
 });

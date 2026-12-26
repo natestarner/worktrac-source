@@ -1716,6 +1716,15 @@ p.routine-round-rest {
   cursor: default;
 }
 
+/* To read, not to tap: no accent. */
+p.routine-round-rest {
+  margin: 0;
+}
+
+p.routine-round-rest .routine-round-rest-value {
+  color: var(--color-muted);
+}
+
 /* The whole row but the grip opens the step's sheet. */
 .routine-step-open {
   display: flex;
@@ -3643,6 +3652,7 @@ button.search-trigger:active {
    visible`, which overrides a hidden ancestor (fixed in Button.jsx too). The bar is position: fixed,
    so removing it moves nothing on the page, and the space .app-shell reserves for it is a token,
    not a measurement. */
+:root[data-bars-wait] .session-bar,
 .app-shell:has(.exercise-filter-input:focus) .session-bar {
   display: none;
 }
@@ -10426,33 +10436,15 @@ button.person-row {
   flex: none;
 }
 
-/* The whole routine, in a sheet. */
-.plan-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.plan-heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--color-muted);
-}
-
-.plan-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+/* The whole routine, in a sheet: the builder's sections and containers (.routine-section, .routine-list). */
+.plan-item {
+  padding: var(--space-1);
 }
 
 .plan-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-2);
   border-radius: var(--radius-md);
 }
@@ -10472,23 +10464,16 @@ button.person-row {
   display: inline-flex;
 }
 
+/* Big enough that the badge on its corner leaves the figure to be seen. */
 .plan-thumb .exercise-thumb {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
-.plan-check {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--color-success);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.plan-thumb .routine-run-sets,
+.plan-thumb .routine-run-check {
+  top: -8px;
+  right: -10px;
 }
 
 .plan-text {
@@ -10521,13 +10506,14 @@ button.person-row {
 .plan-tag {
   font-size: var(--text-2xs);
   padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md); /* a pill on one line, a box when every round's target wraps */
   border: 1px solid var(--person-color);
   color: var(--color-text);
 }
 
 .plan-time {
   flex: none;
+  margin-left: calc(-1 * var(--space-2)); /* the room is for three rounds of targets on one line */
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
@@ -10540,15 +10526,9 @@ button.person-row {
 
 .plan-rest {
   margin: 0;
-  padding-left: calc(40px + var(--space-3) + var(--space-2));
+  padding: var(--space-1) 0 var(--space-1) calc(44px + var(--space-4) + var(--space-2));
   font-size: var(--text-xs);
   color: var(--color-muted);
-}
-
-/* The rest between rounds, under the workout's last step: not indented like a step's own rest. */
-.plan-rest--round {
-  margin-top: var(--space-2);
-  padding-left: var(--space-2);
 }
 
 /* The finish. */
@@ -11612,7 +11592,8 @@ button.person-row {
    `display: none` for the reason at `.exercise-filter-input` above. The room they take stays reserved
    (.app-shell's padding), so nothing on the page moves when they go or come back. Fields that open no
    keyboard are left out, the read-only Time box with them: it opens a wheel, and the bars coming back
-   as a finger landed on Log set took the tap. */
+   as a finger landed on Log set took the tap.
+   `data-bars-wait` keeps them away until the tap that ends the typing is over (lib/bottomBarsWait.js). */
 @media (max-width: 599px), (hover: none) and (pointer: coarse) {
   .app-shell:has(
       input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [readonly]):focus,
@@ -11625,6 +11606,7 @@ button.person-row {
 }
 
 @media (max-width: 599px) {
+  :root[data-bars-wait] .tabs-nav-bar,
   .app-shell:has(
       input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [readonly]):focus,
       textarea:focus,
@@ -11810,8 +11792,9 @@ button.person-row {
   color: #fff;
 }
 
-/* A target's sets, in the check's corner until it becomes the check: "×3", then "1/3". Quiet until the
-   first set is in. As tall as the check, so the change is a change of face and not of place. */
+/* A target's sets (the timed player's list: an exercise's rounds), in the check's corner until it becomes
+   the check: "×3", then "1/3". Quiet until the first is in. As tall as the check, so the change is a
+   change of face and not of place. */
 .routine-run-sets {
   position: absolute;
   right: -6px;

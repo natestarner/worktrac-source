@@ -986,6 +986,17 @@ save (phase 5), so in-player logging can later go through the same save path. It
   when the run moves on). The Next bar's Done moves everyone on, checked or not, and its time counts.
 - **The routine list (the progress bar's sheet) is to read, never to jump**: its rows are not
   buttons. Back/Skip move the run.
+  It is drawn in the builder's and the review's containers (`RoutineSection`, Nate, 2026-12-26: a line of
+  words said the workout repeats, where the other two screens put a box around it). The workout is there
+  once, not once per round: its box carries "Repeats 3 times" and, while it is under way, "Round 2 of 3" in
+  the exercise count's place.
+- **Its pictures count rounds across the whole routine** (`ProgressBadge`, the self-paced card's own; Nate,
+  2026-12-26): "×3", "1/3", "2/3", then the check once every round is done. A warm-up, a cool-down and a
+  single round have only the check. It counts what was really done (`timedPlay.js#roundsDone`): a skipped
+  round never counts, so that exercise ends on "2/3"; one Back reopened comes off until it is left again; in
+  a family run a round counts once anyone did it, as on the finish. The round under way has no mark of its
+  own: the current step is highlighted, the ones behind it are muted, and a skipped one says "Skipped" where
+  its time was.
 - **The finish shows only for a run that reached its end** (`finished`, set by `moveOn`; End never
   sets it), once (`celebrated`), before the review.
 - **Lanes list everyone, always** (the player hand-off, replacing Dec 7's "no targets on the
