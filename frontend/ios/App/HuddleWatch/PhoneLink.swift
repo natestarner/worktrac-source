@@ -18,9 +18,9 @@ final class PhoneLink: NSObject, ObservableObject {
 
     private override init() {
         workout = (try? JSONDecoder().decode(WatchWorkout.self, from: Data(contentsOf: file))) ?? WatchWorkout()
+        super.init()
         // One stored by an earlier build still has the plan inside.
         if let plan = Self.plan(try? Data(contentsOf: planFile)) { workout.restore(plan) }
-        super.init()
         #if DEBUG
         if Demo.screen != nil {
             workout = Demo.workout()
