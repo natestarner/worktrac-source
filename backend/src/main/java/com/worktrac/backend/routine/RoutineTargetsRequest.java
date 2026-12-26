@@ -31,6 +31,8 @@ public record RoutineTargetsRequest(
             @DecimalMin(value = "0", message = "must be 0 or greater")
         @DecimalMax(value = WeightLimits.MAX, message = WeightLimits.MESSAGE) BigDecimal targetWeight,
             @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
-            @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit) {
+            @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit,
+            // A different target for each set (TargetSet): null leaves what is there.
+            @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets) {
     }
 }

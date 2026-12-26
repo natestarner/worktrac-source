@@ -1,13 +1,18 @@
 package com.worktrac.backend.routine;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One person's own targets for one step of a routine ("Your targets", V139, phase 2a): the ONE home
@@ -44,6 +49,12 @@ public class RoutineStepTarget {
 
     @Column(name = "target_unit", length = 2)
     private String targetUnit;
+
+    // A different target for each set (V176): positions 2 and up, this row being the first. Empty when
+    // the one target is for every set. Always read with its target (RoutineStepTargetRepository).
+    @OneToMany(mappedBy = "target", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position")
+    private List<RoutineStepTargetSet> laterSets = new ArrayList<>();
 
     protected RoutineStepTarget() {
     }
@@ -84,7 +95,41 @@ public class RoutineStepTarget {
         this.targetUnit = weight == null ? null : unit;
     }
 
+    /** Nothing planned at all. A blank first set with later ones after it is still a plan. */
     public boolean isEmpty() {
-        return targetWeight == null && targetReps == null;
+        return targetWeight == null && targetReps == null && laterSets.isEmpty();
+    }
+
+    TargetValues firstSet() {
+        return new TargetValues(targetWeight, targetReps, targetUnit);
+    }
+
+    /** Every set's target from the first, or an empty list when the one target is for all of them. */
+    List<TargetValues> everySet() {
+        if (laterSets.isEmpty()) {
+            return List.of();
+        }
+        List<TargetValues> all = new ArrayList<>();
+        all.add(firstSet());
+        laterSets.forEach(set -> all.add(set.values()));
+        return all;
+    }
+
+    /**
+     * The sets after the first become exactly {@code values}. Rows are changed in place by position:
+     * replacing them would insert before Hibernate deletes, against the unique (target, position).
+     */
+    void setLaterSets(List<TargetValues> values) {
+        laterSets.removeIf(set -> set.getPosition() > values.size() + 1);
+        for (int i = 0; i < values.size(); i++) {
+            int position = i + 2;
+            RoutineStepTargetSet row = laterSets.stream().filter(s -> s.getPosition() == position).findFirst()
+                    .orElse(null);
+            if (row == null) {
+                row = new RoutineStepTargetSet(this, position);
+                laterSets.add(row);
+            }
+            row.set(values.get(i));
+        }
     }
 }

@@ -148,7 +148,7 @@ export default function ExerciseDetail({
   // timed routine: "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
     [
-      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds }),
+      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
       prescribedTimed ? prescribed?.note?.trim() : null,
     ]
       .filter(Boolean)

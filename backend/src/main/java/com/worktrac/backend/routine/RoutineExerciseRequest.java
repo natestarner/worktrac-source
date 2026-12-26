@@ -1,6 +1,7 @@
 package com.worktrac.backend.routine;
 
 import com.worktrac.backend.common.WeightLimits;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * One exercise in a routine, with an optional prescribed target.
@@ -51,7 +53,10 @@ public record RoutineExerciseRequest(
         @Size(max = 200, message = "must be 200 characters or fewer") String note,
         // The step's section (V147): warmup, main or cooldown. Null is a build from before sections,
         // and the server keeps what each kept step has (a new step is main).
-        @Pattern(regexp = "warmup|main|cooldown", message = "must be warmup, main or cooldown") String section) {
+        @Pattern(regexp = "warmup|main|cooldown", message = "must be warmup, main or cooldown") String section,
+        // This person's different target for each set (V176; a round, on a timed routine), from the first.
+        // Null is a build from before it: the server keeps the sets they planned (TargetSet).
+        @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets) {
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
     public StepSettings settings() {

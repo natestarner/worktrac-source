@@ -591,10 +591,41 @@ describe('RoutineBuilder: family routines', () => {
     await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
     expect(updateRoutine).not.toHaveBeenCalled();
     expect(saveRoutineTargets).toHaveBeenCalledWith(7, 12, [
-      { stepId: 51, targetWeight: 42.5, targetReps: null, targetUnit: 'lb' },
+      { stepId: 51, targetWeight: 42.5, targetReps: null, targetUnit: 'lb', targetSets: [] },
       { stepId: 52, targetWeight: 20, targetReps: 12, targetUnit: 'lb' },
     ]);
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Targets saved'));
+  });
+
+  it('plans a different weight and reps each round behind one switch, and saves them', async () => {
+    withEarlyAccess();
+    useRoutines.mockReturnValue({ routines: [push, { ...familyNight, rounds: 3 }], loading: false, refetch: vi.fn() });
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
+    const group = screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
+    const box = (what, round) => within(group).getByLabelText(`Target ${what}, round ${round}: Dumbbell Curl (2 of 2)`);
+    expect(within(group).getByText('Every round')).toBeInTheDocument();
+    fireEvent.click(within(group).getByRole('switch', { name: 'Different weight and reps each round' }));
+    expect(within(group).queryByText('Every round')).not.toBeInTheDocument();
+    expect(box('weight', 3)).toHaveValue('20');
+    fireEvent.change(box('weight', 2), { target: { value: '25' } });
+    fireEvent.change(box('reps', 2), { target: { value: '10' } });
+    fireEvent.change(box('weight', 3), { target: { value: '30' } });
+    fireEvent.change(box('reps', 3), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText(/20×12, 25×10, 30×8 lb/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
+    const set = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: 'lb' });
+    expect(saveRoutineTargets.mock.calls[0][2][1]).toEqual({ stepId: 52, ...set(20, 12), targetSets: [set(20, 12), set(25, 10), set(30, 8)] });
+  });
+
+  it('offers no switch where nothing repeats, or for a hold', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
+    expect(screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' })).toHaveTextContent('Target');
+    expect(screen.queryByRole('switch', { name: /each round/ })).not.toBeInTheDocument();
   });
 
   it('half-typed numbers are never saved', () => {
