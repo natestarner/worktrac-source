@@ -138,7 +138,7 @@ struct DetailView: View {
     }
 
     private func row(_ i: Int, _ set: WatchPlan.SetFacts) -> some View {
-        Button { nav.path.append(.edit(i)) } label: {
+        Button { nav.path.append(.edit(set)) } label: {
             HStack {
                 Text("Set \(i + 1)").font(.callout.weight(.semibold))
                 Spacer(minLength: 0)
@@ -157,31 +157,31 @@ struct DetailView: View {
 /// The same two numbers and the crown, for a set already logged.
 struct EditSetView: View {
     let person: WatchPlan.Person
-    let index: Int
+    /// As it was when they opened it. Its place in the list can change meanwhile.
+    let opened: WatchPlan.SetFacts
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var nav: Nav
     @State private var draft: WatchWorkout.Draft?
 
     private var step: WatchPlan.Step? { phone.workout.step(person.id) }
     private var fact: WatchPlan.SetFacts? {
-        guard let step = step else { return nil }
-        let sets = phone.workout.today(person.id, step.exerciseId)
-        return sets.indices.contains(index) ? sets[index] : nil
+        step.flatMap { phone.workout.find(opened, person.id, $0.exerciseId) }
     }
 
     var body: some View {
         if let step = step, let fact = fact {
-            let held = WatchWorkout.Draft(weight: fact.weight, reps: fact.reps, seconds: fact.seconds ?? 30)
+            let held = WatchWorkout.Draft(fact)
+            let number = (phone.workout.today(person.id, step.exerciseId).firstIndex(of: fact) ?? 0) + 1
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("Set \(index + 1)").font(.headline).foregroundStyle(Color.title).layoutPriority(1)
+                    Text("Set \(number)").font(.headline).foregroundStyle(Color.title).layoutPriority(1)
                     Text(step.name).font(.footnote).foregroundStyle(Color.muted)
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 3)
                 NumberBoxes(numbers: Binding(get: { draft ?? held }, set: { draft = $0 }), step: step, person: person, unit: phone.workout.plan?.unit ?? "lb")
                 HStack(spacing: 6) {
-                    Button("Delete") { nav.ask(.deleteSet(index)) }.buttonStyle(Pill(size: .callout))
+                    Button("Delete") { nav.ask(.deleteSet(fact)) }.buttonStyle(Pill(size: .callout))
                     Button("Save") { save(fact, step) }.buttonStyle(Pill(primary: true, size: .callout)).doubleTap()
                 }
             }

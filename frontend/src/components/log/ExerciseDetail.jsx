@@ -82,6 +82,7 @@ import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
+import { EMPTIED, leaveNumberBox } from '../../utils/typedNumber';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import CustomFieldEditorModal from '../shared/CustomFieldEditorModal';
 import ConfigureExerciseModal from '../shared/ConfigureExerciseModal';
@@ -943,15 +944,19 @@ export default function ExerciseDetail({
   // numbers on a fresh mount -- painting those would assert "this is your history for this
   // exercise", which is false. Reps gets a null state for the same reason weight has one: an
   // honest blank beats another exercise's rep count.
-  const [weightTyping, setWeightTyping] = useState(false);
-  const [repsTyping, setRepsTyping] = useState(false);
+  // What each box holds while it is being typed in ('typed', 'empty'), else null.
+  const [weightTyping, setWeightTyping] = useState(null);
+  const [repsTyping, setRepsTyping] = useState(null);
   // Which exercise "+ Add weight" was tapped on (N32): by id, since a routine swaps the exercise
   // without remounting this screen. Compared through resolveExerciseId, like the draft's stamp: a new
   // exercise's temp id becomes its real one when the create syncs, and the box must not close then.
   const [addWeightFor, setAddWeightFor] = useState(null);
   // A number still blank in their draft was not known when they set the other one, so it is filled in
   // once it is. Without that, a weight typed before last time had loaded left Reps at a dash for good.
-  const shownWeightOrBlank = (userOwnsDraft ? weightDraft : null) ?? prefill?.weight ?? null;
+  // A box they emptied stays empty instead, and Log set asks for its number (Nate, 2026-12-26).
+  const weightEmptied = userOwnsDraft && weightDraft === EMPTIED;
+  const repsEmptied = userOwnsDraft && repsDraft === EMPTIED;
+  const shownWeightOrBlank = weightEmptied ? null : ((userOwnsDraft ? weightDraft : null) ?? prefill?.weight ?? null);
   // ## A first set asks for its weight according to the exercise's load type (decided 2026-11-24)
   //
   // Blank means no history to fill in from: this person's first set of this exercise, nothing
@@ -980,13 +985,14 @@ export default function ExerciseDetail({
   // with no connection), it asks too: typing the number is always a way on.
   // A number being typed counts: it commits on blur, which the tap on Log set itself causes, so the
   // button must already be enabled when that tap lands (`log-workout.spec.ts`, "no blur first").
-  const needsWeight = !bodyweightLoad && (blankIsKnown || cannotKnow) && shownWeight == null && !weightTyping;
+  const weightBlank = !bodyweightLoad && (weightTyping === 'empty' || (shownWeight == null && weightTyping == null));
+  const needsWeight = weightBlank && (blankIsKnown || cannotKnow || weightEmptied || weightTyping === 'empty');
   // N32 (Duet loop 5): on a bodyweight move the weight stepper ("lb added") is hidden behind
   // "+ Add weight" until it is asked for on this exercise, or there is added weight to show (a
   // prefill from last time, or a typed value). Hidden, the weight logs as 0, as a blank always has.
   // Cardio with a distance has no "+ Add weight": a run in a vest is rare, so its switch is in Customize.
   const showWeightStepper = !bodyweightLoad || resolveExerciseId(addWeightFor) === resolveExerciseId(exercise.id) || (shownWeight ?? 0) > 0;
-  const shownReps = (userOwnsDraft ? repsDraft : null) ?? prefill?.reps ?? null;
+  const shownReps = repsEmptied ? null : ((userOwnsDraft ? repsDraft : null) ?? prefill?.reps ?? null);
   const shownDuration = userOwnsDraft ? durationDraft : (prefill?.durationSeconds ?? null);
   // A distance is optional, so a blank one stays blank and never waits for anything. Its unit is the one
   // this exercise was last logged in (computePrefillDraft), until "Distance in" changes it here.
@@ -1014,12 +1020,13 @@ export default function ExerciseDetail({
   // no earlier one to fill in from, so the words can't flash over a real one. A bodyweight move with no
   // weight is not missing one: "+ Add weight" is there instead of a box.
   const needsTime = isDuration && shownDuration == null && !holdRunning;
-  const needsReps = !isDuration && shownReps == null && !repsTyping;
-  const missing = needsTime || needsReps || (!bodyweightLoad && shownWeight == null && !weightTyping);
+  const repsBlank = !isDuration && (repsTyping === 'empty' || (shownReps == null && repsTyping == null));
+  const needsReps = repsBlank && (blankIsKnown || cannotKnow || repsEmptied || repsTyping === 'empty');
+  const missing = needsTime || repsBlank || weightBlank;
   const missingLabel = needsWeight ? 'Enter a weight'
-    : !missing || !(blankIsKnown || cannotKnow) ? null
-    : needsTime ? 'Enter a time'
-    : 'Enter reps';
+    : needsTime && (blankIsKnown || cannotKnow) ? 'Enter a time'
+    : needsReps ? 'Enter reps'
+    : null;
   const pace = distanceStyle && !holdRunning
     ? paceParts({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceStyle)
     : null;
@@ -1029,8 +1036,8 @@ export default function ExerciseDetail({
   const commitDraft = (patch) =>
     setDraft({
       exerciseId: exercise.id,
-      weight: shownWeight,
-      reps: shownReps,
+      weight: weightEmptied ? EMPTIED : shownWeight,
+      reps: repsEmptied ? EMPTIED : shownReps,
       durationSeconds: shownDuration,
       ...(distanceStyle ? { distance: shownDistance, distanceUnit } : {}),
       ...patch,
@@ -1038,6 +1045,10 @@ export default function ExerciseDetail({
       source: 'user',
     });
 
+  // Added weight on a bodyweight move is the one box that may be left empty: that is none.
+  function changeWeight(weight) {
+    commitDraft({ weight: weight != null ? clampWeight(weight) : bodyweightLoad ? 0 : EMPTIED });
+  }
   function decWeight() {
     commitDraft({ weight: Math.max(0, Math.round((weightValue - weightStep) * 2) / 2) });
   }
@@ -1064,7 +1075,7 @@ export default function ExerciseDetail({
   }
   function changeSecond(value) {
     if (!isDuration) {
-      commitDraft({ reps: Math.max(0, Math.round(value)) });
+      commitDraft({ reps: value == null ? EMPTIED : Math.max(0, Math.round(value)) });
       return;
     }
     // null is the picker's cleared state, and it is deliberately NOT clamped up to the minimum:
@@ -1160,7 +1171,7 @@ export default function ExerciseDetail({
   function handleLogSet() {
     // The button is disabled while a number is missing; this is the backstop for a keyboard Enter or a
     // click that raced the render.
-    if (missing) return;
+    if (missing || leaveNumberBox()) return;
     // A running hold is the value being logged -- take it rather than the stale draft, and clear
     // the timer so the next set starts from zero.
     let loggedDuration = durationValue;
@@ -1934,7 +1945,7 @@ export default function ExerciseDetail({
                 // the set.
                 // And capped at the column (FIELD_LIMITS.maxWeight) for the same reason: over it
                 // the server answers 400 and the queued set is lost (Duet, 2026-12-18).
-                onChange={(weight) => commitDraft({ weight: clampWeight(weight) })}
+                onChange={changeWeight}
                 atMin={weightValue <= 0}
                 max={FIELD_LIMITS.maxWeight}
               />
@@ -1953,6 +1964,7 @@ export default function ExerciseDetail({
                 // Named under its number only beside a distance, where a bare second number would be a puzzle.
                 unit={isDuration ? (distanceStyle ? 'time' : undefined) : 'reps'}
                 hideLabel
+                highlight={needsReps && (repsEmptied || repsTyping === 'empty')}
                 value={isDuration ? displayedDuration : shownReps}
                 displayValue={isDuration && displayedDuration != null ? formatRestTime(displayedDuration) : undefined}
                 onPick={isDuration && !holdRunning ? () => setShowDurationPicker(true) : undefined}
@@ -1985,10 +1997,12 @@ export default function ExerciseDetail({
                 label={weightLabel(loadType, defaultUnit)}
                 unit={bodyweightLoad ? `${defaultUnit} added` : defaultUnit}
                 hideLabel
+                highlight={needsWeight}
+                onTypingChange={setWeightTyping}
                 value={shownWeight}
                 onDec={decWeight}
                 onInc={incWeight}
-                onChange={(weight) => commitDraft({ weight: clampWeight(weight) })}
+                onChange={changeWeight}
                 atMin={weightValue <= 0}
                 max={FIELD_LIMITS.maxWeight}
               />
