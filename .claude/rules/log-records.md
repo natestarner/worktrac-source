@@ -62,6 +62,7 @@ it works in all four connectivity modes.
 ## The "Last time" card's second page (best-volume workout)
 
 - **Display only**: `prefill` reads `lastSession` whichever page is up.
+- **In a self-paced routine with a target, Target is the first page**, and the card opens on it at each step.
 - Offered only when the two sessions differ; `bestVolumeSession` is null until two earlier sessions
   exist. `mergeBestVolumeSessionWithHistory` always returns one of its inputs.
 - **State follows the scroll** (`handleLastCardScroll`); `pagerScrollTarget` makes it ignore the

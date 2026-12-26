@@ -84,14 +84,17 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 - **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
   recorded synchronously. An off-script set credits the first position only if none is recorded.
+  **A step with a target number of sets is done at that many**, counted from `routineSets` (sets logged
+  at that step in this run, nothing from outside it); its picture reads ×3, 1/3, then the check.
 - **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
   save and `history`'s refetch, so a step just logged would count as skipped.
-- Un-greening is explicit (Remove on "This workout"); deleting sets one by one leaves it done.
+- Un-greening is explicit: Remove on "This workout", or deleting the last set logged at that step.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
   nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
-- **The Target line is text and NEVER prefills anything**, read by position. On a timed routine it
-  adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
+- **On a self-paced routine the target is the summary card's FIRST page** (`TargetPage`) and what each set
+  starts from (`log-entry.md`); there is no Target line. Only at the step's own exercise.
+- **The Target line is a TIMED routine's, is text and never prefills**, read by position. It adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
 - **While the player runs someone's routine** (`inPlayer`): no routine card, no Target line, no rest
   timer, and a set logged carries the player's step (`playerStepIdFor`). See `timed-player.md`.
 

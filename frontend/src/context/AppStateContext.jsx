@@ -560,13 +560,14 @@ export function reducer(state, action) {
     }
     // One set deleted. With none left at its step (`index`), the step is not done either.
     case 'FORGET_ROUTINE_SET': {
-      const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
+      const personId = action.personId ?? state.activePersonId;
+      const active = state.byPerson[personId] || PERSON_DEFAULTS;
       const sets = active.routineSets ?? [];
       const gone = sets.find((s) => s.id === action.id);
       if (!gone) return state;
       const routineSets = sets.filter((s) => s !== gone);
       const left = routineSets.some((s) => s.stepId === gone.stepId);
-      return updateActive(state, {
+      return updatePerson(state, personId, {
         routineSets,
         routineLoggedSteps: left ? active.routineLoggedSteps : active.routineLoggedSteps.filter((i) => i !== action.index),
       });
@@ -855,7 +856,7 @@ export function AppStateProvider({ children }) {
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),
       recordRoutineStepLogged: (index, set = null) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index, set }),
       forgetRoutineStepsLogged: (indexes, stepIds) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes, stepIds }),
-      forgetRoutineSet: (id, index) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index }),
+      forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),
       applyWatchRoutineSets: (personId, sets) => dispatch({ type: 'APPLY_WATCH_ROUTINE_SETS', personId, sets }),
       startEditingSession: (session) => dispatch({ type: 'START_EDITING_SESSION', session }),
       updateEditingSession: (session, personId) => dispatch({ type: 'UPDATE_EDITING_SESSION', session, personId }),

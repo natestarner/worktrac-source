@@ -882,8 +882,14 @@ earlier exercise as complete.
   it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
   intermittently; delaying `/history` reproduces it every time.
 - **Un-greening is explicit:** Remove on "This workout" forgets that exercise's steps
-  (`FORGET_ROUTINE_STEPS_LOGGED`). Deleting sets one by one on the exercise screen leaves the step
-  done — accepted, not an oversight.
+  (`FORGET_ROUTINE_STEPS_LOGGED`), and so does deleting the last set logged at a step
+  (`FORGET_ROUTINE_SET`). Until 2.4 that one was left done; counting sets made it easy to get right.
+- **A step with a target number of sets is done at that many.** `routineSets` (`[{ id, stepId }]`, beside
+  `routineLoggedSteps`) holds the sets logged at each step of this run, by the device's own name for
+  them, so counting never waits for the server and never loses a set between its save and `history`'s
+  refetch. Nothing logged outside the routine counts. Part-way is neither done nor skipped: stopping
+  early is the person's call. A run saved by a build without `routineSets` counts one set for each
+  recorded step.
 - **Skipped = not done and before the furthest point reached** (the later of the current step and
   the last done one), so going back to fill a gap leaves the steps in between reading as skipped.
 - **A step opens at its top** (`useStepSlide`'s `scrollTo`; Duet, 2026-12-25). Next is always in reach in
@@ -895,7 +901,25 @@ earlier exercise as complete.
   icon, not colour alone. Use `aria-label` rather than an `sr-only` span: browsers differ on
   whitespace around a visually hidden span, and e2e selects pills by exact name.
 
-### The Target line: what the routine prescribes here, shown and NEVER prefilled
+### A self-paced routine's targets: the card's first page, and what each set starts from
+
+Nate's three rules (2026-12-25), after a first design put a Target line and a set counter on the screen:
+
+1. The target is the **first page of the "Last time" card**, not another line: "55 lb × 8", "Set 2 of 3",
+   then "All 3 sets done". Where the sets differ each is a pill with the next one tinted, and a shared
+   unit goes on the label ("Target · lb"): repeated in every pill it stacked them one to a line on a
+   phone and pushed Log set under the bar.
+2. The **picture's corner** counts: ×3 until the first set, 1/3, then the check.
+3. **A set with a target starts at it, always.** Not at the weight just lifted, not at last time's. Without
+   one, everything is as it was. This replaces "a target never prefills": what the 2026-08-12 incident
+   was about is a prefill replacing a number somebody TYPED, and that still can't happen, because the
+   target is part of `prefill`, which the stamp already guards.
+
+A person sees only their own target, never a family routine's `sharedReps`. A hold has sets only. On an iPad on its side, and
+a short laptop window, the page loses a little air while a routine runs so Log set clears the bar
+(`index.css`, last block). Pinned by `parity-self-paced-targets.spec.ts` in every mode.
+
+### A timed routine's Target line: shown and NEVER prefilled
 
 `ExerciseDetail`'s Target line reads the routine step at `routineIndex` (`prescribed`, from
 `LogTab`; by position, never by exercise id, since a routine may repeat an exercise). It is text
@@ -905,8 +929,7 @@ and nothing else: it never writes the weight, reps or Time fields
 - **On a TIMED routine (phase 3) it also carries the step's time, the rest after it and the step
   note** ("Target 5:00 · rest 0:30 · Easy pace"): `prescribedTimed` / `prescribedRestSeconds` from
   `LogTab`, formatted by `timedSteps.js#formatStepTarget`, the one rule the builder uses too. The rest
-  is as it is RUN (`restAfter`: none after the last step). On any other routine it is the targets
-  alone, exactly as before.
+  is as it is RUN (`restAfter`: none after the last step). Any other routine has no line (above).
 - **Nothing counts down here, ever: the player does (phase 4).** Starting a timed
   routine opens the player (`components/timed/`, below) instead of today's routine flow, so this
   line shows the step's time only where the player is not running it. Don't start a timer from it.

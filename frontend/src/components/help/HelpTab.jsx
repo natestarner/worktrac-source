@@ -611,10 +611,9 @@ export default function HelpTab() {
           you&rsquo;re not hunting through the picker between sets.
         </p>
         <p>
-          That&rsquo;s deliberately all it is. A routine does <strong>not</strong> prescribe sets, reps
-          or weights, and it doesn&rsquo;t hold you to anything. It answers &ldquo;what&rsquo;s
-          next?&rdquo; while your hands are chalky and your phone is on the floor. What you actually
-          lift is whatever you log.
+          It answers &ldquo;what&rsquo;s next?&rdquo; while your hands are chalky and your phone is on
+          the floor. You can add targets, a number of sets with a weight and reps, but you don&rsquo;t have
+          to, and it never holds you to them. What you actually lift is whatever you log.
         </p>
 
         <h3 className="help-h3">Building one</h3>
@@ -632,6 +631,27 @@ export default function HelpTab() {
           on this device, even through a reload, and the <T>Routines</T> tab shows it under{' '}
           <strong>Unsaved changes</strong> until you <T>Continue</T> and save it, or tap{' '}
           <T>Discard</T>. Leaving the page with changes asks before throwing them away. <ChipWait />
+        </p>
+
+        <h3 className="help-h3">Targets</h3>
+        <p>
+          Targets are optional. Without them, the Log page fills in the weight and reps from last time.
+          To add some, open an exercise in the builder and tap <T>Add</T> beside <T>Your targets</T>.
+          Choose how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
+          <T>Different weight and reps each set</T> to give each set its own line. <T>Clear targets</T>{' '}
+          takes them off again.
+        </p>
+        <p>
+          When you do the routine, each set starts at its target. Leave the weight or reps blank and that
+          number comes from last time, as do any extra sets. Change a number and it stays changed until
+          you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
+          <T>Last time</T>. Each exercise&rsquo;s picture shows its sets, <T>&times;3</T>, then{' '}
+          <T>1/3</T>, then a check once they are all in. <T>Next</T> always works, however many you&rsquo;ve
+          done.
+        </p>
+        <p>
+          Targets belong to one person. Someone else in the same routine sets their own, from its{' '}
+          <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
 
         <h3 className="help-h3">A routine&rsquo;s own page</h3>
