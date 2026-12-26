@@ -450,9 +450,8 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Targets are the active person's OWN, and ride along on every save** (phase 2a,
   `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
   save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
-  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
-  routine (`routineDraft.js#showsTargets`) -- see "Family
-  routines" below.
+  on a rename. In an opened step of a self-paced routine they are one "Your targets: Add" row until asked
+  for -- see "Family routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -613,6 +612,15 @@ timed and cardio steps in routines", Phase 2.
     both come back until the save. The review parks its weights the same way (`timedReview.js#splitWeight`).
   - Only a Workout step with weight and reps, in a routine that repeats. The AI connector still reads and
     writes round 1.
+- **A number of sets (V180, `routine_step_targets.set_count`), for a self-paced step.** Null: no number. In a
+  save `targetSetCount` null keeps what is there (a build that doesn't know it) and 0 takes it off; the
+  limit is 20. A target may be a number of sets alone. Sets that differ are V176's rows, one per set.
+  Turning a routine Timed keeps the number unread, so turning it back loses nothing.
+- **The target as it was on the day (V181, `routine_run_targets`).** A plan is edited in place, so "did they
+  hit it?" can't be asked later without this. `RoutineTargets` copies the person's own targets
+  for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
+  view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
+  syncs, not the one the phone showed.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the

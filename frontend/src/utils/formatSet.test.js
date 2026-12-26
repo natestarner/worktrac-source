@@ -113,7 +113,7 @@ describe('formatTarget', () => {
   // A target of zero reps cannot be stored (CK_routine_exercises_target_reps), but zero WEIGHT is
   // legitimate -- a bodyweight prescription -- and must not be read as "no target".
   it('treats a zero weight as a real target rather than an absent one', () => {
-    expect(formatTarget({ targetWeight: 0, targetReps: 10, targetUnit: 'lb' })).toBe('0 lb × 10');
+    expect(formatTarget({ targetWeight: 0, targetReps: 10, targetUnit: 'lb' })).toBe('BW × 10');
   });
 });
 

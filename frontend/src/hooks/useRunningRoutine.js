@@ -15,7 +15,8 @@ import { useSessionEntries } from './useSessionEntries';
 // question as the routine card's Finish / End routine (Nate, 2026-12-06: ending a routine always
 // looks the same).
 export function useRunningRoutine(personId) {
-  const { activeRoutineId, routineIndex, routineLoggedSteps } = useAppState();
+  const place = useAppState();
+  const { activeRoutineId, routineIndex } = place;
   const { routines } = useRoutines(personId);
   const { exercises: catalog } = useExercises();
   const { session } = useLiveSession(personId);
@@ -28,7 +29,7 @@ export function useRunningRoutine(personId) {
   return {
     routine,
     index: routineIndex,
-    progress: progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries),
+    progress: progressOfRun(routine, place, sessionEntries),
     catalog,
   };
 }

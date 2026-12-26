@@ -17,7 +17,7 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { setWatchRunsWorkout } from '../../lib/watchRunning';
-import { takeWatchSets } from '../../lib/watchSets';
+import { takeWatchSets, watchTempId } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
@@ -54,11 +54,11 @@ export default function WatchSync() {
 function useTakeFromWatch(login) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { applyWatchRoutine, endRoutineFor, setRestTimer, watchRunsByPerson } = useAppState();
+  const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, setRestTimer, watchRunsByPerson } = useAppState();
   const timedPlay = useTimedPlay();
   const { startRestTimer, clearRestTimer } = useUI();
   const latest = useRef();
-  latest.current = { people, applyWatchRoutine, endRoutineFor, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
+  latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
 
   return useCallback((held) => {
     if (held.login !== login) return; // another sign-in's: native keeps it for them
@@ -87,6 +87,13 @@ function useTakeFromWatch(login) {
       app.endRoutineFor(personId, run.key);
       // Saved or thrown away on the Watch, so there is nothing left to review here.
       if (isTheirsAlone(app.timedPlay.run, personId, run.key)) app.timedPlay.clear({ ended: true });
+    }
+
+    // Which step each set was for, once the run it names is here.
+    for (const personId of new Set(sets.map((set) => set.personId))) {
+      app.applyWatchRoutineSets(personId, sets.filter((set) => set.personId === personId).map((set) => ({
+        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, undone: set.undone === true,
+      })));
     }
 
     // The rest that is still running, for whoever last logged on the Watch.

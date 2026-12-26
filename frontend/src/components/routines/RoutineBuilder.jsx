@@ -26,15 +26,18 @@ import {
   ROUNDS_MAX,
   SECTIONS,
   SECTION_NAMES,
+  SETS_MAX,
   STEP_NOTE_MAX,
   UNTIL_DONE,
   hasSections,
   needsTime,
-  roundTargets,
   roundsOf,
   routineTotalLines,
   sectionOf,
+  setCountOf,
   stepSummary,
+  stepTarget,
+  stepTargetText,
   targetFieldsFor,
   withStepDefaults,
 } from '../../utils/timedSteps';
@@ -56,6 +59,7 @@ import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
   appendExercises,
+  clearRowTarget,
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
@@ -73,10 +77,11 @@ import {
   setDraftRounds,
   setDraftTimed,
   setRowRoundTarget,
+  setRowSetCount,
   setRowSettings,
   setRowSplit,
   setRowTarget,
-  showsTargets,
+  splitTargets,
   targetUnitOf,
   targetsRequest,
 } from './routineDraft';
@@ -342,8 +347,6 @@ export default function RoutineBuilder() {
 
   const familyRoutines = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   const timedRoutines = hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES);
-  // Everyone's own targets, on a timed routine only (routineDraft.js#showsTargets).
-  const showTargets = showsTargets(draft);
   const targetsLabel =
     selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
       ? 'Your targets'
@@ -357,7 +360,6 @@ export default function RoutineBuilder() {
   return (
     <BuilderPage
       draft={draft}
-      showTargets={showTargets}
       targetsLabel={targetsLabel}
       // Already Family stays switchable off, wherever the household now stands.
       showFamilySwitch={draft.editable !== false && (canShare || !!draft.family)}
@@ -382,6 +384,8 @@ export default function RoutineBuilder() {
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       onSplitTargets={(key, on) => updateRoutineDraft((d) => setRowSplit(d, key, on))}
+      onSetCount={(key, count) => updateRoutineDraft((d) => setRowSetCount(d, key, count))}
+      onClearTarget={(key) => updateRoutineDraft((d) => clearRowTarget(d, key))}
       onRoundTarget={(key, index, patch) => updateRoutineDraft((d) => setRowRoundTarget(d, key, index, patch, account?.defaultUnit))}
       exerciseById={exerciseById}
       nameInputRef={nameInputRef}
@@ -409,7 +413,6 @@ export default function RoutineBuilder() {
 // in a bar at the top (Duet loop 5, N20); the total stays in a bar at the bottom of the page.
 function BuilderPage({
   draft,
-  showTargets,
   targetsLabel,
   showFamilySwitch,
   familyNeedsShared,
@@ -427,6 +430,8 @@ function BuilderPage({
   onTarget,
   onSplitTargets,
   onRoundTarget,
+  onSetCount,
+  onClearTarget,
   exerciseById,
   nameInputRef,
   nameError,
@@ -441,8 +446,6 @@ function BuilderPage({
 }) {
   const isEditing = draft.routineId != null;
   const locked = draft.editable === false;
-  // Locked with no targets to set, there is nothing to save.
-  const canSave = !locked || showTargets;
   const timed = !!draft.timed;
   const rounds = roundsOf(draft);
   // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
@@ -554,22 +557,18 @@ function BuilderPage({
           screen is the start of it. */}
       <div className="routine-builder-topbar">
         <button type="button" className="routine-builder-cancel pressable" onClick={onBack}>
-          {canSave ? 'Cancel' : '← Routines'}
+          Cancel
         </button>
         <h2 className="routine-builder-title">{locked ? draft.name : isEditing ? 'Edit routine' : 'New routine'}</h2>
-        {canSave ? (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onSave}
-            className="routine-builder-save"
-            aria-label={isEditing ? 'Save' : 'Save routine'}
-          >
-            Save
-          </Button>
-        ) : (
-          <span className="routine-builder-topbar-end" aria-hidden="true" />
-        )}
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={onSave}
+          className="routine-builder-save"
+          aria-label={isEditing ? 'Save' : 'Save routine'}
+        >
+          Save
+        </Button>
       </div>
 
       {/* The routine's own settings: the name, Family, Timed and Rounds, straight on the page (Nate,
@@ -579,8 +578,8 @@ function BuilderPage({
         <div className="routine-builder-settings">
           <p className="routine-builder-managed">
             <span className="routine-family-mark">{capitalize(vocab.group)}</span>{' '}
-            {draft.managedByName ? `${draft.managedByName} manages this routine.` : 'Someone else manages this routine.'}
-            {showTargets ? ` Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets.` : ''}
+            {draft.managedByName ? `${draft.managedByName} manages this routine.` : 'Someone else manages this routine.'}{' '}
+            {`Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets.`}
           </p>
         </div>
       ) : (
@@ -606,7 +605,7 @@ function BuilderPage({
                     {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
                     <strong>{capitalize(vocab.group)}</strong>
                     <span id="routine-family-help" className="routine-builder-switch-hint">
-                      Everyone in the {vocab.account} sees this routine{timed ? ' and sets their own targets' : ''}. Only you,
+                      Everyone in the {vocab.account} sees this routine and sets their own targets. Only you,
                       the {vocab.owner} and {vocab.manager}s change its steps.
                     </span>
                   </span>
@@ -618,7 +617,7 @@ function BuilderPage({
                   <span>
                     <strong>Timed</strong>
                     <span id="routine-timed-help" className="routine-builder-switch-hint">
-                      Countdowns, rest between steps, and everyone&rsquo;s own targets.
+                      Countdowns and rest between steps.
                     </span>
                   </span>
                   <Switch checked={timed} onChange={onTimed} label="Timed" />
@@ -679,6 +678,13 @@ function BuilderPage({
             {!structured ? (
               <>
                 <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
+                {/* Nate, 2026-12-25: a "tasteful little note" that a self-paced routine with no targets
+                    still fills in. Not on a timed one, whose player shows only the targets it has. */}
+                {!timed && (
+                  <p className="routine-targets-note">
+                    Targets are optional. Without them, Log fills in the weight and reps from last time.
+                  </p>
+                )}
                 <div className="routine-list">
                   <ol className="routine-steps">{rows.map((row, index) => stepRow({ row, index }, index, rows.length))}</ol>
                 </div>
@@ -747,7 +753,7 @@ function BuilderPage({
           locked={locked}
           timed={timed}
           lastInSection={!rows[editingIndex + 1] || sectionOf(rows[editingIndex + 1]) !== sectionOf(editingRow)}
-          showTargets={showTargets}
+          split={splitTargets(editingRow, draft)}
           targetsLabel={targetsLabel}
           defaultUnit={defaultUnit}
           onSettings={onSettings}
@@ -755,6 +761,8 @@ function BuilderPage({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onSetCount={onSetCount}
+          onClearTarget={onClearTarget}
           rounds={rounds}
           onPickTime={(key, field) => setTimeSheet({ key, field })}
           onDuplicate={(key) => {
@@ -886,7 +894,7 @@ function StepRow({ row, index, total, rounds, exercise, name, locked, timed, las
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const summary = [timed ? stepSummary(row, exercise, rounds) : '', row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const summary = [timed ? stepSummary(row, exercise, rounds) : stepTargetText(row, exercise), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
   const rest = timed && !lastInSection ? (row.restAfterSeconds > 0 ? row.restAfterSeconds : 0) : null;
 
   function handleKeyDown(event) {
@@ -960,7 +968,7 @@ function StepEditor({
   locked,
   timed,
   lastInSection,
-  showTargets,
+  split,
   targetsLabel,
   rounds,
   defaultUnit,
@@ -969,6 +977,8 @@ function StepEditor({
   onTarget,
   onSplitTargets,
   onRoundTarget,
+  onSetCount,
+  onClearTarget,
   onPickTime,
   onDuplicate,
   onRemove,
@@ -994,17 +1004,32 @@ function StepEditor({
           onPickTime={onPickTime}
         />
       )}
-      {showTargets && (
-        <StepTargets
+      {timed ? (
+        <TimedTargets
           row={row}
           exercise={exercise}
           position={position}
           label={targetsLabel}
           rounds={rounds}
+          split={split}
           defaultUnit={defaultUnit}
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+        />
+      ) : (
+        <SetTargets
+          row={row}
+          exercise={exercise}
+          position={position}
+          label={targetsLabel}
+          split={split}
+          defaultUnit={defaultUnit}
+          onTarget={onTarget}
+          onSplitTargets={onSplitTargets}
+          onRoundTarget={onRoundTarget}
+          onSetCount={onSetCount}
+          onClearTarget={onClearTarget}
         />
       )}
       {timed && !locked && <StepNote row={row} position={position} onSettings={onSettings} />}
@@ -1157,23 +1182,116 @@ function StepNote({ row, position, onSettings }) {
   );
 }
 
-// One person's own targets for one step ("Your targets", phase 2a; shown on a timed routine). The
-// draft holds numbers; each field keeps its own text so "12." can be typed on the way to "12.5".
-// Nothing half-typed is ever saved: a value that isn't a number yet leaves the draft as it was.
-//
-// A step that repeats can have a target per round (V176): the switch above the numbers turns its one
-// "Every round" line into a line each. Weight and reps go together, so a Time exercise has no switch.
-function StepTargets({ row, exercise, position, label, rounds, defaultUnit, onTarget, onSplitTargets, onRoundTarget }) {
-  // Which fields this exercise asks for (utils/timedSteps.js#targetFieldsFor): a rep exercise both,
-  // a weighted Time exercise (a carry) the weight, any other Time exercise neither. Unknown (a
-  // catalog still loading) asks both, as before.
-  const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
+// Which numbers a target asks for (utils/timedSteps.js#targetFieldsFor): a rep exercise both, a weighted
+// Time exercise (a carry) the weight, any other Time exercise neither. Unknown (a catalog still loading)
+// asks both.
+function fieldsOf(exercise) {
+  return exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
+}
+
+// One person's own targets for one step of a timed routine ("Your targets", phase 2a). A step that repeats
+// can have a target per round (V176): the switch above the numbers turns its one "Every round" line into a
+// line each. Weight and reps go together, so a Time exercise has no switch.
+function TimedTargets({ row, exercise, position, label, rounds, split, onSplitTargets, ...lines }) {
+  const fields = fieldsOf(exercise);
   if (!fields.weight && !fields.reps) return null;
-  const unit = targetUnitOf(row, defaultUnit);
   const repeats = rounds > 1 && sectionOf(row) === MAIN;
   const canSplit = repeats && fields.weight && fields.reps;
-  const each = canSplit ? roundTargets(row, rounds) : null;
+  const each = canSplit ? split : null;
   const inherited = !each && fields.reps && row.targetReps == null && row.inheritedReps != null;
+  return (
+    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
+      <span className="routine-builder-label">{label}</span>
+      {canSplit && (
+        <RoundSwitch label="Different weight and reps each round" checked={each != null} onChange={(on) => onSplitTargets(row.key, on)} />
+      )}
+      <TargetLines {...lines} row={row} exercise={exercise} position={position} each={each} noun="round" all={repeats ? 'Every round' : 'Target'} />
+      {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
+          but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
+          no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
+      {inherited && <p className="routine-step-hint">Until you set your own, the player shows a dash here.</p>}
+    </div>
+  );
+}
+
+// The same for a self-paced routine, where a target also says how many sets (V180). Optional, so an
+// exercise without one is a single quiet row (Nate, Dec 6: fields on every step were "one more thing to
+// look past"). A hold's target is its number of sets alone.
+function SetTargets({ row, exercise, position, label, split, onSplitTargets, onSetCount, onClearTarget, ...lines }) {
+  const fields = fieldsOf(exercise);
+  // Open while the sheet is, once there is or was a target: emptying the last box must not take the
+  // boxes away from under the keyboard.
+  const [open, setOpen] = useState(() => stepTarget(row, exercise) != null);
+  // Add and Clear replace each other, so each hands the focus to what took its place.
+  const focusRef = useRef(null);
+  const [toggled, setToggled] = useState(false);
+  useEffect(() => {
+    if (toggled) focusRef.current?.focus();
+  }, [open, toggled]);
+  const toggle = (next) => {
+    setOpen(next);
+    setToggled(true);
+  };
+  if (!open) {
+    return (
+      <button
+        type="button"
+        ref={focusRef}
+        className="routine-step-setting routine-targets-add pressable"
+        aria-label={`Add ${label.replace(/^Your/, 'your')}: ${position}`}
+        onClick={() => {
+          onSetCount(row.key);
+          toggle(true);
+        }}
+      >
+        <span>{label}</span>
+        <span className="routine-step-setting-value">Add</span>
+      </button>
+    );
+  }
+  const count = setCountOf(row);
+  const canSplit = count > 1 && fields.weight && fields.reps;
+  return (
+    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`} tabIndex={-1} ref={focusRef}>
+      <div className="routine-targets-head">
+        <span className="routine-builder-label">{label}</span>
+        <button
+          type="button"
+          className="routine-targets-clear pressable"
+          onClick={() => {
+            onClearTarget(row.key);
+            toggle(false);
+          }}
+        >
+          Clear targets
+        </button>
+      </div>
+      <div className="routine-targets-sets">
+        <span>Sets</span>
+        <div className="routine-rounds-stepper" role="group" aria-label="Sets">
+          <IconButton icon={IconMinus} label="Fewer sets" disabled={!(count > 1)} onClick={() => onSetCount(row.key, count - 1)} />
+          <span className="routine-rounds-value" aria-live="polite">
+            {count ?? '–'}
+          </span>
+          <IconButton icon={IconPlus} label="More sets" disabled={count >= SETS_MAX} onClick={() => onSetCount(row.key, (count ?? 0) + 1)} />
+        </div>
+      </div>
+      {canSplit && (
+        <RoundSwitch label="Different weight and reps each set" checked={split != null} onChange={(on) => onSplitTargets(row.key, on)} />
+      )}
+      <TargetLines {...lines} row={row} exercise={exercise} position={position} each={canSplit ? split : null} noun="set" all={count === 1 ? 'Target' : 'Every set'} />
+      {fields.weight && <p className="routine-step-hint">Leave the weight blank to start from last time.</p>}
+    </div>
+  );
+}
+
+// The boxes: one line for all of them, or one each. The draft holds numbers; each field keeps its own text
+// so "12." can be typed on the way to "12.5". Nothing half-typed is ever saved: a value that isn't a number
+// yet leaves the draft as it was.
+function TargetLines({ row, exercise, position, each, noun, all, defaultUnit, onTarget, onRoundTarget }) {
+  const fields = fieldsOf(exercise);
+  if (!fields.weight && !fields.reps) return null;
+  const unit = targetUnitOf(row, defaultUnit);
   const boxes = (target, name, onCommit) => ({
     weight: fields.weight && (
       <TargetField
@@ -1188,11 +1306,7 @@ function StepTargets({ row, exercise, position, label, rounds, defaultUnit, onTa
     ),
   });
   return (
-    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
-      <span className="routine-builder-label">{label}</span>
-      {canSplit && (
-        <RoundSwitch label="Different weight and reps each round" checked={each != null} onChange={(on) => onSplitTargets(row.key, on)} />
-      )}
+    <>
       <RoundHeadings
         weight={fields.weight && (isBodyweightLoad(loadTypeOf(exercise)) ? `Added (${unit})` : `Weight (${unit})`)}
         reps={fields.reps && 'Reps'}
@@ -1201,18 +1315,14 @@ function StepTargets({ row, exercise, position, label, rounds, defaultUnit, onTa
         each.map((target, i) => (
           <RoundLine
             key={i}
-            label={`Round ${i + 1}`}
-            {...boxes(target, `, round ${i + 1}`, (patch) => onRoundTarget(row.key, i, patch))}
+            label={`${noun === 'set' ? 'Set' : 'Round'} ${i + 1}`}
+            {...boxes(target, `, ${noun} ${i + 1}`, (patch) => onRoundTarget(row.key, i, patch))}
           />
         ))
       ) : (
-        <RoundLine label={repeats ? 'Every round' : 'Target'} {...boxes(row, '', (patch) => onTarget(row.key, patch))} />
+        <RoundLine label={all} {...boxes(row, '', (patch) => onTarget(row.key, patch))} />
       )}
-      {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
-          but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
-          no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
-      {inherited && <p className="routine-step-hint">Until you set your own, the player shows a dash here.</p>}
-    </div>
+    </>
   );
 }
 

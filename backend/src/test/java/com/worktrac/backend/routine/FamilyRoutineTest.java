@@ -775,6 +775,103 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
             assertThat(text(step(memberToken, memberPersonId, copyId, 0))).isEqualTo("95x12 115x10 135x8");
         }
 
+        private Map<String, Object> withCount(Map<String, Object> row, Integer count) {
+            Map<String, Object> copy = new HashMap<>(row);
+            copy.put("targetSetCount", count);
+            return copy;
+        }
+
+        @Test
+        void aNumberOfSetsIsKeptOnItsOwnAndByAnOlderApp() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Sets", null, List.of(
+                    withCount(row(null, exerciseIds.get(0), 55, 8), 3),
+                    withCount(row(null, exerciseIds.get(1), null, null), 4)))));
+            long id = made.get("id").asLong();
+            long step1 = made.get("exercises").get(0).get("id").asLong();
+            long step2 = made.get("exercises").get(1).get("id").asLong();
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(3);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSetCount").asInt()).isEqualTo(4);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("ownTarget").asBoolean()).isTrue();
+
+            // A build that doesn't know the number: a rename keeps it, and so does another weight.
+            save(ownerToken, ownerPersonId, id, body("Renamed", null, List.of(
+                    row(step1, exerciseIds.get(0), 60, 8), row(step2, exerciseIds.get(1), null, null))))
+                    .andExpect(status().isOk());
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(3);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSetCount").asInt()).isEqualTo(4);
+
+            // It took the target away: nothing is left behind it.
+            save(ownerToken, ownerPersonId, id, body("Renamed", null, List.of(
+                    row(step1, exerciseIds.get(0), null, null), withCount(row(step2, exerciseIds.get(1), null, null), 0))))
+                    .andExpect(status().isOk());
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").isNull()).isTrue();
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSetCount").isNull()).isTrue();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_step_targets WHERE routine_exercise_id IN (?, ?)",
+                    Integer.class, step1, step2)).isZero();
+        }
+
+        @Test
+        void aNumberOfSetsIsNobodyElsesAndGoesWithACopy() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Shared", true, List.of(
+                    withCount(row(null, exerciseIds.get(0), 55, 8), 3)))));
+            long id = made.get("id").asLong();
+            long stepId = made.get("exercises").get(0).get("id").asLong();
+            assertThat(step(memberToken, memberPersonId, id, 0).get("targetSetCount").isNull()).isTrue();
+            saveTargets(memberToken, memberPersonId, id, List.of(withCount(target(stepId, 20, 12), 2)))
+                    .andExpect(status().isOk());
+            assertThat(step(memberToken, memberPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(2);
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(3);
+
+            long own = json(create(ownerToken, ownerPersonId, body("Mine", null, List.of(
+                    withCount(row(null, exerciseIds.get(0), 55, 8), 3))))).get("id").asLong();
+            long copyId = json(mockMvc.perform(post("/api/people/" + ownerPersonId + "/routines/" + own + "/copy")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(memberPersonId))))))
+                    .get(0).get("id").asLong();
+            assertThat(step(memberToken, memberPersonId, copyId, 0).get("targetSetCount").asInt()).isEqualTo(3);
+        }
+
+        @Test
+        void aRunKeepsTheTargetAsItWasOnTheDay() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Day", null, List.of(
+                    withCount(withSets(row(null, exerciseIds.get(0), 45, 12), set(45, 12), set(55, 10)), 2),
+                    row(null, exerciseIds.get(1), null, null)))));
+            long id = made.get("id").asLong();
+            long step1 = made.get("exercises").get(0).get("id").asLong();
+            String key = UUID.randomUUID().toString();
+            logInRun(id, key, step1);
+
+            save(ownerToken, ownerPersonId, id, body("Day", null, List.of(
+                    withCount(withSets(row(step1, exerciseIds.get(0), 100, 5)), 5)))).andExpect(status().isOk());
+            logInRun(id, key, step1);
+
+            List<Map<String, Object>> kept = jdbc.queryForList("SELECT t.routine_step_id, t.position, t.set_count, "
+                    + "t.target_weight, t.target_reps, t.target_unit FROM routine_run_targets t "
+                    + "JOIN routine_runs r ON r.id = t.routine_run_id WHERE r.client_key = ? ORDER BY t.position", key);
+            assertThat(kept).hasSize(2);
+            assertThat(kept).allSatisfy(row -> {
+                assertThat(((Number) row.get("routine_step_id")).longValue()).isEqualTo(step1);
+                assertThat(row.get("set_count")).isEqualTo(2);
+                assertThat(row.get("target_unit")).isEqualTo("lb");
+            });
+            assertThat(kept.stream().map(row -> ((java.math.BigDecimal) row.get("target_weight")).intValue() + "x"
+                    + row.get("target_reps")).toList()).containsExactly("45x12", "55x10");
+        }
+
+        private void logInRun(long routineId, String key, long stepId) throws Exception {
+            mockMvc.perform(post("/api/people/" + ownerPersonId + "/live-sets")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("exerciseId", exerciseIds.get(0), "weight", 45,
+                                    "reps", 12, "idempotencyKey", UUID.randomUUID().toString(),
+                                    "routineRun", Map.of("key", key, "routineId", routineId, "routineName", "Day", "stepId", stepId)))))
+                    .andExpect(status().isOk());
+        }
+
         @Test
         void aNumberNoTargetCanBeIsRefused() throws Exception {
             earlyAccess(true);

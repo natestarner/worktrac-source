@@ -101,7 +101,52 @@ describe('progressOfRun', () => {
       { exerciseId: 1, sets: [{ id: 'a' }] },
       { exerciseId: 2, sets: [] },
     ];
-    expect(progressOfRun(routine, 1, [], entries)).toEqual(routineProgress(routine.exercises, 1, [], new Set([1])));
+    expect(progressOfRun(routine, { routineIndex: 1, routineLoggedSteps: [], routineSets: [] }, entries)).toEqual(routineProgress(routine.exercises, 1, [], new Set([1])));
+  });
+});
+
+describe('a step with a number of sets', () => {
+  const routine = {
+    name: 'Upper Body',
+    exercises: [
+      { id: 11, exerciseId: 1, targetSetCount: 3 },
+      { id: 12, exerciseId: 2 },
+      { id: 13, exerciseId: 1, targetSetCount: 2 },
+    ],
+  };
+  const at = (stepId, n) => Array.from({ length: n }, (_, i) => ({ id: `${stepId}-${i}`, stepId }));
+  const progress = (routineIndex, routineSets, over = {}) =>
+    progressOfRun({ ...routine, ...over }, {
+      routineIndex,
+      routineLoggedSteps: [...new Set(routineSets.map((s) => routine.exercises.findIndex((e) => e.id === s.stepId)))],
+      routineSets,
+    }, [{ exerciseId: 1, sets: [{}, {}, {}, {}] }]);
+
+  it('is done at that many, counting only the sets logged at it', () => {
+    expect(progress(0, at(11, 2)).done).toEqual([false, false, false]);
+    expect(progress(0, at(11, 2)).sets).toEqual([{ logged: 2, of: 3 }, { logged: 0, of: null }, { logged: 0, of: 2 }]);
+    expect(progress(0, at(11, 3)).done).toEqual([true, false, false]);
+    expect(progress(0, at(11, 4)).done).toEqual([true, false, false]);
+  });
+
+  it('is neither done nor skipped when left with some of them, and the ending says so', () => {
+    const left = progress(2, [...at(11, 2), ...at(12, 1), ...at(13, 2)]);
+    expect(left.done).toEqual([false, true, true]);
+    expect(left.skipped).toEqual([false, false, false]);
+    expect(routineQuestion(routine, left)).toEqual({ name: 'Upper Body', status: '2 of 3 done', hadSets: true, finished: false });
+    expect(routineQuestion(routine, progress(0, at(11, 1)))).toMatchObject({ status: '0 of 3 done', hadSets: true });
+  });
+
+  it('counts at least one for a step recorded by a build that kept no sets', () => {
+    const old = progressOfRun(routine, { routineIndex: 0, routineLoggedSteps: [0, 1], routineSets: undefined }, []);
+    expect(old.sets.map((s) => s.logged)).toEqual([1, 1, 0]);
+    expect(old.done).toEqual([false, true, false]);
+  });
+
+  it('means nothing on a timed routine, or when the target is somebody else’s', () => {
+    expect(progress(0, at(11, 1), { routineType: 'timed' }).done[0]).toBe(true);
+    const theirs = { exercises: [{ ...routine.exercises[0], ownTarget: false }] };
+    expect(progress(0, at(11, 1), theirs).done).toEqual([true]);
   });
 });
 

@@ -72,6 +72,7 @@ matching row there when you change one of these files.**
 | Free, Plus and Pro contents, the 90-day window, free export, who takes a client place ⚠️ also on `for-trainers.html`, `pricing.html` and `terms.html` | `SubscriptionService`, `BillingPlan.features()`, `QuotaService` |
 | the muscle highlighter is off by default and the owner turns it on | `AccountController#setMuscleMap`, `useMuscleMap.js` |
 | routines: when one counts as done, the end question, the report, the Free window on runs | `RoutineRunService`, `EndWorkoutSheet.jsx`, `RoutineReport.jsx`, `routineRuns.js` |
+| targets in a self-paced routine: optional, where each set starts, how sets are counted | `timedSteps.js`, `formulas.js`, `routineProgress.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |
 | timed routines and the player: defaults, rounds, cues, skip, idle end | `timedSteps.js`, `timedPlay.js`, `TimedPlayContext.jsx`, `components/timed/**` |

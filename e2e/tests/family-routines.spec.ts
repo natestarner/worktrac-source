@@ -87,8 +87,9 @@ test.describe('Family routines', () => {
     const family = page.getByRole('switch', { name: 'Family' });
     await expect(family).not.toBeChecked();
     await family.check();
-    // Targets show only on a timed routine, and none is yet.
+    // Self-paced: targets are one quiet row until asked for.
     await page.getByRole('button', { name: `Details: ${BENCH} (1 of 1)` }).click();
+    await expect(page.getByRole('button', { name: /^Add your targets/ })).toBeVisible();
     await expect(page.getByRole('group', { name: /targets/ })).toHaveCount(0);
     await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save routine' }).click();
@@ -104,12 +105,13 @@ test.describe('Family routines', () => {
     await expect(page.getByText('Family Night', { exact: true })).toBeVisible();
     await expect(familyTagOn(page, 'Family Night')).toBeVisible();
     await expect(page.getByText('Managed by Nate', { exact: true })).toBeVisible();
-    // Its ⋯ offers Copy to… and See report, never Edit or Delete (and no Set targets: it isn't timed).
+    // Its ⋯ offers Copy to… and See report, never Edit or Delete. Sam's targets are
+    // Sam's own, so Set targets is there.
     const menu = await openRoutineMenu(page, 'Family Night');
     await expect(routineMenuItem(menu, 'See report')).toBeVisible();
     await expect(routineMenuItem(menu, 'Edit')).toHaveCount(0);
     await expect(routineMenuItem(menu, 'Delete')).toHaveCount(0);
-    await expect(routineMenuItem(menu, 'Set targets')).toHaveCount(0);
+    await expect(routineMenuItem(menu, 'Set targets')).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
 
     // ...but can start it, as their own run.

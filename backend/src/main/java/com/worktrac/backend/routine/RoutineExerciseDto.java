@@ -29,6 +29,9 @@ import java.util.List;
  * first entry repeats the three target fields), or null when the one target is for every set. A build
  * from before it reads the three fields and plays the first set's target every round.
  *
+ * <p>{@code targetSetCount} (V180) is how many sets the person plans on a self-paced routine, or null for no
+ * number. Only ever their own: on a family routine nobody is shown another person's.
+ *
  * <p><b>A prescription, not a limit.</b> Nothing validates a logged set against these numbers, and
  * nothing should: a client who lifts more than prescribed has had a good day, not made a mistake.
  */
@@ -36,7 +39,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id,
                                  boolean ownTarget,
                                  String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note,
-                                 String section, List<TargetSet> targetSets) {
+                                 String section, List<TargetSet> targetSets, Integer targetSetCount) {
 
     /**
      * The step with the targets of the person whose list it is in (phase 2a): their own when they have
@@ -75,6 +78,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 step.getSettings().restAfterSeconds(),
                 step.getSettings().note(),
                 step.getSection(),
-                sets);
+                sets,
+                own == null ? null : own.getSetCount());
     }
 }
