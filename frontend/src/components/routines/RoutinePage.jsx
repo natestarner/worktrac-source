@@ -25,11 +25,17 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconLock, IconShare } from '../shared/icons';
+import { IconChevronRight, IconClipboardList, IconLock, IconShare } from '../shared/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { alternativesLine, hasAlternatives, stepOptions, writtenStep } from '../../utils/stepAlternatives';
+import { keepStepChoice } from '../../lib/stepChoice';
+import { ExerciseOptions } from '../swap/ExerciseOptions';
+import Modal from '../shared/Modal';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineUpdateLine from './RoutineUpdate';
 import ShareSheet from './ShareSheet';
 import { ROUTINES_PATH } from './routineRoutes';
+import { haveSeenAlternatives, markAlternativesSeen } from './alternativesSeen';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
 
@@ -65,6 +71,7 @@ export default function RoutinePage() {
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
   const { showToast } = useUI();
+  const queryClient = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
   // The routine this phone's player already holds: the page opens it, as the card's row does, and
@@ -127,6 +134,11 @@ export default function RoutinePage() {
             exerciseById={exerciseById}
             familyWord={capitalize(accountVocab(account?.vocab).group)}
             notice={<RoutineUpdateLine routine={routine} personId={activePersonId} />}
+            onChoose={
+              canWritePerson(activePersonId)
+                ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
+                : null
+            }
           />
           <PageBar
             routine={routine}
@@ -157,7 +169,7 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
   const timed = isTimedRoutine(routine);
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -199,7 +211,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
             Exercises
           </SectionLabel>
         )}
-        <Steps routine={routine} exerciseById={exerciseById} />
+        <Steps routine={routine} exerciseById={exerciseById} shared />
       </>
     );
   }
@@ -224,25 +236,58 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {who && <div className="routine-page-who">{who}</div>}
       {notice}
-      <Steps routine={routine} exerciseById={exerciseById} />
+      <Steps routine={routine} exerciseById={exerciseById} onChoose={onChoose} />
     </>
   );
 }
 
 // Sections and rounds only on a timed routine: on a standard one they are not played (Nate, Dec 13),
 // so its steps are one list, names only.
-function Steps({ routine, exerciseById }) {
+//
+// A step with alternatives is a button, to its sheet: choosing yours (`onChoose`), or only looking, on a
+// routine shared with you (`shared`) and on one of somebody you can't log for.
+function Steps({ routine, exerciseById, onChoose = null, shared = false }) {
   const timed = isTimedRoutine(routine);
+  const [openId, setOpenId] = useState(null);
+  const [seen, setSeen] = useState(() => haveSeenAlternatives(routine.id));
+  const open = (step) => {
+    setOpenId(step.id);
+    if (shared) return;
+    markAlternativesSeen(routine.id);
+    setSeen(true);
+  };
+  const opened = openId == null ? null : routine.exercises.find((s) => s.id === openId);
+  const line = alternativesHint(routine, { shared, seen, canChoose: onChoose != null });
+  const around = (
+    <>
+      {opened && (
+        <AlternativesSheet
+          step={opened}
+          exerciseById={exerciseById}
+          shared={shared}
+          onChoose={onChoose && ((exercise) => {
+            onChoose(opened, exercise);
+            setOpenId(null);
+          })}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+    </>
+  );
   if (!timed || !hasSections(routine)) {
     return (
       <section className="routine-page-steps" aria-label="Steps">
-        <StepList steps={routine.exercises} timed={timed} exerciseById={exerciseById} />
+        {line && <p className="routine-page-alternatives">{line}</p>}
+        <StepList steps={routine.exercises} timed={timed} exerciseById={exerciseById} onOpen={open} />
+        {around}
       </section>
     );
   }
   const rounds = roundsOf(routine);
   return (
     <div className="routine-page-steps">
+      {line && <p className="routine-page-alternatives">{line}</p>}
+      {around}
       {SECTIONS.map((section) => {
         const steps = routine.exercises.filter((s) => sectionOf(s) === section);
         if (steps.length === 0) return null;
@@ -253,7 +298,7 @@ function Steps({ routine, exerciseById }) {
               {SECTION_NAMES[section]}
               {repeats && <span>{`Repeats ${rounds} times`}</span>}
             </h2>
-            <StepList steps={steps} timed exerciseById={exerciseById} />
+            <StepList steps={steps} timed exerciseById={exerciseById} onOpen={open} />
           </section>
         );
       })}
@@ -261,16 +306,55 @@ function Steps({ routine, exerciseById }) {
   );
 }
 
-function StepList({ steps, timed, exerciseById }) {
+// How many exercises have alternatives. On your own routine until you have opened one, or chosen.
+function alternativesHint(routine, { shared, seen, canChoose }) {
+  const count = routine.exercises.filter(hasAlternatives).length;
+  if (count === 0) return null;
+  if (shared) return `${count} ${count === 1 ? 'has' : 'have'} alternatives. Choose yours after you add it.`;
+  if (!canChoose || seen || routine.exercises.some((step) => step.insteadOf)) return null;
+  return count === 1
+    ? '1 exercise has alternatives. Tap it to choose yours.'
+    : `${count} exercises have alternatives. Tap one to choose yours.`;
+}
+
+function AlternativesSheet({ step, exerciseById, shared, onChoose, onClose }) {
+  const written = writtenStep(step);
+  return (
+    <Modal
+      align="bottom"
+      width={480}
+      title={onChoose ? 'Which one will you do?' : written.exerciseName}
+      onClose={onClose}
+      initialFocus="dialog"
+    >
+      {(onChoose || shared) && (
+        <p className="exercise-options-hint">{onChoose ? 'Used every time, until you change it.' : 'Add the routine, then choose the one you do.'}</p>
+      )}
+      <ExerciseOptions
+        label={written.exerciseName}
+        options={stepOptions(step)}
+        value={step.exerciseId}
+        onPick={onChoose}
+        exerciseOf={(id) => exerciseById.get(id)}
+        detailOf={(option) => (option.own ? 'The routine\u2019s exercise' : null)}
+      />
+    </Modal>
+  );
+}
+
+function StepList({ steps, timed, exerciseById, onOpen }) {
   return (
     <ol className="routine-page-list">
       {steps.map((step, i) => (
         <li key={step.id ?? `${step.exerciseId}-${i}`}>
-          <div className="routine-page-step-row">
+          <StepRow step={step} onOpen={onOpen}>
             <ExerciseThumb exercise={exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }} />
-            <span className="routine-page-step-name">{step.exerciseName}</span>
+            <span className="routine-page-step-name">
+              {step.exerciseName}
+              {stepLine(step) && <span className="routine-page-step-or">{stepLine(step)}</span>}
+            </span>
             {timed && <span className="routine-page-step-time">{stepTime(step)}</span>}
-          </div>
+          </StepRow>
           {/* The step note (Duet loop 3, S1): a quiet secondary line, as in the builder, running the
               full width UNDER the step's row (round 1: beside the time it squeezed to a sliver at
               320px). Its line breaks are kept. Your own routine and a shared one alike. */}
@@ -278,6 +362,23 @@ function StepList({ steps, timed, exerciseById }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+// What else there is to a step, under its name: what they do instead of, or what they could.
+function stepLine(step) {
+  return step.insteadOf ? `Instead of ${step.insteadOf.exerciseName}` : alternativesLine(step);
+}
+
+// A button only where there is something to choose. One they do instead without it being an alternative
+// (picked from all exercises) opens too: it is the way back.
+function StepRow({ step, onOpen, children }) {
+  if (!hasAlternatives(step) && !step.insteadOf) return <div className="routine-page-step-row">{children}</div>;
+  return (
+    <button type="button" className="routine-page-step-row routine-page-step-open pressable" onClick={() => onOpen(step)}>
+      {children}
+      <IconChevronRight size={18} className="routine-page-step-chevron" />
+    </button>
   );
 }
 

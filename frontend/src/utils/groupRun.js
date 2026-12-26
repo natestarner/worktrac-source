@@ -92,6 +92,9 @@ export function snapshotOf(run, offsetMs = 0) {
     endedAt: toServer(run.endedAt, offsetMs),
     finished: !!run.finished,
     lastActionAt: toServer(run.lastActionAt, offsetMs),
+    // Who swapped what here, for someone who goes on to follow on their own phone. An older follower
+    // ignores it, and plays the routine as written.
+    ...(run.swaps ? { swaps: run.swaps } : {}),
     people: run.people.map((p) => ({
       personId: p.personId,
       runKey: p.runKey,
@@ -157,6 +160,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
     pausedAt: null,
     extra: 0,
     results: {},
+    // This person's swaps are this phone's from here on (applySnapshot leaves them alone).
+    ...(snapshot.swaps?.[personId] ? { swaps: { [personId]: snapshot.swaps[personId] } } : {}),
     status: PLAYING,
     endedAt: null,
     lastActionAt: now,
