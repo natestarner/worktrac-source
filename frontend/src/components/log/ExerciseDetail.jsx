@@ -1835,6 +1835,7 @@ export default function ExerciseDetail({
               </div>
               {/* Record-tinted only once there IS a record: "No PR yet" on the record colour read as
                   a record (1.5 test pass). Until then it is the plain card "Last time" is. */}
+              {(effectiveBest || !target) && (
               <div
                 className="summary-card"
                 style={effectiveBest
@@ -1864,6 +1865,7 @@ export default function ExerciseDetail({
                   <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
                 )}
               </div>
+              )}
             </div>
           )}
 
