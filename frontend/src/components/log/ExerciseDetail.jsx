@@ -8,6 +8,7 @@ import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { patchExerciseRow } from '../../hooks/useExercises';
 import { queryKeys } from '../../api/queryKeys';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { isBodyweightLoad, weightLabel } from '../../utils/exerciseLoad';
@@ -443,10 +444,7 @@ export default function ExerciseDetail({
   // Customize hands back the server's catalog row after a muscles or load-type change; written into
   // the cached catalog in place (never building it), so the strip, the About sheet and the weight
   // box update without a round trip.
-  const patchCatalogRow = (updated) =>
-    queryClient.setQueryData(queryKeys.exercises(), (rows) =>
-      rows === undefined ? undefined : rows.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)),
-    );
+  const patchCatalogRow = (updated) => patchExerciseRow(queryClient, updated);
   const favoriteMutation = useDurableMutation({ mutationKey: FAVORITE_MUTATION_KEY });
 
   // Save/clear a session note. Durable + optimistic: the note is written into cache immediately (so
