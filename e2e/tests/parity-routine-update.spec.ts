@@ -72,7 +72,7 @@ forEachConnectivityMode('what a creator changed reads the same in every mode, an
   async assert(page, _state, { mode }) {
     const sheet = page.getByRole('dialog', { name: `Pat updated ${NAME}` });
     await expect(sheet.getByRole('region', { name: 'Added' })).toContainText(PLANK);
-    await expect(sheet.getByText(/Your weights and reps stay/)).toBeVisible();
+    await expect(sheet.getByText(/weights and reps stay/)).toBeVisible();
     // Both answers are off only where the app knows it is offline (useOnlineStatus: never lie-fi).
     const offline = mode === 'hard-offline' || mode === 'pinned-offline';
     for (const name of ['Keep mine', 'Update my copy']) {

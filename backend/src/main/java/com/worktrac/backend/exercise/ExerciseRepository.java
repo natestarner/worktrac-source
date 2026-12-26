@@ -101,7 +101,7 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
 
     // The exercises among :ids that a private member may USE by id (Duet loop 3, P1): what
     // findVisibleToMember shows them, PLUS anything already in their own data -- a set on their
-    // person, or a step of one of their routines. That second half is how a trainer-assigned
+    // person, a step of one of their routines, an alternative there (V182), or the one they do instead (V183). That second half is how a trainer-assigned
     // exercise stays usable: a trainer may log a set for client B with client A's exercise, or Copy
     // A's routine to B, and B must be able to keep logging it (a 404 on a set is terminal for the
     // outbox). A probe cannot create that link, because every path that attaches an exercise to a
@@ -116,7 +116,9 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
             + "OR e.createdByUserId IN (SELECT m.user.id FROM AccountMembership m "
             + "WHERE m.account.id = :accountId AND m.accountRole <> com.worktrac.backend.membership.AccountRole.MEMBER) "
             + "OR EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.exercise = e AND s.person.id = :personId) "
-            + "OR EXISTS (SELECT 1 FROM RoutineExercise re WHERE re.exercise = e AND re.routine.person.id = :personId)"
+            + "OR EXISTS (SELECT 1 FROM RoutineExercise re WHERE re.exercise = e AND re.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative ra WHERE ra.exercise = e AND ra.step.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepChoice rc WHERE rc.exercise = e AND rc.personId = :personId)"
             + ")))")
     List<Exercise> findUsableByMember(@Param("ids") java.util.Collection<Long> ids,
                                       @Param("accountId") Long accountId,

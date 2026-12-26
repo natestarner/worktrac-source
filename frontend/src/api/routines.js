@@ -15,6 +15,9 @@ export function listRoutines(personId) {
 // `id` (phase 1d) is the step's own id when
 // it already exists, so a reorder keeps each step's identity; omit it for a new step.
 //
+// Alternatives (V182 to V184, routineDraft.js#personPart): `alternatives` [{ exerciseId, note }] are the
+// routine's, `chosenExerciseId` and `alternativeTargets` the person's. Each left out is left as it is.
+//
 // The targets on each entry are the PERSON's own (phase 2a): the server writes them for `personId`
 // alone, never for anybody else sharing a family routine. `family` (phase 2a) is the Family switch;
 // absent means "leave it as it is", which is what every build before it sends.
@@ -44,6 +47,12 @@ function routineBody({ name, exercises, family, routineType, rounds, roundRestSe
 // nothing, has no targets of theirs afterwards. Tier-3 like every routine write.
 export function saveRoutineTargets(personId, routineId, targets) {
   return apiClient.put(`/api/people/${personId}/routines/${routineId}/targets`, { targets });
+}
+
+// The exercise this person does at a step from now on, the step's own for none (V183): "Which one will you
+// do?" and "Keep for next time". Theirs alone, idempotent and queued (KEEP_STEP_CHOICE).
+export function chooseStepExercise(personId, routineId, stepId, exerciseId) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}/steps/${stepId}/choice`, { exerciseId });
 }
 
 export function removeRoutine(personId, routineId) {

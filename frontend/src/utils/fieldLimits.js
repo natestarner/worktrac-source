@@ -27,6 +27,7 @@ export const FIELD_LIMITS = {
   customFieldName: 100, // person_exercise_fields.name
   customFieldValue: 200, // person_exercise_fields.value
   note: 1000, // person_exercise.note and session_exercise_notes.note
+  alternativeNote: 200, // routine_step_alternatives.note (StepAlternativeRequest)
   password: 200, // not a column width -- BCrypt only reads the first 72 bytes anyway
   email: 255, // users.email (and the @Size on RegisterRequest / StartEmailChangeRequest)
 
