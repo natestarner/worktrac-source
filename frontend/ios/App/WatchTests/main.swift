@@ -633,6 +633,20 @@ check(!shown(&q).isEmpty && q.next(login: "1:2")?.key == "c", "refused: left for
 _ = q.receive(WatchItem(key: "running:a", login: "1:2", running: WatchRunning(on: true, at: t0)))
 check(q.running?.on == true && q.entries.count == 3, "running is a fact, not an entry")
 
+print("iPhone: who says rest's up")
+let minute = 60_000.0
+func until(_ q: WatchQueue, _ reachable: Bool, _ minutes: Double) -> Double? {
+    q.runsWorkoutUntil(reachable: reachable, now: t0 + minutes * minute).map { ($0 - t0) / minute }
+}
+check(until(WatchQueue(), true, 0) == nil, "no workout there: the iPhone")
+check(until(q, true, 60) == 180, "reachable: the Watch, however long ago it started")
+check(until(q, true, 180) == nil, "but never for more than three hours")
+check(until(q, false, 5) == 10 && until(q, false, 10) == nil, "dead or out of range: the iPhone, ten minutes after it was last heard")
+q.heard(now: t0 + 30 * minute)
+check(until(q, false, 35) == 40 && until(q, false, 41) == nil, "a set from it counts as hearing it")
+_ = q.receive(WatchItem(key: "running:b", login: "1:2", running: WatchRunning(on: false, at: t0 + 31 * minute)))
+check(until(q, true, 32) == nil, "ended there: the iPhone at once")
+
 print("iPhone: a set corrected on the Watch")
 func corrected(_ key: String, _ weight: Double, rev: Int) -> WatchItem {
     var set = item(key).set!

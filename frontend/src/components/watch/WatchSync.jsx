@@ -20,7 +20,7 @@ import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/qu
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
 import { isTempExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
-import { setWatchRunsWorkout } from '../../lib/watchRunning';
+import { setWatchRunsWorkoutUntil } from '../../lib/watchRunning';
 import { isBehind, takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
@@ -47,7 +47,7 @@ export default function WatchSync() {
 
   useEffect(() => listenForWatch((held) => {
     setInstalled(held.installed === true);
-    setWatchRunsWorkout(held.running === true);
+    setWatchRunsWorkoutUntil(held.runningUntil);
     take(held);
   }), [take]);
 

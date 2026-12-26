@@ -154,8 +154,7 @@ final class WatchLink: NSObject {
         var held: [String: Any] = settings.map { queue.show(login: $0.login) } ?? [:]
         held["login"] = settings?.login
         held["installed"] = isInstalled
-        // A Watch that died mid-workout never says it stopped.
-        held["running"] = queue.running.map { $0.on && nowMs() - $0.at < 3 * 3_600_000 } ?? false
+        held["runningUntil"] = queue.runsWorkoutUntil(reachable: isInstalled && WCSession.default.isReachable, now: nowMs())
         store()
         return held
     }
@@ -347,8 +346,14 @@ extension WatchLink: WCSessionDelegate {
         }
     }
 
+    /// It came, went out of range or died: who says "rest's up" may have changed.
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        DispatchQueue.main.async { self.onChange?() }
+    }
+
     func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         DispatchQueue.main.async {
+            self.queue.heard(now: nowMs())
             // No answer when it couldn't be stored: the Watch then keeps it and sends it again.
             if self.receive(message) { replyHandler([:]) }
         }

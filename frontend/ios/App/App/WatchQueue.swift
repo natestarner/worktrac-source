@@ -45,13 +45,31 @@ struct WatchQueue: Codable {
     /// Watch has heard that it arrived.
     private(set) var receipts: [String] = []
     private(set) var running: WatchRunning?
+    /// When the Watch app last answered live, not through something delivered later.
+    private var heardAt: Double?
     /// Optional: a queue stored before this existed has none.
     private var recordings: [WatchRecording]?
 
     static let receiptsKept = 300
+    /// How long a Watch that can't be reached is still taken to be running its workout.
+    static let quietFor = 10 * 60_000.0
+    /// No workout lasts this long. A Watch that died never says that it stopped.
+    static let longestWorkout = 3 * 3_600_000.0
     static let daysKept = 30.0
     /// A recording still open after this long never told us how it went.
     static let longestRecording = 12 * 3_600_000.0
+
+    mutating func heard(now: Double) { heardAt = now }
+
+    /// Until when the Watch can be trusted to say "rest's up", so the iPhone doesn't; nil when it can't.
+    /// `reachable` alone won't do: iOS sometimes says no to a Watch that is running a workout with the wrist
+    /// down. So one heard from lately counts too, and one that died is quiet for `quietFor`, not for hours.
+    func runsWorkoutUntil(reachable: Bool, now: Double) -> Double? {
+        guard let running = running, running.on else { return nil }
+        let last = running.at + Self.longestWorkout
+        let until = reachable ? last : min(last, max(running.at, heardAt ?? 0) + Self.quietFor)
+        return until > now ? until : nil
+    }
 
     /// False when there was nothing new in it.
     mutating func receive(_ item: WatchItem) -> Bool {

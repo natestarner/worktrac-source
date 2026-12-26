@@ -327,6 +327,10 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   of the tap, unless they have logged a set since.
 - **Rest's up.** While a workout runs on the Watch, the Watch taps the wrist and the page schedules no rest
   notification (`watchRunning.js`). A notification scheduled before the Watch started can still arrive.
+  A Watch that dies or goes out of range never says it stopped, so the iPhone trusts it only while it can be reached
+  or was heard from in the last ten minutes (`WatchQueue.runsWorkoutUntil`). Reachability alone won't do: developers
+  report iOS saying no for a Watch in a workout with the wrist down, and the iPhone would then alert as well. Not
+  covered: a Watch taken off but still on nearby, and the rest already running when the Watch dies.
 - **Health** (`HealthWorkout.swift`): one workout per training session, saved from the Watch if it lasted a minute. It
   is what keeps the Watch app running with the wrist down. The iPhone's own session (`WorkoutSessionPlugin`), for
   timed routines, never saves one. What the iPhone saves later, and how it leaves out the Watch's: "Saving workouts to

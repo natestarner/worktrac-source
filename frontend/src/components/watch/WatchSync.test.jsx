@@ -75,9 +75,13 @@ it('takes the sets, has native forget them once they are on disk, and carries on
 
 it('leaves the wrist tap to the Watch while it runs the workout', () => {
   render(ui_());
-  held({ running: true });
+  held({ runningUntil: Date.now() + 600000 });
   expect(watchRunsWorkout()).toBe(true);
-  held({ running: false });
+  // A Watch that died says nothing more, and this page may not hear from native again either.
+  act(() => vi.advanceTimersByTime(600001));
+  expect(watchRunsWorkout()).toBe(false);
+  held({ runningUntil: Date.now() + 600000 });
+  held({});
   expect(watchRunsWorkout()).toBe(false);
 });
 
