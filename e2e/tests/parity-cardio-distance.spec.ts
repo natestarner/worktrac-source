@@ -53,6 +53,8 @@ forEachConnectivityMode<void>('a run logs, corrects and reads back with its dist
     await expect(page.getByRole('dialog')).toContainText('8:45 /mi');
     await dismissPrCelebration(page);
     // Corrected straight away, while it may still be waiting to sync.
+    // Its own Edit: a set still on its way says "Saving…" instead, and the first Edit is then Set 1's.
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(2);
     await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Edit set' });
     await sheet.getByLabel('Distance (mi)').fill('4.1');

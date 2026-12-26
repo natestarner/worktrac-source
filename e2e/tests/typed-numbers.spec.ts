@@ -11,10 +11,12 @@ test.describe('Numbers typed on Log', () => {
     await pickExercise(page, 'Barbell Bench Press');
 
     const weight = page.getByRole('textbox', { name: 'Weight (lb)' });
+    const reps = page.getByRole('textbox', { name: 'Reps' });
+    // The numbers are filled in once the exercise's history is read; typing before that leaves Reps blank.
+    await expect(reps).toHaveValue('8');
     await weight.click();
     await weight.pressSequentially('1,250');
     await expect(weight).toHaveValue('1,250');
-    const reps = page.getByRole('textbox', { name: 'Reps' });
     await reps.click();
     await expect(weight).toHaveValue('1250');
 
@@ -31,6 +33,31 @@ test.describe('Numbers typed on Log', () => {
     await logSetButton(page).click();
     await dismissPrCelebration(page);
     await expect(page.getByText(/1,?250 lb × 5/).first()).toBeVisible();
+  });
+
+  // Typed before last time had loaded, the weight left Reps at a dash for good and Log set saved 8.
+  test('a weight typed before last time has loaded never logs reps that are not on screen', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 135, 5);
+    await waitForOutboxDrain(page);
+
+    // Both places last time comes from: the exercise's summary, and History.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/\/api\/people\/.*\/(summary|history)\b/, async (route) => { await held; await route.fallback(); });
+    await page.reload();
+    await pickExercise(page, 'Barbell Bench Press');
+    const weight = page.getByRole('textbox', { name: 'Weight (lb)' });
+    await weight.fill('140');
+    await weight.press('Enter');
+    await expect(weight).toHaveValue('140');
+    release();
+    await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('5');
+    await expect(weight).toHaveValue('140');
+    await logSetButton(page).click();
+    await dismissPrCelebration(page);
+    await expect(page.getByText('140 lb × 5').first()).toBeVisible();
   });
 
   test('typing over a number that was just tapped replaces it', async ({ page, request }) => {
