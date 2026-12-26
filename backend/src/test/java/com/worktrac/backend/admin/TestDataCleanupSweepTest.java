@@ -157,6 +157,7 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("routine_groups.starter_user_id", "goes with its household (account_id cascades)"),
             Map.entry("routine_group_members.person_id", "cascades from its group (group_id)"),
             Map.entry("routine_group_members.user_id", "cascades from its group (group_id)"),
+            Map.entry("routine_step_choices.person_id", "cascades from its routine step (routine_exercise_id)"),
             Map.entry("routine_step_targets.person_id", "cascades from its routine step (routine_exercise_id)"),
             Map.entry("server_errors.user_id", "kept: UsageDataRetention prunes it at 30 days"),
             Map.entry("contact_messages.submitter_email", "deleted per household"),
