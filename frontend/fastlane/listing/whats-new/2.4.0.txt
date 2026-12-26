@@ -1,0 +1,17 @@
+Huddle is on Apple Watch. Tap a routine or a single exercise, set your weight with the Digital Crown and tap Log set. Your iPhone can stay in another room. Allow Apple Health, and your wrist gets a tap when rest is up.
+
+Your workout is on the Lock Screen. See your rest timer, or the exercise you're on in a timed routine. With iOS 26 and Apple Health allowed, it can move on to each exercise while your iPhone is locked.
+
+Save workouts to Apple Health from your iPhone. It's off until you turn it on in App settings.
+
+Log distance for runs, rides and rowing. Huddle works out your pace or speed, and keeps your longest and your best.
+
+Plan a different weight and reps for each round of a timed routine.
+
+Set targets in self-paced routines: sets, reps and weight for each exercise, if you want them. Each set starts at its target.
+
+A new look for self-paced routines on iPhone and iPad: every exercise in pictures, Next and your rest timer always at the bottom, and one summary when you finish. On iPhone, the tabs are at the bottom too.
+
+Delete a whole workout from History, or fix its day and times in one place. A routine's report shows who else has it and when they last did it.
+
+Plus fixes that make timed routines, reviewing a workout and syncing more reliable.
