@@ -8748,6 +8748,26 @@ button.person-row {
   color: var(--color-muted);
 }
 
+/* "I'm 18 or older": a plain line, not another card, so it doesn't read as one more person to share.
+   Its box lines up with the people's boxes above. */
+.ai-adult {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 calc(var(--space-3) + 1px);
+  margin: 0 0 var(--space-4);
+  cursor: pointer;
+  font-size: var(--text-md);
+}
+.ai-adult input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-accent-strong);
+  flex-shrink: 0;
+}
+
 /* The quiet reassurance under the buttons. */
 .ai-consent__footer {
   display: flex;

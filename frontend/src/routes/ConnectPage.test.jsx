@@ -88,9 +88,22 @@ describe('ConnectPage', () => {
     expect(leo).not.toBeChecked();
 
     fireEvent.click(leo);
+    fireEvent.click(screen.getByRole('checkbox', { name: "I’m 18 or older" }));
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://claude.ai/api/mcp/auth_callback?code=c'));
-    expect(approveAiConnectRequest).toHaveBeenCalledWith(KEY, [1, 2], expect.any(String));
+    expect(approveAiConnectRequest).toHaveBeenCalledWith(KEY, [1, 2], expect.any(String), true);
+  });
+
+  it('keeps Allow off until the person says they are 18 or older', async () => {
+    renderAt();
+    const adult = await screen.findByRole('checkbox', { name: "I’m 18 or older" });
+    const allow = screen.getByRole('button', { name: 'Allow' });
+    expect(adult).not.toBeChecked();
+    expect(allow).toBeDisabled();
+    fireEvent.click(adult);
+    expect(allow).toBeEnabled();
+    fireEvent.click(adult);
+    expect(allow).toBeDisabled();
   });
 
   it('sends the person back with a refusal on Cancel', async () => {
