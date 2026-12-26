@@ -123,7 +123,7 @@ async function capture(target, creds, { offline }) {
     await page.goto(`${target.app}/login`);
     await page.getByPlaceholder('Email', { exact: true }).fill(creds.email);
     await page.getByPlaceholder('Password', { exact: true }).fill(creds.password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/app\//);
     await sleep(3000);
     await dismiss(page);
@@ -244,7 +244,7 @@ async function countFlows(target, creds) {
       await page.goto(`${target.app}/login`);
       await page.getByPlaceholder('Email', { exact: true }).fill(creds.email);
       await page.getByPlaceholder('Password', { exact: true }).fill(creds.password);
-      await page.getByRole('button', { name: 'Log in' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await page.waitForURL(/\/app\//); await sleep(2500); await dismiss(page);
     }, 6000);
     await count('open History', () => goTab(page, 'History'));

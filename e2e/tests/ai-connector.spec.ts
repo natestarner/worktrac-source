@@ -139,7 +139,7 @@ test.describe('Connecting an AI app', () => {
     await expect(memberPage.getByText('Sign in to Huddle to choose what your AI app can read.')).toBeVisible();
     await memberPage.getByLabel('Email', { exact: true }).fill(member.email);
     await memberPage.getByLabel('Password', { exact: true }).fill(member.password);
-    await memberPage.getByRole('button', { name: 'Log in' }).click();
+    await memberPage.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(memberPage).toHaveURL(/\/connect\?request=/);
 
     // Themselves, and the 18-or-older confirmation; nobody else in the household.

@@ -214,7 +214,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
               The label is the account's own noun -- "Clients" on Pro, "Athletes" when Team lands.
               Checked against every other label in this menu for the substring rule: it shares none
               with Profile / App Settings / Plan & billing / Help / Contact Us / Admin Portal /
-              Logout / Log out anyway / Cancel, and none of them contains it. */}
+              Sign out / Sign out anyway / Cancel, and none of them contains it. */}
           {!isMember && planIncludes(account?.plan, 'ROSTER') && (
             <MenuItem icon={IconUsers} label={`${capitalize(vocab.member)}s`} onClick={() => go('/app/roster')} />
           )}
@@ -264,7 +264,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
           {isOwner && <MenuItem icon={IconCreditCard} label="Plan & billing" onClick={() => go('/app/billing')} />}
           {/* Help sits directly above Contact Us so the menu reads as an escalation ladder:
               answer it yourself, then ask a human. Both labels deliberately share no substring
-              with Profile / App Settings / Admin Portal / Logout / Log out anyway / Cancel --
+              with Profile / App Settings / Admin Portal / Sign out / Sign out anyway / Cancel --
               Playwright matches accessible names as a case-insensitive substring, so an
               overlapping label here breaks specs elsewhere on this screen. "Help" is also
               checked against the Trends "?" buttons, whose names are full sentences
@@ -338,11 +338,11 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
             <div role="alertdialog" aria-label="Unsynced changes" style={{ padding: '12px 16px' }}>
               <div style={{ fontSize: 13, color: 'var(--color-text)', marginBottom: 10 }}>
                 {pendingLogoutCount === 1 ? '1 change hasn’t' : `${pendingLogoutCount} changes haven’t`} synced yet
-                and will be lost if you log out.
+                and will be lost if you sign out.
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button role="menuitem" onClick={confirmLogout} style={dangerButtonStyle}>
-                  Log out anyway
+                  Sign out anyway
                 </button>
                 <button onClick={() => setPendingLogoutCount(0)} style={cancelInlineStyle}>
                   Cancel

@@ -242,7 +242,7 @@ export default function HelpTab() {
         </ol>
         {signInNames && (
           <p>
-            Or tap <T>Continue with {signInNames}</T> on the Sign up or Log in screen instead. There
+            Or tap <T>Continue with {signInNames}</T> on the Sign up or Sign in screen instead. There
             is no password to choose and no code to type: Huddle asks your name and creates the
             household. If you already have a Huddle login with that email, sign in with your password
             first and connect {signInNames} from <T>Profile</T>. Huddle never joins two logins just
@@ -2231,7 +2231,7 @@ export default function HelpTab() {
           Every row has a <T>Discard</T>, and there&rsquo;s a <T>Clear all queued changes</T> at the
           bottom. You shouldn&rsquo;t need either &mdash; the queue sends on its own &mdash; but
           they&rsquo;re there so a change you no longer want, or one you believe is stuck, is never
-          something you have to log out to get rid of. Both ask before discarding anything, and what
+          something you have to sign out to get rid of. Both ask before discarding anything, and what
           they discard is gone for good.
         </p>
 
@@ -2249,9 +2249,9 @@ export default function HelpTab() {
           already know where you&rsquo;re heading.
         </p>
 
-        <Note title="One thing that does lose data: logging out">
+        <Note title="One thing that does lose data: signing out">
           <p>
-            If you log out while changes are still waiting to sync, those changes are discarded.
+            If you sign out while changes are still waiting to sync, those changes are discarded.
             A different household might sign in on this device next, so they can&rsquo;t be carried
             over. Huddle warns you and tells you how many are at stake. Get back in range and let it
             sync first.

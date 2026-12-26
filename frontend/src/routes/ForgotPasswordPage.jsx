@@ -87,7 +87,7 @@ export default function ForgotPasswordPage() {
             {providerHint} before. An account made that way has no password to reset: tap Continue
             with {providerHint} on the{' '}
             <Link to="/login" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>
-              Log in screen
+              Sign in screen
             </Link>{' '}
             instead.
           </p>

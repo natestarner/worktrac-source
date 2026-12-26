@@ -173,7 +173,7 @@ test.describe('Log workout', () => {
     await page.getByText('New PR!').click({ force: true }); // dismiss (scrim click)
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Pull-up')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Pull-up')).toBeVisible();
     await expect(page.getByText('10 reps')).toBeVisible();
     await expect(page.getByText('Bodyweight')).toBeVisible();
   });

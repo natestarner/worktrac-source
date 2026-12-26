@@ -79,7 +79,7 @@ test.describe('Cold backend recovery', () => {
 
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // A human message, not the AbortController's "signal is aborted without reason".
     await expect(page.getByRole('alert')).toContainText(/couldn’t reach huddle/i, { timeout: 30000 });
@@ -91,6 +91,6 @@ test.describe('Cold backend recovery', () => {
     // ...so a reload lands on a usable login screen rather than an endless boot.
     await page.unroute('**/api/auth/me');
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   });
 });

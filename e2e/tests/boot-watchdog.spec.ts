@@ -54,7 +54,7 @@ test.describe('Boot watchdog', () => {
     // login screen rather than just asserting the href.
     await page.getByRole('link', { name: 'Go to login' }).click();
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   });
 
   // The guarantee that matters more than the diagnostic itself: capture is subordinate to the

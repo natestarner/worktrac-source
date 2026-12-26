@@ -506,7 +506,7 @@ contains it.
 - **"It starts" is read off the screen, not the console.** A healthy boot logs nothing, so the
   console cannot tell a working app from a blank one. `scripts/ios-maestro.sh` runs
   `e2e/mobile/launch.yaml` with Maestro, which reads the WebView through iOS accessibility: a
-  fresh install must reach "Log in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
+  fresh install must reach "Sign in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
   Keep that flow account-free and secret-free; it runs on every push.
 - **It gates TestFlight.** `mobile-release.yml` calls it (`workflow_call`) and its `ios` job
   `needs:` it, so a beta that can't start is never uploaded. On push it is still not a required
@@ -522,7 +522,7 @@ contains it.
   server died", Xcode 26.3 / iOS 26.2), failing good and broken builds alike before any step ran.
   `ios-maestro.sh` retries at once on "iOS driver not ready". In `mobile-ci.yml`'s launch gate a
   flow that ran and failed is never retried; `mobile-flows.yml` sets `RETRY_FAILED_FLOWS` (below). Its `--debug-output` (XCTest runner logs) is in the artifact.
-- **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Log in" is
+- **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Sign in" is
   visible`, and a good build passed in about a minute. A gate that can't fail guards nothing.
 - **`launch.yaml` relaunches the app ONCE if the login form hasn't appeared.** A fresh CI simulator
   has drawn a blank WebView (background colour, no watchdog fallback, so no JS ran) for over a
@@ -620,7 +620,7 @@ contains it.
   Pick flows whose next field stays above the keyboard, or set values without it (the weight's
   `\+` in `log-a-set.yaml`). Typing a weight and then tapping Reps with the number pad up was
   unreliable on the runner for the same reason.
-- **Two traps that cost a round each:** `LoginPage` has a visually hidden `<h1>Log in</h1>` that iOS
+- **Two traps that cost a round each:** `LoginPage` has a visually hidden `<h1>Sign in</h1>` that iOS
   reports over the email field, so target the button `below: 'Forgot password\?'`; and on iOS
   Maestro's `hideKeyboard` presses the keyboard's Go key (submitting the login form) and cannot
   dismiss a numeric keypad at all. Don't use it here.

@@ -72,7 +72,7 @@ export default function LoginPage() {
     } catch (err) {
       if (isCurrent()) await attempt.settled();
       if (!isCurrent()) return;
-      setError(err.message || 'Could not log in');
+      setError(err.message || 'Could not sign in');
     } finally {
       attempt.end();
     }
@@ -124,8 +124,8 @@ export default function LoginPage() {
         {/* No visible title on this page -- the lockup above is the branding. A screen reader
             still needs to know which screen it landed on, and axe's page-has-heading-one flagged
             its absence. */}
-        <h1 className="sr-only">Log in</h1>
-        <title>Log in · Huddle</title>
+        <h1 className="sr-only">Sign in</h1>
+        <title>Sign in · Huddle</title>
 
         {!signingUp && (
         <form onSubmit={handleSubmit}>
@@ -185,7 +185,7 @@ export default function LoginPage() {
 
         {/* No spinner of its own any more: the overlay covers the screen while this is disabled. */}
         <button type="submit" disabled={signingIn} className="btn btn-primary btn-lg btn-full pressable">
-          Log in
+          Sign in
         </button>
 
         </form>
@@ -199,7 +199,7 @@ export default function LoginPage() {
 
         {!signingUp && (
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-5)' }}>
-            {/* "Sign up", the usual partner of "Log in" (2026-11-11). Not "with email": the sign-up
+            {/* "Sign up", the usual partner of "Sign in" (2026-11-11). Not "with email": the sign-up
                 page offers Apple and Google too, and the buttons above already sign a new person up. */}
             New to Huddle?{' '}
             <Link to="/register" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>

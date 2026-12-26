@@ -83,7 +83,7 @@ export default function AdminShell() {
             Back to app
           </button>
           <button onClick={handleLogout} style={linkButtonStyle}>
-            Logout
+            Sign out
           </button>
         </div>
       </div>

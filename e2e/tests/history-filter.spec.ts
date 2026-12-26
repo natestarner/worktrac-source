@@ -362,7 +362,7 @@ test.describe('PRs board sorting', () => {
     await logPastPr(page, '2026-02-01', 'Pull-up', 0, 12);
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Pull-up')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Pull-up')).toBeVisible();
 
     await page.getByLabel('Record', { exact: true }).selectOption('heaviest');
     await sortBoard(page, 'Heaviest weight');

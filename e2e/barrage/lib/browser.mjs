@@ -57,7 +57,7 @@ export async function login(page, app, { email, password }) {
   await page.goto(`${app}/login`);
   await page.getByPlaceholder('Email', { exact: true }).fill(email);
   await page.getByPlaceholder('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: 180000 });
   await sleep(2500);
   await dismiss(page);

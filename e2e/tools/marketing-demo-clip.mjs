@@ -109,7 +109,7 @@ await page.goto(`${FRONTEND}/login`);
 // By label, as tests/support/auth.ts#loginAs signs in: the fields lost their placeholders.
 await page.getByLabel('Email', { exact: true }).fill(EMAIL);
 await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-await page.getByRole('button', { name: 'Log in' }).click();
+await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 await page.waitForURL(/\/app\//, { timeout: 60_000 });
 await settle();
 

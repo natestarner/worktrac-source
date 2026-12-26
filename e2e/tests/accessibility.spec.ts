@@ -34,7 +34,7 @@ function summarize(results: Awaited<ReturnType<typeof analyze>>) {
 test.describe('Accessibility baseline', () => {
   test('the sign-in screen', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 
     const results = await analyze(page);
     expect(summarize(results), summarize(results)).toBe('');
