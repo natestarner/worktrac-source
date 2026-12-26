@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -182,7 +183,9 @@ public class RoutineShareService {
     public static List<Long> exerciseIds(Collection<Routine> routines) {
         return routines.stream()
                 .flatMap(routine -> routine.getExercises().stream())
-                .map(step -> step.getExercise().getId())
+                .flatMap(step -> Stream.concat(Stream.of(step.getExercise()),
+                        step.getAlternatives().stream().map(RoutineStepAlternative::getExercise)))
+                .map(Exercise::getId)
                 .distinct()
                 .toList();
     }
@@ -195,7 +198,11 @@ public class RoutineShareService {
                     return new SharedRoutineDto.Step(exercise.getName(), exercise.getTrackingType(),
                             step.getSection(), settings.stepMode(), settings.durationSeconds(),
                             settings.restAfterSeconds(), settings.note(),
-                            imageKeys.get(exercise.getId()));
+                            imageKeys.get(exercise.getId()),
+                            step.getAlternatives().stream()
+                                    .map(a -> new SharedRoutineDto.Alternative(a.getExercise().getName(), a.getNote(),
+                                            imageKeys.get(a.getExercise().getId())))
+                                    .toList());
                 })
                 .toList();
         return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
@@ -257,12 +264,27 @@ public class RoutineShareService {
             step.setSettings(sourceStep.getSettings());
             step.setSection(sourceStep.getSection());
             step.setSourceStepId(sourceStep.getId());
+            step.setAlternatives(alternativesForAdder(access, sourceStep, adderExercise));
             copy.getExercises().add(step);
             used.add(exercise);
         }
         routineRepository.saveAndFlush(copy);
         routineService.favorite(target, used);
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
+    }
+
+    /**
+     * A shared step's alternatives as this login's own exercises, each made once whatever steps it is on.
+     * Never favorites: they are offered, not chosen.
+     */
+    List<RoutineStepAlternative.Values> alternativesForAdder(AccountAccess access, RoutineExercise source,
+                                                             Map<Long, Exercise> adderExercise) {
+        List<RoutineStepAlternative.Values> out = new ArrayList<>();
+        for (RoutineStepAlternative other : source.getAlternatives()) {
+            out.add(new RoutineStepAlternative.Values(adderExercise.computeIfAbsent(other.getExercise().getId(),
+                    id -> exerciseForAdder(access, other.getExercise())), other.getNote()));
+        }
+        return out;
     }
 
     /** The exercise this login uses for a shared step: Add's, and an update's new steps (RoutineUpdateService). */

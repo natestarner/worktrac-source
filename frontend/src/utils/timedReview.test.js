@@ -235,7 +235,8 @@ describe('markStepSaved', () => {
 
 describe('savedSummary', () => {
   it('counts exercises: done when any round is ticked or already saved', () => {
-    const line = (...rounds) => ({ rounds });
+    let base = 0;
+    const line = (...rounds) => ({ rounds, base: base++ });
     expect(
       savedSummary([
         line({ ticked: true }, { ticked: false }),

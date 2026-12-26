@@ -581,6 +581,16 @@ export const IconLogOut = (props) => (
   </Icon>
 );
 
+// Swap an exercise for another: arrows each way (lucide's arrow-right-left, drawn to the set's weight).
+export const IconSwap = (props) => (
+  <Icon {...props}>
+    <path d="m16 3 4 4-4 4" />
+    <path d="M20 7H4" />
+    <path d="m8 21-4-4 4-4" />
+    <path d="M4 17h16" />
+  </Icon>
+);
+
 export const IconSearch = (props) => (
   <Icon {...props}>
     <path d="m21 21-4.34-4.34" />

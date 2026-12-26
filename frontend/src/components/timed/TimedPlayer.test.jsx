@@ -198,20 +198,37 @@ describe('TimedPlayer', () => {
     expect(play.done).toHaveBeenCalled();
   });
 
-  it('checks a person in from anywhere on their tile, once, with one control each (Duet loop 4)', () => {
-    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
-    setRun(runAt(3, 5_000, { people }));
+  const TWO = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+
+  // Nate, 2026-12-26: the name is that person's sheet, the whole right end their check.
+  it('checks a person in from their check, and opens their sheet from their name', () => {
+    setRun(runAt(3, 5_000, { people: TWO }));
     mount();
-    // The name is not a control of its own: still one button per person.
+    fireEvent.click(screen.getByRole('button', { name: 'Nate done' }));
+    expect(play.toggleCheck).toHaveBeenCalledTimes(1);
+    expect(play.toggleCheck).toHaveBeenCalledWith(7);
+    expect(screen.getAllByRole('button', { name: /^(Nate|Max) done$/ })).toHaveLength(2);
+
     fireEvent.click(screen.getByText('Max'));
     expect(play.toggleCheck).toHaveBeenCalledTimes(1);
-    expect(play.toggleCheck).toHaveBeenCalledWith(8);
-    // The circle inside the tile counts once, not once for itself and once for the tile.
-    fireEvent.click(screen.getByRole('button', { name: 'Nate done' }));
-    expect(play.toggleCheck).toHaveBeenCalledTimes(2);
-    expect(play.toggleCheck).toHaveBeenLastCalledWith(7);
-    // One check per person (the header's "All done" is the run's, not anyone's).
-    expect(screen.getAllByRole('button', { name: /^(Nate|Max) done$/ })).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: /^Max/ })).toBeInTheDocument();
+  });
+
+  it('keeps somebody who dropped out in place, to rejoin in one tap', () => {
+    setRun(runAt(3, 5_000, { people: [{ ...TWO[0], to: 1 }, TWO[1]] }));
+    mount();
+    expect(screen.queryByRole('button', { name: 'Nate done' })).toBeNull();
+    fireEvent.click(screen.getByText('Tap to rejoin'));
+    expect(play.addPerson.mock.calls[0][0]).toMatchObject({ personId: 7 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('names the exercise of whoever does another one, on their own tile', () => {
+    const chosen = { 8: { exerciseId: 23, exerciseName: 'Side Plank', trackingType: 'duration' } };
+    setRun(runAt(3, 5_000, { people: TWO, steps: [STEPS[0], { ...STEPS[1], chosen }] }));
+    mount();
+    expect(screen.getByRole('heading', { name: 'Plank' })).toBeInTheDocument();
+    expect(screen.getByText('Side Plank')).toBeInTheDocument();
   });
 
   it('a tile checks nobody off on a timed step', () => {
@@ -381,14 +398,6 @@ describe('TimedPlayer', () => {
     mount();
     const exercises = screen.getByText('Exercises').closest('div');
     expect(exercises).toHaveTextContent('Exercises1');
-  });
-
-  it("asks who's working out from the people button in a family run", () => {
-    setRun(runAt(1, 1_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }] }));
-    mount();
-
-    fireEvent.click(screen.getByRole('button', { name: "Who's working out" }));
-    expect(screen.getByRole('dialog', { name: "Who's working out?" })).toBeInTheDocument();
   });
 
   it("shows each person's own target under their name in a family run", () => {

@@ -1,6 +1,7 @@
 package com.worktrac.backend.routine;
 
 import com.worktrac.backend.exercise.Exercise;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -9,7 +10,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "routine_exercises")
@@ -71,6 +79,15 @@ public class RoutineExercise {
     @Column(name = "source_step_id")
     private Long sourceStepId;
 
+    // Exercises that can stand in for this one (V182). SUBSELECT: the first step asked brings every
+    // step's in one statement, so a list of routines costs one more read, never one per step
+    // (RoutineListQueryCostTest). They can't be fetched with the steps: two lists in one statement
+    // multiply each other's rows.
+    @OneToMany(mappedBy = "step", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC, id ASC")
+    @Fetch(FetchMode.SUBSELECT)
+    private List<RoutineStepAlternative> alternatives = new ArrayList<>();
+
     protected RoutineExercise() {
     }
 
@@ -90,6 +107,38 @@ public class RoutineExercise {
 
     public Exercise getExercise() {
         return exercise;
+    }
+
+    public List<RoutineStepAlternative> getAlternatives() {
+        return alternatives;
+    }
+
+    /**
+     * The alternatives become exactly {@code values}, in that order. An exercise listed twice counts once,
+     * and the step's own is never one. Rows are kept by exercise: replacing them would insert before
+     * Hibernate deletes, against the unique (step, exercise).
+     */
+    void setAlternatives(List<RoutineStepAlternative.Values> values) {
+        List<RoutineStepAlternative> next = new ArrayList<>();
+        for (RoutineStepAlternative.Values value : values) {
+            Long exerciseId = value.exercise().getId();
+            if (exerciseId.equals(exercise.getId())
+                    || next.stream().anyMatch(a -> a.getExercise().getId().equals(exerciseId))) {
+                continue;
+            }
+            RoutineStepAlternative row = alternatives.stream()
+                    .filter(a -> a.getExercise().getId().equals(exerciseId)).findFirst()
+                    .orElseGet(() -> new RoutineStepAlternative(this, value.exercise()));
+            row.place(next.size(), value.note());
+            next.add(row);
+        }
+        alternatives.removeIf(row -> !next.contains(row));
+        for (RoutineStepAlternative row : next) {
+            if (!alternatives.contains(row)) {
+                alternatives.add(row);
+            }
+        }
+        alternatives.sort(java.util.Comparator.comparingInt(RoutineStepAlternative::getSortOrder));
     }
 
     public int getSortOrder() {

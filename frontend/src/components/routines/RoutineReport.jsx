@@ -142,8 +142,9 @@ function ReportBody({ report, notice }) {
               </SectionLabel>
               <div className="routine-report-list">
                 {report.steps.map((step) => (
-                  <Card key={step.stepId ?? `ex-${step.exerciseId}`} as="section" aria-label={step.exerciseName}>
+                  <Card key={`${step.stepId ?? 'ex'}-${step.exerciseId}`} as="section" aria-label={step.exerciseName}>
                     <div className="routine-report-step-name">{step.exerciseName}</div>
+                    {step.insteadOf && <div className="routine-report-muted">Instead of {step.insteadOf}</div>}
                     {step.points.length === 0 ? (
                       <div className="routine-report-muted">Not logged yet</div>
                     ) : (
