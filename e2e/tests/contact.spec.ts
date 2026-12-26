@@ -9,7 +9,7 @@ import { goHardOffline, goOnline } from './support/offline';
 // ContactControllerTest and AdminAuthorizationTest instead.
 
 async function openContact(page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Contact us' }).click();
   await expect(page).toHaveURL(/\/app\/contact/);
 }
@@ -18,7 +18,7 @@ test.describe('Contact Us', () => {
   test('reaches the form from the profile dropdown, above Logout', async ({ page, request }) => {
     await registerHousehold(page, request, 'Marlowe');
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     const items = await page.getByRole('menuitem').allTextContents();
     expect(items).toContain('Contact us');
     expect(items.indexOf('Contact us')).toBeLessThan(items.indexOf('Sign out'));

@@ -110,10 +110,56 @@ function renderShell({ initialPath = '/app/log' } = {}) {
     ...utils,
     queryClient,
     where,
-    navigate: (path) => act(() => navigateFn(path)),
+    navigate: (path, options) => act(() => navigateFn(path, options)),
     rerenderApp: () => act(() => utils.rerender(buildTree())),
   };
 }
+
+// Left open, Log came back to the old day and the next set went into it (Duet, 2026-12-25).
+describe('AppShell and a past workout being edited', () => {
+  const editing = { editingSession: { id: 5, startedAt: '2026-12-22T18:00:00Z' } };
+  const doneEditingSession = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate', isPrimary: true }], refreshPeople: vi.fn() });
+    useUI.mockReturnValue(baseUI());
+    migrateLegacyRestTimerPrefs.mockResolvedValue(false);
+  });
+
+  function openEditor() {
+    useAppState.mockReturnValue(baseAppState());
+    const shell = renderShell();
+    useAppState.mockReturnValue(baseAppState({ ...editing, doneEditingSession }));
+    shell.rerenderApp();
+    return shell;
+  }
+
+  it('stays open on the Log screens and on the way through an exercise’s history', () => {
+    const { navigate } = openEditor();
+    navigate('/app/log/exercise/42');
+    navigate('/app/history', { state: { historyExerciseFilter: { exerciseId: 42, fromLog: true } } });
+    navigate('/app/log/exercise/42');
+    expect(doneEditingSession).not.toHaveBeenCalled();
+  });
+
+  it('closes on any other screen', () => {
+    openEditor().navigate('/app/billing');
+    expect(doneEditingSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on a reload, and an exercise that belonged to it goes to the Log page', () => {
+    useAppState.mockReturnValue(baseAppState({ ...editing, doneEditingSession, lastLogPath: '/app/log/exercise/42' }));
+    const { where } = renderShell({ initialPath: '/app/log/exercise/42' });
+    expect(doneEditingSession).toHaveBeenCalledTimes(1);
+    expect(where.pathname).toBe('/app/log');
+  });
+
+  it('is never closed by an update reloading the page', () => {
+    openEditor().navigate('/app/log/exercise/42');
+    expect(tryForceUpdate).not.toHaveBeenCalled();
+  });
+});
 
 describe('AppShell forced-reload triggers', () => {
   beforeEach(() => {

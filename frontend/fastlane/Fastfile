@@ -23,6 +23,30 @@ def variant(options)
   VARIANTS.fetch(env) { UI.user_error!("env must be lower or production, got #{env}") }
 end
 
+# The app, the extension inside it (HuddleWidgets, the Live Activity), the Watch app and the extension inside
+# that (HuddleWatchFace, the watch face shortcut). Each is an App ID of its own with a profile of its own, and
+# Apple requires an id to start with that of the app around it.
+def targets(v)
+  {
+    "App" => v[:bundle_id],
+    "HuddleWidgets" => "#{v[:bundle_id]}.widgets",
+    "HuddleWatch" => "#{v[:bundle_id]}.watchkitapp",
+    "HuddleWatchFace" => "#{v[:bundle_id]}.watchkitapp.face",
+  }
+end
+
+# match makes profiles, not App IDs, so the other three are registered here.
+def ensure_extra_app_ids(v)
+  { "HuddleWidgets" => "Widgets", "HuddleWatch" => "Watch", "HuddleWatchFace" => "Watch Face" }.each do |target, suffix|
+    identifier = targets(v).fetch(target)
+    next if Spaceship::ConnectAPI::BundleId.find(identifier)
+
+    # Apple files a Watch app's id under IOS too.
+    Spaceship::ConnectAPI::BundleId.create(name: "#{v[:display_name]} #{suffix}", platform: "IOS", identifier: identifier)
+    UI.success("Registered #{identifier}")
+  end
+end
+
 def asc_api_key
   app_store_connect_api_key(
     key_id: ENV.fetch("ASC_KEY_ID"),
@@ -32,24 +56,34 @@ def asc_api_key
 end
 
 platform :ios do
-  # ONE-TIME (checklist 6.4): create the distribution certificate and both App Store profiles and
-  # store them, encrypted with MATCH_PASSWORD, in the private certificates repo. Every later build
-  # only reads them (readonly). Re-run only when the certificate expires (yearly).
-  desc "Create the signing certificate and profiles (run once, then yearly)"
-  lane :certificates do
+  # ONE-TIME (checklist 6.4): create the distribution certificate and the chosen app's App Store
+  # profiles and store them, encrypted with MATCH_PASSWORD, in the private certificates repo. Every
+  # later build only reads them (readonly). Re-run only when the certificate expires (yearly), once per
+  # environment: each run touches ONE app, so work on Huddle Lower never re-issues Huddle's profiles.
+  desc "Create the signing certificate and one app's profiles (run once, then yearly)"
+  lane :certificates do |options|
+    v = variant(options)
+    api_key = asc_api_key
+    ensure_extra_app_ids(v)
+    # match doesn't turn capabilities on either. Health is for the workout that keeps the Lock Screen card
+    # current (WorkoutSessionPlugin.swift) and the one on the Watch (HealthWorkout.swift).
+    ["App", "HuddleWatch"].each do |target|
+      app_id = Spaceship::ConnectAPI::BundleId.find(targets(v).fetch(target))
+      app_id.create_capability("HEALTHKIT") unless app_id.get_capabilities.any? { |c| c.capability_type == "HEALTHKIT" }
+    end
     # match installs what it creates into a keychain. Without setup_ci's temporary one it targets
     # the runner's login keychain, whose password nobody can type, and the run fails or hangs there.
     setup_ci
     match(
       type: "appstore",
-      app_identifier: VARIANTS.values.map { |v| v[:bundle_id] },
+      app_identifier: targets(v).values,
       readonly: false,
       # Re-issue the profiles on every run of this lane. It only runs when signing has to change --
       # the yearly certificate, or a capability added to an App ID (Sign in with Apple, 2026-11-11),
       # which invalidates the stored profiles and leaves `beta` unable to sign until they are
       # re-issued with the new entitlement. The certificate itself is reused, not re-created.
       force: true,
-      api_key: asc_api_key,
+      api_key: api_key,
     )
   end
 
@@ -59,17 +93,20 @@ platform :ios do
     setup_ci # a temporary keychain on the CI runner; no Mac of our own holds the certificate
     api_key = asc_api_key
 
-    match(type: "appstore", app_identifier: [v[:bundle_id]], readonly: true, api_key: api_key)
+    match(type: "appstore", app_identifier: targets(v).values, readonly: true, api_key: api_key)
 
-    update_code_signing_settings(
-      path: "ios/App/App.xcodeproj",
-      targets: ["App"],
-      use_automatic_signing: false,
-      team_id: ENV.fetch("APPLE_TEAM_ID"),
-      bundle_identifier: v[:bundle_id],
-      code_sign_identity: "Apple Distribution",
-      profile_name: ENV.fetch("sigh_#{v[:bundle_id]}_appstore_profile-name"),
-    )
+    profiles = targets(v).to_h { |_, id| [id, ENV.fetch("sigh_#{id}_appstore_profile-name")] }
+    targets(v).each do |target, id|
+      update_code_signing_settings(
+        path: "ios/App/App.xcodeproj",
+        targets: [target],
+        use_automatic_signing: false,
+        team_id: ENV.fetch("APPLE_TEAM_ID"),
+        bundle_identifier: id,
+        code_sign_identity: "Apple Distribution",
+        profile_name: profiles.fetch(id),
+      )
+    end
 
     # The SAME version and build number build:native baked into the bundle (lib/appBuild.js), so
     # what Contact Us reports is what the App Store shows.
@@ -78,9 +115,12 @@ platform :ios do
       scheme: "App",
       configuration: "Release",
       export_method: "app-store",
+      export_options: { provisioningProfiles: profiles },
       output_directory: "build/release",
+      # These reach EVERY target. Never PRODUCT_BUNDLE_IDENTIFIER: it would give the extension the
+      # app's id. Each target builds its own from APP_BUNDLE_ID (project.pbxproj).
       xcargs: [
-        "PRODUCT_BUNDLE_IDENTIFIER=#{v[:bundle_id]}",
+        "APP_BUNDLE_ID=#{v[:bundle_id]}",
         "APP_DISPLAY_NAME=\"#{v[:display_name]}\"",
         # Which web app's links this variant opens (App.entitlements).
         "APP_LINK_DOMAIN=#{v[:link_domain]}",

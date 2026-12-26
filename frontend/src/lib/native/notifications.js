@@ -17,6 +17,11 @@ const REST_KIND = 'rest';
 // one never touches a rest alert, or the other way round.
 const STEP_KIND = 'step';
 
+// The player's "go" beep, as a file in the app (ios/App/App/step.wav). ⚠️ A notification scheduled
+// without `sound` arrives in silence, as every one here did until 2026-12-24. The silent switch still
+// silences it, and nothing beeps twice: both kinds are cancelled when Huddle is back on screen.
+const BEEP = 'step.wav';
+
 // iOS keeps 64 pending local notifications per app; the rest alerts take at most one per person.
 export const MAX_STEP_ALERTS = 48;
 
@@ -76,6 +81,7 @@ export async function scheduleRestNotifications(items) {
         id: restNotificationId(item.personId, index),
         title: 'Rest’s up',
         body: item.name ? `${item.name}, time for your next set.` : 'Time for your next set.',
+        sound: BEEP,
         schedule: { at: item.at, allowWhileIdle: true },
         extra: { kind: REST_KIND, personId: item.personId },
       })),
@@ -115,8 +121,10 @@ export async function scheduleStepAlerts(items) {
         id: stepAlertId(index),
         title: item.title,
         body: item.body,
+        sound: BEEP,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
-        extra: { kind: STEP_KIND },
+        // `at` lets the native side clear each one as the next arrives (LiveActivityPlugin.swift).
+        extra: { kind: STEP_KIND, at: item.at },
       })),
     });
     note(`scheduled ${list.length} step alerts`);
@@ -128,7 +136,14 @@ export async function scheduleStepAlerts(items) {
 export async function cancelStepAlerts() {
   if (!isNativeApp()) return;
   try {
-    await cancelPending((await plugin()).LocalNotifications, STEP_KIND);
+    const { LocalNotifications: notifications } = await plugin();
+    await cancelPending(notifications, STEP_KIND);
+    // Those already on the Lock Screen are old news once Huddle is open, and only then: "Routine
+    // complete" has to wait for the person to see it.
+    if (document.visibilityState !== 'visible') return;
+    const { notifications: delivered } = await notifications.getDeliveredNotifications();
+    const ours = delivered.filter((n) => n.extra?.kind === STEP_KIND);
+    if (ours.length > 0) await notifications.removeDeliveredNotifications({ notifications: ours });
   } catch (error) {
     note('failed cancelling step alerts:', error);
   }

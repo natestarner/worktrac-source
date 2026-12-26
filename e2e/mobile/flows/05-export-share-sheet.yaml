@@ -45,14 +45,14 @@ name: Export opens the share sheet
     duration: 600
 - waitForAnimationToEnd:
     timeout: 5000
-# Still up: tap the dimmed app above it, which also dismisses a sheet. (50%, 12% is the blank strip
-# between the logo and "Go Plus" if the sheet has gone after all.)
+# Still up: tap the dimmed app above it, which also dismisses a sheet. (72%, 12% is the blank strip
+# between "+ Add person" and the account button if the sheet has gone after all.)
 - runFlow:
     when:
       notVisible: 'History actions'
     commands:
       - tapOn:
-          point: 50%, 12%
+          point: 72%, 12%
 - extendedWaitUntil:
     visible: 'History actions'
     timeout: 15000

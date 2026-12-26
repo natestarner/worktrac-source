@@ -29,7 +29,7 @@ export default function ImportDataModal({ onClose }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { activePersonId, selectPerson } = useAppState();
+  const { activePersonId, selectPerson, setLastTab } = useAppState();
   const { online, pending, run } = useGatedMutation();
 
   const [targetPersonId, setTargetPersonId] = useState(activePersonId);
@@ -114,9 +114,15 @@ export default function ImportDataModal({ onClose }) {
   );
 
   function handleViewHistory() {
-    selectPerson(targetPersonId);
     onClose();
-    navigate('/app/history');
+    if (targetPersonId === activePersonId) {
+      navigate('/app/history');
+      return;
+    }
+    // Switching person itself navigates, to their last tab (AppShell), after anything done here. So
+    // History is made that tab, as SharedRoutinePage does; navigating landed on Log (Duet, 2026-12-25).
+    selectPerson(targetPersonId);
+    setLastTab('/app/history');
   }
 
   if (result) {

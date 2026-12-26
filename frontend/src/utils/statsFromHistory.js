@@ -521,7 +521,7 @@ export function trendsRange({ weeks, zone, now }) {
 // `hiddenSessions` is the History window's count of workouts with sets behind the Free floor: the
 // overview's hasAnyHistory is all-time, so History behind the window still means this person has
 // trained. (The server's count requires sets, as its History does -- WorkoutSessionRepository.)
-export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }) {
+export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0, windowStart = null }) {
   const { today, currentWeek, rangeStart } = trendsRange({ weeks, zone, now });
 
   const byWeek = new Map();
@@ -529,11 +529,14 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
   let thisMonth = 0;
   let lastMonth = 0;
   let anyWorkout = false;
+  // Every week trained, whatever the range: the streak is never cut off at it (Duet, 2026-12-25).
+  const weeksTrained = new Set();
   const days = new Map();
   for (const digest of digests) {
     for (const w of digest.workouts) {
       anyWorkout = true;
       const day = localDay(w.startedAt, zone);
+      weeksTrained.add(mondayOf(day));
       const week = byWeek.get(mondayOf(day));
       if (week) {
         week.workouts += 1;
@@ -556,13 +559,15 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
 
   // WeeklyStreak#consecutiveWeeks: the current week counts once trained, but an untrained one so
   // far does not break the streak.
-  const trained = (w) => (byWeek.get(w)?.workouts ?? 0) > 0;
-  let cursor = trained(currentWeek) ? currentWeek : currentWeek - 7;
+  let cursor = weeksTrained.has(currentWeek) ? currentWeek : currentWeek - 7;
   let streak = 0;
-  while (cursor >= rangeStart && trained(cursor)) {
+  while (weeksTrained.has(cursor)) {
     streak += 1;
     cursor -= 7;
   }
+  // On Free the device holds only the History window, so a streak reaching its edge may be longer.
+  const streakMayBeLonger =
+    windowStart != null && hiddenSessions > 0 && cursor <= mondayOf(localDay(windowStart, zone));
 
   return {
     weeks: [...byWeek].map(([w, v]) => ({
@@ -574,6 +579,7 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
       totalHoldSeconds: v.hold,
     })),
     currentStreakWeeks: streak,
+    streakMayBeLonger,
     workoutsThisWeek: byWeek.get(currentWeek)?.workouts ?? 0,
     workoutsLastWeek: byWeek.get(currentWeek - 7)?.workouts ?? 0,
     volumeThisMonthLb: tenths(thisMonth, E7),

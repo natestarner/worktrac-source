@@ -50,6 +50,35 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await expect(page.getByText('5 lb × 8', { exact: true })).toBeVisible();
   });
 
+  // Duet, 2026-12-25: the banner said "All caught up." over a correction that had nowhere to go.
+  test('a correction made offline says so when the set was deleted on another device', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Blair');
+    await pickExercise(page, 'Barbell Bench Press');
+    const logged = page.waitForResponse((r) => r.request().method() === 'POST' && /\/(live-)?sets$/.test(r.url()));
+    await tapLogSet(page);
+    const { set } = await (await logged).json();
+    await dismissPrCelebration(page);
+    await waitForOutboxDrain(page);
+
+    await goHardOffline(page);
+    await page.getByRole('button', { name: 'Edit' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('.stepper-row').first().getByRole('button', { name: '+' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(outboxCountText(page, 1)).toBeVisible();
+
+    // The other device. `request` has its own network, so this page being offline doesn't stop it.
+    const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
+    const { apiUrl } = await (await request.get('/config.json')).json();
+    const gone = await request.delete(`${apiUrl}/api/sets/${set.id}`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(gone.ok()).toBeTruthy();
+
+    await goOnline(page);
+    await expect(page.getByText(/That Barbell Bench Press set was deleted on another device/)).toBeVisible();
+    await waitForOutboxDrain(page);
+    await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  });
+
   // #603: a set-list refetch that left BEFORE the edit answers after it, with the old numbers. Its
   // answer used to overwrite the edit on screen, and with no signal nothing corrected it until the
   // connection came back. The answer is held here, and the write kept from landing, so it is certain.

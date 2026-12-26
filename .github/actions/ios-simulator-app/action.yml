@@ -43,6 +43,7 @@ runs:
         npm run build:native
         npx cap sync ios
 
+    # The destination alone picks the simulator. -sdk would force the iPhone's SDK on the Watch app too.
     - name: Build for simulator (unsigned)
       shell: bash
       working-directory: frontend
@@ -52,7 +53,6 @@ runs:
           -project ios/App/App.xcodeproj \
           -scheme App \
           -configuration Debug \
-          -sdk iphonesimulator \
           -destination 'generic/platform=iOS Simulator' \
           -derivedDataPath build \
           CODE_SIGNING_ALLOWED=NO \
@@ -61,6 +61,44 @@ runs:
         # Xcode's build services stay resident after xcodebuild exits, holding memory the simulator
         # needs next (see "Stop Spotlight indexing" above).
         pkill -f 'SWBBuildService|XCBBuildService' || true
+
+    # The Live Activity is drawn by an extension inside the app. Without it, or with Live Activities not
+    # declared, starting one fails with nothing but a log line. Its version must match the app's, or the
+    # App Store refuses the upload.
+    - name: The Live Activity's extension is in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        app=build/Build/Products/Debug-iphonesimulator/App.app
+        read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+        widgets="$app/PlugIns/HuddleWidgets.appex"
+        test -d "$widgets" || { echo "::error::HuddleWidgets.appex is not in the built app."; exit 1; }
+        test "$(read_plist "$app" NSSupportsLiveActivities)" = true
+        test "$(read_plist "$widgets" CFBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier).widgets"
+        test "$(read_plist "$widgets" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
+        test "$(read_plist "$widgets" CFBundleShortVersionString)" = "$(read_plist "$app" CFBundleShortVersionString)"
+
+    # The Watch app's rules, with no simulator, then the Watch app itself: installed with the iPhone's, so it
+    # must be inside it, name it as its companion and carry the same version.
+    - name: The Watch app's rules
+      shell: bash
+      run: bash scripts/test-watch-rules.sh
+
+    - name: The Watch app is in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        app=build/Build/Products/Debug-iphonesimulator/App.app
+        read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+        watch="$app/Watch/HuddleWatch.app"
+        test -d "$watch" || { echo "::error::HuddleWatch.app is not in the built app."; exit 1; }
+        test "$(read_plist "$watch" WKCompanionAppBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier)"
+        test "$(read_plist "$watch" CFBundleIdentifier)" = "$(read_plist "$app" CFBundleIdentifier).watchkitapp"
+        test "$(read_plist "$watch" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
+        face="$watch/PlugIns/HuddleWatchFace.appex"
+        test -d "$face" || { echo "::error::HuddleWatchFace.appex is not in the Watch app."; exit 1; }
+        test "$(read_plist "$face" CFBundleIdentifier)" = "$(read_plist "$watch" CFBundleIdentifier).face"
+        test "$(read_plist "$face" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
 
     # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
     # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.

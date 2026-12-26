@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Everyone's own targets on routines ("Your targets", phase 2a, V139): the one place that reads or
@@ -37,15 +38,22 @@ public class RoutineTargets {
     }
 
     /**
-     * The targets each family routine's OWN person set on it, across the household, by step: where
-     * somebody who hasn't set a target takes the reps from (never the weight). One statement.
+     * The reps a family routine shows anyone with no target of their own
+     * ({@link RoutineExercise#getSharedReps}) become the ones just written for {@code person}. Never the
+     * weight. Called when they are the maker's own ({@code all}: the routine was just made or shared, or
+     * it is the maker who saved), and otherwise only for steps nobody has planned yet ({@code added}).
      */
-    public Map<Long, RoutineStepTarget> familyCreatorsByStep(Long accountId) {
-        Map<Long, RoutineStepTarget> creators = new HashMap<>();
-        for (RoutineStepTarget target : targetRepository.findFamilyRoutineOwnersTargets(accountId)) {
-            creators.put(target.getStepId(), target);
+    public void shareReps(Person person, Routine routine, boolean all, Set<Long> added) {
+        Map<Long, RoutineStepTarget> theirs = new HashMap<>();
+        for (RoutineStepTarget target : targetRepository.findForRoutine(person.getId(), routine.getId())) {
+            theirs.put(target.getStepId(), target);
         }
-        return creators;
+        for (RoutineExercise step : routine.getExercises()) {
+            if (all || added.contains(step.getId())) {
+                RoutineStepTarget target = theirs.get(step.getId());
+                step.setSharedReps(target == null ? null : target.getTargetReps());
+            }
+        }
     }
 
     /**
@@ -136,7 +144,7 @@ public class RoutineTargets {
      */
     public void copyOnto(Routine source, List<RoutineExerciseDto> sourceSteps, Person target, Routine copy) {
         Map<Long, RoutineStepTarget> theirs = new HashMap<>();
-        if (!target.getId().equals(source.getPerson().getId()) && source.isFamily()) {
+        if (source.isFamily()) {
             for (RoutineStepTarget t : targetRepository.findForRoutine(target.getId(), source.getId())) {
                 theirs.put(t.getStepId(), t);
             }

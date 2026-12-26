@@ -1,5 +1,5 @@
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
-// One derivation, so the pill strip, the Next/Finish button and the finish toast cannot disagree.
+// One derivation, so the picture strip, the Next/Finish panel, the bottom bar and the finish question cannot disagree.
 //
 // A step is DONE only when a set was actually logged for it -- not because it is behind the
 // current position:
@@ -19,7 +19,7 @@
 // the moment it syncs: its LOG_SET leaves the pending list on success, and `history` only has it
 // once its refetch lands (the same window SessionSummary's mayHaveServerRows describes). Online,
 // finishing a routine in that window counted the step just logged as skipped. Removing an
-// exercise from "Session exercises" un-records its steps explicitly instead (LogTab); deleting its
+// exercise from "This workout" un-records its steps explicitly instead (LogTab); deleting its
 // sets one by one on the exercise screen leaves the step done.
 export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedExerciseIds) {
   const recorded = new Set(loggedSteps);
@@ -55,7 +55,7 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
 // A running routine's progress from what a screen holds: the routine, AppState's routineIndex and
 // routineLoggedSteps, and the workout's session entries (useSessionEntries, still-queued sets
 // included). The ONE way LogTab's routine card and the session bar's routine question
-// (useRoutineQuestion) derive it, so the two can never count a step differently.
+// (useRunningRoutine) derive it, so the two can never count a step differently.
 export function progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries) {
   return routineProgress(
     routine.exercises,
@@ -65,9 +65,7 @@ export function progressOfRun(routine, routineIndex, routineLoggedSteps, session
   );
 }
 
-// The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", the
-// counts behind it (`doneCount`, `total`: the card's steps when the workout began before the
-// routine), and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet
+// The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet
 // has something to report). With nothing left ahead (Finish), the step on screen is passed over too, so
 // every step not done counts. One function, so the routine card's Finish / End routine and the
 // session bar's End workout during a routine ask exactly the same question.
@@ -78,8 +76,15 @@ export function routineQuestion(routine, progress) {
   return {
     name: routine.name,
     status: `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`,
-    doneCount,
-    total,
     hadSets: doneCount > 0,
   };
+}
+
+// Steps as the routine card and the bottom bar draw them: the exercise's CATALOG row (its picture;
+// the routine's own step carries none), named as the routine names it. A step whose exercise the
+// catalog doesn't have still draws, with the app's dumbbell (ExerciseThumb).
+export function stepExercise(step, catalog) {
+  if (!step) return null;
+  const row = catalog?.find((e) => String(e.id) === String(step.exerciseId));
+  return { ...(row ?? { id: step.exerciseId }), name: step.exerciseName ?? row?.name ?? '' };
 }

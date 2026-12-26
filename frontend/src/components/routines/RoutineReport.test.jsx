@@ -1,5 +1,5 @@
-import { onlineManager } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
@@ -140,5 +140,58 @@ describe('RoutineReport', () => {
 
     expect(await screen.findByText('This routine is gone.')).toBeInTheDocument();
     expect(screen.queryByText('The report needs a connection the first time.')).not.toBeInTheDocument();
+  });
+
+  // A trainer's report said "Not done yet." about a routine the client had done (Duet, 2026-12-25).
+  it('says who else has it and when each last did it', async () => {
+    getRoutineReport.mockResolvedValue({
+      ...report,
+      timesDone: 0,
+      lastDoneAt: null,
+      others: [
+        { personId: 8, name: 'Casey', timesDone: 1, lastDoneAt: '2026-12-03T18:00:00Z', exercisesDone: 1, exercises: 3 },
+        { personId: 9, name: 'Dana', timesDone: 0, lastDoneAt: null, exercisesDone: null, exercises: 3 },
+      ],
+    });
+    renderReport();
+    const others = within(await screen.findByRole('region', { name: 'Who has it' }));
+    expect(others.getByText('Casey').closest('li')).toHaveTextContent('Dec 3 · 1 of 3 exercises');
+    expect(others.getByText('Dana').closest('li')).toHaveTextContent('Not done yet');
+    expect(screen.queryByText('Nobody has done this yet.')).not.toBeInTheDocument();
+  });
+
+  it('says nobody has done it only when nobody has', async () => {
+    getRoutineReport.mockResolvedValue({
+      ...report,
+      timesDone: 0,
+      lastDoneAt: null,
+      others: [{ personId: 9, name: 'Dana', timesDone: 0, lastDoneAt: null, exercisesDone: null, exercises: 3 }],
+    });
+    renderReport();
+    expect(await screen.findByText('Nobody has done this yet.')).toBeInTheDocument();
+  });
+
+  // Duet, 2026-12-25: a client's workout from a minute ago was missing until the numbers went stale.
+  it('reads the report again each time it opens, however fresh the copy it has', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const open = () =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/app/routines/4/report']}>
+            <Routes>
+              <Route path="/app/routines/:routineId/report" element={<RoutineReport />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    getRoutineReport.mockResolvedValue({ ...report, timesDone: 0, lastDoneAt: null });
+    const first = open();
+    expect(await screen.findByText('Not done yet.')).toBeInTheDocument();
+    first.unmount();
+
+    getRoutineReport.mockResolvedValue(report);
+    open();
+    await waitFor(() => expect(screen.queryByText('Not done yet.')).not.toBeInTheDocument());
+    expect(getRoutineReport).toHaveBeenCalledTimes(2);
   });
 });

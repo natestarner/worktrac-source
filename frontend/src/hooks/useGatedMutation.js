@@ -71,7 +71,10 @@ export function useGatedMutation(defaults = {}) {
           // where the server's own message is worth more than ours.
           const serverMessage =
             showServerMessage && !isOfflineError(error) ? error?.message : null;
-          showToast(serverMessage || errorMessage, { tone: 'error' });
+          // `onError` puts the words where the person is looking: a dialog covers the toast.
+          const onError = options.onError ?? defaults.onError;
+          if (onError) onError(serverMessage || errorMessage, error);
+          else showToast(serverMessage || errorMessage, { tone: 'error' });
           return undefined;
         } finally {
           setPending(false);
@@ -80,7 +83,7 @@ export function useGatedMutation(defaults = {}) {
     },
     // defaults is a fresh object literal at most call sites, so depending on it directly would
     // rebuild `run` every render. The two strings are what actually matter.
-    [requireOnline, showToast, defaults.offlineMessage, defaults.errorMessage, defaults.showServerMessage],
+    [requireOnline, showToast, defaults.offlineMessage, defaults.errorMessage, defaults.showServerMessage, defaults.onError],
   );
 
   return { online, pending, run };

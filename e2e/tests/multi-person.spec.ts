@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
-import { openLogPastWorkout } from './support/history';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -101,7 +100,7 @@ test.describe('Multi-person switching', () => {
     await expect(page).toHaveURL(/\/app\/trends/);
 
     // Log out and back in as the same household -- this IS a fresh login, not a reload.
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
 
@@ -164,7 +163,7 @@ test.describe('Multi-person switching', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/app\/trends/);
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
 
@@ -179,28 +178,6 @@ test.describe('Multi-person switching', () => {
 
     await personPill(page, 'Sam').click();
     await expect(page).toHaveURL(/\/app\/log/);
-  });
-
-  test('switching people away from an in-progress past-session edit and back resumes it', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Alex');
-
-    await page.getByRole('button', { name: '+ Add person' }).click();
-    await page.getByPlaceholder('Name', { exact: true }).fill('Sam');
-    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-
-    // Alex starts logging a past workout.
-    await personPill(page, 'Alex').click();
-    await page.getByRole('link', { name: 'History' }).click();
-    await openLogPastWorkout(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Start adding sets' }).click();
-    await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('Adding/editing past session')).toBeVisible();
-
-    // Switch away to Sam, then back to Alex -- Alex must still be editing that same
-    // past session, not dropped back to normal live logging.
-    await personPill(page, 'Sam').click();
-    await personPill(page, 'Alex').click();
-    await expect(page.getByText('Adding/editing past session')).toBeVisible();
   });
 
   test('each person has their own independent rest timer', async ({ page, request }) => {

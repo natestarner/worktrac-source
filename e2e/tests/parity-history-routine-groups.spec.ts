@@ -57,7 +57,7 @@ forEachConnectivityMode<void>('History groups the routine and what was added to 
 
   act: async (page) => {
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();

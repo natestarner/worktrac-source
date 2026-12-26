@@ -134,6 +134,18 @@ are 3,958 of 4,000 characters.
 > [routine name] in Huddle", or run Start Routine from the Shortcuts app. It opens Huddle and starts
 > that routine. Routine names stay on the device.
 >
+> Live Activity (from the version after 2.2.0): start a timed routine, or log a set so the rest timer
+> starts, then lock the phone. The Lock Screen and Dynamic Island show the timer the person started. A
+> tap opens Huddle. It has no buttons and sends nothing.
+>
+> Apple Health (same version, iOS 26 or later): the first timed routine explains, then shows the Health
+> page for Workouts. If allowed, Huddle runs a workout session while the routine plays, so the Lock
+> Screen moves on to each exercise. It reads no health data and discards that workout. If refused, the
+> routine works the same.
+>
+> Saving to Apple Health (iPhone, off by default): account menu → App settings → Apple Health → turn on
+> Save workouts. Finish a workout of a minute or more and it appears in the Health app under Workouts.
+>
 > Payments: on the United States storefront, Huddle Plus is purchased through a link to our web
 > checkout (Stripe), opened in Safari, as permitted for US storefront apps under guideline 3.1.1(a).
 > On any other storefront the app shows no prices, purchase buttons or links. The app is available

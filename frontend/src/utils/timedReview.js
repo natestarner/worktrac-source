@@ -18,7 +18,7 @@ import { MAIN, sectionOf } from './timedSteps';
 //   ticked   every round the person did; a skipped one (or one they were not there for) starts off
 //
 // An unknown number is MARKED, never required (Nate, Dec 11: "I don't want to require it to be able to
-// record their routine/workout"): the line is amber with a "?" until someone types it, and a round left
+// record their routine/workout"): the line shows an empty box ("?" in its text) until someone types it, and a round left
 // that way saves as done with the number not recorded -- weight 0 + weightNotRecorded, reps 0 +
 // repsNotRecorded (V145, V148) -- so it counts as a set and a workout and ranks for nothing
 // (formulas.js#ranksOnValue). Never a plain 0: 0 reps is a failed set and 0 lb is bodyweight.
@@ -118,7 +118,7 @@ export function reviewLines(rows) {
   return lines;
 }
 
-// A round that is on, not saved yet, and has a number nobody knows: the line's amber mark. A weight
+// A round that is on, not saved yet, and has a number nobody knows: the line's blank. A weight
 // is wanted only where one is expected (never at bodyweight, never on a hold).
 export function needsReps(row) {
   return !row.timed && row.ticked && !row.saved && row.reps == null;
@@ -136,7 +136,7 @@ export function lineNeeds(line) {
   return line.rounds.some(needsNumbers);
 }
 
-// "reps", "weight", or "weight and reps": what a line still wants, for its chip and its sheet.
+// "reps", "weight", or "weight and reps": what a line still wants, for its spoken label.
 export function askText(rows) {
   const reps = rows.some(needsReps);
   const weight = rows.some(needsWeight);

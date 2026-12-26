@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
+import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
 
 // Reused by the live logging flow (large) and EditSetModal (slightly smaller).
 //
@@ -67,6 +68,9 @@ import useHoldRepeat from '../../hooks/useHoldRepeat';
 // touched again, so the number that is logged is the one on screen. Before it, 10000 (or "1e5")
 // looked logged and failed at the server forever (Duet, 2026-12-18). + dims at the bound like - does
 // at its own, and stops there.
+//
+// What can't be part of the number is refused as it is typed, with the reason in that same line
+// (utils/typedNumber.js; `whole` for reps), so nothing typed is ever changed on the way out of the box.
 export default function WeightRepsStepper({
   label,
   // The unit drawn under the number ("lb", "reps"; Duet loop 4). Decoration: the label carries it
@@ -90,6 +94,7 @@ export default function WeightRepsStepper({
   // the instant a thumb taps it straight after typing, and the tap would be lost.
   onTypingChange,
   max,
+  whole = false,
   // The log screen's entry card labels each value once, by the caption under its number (Duet loop 5,
   // N32): no row label, and the controls centre. `label` stays the field's accessible name.
   hideLabel = false,
@@ -107,8 +112,9 @@ export default function WeightRepsStepper({
   const dec = useHoldRepeat({ onRepeat: onDec, watch: value, floor: holdFloor, enabled: repeatOnHold });
   const atMax = max != null && value != null && value >= max;
   const inc = useHoldRepeat({ onRepeat: onInc, watch: value, floor: atMax, enabled: repeatOnHold });
-  // Whether the last commit or + was held to `max`; cleared the next time the field is touched.
-  const [capped, setCapped] = useState(false);
+  // Why the last keystroke, commit or + didn't go through as asked; cleared the next time the field
+  // is touched.
+  const [note, setNote] = useState(null);
   const isLarge = size === 'lg';
   // Base class always present -- the landscape rules and the e2e helpers both key off it.
   const btnClass = `stepper-circle-btn${isLarge ? '' : ' stepper-circle-btn-sm'} pressable`;
@@ -122,18 +128,24 @@ export default function WeightRepsStepper({
   const [draft, setDraft] = useState(null);
   // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
   const shownLength = String(draft ?? displayValue ?? value ?? '').length;
-  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : '';
+  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : shownLength === 5 ? ' stepper-value--fit-0' : '';
 
   const valueClass = valueClassBase + fitClass;
 
   function commit(raw) {
     setDraft(null);
     onTypingChange?.(false);
-    const next = parse ? parse(raw) : parseFloat(raw) || 0;
+    const typed = parse ? parse(raw) : typedNumber(raw);
+    // A lone "." is no number: the box goes back to the one it had. Emptied, it is 0, as ever.
+    if (typed == null && raw.trim() !== '' && !parse) return;
+    const next = typed ?? (parse ? typed : 0);
     const over = max != null && next > max;
-    setCapped(over);
+    setNote(over ? `Up to ${formatMax(max)}` : null);
     onChange(over ? max : next);
   }
+
+  // The Time field reads its own text (`parse`).
+  const refused = (text) => (parse ? null : refusedReason(text, { whole }));
 
   return (
     <div
@@ -143,7 +155,7 @@ export default function WeightRepsStepper({
         alignItems: 'center',
         justifyContent: hideLabel ? 'center' : 'space-between',
         gap: 'var(--space-3)',
-        marginBottom: isLarge ? 'var(--space-5)' : 'var(--space-4)',
+        marginBottom: isLarge ? 'var(--stepper-row-gap, var(--space-5))' : 'var(--space-4)',
         minWidth: 0,
         flexWrap: 'wrap',
         rowGap: 'var(--space-2)',
@@ -158,7 +170,7 @@ export default function WeightRepsStepper({
       )}
       <div
         className="stepper-controls"
-        style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 'var(--stepper-gap, var(--space-3))', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
       >
         <button
           type="button"
@@ -168,7 +180,7 @@ export default function WeightRepsStepper({
           // back off the floor the repeat just stopped at.
           onClick={(e) => {
             if (dec.wasRepeating()) return;
-            setCapped(false);
+            setNote(null);
             onDec(e);
           }}
           title={`Decrease ${label}`}
@@ -205,7 +217,7 @@ export default function WeightRepsStepper({
         ) : onChange ? (
           <input
             type="text"
-            inputMode="decimal"
+            inputMode={whole ? 'numeric' : 'decimal'}
             className={valueClass}
             value={draft ?? displayValue ?? value ?? ''}
             placeholder="—"
@@ -218,10 +230,20 @@ export default function WeightRepsStepper({
               // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
               // your finger, and it silently teaches that only raw seconds are accepted.
               setDraft(String(displayValue ?? value ?? ''));
-              setCapped(false);
+              setNote(null);
               e.target.select();
             }}
+            // Refused before it lands, so the number that was selected stays selected.
+            onBeforeInput={(e) => {
+              const reason = refused(textAfter(e));
+              if (reason) e.preventDefault();
+              setNote(reason);
+            }}
             onChange={(e) => {
+              // The same rule for what beforeinput doesn't see (a paste, some keyboards).
+              const reason = refused(e.target.value);
+              setNote(reason);
+              if (reason) return;
               setDraft(e.target.value);
               onTypingChange?.(e.target.value.trim() !== '');
             }}
@@ -243,7 +265,7 @@ export default function WeightRepsStepper({
           onClick={(e) => {
             if (inc.wasRepeating()) return;
             if (atMax) {
-              setCapped(true);
+              setNote(`Up to ${formatMax(max)}`);
               return;
             }
             onInc(e);
@@ -255,9 +277,9 @@ export default function WeightRepsStepper({
           +
         </button>
       </div>
-      {capped && (
+      {note && (
         <p className="stepper-cap-note" role="status">
-          Up to {formatMax(max)}
+          {note}
         </p>
       )}
     </div>

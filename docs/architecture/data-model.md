@@ -532,16 +532,18 @@ household, and every person keeps their own weight and reps for each step ("Your
 (`routines.created_by_user_id`), and changed under the custom-exercise rule: its creator, the owner
 and Trusted logins, plus anyone who may write the routine's own person. Everyone else sees it on
 their list, marked with a Family tag, and opens it locked. What is personal — runs, sets,
-targets — stays with its person, so nothing new is exempt from the person rule. Where members can't
+targets — stays with its person, so nothing new is exempt from the person rule. The row belongs to the account's
+primary person whoever made it (V175, `FamilyRoutines`), because that is the one person Huddle never
+removes: made in a son's list and owned by him, it was deleted for everyone with him. Where members can't
 see each other (a Pro practice on Private), nothing is shared: a family routine is not on a
 client's list and the switch is refused.
 
 **One home for targets.** `routine_step_targets` (step, person, weight, reps, unit) holds every
 person's targets on every routine, the creator's and trainer programs' included. V139 copied the
-old per-step targets in as the routine's own person's and nothing reads those columns any more, so
+old per-step targets in as the routine's own person's, so
 assigning a program, the builder and the Log screen's Target line all read one place. The DTO sends
 each person their own target; on a family routine somebody hasn't set targets on, it sends the
-creator's reps and never the creator's weight, because a parent's weight is the wrong number for a
+reps kept on the step (`sharedReps`, its maker's) and never a weight, because a parent's weight is the wrong number for a
 child. An older build reads the same three fields it always did, so it already shows each person
 their own.
 
@@ -555,7 +557,8 @@ list wherever each person put it (Nate, Dec 6). Its position in its OWN person's
 routine (`routines.sort_order`); everyone else's is a row in `routine_list_positions` (person,
 routine, position), so a routine's place in a list has exactly one home. Making a routine Family
 writes a row for every other person at the top of their list, like a routine they had just made;
-turning Family off deletes the routine's rows (shared again, it lands on top again); deleting the
+turning Family off deletes the routine's rows (shared again, it lands on top again) and gives it to the
+person whose list it was turned off from; deleting the
 routine cascades; removing a person deletes theirs (`person_id` is a soft reference, for V139's
 reason). A person added to the household after a routine was shared has no row for it, so it sits at
 the top of their list, newest first, until they arrange it. A new routine goes above everything,
@@ -722,8 +725,8 @@ bottom sheet: the weight once for every round (or per round, "Different weight e
 round's check and reps or time, and "Don't save any rounds". Numbers start from the time that
 actually happened and the person's own targets (never their last set: Nate, Dec 11), else 0 weight
 for a bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
-Dec 11): the line is amber with "?" and "Add", the pill counts it, a note above the pills says
-"Anything left empty still saves", and Save saves it as done with that number not recorded. Not now
+Dec 11): the line shows an empty box and "Add", the pill counts it, the bottom bar says "Blanks are fine
+to leave", and Save saves it as done with that number not recorded. Not now
 keeps the review on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
 It is never saved without the person, and only one waits at a time, because there is one run per
 device. The player expands rounds into one step per round (`playSteps.js`), so each round is its own

@@ -28,7 +28,7 @@ forEachConnectivityMode<void>('the contact form is reachable and keeps its draft
 
     // Seed the draft ONLINE, before the mode is entered, so what each mode exercises is whether a
     // persisted draft comes back -- not whether it can be typed under that mode.
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Contact us' }).click();
     await page.getByLabel('Subject').fill(SUBJECT);
     await page.getByLabel('Details').fill(DETAILS);
@@ -39,7 +39,7 @@ forEachConnectivityMode<void>('the contact form is reachable and keeps its draft
   // The action under test IS the navigation -- opening Contact Us from the profile dropdown -- so
   // it belongs in `act` rather than `navigate`.
   act: async (page) => {
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Contact us' }).click();
   },
   assert: async (page) => {

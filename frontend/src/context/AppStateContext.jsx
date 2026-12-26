@@ -39,9 +39,13 @@ const PERSON_DEFAULTS = {
   // own phone, which now owns their run and ends it itself. Dropping the run here must not queue an
   // END for it, so the run-ending watcher skips these. The last ten, like endedSessions.js.
   handedOffRuns: [],
+  // Run keys started on the Apple Watch and taken here (APPLY_WATCH_ROUTINE). The Watch goes on reporting
+  // its routine until it hears otherwise, so a run that is over here must not start again. The last ten.
+  watchRuns: [],
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
-  // object in hand when entering edit mode (History's Edit button / the Past Session modal); kept
-  // per person so switching away mid-edit and back resumes it.
+  // object in hand when entering edit mode (History's Edit button / the Past Session modal). Only ever
+  // the person on screen's: switching person closes it, as leaving Log or reloading does (AppShell), so
+  // nobody comes back to an old day still open and logs today's sets into it (Duet, 2026-12-25).
   // null, not a number: "no history yet". Rendered as an em dash and logged as 0 -- see
   // utils/formulas.js#computePrefillDraft for why the old 45 lb default was wrong for every
   // exercise that isn't a barbell lift.
@@ -206,6 +210,24 @@ function activeSlice(state) {
   return state.byPerson[state.activePersonId] ?? {};
 }
 
+// Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
+// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps }.
+export function selectRoutinePlacesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .filter(([, slice]) => slice.activeRoutineId != null && slice.routineRun)
+      .map(([personId, slice]) => [
+        personId,
+        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps },
+      ]),
+  );
+}
+
+// The runs taken from the Apple Watch, ended ones included (APPLY_WATCH_ROUTINE).
+export function selectWatchRunsByPerson(byPerson) {
+  return Object.fromEntries(Object.entries(byPerson).map(([personId, slice]) => [personId, slice.watchRuns ?? []]));
+}
+
 // The shape every check-in draft starts from, so a patch against a null draft still produces a
 // complete one rather than an object with holes in it.
 const EMPTY_CHECK_IN_DRAFT = { bodyWeight: '', note: '', visibleToPerson: true };
@@ -247,6 +269,13 @@ export function selectActiveRoutinesByPerson(byPerson) {
         { routineId: slice.activeRoutineId, routineName: slice.routineRun?.routineName ?? null },
       ]),
   );
+}
+
+// A past workout left open by this person, closed: their Log tab opens on the Log page next, not on an
+// exercise that was being added to that day.
+function closeEditor(state, personId) {
+  if (personId == null || !state.byPerson[personId]?.editingSession) return state;
+  return updatePerson(state, personId, { editingSession: null, lastLogPath: LOG_PATH });
 }
 
 // Exported (alongside initialState/PERSON_DEFAULTS) so the reducer's transitions can be unit
@@ -295,7 +324,9 @@ export function reducer(state, action) {
       const byPerson = state.byPerson[action.personId]
         ? state.byPerson
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
-      return { ...state, activePersonId: action.personId, byPerson };
+      const next = { ...state, activePersonId: action.personId, byPerson };
+      // Both ends of the switch: a slice saved before the switch closed editors may still hold one.
+      return [state.activePersonId, action.personId].reduce(closeEditor, next);
     }
     case 'SET_LAST_TAB':
       return updateActive(state, {
@@ -382,6 +413,9 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineRun: action.run ?? null,
+        // A routine is today's. Started with a past workout open, its sets went to neither place the
+        // person expected, so starting one closes the editor, whatever started it (Siri included).
+        editingSession: null,
       });
     // The timed routine player (phase 4) records WHEN a person's run ended -- the moment the routine
     // finished or End was tapped -- on the run itself, while it is still running here. The run-ending
@@ -428,7 +462,7 @@ export function reducer(state, action) {
     case 'START_ROUTINE_TOGETHER': {
       let next = state;
       for (const { personId, run } of action.starts) {
-        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run };
+        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run, editingSession: null };
         // Holding the device = the person on screen when Start was tapped, who stays where they are. Not
         // the person the start switches TO: started only for Max, Max was taken for the holder, got no
         // first step, and the switch left the phone on Routines (Duet, Dec 17).
@@ -445,6 +479,30 @@ export function reducer(state, action) {
         next = { ...next, activePersonId: action.activePersonId };
       }
       return next;
+    }
+    // The Apple Watch moved a person through their routine while this page was frozen, or started one
+    // (lib/native/watch.js). A run already here takes the Watch's place in it, and keeps every step
+    // logged on either. A run not here was started on the Watch: it is taken only if it is the newer of
+    // the two, so an answer that arrives late can't bring back a routine since replaced. A run handed to
+    // another phone, or already ended here, stays gone.
+    case 'APPLY_WATCH_ROUTINE': {
+      const slice = state.byPerson[action.personId] ?? PERSON_DEFAULTS;
+      const { run, index, loggedSteps } = action;
+      if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
+      if (slice.routineRun?.key === run.key) {
+        const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
+        return updatePerson(state, action.personId, { routineIndex: index, routineLoggedSteps: logged });
+      }
+      if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
+      if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
+      return updatePerson(state, action.personId, {
+        activeRoutineId: run.routineId,
+        routineIndex: index,
+        routineLoggedSteps: [...loggedSteps],
+        routineRun: run,
+        watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
+      });
     }
     // A routine started by a build from before runs (phase 1d) and still active after the update:
     // give it a run now, so its remaining sets are counted. Only ever fills an empty one.
@@ -486,7 +544,7 @@ export function reducer(state, action) {
     }
     case 'START_EDITING_SESSION':
       return updateActive(state, { editingSession: action.session, lastLogPath: LOG_PATH });
-    // The server's answer to a time change on the past-session frame. It lands a round trip after
+    // The server's answer to a time change in the Date and time sheet. It lands a round trip after
     // the tap, by which time Done may have been tapped or another person switched to: so it goes to
     // the person it was asked for (never "whoever is active now"), and only while that person is
     // still editing that same workout. Applied unconditionally it reopened the frame after Done, or
@@ -743,6 +801,7 @@ export function AppStateProvider({ children }) {
           })),
         });
       },
+      applyWatchRoutine: (change) => dispatch({ type: 'APPLY_WATCH_ROUTINE', ...change }),
       stampRoutineRunEnded: (personId, key, endedAt) =>
         dispatch({ type: 'STAMP_ROUTINE_RUN_ENDED', personId, key, endedAt }),
       endRoutineFor: (personId, key) => dispatch({ type: 'END_ROUTINE_FOR', personId, key }),
@@ -776,6 +835,8 @@ export function AppStateProvider({ children }) {
   // See selectRestTimersByPerson above for why this one projection spans every person.
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
+  const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
+  const watchRunsByPerson = useMemo(() => selectWatchRunsByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
     () => ({
@@ -783,10 +844,12 @@ export function AppStateProvider({ children }) {
       hydrated,
       restTimersByPerson,
       activeRoutinesByPerson,
+      routinePlacesByPerson,
+      watchRunsByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

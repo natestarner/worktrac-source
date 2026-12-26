@@ -23,12 +23,12 @@ async function latestInvite(request: APIRequestContext, ownerEmail: string) {
 }
 
 async function openProfile(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 
 async function logout(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
@@ -237,6 +237,6 @@ test.describe('A paused member is not stuck', () => {
 
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText(/Your login is paused/i)).toHaveCount(0);
-    await expect(page.locator('.header-bar').getByRole('button', { name: /Alex/ })).toBeVisible();
+    await expect(page.locator('.account-menu').getByRole('button', { name: /Alex/ })).toBeVisible();
   });
 });

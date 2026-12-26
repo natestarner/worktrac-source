@@ -1,0 +1,41 @@
+import HealthKit
+import SwiftUI
+import WatchKit
+
+/// Huddle on Apple Watch: log the set, see the rest, leave the iPhone in the bag. There is no sign-in here
+/// and no server: everything goes through the iPhone app (PhoneLink).
+@main
+struct HuddleWatchApp: App {
+    @WKApplicationDelegateAdaptor private var delegate: WatchDelegate
+    @StateObject private var phone = PhoneLink.shared
+    @StateObject private var health = HealthWorkout.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(phone)
+                .environmentObject(health)
+                .onChange(of: phase) { _, now in
+                    guard now == .active else { return }
+                    phone.change { $0.expire(now: $1) } // and sends whatever is waiting
+                    health.follow(phone.workout)
+                }
+        }
+    }
+}
+
+final class WatchDelegate: NSObject, WKApplicationDelegate {
+    func applicationDidFinishLaunching() {
+        Task { @MainActor in await HealthWorkout.shared.recover() }
+    }
+
+    /// A workout started on the iPhone opened Huddle here (WatchLink.openOnWatch). Which one is in the plan.
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+        Task { @MainActor in HealthWorkout.shared.follow(PhoneLink.shared.workout, opened: true) }
+    }
+
+    func handleActiveWorkoutRecovery() {
+        Task { @MainActor in await HealthWorkout.shared.recover() }
+    }
+}

@@ -1,4 +1,4 @@
-import { comparableValue, epley, isBetterRecord, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
+import { comparableValue, epley, isBetterRecord, ranksOnValue, ranksOnWeight, setHasNumbers, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -52,16 +52,36 @@ function findEntry(session, exerciseId) {
 }
 
 // Most recent *other* session (history is already ordered most-recent-first by the backend)
-// whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion.
-function deriveLastSession(history, exerciseId, excludeSessionId) {
+// whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion, and its
+// choice to pass over a workout with no numbers in it (a timed routine saved without any) while an
+// earlier one has some: "Last time" is there to be beaten, and "— — —" hid the useful one.
+export function deriveLastSession(history, exerciseId, excludeSessionId) {
+  let withoutNumbers = null;
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
     const entry = findEntry(session, exerciseId);
-    if (entry) {
-      return { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
-    }
+    if (!entry) continue;
+    const last = { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
+    if (entry.sets.some(setHasNumbers)) return last;
+    withoutNumbers ??= last;
   }
-  return null;
+  return withoutNumbers;
+}
+
+// The latest set with its weight recorded and the latest with its reps recorded, from any workout
+// but the one in view: what the Log fields fall back to when the last workout has neither
+// (formulas.js#computePrefillDraft). Each is a set or null; `history` is newest first.
+export function lastKnownNumbers(history, exerciseId, excludeSessionId) {
+  let weighed = null;
+  let counted = null;
+  for (const session of history || []) {
+    if (excludeSessionId && session.id === excludeSessionId) continue;
+    const sets = [...(findEntry(session, exerciseId)?.sets ?? [])].reverse();
+    weighed ??= sets.find((s) => !s.weightNotRecorded) ?? null;
+    counted ??= sets.find((s) => !s.repsNotRecorded) ?? null;
+    if (weighed && counted) break;
+  }
+  return { weighed, counted };
 }
 
 // Fold sets known only to this client -- optimistic rows and still-queued outbox writes -- into a
@@ -321,6 +341,8 @@ function isUsableLastSession(last) {
 //
 //   - Same session on both sides: the summary's copy, i.e. exactly what the card showed before this.
 //     Two copies of one workout fetched at different moments cannot be ranked by freshness.
+//   - A session with numbers beats one with none, however recent (deriveLastSession's rule): a
+//     summary cached before the server passed over such workouts still names one.
 //   - A strict `>` on startedAt, so a tie between two sessions also keeps the summary's.
 //   - The Free-tier window can only make history MISS a session, never be ahead of the summary, so
 //     a more recent summary session wins and nothing a Free household knows is hidden by this.
@@ -333,6 +355,10 @@ export function mergeLastSessionWithHistory(lastSession, historyLastSession) {
   if (!isUsableLastSession(historyLastSession)) return lastSession ?? null;
   if (!isUsableLastSession(lastSession)) return historyLastSession;
   if (historyLastSession.sessionId === lastSession.sessionId) return lastSession;
+  const historyHasNumbers = historyLastSession.sets.some(setHasNumbers);
+  if (historyHasNumbers !== lastSession.sets.some(setHasNumbers)) {
+    return historyHasNumbers ? historyLastSession : lastSession;
+  }
   return Date.parse(historyLastSession.startedAt) > Date.parse(lastSession.startedAt) ? historyLastSession : lastSession;
 }
 

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
-import SectionLabel from '../shared/SectionLabel';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useExerciseScreen } from './useExerciseScreen';
 import ExerciseSearchScreen from './ExerciseSearchScreen';
-import { EXERCISE_SEARCH_PATH, LOG_PATH, keptSearchState } from './searchRoute';
+import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, keptSearchState } from './searchRoute';
 import { queryClient, refreshHistoryForEveryone, isUnsyncedWrite, CREATE_EXERCISE_MUTATION_KEY } from '../../lib/queryClient';
 import { buildHistoryPrFlags } from '../../utils/historyPrFlags';
 import { useAppState } from '../../context/AppStateContext';
@@ -25,8 +24,9 @@ import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
-import PastSessionTimes from './PastSessionTimes';
+import PastWorkoutHeader, { dayWithinSentence } from './PastWorkoutHeader';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
+import RoutineRunCard from './RoutineRunCard';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { useJoinableGroups } from '../routines/useJoinableGroups';
 import { useAuth } from '../../context/AuthContext';
@@ -34,7 +34,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
-import { IconCheck, IconClose } from '../shared/icons';
+import { IconClose } from '../shared/icons';
 import Card from '../shared/Card';
 import { NEW_ROUTINE_PATH } from '../routines/routineRoutes';
 import { isDraftDirty } from '../routines/routineDraft';
@@ -55,11 +55,6 @@ const NO_ROUTINES = Object.freeze([]);
 
 export default function LogTab() {
   const navigate = useNavigate();
-  // The past-session frame's field holding a time that can't be saved, or null (PastSessionTimes).
-  const timesProblemRef = useRef(null);
-  const noteTimesProblem = useCallback((element) => {
-    timesProblemRef.current = element;
-  }, []);
   const { setEndSheet } = useUI();
   const { canWritePerson } = useAccountAccess();
   const {
@@ -127,12 +122,11 @@ export default function LogTab() {
   } = useHistory(activePersonId, { fetch: !!activeSessionId });
   const [addExerciseName, setAddExerciseName] = useState(null); // null = closed; string = create modal prefilled with this name
   const [routineBannerDismissed, setRoutineBannerDismissed] = useState(false);
-  const routinePillRefs = useRef({});
 
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
   // Opened by the Log page's search "field" (a button), it replaces the page until Cancel, Back or
   // a choice. The page stays MOUNTED underneath (hidden), so lists stay expanded and the
-  // past-session frame keeps its tree position (log-screen.md). The full story of why it is a
+  // past-workout wrapper keeps its tree position (log-screen.md). The full story of why it is a
   // screen: docs/architecture/exercise-search-history.md.
   //
   // State is UIContext's `exerciseSearchOpen`, because it must change synchronously inside the tap
@@ -288,7 +282,9 @@ export default function LogTab() {
   // hidden on the next screen.
   useEffect(() => () => setExerciseSearchOpen(false), [setExerciseSearchOpen]);
 
-  const activeRoutine = activeRoutineId ? routines.find((r) => r.id === activeRoutineId) : null;
+  // While a past workout is open, today's routine waits out of sight: its card, targets and ticks are
+  // today's, and a set added to that day must not count as one of its steps. Done brings it back.
+  const activeRoutine = activeRoutineId && !editingSession ? routines.find((r) => r.id === activeRoutineId) : null;
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
   // joins the run, at the step the player is on when it is for that step's exercise.
@@ -348,7 +344,7 @@ export default function LogTab() {
   const progress = activeRoutine ? progressOfRun(activeRoutine, routineIndex, routineLoggedSteps, sessionEntries) : null;
 
   // Record marks for the workout in progress, from the SAME fold History uses -- so an exercise
-  // row in "Session exercises" and the same row on History cannot disagree about which records
+  // row in "This workout" and the same row on History cannot disagree about which records
   // fell. `sessionEntries` already merges still-queued writes off the MutationCache, and the fold
   // keys an unsynced session under LIVE_SESSION_FLAG_KEY, so this works with no signal by one code
   // path. Deliberately not a connectivity branch: nothing here reads useOnlineStatus.
@@ -499,32 +495,34 @@ export default function LogTab() {
     else openExercise(exerciseId);
   }
 
-  // Keep the current exercise's pill visible in the horizontally-scrolling strip as the
-  // routine advances -- with enough exercises in a routine, "Next exercise" would otherwise
-  // move the current pill off-screen with nothing scrolling it back into view.
-  useEffect(() => {
-    const pill = routinePillRefs.current[routineIndex];
-    // jsdom (unit tests) doesn't implement scrollIntoView -- guard rather than skip the effect
-    // entirely so real browsers still get it.
-    if (pill?.scrollIntoView) pill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  }, [routineIndex, activeRoutineId]);
+  // An exercise opened as a new screen starts at its top. A list scrolled down (the last routine on
+  // Routines, say) otherwise opened it part way down, with the routine card out of sight. Not on Back,
+  // whose place the browser keeps. A routine's own steps replace the entry, and go to the top in
+  // useStepSlide.
+  useLayoutEffect(() => {
+    if (navigationType === 'PUSH' && exerciseIdFromPath(location.pathname) != null) window.scrollTo(0, 0);
+  }, [location.key, location.pathname, navigationType]);
+
+  // Edit on a workout far down History opened its editor part way down too (Duet, L8).
+  const editingSessionId = editingSession?.id;
+  useLayoutEffect(() => {
+    if (editingSessionId != null) window.scrollTo(0, 0);
+  }, [editingSessionId]);
+
+  const exerciseScreenRef = useStepSlide(routineIndex, `${activePersonId}-${activeRoutineId}`);
 
   // "Finish routine" (Next with nothing left ahead) and "End routine" open the SAME question --
   // the end-workout sheet in its routine form, rendered by SessionBar (EndWorkoutSheet's
   // RoutineActions). Both used to end the routine on the spot with a toast, which said nothing
   // about the workout carrying on: people finished a routine and left the session open for hours.
   // "3 of 5 done · 1 skipped" is utils/routineProgress.js#routineQuestion, which the session bar's
-  // End workout during a routine asks through too (useRoutineQuestion).
+  // End workout during a routine asks through too (useRunningRoutine).
   function askToEndRoutine() {
     setEndSheet({ personId: activePersonId, ended: false, routine: routineQuestion(activeRoutine, progress) });
   }
 
   function handleNextExercise() {
-    if (!activeRoutine) return;
-    if (progress.nextIndex == null) {
-      askToEndRoutine();
-      return;
-    }
+    if (!activeRoutine || progress.nextIndex == null) return;
     nextExerciseInRoutine(progress.nextIndex);
     showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
   }
@@ -568,10 +566,10 @@ export default function LogTab() {
   return (
     <div>
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
-          expanded state and the past-session frame keeps its tree position (log-screen.md). */}
+          expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
       {/* On the Log landing only, never over an exercise or its sheets (Duet loop 5, N29). */}
-      {!selectedExerciseId && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
+      {!selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
         <div
           style={{
             background: 'var(--color-surface)',
@@ -617,52 +615,29 @@ export default function LogTab() {
         </div>
       )}
 
-      {/* While adding to or editing a PAST session, everything below is framed, with the date/time
-          card as the frame's header -- so a backfill can't be mistaken for a live workout even
-          after the header has scrolled away. The wrapper and body are ALWAYS rendered, only their
-          classes change: toggling a wrapper element in and out would change the tree position of
-          ExercisePicker/ExerciseDetail below and remount them, dropping their local state. */}
-      <section
-        className={editingSession ? 'past-session-frame' : undefined}
-        aria-labelledby={editingSession ? 'past-session-frame-title' : undefined}
-      >
+      {/* While a PAST workout is being added or edited, its card heads the page (PastWorkoutHeader).
+          The section and body are ALWAYS rendered, only their label and gap change: toggling a
+          wrapper in and out would change the tree position of ExercisePicker/ExerciseDetail below
+          and remount them, dropping their local state. */}
+      <section aria-labelledby={editingSession ? 'past-workout-title' : undefined}>
         {editingSession && (
-          <div className="past-session-frame__header">
-            <div className="past-session-frame__title-row">
-              {/* "Adding/editing", not "Editing": "Log a past workout" lands here with a brand-new,
-                  empty session, where nothing is being edited yet. */}
-              <SectionLabel id="past-session-frame-title" className="past-session-frame__title">
-                Adding/editing past session
-              </SectionLabel>
-              <button
-                className="past-session-frame__done pressable"
-                onClick={() => {
-                  // A typed time that can't be saved stays on screen with its reason; leaving now
-                  // would throw it away (PastSessionTimes). Back to the field instead.
-                  if (timesProblemRef.current?.isConnected) {
-                    timesProblemRef.current.focus();
-                    return;
-                  }
-                  // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at
-                  // its top with only the newest page drawn.
-                  const sessionId = editingSession.id;
-                  doneEditingSession();
-                  navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
-                }}
-              >
-                Done
-              </button>
-            </div>
-            <PastSessionTimes
-              session={editingSession}
-              personId={activePersonId}
-              onSaved={updateEditingSession}
-              onProblem={noteTimesProblem}
-            />
-          </div>
+          <PastWorkoutHeader
+            key={editingSession.id}
+            session={editingSession}
+            personId={activePersonId}
+            slim={selectedExerciseId != null}
+            onSaved={updateEditingSession}
+            onDone={() => {
+              // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at its
+              // top with only the newest page drawn.
+              const sessionId = editingSession.id;
+              doneEditingSession();
+              navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
+            }}
+          />
         )}
 
-        <div className={editingSession ? 'past-session-frame__body' : undefined}>
+        <div className={editingSession ? 'past-workout-body' : undefined}>
           {/* A timed routine waiting for its review (phase 5): it is never saved without the person,
               and only one waits at a time (useRoutineStart refuses another timed start). Shown on the
               Log page of everyone in it; Review opens the player's review. */}
@@ -685,7 +660,7 @@ export default function LogTab() {
               mounted the instant a set was logged (at onMutate, so in every connectivity mode) and cost
               ~66px in flow, shoving the primary "Log set" button down out from under the thumb that had
               just pressed it. It now lives in SessionBar -- fixed bottom chrome, mounted app-wide, which
-              reserves its own space rather than displacing anything. The past-session header
+              reserves its own space rather than displacing anything. The past workout's card
               above stays in flow deliberately: that one is a form, not a status. */}
 
           {/* Above the routine card, not inside ExerciseDetail below it: these two links are how you
@@ -728,98 +703,26 @@ export default function LogTab() {
           )}
 
           {activeRoutine && !inPlayer && (
-            <Card size="dense" style={{ marginBottom: 16 }}>
-              {/* "End routine" lives up here, in the one piece of chrome that's on screen for the
-                  whole life of a routine (this card renders above BOTH the picker and the exercise
-                  screen). Before it, the only exit was "Finish routine" below -- which appears solely
-                  on the last step, and only while an exercise is open -- so leaving a routine early
-                  meant scrubbing the pill strip to its end and tapping in. Muted rather than the
-                  `ghost` variant's accent text: it sits beside the accent-coloured "n of m" counter,
-                  and two accent items in one row blur into each other. */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', marginBottom: 12 }}>
-                <SectionLabel>
-                  {activeRoutine.name}
-                </SectionLabel>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-accent-text)' }}>
-                    {Math.min(routineIndex + 1, activeRoutine.exercises.length)} of {activeRoutine.exercises.length}
-                  </div>
-                  {/* The negative block margin keeps the 40px touch target while stopping it from
-                      becoming the ROW's height. This is a row of small text -- an 12px uppercase
-                      label and a 13px counter -- and .btn-sm's min-height was defining it at 40px,
-                      so the label rode centred with 11px of dead space above it. Added to the card's
-                      own 16px that read as 28px of gap above the label and looked unfinished.
-                      Nothing paints here to look cramped: .btn-ghost has no hover background, so the
-                      overflowing target is invisible, and .card sets no overflow, so the focus ring
-                      is not clipped. Same trade, and the same -px shape, as Modal.jsx's close button. */}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleEndRoutine}
-                    style={{ color: 'var(--color-muted)', marginTop: -10, marginBottom: -10 }}
-                  >
-                    End routine
-                  </Button>
-                </div>
-              </div>
-              {/* .hscroll, not an inline overflowX: this strip gets a deliberately thick, always-
-                  visible scrollbar so it can be scrubbed mid-workout. See index.css. */}
-              <div className="hscroll" data-testid="routine-pills" style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                {/* Green means a set was logged at that step, not that it is behind you -- see
-                    utils/routineProgress.js. A step passed over with nothing logged gets a dashed
-                    outline instead, so a skip reads as a skip. The check mark and the aria-label's
-                    status carry the same meaning without relying on colour. Every pill has a 1px
-                    border (transparent unless skipped) so changing state never changes its size. */}
-                {activeRoutine.exercises.map((rc, idx) => {
-                  const isCurrent = idx === routineIndex;
-                  const isDone = progress.done[idx];
-                  const isSkipped = progress.skipped[idx];
-                  return (
-                    <button
-                      key={`${rc.exerciseId}-${idx}`}
-                      ref={(el) => {
-                        routinePillRefs.current[idx] = el;
-                      }}
-                      onClick={() => {
-                        jumpToRoutineIndex(idx);
-                        showRoutineStep(activeRoutine.exercises[idx]?.exerciseId);
-                      }}
-                      aria-current={isCurrent ? 'step' : undefined}
-                      aria-label={isDone ? `${rc.exerciseName}, done` : isSkipped ? `${rc.exerciseName}, skipped` : undefined}
-                      style={{
-                        flexShrink: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 'var(--space-1)',
-                        padding: '8px 13px',
-                        borderRadius: 'var(--radius-md)',
-                        border: isSkipped ? '1px dashed var(--color-faint)' : '1px solid transparent',
-                        fontSize: 13,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        background: isCurrent ? 'var(--color-accent)' : isDone ? 'var(--color-success-bg)' : 'var(--color-subtle-bg)',
-                        color: isCurrent ? '#fff' : isDone ? 'var(--color-success)' : 'var(--color-muted)',
-                      }}
-                    >
-                      {isDone && <IconCheck size={14} />}
-                      {rc.exerciseName}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Not gated on `selectedExercise`. That condition was carried over verbatim in #64 when
-                  this button moved up here out of ExerciseDetail (which only ever renders WITH an
-                  exercise open), so it was incidental rather than a decision -- and it meant backing
-                  out to the picker mid-routine hid the only way to advance. The label stays honest on
-                  both screens: from the picker, "Next exercise" advances a step and opens it. */}
-              {/* The design system's `dark` variant, which it keeps for routine progress: the same
-                  look this hand-built copy had, plus the primitive's focus, press and disabled
-                  states. */}
-              <Button onClick={handleNextExercise} variant="dark" fullWidth style={{ marginTop: 'var(--space-3)' }}>
-                {progress.nextIndex == null ? 'Finish routine' : 'Next exercise'}
-              </Button>
-            </Card>
+            // Above BOTH the picker and the exercise screen, and never gated on `selectedExercise`:
+            // from the picker, "Next exercise" advances a step and opens it, and "End routine" is
+            // reachable from step 1.
+            <RoutineRunCard
+              // Its motion is about what changed on THIS person's run, so another person's starts still.
+              key={`${activePersonId}-${activeRoutine.id}`}
+              routine={activeRoutine}
+              index={routineIndex}
+              progress={progress}
+              catalog={catalog}
+              // On a phone Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has
+              // the bar's place (a timed routine on this device), the card keeps its own.
+              barHasNext={!timedPlay.run}
+              onJump={(idx) => {
+                jumpToRoutineIndex(idx);
+                showRoutineStep(activeRoutine.exercises[idx]?.exerciseId);
+              }}
+              onNext={handleNextExercise}
+              onEnd={handleEndRoutine}
+            />
           )}
 
           {hasActiveSession && !selectedExercise && (
@@ -864,8 +767,9 @@ export default function LogTab() {
               personExercises={personExercises}
               // Starting a routine is the front door to a write for this person, so a login that may
               // only look at them is offered none -- as on Routines, where Start is ReadOnlyWrapped
-              // (Duet run, Dec 8: a member started a sibling's routine that could log nothing).
-              routines={canWriteActive ? routines : NO_ROUTINES}
+              // (Duet run, Dec 8: a member started a sibling's routine that could log nothing). Nor while a
+              // past workout is open: a routine starts today's workout, not that one.
+              routines={canWriteActive && !editingSession ? routines : NO_ROUTINES}
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
               unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
               loading={personExercisesLoading}
@@ -883,6 +787,7 @@ export default function LogTab() {
           )}
 
           {selectedExercise && (
+            <div ref={exerciseScreenRef}>
             <ExerciseDetail
               // Remount on person switch so no local component state (keypad, editing-set, just-added
               // highlight) can bleed from one person to the next -- the per-person isolation guarantee.
@@ -902,6 +807,7 @@ export default function LogTab() {
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
               editingSessionId={editingSession?.id || null}
+              goesInto={editingSession ? dayWithinSentence(editingSession.startedAt) : null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}
               onBack={leaveDeletedExercise}
@@ -944,6 +850,7 @@ export default function LogTab() {
               }
               onSetLogged={handleSetLogged}
             />
+            </div>
           )}
         </div>
       </section>
@@ -981,6 +888,29 @@ export default function LogTab() {
       {whoSheet}
     </div>
   );
+}
+
+// The exercise screen slides in a little from the side the routine is moving to, so a step reads as a
+// step rather than as a page changing under you. The Web Animations API and not a remount with a CSS
+// animation: ExerciseDetail holds drafts and timers that must outlive a step. It never delays a tap,
+// and `run` changing (another person, another routine) is not a step.
+function useStepSlide(index, run) {
+  const ref = useRef(null);
+  const last = useRef({ index, run });
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = { index, run };
+    if (before.run !== run || before.index === index) return;
+    // Next is in a bar that is always in reach, so it is often tapped from far down the last exercise,
+    // and the new one opened part way down, its name out of sight (Duet, 2026-12-25).
+    if (ref.current) window.scrollTo(0, 0);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    ref.current?.animate?.(
+      [{ opacity: 0, transform: `translateX(${index > before.index ? 12 : -12}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 280, easing: 'cubic-bezier(0.2, 0, 0, 1)' }, // --dur-slow, --ease-out
+    );
+  }, [index, run]);
+  return ref;
 }
 
 // The player's step a set logged on this screen belongs to: the one under way (or, getting ready or

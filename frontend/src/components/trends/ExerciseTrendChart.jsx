@@ -1,7 +1,7 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateAxisFormatter, formatRestTime } from '../../utils/datetime';
 import { convertWeight, displayWeight } from '../../utils/formulas';
-import { metricSpec } from './exerciseMetrics';
+import { metricSpec, metricTitle } from './exerciseMetrics';
 import { dtoVolumeKind, formatVolume, volumeIsWeight } from '../../utils/sessionVolume';
 
 // PR points reuse the app's existing success-green "PR" status color (see the PR badge in
@@ -48,11 +48,16 @@ function ChartTooltip({ active, payload, metric, defaultUnit }) {
   const point = payload[0].payload;
   const spec = metricSpec(metric);
   const volumeKind = volumeKindFor(metric, point);
-  const valueText = spec.seconds
-    ? formatRestTime(point.metricValue)
-    : volumeKind
-      ? formatVolume(point[spec.dataKey], volumeKind, defaultUnit)
-      : `${Math.round(point.metricValue * 10) / 10} ${spec.isWeight ? defaultUnit : 'reps'}`;
+  // A bodyweight set's est. 1RM is its rep count, and so is what "best" was that day.
+  const bodyweight = Number(point.weightLb) === 0;
+  const isReps = metric === 'est1rm' && bodyweight;
+  const valueText = isReps
+    ? point.reps
+    : spec.seconds
+      ? formatRestTime(point.metricValue)
+      : volumeKind
+        ? formatVolume(point[spec.dataKey], volumeKind, defaultUnit)
+        : `${Math.round(point.metricValue * 10) / 10} ${spec.isWeight ? defaultUnit : 'reps'}`;
   return (
     <div
       style={{
@@ -66,13 +71,15 @@ function ChartTooltip({ active, payload, metric, defaultUnit }) {
     >
       <div style={{ fontWeight: 700, marginBottom: 2 }}>{dateAxisFormatter([point.date])(point.date)}</div>
       <div style={{ color: 'var(--color-muted)' }}>
-        {spec.title} {valueText}
+        {metricTitle(metric, isReps)} {valueText}
       </div>
       <div style={{ color: 'var(--color-muted)', fontSize: 12, marginTop: 2 }}>
         {point.setCount} set{point.setCount === 1 ? '' : 's'} &middot;{' '}
         {spec.seconds
           ? `longest ${formatRestTime(point.bestHoldSeconds ?? 0)}`
-          : `best ${point.weightDisplay} ${defaultUnit} × ${point.reps}`}
+          : bodyweight
+            ? `best ${point.reps} rep${point.reps === 1 ? '' : 's'}`
+            : `best ${point.weightDisplay} ${defaultUnit} × ${point.reps}`}
       </div>
       {point.isPr && <div style={{ color: 'var(--color-record-text)', fontWeight: 700, marginTop: 2 }}>New PR</div>}
     </div>

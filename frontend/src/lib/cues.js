@@ -14,7 +14,11 @@
 // ## Unlocked by a tap
 //
 // iOS starts an AudioContext only inside a user gesture, so `primeCues()` is called from the taps
-// that start or resume the player. Until then every beep is silence.
+// that start or resume the player. Until then every beep is silence. The App Store app needs no tap.
+//
+// ⚠️ Locking the phone suspends the context, and nothing but a resume wakes it. So the player calls
+// `primeCues()` again whenever Huddle is back on screen: without that, every beep stayed silent after a
+// lock until the next button (Nate, 2026-12-24).
 //
 // ## Interrupted
 //
@@ -42,7 +46,7 @@ function setAmbient() {
   }
 }
 
-// Call from a tap. Creates (or wakes) the context that every beep plays through.
+// Call from a tap, and on coming back to the screen. Creates (or wakes) the context that every beep plays through.
 export function primeCues() {
   try {
     const Ctor = AudioContextClass();
@@ -96,7 +100,12 @@ const SHAPES = {
 // Plays one cue ('tick' | 'go' | 'half'). Returns whether a sound was started, for tests only.
 export function playCue(kind) {
   try {
-    if (!context || context.state !== 'running') return false;
+    if (context?.state !== 'running') {
+      // Put to sleep by a locked phone, or never started (a routine picked up after a relaunch). Too late
+      // for this beep, in time for the next.
+      primeCues();
+      return false;
+    }
     const shape = SHAPES[kind];
     if (!shape) return false;
     for (const [frequency, offset, duration, gain] of shape) tone(frequency, offset, duration, gain);

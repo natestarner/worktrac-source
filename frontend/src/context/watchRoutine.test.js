@@ -1,0 +1,42 @@
+import { expect, it } from 'vitest';
+import { PERSON_DEFAULTS, reducer, selectRoutinePlacesByPerson } from './AppStateContext';
+
+const run = (key, startedAt = '2026-12-24T10:00:00Z') => ({ key, routineId: 3, routineName: 'Legs', startedAt });
+const state = (slice = {}) => ({ activePersonId: 7, byPerson: { 7: { ...PERSON_DEFAULTS, ...slice } } });
+const apply = (s, over) => reducer(s, { type: 'APPLY_WATCH_ROUTINE', personId: 7, run: run('a'), index: 1, loggedSteps: [0], startedOnWatch: false, ...over });
+const here = { activeRoutineId: 3, routineRun: run('a'), routineIndex: 0, routineLoggedSteps: [2] };
+
+it('moves a run already here to where the Watch is, keeping steps logged on either', () => {
+  expect(apply(state(here)).byPerson[7]).toMatchObject({ routineIndex: 1, routineLoggedSteps: [2, 0] });
+});
+
+it('changes nothing when the Watch says what is already so', () => {
+  const s = state({ ...here, routineIndex: 1, routineLoggedSteps: [0] });
+  expect(apply(s)).toBe(s);
+});
+
+it('takes a routine started on the Watch, once: ended here since, it stays ended', () => {
+  const started = apply(state(), { startedOnWatch: true });
+  expect(started.byPerson[7]).toMatchObject({ activeRoutineId: 3, routineRun: run('a'), routineIndex: 1 });
+  const ended = reducer(started, { type: 'END_ROUTINE_FOR', personId: 7, key: 'a' });
+  expect(apply(ended, { startedOnWatch: true })).toBe(ended);
+});
+
+it('never brings back an older run, one this phone ended, or one handed to another phone', () => {
+  const newer = state({ ...here, routineRun: run('b', '2026-12-24T11:00:00Z') });
+  expect(apply(newer, { startedOnWatch: true })).toBe(newer);
+  const none = state();
+  expect(apply(none)).toBe(none);
+  const handed = state({ handedOffRuns: ['a'] });
+  expect(apply(handed, { startedOnWatch: true })).toBe(handed);
+});
+
+it('reads a slice saved before the Watch existed', () => {
+  const old = state();
+  delete old.byPerson[7].watchRuns;
+  expect(apply(old, { startedOnWatch: true }).byPerson[7].watchRuns).toEqual(['a']);
+});
+
+it('lists only the people in a routine', () => {
+  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2] } });
+});

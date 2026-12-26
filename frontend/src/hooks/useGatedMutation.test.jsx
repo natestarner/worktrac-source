@@ -120,3 +120,17 @@ describe('useGatedMutation error copy', () => {
     );
   });
 });
+
+describe('useGatedMutation onError', () => {
+  it('hands the words to the caller instead of the toast', async () => {
+    showToast.mockClear();
+    const onError = vi.fn();
+    const refusal = httpError(409, 'You already have that name.');
+    const { result } = renderHook(() => useGatedMutation({ onError, showServerMessage: true }));
+    await act(async () => {
+      await result.current.run(failWith(refusal))();
+    });
+    expect(onError).toHaveBeenCalledWith('You already have that name.', refusal);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+});

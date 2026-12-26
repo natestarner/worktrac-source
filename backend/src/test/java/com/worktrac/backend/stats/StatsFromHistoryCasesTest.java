@@ -137,6 +137,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                 }
             }
         }
+        addLongStreak(cases);
         assertCovered(cases);
 
         String generated = render(cases);
@@ -191,6 +192,32 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         StatsWorkload workload = new StatsWorkload(history, mockMvc, objectMapper, token, personId, pullUp, hold,
                 "Probe Hold", strengthNames, clock, seed);
         return new Household(token, personId, accountId, workload);
+    }
+
+    // What the random runs never hold: thirty weeks in a row (longer than every range but the last, and
+    // than the Free window), with failed lifts heavier than any real one, on a day of their own too.
+    private void addLongStreak(ArrayNode cases) throws Exception {
+        Household h = household(7L);
+        long squat = -1;
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) {
+            if (e.get("name").asText().equals("Barbell Back Squat")) squat = e.get("id").asLong();
+        }
+        for (int week = 0; week < 30; week++) {
+            Instant start = clock.instant().minus(Duration.ofDays(7L * week + 1));
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", start.toString()))).get("id").asLong();
+            if (week != 4) {
+                request(post("/api/sessions/" + session + "/sets"), h.token(),
+                        Map.of("exerciseId", squat, "weight", 200 - week, "reps", 5));
+            }
+            if (week % 4 == 0) {
+                request(post("/api/sessions/" + session + "/sets"), h.token(),
+                        Map.of("exerciseId", squat, "weight", 500, "reps", 0));
+            }
+        }
+        cases.add(snapshot("30 weeks in a row, with failed lifts", h, "America/New_York"));
+        setPlus(h.accountId(), false);
+        cases.add(snapshot("30 weeks in a row, with failed lifts", h, "America/New_York"));
     }
 
     // ── one snapshot: what the device holds, and what the server says about it ─────────────────
@@ -291,6 +318,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                 }
                 for (JsonNode entry : session.get("entries")) {
                     for (JsonNode set : entry.get("sets")) {
+                        if (set.get("reps").asInt() == 0 && set.path("durationSeconds").isNull()) seen.add("a failed lift");
                         if ("kg".equals(set.get("unit").asText())) seen.add("a kg set");
                         if (repeats.merge(entry.get("exerciseId") + "|" + set.get("weight") + "|" + set.get("reps") + "|" + set.get("durationSeconds") + "|" + set.get("unit"), 1, Integer::sum) == 2) seen.add("the same set twice (a tie)");
                     }
@@ -311,6 +339,9 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                     }
                 }
             }
+            JsonNode fourWeeks = c.get("expected").get("overview").get("4");
+            if (fourWeeks.get("currentStreakWeeks").asInt() > 26) seen.add("a streak longer than the range");
+            if (fourWeeks.get("streakMayBeLonger").asBoolean()) seen.add("a streak that reaches the Free window's edge");
             for (JsonNode row : c.get("expected").get("prs")) {
                 if (row.get("bodyweightOnly").asBoolean()) seen.add("a bodyweight-only exercise");
                 if (row.get("durationTracked").asBoolean()) seen.add("a hold");
@@ -321,6 +352,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                 "a workout on a different day in the viewer's zone than in UTC",
                 "a server answer dated in the viewer's zone, not UTC", "a snapshot read just after the viewer's midnight",
                 "a workout within an hour of a daylight-saving change in the viewer's zone", "a kg set", "the same set twice (a tie)",
+                "a failed lift", "a streak longer than the range", "a streak that reaches the Free window's edge",
                 "a bodyweight-only exercise", "a hold", "a hold with added load");
         List<String> missing = required.stream().filter(r -> !seen.contains(r)).toList();
         assertEquals(List.of(), missing, "the generated cases never contain these, so they would prove nothing about them");

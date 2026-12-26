@@ -17,6 +17,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
@@ -316,5 +319,100 @@ class WorkoutFlowTest extends AbstractIntegrationTest {
                 + "Primary Muscles,Secondary Muscles,Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded,Session End", lines[0]);
         assertEquals(2, lines.length, "header + one set row");
         assertTrue(lines[1].contains("200"));
+    }
+
+    private long pastWorkout(String startedAt) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(post("/api/people/" + personId + "/sessions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("startedAt", startedAt))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private void addSet(long sessionId, Map<String, Object> set) throws Exception {
+        mockMvc.perform(post("/api/sessions/" + sessionId + "/sets")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(set)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aPastWorkoutCannotStartInTheFuture() throws Exception {
+        mockMvc.perform(post("/api/people/" + personId + "/sessions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "startedAt", Instant.now().plus(Duration.ofDays(1)).toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A workout can't start in the future."));
+    }
+
+    // The editor sends both times together. The old end carried along by the new start would be in the
+    // future here; the end that was sent is not, so the change is fine.
+    @Test
+    void aStartAndEndSavedTogetherAreCheckedAsSent() throws Exception {
+        Instant now = Instant.now();
+        long sessionId = pastWorkout(now.minus(Duration.ofHours(10)).toString());
+        mockMvc.perform(patch("/api/sessions/" + sessionId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("endedAt", now.minus(Duration.ofHours(2)).toString()))))
+                .andExpect(status().isOk());
+        String end = now.minus(Duration.ofMinutes(5)).toString();
+        String response = mockMvc.perform(patch("/api/sessions/" + sessionId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "startedAt", now.minus(Duration.ofHours(1)).toString(), "endedAt", end))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(Instant.parse(end).toEpochMilli(),
+                Instant.parse(objectMapper.readTree(response).get("endedAt").asText()).toEpochMilli(), 1000);
+    }
+
+    @Test
+    void deletingAWorkoutTakesItsSetsAndRecordsWithIt() throws Exception {
+        long sessionId = pastWorkout("2026-01-01T09:00:00Z");
+        addSet(sessionId, Map.of("exerciseId", exerciseId, "weight", 300, "reps", 5));
+        logLiveSet(100, 5);
+
+        mockMvc.perform(delete("/api/sessions/" + sessionId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        String history = mockMvc.perform(get("/api/people/" + personId + "/history").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(1, objectMapper.readTree(history).size());
+        String summary = mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId + "/summary")
+                        .header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(100.0, objectMapper.readTree(summary).get("best").get("weight").asDouble());
+        mockMvc.perform(delete("/api/sessions/" + sessionId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aWorkoutStillGoingCannotBeDeleted() throws Exception {
+        long sessionId = logLiveSet(100, 5).get("session").get("id").asLong();
+        mockMvc.perform(delete("/api/sessions/" + sessionId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+    }
+
+    // A timed routine saved with neither number: "Last time" goes back to the workout that has some.
+    @Test
+    void lastTimePassesOverAWorkoutWithNoNumbers() throws Exception {
+        long withNumbers = pastWorkout("2026-01-01T09:00:00Z");
+        addSet(withNumbers, Map.of("exerciseId", exerciseId, "weight", 100, "reps", 8));
+        Map<String, Object> blank = Map.of("exerciseId", exerciseId, "weight", 0, "reps", 0,
+                "weightNotRecorded", true, "repsNotRecorded", true, "elapsedSeconds", 40);
+        mockMvc.perform(post("/api/people/" + personId + "/live-sets")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(blank)))
+                .andExpect(status().isOk());
+
+        String summary = mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId + "/summary")
+                        .header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(withNumbers, objectMapper.readTree(summary).get("lastSession").get("sessionId").asLong());
     }
 }

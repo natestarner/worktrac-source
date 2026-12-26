@@ -14,7 +14,7 @@ import { openPersonSheet } from './support/peopleList';
 test.use({ viewport: { width: 390, height: 560 } });
 
 async function openProfile(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 
@@ -52,7 +52,7 @@ test.describe('the page behind dialogs', () => {
     const sheet = await openPersonSheet(page, 'Sam');
     await expect.poll(() => pageLocked(page), { message: 'the open sheet should lock the page' }).toBe(true);
     await sheet.getByRole('button', { name: 'Remove Sam' }).click();
-    await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('people-list').getByRole('button', { name: 'Edit Sam', exact: true })).toHaveCount(0);
 

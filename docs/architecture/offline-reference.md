@@ -171,6 +171,10 @@ state is already reached — and a 404 needs the server to have *answered*); or 
 action (deleting the set whose create it targeted, Discard, Clear all, logout). **Never because it
 failed.**
 
+An edit that ends that way was lost, and the banner used to go on to "All caught up." over it. The person
+is told once, in a toast (`useLostEditNotice`, mounted in `AppShell`; Duet, 2026-12-25). It reads the
+write's own outcome, never connectivity. A delete says nothing: gone is what was asked for.
+
 `isDeadWrite` is the single predicate for "this can never land" (definitive 4xx, or `terminal`), and
 it deliberately excludes **401**: a forced sign-out preserves the outbox and replays it after the
 next login, so badging it would call a write dead that is one login away from landing.
@@ -269,7 +273,7 @@ that window boots from a snapshot taken *before* the most recent cache change.
 For `liveSession` that is not merely stale. Its id feeds `ExerciseDetail`'s `contextSessionId`,
 which gates `sessionSets` — and a restored session carries a **real** id, unlike the deliberate
 `{ id: null }` offline placeholder `contextSessionId` is built to ignore. So a finished workout is
-treated as live and its still-cached sets render under "This session". Online the 10s `staleTime`
+treated as live and its still-cached sets render under "This workout". Online the 10s `staleTime`
 corrects it on the next refetch; **offline nothing can**, so it stands for the whole stretch.
 
 `endedSessions.js` closes this with a **synchronous localStorage marker** written before the cache
@@ -446,7 +450,7 @@ never true.
 
 `logSetMutation.onMutate`'s provisional `{ id: null }` liveSession is the live example. Restored, it
 kept `contextSessionId` null forever, so `sessionSets` never ran and a synced set was missing from
-"This session" (`docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md`).
+"This workout" (`docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md`).
 `useLiveSession` closes it with a **per-query** `staleTime` function — a session with no server id can
 never be fresh — so the entry still renders while offline (the refetch merely pauses) but is
 revalidated the moment there is a network.
@@ -479,7 +483,7 @@ placeholder from its own time, and the recap dropped every set before it
   workout, and a reload inside the 1s persist window can restore that workout's placeholder.
 - **Not "cancel the in-flight fetch when seeding" — that was considered and rejected.** After a
   reload mid-workout, that fetch may be the one bringing back the REAL session; cancelling it in
-  offline mode left `contextSessionId` null and the workout's synced sets off "This session" for the
+  offline mode left `contextSessionId` null and the workout's synced sets off "This workout" for the
   whole stretch (the 2026-09-22 shape).
 
 The mid-save End race is fixed separately

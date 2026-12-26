@@ -7,7 +7,7 @@ import ExerciseTrendChart from './ExerciseTrendChart';
 import ExerciseRecordsTable from './ExerciseRecordsTable';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import ChartHelp from '../shared/ChartHelp';
-import { visibleMetricOptions, metricSpec } from './exerciseMetrics';
+import { metricTitle, visibleMetricOptions } from './exerciseMetrics';
 import { exerciseTrendHelp } from './chartHelp';
 import Skeleton from '../shared/Skeleton';
 import Card from '../shared/Card';
@@ -81,7 +81,7 @@ export default function ExerciseTrendSection({
   // below still writes the real preference, so picking a weighted exercise again restores it.
   // A Time exercise's first pill is Longest time; everything else's is est. 1RM, as before.
   const effectiveMetric = options.some((opt) => opt.value === metric) ? metric : options[0].value;
-  const spec = metricSpec(effectiveMetric);
+  const title = metricTitle(effectiveMetric, !recordsLoading && records?.bodyweightOnly);
   // The row backing the <select>'s current value, for the history link's name. Read off the list
   // already in hand rather than fetched: the link and the dropdown must name the same exercise.
   const selectedExercise = loggedExercises.find((pr) => pr.exerciseId === exerciseId);
@@ -92,7 +92,7 @@ export default function ExerciseTrendSection({
         {/* One text node, deliberately: an e2e spec looks this header up by its full string, and
             RTL's getByText concatenates only direct children. Don't split it into spans. */}
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-muted)' }}>
-          Exercise progress &middot; {spec.title}
+          Exercise progress &middot; {title}
         </div>
         <ChartHelp help={exerciseTrendHelp(effectiveMetric)} />
       </div>
@@ -113,6 +113,7 @@ export default function ExerciseTrendSection({
           onChange={onMetricChange}
           ariaLabel="Exercise metric"
           fill
+          className="seg-tight"
         />
       </div>
 

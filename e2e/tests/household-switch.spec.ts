@@ -14,7 +14,7 @@ async function addPerson(page: Page, name: string) {
 }
 
 async function openAccountMenu(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
 }
 
 async function logout(page: Page) {
@@ -70,7 +70,7 @@ test.describe('One login, two households', () => {
     // The account-menu trigger, not a person pill: household A has ONE person, and PersonPillBar
     // deliberately hides itself below two. The trigger carries the primary person's name, so it is
     // the assertion that works whatever the household size.
-    await expect(page.locator('.header-bar').getByRole('button', { name: /Alex/ })).toBeVisible();
+    await expect(page.locator('.account-menu').getByRole('button', { name: /Alex/ })).toBeVisible();
   });
 
   // The other household is reached from the account menu, named, so with two households the menu

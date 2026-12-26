@@ -10,7 +10,7 @@
 // That is not merely stale: `liveSession.id` feeds ExerciseDetail's `contextSessionId`, which
 // gates the `sessionSets` query. A restored ended session has a REAL id -- unlike the deliberate
 // `{ id: null }` offline placeholder that contextSessionId is designed to ignore -- so the app
-// treats it as live and renders that finished session's still-cached sets under "This session".
+// treats it as live and renders that finished session's still-cached sets under "This workout".
 // Online the 10s staleTime corrects it on the next refetch; offline nothing can, so it stands for
 // the whole offline stretch.
 //
