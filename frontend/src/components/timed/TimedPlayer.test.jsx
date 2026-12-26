@@ -242,9 +242,40 @@ describe('TimedPlayer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    expect(sheet).toHaveTextContent('Workout \u00b7 repeats 2 times');
+    // The builder's and the review's container, saying which round its checks are for.
+    const workout = within(sheet).getByRole('group', { name: 'Workout' });
+    expect(workout.querySelector('.routine-list--repeats')).toHaveTextContent('Repeats 2 timesRound 2 of 2');
+    expect(within(workout).getAllByText('Row')).toHaveLength(1);
     // The rest between rounds is part of the plan (Duet, Dec 11: the list left it out).
-    expect(within(sheet).getByText('Rest between rounds until ready')).toBeInTheDocument();
+    expect(workout).toHaveTextContent('Rest between roundsUntil ready');
+  });
+
+  it('lists a warm-up and a cool-down in plain boxes beside the repeating workout', () => {
+    const steps = [
+      { ...STEPS[1], exerciseName: 'March', section: 'warmup' },
+      { ...STEPS[0], section: 'main', round: 1, restAfterSeconds: 0 },
+      { ...STEPS[0], section: 'main', round: 2, restAfterSeconds: 0 },
+      { ...STEPS[1], exerciseName: 'Stretch', section: 'cooldown' },
+    ];
+    // Still getting ready for the warm-up, so no round is under way.
+    setRun(runAt(0, 3_000, { steps, rounds: 2 }));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Intervals' });
+    expect(within(sheet).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Workout', 'Cool-down']);
+    expect(sheet.querySelectorAll('.routine-list')).toHaveLength(3);
+    expect(sheet.querySelectorAll('.routine-list--repeats')).toHaveLength(1);
+    expect(within(sheet).getByRole('group', { name: 'Workout' })).toHaveTextContent('Repeats 2 times1 exercise');
+  });
+
+  it('lists a routine with no sections under Exercises, with no repeat box', () => {
+    setRun(runAt(1, 3_000));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Intervals' });
+    expect(within(sheet).getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(sheet.querySelector('.routine-list--repeats')).toBeNull();
+    expect(sheet.querySelector('[aria-current="step"]')).toHaveTextContent('Row');
   });
 
   it('celebrates a run that reached its end before the review, never one that was ended', () => {
