@@ -26,7 +26,7 @@ test.describe('Background-refresh indicator', () => {
 
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
-    const sessionCard = page.getByText('Barbell Bench Press');
+    const sessionCard = page.locator('#main-content').getByText('Barbell Bench Press');
     await expect(sessionCard).toBeVisible();
 
     // The query persister is throttled at 1s, so a reload fired immediately after the fetch boots

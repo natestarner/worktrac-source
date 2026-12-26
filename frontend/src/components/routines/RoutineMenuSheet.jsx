@@ -1,14 +1,25 @@
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
+import {
+  IconClipboardList,
+  IconCopy,
+  IconLink,
+  IconPencil,
+  IconShare,
+  IconSliders,
+  IconTrash,
+  IconTrendingUp,
+  IconUnlink,
+} from '../shared/icons';
 
-// A routine card's ⋯ (the routines list hand-off): Copy to…, Edit, See report and Delete, Delete last
+// A routine card's ⋯ (the routines list hand-off): Copy to…, Edit, View progress and Delete, Delete last
 // and set apart, titled with the routine's full name (the card may have cut it). Someone following a
 // family routine somebody else manages gets Set targets in place of Edit, and no Delete: RoutineDto.editable is the server's own answer.
 //
 // Copy to…, Edit, Set targets and Delete are online-only writes, so offline they are greyed by
 // OfflineDisabledWrap (ReadOnlyWrap inside it, so a read-only message wins) and say why underneath;
-// See report is a read and always works.
+// View progress is a read and always works.
 //
 // Share… and Stop sharing (Duet loop 2) show only where the server says this login may share the
 // routine (RoutineDto.canShare: your own routine, never one a trainer assigned); both are online-only.
@@ -40,38 +51,40 @@ export default function RoutineMenuSheet({
     <Modal title={routine.name} onClose={onClose} align="bottom" width={480}>
       <div className="routine-menu" role="group" aria-label={`Options for ${routine.name}`}>
         <OfflineDisabledWrap message="Copying a routine needs a connection.">
-          <MenuItem onClick={pick(onCopy)}>Copy to&hellip;</MenuItem>
+          <MenuItem icon={IconCopy} onClick={pick(onCopy)}>Copy to&hellip;</MenuItem>
         </OfflineDisabledWrap>
         {editable && (
           <OfflineDisabledWrap message="Editing a routine needs a connection.">
             <ReadOnlyWrap personId={personId}>
-              <MenuItem onClick={pick(onEdit)}>Edit</MenuItem>
+              <MenuItem icon={IconPencil} onClick={pick(onEdit)}>Edit</MenuItem>
             </ReadOnlyWrap>
           </OfflineDisabledWrap>
         )}
         {canSetTargets && (
           <OfflineDisabledWrap message="Setting targets needs a connection.">
             <ReadOnlyWrap personId={personId}>
-              <MenuItem onClick={pick(onEdit)}>Set targets</MenuItem>
+              <MenuItem icon={IconSliders} onClick={pick(onEdit)}>Set targets</MenuItem>
             </ReadOnlyWrap>
           </OfflineDisabledWrap>
         )}
-        <MenuItem onClick={pick(onReport)}>See report</MenuItem>
-        {routine.sourceShareCode && onSeeOriginal && <MenuItem onClick={pick(onSeeOriginal)}>See original</MenuItem>}
+        <MenuItem icon={IconTrendingUp} onClick={pick(onReport)}>View progress</MenuItem>
+        {routine.sourceShareCode && onSeeOriginal && (
+          <MenuItem icon={IconClipboardList} onClick={pick(onSeeOriginal)}>See original</MenuItem>
+        )}
         {routine.canShare === true && onShare && (
           <OfflineDisabledWrap message="Sharing a routine needs a connection.">
-            <MenuItem onClick={pick(onShare)}>{routine.shareCode ? 'Share link\u2026' : 'Share\u2026'}</MenuItem>
+            <MenuItem icon={routine.shareCode ? IconLink : IconShare} onClick={pick(onShare)}>{routine.shareCode ? 'Share link\u2026' : 'Share\u2026'}</MenuItem>
           </OfflineDisabledWrap>
         )}
         {routine.canShare === true && routine.shareCode && onStopSharing && (
           <OfflineDisabledWrap message="Stopping sharing needs a connection.">
-            <MenuItem onClick={pick(onStopSharing)}>Stop sharing</MenuItem>
+            <MenuItem icon={IconUnlink} onClick={pick(onStopSharing)}>Stop sharing</MenuItem>
           </OfflineDisabledWrap>
         )}
         {editable && (
           <OfflineDisabledWrap message="Deleting a routine needs a connection.">
             <ReadOnlyWrap personId={personId}>
-              <MenuItem danger separated onClick={pick(onDelete)}>
+              <MenuItem icon={IconTrash} danger separated onClick={pick(onDelete)}>
                 Delete
               </MenuItem>
             </ReadOnlyWrap>
@@ -82,15 +95,18 @@ export default function RoutineMenuSheet({
   );
 }
 
-// A row of the sheet. A disabled row says why under its label (the `title` a wrapper gave it, which a
+// A row of the sheet: an icon and its words, as in History's menu and the account menu. A disabled row says why under its label (the `title` a wrapper gave it, which a
 // phone never shows on its own).
-function MenuItem({ children, onClick, danger = false, separated = false, disabled, title, style }) {
+function MenuItem({ icon: ItemIcon, children, onClick, danger = false, separated = false, disabled, title, style }) {
   const classes = ['routine-menu-item', 'pressable', danger && 'routine-menu-item--danger', separated && 'routine-menu-item--separated']
     .filter(Boolean)
     .join(' ');
   return (
     <button type="button" className={classes} onClick={onClick} disabled={disabled} style={style}>
-      <span>{children}</span>
+      <span>
+        <ItemIcon size={18} />
+        {children}
+      </span>
       {disabled && title && <small>{title}</small>}
     </button>
   );

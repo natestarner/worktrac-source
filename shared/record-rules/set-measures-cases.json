@@ -4,6 +4,7 @@
     "Expected values are STRINGS so each side reads them exactly: Java as BigDecimal (compared exactly), JavaScript as the nearest double (compared with ===). Both implementations compute in exact arithmetic, so there is no tolerance anywhere.",
     "The epley ties (x.x5 before rounding) are the cases that matter: the two sides used to round them opposite ways -- 187.5 x 7 showed 231.3 in the celebration and 231.2 on the PRs board.",
     "ranks (phase 5): whether a set competes for the records ranked by comparableValue (onValue: est. 1RM, Longest time, and so any PR flag) and for those ranked by its load (onWeight: top weight, Heaviest load held, volume), and its active time (activeSeconds: a hold's seconds, or a timed routine's rep step's elapsedSeconds). A weight or reps not recorded ranks for nothing (repsNotRecorded, V148, only on a rep set at reps 0), and neither does a lift of 0 reps, a failed attempt; a Countdown's hold ranks like any hold (its time can be lowered in the review). hasNumbers: whether it has a number to stand as Last time (its time, its reps, or a load that isn't 0). The shapes are what the server stores (WorkoutSet#recordTimedStep): clockTimed only on a hold, weightNotRecorded only at weight 0.",
+    "outranks: whether a set is a better set of its exercise than another, which is what picks the PRs board's row, the Best card and a chart's dot. A set with weight on it beats reps at bodyweight, however many; then the higher comparableValue; then the heavier load.",
     "distances (V178): how far a timed set went, in whole hundred-thousandths of a meter (distance: what Longest distance ranks by), and that over its seconds (speed: what Best pace and Best speed rank by, null under 1 mile, 1 kilometer or 500 meters by the unit it was entered in). Miles and kilometers are ranked against each other, exactly."
   ],
   "lbPerKg": "2.20462",
@@ -58,6 +59,16 @@
     { "name": "a failed lift ranks for nothing", "set": { "weight": 1000, "reps": 0, "unit": "lb" }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 0, "hasNumbers": true } },
     { "name": "nor does a bodyweight set of 0 reps", "set": { "weight": 0, "reps": 0, "unit": "lb" }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 0, "hasNumbers": true } },
     { "name": "a bodyweight set with its reps does", "set": { "weight": 0, "reps": 12, "unit": "lb" }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 0, "hasNumbers": true } }
+  ],
+  "outranks": [
+    { "name": "a weighted set beats any number of reps at bodyweight", "set": { "weight": 25, "reps": 8, "unit": "lb" }, "best": { "weight": 0, "reps": 35, "unit": "lb" }, "expected": true },
+    { "name": "the lightest one too", "set": { "weight": 0.5, "reps": 1, "unit": "kg" }, "best": { "weight": 0, "reps": 100, "unit": "lb" }, "expected": true },
+    { "name": "more reps at bodyweight beats fewer", "set": { "weight": 0, "reps": 13, "unit": "lb" }, "best": { "weight": 0, "reps": 12, "unit": "kg" }, "expected": true },
+    { "name": "the same reps at bodyweight is not better", "set": { "weight": 0, "reps": 12, "unit": "lb" }, "best": { "weight": 0, "reps": 12, "unit": "lb" }, "expected": false },
+    { "name": "the higher estimate wins between weighted sets", "set": { "weight": 185, "reps": 8, "unit": "lb" }, "best": { "weight": 225, "reps": 1, "unit": "lb" }, "expected": true },
+    { "name": "an equal estimate goes to the heavier weight", "set": { "weight": 100, "reps": 8, "unit": "lb" }, "best": { "weight": 95, "reps": 10, "unit": "lb" }, "expected": true },
+    { "name": "the longer hold wins, whatever weight the other had", "set": { "weight": 0, "reps": 0, "durationSeconds": 61, "unit": "lb" }, "best": { "weight": 45, "reps": 0, "durationSeconds": 60, "unit": "lb" }, "expected": true },
+    { "name": "an equal hold goes to the heavier weight", "set": { "weight": 10, "reps": 0, "durationSeconds": 60, "unit": "lb" }, "best": { "weight": 0, "reps": 0, "durationSeconds": 60, "unit": "lb" }, "expected": true }
   ],
   "distances": [
     {"name": "a run in miles", "set": {"weight": 0, "reps": 0, "durationSeconds": 2190, "unit": "lb", "distance": 4.1, "distanceUnit": "mi"}, "expected": {"distance": "659831040", "speed": "301292.7123287671"}},

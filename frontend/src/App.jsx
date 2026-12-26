@@ -42,10 +42,11 @@ import HistoryTab from './components/history/HistoryTab';
 import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
-import RoutineReport from './components/routines/RoutineReport';
 import RoutinePage from './components/routines/RoutinePage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
+import TrendsExercisePage from './components/trends/TrendsExercisePage';
+import TrendsRoutinePage from './components/trends/TrendsRoutinePage';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
 import RosterTab from './components/roster/RosterTab';
@@ -219,7 +220,9 @@ export default function App() {
                 <Route path="routines/new/add" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
-                <Route path="routines/:routineId/report" element={<RoutineReport />} />
+                {/* One page at two addresses, so the tab it was opened from stays the one lit. */}
+                <Route path="routines/:routineId/report" element={<TrendsRoutinePage />} />
+                <Route path="trends/routine/:routineId" element={<TrendsRoutinePage />} />
                 {/* A routine's own page (the routines list hand-off): read from the routine list this
                     device holds, so it opens offline and after a reload. */}
                 <Route path="routines/:routineId" element={<RoutinePage />} />
@@ -230,6 +233,7 @@ export default function App() {
                     email, and a routine's Join, open the player in step from here. */}
                 <Route path="follow/:groupKey" element={<FollowPage />} />
                 <Route path="trends" element={<TrendsTab />} />
+                <Route path="trends/exercise/:exerciseId" element={<TrendsExercisePage />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 {/* A setting's own page (Duet loop 5, N14). */}
                 <Route path="settings/:section" element={<AppSettingsTab />} />

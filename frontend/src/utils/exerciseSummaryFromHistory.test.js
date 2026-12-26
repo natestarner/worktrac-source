@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveExerciseSummaryFromHistory,
+  effectiveBodyweightReps,
   historyWithSavedSets,
   lastKnownNumbers,
   mergeBestVolumeSessionWithHistory,
@@ -22,6 +23,23 @@ function entry(exerciseId, sets, note = null) {
   return { exerciseId, exerciseName: 'x', sets, note };
 }
 
+describe('effectiveBodyweightReps', () => {
+  const reps = (n) => ({ weight: 0, reps: n, unit: 'lb' });
+
+  it('takes the most of the summary, history and the sets on screen', () => {
+    expect(effectiveBodyweightReps({ best: null, bodyweightReps: 12 }, { bodyweightReps: 14 }, [reps(9)])).toBe(14);
+    expect(effectiveBodyweightReps({ best: null, bodyweightReps: 12 }, { bodyweightReps: 11 }, [reps(15), { weight: 25, reps: 20, unit: 'lb' }])).toBe(15);
+    expect(effectiveBodyweightReps({ best: { weight: 25, reps: 8, unit: 'lb' }, bodyweightReps: null }, null, [])).toBeNull();
+    expect(effectiveBodyweightReps(undefined, undefined, undefined)).toBeNull();
+  });
+
+  // Free's History is 90 days, so without the server's number an older best can't be ruled out.
+  it('holds a summary saved before it carried the number to its best set, which no bodyweight set was above', () => {
+    expect(effectiveBodyweightReps({ best: { weight: 25, reps: 8, unit: 'lb' } }, { bodyweightReps: 10 }, [])).toBe(32);
+    expect(effectiveBodyweightReps({ best: reps(20) }, { bodyweightReps: 10 }, [])).toBe(20);
+  });
+});
+
 describe('deriveExerciseSummaryFromHistory', () => {
   // null rather than 0 on every measure: prDetection reads null as "no prior best on this
   // measure" and 0 as a genuine record of zero, and those are different answers for a bodyweight
@@ -29,6 +47,7 @@ describe('deriveExerciseSummaryFromHistory', () => {
   const EMPTY = {
     lastSession: null,
     best: null,
+    bodyweightReps: null,
     heaviestWeightLb: null,
     bestSessionVolume: null,
     volumeKind: null,
@@ -45,6 +64,22 @@ describe('deriveExerciseSummaryFromHistory', () => {
   it('returns null lastSession/best when the exercise was never logged', () => {
     const history = [session(1, '2026-07-20T00:00:00Z', [entry(BENCH, [{ weight: 100, reps: 5, unit: 'lb' }])])];
     expect(deriveExerciseSummaryFromHistory(history, SQUAT, null)).toEqual(EMPTY);
+  });
+
+  // Editing an old workout, "Last time" showed one done since (Claude's regression, 2026-12-26).
+  it('stops at the past workout on screen, while the records stay all-time', () => {
+    const history = [
+      session(3, '2026-07-27T00:00:00Z', [entry(SQUAT, [{ weight: 185, reps: 5, unit: 'lb' }])]),
+      session(2, '2026-07-20T00:00:00Z', [entry(SQUAT, [{ weight: 125, reps: 5, unit: 'lb' }])]),
+      session(1, '2026-07-13T00:00:00Z', [entry(SQUAT, [{ weight: 115, reps: 5, unit: 'lb' }])]),
+    ];
+    const at = (id, startedAt) => deriveExerciseSummaryFromHistory(history, SQUAT, id, null, startedAt);
+
+    expect(at(2, '2026-07-20T00:00:00Z').lastSession.sessionId).toBe(1);
+    expect(at(1, '2026-07-13T00:00:00Z').lastSession).toBeNull();
+    expect(at(2, '2026-07-20T00:00:00Z').best.weight).toBe(185);
+    expect(lastKnownNumbers(history, SQUAT, 2, '2026-07-20T00:00:00Z').weighed.weight).toBe(115);
+    expect(lastKnownNumbers(history, SQUAT, 2).weighed.weight).toBe(185);
   });
 
   it('picks the first (most-recent) session containing the exercise, since history is ordered most-recent-first', () => {
@@ -132,6 +167,12 @@ describe('deriveExerciseSummaryFromHistory', () => {
 // written -- and invalidation is a no-op while paused/unreachable. So during an offline or lie-fi
 // stretch the derived best freezes while the Log screen keeps showing newly logged sets. These
 // cover the fold that reconciles the two; ExerciseDetail.test.jsx covers it end-to-end.
+it('dates a best done twice by the first time, as the PRs board does', () => {
+  const workout = (id, startedAt) => ({ id, startedAt, entries: [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb' }] }] });
+  const history = [workout(2, '2026-12-10T10:00:00Z'), workout(1, '2026-12-01T10:00:00Z')];
+  expect(deriveExerciseSummaryFromHistory(history, 1).best.sessionStartedAt).toBe('2026-12-01T10:00:00Z');
+});
+
 describe('mergeBestWithLocalSets', () => {
   const bestOf = (weight, reps, unit = 'lb') => ({ weight, reps, unit, est1rm: 171, sessionStartedAt: '2026-07-01T12:00:00Z' });
 
@@ -224,9 +265,14 @@ describe('mergeBestWithLocalSets', () => {
     expect(merged).toEqual({ weight: 0, reps: 12, unit: 'lb', est1rm: 0, sessionStartedAt: '2026-09-20T09:00:00Z' });
   });
 
-  it('does not let a bodyweight local set displace a loaded server best', () => {
-    const best = bestOf(135, 8); // comparable 171, vs 12 reps bodyweight -> 12
-    expect(mergeBestWithLocalSets(best, [{ weight: 0, reps: 12, unit: 'lb' }])).toBe(best);
+  it('does not let a bodyweight local set displace a loaded server best, however many reps', () => {
+    const best = bestOf(25, 8); // 31.7 estimated, against 35 reps
+    expect(mergeBestWithLocalSets(best, [{ weight: 0, reps: 35, unit: 'lb' }])).toBe(best);
+  });
+
+  it('lets a weighted local set take the best from any number of bodyweight reps', () => {
+    const best = { weight: 0, reps: 35, unit: 'lb', est1rm: 0 };
+    expect(mergeBestWithLocalSets(best, [{ weight: 25, reps: 8, unit: 'lb' }])).toMatchObject({ weight: 25, reps: 8, est1rm: 31.7 });
   });
 
   it('skips malformed local rows rather than throwing or ranking them', () => {

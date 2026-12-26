@@ -63,7 +63,7 @@ test.describe('Connectivity transitions', () => {
 
     await personPill(page, 'Sage').click();
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
   });
 
   test('logging out with unsynced changes warns before discarding them', async ({ page, request }) => {

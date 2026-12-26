@@ -1,4 +1,4 @@
-import { convertWeight, lbE7, ranksOnWeight } from './formulas';
+import { fromLb, lbE7, ranksOnWeight } from './formulas';
 import { formatRestTime } from './datetime';
 import { formatWhole } from './formatSet';
 
@@ -197,7 +197,7 @@ export function formatVolume(value, kind, defaultUnit) {
   const n = Number(value) || 0;
   if (kind === 'seconds') return formatRestTime(Math.round(n));
   if (kind === 'reps') return `${Math.round(n)} ${Math.round(n) === 1 ? 'rep' : 'reps'}`;
-  return `${formatWhole(convertWeight(n, 'lb', defaultUnit))} ${defaultUnit}`;
+  return `${formatWhole(fromLb(n, defaultUnit))} ${defaultUnit}`;
 }
 
 // Whether a volume in this kind is a weight (so a kg household converts it) -- the Trends chart's

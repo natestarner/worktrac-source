@@ -35,7 +35,7 @@ test('the routine card fits every size, with one Next', async ({ page, request }
     await test.step(`${width}x${height}`, async () => {
       await page.setViewportSize({ width, height });
       await expect(next(page)).toHaveCount(1);
-      const inBar = page.getByRole('region', { name: 'Workout session' }).getByRole('button', { name: 'Next exercise' });
+      const inBar = page.getByRole('region', { name: 'Workout in progress' }).getByRole('button', { name: 'Next exercise' });
       await expect(inBar).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
@@ -61,7 +61,7 @@ test('the routine card fits every size, with one Next', async ({ page, request }
   await page.getByRole('button', { name: 'Nice' }).click();
   for (const [width, height] of [[667, 375], [874, 402]]) {
     await page.setViewportSize({ width, height });
-    const bar = page.getByRole('region', { name: 'Workout session' });
+    const bar = page.getByRole('region', { name: 'Workout in progress' });
     await expect(bar.getByRole('button', { name: 'Next exercise' })).toBeInViewport({ ratio: 1 });
     await expect(bar.getByRole('button', { name: 'End workout' })).toBeInViewport({ ratio: 1 });
     expect((await bar.getByRole('button', { name: 'Open this exercise' }).boundingBox())!.width).toBeGreaterThan(150);

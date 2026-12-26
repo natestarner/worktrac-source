@@ -152,7 +152,7 @@ are 3,958 of 4,000 characters.
 > in the United States only. The demo account is on the Free plan so the upgrade link is visible
 > under the account menu → Plan & billing.
 >
-> Sign in with Apple and Google: offered on the Log in and Sign up screens, with Sign in with Apple
+> Sign in with Apple and Google: offered on the Sign in and Sign up screens, with Sign in with Apple
 > first and the same size as the other ways to sign in (guideline 4.8). An account created with
 > Apple or Google needs no password, and Hide My Email addresses work. Account deletion is in the
 > app: the account menu → Profile → "Delete account". For an account connected to Apple, the person

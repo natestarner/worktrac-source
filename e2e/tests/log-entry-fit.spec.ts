@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
+import { addPerson } from './support/people';
 import { dismissPrCelebration, pickExercise, setStepper, tapLogSet } from './support/exercises';
 
 // The weight and reps buttons spilled out of their card on a phone turned sideways and in a half-width
@@ -43,4 +44,27 @@ test('the weight and reps buttons stay in their card at every size', async ({ pa
       expect(at.sideways, `${size.width}x${size.height}: the page scrolls sideways`).toBeLessThanOrEqual(0);
     }).toPass({ timeout: 5000 });
   }
+});
+
+// It was cut off at BOTH ends of the button ("et for Maximiliana-Jo"), because Button's own wrapper grew
+// with the words. The "…" is CSS, so what is checked is the words' box: inside the button, and clipped.
+test('a very long first name ends in "…" on Log set, and stays on the button', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await registerHousehold(page, request, 'Sam');
+  await addPerson(page, 'Maximiliana-Josephine');
+  await pickExercise(page, 'Plank');
+  const button = page.locator('.log-set-button');
+  await expect(button).toContainText('Log set for Maximiliana-Josephine');
+  const at = await button.evaluate((el) => {
+    const label = el.querySelector('.log-set-label')!;
+    const [b, l] = [el.getBoundingClientRect(), label.getBoundingClientRect()];
+    return { left: l.left - b.left, right: b.right - l.right, clipped: label.scrollWidth > label.clientWidth };
+  });
+  expect(at.left).toBeGreaterThan(0);
+  expect(at.right).toBeGreaterThan(0);
+  expect(at.clipped).toBe(true);
+
+  // Start timer sits above it, shorter, so there is one big button and not two.
+  const timer = await page.getByRole('button', { name: 'Start timer' }).boundingBox();
+  expect(timer!.height).toBeLessThan((await button.boundingBox())!.height);
 });

@@ -36,7 +36,9 @@ public record RoutineReportDto(Long routineId, String name, int timesDone, Insta
                         int exercises) {
     }
 
-    public record Step(Long stepId, Long exerciseId, String exerciseName, boolean timed, List<Point> points) {
+    /** One exercise done at a step; {@code insteadOf} names the step's own when it was another (V183). */
+    public record Step(Long stepId, Long exerciseId, String exerciseName, boolean timed, List<Point> points,
+                       String insteadOf) {
     }
 
     /** A step's best set in one run (the heaviest, then most reps; for a Time exercise the longest). */

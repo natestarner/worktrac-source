@@ -55,6 +55,16 @@ public class RoutineController {
         return routineService.saveTargets(currentUser.access(), personId, routineId, request);
     }
 
+    // The exercise a person does at a step instead of the routine's own (V183). The one routine write that
+    // queues offline (KEEP_STEP_CHOICE): "Keep for next time" is tapped mid-workout.
+    @PutMapping("/api/people/{personId}/routines/{routineId}/steps/{stepId}/choice")
+    @RequiresPermission(personScoped = true)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void choose(@PathVariable Long personId, @PathVariable Long routineId, @PathVariable Long stepId,
+                       @Valid @RequestBody ChooseExerciseRequest request) {
+        routineService.choose(currentUser.access(), personId, routineId, stepId, request.exerciseId());
+    }
+
     // Its own endpoint rather than an overload of update: RoutineRequest carries name +
     // exerciseIds, so reordering through it would rewrite every routine's exercise membership
     // to do the work of moving one row.

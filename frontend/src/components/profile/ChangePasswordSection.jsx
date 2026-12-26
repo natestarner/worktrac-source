@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import SectionLabel from '../shared/SectionLabel';
 import Modal from '../shared/Modal';
+import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -93,7 +94,7 @@ export default function ChangePasswordSection() {
           onClose={() => setOpen(false)}
           onChanged={() => {
             setOpen(false);
-            showToast('Password changed.');
+            showToast('Password changed');
           }}
           changeOwnPassword={changeOwnPassword}
         />
@@ -185,7 +186,7 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
         {localError && <div style={errorStyle}>{localError}</div>}
 
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-          <button type="button" onClick={onClose} style={secondaryButtonStyle}>
+          <button type="button" onClick={onClose} style={cancelButtonStyle}>
             Cancel
           </button>
           <button type="submit" disabled={!online || pending} style={primaryButtonStyle}>
@@ -268,7 +269,7 @@ function SetPasswordModal({ providers, onClose, onSet, setFirstPassword }) {
           onError={(err) => setLocalError(err?.signInFailure ? err.message : "Couldn't reach the sign-in service. Try again.")}
         />
       </div>
-      <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, width: '100%', marginTop: 'var(--space-3)' }}>
+      <button type="button" onClick={onClose} style={{ ...cancelButtonStyle, width: '100%', marginTop: 'var(--space-3)' }}>
         Cancel
       </button>
     </Modal>
@@ -298,6 +299,8 @@ const linkStyle = {
   background: 'none',
   border: 'none',
   padding: 0,
+  // 44px to tap, as Profile's other Change buttons have (ProfileTab.jsx).
+  minHeight: 44,
   color: 'var(--color-accent-text)',
   fontSize: 14,
   fontWeight: 600,
@@ -336,17 +339,5 @@ const primaryButtonStyle = {
   color: '#fff',
   fontSize: 15,
   fontWeight: 700,
-  cursor: 'pointer',
-};
-
-const secondaryButtonStyle = {
-  flex: 1,
-  padding: '12px 16px',
-  borderRadius: 'var(--radius-md)',
-  border: '1px solid var(--color-border)',
-  background: 'transparent',
-  color: 'var(--color-text)',
-  fontSize: 15,
-  fontWeight: 600,
   cursor: 'pointer',
 };

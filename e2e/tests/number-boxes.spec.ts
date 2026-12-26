@@ -159,7 +159,7 @@ test.describe('What a number box shows is what is saved', () => {
     await pickExercise(page, 'Run');
     const distance = page.getByLabel(/^Distance \(/);
     const time = page.getByLabel('Time', { exact: true });
-    for (const [text, long] of [['3.1', 27 * 60 + 5], ['2,25', 45], ['1.239', 600]] as const) {
+    for (const [text, long] of [['3.1', 27 * 60 + 5], ['2,25', 20 * 60 + 45], ['1.239', 600]] as const) {
       await type(distance, text);
       await setHoldSeconds(page, long);
       const screen = { distance: await shown(distance), durationSeconds: await seconds(time) };
@@ -186,7 +186,7 @@ test.describe('What a number box shows is what is saved', () => {
     await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Boxes');
-    await addExercisesToRoutine(page, ['Barbell Bench Press']);
+    await addExercisesToRoutine(page, ['Push-up', 'Barbell Bench Press']);
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
@@ -201,7 +201,10 @@ test.describe('What a number box shows is what is saved', () => {
     expect(JSON.stringify(routine)).toMatch(/"targetReps":95\b/);
 
     await page.getByRole('button', { name: /^Start / }).click();
-    await page.getByRole('region', { name: 'Routine player' }).getByRole('button', { name: 'End', exact: true }).click();
+    // One thing done, so ending it has something to review (a run with nothing in it shows none).
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await player.getByRole('button', { name: 'Done, continue to Barbell Bench Press' }).click();
+    await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: 'End Zorp Boxes?' }).getByRole('button', { name: 'End' }).click();
     const review = page.getByRole('region', { name: 'Routine review' });
     await review.getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
@@ -212,7 +215,10 @@ test.describe('What a number box shows is what is saved', () => {
     await type(boxes.reps, '6');
     const screen = { weight: await shown(boxes.weight), reps: await shown(boxes.reps) };
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-    expect(await sent(page, 'POST', /\/live-sets$/, () => review.getByRole('button', { name: 'Save', exact: true }).click())).toMatchObject(screen);
+    // The push-ups are saved too: the request that counts is the bench's.
+    const saved = page.waitForRequest((r) => /\/live-sets$/.test(r.url()) && r.postDataJSON()?.weight === screen.weight);
+    await review.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).postDataJSON()).toMatchObject(screen);
   });
 
   test('body weight on a check-in', async ({ page, request }) => {

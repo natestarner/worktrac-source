@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +23,8 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { keepStepChoice } from '../../lib/stepChoice';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
@@ -46,17 +48,19 @@ import { useRoutineStart } from './useRoutineStart';
 // Share sits at the top, for the same routines and with the same sheet as the card's ⋯ menu
 // (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23.
 //
-// Opened from a card on the Routines tab or the Log page; `location.state.from` names which, for the
-// back link. Back is the browser's (useGoBack), so the list comes back where it was left
+// Opened from a card on the Routines tab or the Log page, or from the routine's progress; `location.state.from`
+// names which, for the back link. Back is the browser's (useGoBack), so the list comes back where it was left
 // (routinePageNav.js).
+const BACK_TO = { log: '← Log', progress: '← Progress' };
+
 export default function RoutinePage() {
   const { routineId: idParam } = useParams();
   const location = useLocation();
-  const fromLog = location.state?.from === 'log';
-  const goBack = useGoBack(fromLog ? '/app/log' : ROUTINES_PATH);
+  const from = location.state?.from;
+  const goBack = useGoBack(from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, isMember } = useAccountAccess();
   const { routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
@@ -64,8 +68,19 @@ export default function RoutinePage() {
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
   const { showToast } = useUI();
+  const queryClient = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const vocab = accountVocab(account?.vocab);
+  // A routine marked for the group that asks nobody who is doing it: with privacy on Private it starts
+  // for the person on screen alone, and nothing said why the tag was there (Duet, 2026-12-25). Only for
+  // the account holder, whose setting it is.
+  const startsForOne =
+    routine?.family === true &&
+    !isMember &&
+    account?.membersSeeEveryone === false &&
+    (people?.length ?? 0) > 1 &&
+    hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   // The routine this phone's player already holds: the page opens it, as the card's row does, and
   // never starts it over (Duet, Dec 16).
   const inPlayer =
@@ -94,7 +109,7 @@ export default function RoutinePage() {
           )
         }
       >
-        {fromLog ? '← Log' : '← Routines'}
+        {BACK_TO[from] ?? '← Routines'}
       </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -124,8 +139,23 @@ export default function RoutinePage() {
           <PageBody
             routine={routine}
             exerciseById={exerciseById}
-            familyWord={capitalize(accountVocab(account?.vocab).group)}
-            notice={<RoutineUpdateLine routine={routine} personId={activePersonId} />}
+            familyWord={capitalize(vocab.group)}
+            notice={
+              <>
+                {startsForOne && (
+                  <p className="routine-page-who">
+                    Starts for one person at a time while{' '}
+                    <Link to="/app/settings/privacy" className="help-inline-link">{capitalize(vocab.member)} privacy</Link> is Private.
+                  </p>
+                )}
+                <RoutineUpdateLine routine={routine} personId={activePersonId} />
+              </>
+            }
+            onChoose={
+              canWritePerson(activePersonId)
+                ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
+                : null
+            }
           />
           <PageBar
             routine={routine}
@@ -145,7 +175,7 @@ export default function RoutinePage() {
           personId={activePersonId}
           onClose={(how) => {
             setSharing(false);
-            if (how === 'stopped') showToast('Link turned off.');
+            if (how === 'stopped') showToast('Link turned off');
           }}
         />
       )}
@@ -156,7 +186,7 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
   const timed = isTimedRoutine(routine);
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -192,7 +222,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
           </p>
         </div>
-        <RoutineSteps routine={routine} exerciseById={exerciseById} />
+        <RoutineSteps routine={routine} exerciseById={exerciseById} shared />
       </>
     );
   }
@@ -217,7 +247,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {who && <div className="routine-page-who">{who}</div>}
       {notice}
-      <RoutineSteps routine={routine} exerciseById={exerciseById} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} />
     </>
   );
 }

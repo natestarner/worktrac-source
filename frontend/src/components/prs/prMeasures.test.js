@@ -147,18 +147,18 @@ describe('formatPrMeasure', () => {
   // The distinction the ? copy exists to make: nothing else on the row says whether a number is one
   // set or a whole session.
   //
-  // "One session" is now the FALLBACK for a row with no breakdown -- a cache entry written before
+  // "One workout" is now the FALLBACK for a row with no breakdown -- a cache entry written before
   // that shipped (resilience.md axis D). The fixtures in this block carry no `sets`, so they
   // exercise exactly that path.
-  it('says "One session" for the two session totals, and only those', () => {
+  it('says "One workout" for the two session totals, and only those', () => {
     expect(formatPrMeasure(measureEntry(loaded, 'sessionVolume'), 'sessionVolume', loaded, 'lb').caption).toBe(
-      'One session',
+      'One workout',
     );
     expect(formatPrMeasure(measureEntry(loaded, 'totalReps'), 'totalReps', loaded, 'lb').caption).toBe(
-      'One session',
+      'One workout',
     );
     expect(formatPrMeasure(measureEntry(loaded, 'heaviest'), 'heaviest', loaded, 'lb').caption).not.toBe(
-      'One session',
+      'One workout',
     );
   });
 
@@ -194,7 +194,7 @@ describe('formatPrMeasure', () => {
 
   it('converts to the household unit, so the number agrees with the ranking', () => {
     const shown = formatPrMeasure(measureEntry(loaded, 'heaviest'), 'heaviest', loaded, 'kg');
-    expect(shown.value).toBe('102 kg');
+    expect(shown.value).toBe('102.1 kg');
   });
 
   // 1.5 test pass on lower: a 50.5 kg x 7 set on an lb household read "137.347826 lb" over
@@ -238,7 +238,7 @@ describe('measureUnavailableCaption', () => {
       };
     }
 
-    it('lists the runs instead of saying "One session"', () => {
+    it('lists the runs instead of saying "One workout"', () => {
       const row = withBreakdown(
         [
           { weightLb: 135, reps: 10, durationSeconds: null, count: 1 },
@@ -295,10 +295,10 @@ describe('measureUnavailableCaption', () => {
       );
     });
 
-    it('falls back to "One session" when the row predates the breakdown', () => {
+    it('falls back to "One workout" when the row predates the breakdown', () => {
       const row = withBreakdown(undefined, 0);
       expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe(
-        'One session',
+        'One workout',
       );
     });
 

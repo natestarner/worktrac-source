@@ -5,8 +5,6 @@ import AccountPicker from '../components/auth/AccountPicker';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
 import {
-  authCardStyle,
-  authPageStyle,
   errorBannerStyle,
   fieldLabelStyle,
   successBannerStyle,
@@ -16,6 +14,7 @@ import SocialSignIn from '../components/auth/SocialSignIn';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import { takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
+import AuthScene from '../components/auth/AuthScene';
 
 export default function LoginPage() {
   const { login, chooseAccount } = useAuth();
@@ -72,7 +71,7 @@ export default function LoginPage() {
     } catch (err) {
       if (isCurrent()) await attempt.settled();
       if (!isCurrent()) return;
-      setError(err.message || 'Could not log in');
+      setError(err.message || 'Could not sign in');
     } finally {
       attempt.end();
     }
@@ -94,7 +93,7 @@ export default function LoginPage() {
     } catch (err) {
       // The overwhelmingly likely failure is an expired selection token -- five minutes is short
       // on purpose. Say what to do rather than what went wrong.
-      setError(err.message || 'That took too long — sign in again to pick a household.');
+      setError(err.message || 'That took too long. Sign in again to pick a household.');
       setChoice(null);
     } finally {
       setSubmitting(false);
@@ -114,18 +113,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={authPageStyle}>
+    <main className="auth-page">
+      <AuthScene />
       {signingIn && <SigningInOverlay label="Signing you in…" onAbandon={abandon} />}
       {/* The card is a wrapper, not the form: the Apple / Google block below is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
-      <div style={authCardStyle}>
-        <AnimatedLockup width={216} style={{ maxWidth: '100%', height: 'auto', marginBottom: 40 }} />
+      <div className="auth-card auth-card--centered">
+        <AnimatedLockup width={216} className="auth-logo auth-logo--sign-in" />
 
         {/* No visible title on this page -- the lockup above is the branding. A screen reader
             still needs to know which screen it landed on, and axe's page-has-heading-one flagged
             its absence. */}
-        <h1 className="sr-only">Log in</h1>
-        <title>Log in · Huddle</title>
+        <h1 className="sr-only">Sign in</h1>
+        <title>Sign in · Huddle</title>
 
         {!signingUp && (
         <form onSubmit={handleSubmit}>
@@ -185,7 +185,7 @@ export default function LoginPage() {
 
         {/* No spinner of its own any more: the overlay covers the screen while this is disabled. */}
         <button type="submit" disabled={signingIn} className="btn btn-primary btn-lg btn-full pressable">
-          Log in
+          Sign in
         </button>
 
         </form>
@@ -199,7 +199,7 @@ export default function LoginPage() {
 
         {!signingUp && (
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-5)' }}>
-            {/* "Sign up", the usual partner of "Log in" (2026-11-11). Not "with email": the sign-up
+            {/* "Sign up", the usual partner of "Sign in" (2026-11-11). Not "with email": the sign-up
                 page offers Apple and Google too, and the buttons above already sign a new person up. */}
             New to Huddle?{' '}
             <Link to="/register" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>

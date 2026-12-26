@@ -308,9 +308,9 @@ of bug — every assertion there is about text and links, and unstyled markup st
 
 ## The header is a width budget, and a button label must never wrap
 
-`.site-header` is one flex row: brand lockup, then `.site-nav` (optional links, "Log in", the CTA).
+`.site-header` is one flex row: brand lockup, then `.site-nav` (optional links, "Sign in", the CTA).
 Flex items shrink below their content width by default, so when it overflowed nothing broke
-visibly — the *labels* wrapped instead. "Log in" came apart after "Log", and the CTA's label broke
+visibly — the *labels* wrapped instead. "Sign in" (then "Log in") came apart after its first word, and the CTA's label broke
 onto two lines **inside its own pill**, at every width up to 430px, on every page.
 
 - **`.btn` and `.site-nav__link` carry `white-space: nowrap`.** That is what turns a silent squeeze

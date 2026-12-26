@@ -68,7 +68,7 @@ export default function TabsNav({ logPath = '/app/log' }) {
   const location = useLocation();
   const { pathname, state } = location;
   // The page is one long document, so a tab opened as far down as the last one had been scrolled. Only
-  // from a tap on a tab: Back to a list returns to its place in it (routinePageNav.js). ⚠️ And only once
+  // from a tap on a tab: Back to a list returns to its place in it (useListScroll.js). ⚠️ And only once
   // the new route is in: the browser saves the page being left's scroll at the push, so scrolling in the
   // tap itself made Back open that page at its top (same trap as the search screen's, log-screen.md).
   const tapped = useRef(false);

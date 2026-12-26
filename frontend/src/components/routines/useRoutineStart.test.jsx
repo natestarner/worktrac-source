@@ -148,6 +148,9 @@ describe('useRoutineStart', () => {
   it('starts it for everyone ticked, each with their own live workout state', () => {
     // Max is partway through a workout already; Nate (on screen) is not.
     queryClient.setQueryData(queryKeys.liveSession(8), { id: 300 });
+    queryClient.setQueryData(queryKeys.routines(8), [
+      { ...FAMILY, exercises: FAMILY.exercises.map((e, i) => (i === 0 ? { ...e, chosen: { exerciseId: 19, exerciseName: 'Knee Push-up' } } : e)) },
+    ]);
     mount();
 
     act(() => start(FAMILY));
@@ -157,8 +160,9 @@ describe('useRoutineStart', () => {
     expect(appState.startRoutineTogether).toHaveBeenCalledWith(4, {
       routineName: 'Family Night',
       people: [
-        { personId: 7, freshWorkout: true },
-        { personId: 8, freshWorkout: false },
+        { personId: 7, freshWorkout: true, firstPath: '/app/log/exercise/11' },
+        // Max does another exercise at the first step.
+        { personId: 8, freshWorkout: false, firstPath: '/app/log/exercise/19' },
       ],
       firstPath: '/app/log/exercise/11',
       activePersonId: 7,
@@ -177,7 +181,7 @@ describe('useRoutineStart', () => {
 
     expect(appState.startRoutineTogether).toHaveBeenCalledWith(
       4,
-      expect.objectContaining({ people: [{ personId: 9, freshWorkout: true }], activePersonId: 9 }),
+      expect.objectContaining({ people: [{ personId: 9, freshWorkout: true, firstPath: '/app/log/exercise/11' }], activePersonId: 9 }),
     );
     // AppShell's person switch opens Lily's first step; this screen does not navigate itself.
     expect(where.pathname).toBe('/app/routines');

@@ -44,7 +44,7 @@ const routine = {
 };
 
 // The card (the routines list hand-off, loop 1): Start is the round "Start <name>" on the card; Edit,
-// Copy to…, See report and Delete are in its ⋯ sheet; Reorder routines is in the sort sheet.
+// Copy to…, View progress and Delete are in its ⋯ sheet; Reorder routines is in the sort sheet.
 function startButtons() {
   return screen.queryAllByRole('button', { name: /^Start / });
 }
@@ -146,19 +146,25 @@ describe('RoutinesTab offline', () => {
   });
 
   it('disables New/Edit/Copy/Delete and shows the offline data notice while offline', () => {
+    const showToast = vi.fn();
+    useUI.mockReturnValue({ openConfirm: vi.fn(), showToast });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
     act(() => onlineManager.setOnline(false));
 
-    expect(screen.getByRole('button', { name: 'New routine' })).toBeDisabled();
+    // Taps are answered, not swallowed: it says why (Duet, 2026-12-25).
+    const newRoutine = screen.getByRole('button', { name: 'New routine' });
+    expect(newRoutine).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(newRoutine);
+    expect(showToast).toHaveBeenCalledWith('Creating a routine needs a connection.');
     // A disabled row says why under its label, which joins its accessible name.
     const menu = openMenu('Push day');
     expect(menu.getByRole('button', { name: /^Edit/ })).toBeDisabled();
     expect(menu.getByRole('button', { name: /^Copy to…/ })).toBeDisabled();
     expect(menu.getByRole('button', { name: /^Delete/ })).toBeDisabled();
     expect(menu.getByText('Editing a routine needs a connection.')).toBeInTheDocument();
-    // See report is a read, and works offline.
-    expect(menu.getByRole('button', { name: 'See report' })).not.toBeDisabled();
+    // View progress is a read, and works offline.
+    expect(menu.getByRole('button', { name: 'View progress' })).not.toBeDisabled();
     expect(screen.getByText(/Offline.*data as of/)).toBeInTheDocument();
   });
 
@@ -197,7 +203,7 @@ describe('RoutinesTab offline', () => {
     );
 
     expect(screen.getByText(/^Done 6 times · last /)).toBeInTheDocument();
-    fireEvent.click(openMenu('Push day').getByRole('button', { name: 'See report' }));
+    fireEvent.click(openMenu('Push day').getByRole('button', { name: 'View progress' }));
     expect(screen.getByText('report page')).toBeInTheDocument();
   });
 
@@ -743,7 +749,7 @@ describe('RoutinesTab family routines', () => {
     expect(menu.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Set targets' })).toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
-    expect(menu.getByRole('button', { name: 'See report' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
     closeSheet();
     menu = openMenu('Legs');
     expect(menu.getByRole('button', { name: 'Edit' })).toBeInTheDocument();

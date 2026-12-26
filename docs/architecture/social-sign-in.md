@@ -181,7 +181,7 @@ the sign-up step.
 - **Trust details on the sign-in screens (2026-11-21).** Three things well-run sign-in screens do,
   added together:
   - *The agreement where the account is made.* An Apple / Google sign-up is created on the name
-    step, which can be reached from Log in, and Log in showed no Terms. The step now carries "By
+    step, which can be reached from Sign in, and Sign in showed no Terms. The step now carries "By
     creating your household, you agree to our Terms and Privacy Policy" under its Create button.
   - *Failures in plain words.* A blocked Apple pop-up read "Couldn't sign you in: Sign-in failed
     (popup_blocked_by_browser)". It now says what to do ("Your browser blocked the Apple sign-in

@@ -12,10 +12,13 @@
  *                        The one on the site since 2026-12-24 was NOT taken by this script: it shows
  *                        four people and four sets. Re-running the workout scene brings back three
  *                        people and two sets, so put the committed file back afterwards.
- *   device-iphone.jpg    hero phone: the same workout on a 6.9" iPhone (440 x 956)
+ *   device-iphone.jpg    hero phone: the same workout on a 6.9" iPhone (440 x 956, less the status bar). ALSO the phone on the
+ *                        app's sign-in page, so it is saved to frontend/src/assets/ too: the two must be
+ *                        the same picture (scripts/check-marketing.sh fails when they are not).
+ *                        SCENES=phone retakes this one alone.
  *   app-log.jpg          "Log a set in two taps": the log screen's content, cropped below the app's chrome
- *   app-trends-main.jpg  Sam's squat, est. 1RM climbing, with the all-time bests under it
- *   app-trends-secondary.jpg  Sam's workouts per week
+ *   app-trends-main.jpg  Sam's squat on its own page, est. 1RM climbing
+ *   app-trends-secondary.jpg  the chart Trends opens with, counting Sam's workouts
  *   ...-phone.jpg        each of those three again at phone width, for <picture> on small screens:
  *                        a 1000px-wide capture shrunk to a phone's column leaves 5px text
  *   app-routine.jpg      the family routine playing for Alex, Sam and Jordan (Huddle 2.0): a full phone
@@ -43,8 +46,9 @@
  * or the deployed one would answer from its own precache.
  */
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const FRONTEND = process.env.FRONTEND || 'https://app.huddle.fitness';
 const ASSETS = process.argv[2];
@@ -59,12 +63,14 @@ if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=.
 // so a const declared below them is still uninitialised when the og scene reads it.
 const OG_IMAGE = 'og-image-2026-12-3.png';
 const SCENES = (process.env.SCENES || 'trends,muscles,workout,routine,offline,og').split(',');
-for (const writer of ['workout', 'routine']) {
+for (const writer of ['workout', 'phone', 'routine']) {
   if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
     throw new Error(`the ${writer} scene writes: set ALLOW_WRITES=1, or leave it out of SCENES`);
   }
 }
 const SHOTS = join(ASSETS, 'shots');
+// The sign-in page's phone (frontend/src/components/auth/AuthScene.jsx).
+const SIGN_IN_PICTURE = join(dirname(fileURLToPath(import.meta.url)), '../../frontend/src/assets/device-iphone.jpg');
 mkdirSync(SHOTS, { recursive: true });
 // API=... is for a local stack, whose config.json gives a relative apiUrl (/api).
 const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
@@ -75,6 +81,9 @@ const EXERCISE = 'Barbell Back Squat';
 
 const TABLET = { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1700 / 1180, isMobile: true, hasTouch: true };
 const PHONE = { viewport: { width: 440, height: 956 }, deviceScaleFactor: 800 / 440, isMobile: true, hasTouch: true };
+// The page draws the status bar itself, over the top 62pt of the frame (.device__status), so the hero phone
+// is taken without that much height: otherwise the frame cuts the bottom tabs off.
+const PHONE_UNDER_STATUS_BAR = { ...PHONE, viewport: { width: 440, height: 956 - 62 } };
 // The plain figure cards: a tablet-width layout at 2x, downscaled by the <img> width/height, and the
 // same cards at phone width for the page's small-screen <source>.
 const FIGURE = { viewport: { width: 1000, height: 1100 }, deviceScaleFactor: 2 };
@@ -96,7 +105,8 @@ try {
       await f.ctx.close();
     }
   }
-  if (SCENES.includes('workout')) await workoutScenes();
+  if (SCENES.includes('workout')) await withAlexsWorkout(workout);
+  else if (SCENES.includes('phone')) await withAlexsWorkout(phoneAlone);
   if (SCENES.includes('routine')) await routine();
   if (SCENES.includes('offline')) for (const scheme of ['light', 'dark']) await offline(scheme);
   if (SCENES.includes('og')) await ogImage();
@@ -104,7 +114,8 @@ try {
   await browser.close();
 }
 
-async function workoutScenes() {
+// Runs `scene` with Alex free to log, then deletes exactly the sets it logged and ends the workout.
+async function withAlexsWorkout(scene) {
   const figure = await open(FIGURE);
   const token = await figure.page.evaluate(() => localStorage.getItem('workout-tracker-token'));
   const call = async (method, path) => {
@@ -118,7 +129,7 @@ async function workoutScenes() {
   }
 
   try {
-    await workout(figure);
+    await scene(figure);
   } finally {
     const live = await call('GET', `/api/people/${alex.id}/sessions/live`);
     if (live) {
@@ -152,7 +163,7 @@ async function open(device, colorScheme = 'light') {
   // By label, as tests/support/auth.ts#loginAs signs in: the fields lost their placeholders.
   await page.getByLabel('Email', { exact: true }).fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: 60_000 });
   await helpers.settle();
   return { ctx, page, ...helpers };
@@ -198,8 +209,9 @@ function drive(page) {
   // demotion leaves a stale page-wide hairline in Chromium's mobile emulation: the phone-width
   // weekly chart came out with its top 10px, the "4" and the tallest bars, under a line the app
   // never draws.
+  // `heading` is its title, or the card itself where the title changes with what it shows.
   const card = async (heading, path, maxHeight) => {
-    const el = page.getByText(heading).first();
+    const el = typeof heading === 'string' || heading instanceof RegExp ? page.getByText(heading).first() : heading;
     await el.waitFor();
     const handle = await el.evaluateHandle((node) => {
       let target = node;
@@ -240,17 +252,16 @@ function drive(page) {
   return { settle, tab, person, openExercise, logSet, card };
 }
 
-async function trends({ page, person, tab, card }, suffix) {
+async function trends({ page, person, tab, card, settle }, suffix) {
   await person('Sam');
   await tab('Trends');
-  await page.locator('select').last().selectOption({ label: EXERCISE });
-  await page.waitForTimeout(800);
-  // Down to the end of All-time bests: the chart and the records it names, not the lifetime table.
-  const bests = await page.getByText(/^Most reps in a set$/).first().evaluate((el) => el.getBoundingClientRect().bottom);
-  const top = await page.getByText(/^Exercise progress/).first().evaluate((el) => el.getBoundingClientRect().top);
-  await card(/^Exercise progress/, join(SHOTS, `app-trends-main${suffix}.jpg`), bests - top + 44);
+  await page.getByRole('button', { name: /Workouts$/ }).click();
+  await card(page.getByTestId('activity-card'), join(SHOTS, `app-trends-secondary${suffix}.jpg`));
   await page.evaluate(() => window.scrollTo(0, 0));
-  await card(/^Workouts per week$/, join(SHOTS, `app-trends-secondary${suffix}.jpg`));
+  // Her squat's own page: the chart and its number, not the records under it.
+  await page.locator('.trends-list').getByRole('button', { name: new RegExp(`^${EXERCISE}`) }).click();
+  await settle();
+  await card(page.getByTestId('exercise-progress'), join(SHOTS, `app-trends-main${suffix}.jpg`));
 }
 
 // Sam's "Muscles worked" card (2026-11-10). Bodies are drawn only while the account's muscle
@@ -291,13 +302,11 @@ async function workout(figure) {
   await tablet.page.screenshot({ path: join(SHOTS, 'device-ipad.jpg'), type: 'jpeg', quality: 88 });
   console.log('device-ipad.jpg');
 
-  const phone = await open(PHONE);
+  const phone = await open(PHONE_UNDER_STATUS_BAR);
   await phone.person('Alex');
   await phone.openExercise(EXERCISE);
   await phone.page.getByText('Set 2', { exact: true }).waitFor();
-  await phone.page.screenshot({ path: join(SHOTS, 'device-iphone.jpg'), type: 'jpeg', quality: 88 });
-  console.log('device-iphone.jpg');
-  await phone.ctx.close();
+  await phonePicture(phone);
   await tablet.ctx.close();
 
   // The log card comes from the same workout, at tablet and at phone width.
@@ -307,6 +316,27 @@ async function workout(figure) {
   const figurePhone = await open({ ...FIGURE_PHONE, viewport: { width: 440, height: 1200 } });
   await figureScenes(figurePhone, '-phone');
   await figurePhone.ctx.close();
+}
+
+async function phoneAlone() {
+  const phone = await open(PHONE_UNDER_STATUS_BAR);
+  await phone.person('Alex');
+  await phone.openExercise(EXERCISE);
+  for (const [w, r] of WORKING_SETS) await phone.logSet(w, r);
+  await phone.page.waitForTimeout(45_000); // the rest clock part-way, as in workout()
+  await phone.settle();
+  await phonePicture(phone);
+}
+
+// Saved for the website and for the app's sign-in page at once, so they are always the same picture.
+async function phonePicture(phone) {
+  await phone.page.evaluate(() => window.scrollTo(0, 0));
+  await phone.page.waitForTimeout(400);
+  const path = join(SHOTS, 'device-iphone.jpg');
+  await phone.page.screenshot({ path, type: 'jpeg', quality: 88 });
+  copyFileSync(path, SIGN_IN_PICTURE);
+  console.log('device-iphone.jpg, and the sign-in page\'s copy');
+  await phone.ctx.close();
 }
 
 async function figureScenes(f, suffix) {
@@ -351,7 +381,7 @@ async function routine() {
   // 62pt shorter than the phone: the frame's status bar takes the top 62pt of its 956, and the
   // page crops the image at the bottom to make room, which cut off the player's controls. At this
   // height the capture fills the screen under the bar exactly (800 x 1625).
-  const s = await open({ ...PHONE, viewport: { width: 440, height: 956 - 62 } });
+  const s = await open(PHONE_UNDER_STATUS_BAR);
   await s.person('Alex');
   await s.tab('Routines');
   await s.page.getByTestId('routine-card').getByRole('button', { name: `Start ${NAME}`, exact: true }).click();

@@ -26,7 +26,8 @@ import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
 import RoutineMenuSheet from './RoutineMenuSheet';
 import { useOpenBuilder } from './useOpenBuilder';
-import { useOpenRoutinePage, useRestoreListScroll } from './routinePageNav';
+import { useOpenRoutinePage } from './routinePageNav';
+import { useRestoreListScroll } from '../../hooks/useListScroll';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -36,10 +37,10 @@ import EmptyState from '../shared/EmptyState';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
-import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
+import SortSheet, { SortButton } from '../shared/SortControl';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { IconArrowUpDown, IconCheck, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
+import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
 import SiriTip from './SiriTip';
 import { useRoutineStart } from './useRoutineStart';
@@ -72,7 +73,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // offline, a tab switch, a reload -- is one tap from where it was.
 //
 // The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
-// routine's page, Start starts it, and Copy to... / Edit / See report / Delete live in its ⋯
+// routine's page, Start starts it, and Copy to... / Edit / View progress / Delete live in its ⋯
 // (RoutineMenuSheet). Above them: search (which also matches the tag words and a trainer's name, since
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).
@@ -211,7 +212,7 @@ export default function RoutinesTab() {
     async (routine) => {
       await stopSharingRoutine(activePersonId, routine.id);
       refetch();
-      showToast('Link turned off.');
+      showToast('Link turned off');
     },
     {
       offlineMessage: 'Stopping sharing needs a connection.',
@@ -307,7 +308,7 @@ export default function RoutinesTab() {
   // exactly as the full button is, so e2e and the tour find it either way.
   // `filled`: the empty state's one button is the screen's primary (Duet loop 5, N21).
   const newRoutineButton = (style, { compact = false, filled = false } = {}) => (
-    <OfflineDisabledWrap message="Creating a routine needs a connection.">
+    <OfflineDisabledWrap explain message="Creating a routine needs a connection.">
       <ReadOnlyWrap personId={activePersonId}>
         <Button
           ref={newRoutineRef}
@@ -386,7 +387,7 @@ export default function RoutinesTab() {
 
       {hasList && !reordering && (
         <div className="routines-controls">
-          <div className="routines-search-row">
+          <div className="routines-search-row tool-row">
             <SearchInput
               type="search"
               value={query}
@@ -398,15 +399,7 @@ export default function RoutinesTab() {
             />
             {/* Icon only (Duet round 1: as text it cut the search hint to "Search 15 rou" at 390px);
                 the sort it names is in its name, and checked in its menu (N6: no label beside it). */}
-            <button
-              type="button"
-              className="routines-sort-button pressable"
-              onClick={() => setSortOpen(true)}
-              aria-haspopup="dialog"
-              aria-label={`Sort: ${routineSortLabel(routineSort)}`}
-            >
-              <IconArrowUpDown size={18} aria-hidden="true" />
-            </button>
+            <SortButton label={routineSortLabel(routineSort)} onClick={() => setSortOpen(true)} />
             {newRoutineButton(undefined, { compact: true })}
           </div>
           {/* The count is in the search hint; "3 of 14" only while a search narrows it. The
@@ -540,37 +533,24 @@ export default function RoutinesTab() {
       )}
 
       {sortOpen && (
-        <Modal title="Sort routines" onClose={() => setSortOpen(false)} align="bottom" width={480}>
-          <div className="routine-menu" role="group" aria-label="Sort routines">
-            {ROUTINE_SORTS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className="routine-menu-item routine-menu-item--choice pressable"
-                aria-pressed={routineSort === option.id}
-                onClick={() => {
-                  setRoutineSort(option.id);
-                  setSortOpen(false);
-                }}
-              >
-                <span>{option.label}</span>
-                {/* A check on the right, as a sort sheet shows one; aria-pressed says it to a screen
-                    reader (Duet, round 1: no "Selected" line). */}
-                {routineSort === option.id && <IconCheck size={18} className="routine-menu-check" />}
-              </button>
-            ))}
-            {/* One routine can't be reordered, so the item only earns its place at two or more.
-                "Reorder routines", not "Reorder": every grip handle is labelled "Reorder: <name>",
-                and Playwright matches accessible names by substring. */}
-            {routines.length > 1 && (
-              <OfflineDisabledWrap message="Reordering routines needs a connection.">
-                <ReadOnlyWrap personId={activePersonId}>
-                  <ReorderItem onClick={startReordering} />
-                </ReadOnlyWrap>
-              </OfflineDisabledWrap>
-            )}
-          </div>
-        </Modal>
+        <SortSheet
+          title="Sort routines"
+          options={ROUTINE_SORTS}
+          value={routineSort}
+          onChange={setRoutineSort}
+          onClose={() => setSortOpen(false)}
+        >
+          {/* One routine can't be reordered, so the item only earns its place at two or more.
+              "Reorder routines", not "Reorder": every grip handle is labelled "Reorder: <name>",
+              and Playwright matches accessible names by substring. */}
+          {routines.length > 1 && (
+            <OfflineDisabledWrap message="Reordering routines needs a connection.">
+              <ReadOnlyWrap personId={activePersonId}>
+                <ReorderItem onClick={startReordering} />
+              </ReadOnlyWrap>
+            </OfflineDisabledWrap>
+          )}
+        </SortSheet>
       )}
 
       {menuRoutine && (
@@ -594,7 +574,7 @@ export default function RoutinesTab() {
           personId={activePersonId}
           onClose={(how) => {
             setShareFor(null);
-            if (how === 'stopped') showToast('Link turned off.');
+            if (how === 'stopped') showToast('Link turned off');
           }}
         />
       )}

@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { isOfflineError } from '../api/client';
 import Spinner from '../components/shared/Spinner';
 import AccountPicker from '../components/auth/AccountPicker';
-import { authCardStyle, authPageStyle, errorBannerStyle, fieldLabelStyle } from '../components/auth/authStyles';
+import { errorBannerStyle, fieldLabelStyle } from '../components/auth/authStyles';
 import logoLight from '../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import PasswordInput from '../components/shared/PasswordInput';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
+import AuthScene from '../components/auth/AuthScene';
 
 /**
  * Where an invite link lands.
@@ -131,7 +132,7 @@ export default function JoinPage() {
     } catch (err) {
       // Almost always an expired selection token -- five minutes is short on purpose. The
       // membership is already attached, so there is nothing to redo: signing in reaches it.
-      setError(err.message || 'That took too long — sign in again to pick a household.');
+      setError(err.message || 'That took too long. Sign in again to pick a household.');
       setChoice(null);
     } finally {
       setSubmitting(false);
@@ -146,7 +147,7 @@ export default function JoinPage() {
         onChoose={handleChoose}
         submitting={submitting}
         error={error}
-        heading="You’re in — choose a household"
+        heading="You’re in. Choose a household"
         intro="You’re part of more than one now. You can switch between them any time from the account menu."
       />
     );
@@ -156,11 +157,12 @@ export default function JoinPage() {
   const accountName = invitation?.accountName;
 
   return (
-    <main style={authPageStyle}>
-      <form onSubmit={handleSubmit} style={authCardStyle}>
+    <main className="auth-page">
+      <AuthScene />
+      <form onSubmit={handleSubmit} className="auth-card auth-card--centered">
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-          <img src={logoLight} alt="Huddle" style={{ width: 216, maxWidth: '100%', height: 'auto', marginBottom: 32 }} />
+          <img src={logoLight} alt="Huddle" className="auth-logo" />
         </picture>
 
         <h1 style={headingStyle}>
@@ -225,7 +227,7 @@ export default function JoinPage() {
           <>
             <p style={introStyle}>
               You’re signed in as <strong>{signedInEmail}</strong>. Joining adds {accountName} to
-              your account — the household you’re in now stays exactly as it is.
+              your account. The household you’re in now stays exactly as it is.
             </p>
             <button
               type="button"
@@ -246,7 +248,7 @@ export default function JoinPage() {
           <>
             <p style={introStyle}>
               {mode === 'SIGN_IN'
-                ? `You already have a Huddle account. Sign in and ${accountName} is added to it — anything you already track stays exactly where it is.`
+                ? `You already have a Huddle account. Sign in and ${accountName} is added to it. Anything you already track stays exactly where it is.`
                 : `${invitation.personName}, choose a password to finish setting up your login.`}
             </p>
 

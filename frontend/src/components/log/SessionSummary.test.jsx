@@ -75,7 +75,8 @@ describe('SessionSummary', () => {
   it('warns that removing an entry deletes the sets, and counts them', () => {
     const messages = [];
     const titles = [];
-    useUI.mockReturnValue({ openConfirm: (msg, _fn, opts) => { messages.push(msg); titles.push(opts?.title); } });
+    const labels = [];
+    useUI.mockReturnValue({ openConfirm: (msg, _fn, opts) => { messages.push(msg); titles.push(opts?.title); labels.push(opts?.confirmLabel); } });
     const entries = [
       {
         exerciseId: 1,
@@ -93,6 +94,9 @@ describe('SessionSummary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
     expect(titles[0]).toBe('Remove Bench Press?');
+    expect(labels[0]).toBe('Remove');
+    // Every row's buttons are "Edit" and "Remove"; what they are for is read after.
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveAccessibleDescription('Bench Press');
     expect(messages[0]).toBe('The 2 sets you logged for it in this workout will be deleted.');
   });
 

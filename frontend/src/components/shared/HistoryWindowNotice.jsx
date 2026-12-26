@@ -1,16 +1,23 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import PlusUpsell from './PlusUpsell';
 import HistoryWindowModal from './HistoryWindowModal';
-import { fullHistorySentence } from './historyWindowCopy';
+import { earlierWorkouts, fullHistorySentence, windowHeading, windowLabel } from './historyWindowCopy';
 import { HelpButton } from './ChartHelp';
+import { IconChevronRight } from './icons';
+import { useBillingChannel } from '../../hooks/useBillingChannel';
 import { planIncludes } from '../../utils/planFeatures';
 
 // "There is more here than you can see." The one way History, PRs and Trends say so, so all three
 // read in the same voice and none of them can drift into being pushier than the others.
 //
-// It COMPOSES PlusUpsell rather than replacing it: the box, the tone and the "See Plus" link all
-// still come from the single sanctioned upgrade prompt, and this only supplies the sentence and a
-// way to ask why. PlusUpsell keeps owning what an upgrade prompt looks like.
+// Three shapes, one gate (hiddenCount). Nate picked the first two together, 2026-12-26: the box came
+// before people's own workouts on all three tabs.
+//   HistoryWindowHeading  a list's heading, "Last 90 days · 22 earlier workouts". No offer in it: tapping
+//                         it explains. On every tab with something to show, so none looks complete.
+//   HistoryWindowEnding   the offer, once, after History's last workout, where the earlier ones would be.
+//   the default           the box, for an empty screen and a routine's report, inside other cards. It
+//                         composes PlusUpsell, which owns what an inline upgrade prompt looks like.
 //
 // THREE FAIL-CLOSED GATES, and any one of them silences this entirely:
 //   1. the plan includes    -- via planIncludes, so UNKNOWN counts as included, not just Plus. An
@@ -33,11 +40,63 @@ import { planIncludes } from '../../utils/planFeatures';
 // Not dismissible, deliberately. For a long-tenured Free household the statement stays true, so it
 // stays on screen -- which is why it is one line rather than a card. A dismiss would need a new
 // persisted per-person field, with the hydrate-path hazard every one of those carries.
+function hiddenCount(plan, historyWindow) {
+  return planIncludes(plan, 'FULL_HISTORY') ? 0 : (historyWindow?.hiddenSessions ?? 0);
+}
+
+// `period`: what the content under it covers, when that is not the window (Trends' 4 and 12 weeks).
+export function HistoryWindowHeading({ plan, historyWindow, period }) {
+  const [explaining, setExplaining] = useState(false);
+  const hidden = hiddenCount(plan, historyWindow);
+  if (hidden === 0) return null;
+
+  return (
+    <>
+      <button type="button" className="window-heading pressable" aria-haspopup="dialog" onClick={() => setExplaining(true)}>
+        <span className="window-heading-period">{period ?? windowHeading(historyWindow.windowStart)}</span>{' '}
+        <span className="window-heading-earlier">
+          {earlierWorkouts(hidden)}
+          <IconChevronRight size={16} />
+        </span>
+      </button>
+      {explaining && <HistoryWindowModal historyWindow={historyWindow} onClose={() => setExplaining(false)} />}
+    </>
+  );
+}
+
+// The caller draws it only under a whole, unfiltered list: the count is of every earlier workout, not of
+// the ones a search would match.
+export function HistoryWindowEnding({ plan, historyWindow }) {
+  // 'none' = the App Store app outside the US storefront: the fact stays, the way to buy goes (PlusUpsell).
+  const channel = useBillingChannel();
+  const hidden = hiddenCount(plan, historyWindow);
+  if (hidden === 0) return null;
+
+  return (
+    <section className="window-ending" aria-label="Earlier workouts">
+      <div className="window-ending-card">
+        <h2 className="window-ending-title">
+          {earlierWorkouts(hidden)} {hidden === 1 ? 'is' : 'are'} saved
+        </h2>
+        <p className="window-ending-body">
+          You&rsquo;ve reached the end of {windowLabel(historyWindow.windowStart)}. Plus opens the rest, back to your
+          first workout.
+        </p>
+        {channel !== 'none' && (
+          <Link to="/app/billing" className="window-ending-link pressable">
+            See Plus
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function HistoryWindowNotice({ plan, historyWindow, lead }) {
   const [explaining, setExplaining] = useState(false);
 
-  const hidden = historyWindow?.hiddenSessions ?? 0;
-  if (planIncludes(plan, 'FULL_HISTORY') || !historyWindow || hidden === 0) return null;
+  const hidden = hiddenCount(plan, historyWindow);
+  if (hidden === 0) return null;
 
   return (
     <div style={wrapStyle}>

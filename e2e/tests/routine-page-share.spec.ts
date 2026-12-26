@@ -9,7 +9,7 @@ import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 // Share is greyed out, being online-only.
 const NAME = 'Zorp Page Share';
 
-test('a routine is shared, and unshared, from its own page, with the same link as the menu', async ({ page, request }) => {
+test('a routine is shared, and unshared, from its own page, with the same link as the menu', async ({ page, request, browser }) => {
   await registerHousehold(page, request, 'Pat');
   await page.getByRole('link', { name: 'Routines' }).click();
   await startNewRoutine(page);
@@ -42,8 +42,19 @@ test('a routine is shared, and unshared, from its own page, with the same link a
   await routineCard(page, NAME).getByText(NAME, { exact: true }).click();
   await again.click();
   await sheet.getByRole('button', { name: 'Stop sharing' }).click();
-  await expect(page.getByText('Link turned off.')).toBeVisible();
+  await expect(page.getByText('Link turned off')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
+
+  // Whoever still has the old link is told, and has a way on instead of a dead end (Nate, 2026-12-26).
+  const visitor = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport: { width: 320, height: 568 } });
+  const old = await visitor.newPage();
+  await old.goto(url!.match(/\/r\/\w+$/)![0]);
+  await expect(old.getByText("This link isn't active")).toBeVisible();
+  await expect(old.getByRole('heading', { name: 'What is Huddle?' })).toBeVisible();
+  expect(await old.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await old.getByRole('button', { name: 'Start free' }).click();
+  await expect(old).toHaveURL(/\/register$/);
+  await visitor.close();
 });
 
 // The message sat on top of Start and Edit, which a phone keeps in a bar at the bottom (Duet, 2026-12-25).
@@ -60,7 +71,7 @@ test("a message on a routine's page leaves Start and Edit uncovered on a phone",
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Stop sharing' }).click();
 
-  const toast = page.getByText('Link turned off.', { exact: true });
+  const toast = page.getByText('Link turned off', { exact: true });
   await expect(toast).toBeVisible();
   const bar = (await page.locator('.routine-page-bar').boundingBox())!;
   await expect

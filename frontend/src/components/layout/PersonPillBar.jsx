@@ -33,6 +33,7 @@ export function PersonPillButton({ personId, name, active, onClick, ring = null,
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      title={name}
       className={`person-pill pressable${active ? ' person-pill--on' : ''}${className ? ` ${className}` : ''}`}
       {...rest}
     >
@@ -43,7 +44,7 @@ export function PersonPillButton({ personId, name, active, onClick, ring = null,
         {ring}
         <PersonCircle personId={personId} size={26} className="person-pill-avatar" />
       </span>
-      {name}
+      <span className="person-pill-name">{name}</span>
       {dot}
       {children}
     </button>
@@ -62,7 +63,10 @@ function PersonPill({ person, active, onSelect }) {
   // household workout the device sits in front of whoever is lifting, so before this the only
   // person who could see a rest timer was the one who didn't need to look it up. The bar at the
   // bottom speaks for the active person; these rings answer "is anyone ELSE ready to go".
-  const restTimer = restEnabled ? restTimers[person.id] : null;
+  // Only while their workout is open: one ended or deleted on another device takes its session away here
+  // but not the timer this device started, and the ring stayed beside someone with no workout (Duet,
+  // 2026-12-25). SessionBar's clock already goes with the session.
+  const restTimer = restEnabled && isLive ? restTimers[person.id] : null;
   const restTarget = restTimer?.targetSeconds || DEFAULT_REST_TARGET_SECONDS;
   const restProgress = restTimer ? Math.min(1, restTimer.elapsed / restTarget) : 0;
   const restDone = !!restTimer && restTimer.elapsed >= restTarget;
@@ -124,14 +128,20 @@ export default function PersonPillBar({ withAccount = false }) {
   // Whoever is selected is on screen: a big household's row is wider than the phone and always opened
   // at its left end, so after a reload the ninth person was selected and nowhere to be seen. The row
   // alone moves (scrollIntoView would move the page too), and only when the pill is not wholly in it.
+  // Again when the window changes size: turning the phone back upright left the pill cut off.
   useLayoutEffect(() => {
-    const row = pillRowRef.current;
-    const pill = row?.querySelector('[aria-pressed="true"]');
-    if (!pill) return;
-    const view = row.getBoundingClientRect();
-    const box = pill.getBoundingClientRect();
-    if (box.left < view.left) row.scrollLeft += box.left - view.left - PILL_MARGIN_PX;
-    else if (box.right > view.right) row.scrollLeft += box.right - view.right + PILL_MARGIN_PX;
+    function showSelected() {
+      const row = pillRowRef.current;
+      const pill = row?.querySelector('[aria-pressed="true"]');
+      if (!pill) return;
+      const view = row.getBoundingClientRect();
+      const box = pill.getBoundingClientRect();
+      if (box.left < view.left) row.scrollLeft += box.left - view.left - PILL_MARGIN_PX;
+      else if (box.right > view.right) row.scrollLeft += box.right - view.right + PILL_MARGIN_PX;
+    }
+    showSelected();
+    window.addEventListener('resize', showSelected);
+    return () => window.removeEventListener('resize', showSelected);
   }, [pillRowRef, activePersonId, people.length]);
 
   return (
@@ -159,7 +169,7 @@ export default function PersonPillBar({ withAccount = false }) {
             must not be offered"). Before this the button rendered for a member, the modal opened,
             and Save landed on a 403 with no path forward. */}
         {!isMember && (
-        <OfflineDisabledWrap message="Adding a person needs a connection.">
+        <OfflineDisabledWrap explain message="Adding a person needs a connection.">
           {/* The literal "+ " stays. It was tempting to swap it for the IconPlus glyph
               along with the emoji elsewhere, but a text plus is a standard button
               convention that renders identically on every platform and inherits colour

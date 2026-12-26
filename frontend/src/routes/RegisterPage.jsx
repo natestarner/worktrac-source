@@ -12,6 +12,7 @@ import AccountPicker from '../components/auth/AccountPicker';
 import { useUI } from '../context/UIContext';
 import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
+import AuthScene from '../components/auth/AuthScene';
 
 // Every paid plan a marketing CTA is allowed to name on the way in. marketing/index.html's
 // "Go Plus" button links here as /register?plan=plus, and every CTA on
@@ -165,35 +166,17 @@ export default function RegisterPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: 'var(--viewport-min-height)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--color-bg)',
-        padding: 'var(--space-6)',
-      }}
-    >
+    <main className="auth-page">
+      <AuthScene />
       {/* The card is a wrapper, not the form: the Apple / Google block is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
-      <div
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          padding: 'var(--space-10) var(--space-8)',
-          width: 560,
-          maxWidth: '100%',
-          boxShadow: 'var(--shadow-2), var(--elevation-hairline)',
-        }}
-      >
+      <div className="auth-card">
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
           <img
             src={logoLight}
             alt="Huddle"
-            style={{ display: 'block', margin: '0 auto 24px', width: 216, maxWidth: '100%', height: 'auto' }}
+            className="auth-logo"
           />
         </picture>
 
@@ -210,7 +193,10 @@ export default function RegisterPage() {
         </h1>
         <title>{`${isProIntent ? 'Create your account' : 'Create your household'} · Huddle`}</title>
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
-          You'll be the primary login — kids and training partners get added inside the app, no login needed.
+          {/* Who the page is for: a trainer read about kids and training partners (Duet, 2026-12-25). */}
+          {isProIntent
+            ? "You'll run the account. Add each client inside the app, then invite them to a login of their own."
+            : "You'll be the primary login. Kids and training partners get added inside the app, no login needed."}
         </div>
 
         {error && (
@@ -320,7 +306,7 @@ export default function RegisterPage() {
 
         {!signingUp && (
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-5)', textAlign: 'center' }}>
-            Already have an account? <Link to="/login" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>Log in</Link>
+            Already have an account? <Link to="/login" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>Sign in</Link>
           </div>
         )}
       </div>

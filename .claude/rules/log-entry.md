@@ -77,7 +77,7 @@ request; `numberBoxes.test.js` fails when a box is added that isn't in it. On th
 ## Reps or Time: `isDuration = exercise.trackingType === 'duration'`
 
 - `handleLogSet` sends exactly one measure: `reps: 0` + `durationSeconds`, or `reps` + `null`.
-- Best-set ranking goes through **`comparableValue`**, not `comparableLb` (0 for every hold).
+- Best-set ranking goes through **`formulas.js#outranks`**, never `comparableLb` (0 for every hold).
 - **Time opens a picker (`onPick`, `DurationPickerSheet`); Weight and Reps don't.** A keypad can't
   type `m:ss`. The field stays an `<input readonly>`: a button would lose its "Time" name.
   `onPick` is off while `holdRunning`.

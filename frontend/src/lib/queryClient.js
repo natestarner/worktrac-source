@@ -6,7 +6,7 @@ import { logLiveSet, logSetIntoSession, editSet, deleteSet } from '../api/sets';
 import { addExercise, favoriteExercise, unfavoriteExercise } from '../api/exercises';
 import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
 import { endWorkout, getHistory, startWorkout } from '../api/sessions';
-import { endRoutineRun } from '../api/routines';
+import { chooseStepExercise, endRoutineRun } from '../api/routines';
 import { getAuthToken } from '../api/client';
 import { OUTBOX_SCOPE_ID } from './outboxPersistence';
 import { resolveExerciseId, setExerciseIdMapping, isTempExerciseId } from './exerciseIdMap';
@@ -14,7 +14,7 @@ import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
-import { KEEP_SAVED_WRITES_MS, markSetConfirmed } from './confirmedSets';
+import { KEEP_SAVED_WRITES_MS, markSetConfirmed, markSetDeleted } from './confirmedSets';
 
 // Bump when the shape of anything we cache changes incompatibly -- the persister discards a
 // restored cache whose buster doesn't match instead of hydrating stale/incompatible data.
@@ -110,6 +110,8 @@ export const END_WORKOUT_MUTATION_KEY = ['endWorkout'];
 export const FAVORITE_MUTATION_KEY = ['favorite'];
 // Phase 1d: ends a routine run. The run was opened server-side by the first set carrying its key.
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
+// The exercise somebody does at a routine's step from now on (V183): lib/stepChoice.js sends it.
+export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
@@ -952,7 +954,10 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     // serial scope ran it first) and carries the session in its response. Without that, this
     // invalidates the null-keyed entry while the create's own refetch of the REAL key may already
     // hold the deleted row, and it stays on screen.
-    onSettled: (_d, _e, vars) => reconcileSetChange(vars, vars.sessionId ?? landedSessionOf(client, vars.setId)),
+    onSettled: (_d, error, vars) => {
+      if (!error) markSetDeleted(vars.setId);
+      reconcileSetChange(vars, vars.sessionId ?? landedSessionOf(client, vars.setId));
+    },
   }));
 
   // Save/clear a note (blank clears it server-side). Natural idempotent upsert. A live note may
@@ -996,6 +1001,17 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       client.invalidateQueries({ queryKey: queryKeys.routineReportsFor(vars.personId) });
       // A routine ended with nothing saved in it gives its name back, which History shows.
       refreshHistory(client, vars.personId);
+    },
+  }));
+
+  // Which exercise somebody does at a step from now on. Idempotent (the last one stands), and the server
+  // answers 204 for a step that has gone since. The list on this device already shows it
+  // (lib/stepChoice.js), so a queued one looks and plays like a sent one.
+  client.setMutationDefaults(KEEP_STEP_CHOICE_MUTATION_KEY, durable({
+    mutationFn: (vars) =>
+      chooseStepExercise(vars.personId, vars.routineId, vars.stepId, requireResolvedExerciseId(client, vars.exerciseId)),
+    onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
     },
   }));
 

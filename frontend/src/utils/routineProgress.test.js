@@ -92,6 +92,24 @@ describe('routineProgress', () => {
   });
 });
 
+// Nate, 2026-12-26: "Yes, fresh". A second routine in the same workout came up with the first one's
+// exercises already checked.
+describe('a routine started partway through a workout', () => {
+  const routine = { exercises: [{ exerciseId: 1 }, { exerciseId: 2 }] };
+  const place = { routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineRun: { startedAt: '2026-12-26T12:00:00Z' } };
+  const at = (exerciseId, loggedAt) => ({ exerciseId, sets: [{ id: exerciseId, loggedAt }] });
+
+  it('counts only what was logged since it began', () => {
+    const entries = [at(1, '2026-12-26T11:50:00Z'), at(2, '2026-12-26T12:05:00Z')];
+    expect(progressOfRun(routine, place, entries).done).toEqual([false, true]);
+  });
+
+  it('counts a set with no time, and everything for a run from a build that kept no start', () => {
+    expect(progressOfRun(routine, place, [at(1, undefined)]).done).toEqual([true, false]);
+    expect(progressOfRun(routine, { ...place, routineRun: null }, [at(1, '2026-12-26T11:50:00Z')]).done).toEqual([true, false]);
+  });
+});
+
 // The routine question's facts, shared by the routine card's Finish / End routine and the session
 // bar's End workout during a routine.
 describe('progressOfRun', () => {

@@ -90,7 +90,7 @@ forEachConnectivityMode<{ code: string }>('a shared routine opened once reads th
     await expect(add).toBeEnabled({ timeout: 15000 });
     await add.click();
     await expect(page).toHaveURL(/\/app\/routines\/\d+$/, { timeout: 15000 });
-    await expect(page.getByText(`Added ${NAME} to your routines.`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`Added ${NAME} to your routines`, { exact: true })).toBeVisible();
     const copyUrl = page.url();
 
     await openInApp(page, `/app/shared/${code}`);

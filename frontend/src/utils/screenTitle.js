@@ -46,6 +46,14 @@ const TITLES = {
 // A shared routine's page (Duet loop 2) draws the routine's name as its <h1> and names the tab after it.
 const OWN_HEADING = ['/app/help', '/app/shared'];
 
+// Screens whose title is on screen (shared/PageTitle.jsx), which is then their <h1>: the shell adds no hidden
+// one, and still names the browser tab. Exact addresses only: a setting's own page shows the setting's.
+const SHOWN_TITLES = ['/app/settings', '/app/profile', '/app/billing', '/app/roster', '/app/check-ins', '/app/contact'];
+
+export function showsItsTitle(pathname) {
+  return SHOWN_TITLES.includes(pathname?.replace(/\/$/, ''));
+}
+
 // "Personal records" rather than "PRs" and "Plan and billing" rather than "Plan & billing": this
 // string is read aloud, and a screen reader says "P R s" and "ampersand". The visible tab keeps
 // its short label.

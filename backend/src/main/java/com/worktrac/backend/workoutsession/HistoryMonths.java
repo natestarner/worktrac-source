@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -52,9 +53,10 @@ public class HistoryMonths {
     // untyped NULL there would be an INT that the later NVARCHAR values fail to convert into.
     //
     // The 'R' rows name the person's routine runs, which sets logged at a routine step point to. A run's
-    // name and person never change after it is opened (RoutineRun), and a set's run and step never change
-    // after it is saved, so routine_runs adds nothing to the fingerprint: the set's row_version covers it.
-    // A seek on IX_routine_runs_person_id_routine_id, which carries the name.
+    // name, person, routine and start never change after it is opened (RoutineRun), and a set's run and step
+    // never change after it is saved, so routine_runs adds nothing to the fingerprint: the set's row_version
+    // covers it. Never read its end here: that is stamped later. A seek on
+    // IX_routine_runs_person_id_routine_id, which carries them all.
     //
     // A set's run is left out only at step 0 (RoutineRunService.NOT_IN_ROUTINE). A null step is one nobody
     // recorded, and stays with its routine.
@@ -83,7 +85,8 @@ public class HistoryMonths {
                    vs.routine_name, CAST(NULL AS INT) AS elapsed_seconds, CAST(NULL AS BIT) AS clock_timed,
                    CAST(NULL AS BIT) AS weight_not_recorded, CAST(NULL AS BIT) AS reps_not_recorded,
                    CAST(NULL AS BIGINT) AS routine_run_id,
-                   CAST(NULL AS DECIMAL(8,2)) AS distance, CAST(NULL AS NVARCHAR(2)) AS distance_unit
+                   CAST(NULL AS DECIMAL(8,2)) AS distance, CAST(NULL AS NVARCHAR(2)) AS distance_unit,
+                   CAST(NULL AS BIGINT) AS routine_id
             FROM vs
             UNION ALL
             SELECT 'T', vs.month, s.session_id,
@@ -92,7 +95,7 @@ public class HistoryMonths {
                    s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL, NULL,
                    s.elapsed_seconds, s.clock_timed, s.weight_not_recorded, s.reps_not_recorded,
                    CASE WHEN s.routine_step_id = 0 THEN NULL ELSE s.routine_run_id END,
-                   s.distance, s.distance_unit
+                   s.distance, s.distance_unit, NULL
             FROM %3$s
             INNER HASH JOIN person_exercises e ON e.id = s.exercise_id
             WHERE s.person_id = :personId
@@ -100,13 +103,15 @@ public class HistoryMonths {
             SELECT 'N', vs.month, sen.session_id,
                    NULL, NULL, NULL, CAST(sen.row_version AS BIGINT),
                    NULL, sen.exercise_id, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                   NULL
             FROM vs INNER LOOP JOIN session_exercise_notes sen ON sen.session_id = vs.id
             UNION ALL
             SELECT 'R', NULL, NULL,
+                   r.started_at, NULL, NULL, NULL,
                    NULL, NULL, NULL, NULL,
-                   NULL, NULL, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, NULL, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL
+                   NULL, NULL, NULL, NULL, NULL, NULL, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL,
+                   r.routine_id
             FROM routine_runs r
             WHERE r.person_id = :personId
             """;
@@ -214,10 +219,11 @@ public class HistoryMonths {
         Map<Long, SessionRow> sessions = new HashMap<>();
         List<SetRow> sets = new ArrayList<>();
         List<NoteRow> notes = new ArrayList<>();
-        Map<Long, String> runNames = new HashMap<>();
+        Map<Long, RunRow> runs = new HashMap<>();
         jdbc.query(HistoryPlanSize.forPerson(jdbc, personId).around(sql(range, where)), params, rs -> {
             if ("R".equals(rs.getString("kind"))) {
-                runNames.put(rs.getLong("routine_run_id"), rs.getString("routine_name"));
+                runs.put(rs.getLong("routine_run_id"), new RunRow(rs.getObject("routine_id", Long.class),
+                        rs.getString("routine_name"), instant(rs.getObject("started_at", LocalDateTime.class))));
                 return;
             }
             String month = rs.getString("month");
@@ -245,11 +251,11 @@ public class HistoryMonths {
                 default -> throw new IllegalStateException("Unknown History row kind");
             }
         });
-        return build(epoch.current(), sessions, sets, notes, runNames);
+        return build(epoch.current(), sessions, sets, notes, runs);
     }
 
     private static Map<String, Month> build(String epoch, Map<Long, SessionRow> sessions,
-                                            List<SetRow> sets, List<NoteRow> notes, Map<Long, String> runNames) {
+                                            List<SetRow> sets, List<NoteRow> notes, Map<Long, RunRow> runs) {
         // Created-at order within a session, id breaking ties -- the order sets were logged in.
         sets.sort(Comparator.comparing(SetRow::createdAt).thenComparingLong(SetRow::id));
         Map<Long, List<SetRow>> setsBySession = new HashMap<>();
@@ -282,7 +288,7 @@ public class HistoryMonths {
             // but it still counts toward its month's fingerprint, so creating one is noticed.
             if (sessionSets == null) continue;
             byMonth.computeIfAbsent(session.month(), m -> new ArrayList<>())
-                    .add(toDto(session, sessionSets, notesBySession.getOrDefault(session.id(), Map.of()), runNames));
+                    .add(toDto(session, sessionSets, notesBySession.getOrDefault(session.id(), Map.of()), runs));
         }
 
         Map<String, Month> months = new LinkedHashMap<>();
@@ -294,7 +300,7 @@ public class HistoryMonths {
     // Exercises in the order they were first logged in the workout, each with its sets in logged
     // order and its session note, if any.
     private static HistorySessionDto toDto(SessionRow session, List<SetRow> sessionSets, Map<Long, String> notes,
-                                           Map<Long, String> runNames) {
+                                           Map<Long, RunRow> runs) {
         Map<Long, List<SetRow>> byExercise = new LinkedHashMap<>();
         for (SetRow set : sessionSets) {
             byExercise.computeIfAbsent(set.exerciseId(), k -> new ArrayList<>()).add(set);
@@ -309,25 +315,25 @@ public class HistoryMonths {
                                         s.distance(), s.distanceUnit()))
                                 .toList(),
                         notes.get(exerciseSets.get(0).exerciseId()),
-                        routineOf(exerciseSets, runNames)))
+                        routineOf(exerciseSets, runs)))
                 .toList();
         return new HistorySessionDto(session.id(), session.startedAt(), session.endedAt(), session.manual(),
                 session.routineName(), entries,
-                partsOf(sessionSets, byExercise, runNames));
+                partsOf(sessionSets, byExercise, runs), runsOf(sessionSets, runs));
     }
 
     // The workout split by exercise AND routine, or null when no exercise was done in two routines. A set in
     // no routine (one logged after the routine ended) stays with the exercise's last one, as it does when
     // there is only one.
     private static List<HistoryPartDto> partsOf(List<SetRow> sessionSets, Map<Long, List<SetRow>> byExercise,
-                                                Map<Long, String> runNames) {
+                                                Map<Long, RunRow> runs) {
         record PartKey(long exerciseId, String routineName) {}
         Map<PartKey, List<Integer>> parts = new LinkedHashMap<>();
         Map<Long, String> current = new HashMap<>();
-        byExercise.forEach((exerciseId, exerciseSets) -> current.put(exerciseId, routineOf(exerciseSets, runNames)));
+        byExercise.forEach((exerciseId, exerciseSets) -> current.put(exerciseId, routineOf(exerciseSets, runs)));
         Map<Long, Integer> position = new HashMap<>();
         for (SetRow set : sessionSets) {
-            String own = set.routineRunId() == null ? null : runNames.get(set.routineRunId());
+            String own = nameOf(set, runs);
             if (own != null) current.put(set.exerciseId(), own);
             int at = position.merge(set.exerciseId(), 1, Integer::sum) - 1;
             parts.computeIfAbsent(new PartKey(set.exerciseId(), current.get(set.exerciseId())), k -> new ArrayList<>())
@@ -339,11 +345,41 @@ public class HistoryMonths {
                 .toList();
     }
 
+    // Each routine done in the workout, in the order they were first logged, with the sets done in it. Null when
+    // there is none. A run whose routine was already gone when it arrived has no id to go by, and is left out.
+    private static List<HistoryRunDto> runsOf(List<SetRow> sessionSets, Map<Long, RunRow> runs) {
+        Map<Long, Map<Long, List<Integer>>> positions = new LinkedHashMap<>();
+        Map<Long, SetRow> last = new HashMap<>();
+        Map<Long, Integer> position = new HashMap<>();
+        for (SetRow set : sessionSets) {
+            int at = position.merge(set.exerciseId(), 1, Integer::sum) - 1;
+            RunRow run = set.routineRunId() == null ? null : runs.get(set.routineRunId());
+            if (run == null || run.routineId() == null) continue;
+            positions.computeIfAbsent(set.routineRunId(), id -> new LinkedHashMap<>())
+                    .computeIfAbsent(set.exerciseId(), id -> new ArrayList<>()).add(at);
+            last.put(set.routineRunId(), set);
+        }
+        if (positions.isEmpty()) return null;
+        return positions.entrySet().stream().map(entry -> {
+            RunRow run = runs.get(entry.getKey());
+            long seconds = Duration.between(run.startedAt(), last.get(entry.getKey()).createdAt()).getSeconds();
+            int count = entry.getValue().values().stream().mapToInt(List::size).sum();
+            return new HistoryRunDto(run.routineId(), run.routineName(), seconds <= 0 ? null : seconds,
+                    count == sessionSets.size() ? null : entry.getValue().entrySet().stream()
+                            .map(part -> new HistoryRunDto.Part(part.getKey(), part.getValue())).toList());
+        }).toList();
+    }
+
+    private static String nameOf(SetRow set, Map<Long, RunRow> runs) {
+        RunRow run = set.routineRunId() == null ? null : runs.get(set.routineRunId());
+        return run == null ? null : run.routineName();
+    }
+
     // The routine an exercise was done in: its first set that belongs to a run says which.
-    private static String routineOf(List<SetRow> exerciseSets, Map<Long, String> runNames) {
+    private static String routineOf(List<SetRow> exerciseSets, Map<Long, RunRow> runs) {
         return exerciseSets.stream()
                 .filter(s -> s.routineRunId() != null)
-                .map(s -> runNames.get(s.routineRunId()))
+                .map(s -> nameOf(s, runs))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
@@ -398,6 +434,8 @@ public class HistoryMonths {
                           String unit, Instant createdAt, BigInteger rv, Integer elapsedSeconds,
                           Boolean clockTimed, Boolean weightNotRecorded, Boolean repsNotRecorded,
                           Long routineRunId, BigDecimal distance, String distanceUnit) {}
+
+    private record RunRow(Long routineId, String routineName, Instant startedAt) {}
 
     private record NoteRow(long sessionId, String month, long exerciseId, String note, BigInteger rv) {}
 }

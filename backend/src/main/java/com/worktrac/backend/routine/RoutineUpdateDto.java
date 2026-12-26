@@ -19,6 +19,10 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     public static final String CHANGED = "changed";
     public static final String MOVED = "moved";
 
+    static final String ALTERNATIVE = "alternative";
+    static final String ALTERNATIVE_KEPT = "alternativeKept";
+    static final String ALTERNATIVE_NOTE = "alternativeNote";
+
     /**
      * One exercise's change. An added step's details are its own settings (each {@code from} null).
      * {@code position}: where it now sits, from 1; null on a removed one.
@@ -29,7 +33,9 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     /**
      * One changed setting. {@code field}: name, type, rounds or roundRest on the routine; section, time,
      * rest, note or position (it moved too) on a step. A time is its seconds or "until_done", a rest its seconds (null for none)
-     * or, between rounds, "until_ready".
+     * or, between rounds, "until_ready". An alternative (V182) is its exercise's name, in {@code to} when
+     * added and in {@code from} when taken off: alternativeKept when the person does that one, which stays
+     * theirs. alternativeNote is the exercise and its new note.
      */
     public record Detail(String field, String from, String to) {
     }

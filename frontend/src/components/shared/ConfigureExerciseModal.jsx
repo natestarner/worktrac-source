@@ -85,7 +85,7 @@ export default function ConfigureExerciseModal({
   // carries forward SharedResourceMessages.inUse's remedy, which hiding the control would
   // otherwise discard, and degrades to "the account owner" the same way it does.
   const renameHint = mine
-    ? `Other people have already logged this, so only ${ownerName || 'the account owner'} can rename it now — or add your own exercise instead.`
+    ? `Other people have already logged this, so only ${ownerName || 'the account owner'} can rename it now. You can add your own exercise instead.`
     : `Only ${exercise?.createdByName || 'the person who added it'} or the account owner can rename this exercise.`;
   const [name, setName] = useState(exercise?.name || '');
   const [note, setNote] = useState(exercise?.note || '');
@@ -375,7 +375,7 @@ export default function ConfigureExerciseModal({
         <span style={mine ? ownBadgeStyle : neutralBadgeStyle}>{badgeText}</span>
       </div>
 
-      <OfflineNotice message="Editing needs a connection — your current setup is still shown below." />
+      <OfflineNotice message="Editing needs a connection. Your current setup is still shown below." />
 
       {canRename && (
         <>
@@ -445,7 +445,7 @@ export default function ConfigureExerciseModal({
         disabled={locked}
         maxLength={FIELD_LIMITS.note}
         rows={2}
-        placeholder="e.g. Keep elbows tucked, bad knee — go light"
+        placeholder="e.g. Keep elbows tucked, bad knee, go light"
         style={{ ...inputStyle, width: '100%', resize: 'vertical', fontFamily: 'inherit', marginBottom: 20, opacity: locked ? 0.6 : 1 }}
       />
 

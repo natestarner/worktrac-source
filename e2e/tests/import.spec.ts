@@ -173,6 +173,32 @@ test.describe('CSV import', () => {
     ).toBeVisible();
   });
 
+  // Duet, 2026-12-25: a big import ran behind a spinner with no word, and its button ran off a phone's sheet.
+  test('a big import says what it is doing, and fits the sheet on the narrowest phone', async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await registerAsPro(page, request, 'Bartholomew');
+    await openImportModal(page);
+    const rows = Array.from({ length: 1200 }, (_, i) => `Prowler Drive,2026-0${1 + (i % 8)}-1${i % 10},${5 + (i % 90)}`);
+    await chooseCsv(page, 'years.csv', ['Exercise,Date,Reps', ...rows].join('\n'));
+
+    const go = page.getByRole('button', { name: 'Import 1,200 sets into Bartholomew' });
+    await expect(go).toBeEnabled();
+    const sheet = page.getByRole('dialog');
+    expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+    // Held until the line has been read, so a fast server can't finish first.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/\/import(\?|$)/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await go.click();
+    await expect(sheet.getByText(/^Importing 1,200 sets/)).toBeVisible();
+    release();
+    await expect(page.getByText('Import complete')).toBeVisible({ timeout: 60_000 });
+  });
+
   test('the entry point refuses offline, in the offline-gating idiom', async ({ page, request, context }) => {
     await registerAsPro(page, request, 'Casey');
     await openAppSetting(page, 'Data');

@@ -358,6 +358,41 @@ class RoutineRunTest extends AbstractIntegrationTest {
             assertEquals(3, workout.get("entries").get(0).get("sets").size());
         }
 
+        @Test
+        @DisplayName("History names each time a routine was done, with only its own sets")
+        void historyNamesEachRun() throws Exception {
+            JsonNode core = createRoutine("Core", bench, row);
+            long coreId = core.get("id").asLong();
+            Map<String, Object> first = run("h-" + UUID.randomUUID(), coreId, "Core", now.minus(Duration.ofMinutes(41)), null);
+            logLive(bench, 100, 5, now.minus(Duration.ofMinutes(40)), first);
+            logLive(row, 80, 8, now.minus(Duration.ofMinutes(38)), first);
+
+            JsonNode only = history().get(0).get("runs");
+            assertEquals(1, only.size());
+            assertEquals(coreId, only.get(0).get("routineId").asLong());
+            assertEquals("Core", only.get(0).get("routineName").asText());
+            assertEquals(180, only.get(0).get("seconds").asLong());
+            assertFalse(only.get(0).has("parts"), "the whole workout was the routine");
+
+            // Outside it, then the same routine a second time in the same workout.
+            logLive(plank, 0, 30, now.minus(Duration.ofMinutes(30)), null);
+            Map<String, Object> second = run("h-" + UUID.randomUUID(), coreId, "Core", now.minus(Duration.ofMinutes(21)), null);
+            logLive(bench, 105, 5, now.minus(Duration.ofMinutes(20)), second);
+
+            List<String> runs = new ArrayList<>();
+            history().get(0).get("runs").forEach(r -> runs.add(r.get("routineId").asLong() + " " + r.get("parts")));
+            assertEquals(List.of(
+                    coreId + " [{\"exerciseId\":" + bench + ",\"sets\":[0]},{\"exerciseId\":" + row + ",\"sets\":[0]}]",
+                    coreId + " [{\"exerciseId\":" + bench + ",\"sets\":[1]}]"), runs);
+        }
+
+        @Test
+        @DisplayName("a workout with no routine in it says nothing about runs")
+        void historyWithoutARoutineHasNoRuns() throws Exception {
+            logLive(bench, 100, 5, now.minus(Duration.ofMinutes(30)), null);
+            assertFalse(history().get(0).has("runs"));
+        }
+
         private JsonNode history() throws Exception {
             return objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/history")
                     .header("Authorization", "Bearer " + token)).andReturn().getResponse().getContentAsString());

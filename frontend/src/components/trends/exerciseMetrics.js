@@ -1,12 +1,12 @@
-// The five ways ExerciseTrendChart can plot one exercise's history. All five ride on the single
-// /trends/exercises/{id} response, so switching between them is instant and costs no request.
+// The five ways an exercise's page on Trends can plot its history (ExerciseLine). All five are read off the
+// same points, so switching between them is instant.
 //
 // Est. 1RM alone used to be the only view, and it's the wrong default for some work: the backend
 // substitutes rep count for estimated 1RM at weight 0 (see SetMeasures#comparableLb), so a
 // pull-up "1RM" is really a rep count. Total reps is the honest metric there, which is why the
 // switcher exists at all.
 //
-// isWeight decides whether a value goes through convertWeight for a kg household -- reps and set
+// isWeight decides whether a value goes through displayWeight for a kg household -- reps and set
 // counts must never be scaled by 2.2.
 // `dotMeaning` is the plain-English sentence ChartHelp shows for this metric, and it lives here
 // rather than in chartHelp.js so a new metric cannot ship without one -- and so it reaches the
@@ -43,7 +43,7 @@
 //
 // recordMeaning cannot just reuse dotMeaning: these sentences describe an ALL-TIME best on a board
 // with no chart on it, so "each dot" would name something that is not on screen. What it must keep
-// is the best-set-vs-session-total distinction, because that is the whole point of both.
+// is the best-set-vs-workout-total distinction, because that is the whole point of both.
 export const EXERCISE_METRICS = {
   est1rm: {
     label: 'Est. 1RM',
@@ -53,14 +53,14 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Best est. 1RM',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Est. 1RM' },
     dotMeaning:
-      'Each dot is that session’s best single set, scored by estimated 1RM: one number that ' +
+      'Each dot is that workout’s best single set, scored by estimated 1RM: one number that ' +
       'combines the weight and the reps, counting at most 12 reps. A bodyweight exercise has no ' +
       'weight to estimate from, so it shows your rep count instead.',
     recordMeaning:
       'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
       'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
       'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so the ' +
-      'row shows your rep count. A Time exercise has no estimate either, so the row shows its longest ' +
+      'row shows your rep count, until you add weight. A Time exercise has no estimate either, so the row shows its longest ' +
       'time, or its longest distance if you log one.',
   },
   heaviest: {
@@ -71,7 +71,7 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Heaviest weight',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Top weight' },
     dotMeaning:
-      'Each dot is the heaviest weight you touched that session. This is often a different set ' +
+      'Each dot is the heaviest weight you touched that workout. This is often a different set ' +
       'than your best estimated 1RM: a heavy single tops the bar but loses to a lighter set ' +
       'done for more reps once reps are counted.',
     recordMeaning:
@@ -87,18 +87,19 @@ export const EXERCISE_METRICS = {
     label: 'Volume',
     dataKey: 'sessionVolume',
     isWeight: true,
-    title: 'volume per session',
+    title: 'volume per workout',
     sortLabel: 'Most volume',
     pr: { scope: 'session', celebrates: true, badgeLabel: 'Volume' },
     dotMeaning:
-      'Each dot is the whole session added up: weight × reps for every set you did of this ' +
-      'exercise. For a bodyweight exercise it is your total reps, and for a Time exercise your total ' +
-      'time. It is a session total, not one set.',
+      'Each dot is weight × reps for every set you did of this exercise in that workout. For a ' +
+      'bodyweight exercise it is your total reps, and for a Time exercise your total time. It adds ' +
+      'up all your sets of this exercise, not just one.',
     recordMeaning:
-      'Your biggest single workout of this exercise: weight × reps for every set you did that ' +
-      'session, added up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
-      'your total time, not the longest single hold. It is a session total, not one set. Your first ' +
-      'workout of an exercise sets the baseline, so it is never marked as a volume record.',
+      'Your biggest single workout of this exercise: weight × reps for every set of it, added ' +
+      'up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
+      'your total time, not the longest single hold. It adds up all your sets of this exercise, not ' +
+      'just one. Your first workout of an exercise sets the baseline, so it is never marked as a ' +
+      'volume record.',
   },
   bestSetVolume: {
     label: 'Best set',
@@ -107,9 +108,9 @@ export const EXERCISE_METRICS = {
     title: 'best set volume',
     sortLabel: 'Best set volume',
     pr: { scope: 'set', celebrates: false, badgeLabel: 'Best set' },
-    dotMeaning: 'Each dot is your single best set that session, scored by weight × reps.',
+    dotMeaning: 'Each dot is your single best set that workout, scored by weight × reps.',
     recordMeaning:
-      'Your single best set ever, scored by weight × reps. It is one set, not a session total. ' +
+      'Your single best set ever, scored by weight × reps. It is one set, not all of them added up. ' +
       'A bodyweight exercise and a Time exercise have no weight × reps to rank.',
   },
   totalReps: {
@@ -120,18 +121,13 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Most reps',
     pr: { scope: 'session', celebrates: false, badgeLabel: 'Reps' },
     recordMeaning:
-      'The most reps you have ever done of this exercise in one workout, added up across every ' +
-      'set. It is a session total, not one set. A Time exercise has no reps to add up.',
+      'The most reps you have ever done of this exercise in one workout. It adds up all your ' +
+      'sets of this exercise, not just one. A Time exercise has no reps to add up.',
     dotMeaning:
-      'Each dot is every rep you did of this exercise that session, added up. It is a session ' +
-      'total, not one set. A Time exercise counts as 0 reps.',
+      'Each dot is every rep you did of this exercise that workout. It adds up all your sets of ' +
+      'this exercise, not just one. A Time exercise counts as 0 reps.',
   },
 };
-
-export const EXERCISE_METRIC_OPTIONS = Object.entries(EXERCISE_METRICS).map(([value, m]) => ({
-  label: m.label,
-  value,
-}));
 
 // A Time exercise's chart (lower test pass, Dec 4: Child's Pose was plotted under "est. 1RM" with a
 // bare number axis). Its five weight-and-reps metrics say nothing true about a hold, so it gets two
@@ -145,7 +141,7 @@ export const TIME_METRICS = {
     isWeight: false,
     seconds: true,
     title: 'longest time',
-    dotMeaning: 'Each dot is your longest single hold in that session.',
+    dotMeaning: 'Each dot is your longest single hold in that workout.',
   },
   totalTime: {
     label: 'Total time',
@@ -153,13 +149,13 @@ export const TIME_METRICS = {
     isWeight: false,
     seconds: true,
     title: 'total time',
-    dotMeaning: 'Each dot is all your time on this exercise in that session, added up.',
+    dotMeaning: 'Each dot is all your time on this exercise in that workout, added up.',
   },
 };
 
 // Cardio's two records (V178), for sets logged with a distance. Celebrated, badged and on the PRs board,
-// but kept OUT of EXERCISE_METRICS: that table is also the Trends chart's switcher, and there is no
-// chart of either yet. `dataKey` is where PrMeasuresDto and the exercise summary carry each.
+// but kept OUT of EXERCISE_METRICS: that table is also the switcher of an exercise measured in weight and
+// reps. `dataKey` is where PrMeasuresDto and the exercise summary carry each.
 export const DISTANCE_METRICS = {
   longestDistance: {
     label: 'Distance',
@@ -168,6 +164,7 @@ export const DISTANCE_METRICS = {
     title: 'longest distance',
     sortLabel: 'Longest distance',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Longest distance' },
+    dotMeaning: 'Each dot is the farthest you went in one set of that workout.',
     recordMeaning:
       'The farthest you have ever gone in one set of a cardio exercise you log with a distance, whatever ' +
       'the time. Miles and kilometers are compared fairly.',
@@ -179,14 +176,15 @@ export const DISTANCE_METRICS = {
     title: 'best pace',
     sortLabel: 'Best pace',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Best pace' },
+    dotMeaning:
+      'Each dot is your fastest set of that workout: time per mile, kilometer or 500 meters, or speed on a bike ' +
+      'or elliptical. Higher on the chart is always faster.',
     recordMeaning:
       'Your fastest set of a cardio exercise you log with a distance: time per mile, kilometer or 500 ' +
       'meters, or speed on a bike or elliptical. It counts from 1 mile, 1 kilometer or 500 meters, so ' +
       'a short sprint cannot hold it.',
   },
 };
-
-const TIME_METRIC_OPTIONS = Object.entries(TIME_METRICS).map(([value, m]) => ({ value, label: m.label }));
 
 export function metricSpec(metric) {
   return EXERCISE_METRICS[metric] || TIME_METRICS[metric] || DISTANCE_METRICS[metric] || EXERCISE_METRICS.est1rm;
@@ -220,28 +218,32 @@ export const SESSION_PR_TYPES = CELEBRATED_PR_TYPES.filter(
   (key) => prSpec(key).scope === 'session',
 );
 
-// heaviest/bestSetVolume are raw weight or weight x reps, so for an exercise whose whole history is
-// bodyweight (weight always 0) they are flat zero lines no matter the rep count -- the
-// chart-switcher equivalent of ExerciseRecordsTable's bodyweightOnly branch, which hides the same
-// rows from the records table below this chart for the same reason. Est. 1RM survives unfiltered
-// because comparableLb already substitutes rep count for it at weight 0, and Volume survives
-// because it is total reps there (utils/sessionVolume.js).
-const WEIGHT_ONLY_METRICS = new Set(['heaviest', 'bestSetVolume']);
+// What an exercise is measured in decides which views of it mean anything (utils/exerciseProgress.js#kind),
+// and each is offered only those, the headline first:
+//
+//   weight    all five
+//   reps      an exercise never loaded: weight and weight x reps are flat zero lines, and est. 1RM IS the best
+//             set's reps (comparableLb), so it is called that. "Est. 1RM 9 lb" on a push-up is a claim about a
+//             weight nobody lifted (Duet, 2026-12-25)
+//   time      a hold: seconds, never reps
+//   distance  a run or a ride logged with how far it went
+const METRICS_BY_KIND = {
+  weight: Object.keys(EXERCISE_METRICS),
+  reps: ['est1rm', 'totalReps'],
+  time: ['longestTime', 'totalTime'],
+  distance: ['longestDistance', 'bestPace', 'totalTime'],
+};
+const LABELS_BY_KIND = {
+  reps: { est1rm: { label: 'Most reps', title: 'in one set' }, totalReps: { label: 'Total reps', title: 'in the workout' } },
+  distance: { longestDistance: { title: 'farthest' }, totalTime: { label: 'Time', title: 'total time' } },
+};
 
-// What est. 1RM is called for that exercise: the number IS the best set's reps, and "Est. 1RM 9 lb"
-// on a push-up is a claim about a weight nobody lifted (Duet, 2026-12-25).
-const BODYWEIGHT_BEST = { label: 'Most reps', title: 'most reps' };
-
-export function metricTitle(metric, bodyweightOnly = false) {
-  const spec = metricSpec(metric);
-  return bodyweightOnly && spec === EXERCISE_METRICS.est1rm ? BODYWEIGHT_BEST.title : spec.title;
-}
-
-export function visibleMetricOptions(bodyweightOnly, durationTracked = false) {
-  if (durationTracked) return TIME_METRIC_OPTIONS;
-  return bodyweightOnly
-    ? EXERCISE_METRIC_OPTIONS.filter((opt) => !WEIGHT_ONLY_METRICS.has(opt.value)).map((opt) =>
-        opt.value === 'est1rm' ? { ...opt, label: BODYWEIGHT_BEST.label } : opt,
-      )
-    : EXERCISE_METRIC_OPTIONS;
+// [{ value, label, title }]: `label` for the pill, `title` for after the number ("134 lb est. 1RM").
+export function metricOptions(kind) {
+  return (METRICS_BY_KIND[kind] ?? METRICS_BY_KIND.weight).map((value) => ({
+    value,
+    label: metricSpec(value).label,
+    title: metricSpec(value).title,
+    ...LABELS_BY_KIND[kind]?.[value],
+  }));
 }

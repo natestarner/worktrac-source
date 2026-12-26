@@ -1,7 +1,7 @@
 import Spinner from './Spinner';
 
-// The pill-group segmented control: Trends' range (4wk/12wk/All) and metric switchers, and every
-// choice on App Settings. Extracted from RangeToggle so they read as one control rather than
+// The pill-group segmented control: Trends' range (4 weeks/12 weeks/All), and every
+// choice on App Settings. Shared so they read as one control rather than
 // lookalikes that drift apart -- App Settings had six hand-rolled copies, and only one of them told
 // a screen reader which option was on (1.5 test pass, 2026-11-28). Each pill carries aria-pressed.
 //

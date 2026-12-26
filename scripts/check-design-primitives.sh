@@ -34,7 +34,7 @@ echo "check-design-primitives: verifying the primitives are actually used..."
 #                             inside a summary card, not a heading above a section
 #   HistoryWindowModal        `benefitsTitleStyle` is a decorated heading that carries the Huddle
 #                             mark inline (display:flex + gap), not a plain label
-#   PRCelebration             a caption under the 1RM figure in the celebration overlay
+#   PRCelebration             the caption under the number on the quiet first-ever card
 #   routes/*Page, ContactTab  FIELD labels on <label htmlFor>, which merely share the same tokens.
 #                             Different semantics: a form control's name, not a section heading.
 LABEL_ALLOWED='components/admin/|routes/admin/|components/log/ExerciseDetail.jsx|components/shared/HistoryWindowModal.jsx|components/shared/PRCelebration.jsx|components/contact/ContactTab.jsx|routes/[A-Za-z]*Page.jsx'

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
+import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { expectEditingPastWorkout } from './support/history';
 
@@ -18,7 +18,7 @@ test.describe('Exercise notes', () => {
 
     // --- Standing (persistent) note, set via the Customize modal ---
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
-    const standingNoteInput = page.getByPlaceholder('e.g. Keep elbows tucked, bad knee — go light');
+    const standingNoteInput = page.getByPlaceholder('e.g. Keep elbows tucked, bad knee, go light');
     await standingNoteInput.fill('Keep elbows tucked, pause at chest');
     // Saved when the dialog closes (it used to be on blur), and the dialog waits for it.
     const standingNoteSaved = page.waitForResponse(
@@ -32,14 +32,14 @@ test.describe('Exercise notes', () => {
 
     // --- Session note, set via the header glyph BEFORE any set is logged -- must
     // materialize a live session on its own (SessionExerciseNoteService.upsertLiveNote). ---
-    await expect(page.getByText('Session in progress')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await expect(workoutBar(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill('Shoulder felt off today, cut it short');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 
     await expect(page.getByText('Shoulder felt off today, cut it short')).toBeVisible();
-    await expect(page.getByText('Session in progress')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit note for this session' })).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit note for this workout' })).toBeVisible();
 
     // Log a set into this (now-materialized) session, then end the workout.
     await tapLogSet(page);
@@ -55,7 +55,7 @@ test.describe('Exercise notes', () => {
     await pickExercise(page, 'Barbell Bench Press');
 
     await expect(page.getByText('Keep elbows tucked, pause at chest')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add a note for this session' })).toBeVisible(); // ghosted again -- new session
+    await expect(page.getByRole('button', { name: 'Add a note for this workout' })).toBeVisible(); // ghosted again -- new session
     await expect(page.getByText('Shoulder felt off today, cut it short')).toBeVisible(); // now in the Last time card
 
     // --- History shows the note inline next to the exercise name for that past session. ---
@@ -73,12 +73,12 @@ test.describe('Exercise notes', () => {
     await expectEditingPastWorkout(page);
     await page.getByRole('button', { name: 'Edit' }).click();
 
-    await expect(page.getByRole('button', { name: 'Edit note for this session' })).toBeVisible();
-    await page.getByRole('button', { name: 'Edit note for this session' }).click();
+    await expect(page.getByRole('button', { name: 'Edit note for this workout' })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit note for this workout' }).click();
     await expect(page.getByPlaceholder('Write a note...')).toHaveValue('Shoulder felt off today, cut it short');
     await page.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click();
 
-    await expect(page.getByRole('button', { name: 'Add a note for this session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a note for this workout' })).toBeVisible();
     await expect(page.getByText('Shoulder felt off today, cut it short')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Done' }).click();
@@ -96,7 +96,7 @@ test.describe('Exercise notes', () => {
     await pickExercise(page, 'Barbell Bench Press');
 
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
-    const standingNoteInput = page.getByPlaceholder('e.g. Keep elbows tucked, bad knee — go light');
+    const standingNoteInput = page.getByPlaceholder('e.g. Keep elbows tucked, bad knee, go light');
     await standingNoteInput.fill('Go light -- bad knee');
     let saved = page.waitForResponse((r) => r.url().endsWith('/note') && r.request().method() === 'PUT');
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
@@ -121,16 +121,16 @@ test.describe('Exercise notes', () => {
     await registerHousehold(page, request, 'Nate');
     await pickExercise(page, 'Barbell Bench Press');
 
-    await expect(page.getByText('Session in progress')).toHaveCount(0);
+    await expect(workoutBar(page)).toHaveCount(0);
     await goHardOffline(page);
 
-    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill('Cut it short, felt off');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 
     // Visible right away, still offline -- the durable write is queued but unresolved.
     await expect(page.getByText('Cut it short, felt off')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit note for this session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit note for this workout' })).toBeVisible();
     await expect(outboxCountText(page, 1)).toBeVisible();
 
     await goOnline(page);
@@ -139,6 +139,6 @@ test.describe('Exercise notes', () => {
     // Still visible once the write actually reaches the server and the real session
     // materializes (reconciled via SAVE_NOTE's onSettled).
     await expect(page.getByText('Cut it short, felt off')).toBeVisible();
-    await expect(page.getByText('Session in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
   });
 });

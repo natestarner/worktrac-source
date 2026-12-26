@@ -58,7 +58,7 @@ final class RoutineChanges {
         return new RoutineChanges(copy, source, kept);
     }
 
-    private static boolean sameExercise(Exercise a, Exercise b) {
+    static boolean sameExercise(Exercise a, Exercise b) {
         return a.getName().trim().equalsIgnoreCase(b.getName().trim())
                 && Objects.equals(a.getTrackingType(), b.getTrackingType());
     }
@@ -98,15 +98,15 @@ final class RoutineChanges {
 
     /**
      * Added, changed and moved steps in the order they will play, then removed ones. {@code imageKeys}
-     * holds both routines' exercises.
+     * holds both routines' exercises, {@code chosen} the exercise the copy's person does at a step of it.
      */
-    List<RoutineUpdateDto.Step> steps(Map<Long, String> imageKeys) {
+    List<RoutineUpdateDto.Step> steps(Map<Long, String> imageKeys, Map<Long, Exercise> chosen) {
         List<RoutineUpdateDto.Step> out = new ArrayList<>();
         Set<Integer> moved = moved();
         for (int i = 0; i < kept.size(); i++) {
             RoutineExercise to = source.getExercises().get(i);
             RoutineExercise from = kept.get(i);
-            List<Detail> details = stepDetails(from, to);
+            List<Detail> details = stepDetails(from, to, from == null ? null : chosen.get(from.getId()));
             String kind = from == null ? RoutineUpdateDto.ADDED
                     : !details.isEmpty() ? RoutineUpdateDto.CHANGED
                     : moved.contains(i) ? RoutineUpdateDto.MOVED : null;
@@ -130,7 +130,7 @@ final class RoutineChanges {
 
     // Times, rests and sections are shown only where they are played: on a timed routine. A copy that
     // was not timed until now has none to compare, so the "type" line says it for every step at once.
-    private List<Detail> stepDetails(RoutineExercise from, RoutineExercise to) {
+    private List<Detail> stepDetails(RoutineExercise from, RoutineExercise to, Exercise theirs) {
         List<Detail> out = new ArrayList<>();
         StepSettings now = from == null ? StepSettings.NONE : from.getSettings();
         StepSettings then = to.getSettings();
@@ -140,7 +140,31 @@ final class RoutineChanges {
             add(out, "rest", number(now.restAfterSeconds()), number(then.restAfterSeconds()));
         }
         add(out, "note", now.note(), then.note());
+        alternatives(out, from, to, theirs);
         return out;
+    }
+
+    // One line for each alternative added, taken off, or given another note. One taken off that the person
+    // does stays theirs (RoutineChoices), and is a field of its own so the app can say so.
+    private static void alternatives(List<Detail> out, RoutineExercise from, RoutineExercise to, Exercise theirs) {
+        List<RoutineStepAlternative> now = from == null ? List.of() : from.getAlternatives();
+        for (RoutineStepAlternative then : to.getAlternatives()) {
+            RoutineStepAlternative same = now.stream()
+                    .filter(a -> sameExercise(a.getExercise(), then.getExercise())).findFirst().orElse(null);
+            String name = then.getExercise().getName();
+            if (same == null) {
+                out.add(new Detail(RoutineUpdateDto.ALTERNATIVE, null, name));
+            } else if (!Objects.equals(same.getNote(), then.getNote())) {
+                out.add(new Detail(RoutineUpdateDto.ALTERNATIVE_NOTE, name, then.getNote()));
+            }
+        }
+        for (RoutineStepAlternative gone : now) {
+            if (to.getAlternatives().stream().noneMatch(a -> sameExercise(a.getExercise(), gone.getExercise()))) {
+                boolean kept = theirs != null && theirs.getId().equals(gone.getExercise().getId());
+                out.add(new Detail(kept ? RoutineUpdateDto.ALTERNATIVE_KEPT : RoutineUpdateDto.ALTERNATIVE,
+                        gone.getExercise().getName(), null));
+            }
+        }
     }
 
     private static String time(StepSettings settings) {

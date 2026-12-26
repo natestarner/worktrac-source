@@ -1,6 +1,6 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines } from './support/exercises';
+import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines, workoutBar } from './support/exercises';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
 // confirm the celebration fires, then check every tab renders without error.
@@ -36,7 +36,7 @@ test.describe('Log workout', () => {
     // timer, which counts UP from 0:00. The readout is deliberately bare digits (no visible "Rest"
     // text, which would substring-collide with Settings' "Rest timer" toggle), so it is selected by
     // its role="img" accessible name.
-    await expect(page.getByText(/Session in progress/)).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toBeVisible();
 
     // Browse every other tab and confirm each renders its expected empty/seed state.
@@ -44,7 +44,7 @@ test.describe('Log workout', () => {
     await expect(page.getByText('Today')).toBeVisible();
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     await page.getByRole('link', { name: 'Routines' }).click();
     await showMyRoutines(page);
@@ -83,8 +83,7 @@ test.describe('Log workout', () => {
     await expect(sessionList.getByText('Barbell Bench Press')).toBeVisible();
 
     await sessionList.getByRole('button', { name: 'Remove' }).click();
-    // ConfirmDialog's confirm button is always labelled "Delete", whatever the action.
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
 
     await expect(sessionList.getByText('Barbell Bench Press')).toBeHidden();
     // The refetch that races the delete would resurrect the row here if the write hadn't landed.
@@ -173,7 +172,7 @@ test.describe('Log workout', () => {
     await page.getByText('New PR!').click({ force: true }); // dismiss (scrim click)
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Pull-up')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Pull-up')).toBeVisible();
     await expect(page.getByText('10 reps')).toBeVisible();
     await expect(page.getByText('Bodyweight')).toBeVisible();
   });

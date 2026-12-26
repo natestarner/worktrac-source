@@ -1,19 +1,17 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { usePlayClock, useTimedPlay } from '../../context/TimedPlayContext';
-import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { exerciseVideo } from '../../utils/exerciseVideo';
-import { newId } from '../../utils/id';
 import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { doingAt, hasAlternatives, shownStep } from '../../utils/stepAlternatives';
 import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP, hasSections, restAfter, sectionOf } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
@@ -25,6 +23,7 @@ import ProgressBadge from '../shared/ProgressBadge';
 import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
+import { usePutAwayRun } from './usePutAwayRun';
 import { reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
@@ -34,10 +33,9 @@ import {
   IconMinimize,
   IconPause,
   IconPlay,
-  IconPlus,
   IconSkipBack,
   IconSkipForward,
-  IconUsers,
+  IconSwap,
 } from '../shared/icons';
 import {
   allChecked,
@@ -54,6 +52,8 @@ import {
 import PersonCircle from '../shared/PersonCircle';
 import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
+import PersonSheet from './PersonSheet';
+import { useJoinRun } from './useJoinRun';
 import { FollowerControls, StarterPresence } from './FollowAlong';
 import askToLeave from './askToLeave';
 
@@ -62,10 +62,11 @@ import askToLeave from './askToLeave';
 // It draws the run TimedPlayContext holds and sends taps back to it; the clock is wall-clock
 // (utils/timedPlay.js), so nothing here counts.
 //
-// Top to bottom: End | the routine's name over "Round 2 of 3 · Step 3 of 5" | people, minimize; the
+// Top to bottom: End | the routine's name over "Round 2 of 3 · Step 3 of 5" | minimize; the
 // named-parts progress bar (a button: it opens the whole routine, to read, never to jump); what is on
 // now (picture, name, note); the clock and its tick line (or, on a step that waits for Done, the count-up
-// counter with each person's check-in dot); one lane per person with their own target; where anyone on
+// counter with each person's check-in dot); one tile per person with their own target, whose name opens
+// their own sheet (PersonSheet: another exercise, drop out, add someone); where anyone on
 // their own phone is; the Next bar; the transport controls.
 //
 // Leaving it -- the minimize button, Back, a tab -- never stops anything: the run plays on, the mini
@@ -128,12 +129,18 @@ function Playing() {
   const rowOf = useCatalogRow();
   const { openConfirm } = useUI();
   const [locked, setLocked] = useState(false);
-  const [showPeople, setShowPeople] = useState(false);
+  // Whose sheet is open, and for which step: it stays on the exercise it was opened for, though the clock
+  // may move on under it.
+  const [sheet, setSheet] = useState(null);
   const [showPlan, setShowPlan] = useState(false);
   const [videoFor, setVideoFor] = useState(null);
+  const putAwayRun = usePutAwayRun(queryClient);
 
   const onStep = view.kind === SEGMENT.STEP;
-  const together = view.people.length > 1;
+  // Everyone with a tile: who is in, and who dropped out here, in the order they started. Someone on their
+  // own phone is that phone's.
+  const tiles = run.people.filter((p) => !p.away).map((p) => ({ id: p.personId, gone: p.to != null }));
+  const together = view.people.length > 1 || tiles.length > 1;
   // The exercise this moment is about: the one under way, or (getting ready, resting) the one coming.
   const focusStep = onStep ? view.step : view.nextStep;
   const focusRow = rowOf(focusStep);
@@ -214,10 +221,17 @@ function Playing() {
   // The clock stops while End asks, so a step is judged by when End was TAPPED: one left 2 seconds in
   // is skipped however long the question sat open (Duet, Dec 13: a Plank ended 2s in came in as 0:05).
   // Cancel picks up where it was; a run already paused stays paused.
+  //
+  // Ended before anything was done, there is nothing to review: every line read Skipped over "No sets to
+  // save" (Nate, 2.4 regression), so it just ends. Asked of the run as End would leave it.
   function askToEnd() {
     const wasPaused = view.paused;
     if (!wasPaused) play.pause();
-    openConfirm('Steps you did are kept for the review. Nothing is saved until you save it.', play.end, {
+    const empty = nothingDone(end(run, Date.now()));
+    const says = empty
+      ? "You haven't done any of it yet, so there's nothing to save."
+      : 'Steps you did are kept for the review. Nothing is saved until you save it.';
+    openConfirm(says, empty ? putAwayRun : play.end, {
       title: `End ${run.routineName ?? 'this routine'}?`,
       confirmLabel: 'End',
       destructive: true,
@@ -225,11 +239,25 @@ function Playing() {
     });
   }
 
+  const focusIndex = onStep ? view.stepIndex : view.nextStepIndex;
+  const openSheet = (personId) => setSheet({ personId, index: focusStep ? focusIndex : null });
+  // On your own there is no tile to open, so Swap sits by the exercise, and only where the routine offers
+  // others (or you already do one instead).
+  const canSwap = !together && !locked && view.people.length === 1 && focusStep && (hasAlternatives(focusStep) || focusStep.insteadOf);
+  const swapButton = canSwap ? (
+    <Button variant="ghost" size="sm" className="player-swap" onClick={() => openSheet(view.people[0])}>
+      <IconSwap size={16} />
+      {onStep ? 'Swap' : `Swap ${focusStep.exerciseName}`}
+    </Button>
+  ) : null;
+
+  const insteadOf = !together && onStep ? view.step?.insteadOf : null;
+
   function showVideo() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
 
-  const progressLabel = `${metaText(view)}, ${spokenLeft(view)}. Show the whole routine.`;
+  const progressLabel = `${metaText(view)}, ${leftShortText(view)}. Show the whole routine.`;
 
   return (
     <section
@@ -257,9 +285,6 @@ function Playing() {
           <span className="player-step-count">{phrasesKeptWhole(metaText(view))}</span>
         </div>
         <div className="player-top-side player-top-side--end">
-          {!locked && together && (
-            <IconButton icon={IconUsers} label="Who's working out" onClick={() => setShowPeople(true)} size={20} />
-          )}
           <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />
         </div>
       </header>
@@ -322,11 +347,26 @@ function Playing() {
             </>
           )}
         </div>
+        {(swapButton || insteadOf) && (
+          <div className="player-now-under">
+            {insteadOf && <span className="player-instead">Instead of {insteadOf}</span>}
+            {swapButton}
+          </div>
+        )}
 
         <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} following={following} />
         <div className="player-stage-spacer" aria-hidden="true" />
 
-        <Lanes view={view} focusStep={focusStep} personOf={personOf} lanesRef={lanesRef} locked={locked || following} />
+        <Lanes
+          view={view}
+          tiles={tiles}
+          focusStep={focusStep}
+          personOf={personOf}
+          rowOf={rowOf}
+          lanesRef={lanesRef}
+          locked={locked || following}
+          onOpen={openSheet}
+        />
       </div>
 
       {!following && <StarterPresence play={play} now={now} personOf={personOf} />}
@@ -379,7 +419,7 @@ function Playing() {
       </div>
 
       {showPlan && <PlanSheet view={view} run={run} personOf={personOf} rowOf={rowOf} onClose={() => setShowPlan(false)} />}
-      {showPeople && <PeopleSheet onClose={() => setShowPeople(false)} />}
+      {sheet && <PersonSheet {...sheet} view={view} together={together} onClose={() => setSheet(null)} />}
       {videoFor && (
         <ExerciseVideoSheet
           exerciseName={videoFor.name}
@@ -419,18 +459,6 @@ function useHeroRoom(ref, takenRef) {
     return () => observer.disconnect();
   }, [ref, takenRef]);
   return room;
-}
-
-// "5 minutes 19 seconds left", for the progress button's spoken name.
-function spokenLeft(view) {
-  const total = Math.ceil(view.routineLeftMs / 1000);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  const parts = [];
-  if (m) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
-  if (s || !m) parts.push(`${s} second${s === 1 ? '' : 's'}`);
-  const untimed = view.untimedLeft > 0 ? ` and ${view.untimedLeft} untimed` : '';
-  return `${parts.join(' ')} left${untimed}`;
 }
 
 // The clock: the big time, its caption, then a row of 30 ticks that go out from the right as the
@@ -481,14 +509,19 @@ function Clock({ view, countUp, together, personOf, sweeping, following }) {
   );
 }
 
-// One lane per person, each with their own target for the step on screen (or, getting ready and
-// resting, the one coming). No target: a dash; nobody with a target on a timed step: its length.
-// On a family step that waits for Done each lane has its check; the header counts them.
-function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
+// One tile per person, each with their own target for the step on screen (or, getting ready and
+// resting, the one coming). No target: a dash; nobody with a target on a timed step: its length. Whoever
+// does another exercise than the big picture's has it named on their tile.
+//
+// Together, a tile has two parts (Nate, 2026-12-26): the name opens that person's own sheet, and on a
+// step that waits for Done the whole right side is their check; the header counts them. Someone who
+// dropped out keeps their tile, faded, and one tap brings them back. Locked, a tile does nothing.
+function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOpen }) {
   const play = useTimedPlay();
-  const together = view.people.length > 1;
+  const join = useJoinRun();
+  const together = tiles.length > 1;
   const onStep = view.kind === SEGMENT.STEP;
-  const checking = onStep && view.waits && together;
+  const checking = onStep && view.waits && view.people.length > 1;
   const checked = new Set(view.checks.map(String));
   const anyTarget = view.people.some((id) => targetText(focusStep?.targets?.[id]));
   const length = !anyTarget && focusStep?.durationSeconds > 0 ? stepLengthText(focusStep) : '';
@@ -518,34 +551,57 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
         </div>
       )}
       <ul className="player-lane-list" ref={lanesRef} aria-label="Targets">
-        {view.people.map((id) => {
+        {tiles.map(({ id, gone }) => {
           const person = personOf(id);
+          if (gone) return <GoneTile key={id} id={id} name={person.name} locked={locked} onRejoin={() => join(id)} />;
           const value = targetText(focusStep?.targets?.[id], { tight: together }) ?? (length || '–');
+          if (!together) {
+            // Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart.
+            return (
+              <li key={id} className="player-lane">
+                <span className="player-lane-text">
+                  <span className="player-lane-who">Target</span>
+                  <span className="player-lane-value">{value}</span>
+                </span>
+              </li>
+            );
+          }
           const isChecked = checked.has(String(id));
-          return (
-            // On a step that waits, the whole tile checks the person (Duet loop 4 round 2: at 320 only the
-            // circle did, a small target mid-workout). A pointer shortcut only: the circle stays the
-            // one control per person for a screen reader and the keyboard, so a click on it is left to it.
-            <li
-              key={id}
-              className={`player-lane${isChecked ? ' player-lane--done' : ''}${checking && !locked ? ' player-lane--tap' : ''}`}
-              style={{ '--lane-color': person.color }}
-              onClick={
-                checking && !locked
-                  ? (e) => {
-                      if (!e.target.closest('.player-lane-check')) play.toggleCheck(id);
-                    }
-                  : undefined
-              }
-            >
-              {/* Solo, the lane is just "Target": no picture of someone, since there's no one to tell apart. */}
-              {together && (
-                <PersonCircle personId={id} size={32} className="player-lane-avatar" />
-              )}
+          const doing = focusStep?.doing?.[id];
+          const other = doing && String(doing.exerciseId) !== String(focusStep.exerciseId) ? doing : null;
+          const body = (
+            <>
+              <PersonCircle personId={id} size={32} className="player-lane-avatar" />
               <span className="player-lane-text">
-                <span className="player-lane-who">{together ? person.name : 'Target'}</span>
+                <span className="player-lane-who">
+                  <span>{person.name}</span>
+                  {!locked && <IconChevronRight size={14} />}
+                </span>
+                {other && <span className="player-lane-what">{other.exerciseName}</span>}
                 <span className="player-lane-value">{value}</span>
               </span>
+              {other && (
+                <span className="player-lane-pic">
+                  <ExerciseThumb exercise={rowOf(other)} />
+                </span>
+              )}
+            </>
+          );
+          return (
+            <li key={id} className={`player-lane player-lane--tile${isChecked ? ' player-lane--done' : ''}`} style={{ '--lane-color': person.color }}>
+              {locked ? (
+                <div className="player-lane-open">{body}</div>
+              ) : (
+                <button
+                  type="button"
+                  className="player-lane-open pressable"
+                  aria-label={[person.name, other?.exerciseName, value === '–' ? null : value].filter(Boolean).join(', ')}
+                  aria-haspopup="dialog"
+                  onClick={() => onOpen(id)}
+                >
+                  {body}
+                </button>
+              )}
               {checking && (
                 <button
                   type="button"
@@ -563,6 +619,32 @@ function Lanes({ view, focusStep, personOf, lanesRef, locked }) {
         })}
       </ul>
     </div>
+  );
+}
+
+// Dropped out: still in their place, so everyone else's tile stays put, and back with one tap (Nate).
+function GoneTile({ id, name, locked, onRejoin }) {
+  const body = (
+    <>
+      <PersonCircle personId={id} size={32} className="player-lane-avatar" />
+      <span className="player-lane-text">
+        <span className="player-lane-who">
+          <span>{name}</span>
+        </span>
+        <span className="player-lane-rejoin">{locked ? 'Dropped out' : 'Tap to rejoin'}</span>
+      </span>
+    </>
+  );
+  return (
+    <li className="player-lane player-lane--tile player-lane--gone">
+      {locked ? (
+        <div className="player-lane-open">{body}</div>
+      ) : (
+        <button type="button" className="player-lane-open pressable" aria-label={`${name} dropped out. Tap to rejoin`} onClick={onRejoin}>
+          {body}
+        </button>
+      )}
+    </li>
   );
 }
 
@@ -621,9 +703,10 @@ function NextBar({ label, name, row, thumbRef, primary, disabled, onClick }) {
 // One person's target in the list: every round's where they planned them apart, the one shown in bold.
 function planTarget(run, step, personId, exercise) {
   const rounds = run.steps
-    .filter((s) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
-    .map(({ targets }) => {
-      const t = targets?.[personId];
+    .map((s, index) => ({ s, index }))
+    .filter(({ s }) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
+    .map(({ index }) => {
+      const t = doingAt(run, index, personId).target;
       return { targetWeight: t?.weight, targetReps: t?.reps, targetUnit: t?.unit };
     });
   if (rounds.length < 2 || rounds.every((t) => sameTarget(t, rounds[0]))) return targetText(step.targets?.[personId]);
@@ -658,7 +741,7 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
     .map((section) => ({
       section,
       rows: run.steps
-        .map((step, index) => ({ step, index }))
+        .map((_, index) => ({ step: shownStep(run, index, view.people), index }))
         .filter(({ step }) => sectionOf(step) === section && (section !== MAIN || (step.round ?? 1) === shownRound)),
     }))
     .filter((g) => g.rows.length > 0);
@@ -713,11 +796,14 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
                       {step.note && <span className="plan-note">{step.note}</span>}
                       <span className="plan-tags">
                         {view.people.map((id) => {
-                          const t = planTarget(run, step, id, rowOf(step));
-                          if (!t) return null;
+                          const doing = step.doing?.[id];
+                          const other = doing && String(doing.exerciseId) !== String(step.exerciseId) ? doing : null;
+                          const t = planTarget(run, step, id, rowOf(other ?? step));
+                          if (!t && !other) return null;
                           return (
                             <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
                               {together && `${personOf(id).name} `}
+                              {other && `${other.exerciseName} `}
                               {t}
                             </span>
                           );
@@ -756,7 +842,7 @@ function Finish() {
     const done = new Set();
     for (const personId of run.people.map((p) => p.personId)) {
       for (const line of reviewLines(reviewRows(run, personId))) {
-        if (line.rounds.some((r) => r.ticked || r.saved)) done.add(line.key);
+        if (line.rounds.some((r) => r.ticked || r.saved)) done.add(line.base);
       }
     }
     return done.size;
@@ -883,83 +969,6 @@ function HoldToUnlock({ onUnlock }) {
         Hold to unlock
       </button>
     </div>
-  );
-}
-
-// Who is in the run (a family run): drop someone out, or bring someone in, from the step on screen.
-function PeopleSheet({ onClose }) {
-  const play = useTimedPlay();
-  const { people } = useAuth();
-  const { canWritePerson } = useAccountAccess();
-  const { startRoutine, activeRoutinesByPerson } = useAppState();
-  const inRun = new Set(play.run.people.filter((p) => p.to == null && !p.away).map((p) => String(p.personId)));
-  // Following on their own phone (phase 6): not this phone's to drop out or bring back.
-  const away = new Set(play.run.people.filter((p) => p.to == null && p.away).map((p) => String(p.personId)));
-  const pickable = (people ?? []).filter((p) => canWritePerson(p.id));
-  const stillIn = pickable.filter((p) => inRun.has(String(p.id)));
-
-  function add(person) {
-    const existing = play.run.people.find((p) => String(p.personId) === String(person.id));
-    const groupKey = play.run.people[0]?.groupKey ?? null;
-    const runKey = existing?.runKey ?? newId();
-    // Whether a workout is already under way for them, as useRoutineStart asks it.
-    const session = queryClient.getQueryData(queryKeys.liveSession(person.id));
-    const freshWorkout = existing?.freshWorkout ?? !(session && !isSessionEnded(person.id, session.id));
-    if (!existing) {
-      // Their own run in their own slice, in the same group, as if they had been ticked at Start.
-      startRoutine(play.run.routineId, {
-        routineName: play.run.routineName,
-        freshWorkout,
-        key: runKey,
-        personId: person.id,
-        startedAt: new Date(play.run.startedAt).toISOString(),
-        groupKey,
-      });
-    }
-    play.addPerson({ personId: person.id, runKey, groupKey, freshWorkout });
-  }
-
-  return (
-    <Modal title="Who's working out?" onClose={onClose} align="bottom" width={420}>
-      <ul className="player-people">
-        {pickable.map((person) => {
-          const isIn = inRun.has(String(person.id));
-          // Busy with ANOTHER routine: someone dropped out of this run still holds it in their slice,
-          // which disabled their own way back in (Duet, Dec 17).
-          const inThisRun = play.run.people.some((p) => String(p.personId) === String(person.id));
-          const busy = !isIn && !inThisRun && activeRoutinesByPerson?.[person.id];
-          return (
-            <li key={person.id}>
-              <span>{person.name}</span>
-              {away.has(String(person.id)) ? (
-                <span className="player-people-away">On their own phone</span>
-              ) : isIn ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={stillIn.length <= 1}
-                  onClick={() => play.removePerson(person.id)}
-                  aria-label={`Drop ${person.name} out`}
-                >
-                  Drop out
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!!busy}
-                  onClick={() => add(person)}
-                  aria-label={`Bring ${person.name} in`}
-                >
-                  <IconPlus size={14} /> Join
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="player-people-hint">Joining counts from the step on screen. Dropping out keeps the steps done.</p>
-    </Modal>
   );
 }
 

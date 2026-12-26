@@ -163,7 +163,9 @@ doc). Everything wider keeps the chrome above.
 - **The bar above laps the tabs by 1px**, and its rest line (or a timed routine's parts) lies on that seam
   as the divider. Without the lap a sliver of page showed there at some screen densities.
 - **`--tab-bar-height` is 0 when there are no tabs on the page** (signed out, admin, the full-page
-  screens), so a toast there doesn't float over nothing.
+  screens), so nothing there makes room for tabs that aren't drawn.
+- **Toasts sit at the top of the screen** (`.toast`), in the surface color (2.5). At the bottom they had to
+  climb over the tabs, the workout bar, the rest strip and the routine page's bar, each a different height.
 - **The bars hide while a field has focus.** In the app the page ends at the keyboard's top, so they would
   ride on it; in Safari, fixed bars have drifted around the keyboard in several iOS 26 versions (WebKit
   297779, 301857, 311821). The rule keys on focus, not the keyboard, which no browser reports the same way.
@@ -174,7 +176,7 @@ doc). Everything wider keeps the chrome above.
 
 `SessionBar` is the counterpart to `.app-chrome` at the other edge — **one** `position: fixed` box
 whose *contents* vary, mounted app-wide in `AppShell`, rendered only while the active person has a
-live session. It replaced two things at once: an in-flow "Session in progress" card at the top of
+live session. It replaced two things at once: an in-flow "Workout in progress" card at the top of
 the Log tab (~66px, which shoved the primary button down out from under the thumb at the exact
 moment a set was logged) and a floating rest-timer pill that hovered over whatever was at the
 bottom of the scroll.
@@ -184,12 +186,20 @@ bottom of the scroll.
   Siblings cannot know each other's height and no CSS token can supply it.
 - **`fixed`, not `sticky`.** Sticky-to-bottom only works for an element in flow at the end of a
   scroll container; this has to hold its place over every tab.
-- **On a phone (< 600px) the status is two lines, and its text is still ONE string.**
-  "Session in progress" over a muted "Started 10:27 PM", because at 390px one line ran out of room
-  the moment the rest timer appeared and cut the time to "started 1…". It is three spans with the
-  middot hidden by CSS, never removed, so the element's text stays "Session in progress · started
-  10:27 PM" for screen readers and for `parity-session-bar`'s selector. Two short lines fit the
-  fixed height; the bar does not grow.
+- **Without a routine it shows the exercise logged last** (`layout/WorkoutBar.jsx`; Nate, 2026-12-26): its
+  picture and name, "2 sets · since 8:54 AM", the rest clock and End workout ("End" on a phone, where the name
+  needs the room). A tap or a swipe up goes back to it from any tab. It used to read "Workout in progress".
+  - **Last LOGGED, not last started** (`hooks/useLastExercise.js`). History lists exercises in the order they
+    were started and carries no set times, so someone alternating two would be told the wrong one. The newest
+    set written on this device decides; after a reload, the persisted set lists; only then History's order.
+  - It reads the caches only and folds unsynced sets (`confirmedAfter` covers the gap between a save and
+    History's refresh; `session-bar-back-to-back.spec.ts` samples the name every frame).
+  - Before the first set (a note opens a workout too) it still says "Workout in progress", with nothing to tap.
+  - A long name ends in "…"; the time is dropped WHOLE when it doesn't fit (the second line is clipped by
+    height, `.workout-bar-detail`), never cut in half.
+  - The region is named "Workout in progress" for every kind of workout. In e2e, `workoutBar(page)` is this bar
+    and not a routine's. The exercise's name is now on every tab mid-workout, so scope a bare name lookup to
+    `#main-content`.
 - **Past the target the rest readout says "0:22 over", in words.** It was "−0:22", which read as
   time LEFT. Colour reinforces it; the word carries it.
 - **Its height must not change when the rest timer starts.** A bar that grew would move the same

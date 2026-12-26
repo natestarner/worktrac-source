@@ -20,6 +20,11 @@ public record SharedRoutineDto(String code, String name, String routineType, int
     }
 
     public record Step(String exerciseName, String trackingType, String section, String stepMode,
-                       Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey) {
+                       Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey,
+                       List<Alternative> alternatives) {
+    }
+
+    /** An exercise that can stand in for the step's (V182). Nobody's own choice is ever shown here. */
+    public record Alternative(String exerciseName, String note, String imageKey) {
     }
 }

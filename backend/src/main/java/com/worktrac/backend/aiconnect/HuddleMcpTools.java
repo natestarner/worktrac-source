@@ -172,7 +172,7 @@ public class HuddleMcpTools {
                         this::getExerciseDetail),
                 tool("get_personal_records", "Personal records",
                         "Personal records per exercise for one or more people: best est. 1RM set, heaviest weight, "
-                                + "best session volume and most reps, each with its date. Filter to one exercise or to "
+                                + "most volume in one workout and most reps, each with its date. Filter to one exercise or to "
                                 + "records set since a date (\"what PRs did I hit this month?\").",
                         schema(Map.of(
                                 "people", idList("Person ids from get_household. Default: everyone shared."),

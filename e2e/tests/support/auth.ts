@@ -333,7 +333,7 @@ export async function loginAs(page: Page, email: string, password: string): Prom
   // "At least 8 characters" pair registerHousehold uses. They are different screens.
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/log/);
 }
 

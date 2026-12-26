@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import Modal from '../shared/Modal';
+import PersonCircle from '../shared/PersonCircle';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import Button from '../shared/Button';
 import Switch from '../shared/Switch';
@@ -69,31 +70,23 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
         {listed.map((p) => (
           <label
             key={p.id}
-            className="copy-routine-person"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '10px 12px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--color-border)',
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            // "Who's doing this?" draws its people the same way.
+            className="who-picker-person pressable"
           >
             {/* Named by the person alone, so the hint below never changes what a checkbox is called. */}
             <input
               type="checkbox"
+              className="pick-circle"
               checked={selectedIds.includes(p.id)}
               onChange={() => toggle(p.id)}
               aria-label={p.name}
               aria-describedby={p.id === personId ? hintId : undefined}
             />
+            <PersonCircle personId={p.id} size={30} />
             <span>
               {p.name}
               {p.id === personId && (
-                <span id={hintId} style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-normal)', color: 'var(--color-muted)' }}>
+                <span id={hintId} className="who-picker-hint">
                   Another copy in this list
                 </span>
               )}

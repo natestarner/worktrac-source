@@ -93,7 +93,7 @@ test.describe('Numbers typed on Log', () => {
     await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Typing');
-    await addExercisesToRoutine(page, ['Barbell Bench Press']);
+    await addExercisesToRoutine(page, ['Plank', 'Barbell Bench Press']);
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
@@ -104,7 +104,11 @@ test.describe('Numbers typed on Log', () => {
     await expect(page).toHaveURL(/\/app\/routines$/);
 
     await page.getByRole('button', { name: /^Start / }).click();
-    await page.getByRole('region', { name: 'Routine player' }).getByRole('button', { name: 'End', exact: true }).click();
+    // Past the hold's first five seconds, so there is something to review, with the bench not reached.
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await expect(player.getByRole('heading', { name: 'Plank' })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(6_000);
+    await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: 'End Zorp Typing?' }).getByRole('button', { name: 'End' }).click();
     await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Barbell Bench Press' });

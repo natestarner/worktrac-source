@@ -14,10 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -109,7 +109,8 @@ public class RosterService {
         LocalDate currentWeekStart = weekStart(today);
         LocalDate earliestWeek = currentWeekStart.minusWeeks(RECENT_WEEKS);
         Instant since = earliestWeek.atStartOfDay(zoneId).toInstant();
-        LocalDate windowStart = today.minusWeeks(windowWeeks);
+        // Today is one of its days: from the same weekday four weeks back, a weekly client read "5 in 4 wks".
+        LocalDate windowStart = today.minusWeeks(windowWeeks).plusDays(1);
 
         Map<Long, Set<LocalDate>> weeksTrainedByPerson = new HashMap<>();
         Map<Long, Integer> sessionsInWindowByPerson = new HashMap<>();
@@ -177,12 +178,14 @@ public class RosterService {
             .thenComparing(e -> e.daysSinceLastWorkout() == null ? 0 : -e.daysSinceLastWorkout())
             .thenComparing(RosterEntryDto::personName, Comparator.nullsLast(String::compareToIgnoreCase));
 
-    /** Calendar days in the viewer's zone, or null for never. */
-    private static Integer daysSince(Instant then, LocalDate today, ZoneId zoneId) {
+    /**
+     * Calendar days in the viewer's zone, or null for never. Counted on the calendar, never as hours: the
+     * day the clocks go forward has 23, and every count that crossed it came out a day short.
+     */
+    static Integer daysSince(Instant then, LocalDate today, ZoneId zoneId) {
         return then == null
                 ? null
-                : (int) Duration.between(then.atZone(zoneId).toLocalDate().atStartOfDay(zoneId),
-                        today.atStartOfDay(zoneId)).toDays();
+                : (int) ChronoUnit.DAYS.between(then.atZone(zoneId).toLocalDate(), today);
     }
 
     /** Weeks start Monday, matching the consistency grid and StatsService's bucketing. */

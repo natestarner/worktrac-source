@@ -36,9 +36,9 @@ test.describe('Pro — the roster', () => {
 
     // "Clients", not "Family members": the menu label and the heading both come from AccountVocab,
     // which the server derives from the tier.
-    await expect(page.locator('.section-label').getByText('Clients', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Clients', level: 1 })).toBeVisible();
     // The trainer is not their own client -- only Sam belongs on this screen.
-    await expect(page.getByText('Sam', { exact: true })).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Sam', { exact: true })).toBeVisible();
     // Scoped to the page: the header's account menu shows the owner's name.
     await expect(page.locator('#main-content').getByText('Nate', { exact: true })).not.toBeVisible();
   });
@@ -108,7 +108,7 @@ test.describe('Pro — the roster', () => {
     // branch, for somebody with a login. `addPerson` creates a person with none (that needs
     // `addMemberLogin`), so the correct copy names the no-login case instead.
     const rosterCard = page.locator('.card.card-flush');
-    await expect(rosterCard).toContainText('No workouts yet — this client has no login');
+    await expect(rosterCard).toContainText('No workouts yet. This client has no login');
     await expect(rosterCard).toContainText('Trained today · 1 week running');
 
     // The claim is about what a reader sees top to bottom, and innerText is that -- read once,
