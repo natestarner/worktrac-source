@@ -75,8 +75,8 @@ import {
   isInstalledApp,
   keepScreenAwake,
   allowScreenSleep,
+  readRestAlertLog,
   scheduleRestNotifications,
-  cancelRestNotifications,
   scheduleStepAlerts,
   cancelStepAlerts,
   ensureRestNotificationPermission,
@@ -308,7 +308,6 @@ describe('rest notifications', () => {
 
   it('schedule nothing on the web', async () => {
     await scheduleRestNotifications([{ personId: 1, at, name: 'Nate' }]);
-    await cancelRestNotifications();
     expect(plugins.schedule).not.toHaveBeenCalled();
     expect(plugins.getPending).not.toHaveBeenCalled();
   });
@@ -318,20 +317,25 @@ describe('rest notifications', () => {
     plugins.getPending.mockResolvedValue({
       notifications: [
         { id: 700000001, extra: { kind: 'rest' } },
+        { id: 700000002, extra: { kind: 'rest' } },
         { id: 42, extra: { kind: 'something-else' } },
       ],
     });
+    plugins.checkPermissions.mockResolvedValue({ display: 'granted' });
 
     await scheduleRestNotifications([{ personId: '1', at, since: 1000, name: 'Nate' }]);
 
-    // Only OUR earlier nudge is cancelled; anything else the app ever schedules is left alone.
-    expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 700000001 }] });
+    // Only OUR earlier nudge is cancelled; anything else the app ever schedules is left alone. Theirs is
+    // replaced by its own id, before that, so a page frozen halfway never leaves them with none.
+    expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 700000002 }] });
+    expect(plugins.schedule.mock.invocationCallOrder[0]).toBeLessThan(plugins.cancel.mock.invocationCallOrder[0]);
     const [{ notifications }] = plugins.schedule.mock.calls[0];
     expect(notifications).toHaveLength(1);
     expect(notifications[0]).toMatchObject({
       title: 'Rest’s up',
       body: 'Nate, time for your next set.',
       sound: 'step.wav',
+      foreground: false,
       schedule: { at },
       extra: { kind: 'rest', personId: 1, since: 1000 },
     });
@@ -357,15 +361,34 @@ describe('rest notifications', () => {
     expect(plugins.checkPermissions).toHaveBeenCalledTimes(2);
   });
 
-  it('cancel only rest nudges when the app comes back', async () => {
+  it('writes down what iOS holds, for Huddle Lower to show', async () => {
+    native.on = true;
+    localStorage.clear();
+    plugins.checkPermissions.mockResolvedValue({ display: 'granted' });
+    plugins.getPending.mockResolvedValue({ notifications: [{ id: 700000001, extra: { kind: 'rest' }, schedule: { at: at.toISOString() } }] });
+    await scheduleRestNotifications([{ personId: 1, at, name: null }]);
+    plugins.getPending.mockResolvedValue({ notifications: [] });
+    await scheduleRestNotifications([{ personId: 1, at, name: null }]);
+    plugins.checkPermissions.mockResolvedValue({ display: 'denied' });
+    await scheduleRestNotifications([{ personId: 1, at, name: null }]);
+    expect(readRestAlertLog().map((l) => l.text)).toEqual([
+      `iOS has it for ${at.toLocaleTimeString()}`, 'Not set: iOS has none waiting', 'Not set: notifications are off',
+    ]);
+  });
+
+  it('takes back only rest nudges, and leaves none before iOS has an answer', async () => {
     native.on = true;
     plugins.getPending.mockResolvedValue({ notifications: [{ id: 700000002, extra: { kind: 'rest' } }] });
-    await cancelRestNotifications();
+    await scheduleRestNotifications([]);
     expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 700000002 }] });
+    plugins.checkPermissions.mockResolvedValue({ display: 'prompt' });
+    await scheduleRestNotifications([{ personId: 1, at, name: null }]);
+    expect(plugins.schedule).not.toHaveBeenCalled();
   });
 
   it('never throws when the device refuses', async () => {
     native.on = true;
+    plugins.checkPermissions.mockResolvedValue({ display: 'granted' });
     plugins.schedule.mockRejectedValue(new Error('not permitted'));
     await expect(scheduleRestNotifications([{ personId: 1, at, name: null }])).resolves.toBeUndefined();
   });

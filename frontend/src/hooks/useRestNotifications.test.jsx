@@ -1,10 +1,9 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restNotificationsFor, useRestNotifications } from './useRestNotifications';
 import { useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  cancelRestNotifications,
   ensureRestNotificationPermission,
   scheduleRestNotifications,
 } from '../lib/native';
@@ -12,8 +11,8 @@ import {
 vi.mock('../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../lib/native', () => ({
-  cancelRestNotifications: vi.fn(),
   ensureRestNotificationPermission: vi.fn(),
+  noteRestAlerts: vi.fn(),
   scheduleRestNotifications: vi.fn(),
 }));
 
@@ -69,22 +68,49 @@ describe('useRestNotifications', () => {
     vi.restoreAllMocks();
   });
 
-  function setVisibility(next) {
-    visibility = next;
+  const rest = (startedAt, over) => ({ 1: { startedAt, targetSeconds: 90, capped: false, ...over } });
+  const last = () => scheduleRestNotifications.mock.lastCall[0].map((i) => [i.personId, i.at.getTime()]);
+
+  // Nate, 2026-12-26: a set, the phone locked straight away, and "Rest's up" never came.
+  it('leaves the alert the moment a rest starts, without waiting for the phone to lock', () => {
+    useUI.mockReturnValue({ restTimers: {} });
+    const { rerender } = renderHook(() => useRestNotifications());
+    useUI.mockReturnValue({ restTimers: rest(NOW) });
+    rerender();
+    expect(last()).toEqual([['1', NOW + 90_000]]);
+  });
+
+  it('moves it with the next set, takes it back when the rest ends or they sign out, and is otherwise left alone', () => {
+    useUI.mockReturnValue({ restTimers: rest(NOW) });
+    const { rerender, unmount } = renderHook(() => useRestNotifications());
+    scheduleRestNotifications.mockClear();
+    useUI.mockReturnValue({ restTimers: rest(NOW, { elapsed: 5, next: 'Bench Press 135 lb × 8' }) });
+    rerender();
+    visibility = 'hidden';
     document.dispatchEvent(new Event('visibilitychange'));
-  }
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(scheduleRestNotifications).not.toHaveBeenCalled();
 
-  it('schedules when the app is backgrounded and cancels when it comes back', () => {
-    useUI.mockReturnValue({ restTimers: { 1: { startedAt: NOW - 30_000, targetSeconds: 90, capped: false } } });
+    useUI.mockReturnValue({ restTimers: rest(NOW + 30_000) });
+    rerender();
+    expect(last()).toEqual([['1', NOW + 120_000]]);
+    useUI.mockReturnValue({ restTimers: {} });
+    rerender();
+    expect(last()).toEqual([]);
+    scheduleRestNotifications.mockClear();
+    unmount();
+    expect(last()).toEqual([]);
+  });
+
+  it('asks again for the first rest once iOS has its answer', async () => {
+    let answer;
+    ensureRestNotificationPermission.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    useUI.mockReturnValue({ restTimers: rest(NOW) });
     renderHook(() => useRestNotifications());
-
-    setVisibility('hidden');
-    expect(scheduleRestNotifications).toHaveBeenCalledWith([
-      { personId: '1', at: new Date(NOW + 60_000), since: NOW - 30_000, name: 'Nate' },
-    ]);
-
-    setVisibility('visible');
-    expect(cancelRestNotifications).toHaveBeenCalledTimes(1);
+    scheduleRestNotifications.mockClear();
+    await act(async () => answer());
+    expect(last()).toEqual([['1', NOW + 90_000]]);
   });
 
   // Asked when resting starts, never at launch.

@@ -1,14 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  cancelRestNotifications,
   ensureRestNotificationPermission,
+  noteRestAlerts,
   scheduleRestNotifications,
 } from '../lib/native';
 
-// Leaves anything due sooner than this to the screen: the person is almost certainly still looking.
-const MIN_LEAD_MS = 1000;
+// iOS refuses an alert for a moment that has passed by the time it gets there.
+const MIN_LEAD_MS = 250;
 
 // Which rest timers should nudge the person, and when. A timer the person has turned off
 // (restTimerEnabled false) never nudges, a capped one has nothing left to say, and one already full
@@ -26,10 +26,11 @@ export function restNotificationsFor(restTimers, people, now) {
   return items;
 }
 
-// Mounted once, in AppShell. When the app goes to the background with a rest timer running, the
-// device is asked to say "rest's up" at the moment the ring would have filled; coming back cancels
-// it, because the ring is on screen again. Inside the App Store app only -- on the web every
-// lib/native call here is a no-op, so this hook changes nothing there.
+// Mounted once, in AppShell. The device is asked to say "rest's up" at the moment the ring will have
+// filled, as soon as a rest starts, and again whenever one changes or ends. Not when the phone locks: by
+// then the page may have no time left (lib/native/notifications.js). With Huddle on screen the alert is
+// dropped, because the ring says it. Inside the App Store app only -- on the web every lib/native call
+// here is a no-op, so this hook changes nothing there.
 //
 // ⚠️ Always asked for, whatever the Apple Watch is doing: iOS sends it to a Watch that is worn, and to this
 // phone when it isn't. Until 2026-12-26 a workout running on the Watch switched it off here, so a Watch
@@ -41,6 +42,10 @@ export function useRestNotifications() {
   const { people } = useAuth();
   const latest = useRef({ restTimers, people });
   latest.current = { restTimers, people };
+  const schedule = useCallback(
+    () => scheduleRestNotifications(restNotificationsFor(latest.current.restTimers, latest.current.people, Date.now())),
+    [],
+  );
 
   // Ask at the first rest that STARTS with nothing celebrating on screen -- the moment the question
   // makes sense, never at launch, and never on top of a celebration. A person's very first set
@@ -58,21 +63,22 @@ export function useRestNotifications() {
     if (!latestStart || consideredStart.current === latestStart) return;
     consideredStart.current = latestStart;
     if (celebration) return;
-    ensureRestNotificationPermission();
+    // The first answer comes after this rest began, so it is asked for again then.
+    Promise.resolve(ensureRestNotificationPermission()).then(schedule);
     // Keyed on the START, deliberately not on `celebration`: its closing must not re-ask.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestStart]);
 
+  // Everything an alert says, and nothing that changes while it runs.
+  const alerts = JSON.stringify(
+    restNotificationsFor(restTimers, people, 0).map(({ personId, at, name }) => [personId, at, name]),
+  );
+  useEffect(() => void schedule(), [alerts, schedule]);
   useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        const { restTimers: timers, people: everyone } = latest.current;
-        scheduleRestNotifications(restNotificationsFor(timers, everyone, Date.now()));
-      } else {
-        cancelRestNotifications();
-      }
-    };
+    const onVisibility = () => noteRestAlerts(document.visibilityState === 'hidden' ? 'Locked or left' : 'Opened');
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
+  // Signed out: whoever holds the phone next isn't resting.
+  useEffect(() => () => void scheduleRestNotifications([]), []);
 }

@@ -52,7 +52,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `nativeHaptic(pattern)` | returns `false`, so `lib/haptics.js` takes its old routes | Apple's haptic engine; still behind the reduced-motion check | `lib/haptics.js` |
 | `isInstalledApp()` | `display-mode: standalone` / `navigator.standalone` | always `true` | `PullToRefresh.jsx` (History's pull) |
 | `keepScreenAwake()` / `allowScreenSleep()` | no-op | `@capacitor-community/keep-awake` while a workout is on screen; iOS releases it on background | `SessionBar.jsx` (its visibility effect) |
-| `scheduleRestNotifications` / `cancelRestNotifications` / `ensureRestNotificationPermission` | no-op | Local notification at the moment each running rest timer fills, scheduled on `visibilitychange: hidden`, cancelled on return; permission asked at the first rest that STARTS with no celebration on screen (never over the first set's "First <exercise>" card, nor when it is dismissed; TestFlight 1.4 build 34), never at launch | `hooks/useRestNotifications.js` (mounted in `AppShell`) |
+| `scheduleRestNotifications` / `ensureRestNotificationPermission` | no-op | Local notification at the moment each running rest timer fills, scheduled when the rest STARTS (iOS may freeze the page before it could be done at the lock) and dropped by iOS while Huddle is on screen; permission asked at the first rest that STARTS with no celebration on screen (never over the first set's "First <exercise>" card, nor when it is dismissed; TestFlight 1.4 build 34), never at launch | `hooks/useRestNotifications.js` (mounted in `AppShell`) |
 | `listenForAppLinks(onPath)` | no-op (the browser already loaded the URL) | A universal link (or the checkout scheme link) that opened the app (`appUrlOpen`, or the launch URL, read once per launch) becomes an in-app path | `AppLinkRouter.jsx` (mounted in `App.jsx`, outside every route) |
 | `appReturnUrl(hostname, search)` | the same on both: a pure function | `<bundle id>://checkout-complete…` for the app claiming that host, or `null` | `CheckoutCompletePage`'s "Return to the Huddle app" |
 | `keepFocusedFieldVisible()` | no-op (Safari keeps the field in view itself) | Scrolls a focused field that is under the keyboard or the `SessionBar` to the centre (see "Keyboard" below) | `FocusedFieldKeeper.jsx` (mounted in `App.jsx`, outside every route) |
@@ -87,7 +87,7 @@ bare instant on the web, clamped to **40 characters** because `ContactDiagnostic
 workflow must pass the same values to `xcodebuild`.
 
 **Rest notifications only ever cancel their own** (`extra.kind === 'rest'`), so a later feature
-that schedules notifications is never clobbered by the rest timer's cancel-on-return. Keep-awake has
+that schedules notifications is never clobbered by a rest that ends. Keep-awake has
 **no setting** yet (decided 2026-10-21): a workout on screen keeps it on, and that is the only case.
 If anyone asks for a switch, it is a per-device App Settings toggle, not per person.
 
@@ -326,10 +326,11 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
 - **Routine moves and Finish wait for the page.** Only sets are saved from Swift. The workout then ends with the time
   of the tap, unless they have logged a set since.
 - **Rest's up.** The Watch taps the wrist itself while it runs a workout, and the page ALWAYS leaves its notification
-  too, for a rest and for a timed routine's steps. iOS decides where that goes: the iPhone if it is unlocked, else a
+  too, for a rest (as it starts) and for a timed routine's steps. iOS decides where that goes: the iPhone if it is unlocked, else a
   Watch that is worn and unlocked, else the iPhone (Apple, "Taking advantage of notification forwarding"). Never
   switch it off because the Watch has a workout: until 2026-12-26 it was, and since a workout started on the iPhone
   opens Huddle on the Watch, one lying on a table or a dead one left Nate with no alert at all.
+  - Huddle Lower shows what became of the last rest alerts under App settings > About (`restAlertLog.js`).
   - With Huddle on screen on the Watch, `WatchDelegate` keeps the iPhone's alert quiet only within 3 seconds of the
     Watch's own tap. On the watch face both can come. Two are better than none.
   - A set, a pause, a skip or a finish on the Watch takes back what the frozen page left (`WatchLink.removeAlerts`).

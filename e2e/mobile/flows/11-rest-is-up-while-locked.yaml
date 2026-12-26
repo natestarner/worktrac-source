@@ -1,0 +1,21 @@
+# A set, the phone locked at once, and "Rest's up" on the Lock Screen when the rest ends. It never came on
+# Nate's phone (build 89, 2026-12-26): the alert was left only once the phone locked, and not at all while
+# the Watch was thought to have a workout. A simulator has no Watch and is slower to freeze the page than a
+# phone, so this proves the alert is set and delivered, not that a real phone is in time.
+#
+# app-evidence: iOS holds the alert = \[rest-notifications\] scheduled 1
+# app-evidence: the adapter FAILED = \[rest-notifications\] failed
+appId: fitness.huddle.app
+name: Rest's up arrives on a locked phone
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_EMAIL_11}
+- runFlow: ../subflows/log-a-set.yaml
+- pressKey: lock
+# The default rest is 90 seconds (utils/restTarget.js), and the set was logged a few steps ago.
+- extendedWaitUntil:
+    visible: '.*time for your next set.*'
+    timeout: 150000
+- takeScreenshot: mobile-flows-out/11-rest-is-up

@@ -10,6 +10,7 @@
 // Failures here lose nothing: the timer, and every set logged, are untouched. A notification that
 // could not be scheduled is a missing nudge, the same order of loss as a missing haptic.
 import { isNativeApp } from './platform';
+import { logRestAlert } from './restAlertLog';
 
 // Marks our notifications so cancelling never touches anything else the app might schedule later.
 const REST_KIND = 'rest';
@@ -19,7 +20,7 @@ const STEP_KIND = 'step';
 
 // The player's "go" beep, as a file in the app (ios/App/App/step.wav). ⚠️ A notification scheduled
 // without `sound` arrives in silence, as every one here did until 2026-12-24. The silent switch still
-// silences it, and nothing beeps twice: both kinds are cancelled when Huddle is back on screen.
+// silences it, and nothing beeps twice: on screen a rest alert is dropped, and step alerts are cancelled.
 const BEEP = 'step.wav';
 
 // iOS keeps 64 pending local notifications per app; the rest alerts take at most one per person.
@@ -69,40 +70,68 @@ export async function ensureRestNotificationPermission() {
   }
 }
 
-// items: [{ personId, at: Date, since: epoch ms the rest began, name }]. Replaces whatever rest notifications were pending.
-export async function scheduleRestNotifications(items) {
-  if (!isNativeApp()) return;
+// One change at a time, in the order asked: a rest that ends must not be overtaken by the one before it.
+let restWork = Promise.resolve();
+
+// Who is resting, and when each rest is up: [{ personId, at: Date, since: epoch ms the rest began, name }].
+// Replaces whatever was waiting; [] takes it all back.
+//
+// ⚠️ Called when a rest STARTS, never when Huddle is hidden. iOS may freeze the page moments after the phone
+// locks, and this takes several trips to native: one frozen in between leaves no alert and no trace of why.
+// For the same reason the new ones go in before the old ones come out. On screen the ring says it, so
+// `foreground: false` has iOS drop the alert there.
+export function scheduleRestNotifications(items) {
+  if (!isNativeApp()) return Promise.resolve();
+  restWork = restWork.then(() => replaceRestNotifications(items));
+  return restWork;
+}
+
+async function replaceRestNotifications(items) {
   try {
     const { LocalNotifications: notifications } = await plugin();
-    await cancelPending(notifications, REST_KIND);
-    if (items.length === 0) return;
-    await notifications.schedule({
-      notifications: items.map((item, index) => ({
-        id: restNotificationId(item.personId, index),
-        title: 'Rest’s up',
-        body: item.name ? `${item.name}, time for your next set.` : 'Time for your next set.',
-        sound: BEEP,
-        schedule: { at: item.at, allowWhileIdle: true },
-        // A number, and `since`: how a set logged on the Watch meanwhile takes this back (WatchLink.swift).
-        extra: { kind: REST_KIND, personId: Number(item.personId), since: item.since },
-      })),
-    });
-    note(`scheduled ${items.length}`);
+    const ours = items.map((item, index) => ({
+      id: restNotificationId(item.personId, index),
+      title: 'Rest’s up',
+      body: item.name ? `${item.name}, time for your next set.` : 'Time for your next set.',
+      sound: BEEP,
+      foreground: false,
+      schedule: { at: item.at, allowWhileIdle: true },
+      // A number, and `since`: how a set logged on the Watch meanwhile takes this back (WatchLink.swift).
+      extra: { kind: REST_KIND, personId: Number(item.personId), since: item.since },
+    }));
+    // Without an answer yet, scheduling would have the plugin ask, and WHEN to ask is the hook's decision.
+    const allowed = ours.length > 0 && (await notifications.checkPermissions()).display === 'granted';
+    if (allowed) await notifications.schedule({ notifications: ours });
+    await cancelPending(notifications, REST_KIND, ours.map((n) => n.id));
+    // iOS's own list, not our word for it: it takes an alert and says nothing when it then drops it.
+    const waiting = await waitingRests(notifications);
+    note(`scheduled ${waiting.length}`);
+    if (ours.length > 0) logRestAlert(allowed ? waitingText(waiting) : 'Not set: notifications are off');
+    else logRestAlert('Rest over or cleared');
   } catch (error) {
-    // Same as above: the nudge is lost, nothing else is.
+    // No nudge, and nothing else lost: the timer on screen and the sets are untouched.
     note('failed scheduling:', error);
+    logRestAlert(`Failed: ${error?.message ?? error}`);
   }
 }
 
-// Coming back to the app means the person can see the timer, so a pending nudge is redundant -- and
-// one that fired later would be about a rest that may already be over.
-export async function cancelRestNotifications() {
+const waitingRests = async (notifications) =>
+  (await notifications.getPending()).notifications.filter((n) => n.extra?.kind === REST_KIND);
+const waitingText = (waiting) =>
+  waiting.length === 0
+    ? 'Not set: iOS has none waiting'
+    : `iOS has it for ${waiting.map((n) => new Date(n.schedule?.at).toLocaleTimeString()).join(', ')}`;
+
+// For the log only: what iOS holds as Huddle leaves the screen and comes back.
+export async function noteRestAlerts(when) {
   if (!isNativeApp()) return;
   try {
-    await cancelPending((await plugin()).LocalNotifications, REST_KIND);
+    const { LocalNotifications: notifications } = await plugin();
+    const waiting = await waitingRests(notifications);
+    const { notifications: delivered } = await notifications.getDeliveredNotifications();
+    logRestAlert(`${when}: ${waiting.length} waiting, ${delivered.filter((n) => n.extra?.kind === REST_KIND).length} shown`);
   } catch (error) {
-    // A notification that still fires is about a rest the timer on screen also shows as done.
-    note('failed cancelling:', error);
+    note('failed reading:', error);
   }
 }
 
@@ -151,9 +180,9 @@ export async function cancelStepAlerts() {
   }
 }
 
-async function cancelPending(notifications, kind) {
+async function cancelPending(notifications, kind, keep = []) {
   const { notifications: pending } = await notifications.getPending();
-  const ours = pending.filter((n) => n.extra?.kind === kind).map((n) => ({ id: n.id }));
+  const ours = pending.filter((n) => n.extra?.kind === kind && !keep.includes(n.id)).map((n) => ({ id: n.id }));
   if (ours.length > 0) await notifications.cancel({ notifications: ours });
 }
 
