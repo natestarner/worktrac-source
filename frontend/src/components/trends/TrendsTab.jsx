@@ -1,187 +1,119 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
-import { useTrendsOverview } from '../../hooks/useTrendsOverview';
+import { useCatalogById } from '../../hooks/useCatalogById';
+import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
-import RangeToggle, { rangeEmptyLabel } from './RangeToggle';
-import SummaryCards from './SummaryCards';
-import WeeklyMetricChart from './WeeklyMetricChart';
-import ConsistencyHeatmap from './ConsistencyHeatmap';
-import ExerciseTrendSection from './ExerciseTrendSection';
-import MuscleMapCard from './MuscleMapCard';
+import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
-import Skeleton from '../shared/Skeleton';
-import RefreshIndicator from '../shared/RefreshIndicator';
-import OfflineDataNotice from '../shared/OfflineDataNotice';
-import EmptyState from '../shared/EmptyState';
-import HistoryWindowNotice from '../shared/HistoryWindowNotice';
-import { IconTrendingUp } from '../shared/icons';
-import { rangeReachesPastWindow, windowLabel } from '../shared/historyWindowCopy';
-import Card from '../shared/Card';
+import { VIEWER_ZONE } from '../../hooks/useStatsFromHistory';
+import { useTrendsOverview } from '../../hooks/useTrendsOverview';
+import { formatDay } from '../../utils/dateRange';
+import { exercisesForMuscle } from '../../utils/muscleSets';
+import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import Button from '../shared/Button';
+import Card from '../shared/Card';
+import EmptyState from '../shared/EmptyState';
+import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
+import OfflineDataNotice from '../shared/OfflineDataNotice';
+import RefreshIndicator from '../shared/RefreshIndicator';
+import Skeleton from '../shared/Skeleton';
+import { rangeReachesPastWindow, windowLabel } from '../shared/historyWindowCopy';
+import { IconTrendingUp } from '../shared/icons';
+import ActivityCard from './ActivityCard';
+import ConsistencyHeatmap from './ConsistencyHeatmap';
+import ExerciseList from './ExerciseList';
+import MuscleMapCard from './MuscleMapCard';
+import MuscleSheet from './MuscleSheet';
+import PeriodToggle from './PeriodToggle';
+import StreakSheet from './StreakSheet';
+import WorthALook from './WorthALook';
+import { periodWords } from './periodWords';
+import { trendsExercisePath } from './trendsRoutes';
 
+// Trends: one big chart leads (Nate, 2026-12-26), then the exercises behind it, anything worth a look, the muscles and
+// the calendar. Everything on it opens something: a bar, a day or a record its workouts in History, an exercise its own
+// page (TrendsExercisePage), a muscle the exercises that worked it.
 
-// One placeholder shape per real chart component below (ConsistencyHeatmap, WeeklyMetricChart,
-// ExerciseTrendChart) -- each mirrors that component's own padding/label/body dimensions so
-// nothing resizes when real data replaces it.
-function BarChartSkeleton() {
-  return (
-    <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '16px 12px 8px' }}>
-      <Skeleton width={130} height={13} style={{ margin: '0 8px 8px' }} />
-      <Skeleton width="100%" height={160} radius={8} />
-    </div>
-  );
-}
+// How many exercises the list shows before "All N exercises": enough to fill the column beside the muscles.
+const ROWS = 4;
+const ROWS_WIDE = 8;
 
-// The range toggle is this tab's controls row, so it sits --space-6 above the content it scopes,
-// like the controls blocks on History and PRs (design-system.md's "Vertical rhythm").
-const rangeRowStyle = { marginBottom: 'var(--space-6)' };
-
-function HeatmapSkeleton() {
-  return (
-    <Card size="dense">
-      <Skeleton width={170} height={13} style={{ marginBottom: 12 }} />
-      {/* 7 rows of 10px cells + 3px gaps + the month-label strip = 107px. */}
-      <Skeleton width="100%" height={107} radius={8} />
-    </Card>
-  );
-}
-
-// MuscleMapCard: its title row, then the two bodies (about 0.9x as tall as the card is wide) -- or,
-// with the muscle highlighter off, the two-line note that stands in for them.
-function MuscleMapSkeleton({ on }) {
-  return (
-    <Card size="dense">
-      <Skeleton width={190} height={13} style={{ marginBottom: 12 }} />
-      <Skeleton width="100%" height={on ? 300 : 64} radius={8} />
-    </Card>
-  );
-}
-
+// Each placeholder is about the size of the card it stands for, so little moves when the numbers arrive.
 function TrendsSkeleton({ muscleMapOn }) {
   return (
-    <div data-testid="trends-skeleton">
-      <div style={rangeRowStyle}>
-        <Skeleton width="100%" height={44} radius={12} />
-      </div>
-      <div className="summary-tiles">
-        <Card size="dense">
-          <Skeleton width={50} height={11} style={{ marginBottom: 8 }} />
-          <Skeleton width={90} height={20} />
-        </Card>
-        <Card size="dense">
-          <Skeleton width={70} height={11} style={{ marginBottom: 8 }} />
-          <Skeleton width={100} height={20} style={{ marginBottom: 2 }} />
-          <Skeleton width={120} height={13} />
-        </Card>
-        <Card size="dense">
-          <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
-          <Skeleton width={130} height={20} />
-        </Card>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
-        <HeatmapSkeleton />
-        <BarChartSkeleton />
-        <MuscleMapSkeleton on={muscleMapOn} />
-      </div>
+    <div data-testid="trends-skeleton" className="trends-page">
+      <Skeleton width="100%" height={48} radius={12} />
       <Card size="dense">
-        <Skeleton width={140} height={13} style={{ marginBottom: 12 }} />
-        <Skeleton width="100%" height={42} radius={12} style={{ marginBottom: 12 }} />
-        <Skeleton width={260} height={34} radius={10} style={{ marginBottom: 12 }} />
-        <Skeleton width="100%" height={200} radius={8} />
+        <Skeleton width={110} height={13} style={{ marginBottom: 12 }} />
+        <Skeleton width={170} height={38} style={{ marginBottom: 12 }} />
+        <Skeleton width="100%" height={172} radius={8} style={{ marginBottom: 16 }} />
+        <Skeleton width="100%" height={56} radius={12} />
+      </Card>
+      <Card size="dense">
+        <Skeleton width={190} height={13} style={{ marginBottom: 12 }} />
+        <Skeleton width="100%" height={280} radius={8} />
+      </Card>
+      {/* The two bodies, or, with the muscle highlighter off, the two-line note that stands in for them. */}
+      <Card size="dense">
+        <Skeleton width={190} height={13} style={{ marginBottom: 12 }} />
+        <Skeleton width="100%" height={muscleMapOn ? 300 : 64} radius={8} />
+      </Card>
+      <Card size="dense">
+        <Skeleton width={170} height={13} style={{ marginBottom: 12 }} />
+        <Skeleton width="100%" height={107} radius={8} />
       </Card>
     </div>
   );
 }
 
+// Keyed by person: a bar, a muscle or the streak left open is never carried to somebody else's numbers.
 export default function TrendsTab() {
-  const {
-    activePersonId,
-    trendsRangeWeeks,
-    setTrendsRange,
-    trendsExerciseId,
-    selectTrendsExercise,
-    trendsWeeklyMetric,
-    setTrendsWeeklyMetric,
-    trendsExerciseMetric,
-    setTrendsExerciseMetric,
-    bodyFigure,
-  } = useAppState();
+  const { activePersonId } = useAppState();
+  return <TrendsContent key={activePersonId} />;
+}
+
+function TrendsContent() {
+  const { activePersonId, trendsRangeWeeks: weeks, setTrendsRange, trendsWeeklyMetric, setTrendsWeeklyMetric, bodyFigure } =
+    useAppState();
   const { account, people } = useAuth();
+  const unit = account?.defaultUnit || 'lb';
   const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
   const nothingLogged = personName ? `No workouts logged yet for ${personName}.` : 'No workouts logged yet';
   const muscleMap = useMuscleMap();
+  const catalogById = useCatalogById();
+  const styles = useDistanceStyles();
+  const wide = useMediaQuery('(min-width: 700px)');
   const location = useLocation();
   const navigate = useNavigate();
-  const defaultUnit = account?.defaultUnit || 'lb';
+  const keepPlace = useKeepPlace();
 
-  // Deep link from a PR row's "View progress" (see PRsTab.jsx). Same router-state mechanism as
-  // History's `historyExerciseFilter`, consumed once and scrubbed for the same reason: React Router
-  // persists location.state into window.history.state, so without scrubbing it would reapply on
-  // reload and on Back -- and swUpdate's tryForceUpdate can force a reload on an ordinary tab
-  // switch.
-  //
-  // Read during RENDER, not in an effect, and handed straight to ExerciseTrendSection below. That
-  // ordering is load-bearing: effects run child-first, so ExerciseTrendSection's
-  // default-to-the-first-exercise effect would otherwise fire before this component's consume
-  // effect and briefly select the wrong exercise. Giving it a truthy exerciseId on the very first
-  // render makes that effect a no-op instead.
-  const [seed, setSeed] = useState(() => location.state?.trendsExerciseFocus?.exerciseId ?? null);
-  const [scrollPending, setScrollPending] = useState(() => !!location.state?.trendsExerciseFocus);
-
-  useEffect(() => {
-    if (!location.state?.trendsExerciseFocus) return;
-    // Persisting the arrival is deliberate, and this is the one place it differs from History's
-    // filter, which is ephemeral by design. The Trends exercise selection is a "where I left off"
-    // value; arriving here from a PR row IS leaving off on that exercise, so it should still be
-    // selected next time. After this dispatch the stored value equals the seed, which is what
-    // makes clearing the local copy below seamless rather than a flicker.
-    selectTrendsExercise(location.state.trendsExerciseFocus.exerciseId);
-    navigate(location.pathname, { replace: true, state: null }); // scrub the history entry
-    setSeed(null); // scrub our own copy
-    // One-shot consume-on-mount, not a reactive sync against location.state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // A deep link has to SCROLL, and nothing does that for free -- the same lesson the Handbook's
-  // hash links learned (.claude/rules/user-facing-help.md). A callback ref rather than a mount
-  // effect, following BillingTab's ?intent=pro anchor: this component returns a skeleton early
-  // while the overview loads, so the anchor does not exist on the first render and a mount effect
-  // would look for it once and never retry.
-  const scrollPendingRef = useRef(scrollPending);
-  scrollPendingRef.current = scrollPending;
-  const exerciseSectionRef = useCallback((node) => {
-    if (!node || !scrollPendingRef.current) return;
-    scrollPendingRef.current = false;
-    setScrollPending(false);
-    // jsdom computes no layout and defines no scrollIntoView -- degrade to "no scroll" rather
-    // than throwing. Only the e2e scrollY assertion can actually prove this one.
-    node.scrollIntoView?.({ block: 'start' });
-  }, []);
-
-  const { overview, muscleSets, loading, isFetching, isPaused, isError, updatedAt } = useTrendsOverview(
-    activePersonId,
-    trendsRangeWeeks,
-  );
+  const { overview, period, exercises, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
+    useTrendsOverview(activePersonId, weeks);
   const { historyWindow } = useHistoryWindow(activePersonId);
-
+  const windowStart = historyWindow?.windowStart ?? null;
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
-  // The range toggle is the control this notice qualifies, so when the selected range reaches back
-  // past the window, say so in those terms -- "All" promising five years while the charts stop at
-  // 90 days is the sharpest version of the problem. Inside the window (4wk, 12wk) the charts for
-  // that range really are complete, so the lead would be false and is left off.
-  //
-  // The notice still shows on those ranges, because the consistency grid is a FIXED trailing window
-  // that ignores the toggle entirely (see .claude/rules/trends.md) -- so it is clipped on every
-  // range, not just the wide one.
-  const trendsLead = rangeReachesPastWindow(trendsRangeWeeks, historyWindow?.windowStart)
-    ? `This range shows ${windowLabel(historyWindow?.windowStart)} on Free.`
-    : undefined;
-  const windowNotice = (
-    <HistoryWindowNotice plan={account?.plan} historyWindow={historyWindow} lead={trendsLead} />
+  // The bar read under the chart, by its first day; the latest until one is picked.
+  const [pickedBar, setPickedBar] = useState(() => location.state?.pickedBar ?? null);
+  const [muscle, setMuscle] = useState(null);
+  const [showingStreak, setShowingStreak] = useState(false);
+  const muscleExercises = useMemo(
+    () =>
+      muscle && exercisesForMuscle(digests, [...catalogById.values()], muscle.code, { weeks, zone: VIEWER_ZONE, now: Date.now() }),
+    [muscle, digests, catalogById, weeks],
   );
+
+  useRestoreListScroll(overview != null);
+
+  function open(path, state) {
+    keepPlace({ pickedBar });
+    navigate(path, { state });
+  }
+  const openExercise = (exerciseId) => open(trendsExercisePath(exerciseId), { from: 'trends' });
+  const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends' } });
 
   // Nothing held AND nothing coming. Trends is built on this device from the person's History
   // (useStatsFromHistory), so it works offline whenever History is here -- which it is for anyone
@@ -205,93 +137,130 @@ export default function TrendsTab() {
     return <TrendsSkeleton muscleMapOn={muscleMap.on} />;
   }
 
-  // Two genuinely different empty states. `weeks` only describes the SELECTED range, so keying the
-  // onboarding copy off it told someone with years of history that they'd never logged a workout
-  // the moment they clicked 4wk. hasAnyHistory is range-independent and separates the two.
-  const hasActivityInRange = overview.weeks.some((w) => w.workoutCount > 0);
-  if (!hasActivityInRange) {
-    // Someone who has never trained has no range to choose (Duet loop 5, N21): the toggle shows
-    // once there is anything at all, here or behind the Free window.
-    const neverTrained = !overview.hasAnyHistory && hiddenFromView === 0;
-    return (
-      <div>
-        {!neverTrained && (
-          <div style={rangeRowStyle}>
-            <RangeToggle weeks={trendsRangeWeeks} onChange={setTrendsRange} />
-          </div>
-        )}
-        {/* Three cases now, not two. "Try a wider range" is useless advice to someone on Free whose
-            wider ranges are exactly what the window is clipping -- widening the range cannot reach
-            what it is hiding, so saying so would send them in a circle. */}
-        {hiddenFromView > 0 ? (
+  const toggle = <PeriodToggle weeks={weeks} onChange={setTrendsRange} windowStart={windowStart} />;
+
+  // Nothing here at all. hasAnyHistory is read before the Free window and separates two cases:
+  // someone who has never trained, who has no range to choose (Duet loop 5, N21), and someone on Free
+  // whose workouts are all behind the window -- where "try a wider range" would send them in a circle.
+  if (!period.lastWorkout) {
+    if (overview.hasAnyHistory || hiddenFromView > 0) {
+      return (
+        <div className="trends-page">
+          {toggle}
           <EmptyState
             icon={IconTrendingUp}
-            title={`No workouts in the ${rangeEmptyLabel(trendsRangeWeeks)}`}
+            title={`No workouts in ${windowStart ? windowLabel(windowStart) : `the last ${weeks} weeks`}`}
             body="Earlier training is part of your full history."
-            action={windowNotice}
-          />
-        ) : neverTrained ? (
-          <EmptyState
-            fan={EMPTY_FAN}
-            title={nothingLogged}
             action={
-              <Button variant="primary" onClick={() => navigate('/app/log')}>
-                Log a workout
-              </Button>
+              <HistoryWindowNotice
+                plan={account?.plan}
+                historyWindow={historyWindow}
+                lead={rangeReachesPastWindow(weeks, windowStart) ? `This range shows ${windowLabel(windowStart)} on Free.` : undefined}
+              />
             }
           />
-        ) : (
-          <EmptyState
-            icon={IconTrendingUp}
-            title={overview.hasAnyHistory ? `No workouts in the ${rangeEmptyLabel(trendsRangeWeeks)}` : nothingLogged}
-            body={
-              overview.hasAnyHistory
-                ? 'Try a wider range.'
-                : 'Trends show up here after a few workouts.'
-            }
-          />
-        )}
-      </div>
+        </div>
+      );
+    }
+    return (
+      <EmptyState
+        fan={EMPTY_FAN}
+        title={nothingLogged}
+        action={
+          <Button variant="primary" onClick={() => navigate('/app/log')}>
+            Log a workout
+          </Button>
+        }
+      />
     );
   }
 
+  const words = periodWords(period, windowStart);
   return (
     <div>
       <RefreshIndicator show={isFetching && !loading} />
-      <OfflineDataNotice updatedAt={updatedAt} />
-      <div style={rangeRowStyle}>
-        <RangeToggle weeks={trendsRangeWeeks} onChange={setTrendsRange} />
+      <div className="trends-page">
+        <OfflineDataNotice updatedAt={updatedAt} />
+        {/* The control stays in view over what it changes, and lets go at the calendar, which it doesn't. */}
+        <div className="trends-page">
+          {toggle}
+          {/* 4 and 12 weeks are whole inside the Free window, so the heading names them; All is the window. */}
+          <HistoryWindowHeading
+            plan={account?.plan}
+            historyWindow={historyWindow}
+            period={period.all ? undefined : `Last ${weeks} weeks`}
+          />
+          {period.totals.workoutCount === 0 ? (
+            <Card as="section" size="dense" className="trends-none">
+              <h2>No workouts in the last {period.all ? '5 years' : `${weeks} weeks`}</h2>
+              <p>The last one was {formatDay(period.lastWorkout)}.</p>
+              {!period.all && (
+                <Button variant="secondary" onClick={() => setTrendsRange(ALL_WEEKS)}>
+                  {windowStart ? `See ${windowLabel(windowStart)}` : 'See everything'}
+                </Button>
+              )}
+            </Card>
+          ) : (
+            <>
+              <ActivityCard
+                period={period}
+                overview={overview}
+                metric={trendsWeeklyMetric}
+                onMetric={setTrendsWeeklyMetric}
+                unit={unit}
+                windowStart={windowStart}
+                named={!(windowStart && hiddenFromView > 0)}
+                picked={pickedBar}
+                onPick={setPickedBar}
+                onOpenDates={openDates}
+                onStreak={() => setShowingStreak(true)}
+              />
+              <div className="trends-columns">
+                <div className="trends-column">
+                  <ExerciseList
+                    exercises={exercises}
+                    period={words}
+                    count={wide ? ROWS_WIDE : ROWS}
+                    catalogById={catalogById}
+                    styles={styles}
+                    unit={unit}
+                    onOpen={openExercise}
+                  />
+                  <WorthALook
+                    notices={notices}
+                    unit={unit}
+                    windowStart={windowStart}
+                    onOpenExercise={openExercise}
+                    onOpenMuscle={setMuscle}
+                  />
+                </div>
+                {/* The body the person chose in an exercise's About sheet; male until they choose. */}
+                <MuscleMapCard
+                  muscleSets={muscleSets}
+                  period={words}
+                  onOpenMuscle={setMuscle}
+                  gender={bodyFigure ?? 'male'}
+                  muscleMap={muscleMap}
+                />
+              </div>
+            </>
+          )}
+        </div>
+        <ConsistencyHeatmap workoutDays={overview.workoutDays} onOpenDay={(date) => openDates({ from: date, to: date })} />
       </div>
-
-      {/* Directly under the toggle and above the cards: the toggle is the control making the
-          promise, and the cards are the numbers it qualifies. */}
-      {windowNotice}
-
-      <SummaryCards overview={overview} defaultUnit={defaultUnit} />
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
-        <ConsistencyHeatmap workoutDays={overview.workoutDays} />
-        <WeeklyMetricChart
-          weeks={overview.weeks}
-          metric={trendsWeeklyMetric}
-          onMetricChange={setTrendsWeeklyMetric}
-          defaultUnit={defaultUnit}
+      {showingStreak && (
+        <StreakSheet overview={overview} period={period} windowStart={windowStart} onClose={() => setShowingStreak(false)} />
+      )}
+      {muscle && (
+        <MuscleSheet
+          muscle={muscle}
+          exercises={muscleExercises}
+          period={words}
+          catalogById={catalogById}
+          onOpen={openExercise}
+          onClose={() => setMuscle(null)}
         />
-        {/* The body the person chose in an exercise's About sheet; male until they choose. */}
-        <MuscleMapCard muscleSets={muscleSets} weeks={trendsRangeWeeks} gender={bodyFigure ?? 'male'} muscleMap={muscleMap} />
-      </div>
-
-      <div ref={exerciseSectionRef} className="trends-exercise-anchor">
-        <ExerciseTrendSection
-          personId={activePersonId}
-          exerciseId={seed ?? trendsExerciseId}
-          onSelectExercise={selectTrendsExercise}
-          weeks={trendsRangeWeeks}
-          metric={trendsExerciseMetric}
-          onMetricChange={setTrendsExerciseMetric}
-          defaultUnit={defaultUnit}
-        />
-      </div>
+      )}
     </div>
   );
 }

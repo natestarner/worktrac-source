@@ -73,7 +73,7 @@ describe('OfflineBanner', () => {
     onlineManager.setOnline(false);
     renderBanner();
     expect(screen.getByRole('status')).toHaveTextContent(/offline/i);
-    expect(screen.getByRole('status')).toHaveTextContent(/sync when you reconnect/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Offline ?Saved on this device$/);
   });
 
   it('appears and clears as connectivity flips', () => {
@@ -151,7 +151,7 @@ describe('OfflineBanner', () => {
       });
 
       await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
-      await waitFor(() => expect(screen.queryByText(/waiting to sync/)).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('button', { name: /waiting to sync/ })).not.toBeInTheDocument());
     });
 
     it('discards just the one item from its own row', async () => {
@@ -169,7 +169,7 @@ describe('OfflineBanner', () => {
 
   // Success used to be communicated only by the banner vanishing. These four cover the one thing
   // that must be true of a confirmation: it appears exactly when the claim is true.
-  describe('"All caught up." when the outbox drains', () => {
+  describe('"All caught up" when the outbox drains', () => {
     it('confirms the drain, then withdraws itself', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       onlineManager.setOnline(false);
@@ -186,8 +186,8 @@ describe('OfflineBanner', () => {
         onlineManager.setOnline(true);
       });
 
-      expect(await screen.findByText('All caught up.')).toBeInTheDocument();
-      expect(screen.queryByText(/waiting to sync/)).not.toBeInTheDocument();
+      expect(await screen.findByText('All caught up')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /waiting to sync/ })).not.toBeInTheDocument();
 
       await act(async () => {
         vi.advanceTimersByTime(JUST_SYNCED_MS + 50);
@@ -200,7 +200,7 @@ describe('OfflineBanner', () => {
     it('says nothing on a mount that simply finds an empty outbox', () => {
       onlineManager.setOnline(true);
       renderBanner();
-      expect(screen.queryByText('All caught up.')).not.toBeInTheDocument();
+      expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
     });
 
     // Merely reconnecting is not evidence anything synced.
@@ -208,7 +208,7 @@ describe('OfflineBanner', () => {
       onlineManager.setOnline(false);
       renderBanner();
       act(() => onlineManager.setOnline(true));
-      expect(screen.queryByText('All caught up.')).not.toBeInTheDocument();
+      expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
     });
 
     // Queued writes are PAUSED offline and cannot succeed, so a drop to zero while offline means
@@ -227,16 +227,14 @@ describe('OfflineBanner', () => {
       // What logout does to the outbox, without tearing down the whole session.
       act(() => queryClient.getMutationCache().clear());
 
-      await waitFor(() => expect(screen.queryByText(/waiting to sync/)).not.toBeInTheDocument());
-      expect(screen.queryByText('All caught up.')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('button', { name: /waiting to sync/ })).not.toBeInTheDocument());
+      expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
     });
   });
 
-  // The banner is a flex row with a gap, so as separate children the count and its sentence read
-  // "1 change waiting to sync . They'll sync…", and on a phone the dot and "Offline:" each wrapped
-  // onto a line of their own. jsdom has no layout; one parent holding the dot and the whole sentence
-  // is the guard.
-  it('keeps the dot and the whole queued message in one run, so it wraps as a sentence with no gap before the full stop', async () => {
+  // One line in every state: the short words are what a phone has room for, and the count keeps its whole
+  // name for a screen reader.
+  it('shows the count in short, and names it in full', async () => {
     onlineManager.setOnline(false);
     const { queryClient } = renderBanner();
     act(() => {
@@ -246,18 +244,13 @@ describe('OfflineBanner', () => {
       });
     });
 
-    const countButton = await screen.findByRole('button', { name: '1 change waiting to sync' });
-    const run = countButton.parentElement;
-    expect(run.textContent).toBe('Offline: 1 change waiting to sync. It’ll sync when you reconnect.');
-    expect(run.firstElementChild).toHaveAttribute('aria-hidden', 'true'); // the dot
-  });
+    const count = await screen.findByRole('button', { name: '1 change waiting to sync' });
+    expect(count).toHaveTextContent(/^1 waiting$/);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Saved on this device');
 
-  // The same wrap, with nothing queued: the long offline sentence and its dot are one run too.
-  it('keeps the dot in the same run as the nothing-queued offline message', () => {
-    onlineManager.setOnline(false);
-    renderBanner();
-    const message = screen.getByText(/Your changes are saved on this device/);
-    expect(message.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    // The longer sentence is in the list it opens.
+    fireEvent.click(count);
+    expect(await screen.findByText(/send by themselves once you.re back online/)).toBeInTheDocument();
   });
 
   it('closes the outbox detail modal from its Done button', async () => {
@@ -305,14 +298,14 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
     try {
       probeReachability.mockResolvedValue(false);
       renderBanner();
-      expect(screen.queryByText('Your connection is back.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Signal’s back')).not.toBeInTheDocument();
 
       await act(() => vi.advanceTimersByTimeAsync(5000));
-      expect(screen.queryByText('Your connection is back.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Signal’s back')).not.toBeInTheDocument();
 
       probeReachability.mockResolvedValue(true);
       await act(() => vi.advanceTimersByTimeAsync(10000));
-      expect(screen.getByText('Your connection is back.')).toBeInTheDocument();
+      expect(screen.getByText('Signal’s back')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Go back online' })).toBeInTheDocument();
       expect(isOfflinePinned()).toBe(true);
       expect(screen.getAllByRole('status')).toHaveLength(1);
@@ -328,7 +321,7 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Go back online' }));
 
     await waitFor(() => expect(isOfflinePinned()).toBe(false));
-    expect(screen.queryByText(/Still can.t reach the server/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Still no signal')).not.toBeInTheDocument();
   });
 
   it('stays offline and explains why when the probe fails', async () => {
@@ -337,7 +330,7 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
 
     fireEvent.click(screen.getByRole('button', { name: 'Go back online' }));
 
-    expect(await screen.findByText(/Still can.t reach the server.*staying offline/)).toBeInTheDocument();
+    expect(await screen.findByText('Still no signal')).toBeInTheDocument();
     expect(isOfflinePinned()).toBe(true);
   });
 
@@ -353,8 +346,27 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
     await screen.findByRole('button', { name: '1 change waiting to sync' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Go back online' }));
-    await screen.findByText(/Still can.t reach the server/);
+    await screen.findByText('Still no signal');
 
     expect(screen.getByRole('button', { name: '1 change waiting to sync' })).toBeInTheDocument();
+  });
+
+  it('says the signal is back when it returns after a check that failed', async () => {
+    vi.useFakeTimers();
+    try {
+      probeReachability.mockResolvedValue(false);
+      renderBanner();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Go back online' }));
+      });
+      expect(screen.getByText('Still no signal')).toBeInTheDocument();
+
+      probeReachability.mockResolvedValue(true);
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(screen.getByText('Signal’s back')).toBeInTheDocument();
+      expect(screen.queryByText('Still no signal')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

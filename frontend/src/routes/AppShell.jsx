@@ -11,7 +11,7 @@ import { clearOnboardingPending, isOnboardingPending } from '../lib/onboardingPe
 import { useOfflineCacheWarming } from '../hooks/useOfflineCacheWarming';
 import { useAccountAccess } from '../hooks/useAccountAccess';
 import { usePhoneLayout } from '../hooks/usePhoneLayout';
-import { screenTitleFor } from '../utils/screenTitle';
+import { screenTitleFor, showsItsTitle } from '../utils/screenTitle';
 import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
@@ -411,11 +411,12 @@ export default function AppShell() {
           `screenTitleFor` returns null for a screen that draws its own <h1> (today only the
           Handbook), and then this renders NOTHING. Rendering it unconditionally put a hidden
           "Huddle Handbook" heading immediately above the visible one -- announced twice, and a
-          strict-mode violation for the two Handbook e2e specs. */}
+          strict-mode violation for the two Handbook e2e specs. The account-menu screens show theirs
+          (PageTitle.jsx), so there it is only the browser tab's name. */}
       {/* tabIndex -1: focusable from script but never a Tab stop, so the skip link and a dialog
           whose opener has gone (Modal.jsx) can move focus here. */}
       <main className="tab-panel" id="main-content" tabIndex={-1} style={{ margin: '0 auto' }}>
-        {screenTitle ? <h1 className="sr-only">{screenTitle}</h1> : null}
+        {screenTitle && !showsItsTitle(location.pathname) ? <h1 className="sr-only">{screenTitle}</h1> : null}
         {/* The browser tab and the screen reader's page name, from the same derivation as the h1
             (React 19 hoists <title> into <head>; index.html's "Huddle" is the fallback). A screen
             with its own heading names its own title too (HelpTab). */}

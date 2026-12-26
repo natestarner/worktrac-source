@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DatePickerSheet from './DatePickerSheet';
 import { IconCalendar } from './icons';
 import SearchInput from './SearchInput';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { formatDateRangeLabel } from '../../utils/dateRange';
 
 // Shared search + tag-filter chrome for History and PRs. Each tab instantiates its own
@@ -35,6 +36,9 @@ export default function ExerciseFilterBar({
   actions = null,
 }) {
   const [showDatePicker, setShowDatePicker] = useState(false);
+  // A 320px phone, with two buttons beside the field: a hint cut to "Search exerci" reads as a fault, so it
+  // shortens. The field's name does not.
+  const narrow = useMediaQuery('(max-width: 374px)');
   const dateSearch = typeof onDateRangeChange === 'function';
   const dateLabel = dateRange ? formatDateRangeLabel(dateRange) : '';
 
@@ -57,9 +61,9 @@ export default function ExerciseFilterBar({
     // design-system.md's "Vertical rhythm"). The rows inside used to carry their own 12/10/10px
     // margins, which is how the two tabs ended up with different gaps around the same component.
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-      {/* The search field and, on History, the calendar trigger to its right: one row, one
-          height. The field flexes; the trigger is a fixed 48px square stretched to match it. */}
-      <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+      {/* The search field, then the tab's own round buttons: the row Routines has, on every list
+          (Nate, 2026-12-26). */}
+      <div className="tool-row">
         <div style={{ flex: 1, minWidth: 0 }}>
           <SearchInput
             type="search"
@@ -68,7 +72,7 @@ export default function ExerciseFilterBar({
             autoCapitalize="none"
             autoCorrect="off"
             aria-label="Search exercises"
-            placeholder="Search exercises"
+            placeholder={narrow ? 'Search' : 'Search exercises'}
             value={text}
             onChange={(e) => onTextChange(e.target.value)}
             onClear={() => onTextChange('')}
@@ -84,7 +88,7 @@ export default function ExerciseFilterBar({
           // a dialog rather than acting in place.
           <button
             type="button"
-            className="date-search-trigger pressable"
+            className="tool-button pressable"
             data-active={dateRange ? '' : undefined}
             aria-label="Search by date"
             title="Search by date"
@@ -92,10 +96,10 @@ export default function ExerciseFilterBar({
             aria-expanded={showDatePicker}
             onClick={() => setShowDatePicker(true)}
           >
-            <IconCalendar size={20} />
+            <IconCalendar size={18} />
           </button>
         )}
-        {/* The caller's own control at the end of the row (History's ··· menu, Duet loop 4). */}
+        {/* The caller's own control at the end of the row (History's ··· menu, PRs' sort). */}
         {actions}
       </div>
 

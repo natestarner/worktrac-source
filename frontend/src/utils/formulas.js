@@ -142,11 +142,13 @@ export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlie
   const todays = todaysSets || [];
   const last = lastSession?.sets ?? [];
   const idx = last.length > 0 ? Math.min(todays.length, last.length - 1) : -1;
-  const candidates = [
-    ...last.slice(0, idx + 1).reverse(),
-    ...last.slice(idx + 1),
-    ...[...todays].reverse(),
-  ];
+  const fromLast = [...last.slice(0, idx + 1).reverse(), ...last.slice(idx + 1)];
+  const latestToday = [...todays].reverse();
+  // Cardio with a distance, once today has gone past last time's sets: today's latest, not last time's
+  // last one. A second run is a run like the one just finished; its old time and distance were a
+  // different run's. A lift keeps the clamp above, where the last set's weight is the plan.
+  const pastLastTime = distanceStyle != null && todays.length >= last.length;
+  const candidates = pastLastTime ? [...latestToday, ...fromLast] : [...fromLast, ...latestToday];
   const picked = candidates[0];
   const weighed = candidates.find((s) => !s.weightNotRecorded) ?? earlier?.weighed;
   const counted = candidates.find((s) => !s.repsNotRecorded) ?? earlier?.counted;

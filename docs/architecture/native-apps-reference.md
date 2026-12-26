@@ -506,7 +506,7 @@ contains it.
 - **"It starts" is read off the screen, not the console.** A healthy boot logs nothing, so the
   console cannot tell a working app from a blank one. `scripts/ios-maestro.sh` runs
   `e2e/mobile/launch.yaml` with Maestro, which reads the WebView through iOS accessibility: a
-  fresh install must reach "Log in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
+  fresh install must reach "Sign in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
   Keep that flow account-free and secret-free; it runs on every push.
 - **It gates TestFlight.** `mobile-release.yml` calls it (`workflow_call`) and its `ios` job
   `needs:` it, so a beta that can't start is never uploaded. On push it is still not a required
@@ -522,12 +522,31 @@ contains it.
   server died", Xcode 26.3 / iOS 26.2), failing good and broken builds alike before any step ran.
   `ios-maestro.sh` retries at once on "iOS driver not ready". In `mobile-ci.yml`'s launch gate a
   flow that ran and failed is never retried; `mobile-flows.yml` sets `RETRY_FAILED_FLOWS` (below). Its `--debug-output` (XCTest runner logs) is in the artifact.
-- **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Log in" is
+- **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Sign in" is
   visible`, and a good build passed in about a minute. A gate that can't fail guards nothing.
 - **`launch.yaml` relaunches the app ONCE if the login form hasn't appeared.** A fresh CI simulator
   has drawn a blank WebView (background colour, no watchdog fallback, so no JS ran) for over a
   minute while the same build booted fine in the screenshot step. A real boot failure fails the
   relaunch too, so it still gates; re-prove that with a broken-boot branch after changing the flow.
+
+## Pasting an emailed code
+
+The three places a code is typed (Confirm email, Reset password, Change your email) share `CodeInput`, and
+an ordinary paste is the only way in besides typing and the phone's own suggestion.
+
+- TestFlight 1.4 (2026-11-25): tapping the box brought up no Paste menu, and a pasted code arrived cut
+  short. Two causes. The box had `maxLength={6}`, which a browser applies to a paste before the app sees it
+  ("123 456" became "12345"). And the card was centered, so it jumped as the window shrank above the
+  keyboard, and iOS drops its menu when the box moves under it.
+- Both were fixed (`codeFromInput`; `.code-screen` holds the card at the top on a phone), but a "Paste code"
+  link added for it stayed. It read the clipboard itself, so iOS asked permission every time. Nate
+  called it clunky, and it went on 2026-12-26.
+- Seen on the simulator that day, iOS 26.5: with the keyboard up, which is how these screens open and how
+  they come back from Mail, one tap or a press anywhere in the box shows Paste. With the keyboard put away,
+  the first press opens the keyboard and the second shows Paste.
+- The flow that was meant to watch this never could: it tapped the LABEL, and Maestro's `setClipboard` left
+  the phone's clipboard empty, so "no Paste menu on two taps" proved nothing for a month.
+- Only a real phone can show iOS offering the code from Mail above the keyboard.
 
 ## `mobile-flows.yml`: the app, signed in, on the simulator
 
@@ -542,7 +561,7 @@ contains it.
 | `05-export-share-sheet` | Export opens the share sheet (it covers the app); flicking it away is not an error |
 | `06-history-pull-to-refresh` | History survives the pull (on only in installed apps, so no Playwright spec drives it) |
 | `10-siri-starts-a-routine` | Apple's Shortcuts app offers "Upper Push" and running it starts that routine in Huddle, running and from a cold start. Speech itself is only checked on a phone |
-| `08-paste-the-emailed-code` | Goes through Forgot password (sign-up's lower fields sit under the keyboard, where Maestro's taps hit keys). EVIDENCE more than gate: `08-after-two-taps.png` (no Paste menu on two taps, as on TestFlight 1.4) and `08-paste-bubble.png` (Paste code raises iOS's paste prompt). Maestro cannot read the screen while that prompt is up, so the pasted value is pinned by Playwright and the unit tests instead |
+| `08-paste-the-emailed-code` | Touch and hold the code box, tap iOS's own Paste, and the code is in it with the words around it gone; then the same with one tap after leaving the app and coming back. Goes through Forgot password (sign-up's lower fields sit under the keyboard, where Maestro's taps hit keys). The copied text is the flow's `# clipboard:` line, which `ios-maestro.sh` puts on the phone: Maestro's `setClipboard` only feeds its own `pasteText` |
 | `09-search-focus-holds` | Tapping the Log search opens the search SCREEN with its field focused: typing goes straight in with no tap on the field (build 40's layer failed exactly there), results draw under the field, one swipe with the keyboard up moves them, then with the keyboard put away (`pressKey: Enter` = the Search key, which blurs the field; never `hideKeyboard`, whose gesture opened a result) "+ Add your own exercise" is scrolled to and TAPPED and its dialog must open (60s scroll: 9-12s per swipe on the runner), Cancel closes it. ⚠️ Maestro counts an element behind the keyboard as visible -- a bare `scrollUntilVisible` passed with the button still under it -- so a reach check must end in a tap. App evidence: `[search] screen open, field focused true`. History: `docs/architecture/exercise-search-history.md` |
 | `07-rest-notification-permission` | The first rest that starts with no celebration asks iOS for permission (so the flow logs TWO sets: the first raises its "First …" card, which is never asked over): afterwards Settings > Apps > Huddle offers **Notifications** (iOS 27 has no top-level Notifications list; the row exists only once the app has asked -- the TestFlight symptom). The only flow launched with notifications **unset** (`NOTIFICATIONS: unset` into `subflows/sign-in.yaml`). Maestro accepts the system alert itself, so the alert is not the check |
 
@@ -620,7 +639,7 @@ contains it.
   Pick flows whose next field stays above the keyboard, or set values without it (the weight's
   `\+` in `log-a-set.yaml`). Typing a weight and then tapping Reps with the number pad up was
   unreliable on the runner for the same reason.
-- **Two traps that cost a round each:** `LoginPage` has a visually hidden `<h1>Log in</h1>` that iOS
+- **Two traps that cost a round each:** `LoginPage` has a visually hidden `<h1>Sign in</h1>` that iOS
   reports over the email field, so target the button `below: 'Forgot password\?'`; and on iOS
   Maestro's `hideKeyboard` presses the keyboard's Go key (submitting the login form) and cannot
   dismiss a numeric keypad at all. Don't use it here.

@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { isOfflineError } from '../api/client';
 import Spinner from '../components/shared/Spinner';
 import AccountPicker from '../components/auth/AccountPicker';
-import { authCardStyle, authPageStyle, errorBannerStyle, fieldLabelStyle } from '../components/auth/authStyles';
+import { errorBannerStyle, fieldLabelStyle } from '../components/auth/authStyles';
 import logoLight from '../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import PasswordInput from '../components/shared/PasswordInput';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
+import AuthScene from '../components/auth/AuthScene';
 
 /**
  * Where an invite link lands.
@@ -156,11 +157,12 @@ export default function JoinPage() {
   const accountName = invitation?.accountName;
 
   return (
-    <main style={authPageStyle}>
-      <form onSubmit={handleSubmit} style={authCardStyle}>
+    <main className="auth-page">
+      <AuthScene />
+      <form onSubmit={handleSubmit} className="auth-card auth-card--centered">
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-          <img src={logoLight} alt="Huddle" style={{ width: 216, maxWidth: '100%', height: 'auto', marginBottom: 32 }} />
+          <img src={logoLight} alt="Huddle" className="auth-logo" />
         </picture>
 
         <h1 style={headingStyle}>

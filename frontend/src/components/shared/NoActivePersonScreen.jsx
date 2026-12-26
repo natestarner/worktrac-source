@@ -79,7 +79,7 @@ export default function NoActivePersonScreen({ people }) {
               CriticalErrorFallback's: signing back in re-reads the people list from the server,
               which is the other thing that resolves this state. */}
           <a href="/login" className="btn btn-secondary btn-lg pressable">
-            Go to login
+            Go to sign in
           </a>
         </div>
       </div>

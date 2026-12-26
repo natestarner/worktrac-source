@@ -1,6 +1,7 @@
 import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
-import { authCardStyle, authPageStyle, errorBannerStyle } from './authStyles';
+import { errorBannerStyle } from './authStyles';
+import AuthScene from './AuthScene';
 
 /**
  * "Which household?" — shown between a proved credential and a live session.
@@ -35,14 +36,15 @@ export default function AccountPicker({
   error,
 }) {
   return (
-    <main style={authPageStyle}>
-      <div style={authCardStyle}>
+    <main className="auth-page">
+      <AuthScene />
+      <div className="auth-card auth-card--centered">
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
           <img
             src={logoLight}
             alt="Huddle"
-            style={{ width: 216, maxWidth: '100%', height: 'auto', marginBottom: 32 }}
+            className="auth-logo"
           />
         </picture>
 

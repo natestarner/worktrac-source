@@ -920,6 +920,8 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
   (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that
   says "This link isn't active", never a 403 that tells a stranger something exists.
+  That page still leads somewhere (Nate, 2026-12-26): signed out, what Huddle is, Start free and Sign in, which
+  don't come back to a dead link; signed in, "Go to your routines".
 - **Add makes the person's own copy and never a second one.** Your own routine, or a copy you already
   have (`findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc`), is answered with that routine and
   `alreadyHad: true` (Duet, B; Copy to... still makes another). The copy keeps the original name, the

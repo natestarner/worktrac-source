@@ -415,8 +415,38 @@ describe('TimedPlayer', () => {
     expect(play.addTime).toHaveBeenCalled();
   });
 
-  it('asks once before ending', () => {
+  // Nate, 2026-12-26: a routine ended before any of it was done opened a review with every line Skipped
+  // and "No sets to save". It just ends, and takes the empty workout it opened with it.
+  it('ends with no review when nothing has been done yet', () => {
     setRun(runAt(1, 1_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    const [message, onConfirm, options] = openConfirm.mock.calls[0];
+    expect(message).toBe("You haven't done any of it yet, so there's nothing to save.");
+    expect(options).toMatchObject({ title: 'End Intervals?', confirmLabel: 'End' });
+    onConfirm();
+    expect(play.end).not.toHaveBeenCalled();
+    expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
+    expect(play.clear).toHaveBeenCalledWith({ ended: true });
+  });
+
+  it('reviews a run with one set in it, even one logged from the Log page', () => {
+    setRun(runAt(3, 1_000, { results: { 0: { 7: { seconds: 2, skipped: true, set: { id: 5 } } } } }));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(openConfirm.mock.calls[0][0]).toMatch(/kept for the review/);
+  });
+
+  it('says what is left the way people do', () => {
+    setRun(runAt(1, 18_000));
+    mount();
+    // 42 seconds of the row and its rest; the plank waits for Done, so it has no time to add.
+    expect(document.querySelector('.player-progress-left')).toHaveTextContent(/^About 1 min left$/);
+  });
+
+  it('asks once before ending', () => {
+    setRun(runAt(1, 6_000));
     mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'End' }));
@@ -547,7 +577,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
     play.following = false;
     mount();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
-    expect(screen.queryByText("On Max's phone · Step 1")).toBeNull();
+    expect(screen.queryByText("On Max's phone", { exact: false })).toBeNull();
     expect(screen.queryByText(/On their own/)).toBeNull();
   });
 
@@ -568,7 +598,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
       view: { serverNow: now, members: [{ personId: 8, followState: 'following', seg: 1, lastSeenAt: now, joinedAt: now }] },
     };
     mount();
-    const row = screen.getByText("On Max's phone · Step 1");
+    const row = screen.getByText("On Max's phone · Step 1 of 2");
     // After the names and before the Next bar, in the order it is read out too (Duet loop 6).
     expect(document.querySelector('.player-stage').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('.player-dock').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

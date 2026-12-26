@@ -47,7 +47,7 @@ export default function DevLoginPage() {
         setChoice(needsChoice);
         return;
       }
-      // The saved return path (a shared routine's link), like Log in, so local testing follows the
+      // The saved return path (a shared routine's link), like Sign in, so local testing follows the
       // same path as a real sign-in (Duet loop 2, round 1). /app/log when there is none.
       navigate(takeAfterSignIn());
     } catch (err) {

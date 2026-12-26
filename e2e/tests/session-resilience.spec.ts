@@ -44,7 +44,7 @@ test.describe('Session resilience around a backend/DB outage', () => {
 
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Logging back in must stick (no bounce back to /login from a replay 401), and the
     // previously-stuck write must now drain for real with a fresh, valid token attached.

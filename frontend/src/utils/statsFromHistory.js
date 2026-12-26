@@ -263,18 +263,30 @@ function formatterFor(zone) {
   return formatters.get(zone);
 }
 
+// A workout's start is asked for once per exercise in it, by every fold Trends runs, and Intl is slow. Only
+// ISO strings are remembered: there are as many as there are workouts, where `now` is new every time.
+const rememberedDays = new Map();
+
 // Days since the epoch of the calendar date `instant` falls on in `zone`.
 export function localDay(instant, zone) {
+  if (typeof instant !== 'string') return calendarDay(instant, zone);
+  if (!rememberedDays.has(zone)) rememberedDays.set(zone, new Map());
+  const days = rememberedDays.get(zone);
+  if (!days.has(instant)) days.set(instant, calendarDay(instant, zone));
+  return days.get(instant);
+}
+
+function calendarDay(instant, zone) {
   const parts = Object.fromEntries(formatterFor(zone).formatToParts(new Date(instant)).map((p) => [p.type, p.value]));
   return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / DAY_MS;
 }
 
-const isoDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
-const mondayOf = (day) => day - ((new Date(day * DAY_MS).getUTCDay() + 6) % 7);
+export const isoDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+export const mondayOf = (day) => day - ((new Date(day * DAY_MS).getUTCDay() + 6) % 7);
 
 // ── one exercise, combined across the digests ─────────────────────────────────────────────────
 
-function combineExercise(digests, exerciseId) {
+export function combineExercise(digests, exerciseId) {
   let ex = null;
   for (const digest of digests) {
     const part = digest.exercises.get(exerciseId);

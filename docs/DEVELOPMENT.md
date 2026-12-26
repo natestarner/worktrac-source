@@ -84,8 +84,8 @@ Why one port is enough, and what had to change for it:
   (`APP_EMAIL_APP_URL`) and Stripe's return after checkout (`STRIPE_RETURN_URL`). The AI connector's
   addresses stay on localhost: an AI app's servers can't reach a tailnet anyway.
 - **Plain http, so not a "secure context".** The browser withholds a few APIs off localhost:
-  `crypto.randomUUID` (the app falls back, `utils/id.js`), the clipboard (Paste code and Copy hide
-  themselves), and service workers (`vite dev` registers none anyway). Apple and Google sign-in
+  `crypto.randomUUID` (the app falls back, `utils/id.js`), the clipboard (Copy hides
+  itself), and service workers (`vite dev` registers none anyway). Apple and Google sign-in
   need their real registered hosts, so use email and password on the phone.
 - **e2e stays on localhost** (`e2e.sh` sets `E2E_BASE_URL=http://localhost:<FRONTEND_PORT>`).
   Nothing in the suite depends on Tailscale being up.

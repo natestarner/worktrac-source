@@ -11,8 +11,8 @@ import { isTimedRoutine, stepSetCount } from './timedSteps';
 //     that is what tells the two bench positions of "bench, row, bench" apart -- sets are stored per
 //     exercise per session, so the session alone cannot say which position a set belongs to.
 //   - `loggedExerciseIds`: the exercises with at least one set in this session (useSessionEntries).
-//     Used ONLY to credit a set logged outside the routine (from the picker, or before it was
-//     started): it has no step, so it credits the exercise's FIRST position -- unless some position
+//     Used ONLY to credit a set logged outside the routine while it runs (from the picker): it has no
+//     step, so it credits the exercise's FIRST position -- unless some position
 //     of that exercise already has a logged step, in which case the routine knows where that
 //     exercise's work went.
 //
@@ -71,12 +71,18 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
 // routineLoggedSteps and routineSets, and the workout's session entries (useSessionEntries, still-queued sets
 // included). The ONE way LogTab's routine card and the session bar's routine question
 // (useRunningRoutine) derive it, so the two can never count a step differently.
-export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) {
+//
+// A routine starts fresh: only sets logged since it began count (Nate, 2026-12-26). One done earlier in
+// the same workout, by hand or in another routine, came up checked before anything was done in this one.
+// `routineRun` is the run (AppStateContext), absent on one started by an older build, which counts them all.
+export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets, routineRun }, sessionEntries) {
+  const began = Date.parse(routineRun?.startedAt ?? '');
+  const inThisRun = (set) => !(set.loggedAt && Date.parse(set.loggedAt) < began);
   return routineProgress(
     routine.exercises,
     routineIndex,
     routineLoggedSteps,
-    new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
+    new Set(sessionEntries.filter((entry) => entry.sets.some(inThisRun)).map((entry) => entry.exerciseId)),
     routineSets,
     isTimedRoutine(routine) ? [] : routine.exercises.map(stepSetCount),
   );

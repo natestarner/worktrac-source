@@ -11,6 +11,28 @@ thing the other two can't do: give you a number you'd actually consult mid-worko
 That framing decides what belongs here. A per-exercise session list at the bottom of the exercise
 card overlaps History slightly, on purpose — it's the context for the curve above it.
 
+## The 2026-12-26 redesign: one big chart leads
+
+Nate: "I think we need to give it more life", and the 4wk / 12wk / All control was awkward, because on a phone
+nothing it changes was in view when you tapped it. Five tiles, a weekly chart, a calendar and an exercise chart
+behind a menu became, in order:
+
+1. **One chart with one number**, the period's total, how it compares, and the bars. The five metrics are tiles under
+   it carrying their own totals, so they replaced the summary tiles as well as the switcher. The control stays
+   in view while the page scrolls.
+2. **Your exercises**, each with how it moved and its line, instead of one chart behind a menu. Each opens a page.
+3. **Worth a look**, muscles, and the calendar.
+
+Everything on the page opens what it is made of: a bar, a day or a record its workouts in History, a muscle its
+exercises, the streak when it began. Nate picked it from three designs, then four additions from a round of market
+research (what to look at, notes on the line, best at each rep count, and the dashed line for the period before).
+Left out with reasons: strength levels, badges, goal lines, streak reminders, sharing and leaderboards. A private
+monthly look back ("Your November") is wanted later, on its own.
+
+Given up knowingly: this month against last month's volume, which didn't follow the control. What's below is older; where a
+section names a chart that is gone (`WeeklyMetricChart`, `ExerciseTrendSection`, the summary tiles), its
+reasoning is why the new ones are as they are.
+
 ## The 2026-08-07 expansion
 
 Trends launched with 3 stat tiles, a workouts-per-week bar chart, a volume-per-week bar chart, and
@@ -195,8 +217,8 @@ quantile scale silently redefines what "dark" means whenever the data shifts, so
 people nor one person across two months can be compared — and comparison is most of the point in a
 household where a dad and his sons all use the app.
 
-It's also the only chart here not built with recharts. A day grid isn't a plot, and staying out of
-recharts means it's the one Trends chart that can be asserted on for real in jsdom.
+It was the first chart here not built with recharts, so the first that could be asserted on for real in
+jsdom. Since 2026-12-26 none are.
 
 ### Active time, and a day shaded by sets OR minutes (2026-12-04)
 
@@ -294,11 +316,10 @@ as a full set (which makes a bench-press-only week read as a triceps week) and o
   here. That line is the nudge the plan called for, not an error state.
 - **Shading is relative** to the most-worked muscle in the range, in four steps (`SHADE_STEPS`), so a
   light week still shows its shape and the darkest muscle is always the top row. Every shade is also
-  a row with a name and a number (nothing is said by colour alone). The rows' bars are **neutral
-  grey and solid** (2026-11-08): they used to carry the muscle tint at each row's shade, which put an
-  unblended red, pink at the low steps, beside the terracotta accent. Length already encodes the
-  count, so the colour stays on the bodies, in a brick tint (`--color-muscle`) from the accent's
-  hue family.
+  a row with a name and a number (nothing is said by colour alone). The rows' bars are **one solid peach**
+  (`--color-muscle-bar`; Nate, 2026-12-26): the consistency calendar's soft orange, so the page reads as one
+  set. They were near black, chosen on 2026-11-08 over the muscle tint faded by set count, whose low steps
+  went pink. Keep it one color for every row: the length is the reading and the number beside it is exact.
 - **Follows the range toggle**, unlike the consistency grid: "what have I been training lately" is a
   range question.
 - **The body is the person's `bodyFigure`** (chosen in an exercise's About sheet), male until chosen.
@@ -365,7 +386,7 @@ discovered.
 
 ## A session-level record names the work behind it
 
-"One session" was the entire caption for the Volume and Reps records, because `PrMeasureDto` sent
+"One workout" was the entire caption for the Volume and Reps records, because `PrMeasureDto` sent
 `weightLb`/`reps` as null for a session-level measure — correctly, since no single set is the
 answer. But the number alone was unreadable: nothing distinguished a genuine heavy day from ten
 junk sets of an empty bar.

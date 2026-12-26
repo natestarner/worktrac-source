@@ -3,9 +3,10 @@ import { registerHousehold } from './support/auth';
 import { logHoldAt, logSetButton, pickExercise, searchTrigger } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
+import { activityMetric, activityTotal } from './support/trends';
 
-// Active time (2026-12-04): the time recorded on sets, added up. Trends charts it as the weekly
-// "Time" option, and the consistency grid shades a day by its sets or its minutes, whichever is
+// Active time (2026-12-04): the time recorded on sets, added up. Trends' chart draws it as
+// "Time", and the consistency grid shades a day by its sets or its minutes, whichever is
 // darker. Both read the History this device holds with the workout in progress folded in (queued
 // sets included), so a long hold logged in ANY mode is on Trends at once, by one code path.
 //
@@ -26,8 +27,8 @@ async function openTrends(page: Page) {
 }
 
 async function showActiveTime(page: Page) {
-  await page.getByRole('group', { name: 'Weekly metric' }).getByRole('button', { name: 'Time', exact: true }).click();
-  await expect(page.getByText('Active time per week (min)', { exact: true })).toBeVisible();
+  await activityMetric(page, 'Time').click();
+  await expect(activityTotal(page)).toHaveText('26 min');
 }
 
 async function expectTodayShadedByMinutes(page: Page) {

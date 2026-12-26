@@ -344,8 +344,8 @@ renamed by migration before (V16, V34). A key survives a rename, and an installe
 keeps finding the file it shipped with. Why a table rather than a column: see the rule
 (`workout-data-model.md`), it is History's fingerprint.
 
-**The row.** A 56px tile on the drawings' cream ground (`--exercise-art-ground`, the same in dark
-mode, since the drawings need a light ground), the name, and one muted line: why it matched when the
+**The row.** A 56px tile on the drawings' cream ground (`--exercise-art-ground`, a dimmer cream in
+dark mode, never a dark one, since the drawings need a light ground), the name, and one muted line: why it matched when the
 name is not the reason, otherwise its main muscles (at most three), plus "Timed" for an exercise
 held for time. A household's own exercise shows the picture chosen for it, or the app's dumbbell when
 nobody chose one (an initial nobody asked for would read as a person, since the person switcher draws

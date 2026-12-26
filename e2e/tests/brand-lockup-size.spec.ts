@@ -57,6 +57,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme });
 
     test('the auth screen lockup keeps the vertical space it always occupied', async ({ page }) => {
+      // Taller than the default: a window 760px high or less gets a smaller logo on purpose
+      // (index.css, .auth-logo), so the whole form fits a small laptop.
+      await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto('/login');
       const box = await laidOutLogo(page);
 

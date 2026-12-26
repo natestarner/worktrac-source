@@ -28,12 +28,12 @@ test.describe('Password reset', () => {
     // The old password no longer works.
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 
     // The new password does.
     await page.getByLabel('Password', { exact: true }).fill('newpassword456');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });
 

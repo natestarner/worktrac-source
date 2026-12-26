@@ -225,6 +225,18 @@ gym basement was silently never celebrated.
     improvements on day one) was considered and deferred — add it on top if first workouts still pop
     too often.
   - The "New PR!" literal stays pinned for every other card (`PRCelebration.jsx` header).
+- **The "New PR!" card is a keepsake (Nate chose it 2026-12-26).** `NewPrCard.jsx` draws the exercise's
+  picture with the record's own symbol, ONE large number (est. 1RM whenever it fell, else the first
+  record), "Beat your best by 5 lb", and the other records as rows under it. With at least three workouts
+  that each raised that best, a second page, "Your climb", draws them (`PrClimbChart.jsx`): one dot per
+  workout, not per set, so a warm-up ladder doesn't read as six records.
+  - The gain and the climb come from `prCard.js#withGains`, read from the priors the detection already
+    holds and from `history` folded with today's sets, so both work with no signal. A prior that is
+    missing or in another measure gives no line rather than a wrong one. It is wrapped in its own
+    `try/catch`: a decoration must never cost anyone the celebration, or the set.
+  - On Free the climb starts at the 90-day window, and says "since <day>", never "all time".
+  - A tap on the front page closes the card like the scrim does; a tap on the climb page does not, and a
+    swipe only turns the page. All four exits work from both pages.
 - **Prior bests come from `exerciseSummary`, checked against `history` — never replaced by it.**
   `getSummary` applies no Free-tier window (unlike `getPrList`), so a Free household is never
   congratulated for beating a 90-day best; deriving the priors from the window-clamped `history`
@@ -307,6 +319,28 @@ is what was settled on (2026-10-04).
 - The view is local state stamped with `exercise.id` — every exercise opens on "Last time".
 - `overscroll-behavior-x: contain` on the strip is load-bearing: without it a swipe past the last
   page carries on into the browser's back/forward gesture.
+
+### One card: the sets, the record and the note (Dec 26, 2026)
+
+"Last time" and the record used to be two cards side by side. The record's was solid peach and stretched to
+match a long note, so the loudest thing on the page was an empty box, and a ten-set day with a note pushed
+Log set under the bottom bar. Nate picked one white card (screen 6 of the brand guide's twelve, "One card").
+
+- **The record** is one large number in the record color, with what it doesn't say on a line under it: "from
+  172.5 lb × 9" for an estimate, "with 112.5 lb" for a loaded hold. Cardio keeps its two lines.
+- **Columns go by the card's own width**, not the screen's: 52% at most for the record, 38% and no "from" at
+  345px and under, and under the sets at 295px and under (cardio's two records at 320px and under).
+- **Three rows of sets**, then "+5 more" (`CappedSetPills`). How many fit is worked out from the pills' own
+  widths (`utils/pillsThatFit.js`), so the ones past the third row stay in the page, `visibility: hidden` and
+  out of the flow. Don't draw a second, hidden copy to measure: every set would then be on the page twice.
+  Its tolerance is a fiftieth of a pixel on purpose: with half a pixel, two pills the browser had wrapped
+  still counted as one row at 390px, and the cap never came.
+- **Two lines of note**, then More (`LastWorkoutNote`). More and Less are one button, so a keyboard keeps its
+  place. On the target and best-volume pages the note is hidden but keeps its space.
+- Nothing measured (jsdom, no `ResizeObserver`) means everything shows.
+- The heights, at 402px: ten sets with a 1,000-character note is 185px, from 468.
+
+`e2e/tests/parity-summary-card.spec.ts` holds the ten-set case in every connectivity mode.
 
 ### Session volume is a CROSSING, not a flag — don't key it on a session id
 
@@ -570,7 +604,11 @@ register; that list is specifically for behaviour that differs by network state.
   the instant it started, and a draft persisted by a build that predates the floor.
 - The **Start/Stop timer** button is `variant="dark"`, not `secondary`. The input card is already
   `--color-surface` with a `--color-border` edge and `.btn-secondary` is that exact pair, so a
-  secondary button there is surface-on-surface and reads as a label rather than a control.
+  secondary button there is surface-on-surface and reads as a label rather than a control. It is
+  soft charcoal, 48px high with a stopwatch (a stop square while it runs), so Log set below it stays
+  the one big button. It was near-black and as tall as Log set, and the two competed (2.5, Nate).
+- **A very long name ends in "…" on Log set**, on a 320px phone too: `.log-set-button > span` holds
+  `Button`'s own wrapper to the button. Without it the words were cut off at both ends.
 
 ### The hold timer is wall-clock, and that is load-bearing
 
@@ -856,7 +894,11 @@ returns is preserved exactly.
   set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
 - **The Log page's top (Duet loop 4): routines in a sideways row, favorites as a grid.** "Start a
   routine" shows the first four routines (`ROUTINE_PREVIEW_COUNT`) as cards in a scroll-snap row;
-  with more than one, a "View all" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  with more than one, a "View all N" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  From six routines the row ends on `AllRoutinesCard`: "All 12 routines", the next three names and "and 5
+  more", one button to the same tab. Swiping to the end of four cards looked like the end of the list
+  (Nate, 2026-12-26). Five are all shown, so the card never stands in for just one. The row keeps its
+  place per person while the app is open (`useSideScroll`'s `placeKey`), so Back returns to the same card.
   It used to appear only past four, so on a desktop, where nothing swipes, a fourth card off the edge
   could not be reached at all (Nate, 2026-12-23). With a mouse the row also has arrows
   (`shared/ScrollArrows.jsx` over `hooks/useSideScroll.js`, shared with Explore's row). There is no
@@ -894,7 +936,9 @@ earlier exercise as complete.
 - **Done = the step index is in `PERSON_DEFAULTS.routineLoggedSteps`**, recorded synchronously when
   a set is logged for the current step's exercise (`ExerciseDetail`'s `onSetLogged` →
   `LogTab.handleSetLogged`). By index, for the duplicate-exercise reason above. A set logged
-  off-script credits the exercise's first position only when no position of it is recorded.
+  off-script credits the exercise's first position only when no position of it is recorded, and only when
+  it was logged since the routine began (`progressOfRun`, `routineRun.startedAt`): a second routine in the
+  same workout starts fresh, not with the first one's exercises already checked (Nate, 2026-12-26).
 - **⚠️ A recorded step must NOT also require its exercise to appear in `useSessionEntries`.** That
   looks like the way to un-green a step whose sets were deleted, and it was the first cut — but a
   set leaves `useSessionEntries` the moment its LOG_SET succeeds and returns only when `history`'s
@@ -1063,11 +1107,11 @@ save (phase 5), so in-player logging can later go through the same save path. It
   Minimize did nothing on a joined phone (found by `parity-follow-along.spec.ts`; pinned by
   `TimedPlayContext.test.jsx`, verified red). After 60s with nothing from the
   starter's phone it offers "Continue on your own" (`goOwnWay`): the run becomes this phone's, and
-  the starter's phone shows "Left at step N".
+  the starter's phone shows "Left · Step 4 of 5".
 - **The starter's phone keeps everyone in view** (`StarterPresence`, only when `play.role ===
   'starter'`: a phone that went its own way listed itself, Duet Dec 16): under the names, in the markup
   too, from Start (Duet Dec 17), a line per person and no sentence above them (Nate, Dec 22), from `groupRun.js#followerLines`: "Invited, not here yet",
-  "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4", "Finished on their own"
+  "On Sam's phone · Step 3 of 5", "On their own · Step 5 of 5", "Left · Step 4 of 5", "Finished on their own"
   (V151) or "Not connected" (10s without a check-in), in body text with a dot per state. They
   leave this phone's run (`away`: off the lanes, the Who's in it sheet says "On their own phone",
   Finish skips them), and its review says "Sam reviews and saves on their own phone" and saves and
@@ -1256,7 +1300,7 @@ The exercise's picture, its name and the favorite star share the first line
 muscles' names or "About this exercise", a chevron), which opens `ExerciseAboutSheet` (muscles on a
 body, front and back), and the labeled 40px actions **How-to / Note / Customize** (`.exercise-action`,
 44px tap area). They were a row of five icons until Duet loop 4. **Each keeps its old accessible name
-as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this session", "Customize
+as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this workout", "Customize
 this exercise"), and shows a short word.
 
 - **Fixed height, and nothing in it waits on data.** It renders synchronously from the props, and

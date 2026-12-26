@@ -41,7 +41,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - Back keeps a done step's earlier result aside (`undone`): a redo left as a skip gets it back; a redo
   done again wins.
 - Ending stamps each person's run once (`stampRoutineRunEnded`) and waits for review. Discard ends
-  everyone's routine and forgets the run.
+  everyone's routine and forgets the run; so does End when nobody has done anything yet
+  (`timedPlay.js#nothingDone`), with no review.
 
 ## What it shows
 

@@ -108,7 +108,7 @@ export function measureEntry(row, measure) {
     // The work behind a SESSION-level record, collapsed into runs server-side. Absent on a
     // set-level measure (which names its own set) and absent on any row restored from a query
     // cache written before this shipped -- hence the same optional chaining as everything else
-    // here, and the 'One session' fallback in formatPrMeasure.
+    // here, and the 'One workout' fallback in formatPrMeasure.
     sets: entry.sets ?? null,
     setCount: entry.setCount ?? 0,
     // Session volume is in the exercise's own unit (utils/sessionVolume.js), so the value is only
@@ -248,13 +248,13 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
     };
   }
 
-  // 'One session' is the FALLBACK, not the answer. It is what a row restored from a query cache
+  // 'One workout' is the FALLBACK, not the answer. It is what a row restored from a query cache
   // written before the breakdown shipped degrades to (resilience.md axis D), and what an
   // impossible empty session would produce. When the work is known, showing it is the point: a
   // volume record with no detail is unreadable, and unreadable is what let ten junk sets of an
   // empty bar look identical to a genuine heavy day.
   if (key === 'totalReps') {
-    return { value: `${entry.value} reps`, caption: formatPrBreakdown(entry, defaultUnit) ?? 'One session' };
+    return { value: `${entry.value} reps`, caption: formatPrBreakdown(entry, defaultUnit) ?? 'One workout' };
   }
 
   // In the exercise's own unit -- pounds, total reps for an unloaded exercise, total time for a
@@ -263,7 +263,7 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
   if (key === 'sessionVolume') {
     return {
       value: formatVolume(entry.value, entry.volumeKind ?? dtoVolumeKind(row), defaultUnit),
-      caption: formatPrBreakdown(entry, defaultUnit) ?? 'One session',
+      caption: formatPrBreakdown(entry, defaultUnit) ?? 'One workout',
     };
   }
 

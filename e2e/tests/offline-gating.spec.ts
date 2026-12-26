@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet, showMyRoutines } from './support/exercises';
-import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
+import { anyChangesWaiting, goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { historyAction, historyMenu } from './support/history';
 import { openAppSetting } from './support/appSettings';
 
@@ -21,7 +21,7 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
     await expect(outboxCountText(page, 1)).toBeVisible();
 
     await goOnline(page);
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
   });
 
   // In History's ··· sheet (Duet loop 4): disabled, and the reason is a visible line under each, since

@@ -29,7 +29,7 @@ every string was bold, so the eye had no path through a screen.
 | Tokens | `frontend/src/index.css` `:root` | Every value the UI draws with |
 | Interaction states | `index.css`, `.pressable` + `:focus-visible` | Hover, press, focus, reduced motion |
 | Component classes | `index.css` component layer | `.btn-*`, `.card`, `.input`, `.select-*`, `.seg`, `.chip`, `.icon-btn` |
-| React primitives | `components/shared/` | `Button`, `Card`, `Input`, `PasswordInput` (every password field: the show / hide eye), `Select`, `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` |
+| React primitives | `components/shared/` | `Button`, `Card`, `Input`, `PasswordInput` (every password field: the show / hide eye), `Select` (a few short choices), `ExerciseSelect` (one of a person's own exercises: pictures and a search), `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` |
 | Icons | `components/shared/icons.jsx` | Vendored Lucide paths |
 
 ## The brand mark
@@ -182,7 +182,14 @@ retired. Spend 700 sparingly or it stops meaning anything — which is exactly w
 
 ## Button hierarchy
 
-`primary` / `secondary` / `ghost` / `danger` / `danger-solid` / `dark`, in `sm` / `md` / `lg`.
+`primary` / `secondary` / `ghost` / `quiet` / `danger` / `danger-solid` / `dark`, in `sm` / `md` / `lg`.
+
+**Backing out is gray** (2.5): Cancel, Keep logging and the like are `quiet`. In the
+accent, "Cancel" competed with the button it stands beside.
+
+**The second strong button is soft charcoal** (`dark`, 2.5): the brand card's ground and cream words, the
+same in both themes, 8.0:1. It was near-black, which was the harshest thing on the Log page. `--color-dark`
+is still there for small tags; don't put it back under a button.
 
 **At most one `primary` visible per screen.** The History tab previously put "Log a past workout"
 (filled) directly beside "Export data" (outlined) — two equal-weight actions with two different
@@ -196,6 +203,49 @@ buttons are `IconButton` at 44px and keep their old text as `aria-label`.
 
 Minimum heights are the iOS 44px target (`sm` is 40px for dense contexts). The primary navigation
 was ~35px and the Trends switchers ~28px before this.
+
+## Page titles
+
+A page the bottom tabs don't name says its own name at the top: `PageTitle` (App settings and the pages
+inside it, Profile, Plan & billing, Clients, a client's check-ins, Contact us; 2.5, Nate's yes). A tab's own
+page has none, because the lit tab says it. Where one is drawn, `screenTitle.js#showsItsTitle` tells the
+shell to leave out its hidden `h1`, so a page never has two.
+
+## The signed-out screens
+
+Sign in, sign up, the code and password screens, invites and the household picker share one look, "Daylight"
+(2.5, Nate picked it 2026-12-26): `.auth-page` and `.auth-card` in `index.css`, and `AuthScene` beside them.
+
+| Width | What shows |
+|---|---|
+| under 600px | the form's card on the plain page, as before |
+| 600px and up | the same card, with the mark's circles around it |
+| 900px and up | two sides: the website's line and Huddle on a phone, then the form with no card |
+| 1200px and up | the line sits beside the whole phone, instead of above a phone that runs off the page |
+| 1800 x 900 and 2200 x 1200 | the form is drawn larger (`zoom`), so it doesn't look lost on a big monitor |
+
+- **The scene is decoration.** It is `aria-hidden` with an empty `alt`, the picture is lazy (a phone never
+  downloads it), and if it can't load the phone goes away and the form is untouched. Nothing about the form
+  may depend on it.
+- **The picture is the website's**, byte for byte: `marketing/assets/shots/device-iphone.jpg` and
+  `frontend/src/assets/device-iphone.jpg`. `marketing-demo-shots.mjs` saves both, and `check-marketing.sh`
+  check 17 fails when they differ. A new website picture therefore changes this page too, which is what Nate
+  asked for. It is a copy because the website is another origin.
+- **The phone's CSS is the website's** (`.device--iphone` in `marketing/styles.css`). Change the two together.
+- **The form is 400px wide beside the scene** because Google's own button can't be wider, so Sign in, Apple
+  and Google line up. In a short window (760px and under) the logo shrinks, so the form fits 1366 x 650.
+- **A photo or a short video could take the phone's place**: replace `PhonePicture` in `AuthScene.jsx` alone.
+  Nate would like one, but good pictures of people training together are hard to find. Stock ones were
+  turned down on 2026-12-26.
+- **The line's font file holds only the line's letters** (Barlow Bold, 4 KB). New words need a new
+  file, or the missing letters show in the system font:
+
+  ```bash
+  pyftsubset barlow-latin-700-normal.woff2 --text="One screen, everyone’s workout." \
+    --flavor=woff2 --layout-features=kern --output-file=frontend/src/assets/barlow-tagline.woff2
+  ```
+
+  The input comes from the npm package `@fontsource/barlow`; the license is `barlow-LICENSE.txt` beside it.
 
 ## Vertical rhythm
 
@@ -226,12 +276,11 @@ Two structural consequences:
 - **Top-of-tab actions are one row of equal secondary buttons** (History's "Log a past workout" /
   "Export data", Routines' "New routine" / "Reorder routines"). A lone text link on its own row
   costs as much height as a button row and is harder to hit. Trends' range toggle is that tab's
-  controls row, so it spans the width too.
+  controls row, so it spans the width too, and stays under the header as the page scrolls.
 - **Full-width actions are `Button` secondary**, not a hand-rolled grey fill — "+ Add your own
   exercise" and Settings' Export / Import were the last three drawn that way.
-- **Trends' summary tiles never leave a hole** (`.summary-tiles`): two columns with the last tile
-  spanning the row, three across only from 1000px, where a third of the content column fits the
-  volume tile's label and value without wrapping.
+- **Numbers that are also buttons are `MetricTiles`** (`.metric-tiles`): a number over its name, in the
+  segmented control's own look. Trends uses it to pick what a chart counts.
 
 ## Motion
 
@@ -333,7 +382,8 @@ Two smaller consequences worth knowing:
   field, note box or first stepper.
 
 `PRCelebration` is deliberately not a `Modal` — it is a transient celebration overlay, not a form,
-and click-anywhere is the right gesture for it.
+and click-anywhere is the right gesture for it (except on its "Your climb" page, where a tap is someone
+reading a graph). The card inside is `NewPrCard`; its story is in `log-screen.md`.
 
 ## Icons
 
@@ -357,7 +407,7 @@ Both test layers select controls by their accessible name, and they behave diffe
 
 - **Playwright** matches `getByRole(role, { name })` as a **case-insensitive substring** unless you
   pass `exact: true`. So a new control whose label *contains* an existing one on the same screen
-  ("Edit note for this session" beside "Edit") will break a `toHaveCount` assertion elsewhere.
+  ("Edit note for this workout" beside "Edit") will break a `toHaveCount` assertion elsewhere.
   Keep labels on one screen mutually non-containing.
 - **React Testing Library** matches the accessible name as a **full string**.
 - **RTL's `getByText` concatenates only DIRECT text-node children.** Splitting a string into spans
@@ -376,7 +426,4 @@ to `0px`. `theme-color` has light and dark variants and tracks `--color-bg`, not
 
 ## Deliberately not migrated
 
-The admin portal (separate chrome, internal-facing) and the Recharts internals in
-`ExerciseTrendChart` / `WeeklyMetricChart`. Their duplicated tooltip markup is worth a pass, but
-it's a distinct concern. (`WeeklyFrequencyChart` was a third copy until it folded into
-`WeeklyMetricChart` as its "Workouts" metric — see `docs/architecture/trends.md`.)
+The admin portal (separate chrome, internal-facing).

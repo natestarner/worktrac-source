@@ -72,7 +72,7 @@ describe('ProtectedRoute', () => {
     expect(screen.getByText('Huddle can’t reach the server')).toBeInTheDocument();
     // A real anchor, not a client-side navigate: signing in is what actually resolves this state,
     // and it must not depend on the router the stalled tree is sitting in.
-    expect(screen.getByRole('link', { name: 'Go to login' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
   });
 
   // The retry underneath never stopped, so recovery needs no interaction at all.

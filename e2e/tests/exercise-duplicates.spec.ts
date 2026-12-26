@@ -25,7 +25,7 @@ test.describe('duplicate exercises', () => {
 
     // Lands on the SAME exercise's detail screen -- not a second one, and not the picker.
     await expect(logSetButton(page)).toBeVisible();
-    await expect(page.getByText('Zorp Squat', { exact: true })).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Zorp Squat', { exact: true })).toBeVisible();
 
     // And there is still exactly one of it in the picker. `exact` because the chip's whole text is
     // the name; a substring match would also hit a suffixed sibling.

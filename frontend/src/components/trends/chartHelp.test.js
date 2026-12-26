@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONSISTENCY_HELP,
+  EXERCISE_LIST_HELP,
   MUSCLE_MAP_HELP,
   exerciseTrendHelp,
   prRecordHelp,
@@ -11,6 +12,7 @@ import { WEEKLY_METRICS } from './weeklyMetrics';
 
 const allHelp = [
   CONSISTENCY_HELP,
+  EXERCISE_LIST_HELP,
   MUSCLE_MAP_HELP,
   ...Object.keys(WEEKLY_METRICS).map(weeklyMetricHelp),
   ...Object.keys(EXERCISE_METRICS).map(exerciseTrendHelp),
@@ -24,8 +26,8 @@ describe('chart help copy', () => {
     expect(new Set(meanings).size).toBe(meanings.length);
   });
 
-  it('gives every weekly metric its own sentence about what a bar is', () => {
-    const meanings = Object.keys(WEEKLY_METRICS).map((m) => weeklyMetricHelp(m).lines[1]);
+  it('opens every activity metric’s help with its own sentence about what is counted', () => {
+    const meanings = Object.keys(WEEKLY_METRICS).map((m) => weeklyMetricHelp(m).lines[0]);
     expect(meanings.every(Boolean)).toBe(true);
     expect(new Set(meanings).size).toBe(meanings.length);
   });
@@ -33,8 +35,8 @@ describe('chart help copy', () => {
   it('says a session total is a total, and a best set is one set', () => {
     // The distinction the whole feature exists for: three metrics plot a single best set and two
     // plot a session total, and the chart itself gives no clue which you are looking at.
-    expect(exerciseTrendHelp('sessionVolume').lines[1]).toMatch(/session total, not one set/);
-    expect(exerciseTrendHelp('totalReps').lines[1]).toMatch(/session total, not one set/);
+    expect(exerciseTrendHelp('sessionVolume').lines[1]).toMatch(/all your sets of this exercise, not just one/);
+    expect(exerciseTrendHelp('totalReps').lines[1]).toMatch(/all your sets of this exercise, not just one/);
     expect(exerciseTrendHelp('heaviest').lines[1]).toMatch(/heaviest weight you touched/);
     expect(exerciseTrendHelp('bestSetVolume').lines[1]).toMatch(/single best set/);
   });
@@ -51,8 +53,8 @@ describe('chart help copy', () => {
     // See docs/incidents/2026-08-08-trends-hover-blank-page.md.
     expect(exerciseTrendHelp(undefined).lines[1]).toBe(EXERCISE_METRICS.est1rm.dotMeaning);
     expect(exerciseTrendHelp('nonsense').lines[1]).toBe(EXERCISE_METRICS.est1rm.dotMeaning);
-    expect(weeklyMetricHelp(undefined).lines[1]).toBe(WEEKLY_METRICS.workouts.barMeaning);
-    expect(weeklyMetricHelp('nonsense').lines[1]).toBe(WEEKLY_METRICS.workouts.barMeaning);
+    expect(weeklyMetricHelp(undefined).lines[0]).toBe(WEEKLY_METRICS.workouts.barMeaning);
+    expect(weeklyMetricHelp('nonsense').lines[0]).toBe(WEEKLY_METRICS.workouts.barMeaning);
   });
 
   it('gives every record its own sentence about what the PRs board is counting', () => {
@@ -64,8 +66,8 @@ describe('chart help copy', () => {
   it('carries the best-set / session-total distinction onto the PRs board too', () => {
     // Same reason the chart's copy does: nothing on the board says whether a number is one set or
     // a whole workout, and Volume vs Best set is the pair most easily conflated.
-    expect(prRecordHelp('sessionVolume').lines[1]).toMatch(/session total, not one set/);
-    expect(prRecordHelp('totalReps').lines[1]).toMatch(/session total, not one set/);
+    expect(prRecordHelp('sessionVolume').lines[1]).toMatch(/all your sets of this exercise, not just one/);
+    expect(prRecordHelp('totalReps').lines[1]).toMatch(/all your sets of this exercise, not just one/);
     expect(prRecordHelp('bestSetVolume').lines[1]).toMatch(/single best set/);
   });
 
@@ -110,19 +112,15 @@ describe('chart help copy', () => {
     expect(prRecordHelp('nonsense').lines[1]).toBe(EXERCISE_METRICS.est1rm.recordMeaning);
   });
 
-  it('keeps the five button labels mutually non-containing', () => {
-    // The three Trends "?" buttons are on one screen at once, and Playwright matches an accessible
-    // name as a case-insensitive SUBSTRING -- so one label containing another turns a single
-    // getByRole into a strict-mode violation. The PRs one is on its own screen, but it is checked
-    // against them here because four labels are only easy to compare where they sit together.
-    // See .claude/rules/frontend-core.md.
+  it('keeps the six button labels mutually non-containing', () => {
+    // Trends' four "?" buttons are on one screen at once, and Playwright matches an accessible name as a
+    // case-insensitive SUBSTRING, so one label containing another turns a single getByRole into a strict-mode
+    // violation. An exercise's page and the PRs board have one each, on their own screens, but labels are only easy
+    // to compare where they sit together. See .claude/rules/frontend-core.md.
     //
-    // This count dropping from five is the workouts-per-week chart folding into the weekly metric
-    // switcher: its "?" went with it. Adding a weekly METRIC must not add a label here -- they all
-    // share 'What the weekly totals chart shows', which is the point of the merge. The muscle map
-    // (2026-11-06) is a chart of its own, so its "?" is the fifth.
+    // Adding a METRIC must not add a label: the activity metrics share one, and so do an exercise's.
     const labels = [...new Set(allHelp.map((h) => h.label))];
-    expect(labels).toHaveLength(5);
+    expect(labels).toHaveLength(6);
 
     for (const a of labels) {
       for (const b of labels) {

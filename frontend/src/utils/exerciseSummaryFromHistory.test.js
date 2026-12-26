@@ -47,6 +47,22 @@ describe('deriveExerciseSummaryFromHistory', () => {
     expect(deriveExerciseSummaryFromHistory(history, SQUAT, null)).toEqual(EMPTY);
   });
 
+  // Editing an old workout, "Last time" showed one done since (Claude's regression, 2026-12-26).
+  it('stops at the past workout on screen, while the records stay all-time', () => {
+    const history = [
+      session(3, '2026-07-27T00:00:00Z', [entry(SQUAT, [{ weight: 185, reps: 5, unit: 'lb' }])]),
+      session(2, '2026-07-20T00:00:00Z', [entry(SQUAT, [{ weight: 125, reps: 5, unit: 'lb' }])]),
+      session(1, '2026-07-13T00:00:00Z', [entry(SQUAT, [{ weight: 115, reps: 5, unit: 'lb' }])]),
+    ];
+    const at = (id, startedAt) => deriveExerciseSummaryFromHistory(history, SQUAT, id, null, startedAt);
+
+    expect(at(2, '2026-07-20T00:00:00Z').lastSession.sessionId).toBe(1);
+    expect(at(1, '2026-07-13T00:00:00Z').lastSession).toBeNull();
+    expect(at(2, '2026-07-20T00:00:00Z').best.weight).toBe(185);
+    expect(lastKnownNumbers(history, SQUAT, 2, '2026-07-20T00:00:00Z').weighed.weight).toBe(115);
+    expect(lastKnownNumbers(history, SQUAT, 2).weighed.weight).toBe(185);
+  });
+
   it('picks the first (most-recent) session containing the exercise, since history is ordered most-recent-first', () => {
     const history = [
       session(3, '2026-07-27T00:00:00Z', [entry(SQUAT, [{ weight: 135, reps: 5, unit: 'lb' }], 'felt strong')]),

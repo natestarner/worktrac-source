@@ -14,7 +14,7 @@ import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
-import { KEEP_SAVED_WRITES_MS, markSetConfirmed } from './confirmedSets';
+import { KEEP_SAVED_WRITES_MS, markSetConfirmed, markSetDeleted } from './confirmedSets';
 
 // Bump when the shape of anything we cache changes incompatibly -- the persister discards a
 // restored cache whose buster doesn't match instead of hydrating stale/incompatible data.
@@ -952,7 +952,10 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     // serial scope ran it first) and carries the session in its response. Without that, this
     // invalidates the null-keyed entry while the create's own refetch of the REAL key may already
     // hold the deleted row, and it stays on screen.
-    onSettled: (_d, _e, vars) => reconcileSetChange(vars, vars.sessionId ?? landedSessionOf(client, vars.setId)),
+    onSettled: (_d, error, vars) => {
+      if (!error) markSetDeleted(vars.setId);
+      reconcileSetChange(vars, vars.sessionId ?? landedSessionOf(client, vars.setId));
+    },
   }));
 
   // Save/clear a note (blank clears it server-side). Natural idempotent upsert. A live note may

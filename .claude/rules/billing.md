@@ -48,7 +48,8 @@ Never build on an old `pro` spelling that means Plus. Don't "finish" Team's iner
   upgrade returns identical rows.
 - **PR detection uses full history even on Free**; only display is clamped. Routine reports clamp runs,
   never the count.
-- **The window must SAY it is clamping**, through `HistoryWindowNotice` only, from
+- **The window must SAY it is clamping**, through `HistoryWindowNotice.jsx` only (a line
+  over the list, the offer once at the end of History, a box in empty screens; never dismissible), from
   `GET /people/{id}/history-window`. The client never computes the window. Unknown plan, unanswered
   query or zero count render nothing.
 - **Copy says what the person HAS**: "show the last 90 days", never "hidden", "locked", "removed".

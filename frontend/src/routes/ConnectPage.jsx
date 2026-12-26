@@ -146,7 +146,7 @@ function ConsentForm({ requestKey, details }) {
           <Link to="/app/billing" className="btn btn-primary btn-md btn-full pressable">
             See what Plus includes
           </Link>
-          <Button fullWidth onClick={deny}>
+          <Button variant="quiet" fullWidth onClick={deny}>
             Cancel
           </Button>
         </div>
@@ -207,7 +207,7 @@ function ConsentForm({ requestKey, details }) {
           <Button variant="primary" fullWidth onClick={allow} disabled={chosen.size === 0 || !adult}>
             Allow
           </Button>
-          <Button fullWidth onClick={deny}>
+          <Button variant="quiet" fullWidth onClick={deny}>
             Cancel
           </Button>
         </div>

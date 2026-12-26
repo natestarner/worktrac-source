@@ -38,6 +38,7 @@ import {
   weightLb,
 } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
+import { withGains } from '../../utils/prCard';
 import {
   captionVolumeKind,
   crossesSessionVolume,
@@ -53,6 +54,7 @@ import { resolveRestTargetSeconds } from '../../utils/restTarget';
 import {
   deriveExerciseSummaryFromHistory,
   effectiveDistanceBests,
+  isBeforePast,
   lastKnownNumbers,
   mergeBestWithHistory,
   mergeBestVolumeSessionWithHistory,
@@ -72,6 +74,7 @@ import {
   formatDistanceNumber,
   formatPace,
   hasDistance,
+  isImplausiblePace,
   paceParts,
   paceRecordName,
   paceWord,
@@ -80,6 +83,8 @@ import {
 import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
+import CappedSetPills from './CappedSetPills';
+import LastWorkoutNote from './LastWorkoutNote';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import { EMPTIED, leaveNumberBox } from '../../utils/typedNumber';
@@ -100,13 +105,14 @@ import {
   IconPencil,
   IconPin,
   IconSliders,
+  IconStop,
+  IconTimer,
   IconStar,
   IconStarFilled,
   IconPlay,
   IconTrash,
 } from '../shared/icons';
 import Skeleton from '../shared/Skeleton';
-import SetPillRow from '../shared/SetPillRow';
 import PrBadge, { est1rmLabelForSet, prBadgeLabel, prBadgeTitle } from '../shared/PrBadge';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { exerciseMuscles } from '../../utils/muscles';
@@ -124,6 +130,8 @@ const MAX_HINT_SECONDS = 20;
 
 // A name past this many letters is drawn a size smaller (index.css, .exercise-detail-top--long).
 const LONG_NAME = 18;
+// And past this many, smaller again: three lines instead of four or five on a 320px phone.
+const LONGEST_NAME = 36;
 
 // How long the log button says "Set 3 logged" (showLogged).
 const LOGGED_MS = 1100;
@@ -141,6 +149,8 @@ export default function ExerciseDetail({
   tags = [],
   onPersonalizationChanged,
   editingSessionId,
+  // When the past workout being edited began, or null for today's: "Last time" is the workout before it.
+  editingStartedAt = null,
   // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
   goesInto = null,
   liveSession,
@@ -343,8 +353,8 @@ export default function ExerciseDetail({
     () =>
       historyLoading
         ? null
-        : deriveExerciseSummaryFromHistory(historyWithSaved, exercise.id, contextSessionId, liveSession?.startedAt),
-    [historyWithSaved, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt],
+        : deriveExerciseSummaryFromHistory(historyWithSaved, exercise.id, contextSessionId, liveSession?.startedAt, editingStartedAt),
+    [historyWithSaved, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt, editingStartedAt],
   );
 
   // Prefer the derived value once the live query has definitively given up -- paused (hard
@@ -819,10 +829,15 @@ export default function ExerciseDetail({
   // `summary` exactly as before, so first-load behaviour (em dash until the summary lands) is
   // unchanged; only WHICH last session is used once there is one. Always one of its two inputs, so
   // it is safe in the recording effect's dependency list below.
-  const lastSession = summary ? mergeLastSessionWithHistory(summary.lastSession ?? null, derivedSummary?.lastSession ?? null) : null;
+  //
+  // A summary kept on this device from before "Last time" stopped at the workout in view can still name a
+  // later one, so it is passed over here too.
+  const summaryLast =
+    summary?.lastSession && isBeforePast(summary.lastSession.startedAt, editingStartedAt) ? summary.lastSession : null;
+  const lastSession = summary ? mergeLastSessionWithHistory(summaryLast, derivedSummary?.lastSession ?? null) : null;
   const earlierNumbers = useMemo(
-    () => lastKnownNumbers(history, exercise.id, contextSessionId),
-    [history, exercise.id, contextSessionId],
+    () => lastKnownNumbers(history, exercise.id, contextSessionId, editingStartedAt),
+    [history, exercise.id, contextSessionId, editingStartedAt],
   );
   // This device's own History already says there is no earlier workout, so today's sets are all there is
   // to go by, without waiting for the summary to agree: under lie-fi it retries for seconds.
@@ -1168,10 +1183,26 @@ export default function ExerciseDetail({
     loggedTimer.current = setTimeout(() => setJustLogged(null), LOGGED_MS);
   }
 
-  function handleLogSet() {
+  function handleLogSet({ paceChecked = false } = {}) {
     // The button is disabled while a number is missing; this is the backstop for a keyboard Enter or a
     // click that raced the render.
     if (missing || leaveNumberBox()) return;
+    // A run nobody can run is asked about first, before anything below has started or been celebrated.
+    // Cancel leaves the numbers, and a running timer, as they were.
+    const going = {
+      ...distanceOf({ distance: shownDistance, distanceUnit }),
+      durationSeconds: holdRunning ? runningHoldElapsed : durationValue,
+    };
+    if (distanceStyle && !paceChecked && isImplausiblePace(going, distanceStyle)) {
+      openConfirm(
+        `${formatDistance(going.distance, going.distanceUnit)} in ${formatRestTime(going.durationSeconds)} is ${formatPace(going, distanceStyle)}. That looks too fast, so check the distance and the time.`,
+        () => {
+          handleLogSet({ paceChecked: true });
+        },
+        { title: `Is that ${paceWord(distanceStyle)} right?`, confirmLabel: 'Log it anyway', destructive: false },
+      );
+      return;
+    }
     // A running hold is the value being logged -- take it rather than the stale draft, and clear
     // the timer so the next set starts from zero.
     let loggedDuration = durationValue;
@@ -1298,10 +1329,9 @@ export default function ExerciseDetail({
               type,
               valueText: `${loggedWeight} ${defaultUnit}`,
               // The value IS the weight, so repeating it would say nothing -- the reps are the
-              // new information. Exactly the rule PRsTab's own "heaviest" branch follows, and it
-              // also keeps this caption distinct from the est.-1RM row's when both fire at once.
-              // On a hold reps are 0, so naming the record is the only honest caption there.
-              caption: isHold ? 'Heaviest load held' : `× ${loggedSet.reps}`,
+              // new information. The card reads "Top weight · for 8 reps". On a hold reps are 0,
+              // so naming the record is the only honest caption there.
+              caption: isHold ? 'Heaviest load held' : `for ${loggedSet.reps} ${loggedSet.reps === 1 ? 'rep' : 'reps'}`,
             };
           }
           if (type === 'sessionVolume') {
@@ -1363,7 +1393,33 @@ export default function ExerciseDetail({
             caption,
           };
         });
-        showCelebration({ exerciseName: exercise.name, prs: rows, firstTime: false });
+        showCelebration({
+          exerciseName: exercise.name,
+          picture: exercisePicture,
+          firstTime: false,
+          ...withGains(rows, {
+            set: loggedSet,
+            unit: defaultUnit,
+            distanceStyle,
+            volumeKind,
+            volumeAfter,
+            priors: {
+              best: effectiveBest,
+              heaviestLb: effectiveHeaviestLb,
+              longestDistance: distanceBests?.longestDistance,
+              bestPace: distanceBests?.bestPace,
+              volume: priorVolume,
+            },
+            history: historyWithSaved,
+            exerciseId: exercise.id,
+            current: {
+              sets: todaysSets,
+              sessionId: contextSessionId,
+              startedAt: editingStartedAt ?? liveSession?.startedAt ?? null,
+              past: !!editingSessionId,
+            },
+          }),
+        });
       }
     } catch {
       // Deliberately silent. There is nothing a person could do about it and nothing to retry;
@@ -1442,7 +1498,8 @@ export default function ExerciseDetail({
     clearVolumePrCelebrated(exercise.id);
   }
 
-  const lastLabel = shownLast ? formatDateLabel(toLocalDateStr(shownLast.startedAt)) : '';
+  // Never broken inside the date ("Dec / 20").
+  const lastLabel = shownLast ? formatDateLabel(toLocalDateStr(shownLast.startedAt)).replaceAll(' ', '\u00a0') : '';
   // Both read effectiveBest, not summary.best -- the card and the pills must agree with each other
   // and with the rows on screen, in every connectivity mode.
   //
@@ -1455,12 +1512,19 @@ export default function ExerciseDetail({
   const bestText = !effectiveBest
     ? 'No PR yet'
     : effectiveBest.durationSeconds != null
-      ? formatSetSpaced(effectiveBest)
+      ? formatRestTime(effectiveBest.durationSeconds)
       : Number(effectiveBest.weight) === 0
         ? `${effectiveBest.reps} ${effectiveBest.reps === 1 ? 'rep' : 'reps'}`
-        : `${effectiveBest.est1rm} ${effectiveBest.unit} (${formatSetSpaced(effectiveBest)})`;
-  // No "Best" prefix -- the record-tinted card already reads as a best against the plain "Last
-  // time" card beside it, and the word was pushing the date onto its own wrapped line on iPhone
+        : `${effectiveBest.est1rm} ${effectiveBest.unit}`;
+  // What the number doesn't say, on a line of its own under it: the set behind an estimate, or the load a
+  // hold was done with. "from" goes where the card is narrow (index.css, .best-set-from).
+  const bestSetText = !effectiveBest || !(Number(effectiveBest.weight) > 0)
+    ? null
+    : effectiveBest.durationSeconds != null
+      ? `with ${effectiveBest.weight} ${effectiveBest.unit || 'lb'}`
+      : <><span className="best-set-from">from </span>{formatSetSpaced(effectiveBest)}</>;
+  // No "Best" prefix -- the record's own colour already reads as a best against the plain "Last
+  // time" beside it, and the word was pushing the date onto its own wrapped line on iPhone
   // portrait once a name like "Est. 1RM" and a date both had to fit ("Best · Est. 1RM · Sep 12").
   // Named by the record the best set actually holds, through the same helper History's badge and
   // the PR overlay use, so the three cannot call one record different things.
@@ -1591,7 +1655,7 @@ export default function ExerciseDetail({
               Tapping it opens the About sheet; it is a pointer shortcut only (out of the tab order
               and hidden from screen readers), because the strip's About button is the named way
               there, and a second "About this exercise" would collide with it in tests. */}
-          <div className={`exercise-detail-top${exercise.name.length > LONG_NAME ? ' exercise-detail-top--long' : ''}`} style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-4)' }}>
+          <div className={`exercise-detail-top${exercise.name.length > LONG_NAME ? ' exercise-detail-top--long' : ''}${exercise.name.length > LONGEST_NAME ? ' exercise-detail-top--longest' : ''}`}>
           <div className="exercise-detail-top-inner">
           <div className="exercise-detail-head">
             <button
@@ -1619,11 +1683,12 @@ export default function ExerciseDetail({
           </div>
           <ExerciseAboutStrip
             muscles={muscles}
+            tags={exercise.tags}
             onOpen={() => setShowAboutSheet('about')}
             actions={<>
             {/* Labeled 40px buttons (Duet loop 4), replacing a row of icons. Each keeps its old
                 accessible name verbatim as its aria-label -- e2e selects them by "Show how-to
-                video", "Edit note for this session" and "Customize this exercise" -- and shows a
+                video", "Edit note for this workout" and "Customize this exercise" -- and shows a
                 short word. No How-to button without a video.
                 Not wrapped: watching a video is not a write, so it is anyone's to do on any screen.
                 ⚠️ No label here may contain "Done" (or any other label on this screen): Playwright
@@ -1640,7 +1705,7 @@ export default function ExerciseDetail({
                 type="button"
                 className={`exercise-action pressable${sessionNote ? ' exercise-action--on' : ''}`}
                 onClick={() => setShowSessionNoteModal(true)}
-                aria-label={sessionNote ? 'Edit note for this session' : 'Add a note for this session'}
+                aria-label={sessionNote ? 'Edit note for this workout' : 'Add a note for this workout'}
               >
                 <IconNote size={16} />
                 Note
@@ -1683,16 +1748,6 @@ export default function ExerciseDetail({
           />
           </div>
           </div>
-          {exercise.tags?.length > 0 && (
-            <div style={{ marginBottom: 18 }}>
-              {exercise.tags.map((tag) => (
-                <span key={tag.id} className="tag-label">
-                  {tag.name}
-                </span>
-              ))}
-            </div>
-          )}
-
           {/* Second entry point to the same modal -- wrapping only the "..." button would be
               cosmetic. */}
           {exercise.note && (
@@ -1727,16 +1782,20 @@ export default function ExerciseDetail({
           {!ready && (
             // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
             // the whole page wider than a 320px screen until the numbers loaded.
-            <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
-              <div className="summary-card" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
-                <Skeleton width={90} height={11} style={{ marginBottom: 8 }} />
-                <Skeleton width={110} height={20} />
-              </div>
-              <div className="summary-card" style={{ background: 'var(--color-record-bg)', border: '1px solid var(--color-record-border)', borderRadius: 'var(--radius-lg)' }}>
-                {/* 110, not 90: this label carries a date ("Est. 1RM · Sep 12"), and a skeleton
-                    narrower than the text it stands in for makes the card jump on load. */}
-                <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
-                <Skeleton width={130} height={20} />
+            <div className="summary-card-frame">
+              <div className="summary-cards-grid">
+                <div className="summary-card">
+                  <Skeleton width={70} height={11} style={{ marginBottom: 8 }} />
+                  <Skeleton width="85%" height={22} style={{ marginBottom: 6 }} />
+                  <Skeleton width="60%" height={12} />
+                </div>
+                <div className="summary-card summary-card--record">
+                  {/* As wide as the label it stands in for ("Est. 1RM · Sep 12"), or the hairline
+                      moves when the numbers load. */}
+                  <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
+                  <Skeleton width={74} height={22} style={{ marginBottom: 6 }} />
+                  <Skeleton width={90} height={12} />
+                </div>
               </div>
             </div>
           )}
@@ -1768,15 +1827,10 @@ export default function ExerciseDetail({
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
           {ready && (cardPages.length > 0 || effectiveBest) && (
-            <div
-              className="summary-cards-grid"
-              // Only a target: the best card waits for the first set, so this one has the row to itself.
-              style={{ display: 'grid', gridTemplateColumns: effectiveBest || !target ? '1fr 1fr' : 'minmax(0, 1fr)' }}
-            >
-              <div
-                className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}
-                style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
-              >
+            <div className="summary-card-frame">
+            {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
+            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`}>
+              <div className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}>
                 {cardPages.length > 1 ? (
                   <>
                     {/* Its pages side by side in a horizontal scroll-snap strip: a swipe (or a
@@ -1821,7 +1875,12 @@ export default function ExerciseDetail({
                             {/* The best-volume day is usually the many-sets one, and one pill per
                                 set stacks a column down a half-width card. Collapsed into runs, as
                                 the PRs board shows this same record. */}
-                            <SetPillRow sets={session.sets} style={{ marginTop: 2 }} collapseRuns={isBest} />
+                            <CappedSetPills
+                              key={exercise.id}
+                              sets={session.sets}
+                              collapseRuns={isBest}
+                              distanceStyle={distanceStyle}
+                            />
                             {/* The date lives here rather than on the label, which has to share
                                 its row with the pager pill -- and beside it the total, which is
                                 what "best volume" is best at. */}
@@ -1829,7 +1888,6 @@ export default function ExerciseDetail({
                               {formatDateLabel(toLocalDateStr(session.startedAt))}
                               {captionVolume(session.sets, cardVolumeKind, defaultUnit)}
                             </div>
-                            {!isBest && session.note && <LastSessionNote note={session.note} />}
                           </div>
                         );
                       })}
@@ -1858,30 +1916,24 @@ export default function ExerciseDetail({
                       )}
                     </div>
                     {shownLast ? (
-                      <SetPillRow sets={shownLast.sets} style={{ marginTop: 2 }} distanceStyle={distanceStyle} />
+                      <CappedSetPills key={exercise.id} sets={shownLast.sets} distanceStyle={distanceStyle} />
                     ) : (
                       <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>No sets yet</div>
                     )}
-                    {shownLast?.note && <LastSessionNote note={shownLast.note} />}
                   </>
                 )}
               </div>
-              {/* Record-tinted only once there IS a record: "No PR yet" on the record colour read as
-                  a record (1.5 test pass). Until then it is the plain card "Last time" is. */}
+              {/* The record's color only once there IS a record: "No PR yet" in it read as a record
+                  (1.5 test pass). */}
               {(effectiveBest || !target) && (
-              <div
-                className="summary-card"
-                style={effectiveBest
-                  ? { background: 'var(--color-record-bg)', border: '1px solid var(--color-record-border)', borderRadius: 'var(--radius-lg)' }
-                  : { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
-              >
+              <div className={`summary-card summary-card--record${effectiveBest ? '' : ' is-empty'}`}>
                 {/* The separator belongs to the date, for the same reason it does on the "Last
-                    time" tile: a best merged from a set that predates this field (a query cache
+                    time" side: a best merged from a set that predates this field (a query cache
                     written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
-                    middot dangling off the end of the card. */}
-                <div style={{ ...cardLabelStyle, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>
-                  {bestCardLabel}
-                  {bestDateLabel && ` · ${bestDateLabel}`}
+                    middot dangling. Two pieces, so a narrow card breaks between them. */}
+                <div className="summary-record-label" style={cardLabelStyle}>
+                  <span>{bestCardLabel}{bestDateLabel && ' ·'}</span>
+                  {bestDateLabel && <span> {bestDateLabel}</span>}
                 </div>
                 {distanceRecords ? (
                   <ul className="distance-records">
@@ -1895,10 +1947,21 @@ export default function ExerciseDetail({
                     ))}
                   </ul>
                 ) : (
-                  <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
+                  <div className="summary-card-value summary-record-value">
+                    {bestText}
+                    {bestSetText && <span className="best-set"> {bestSetText}</span>}
+                  </div>
                 )}
               </div>
               )}
+            </div>
+            {shownLast?.note && (
+              <LastWorkoutNote
+                key={exercise.id}
+                note={shownLast.note}
+                hidden={cardPages.length > 1 && cardPages[lastCardPage].view !== 'last'}
+              />
+            )}
             </div>
           )}
 
@@ -2039,13 +2102,14 @@ export default function ExerciseDetail({
                 variant="dark", NOT secondary: this card is already --color-surface with a
                 --color-border edge, and .btn-secondary is that exact pair -- so a secondary button
                 here is surface-on-surface and reads as a label rather than a control. `dark` is a
-                solid filled chip, unmistakably tappable and unmistakably not the accent action.
-                size="lg" matches the Log set button's height so the two read as a stack of
-                controls, and the wrapper's margin keeps them from touching. */}
+                solid soft charcoal, unmistakably tappable and unmistakably not the accent action.
+                .hold-timer-button makes it shorter than Log set, so there is one big button here and
+                not two (Nate picked it from five looks, 2026-12-26). */}
             {isDuration && (
               <div style={{ marginBottom: 'var(--space-3)' }}>
                 <ReadOnlyWrap personId={personId}>
-                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth aria-label={holdRunning ? 'Stop timer' : undefined}>
+                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth className="hold-timer-button" aria-label={holdRunning ? 'Stop timer' : undefined}>
+                  {holdRunning ? <IconStop size={20} /> : <IconTimer size={20} />}
                   {holdRunning ? `Stop timer · ${formatRestTime(runningHoldElapsed)}` : 'Start timer'}
                 </Button>
                 </ReadOnlyWrap>
@@ -2076,7 +2140,7 @@ export default function ExerciseDetail({
                 must never be able to log a set onto somebody else's history. */}
             <ReadOnlyWrap personId={personId}>
             <Button
-              onClick={handleLogSet}
+              onClick={() => handleLogSet()}
               variant="primary"
               size="lg"
               fullWidth
@@ -2387,7 +2451,7 @@ export default function ExerciseDetail({
 
       {showSessionNoteModal && (
         <ExerciseNoteModal
-          title="Note for this session"
+          title="Note for this workout"
           subtitle="Just for today's workout. It shows again next time, in your Last time card."
           initialNote={sessionNote || ''}
           onClose={() => setShowSessionNoteModal(false)}
@@ -2474,27 +2538,6 @@ function TargetPage({ target, logged, paged = false }) {
         </div>
       )}
     </>
-  );
-}
-
-// The note left on the last session, under its sets on the "Last time" card -- in both the plain
-// card and the paged one, so it lives here once.
-function LastSessionNote({ note }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 'var(--space-1)',
-        fontSize: 'var(--text-xs)',
-        fontStyle: 'italic',
-        color: 'var(--color-muted)',
-        marginTop: 'var(--space-1)',
-      }}
-    >
-      <IconNote size={12} style={{ marginTop: 2 }} />
-      <span>{note}</span>
-    </div>
   );
 }
 

@@ -23,7 +23,7 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
             who was online (Duet, 2026-12-18). */}
         {online
           ? 'These are sending now.'
-          : <>These will send automatically once you&rsquo;re back online.</>}
+          : <>Saved on this device. They&rsquo;ll send by themselves once you&rsquo;re back online.</>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', maxHeight: '50vh', overflowY: 'auto' }}>
         {items.length === 0 && (

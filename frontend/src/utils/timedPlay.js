@@ -500,6 +500,14 @@ export function roundsDone(run, baseIndex) {
   return { done: rounds.filter(did).length, of: rounds.length };
 }
 
+// Whether a run that is over has nothing in it to save or show: no step anyone did, and none logged
+// from the Log page along the way (`set`).
+export function nothingDone(run) {
+  return Object.values(run.results ?? {}).every((byPerson) =>
+    Object.values(byPerson ?? {}).every((r) => !r || (r.skipped !== false && !r.set)),
+  );
+}
+
 // Whether a step was left with nobody having done it.
 export function wasSkipped(run, index) {
   const results = Object.values(run.results?.[index] ?? {});

@@ -83,7 +83,8 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 
 - **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
-  recorded synchronously. An off-script set credits the first position only if none is recorded.
+  recorded synchronously. An off-script set credits the first position only if none is
+  recorded, and only if logged since the routine began: a routine starts fresh.
   **A step with a target number of sets is done at that many**, counted from `routineSets` (sets logged
   at that step in this run, nothing from outside it); its picture reads ×3, 1/3, then the check.
 - **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
@@ -145,7 +146,12 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 
 ## The strip under the name (`ExerciseAboutStrip`) and previews
 
-- **Fixed height; nothing in it waits on data.** The steppers sit below it.
+- **Nothing in it waits on data**, so its height is settled at first paint. The steppers sit below it.
+- **Under 640px everything above Log set is compact** (Nate, 2026-12-26: Log set was behind the bottom bar
+  in Safari): 48px picture, tags beside the muscles or on ONE line under them, the record's set on a line of
+  its own. A hairline parts the tags from the muscles (Nate: "clearly delineate"); it goes when they wrap.
+  From the start, not after the first set: shrinking on the tap would move Log set under the thumb.
+- Only the muscles are the About button; the tags after them are plain text. Long names show whole, smaller.
 - Muscles, picture (`imageKey`) and video come from the CATALOG row, looked up by id and passed in.
   Absent fields are empty, never an error. The picker row carries none of them.
 - The picture is a pointer shortcut only (`aria-hidden`, `tabIndex={-1}`): a second named "About"

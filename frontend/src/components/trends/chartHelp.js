@@ -2,12 +2,12 @@
 // the "?" (components/shared/ChartHelp.jsx) on every chart header.
 //
 // These exist because the charts answer questions that LOOK obvious and aren't:
-//   - the line chart plots one dot per SESSION, not per day, so two workouts in a day give two
-//     dots stacked on the same date label;
+//   - an exercise's line plots one dot per SESSION, not per day, so two workouts in a day give two
+//     dots;
 //   - what that dot measures changes with the metric switcher, and two of the five metrics are
 //     session totals rather than a best set;
 //   - PR dots track estimated 1RM whatever metric is on screen (a PR is a fact about the session,
-//     not about the current view -- see ExerciseTrendChart.jsx);
+//     not about the current view);
 //   - the heatmap deliberately ignores the range toggle.
 //
 // The per-metric sentence lives on the metric spec itself (`dotMeaning` / `barMeaning`) and is
@@ -15,9 +15,9 @@
 // .claude/rules/trends.md about the tooltip that blanked the page on an unrecognized metric.
 //
 // Each `label` is the "?" button's accessible name. They must stay mutually non-containing:
-// Playwright matches an accessible name as a case-insensitive SUBSTRING, and the four Trends ones
-// are on screen at once. prRecordHelp's label lives here with them even though it renders on the
-// PRs tab, because checking four labels against each other is only easy where they sit side by
+// Playwright matches an accessible name as a case-insensitive SUBSTRING, and the Trends ones are
+// on screen at once. prRecordHelp's label lives here with them even though it renders on the
+// PRs tab, because checking them against each other is only easy where they sit side by
 // side -- and that check is what chartHelp.test.js does.
 // Both specs come from the metric-table modules, never from the chart components -- the charts
 // import this file, so reaching back into one would close an import cycle.
@@ -30,7 +30,7 @@ export const CONSISTENCY_HELP = {
   lines: [
     'One square per day, oldest on the left. The darker the square, the more you did that day: by sets, or by minutes of active time (holds, carries, cardio), whichever is more.',
     'This grid is always the last 6 months. The range buttons at the top of the tab do not change it.',
-    'Tap a square for that day’s totals.',
+    'Tap a square for that day’s totals, then See workout to open it in History.',
   ],
 };
 
@@ -46,30 +46,42 @@ export const MUSCLE_MAP_HELP = {
   ],
 };
 
+// The chart at the top. The bucketing and the comparison are shared by every metric; what is counted is the
+// barMeaning's, where it can differ.
 export function weeklyMetricHelp(metric) {
   const spec = weeklyMetricSpec(metric);
   return {
-    label: 'What the weekly totals chart shows',
+    label: 'What the activity chart shows',
     title: weeklyMetricTitle(spec),
-    // Only the week bucketing is shared by every metric now. "…adding up every exercise you
-    // did that week" used to live on this line, and it is false of Workouts -- that bar counts
-    // sessions and is indifferent to how many exercises are inside them. The scope of each bar
-    // moved onto the barMeanings, where it can differ per metric.
-    lines: ['One bar per week, starting Monday.', spec.barMeaning],
+    lines: [
+      spec.barMeaning,
+      'The big number is the whole time you picked, compared with the same length of time just before it.',
+      'One bar per week, starting Monday, or one per month over a longer time. The dashed line is an average week of the time before.',
+      'Tap a bar to read it, then the line under the chart to see those workouts in History.',
+    ],
   };
 }
+
+export const EXERCISE_LIST_HELP = {
+  label: 'What the changes beside your exercises mean',
+  title: 'Your exercises',
+  lines: [
+    'The exercises you did in the time you picked, the ones you did most first.',
+    'The change is from the first of those workouts to the latest: in estimated 1RM for a lift, reps in a set for a bodyweight exercise, longest time for a Time exercise, and farthest distance for a run or a ride.',
+    'Tap one for its own page.',
+  ],
+};
 
 export function exerciseTrendHelp(metric) {
   const spec = metricSpec(metric);
   return {
     label: 'What the progress chart shows',
     // Named for the metric currently selected (e.g. "Top weight"), not a generic "Exercise
-    // progress" -- the lines below are specific to whichever of the five metrics is on screen,
-    // and a fixed title read as if they applied to all of them. Mirrors weeklyMetricHelp's use of
-    // spec.label as the identifying half of its own title.
+    // progress" -- the lines below are specific to whichever metric is on screen, and a fixed
+    // title read as if they applied to all of them.
     title: spec.label,
     lines: [
-      'One dot per workout session that included this exercise, not one per day. Two sessions in the same day give you two dots.',
+      'One dot per workout that included this exercise, not one per day. Two workouts in the same day give you two dots. Tap or slide along the chart to read one.',
       spec.dotMeaning,
       // Deliberately NOT "a new best estimated 1RM". PR marking runs through
       // SetMeasures#comparableValue, which ranks a bodyweight set by its rep count and a hold by
@@ -77,17 +89,17 @@ export function exerciseTrendHelp(metric) {
       // mistake .claude/rules/trends.md exists to prevent, and it would be wrong on every metric,
       // not just this one. What the reader actually needs from this line is why a larger dot is
       // sometimes not the highest point on the chart in front of them.
-      'A larger dot is a personal record: a new best for this exercise as of that session. ' +
+      'A larger, darker dot is a personal record: a new best for this exercise as of that workout. ' +
         'PRs are judged the same way whatever this chart is showing: estimated 1RM for a loaded ' +
-        'lift, rep count for a bodyweight exercise, time for a Time exercise. So a larger dot is not always ' +
-        'the highest point on this chart.',
+        'lift, rep count for a bodyweight exercise, distance for a run or a ride, and time for any other ' +
+        'Time exercise. So a larger dot is not always the highest point on this chart.',
       // The cap changes what this line's own numbers mean, so it is stated where the measure is
-      // described rather than left to the handbook alone. Not on a Time exercise's chart, which has
-      // no reps.
-      ...(spec.seconds
-        ? []
-        : ['Only the first 12 reps of a set count towards an estimated 1RM, so a very long light set ' +
-            'cannot out-rank a heavy one.']),
+      // described rather than left to the handbook alone. Only where there are reps.
+      ...(EXERCISE_METRICS[metric]
+        ? ['Only the first 12 reps of a set count towards an estimated 1RM, so a very long light set ' +
+            'cannot out-rank a heavy one.']
+        : []),
+      'A small note mark means you left a note on this exercise that day. Pick that workout to read it.',
       'Dots are spaced evenly, so the gap between two of them does not show how much time passed.',
     ],
   };
