@@ -4486,13 +4486,60 @@ button.search-trigger:active {
   }
 }
 
-.picker-routines > .routine-card {
+.picker-routines > .routine-card,
+.picker-routines > .all-routines-card {
   /* One width for every card, so the next always peeks in. min-width 0: a card's content (a family
      card's chips, a long name) set a wider minimum, and the first card ran 360px at 390 with nothing
      peeking (Duet loop 4 round 2). */
   flex: 0 0 min(80%, 340px);
   min-width: 0;
   scroll-snap-align: start;
+}
+
+/* The row's last card, for the routines it doesn't show (AllRoutinesCard, ExercisePicker.jsx): the
+   cards' padding and shape on a quieter ground, so it reads as "the rest" and not as one more. */
+.all-routines-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.all-routines-title {
+  margin-bottom: 2px;
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+}
+
+.all-routines-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.all-routines-go {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: auto;
+  align-self: flex-end;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-accent-text);
 }
 
 /* One routine: nothing to peek at beside it, so it fills the row. */

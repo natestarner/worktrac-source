@@ -894,7 +894,11 @@ returns is preserved exactly.
   set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
 - **The Log page's top (Duet loop 4): routines in a sideways row, favorites as a grid.** "Start a
   routine" shows the first four routines (`ROUTINE_PREVIEW_COUNT`) as cards in a scroll-snap row;
-  with more than one, a "View all" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  with more than one, a "View all N" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  From six routines the row ends on `AllRoutinesCard`: "All 12 routines", the next three names and "and 5
+  more", one button to the same tab. Swiping to the end of four cards looked like the end of the list
+  (Nate, 2026-12-26). Five are all shown, so the card never stands in for just one. The row keeps its
+  place per person while the app is open (`useSideScroll`'s `placeKey`), so Back returns to the same card.
   It used to appear only past four, so on a desktop, where nothing swipes, a fourth card off the edge
   could not be reached at all (Nate, 2026-12-23). With a mouse the row also has arrows
   (`shared/ScrollArrows.jsx` over `hooks/useSideScroll.js`, shared with Explore's row). There is no

@@ -19,9 +19,11 @@ import RoutineCard from '../routines/RoutineCard';
 const NO_GROUPS = new Map();
 
 // How many routines the quick-start row offers (Duet loop 4): the first four in the person's own
-// order, in a sideways row, with "View all ›" opening the Routines tab for the rest. A row rather than
-// a stack, so search and favorites are on the first screen.
+// order, in a sideways row, then a last card for the rest (AllRoutinesCard). A row rather than a stack,
+// so search and favorites are on the first screen. Five are all shown: a last card standing in for one
+// routine would take the room that routine needs.
 const ROUTINE_PREVIEW_COUNT = 4;
+const REST_NAMES_COUNT = 3;
 
 // Favorites are a two-column grid (Duet loop 4), bounded by rows like every list here: four rows,
 // the last cell of which is "+ Add your own exercise", until "Show all N favorites".
@@ -99,9 +101,11 @@ export default function ExercisePicker({
   // is the only "we don't know yet" state.
   const starters = hasList ? [] : starterExercises(catalog);
   const startersPending = !hasList && catalogLoading && starters.length === 0;
-  const visibleRoutines = routines.slice(0, ROUTINE_PREVIEW_COUNT);
+  const visibleRoutines = routines.length > ROUTINE_PREVIEW_COUNT + 1 ? routines.slice(0, ROUTINE_PREVIEW_COUNT) : routines;
+  const restOfRoutines = routines.slice(visibleRoutines.length);
+  const rowCards = visibleRoutines.length + (restOfRoutines.length > 0 ? 1 : 0);
   const routineRowRef = useRef(null);
-  const routineScroll = useSideScroll(routineRowRef, showRoutineQuickStart ? visibleRoutines.length : 0);
+  const routineScroll = useSideScroll(routineRowRef, showRoutineQuickStart ? rowCards : 0, `log-routines:${personId}`);
 
   function toggleGroup(id) {
     setExpandedGroups((prev) => {
@@ -129,7 +133,7 @@ export default function ExercisePicker({
                   onClick={() => navigate('/app/routines')}
                   aria-label={`View all ${routines.length} routines`}
                 >
-                  View all
+                  View all {routines.length}
                   <IconChevronRight size={16} />
                 </button>
               )}
@@ -158,6 +162,9 @@ export default function ExercisePicker({
                 note={unsavedRoutineId != null && r.id === unsavedRoutineId ? 'Unsaved edits' : null}
               />
             ))}
+            {restOfRoutines.length > 0 && (
+              <AllRoutinesCard total={routines.length} rest={restOfRoutines} onOpen={() => navigate('/app/routines')} />
+            )}
           </div>
         </div>
       )}
@@ -377,6 +384,27 @@ function ChipGroup({ group, catalogById, expanded, onToggle, onSelectExercise })
         />
       )}
     </div>
+  );
+}
+
+// The end of the "Start a routine" row when there are more routines than it shows: it names the next
+// few, so swiping to the end says there is more and where it is (Nate, 2026-12-26: four cards and then
+// nothing looked like all of them). One button, the size of the cards before it.
+function AllRoutinesCard({ total, rest, onOpen }) {
+  const more = rest.length - REST_NAMES_COUNT;
+  return (
+    <button type="button" className="all-routines-card pressable" onClick={onOpen} aria-label={`All ${total} routines`}>
+      <span className="all-routines-title">All {total} routines</span>
+      {rest.slice(0, REST_NAMES_COUNT).map((r) => (
+        <span key={r.id} className="all-routines-name">
+          {r.name}
+        </span>
+      ))}
+      {more > 0 && <span className="all-routines-name">and {more} more</span>}
+      <span className="all-routines-go">
+        <IconChevronRight size={20} />
+      </span>
+    </button>
   );
 }
 
