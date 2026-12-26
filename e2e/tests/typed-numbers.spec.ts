@@ -52,7 +52,7 @@ test.describe('Numbers typed on Log', () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
     await page.route(/\/api\/people\/.*\/(summary|history)\b/, async (route) => { await held; await route.fallback(); });
-    await registerHousehold(page, request, 'Casey');
+    await registerHousehold(page, request, 'Casey', { throughScreens: true });
     await pickExercise(page, 'Barbell Bench Press');
     const weight = page.getByRole('textbox', { name: 'Weight (lb)' });
     await weight.fill('140');
