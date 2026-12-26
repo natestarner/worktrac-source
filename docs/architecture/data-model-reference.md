@@ -74,6 +74,35 @@ exercise catalog predates V50's conversion of `Plank (sec)` / `Side Plank (sec)`
 holds that cache for its whole outage), and those numbers already *were* seconds. Widening the
 rejections here is a data-loss bug, not a strictness improvement.
 
+## Distance (`exercises.distance_style`, `workout_sets.distance` + `distance_unit`, V177-V179)
+
+A run, a ride or a row records how far beside how long. Huddle works out the pace and stores none of it.
+The line, agreed with Nate (2026-12-25): what a person can type in seconds. No heart rate, elevation,
+routes or calories.
+
+- **It is an optional measure on a timed set, not a third `tracking_type`.** App Store builds and the
+  Watch read any other type as weight and reps, so a Run would lose its time there. For the same reason
+  a run with no distance is exactly what it was.
+- **`distance_style` says how the pace reads**: `pace` (time per mile or kilometer), `speed` (mph or
+  km/h, bikes and the elliptical) or `split` (time per 500 m, rowers and ski machines, always meters).
+  Null, or a value a build doesn't know, means the exercise takes no distance. Set by migration only.
+- **The unit is stored on the set, as weight's is**, and is never converted. There is no preference to
+  keep: the Log screen starts from the unit of the exercise's last set, and before that from the
+  household's lb or kg.
+- **A bad distance never refuses the set** (`SetDistance#of` answers null). A refused set that waited
+  in the outbox is lost for good, and the time is still worth having.
+- **On an edit, absent means "leave it"; 0 clears it.** Older App Store builds and the Watch edit a
+  set without knowing the field, and would otherwise wipe it.
+- **Records** (`SetMeasures#distance`, `#speed`, mirrored in `formulas.js`): Longest
+  distance and Best pace. Pace counts from 1 mi, 1 km or 500 m, so a sprint to the corner isn't the
+  record forever. Distances are compared in meters. An exercise with a distance is not also celebrated
+  for time or volume: a farther run would win all of them at once.
+- **What can be added later without changing this:** weekly charts, best pace by length, a distance
+  target on a routine step (a column there), and reading from Apple Health.
+
+Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
+`ExerciseDetail.distance.test.jsx`, `parity-cardio-distance.spec.ts`.
+
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,

@@ -46,6 +46,16 @@ describe('WeightRepsStepper value input', () => {
     expect(input().selectionEnd).toBe('135'.length);
   });
 
+  it('keeps a number shown with a comma selected while it turns into the one you edit', () => {
+    render(
+      <WeightRepsStepper label="Distance (m)" value={2000} displayValue="2,000" typedValue={2000} onDec={vi.fn()} onInc={vi.fn()} onChange={vi.fn()} />,
+    );
+    act(() => input('Distance (m)').focus());
+    expect(input('Distance (m)')).toHaveValue('2000');
+    expect(input('Distance (m)').selectionStart).toBe(0);
+    expect(input('Distance (m)').selectionEnd).toBe(4);
+  });
+
   it('commits the parsed value on blur, not on every keystroke', () => {
     const onChange = vi.fn();
     render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);

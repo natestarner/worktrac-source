@@ -125,6 +125,13 @@ const LONG_NAME = 18;
 // How long the log button says "Set 3 logged" (showLogged).
 const LOGGED_MS = 1100;
 
+function distancePairSize(distanceText, seconds) {
+  const hours = seconds >= 3600;
+  if (distanceText.length > (hours ? 5 : 6)) return ' has-longest';
+  if (hours) return ' has-hours';
+  return distanceText.length > 4 ? ' has-long' : '';
+}
+
 export default function ExerciseDetail({
   exercise,
   personId,
@@ -1519,7 +1526,7 @@ export default function ExerciseDetail({
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
   const distancePairClass = !distanceStyle
     ? ''
-    : ` stepper-pair--distance${displayedDuration >= 3600 ? ' has-hours' : formatDistanceNumber(shownDistance).length > 4 ? ' has-long' : ''}`;
+    : ` stepper-pair--distance${distancePairSize(formatDistanceNumber(shownDistance), displayedDuration)}`;
 
   return (
     <div>
