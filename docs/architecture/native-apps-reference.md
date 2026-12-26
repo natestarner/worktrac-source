@@ -302,6 +302,11 @@ before adding to it, know what was taken off: last time's numbers (the boxes sta
 workout's list), a rest screen of its own (rest is a ring and one line, and moves nothing), and Undo after ten
 seconds (the set is under the exercise's name). Next says Skip until a set is logged.
 
+**Any number** (Nate, 2026-12-26, who couldn't log 37 lb): the crown moves by the person's own step, and a tap on the
+box already chosen opens a number pad (`PadView`, its rules in `WatchWorkout.Pad`). The first key replaces the number,
+nothing typed keeps it, and Done only fills the box. The changed numbers and the chosen box live in `Nav`, because a
+set's view goes while the wrist is down. Behind the exercise's name its sets come first, "Tap a set to change it".
+
 1. `WatchSync.jsx` builds the plan (`utils/watchPlan.js`): every exercise with its other names, the people
    this login can log for, their routines, last time's sets and today's, and the lists the picker opens with. `WatchLink.swift` passes it on as the application context.
 2. The Watch works from that plan alone and lays what was done on it over the top (`WatchWorkout.swift`), because

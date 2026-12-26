@@ -337,6 +337,33 @@ var back = try! JSONDecoder().decode(WatchWorkout.self, from: storedApart)
 back.restore(w.plan!)
 check(storedApart.count < 5000 && back.today(7, 1) == w.today(7, 1) && back.places.count == w.places.count, "stored storedApart from its plan, it comes back whole")
 
+print("Watch: typing a number")
+func pad(_ field: WatchWorkout.Draft.Field, _ keys: String, from: WatchWorkout.Draft = .init(weight: 37.5, reps: 12, seconds: 45)) -> WatchWorkout.Pad {
+    var pad = WatchWorkout.Pad(field, from: from)
+    for key in keys { if key == "<" { pad.delete() } else { pad.press(key) } }
+    return pad
+}
+check(pad(.weight, "").shown == "37.5" && pad(.weight, "").isEmpty && pad(.weight, "").draft == .init(weight: 37.5, reps: 12, seconds: 45), "nothing typed keeps the number")
+check(pad(.weight, "37").draft == .init(weight: 37, reps: 12, seconds: 45), "37, and the reps stay")
+check(pad(.weight, "37<<").draft?.weight == 37.5 && pad(.weight, "37<<<").isEmpty, "all of it deleted, the one from before is back")
+check(pad(.weight, "<").shown == "37." && pad(.weight, "<<").draft?.weight == 37, "Delete first takes from the number that was there")
+check(pad(.weight, "0").draft?.weight == 0 && pad(.weight, "007").shown == "7" && pad(.reps, "0").draft?.reps == 0, "0 is a number, not in front of one")
+check(pad(.weight, "..5").shown == "0.5" && pad(.weight, "2.2.5").draft?.weight == 2.25 && pad(.weight, "12.").draft?.weight == 12, "one point")
+check(pad(.weight, "22.6796").draft?.weight == 22.67 && pad(.weight, "99999.999").draft?.weight == 9999.99, "two decimals, and no more than Huddle can keep")
+check(pad(.reps, "1.5").draft?.reps == 15 && pad(.reps, "12345").draft?.reps == 123, "reps are whole")
+check(pad(.seconds, "").shown == "0:45" && pad(.seconds, "33").shown == "0:33" && pad(.seconds, "130").draft?.seconds == 90, "a time fills from the right")
+check(pad(.seconds, "175").shown == "1:75" && pad(.seconds, "175").means == "2:15" && pad(.seconds, "175").draft?.seconds == 135 && pad(.seconds, "130").means == nil, "1:75 says it is 2:15")
+check(pad(.seconds, "0").draft == nil && pad(.seconds, "000").draft == nil && pad(.seconds, "0<").draft?.seconds == 45, "a hold of no time can’t be done")
+check(pad(.seconds, "999999").draft?.seconds == 9 * 3600 + 99 * 60 + 99 && pad(.seconds, "<", from: .init(weight: 0, reps: 0, seconds: 3725)).shown == "10:20", "an hour and more")
+for typed in ["37", "0.5", "12.25", "9999.99", "8", "53", "100.1", "22.67"] {
+    w = fresh(plan(at: t0))
+    w.start(w.person!.routines[0], for: 7, now: t0)
+    let own = WatchWorkout.Typed(spot: w.spot(7), draft: pad(.weight, typed, from: w.draft(7)).draft!)
+    w.log(w.numbers(7, own), for: 7, now: t0 + 1000)
+    let sent = w.outbox.last { $0.set != nil }!.set!
+    check(Say.weight(sent.weight) == typed && w.draft(7).seconds == 30, "\(typed) typed is \(typed) saved")
+}
+
 print("Watch: correcting a set")
 let three = #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 90_000)),"id":70},{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#
 w = fresh(plan(at: t0, today: three))

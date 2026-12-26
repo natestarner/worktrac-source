@@ -120,16 +120,15 @@ struct DetailView: View {
         Page {
             if let exerciseId = exerciseId {
                 Text(step?.name ?? workout.exercise(exerciseId)?.name ?? timed?.step.name ?? "").font(.headline).padding(.horizontal, 6)
+                // First: a set to put right is what they mostly come here for.
+                if let step = step { sets(workout.today(person.id, step.exerciseId)) }
                 if let image = workout.exercise(exerciseId)?.image {
                     Thumb(image: image, size: Fit.isSmall ? 92 : 110, radius: 22).frame(maxWidth: .infinity).padding(.vertical, 2)
                 }
             }
             if let note = exerciseId.flatMap({ person.numbers[$0]?.note }) { Note(title: "Your note", text: note) }
             if let note = step?.note { Note(title: "In this routine", text: note) }
-            if let step = step {
-                let sets = workout.today(person.id, step.exerciseId)
-                if !sets.isEmpty { Heading("Today") }
-                ForEach(sets.indices, id: \.self) { i in row(i, sets[i]) }
+            if step != nil {
                 Button { nav.path.append(.swap) } label: { Label("Swap exercise", systemImage: "arrow.left.arrow.right").labelStyle(Tight()) }
                     .buttonStyle(Pill(size: .callout))
                     .padding(.top, 4)
@@ -137,19 +136,31 @@ struct DetailView: View {
         }
     }
 
+    @ViewBuilder
+    private func sets(_ sets: [WatchPlan.SetFacts]) -> some View {
+        if !sets.isEmpty {
+            Heading(sets.contains(where: \.canChange) ? "Tap a set to change it" : "Today")
+            ForEach(sets.indices, id: \.self) { i in row(i, sets[i]) }
+        }
+    }
+
     private func row(_ i: Int, _ set: WatchPlan.SetFacts) -> some View {
-        Button { nav.path.append(.edit(set)) } label: {
+        Button { nav.edit(set) } label: {
             HStack {
                 Text("Set \(i + 1)").font(.callout.weight(.semibold))
                 Spacer(minLength: 0)
                 Text(Say.set(weight: set.weight, reps: set.reps, seconds: set.seconds)).font(.callout.monospacedDigit()).foregroundStyle(Color.muted)
-                if set.canChange { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted) }
+                if set.canChange {
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted)
+                } else {
+                    Text("Saving").font(.footnote).foregroundStyle(Color.muted)
+                }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
         .buttonStyle(Card())
-        // One this iPhone hasn't told us the name of yet can only be read.
+        // One the iPhone is still saving has no name yet to change it by.
         .allowsHitTesting(set.canChange)
     }
 }
@@ -161,7 +172,7 @@ struct EditSetView: View {
     let opened: WatchPlan.SetFacts
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var nav: Nav
-    @State private var draft: WatchWorkout.Draft?
+    @State private var chosen: WatchWorkout.Draft.Field?
 
     private var step: WatchPlan.Step? { phone.workout.step(person.id) }
     private var fact: WatchPlan.SetFacts? {
@@ -179,7 +190,9 @@ struct EditSetView: View {
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 3)
-                NumberBoxes(numbers: Binding(get: { draft ?? held }, set: { draft = $0 }), step: step, person: person, unit: phone.workout.plan?.unit ?? "lb")
+                NumberBoxes(
+                    numbers: Binding(get: { nav.edited ?? held }, set: { nav.edited = $0 }), chosen: $chosen,
+                    step: step, person: person, unit: phone.workout.plan?.unit ?? "lb", type: { nav.path.append(.pad($0, of: fact)) })
                 HStack(spacing: 6) {
                     Button("Delete") { nav.ask(.deleteSet(fact)) }.buttonStyle(Pill(size: .callout))
                     Button("Save") { save(fact, step) }.buttonStyle(Pill(primary: true, size: .callout)).doubleTap()
@@ -195,7 +208,7 @@ struct EditSetView: View {
     private func save(_ fact: WatchPlan.SetFacts, _ step: WatchPlan.Step) {
         WKInterfaceDevice.current().play(.success)
         // Nothing changed is nothing to send.
-        if let draft = draft {
+        if let draft = nav.edited {
             phone.change { $0.change(fact, of: step, for: person.id, to: draft, now: $1) }
             HealthWorkout.shared.follow(phone.workout)
         }

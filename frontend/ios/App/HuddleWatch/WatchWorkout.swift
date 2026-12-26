@@ -251,6 +251,68 @@ struct WatchWorkout: Codable {
         }
     }
 
+    /// One number being typed on the number pad.
+    struct Pad: Equatable {
+        let field: Draft.Field
+        let from: Draft
+        /// Nil until a key is pressed: the first one replaces the number.
+        private(set) var typed: String?
+
+        init(_ field: Draft.Field, from: Draft) { (self.field, self.from) = (field, from) }
+
+        /// Whole digits a number can have. A time is h:mm:ss, filled from the right.
+        private var most: Int { field == .weight ? 4 : field == .reps ? 3 : 5 }
+
+        mutating func press(_ key: Character) {
+            let now = typed == "0" && key != "." ? "" : typed ?? ""
+            let parts = now.split(separator: ".", omittingEmptySubsequences: false)
+            if key == "." {
+                if field == .weight, parts.count < 2 { typed = now.isEmpty ? "0." : now + "." }
+            } else if parts.count == 2 ? parts[1].count < 2 : now.count < most {
+                typed = now + String(key)
+            }
+        }
+
+        /// The last digit. Before anything is typed, the last of the number that was there.
+        mutating func delete() {
+            let whole = field == .seconds ? String(from.shown(field).filter(\.isNumber).drop { $0 == "0" }) : from.shown(field)
+            typed = String((typed ?? whole).dropLast())
+        }
+
+        /// Nothing typed, or all of it deleted: the number from before stays.
+        var isEmpty: Bool { (typed ?? "").isEmpty }
+
+        var shown: String {
+            guard let typed = typed, !typed.isEmpty else { return from.shown(field) }
+            guard field == .seconds else { return typed }
+            let (hours, minutes, seconds) = Self.clock(typed)
+            return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds) : String(format: "%d:%02d", minutes, seconds)
+        }
+
+        /// What 1:75 is on a clock, where that isn't what they typed.
+        var means: String? {
+            guard field == .seconds, let draft = draft, draft.shown(field) != shown else { return nil }
+            return draft.shown(field)
+        }
+
+        /// The numbers with this one in them. Nil for a hold of no time, which can't be saved.
+        var draft: Draft? {
+            guard let typed = typed, !typed.isEmpty else { return from }
+            switch field {
+            case .weight: return Draft(weight: Double(typed) ?? from.weight, reps: from.reps, seconds: from.seconds)
+            case .reps: return Draft(weight: from.weight, reps: Int(typed) ?? from.reps, seconds: from.seconds)
+            case .seconds:
+                let (hours, minutes, seconds) = Self.clock(typed), total = hours * 3600 + minutes * 60 + seconds
+                return total > 0 ? Draft(weight: from.weight, reps: from.reps, seconds: total) : nil
+            }
+        }
+
+        private static func clock(_ digits: String) -> (Int, Int, Int) {
+            let n = Int(digits) ?? 0
+            return (n / 10_000, n / 100 % 100, n % 100)
+        }
+    }
+
     /// Numbers they have changed for the set to log next, and the exercise they are for.
     struct Typed: Equatable {
         let spot: String
