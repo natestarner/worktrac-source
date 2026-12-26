@@ -74,16 +74,20 @@ function edit(client, target, numbers) {
 }
 
 /**
- * The live workout's entries with the ids of their sets, where this page has read them: History's sets carry
- * none, and the Watch needs one to correct a set logged here.
+ * The live workout's entries, with the server's own row for each saved set: its id and time. History's sets
+ * carry neither, and without them the Watch can't tell a set it logged from another, or correct one.
+ * `saved`: { rows, at } by exercise, `at` when they were read. `historyAt`: when History was, which is the one
+ * to believe when it is newer and has a set the rows don't.
  */
-export function withSetIds(client, sessionId, entries) {
-  if (sessionId == null) return entries;
+export function withSavedSets(entries, saved, historyAt = 0) {
   return entries.map((entry) => {
-    const rows = client.getQueryData(queryKeys.sessionSets(sessionId, entry.exerciseId)) ?? [];
-    if (!rows.length) return entry;
-    const idAt = new Map(rows.filter((s) => s.createdAt).map((s) => [Date.parse(s.createdAt), s.id]));
-    return { ...entry, sets: entry.sets.map((s) => (s.id == null && s.createdAt ? { ...s, id: idAt.get(Date.parse(s.createdAt)) ?? null } : s)) };
+    const { rows, at } = saved.get(entry.exerciseId) ?? {};
+    if (!rows) return entry;
+    const read = entry.sets.filter((s) => !s.optimistic);
+    if (read.length > rows.length && historyAt > at) return entry;
+    const has = (set) => rows.some((row) => row.tempId === set.id || row.id === resolveSetId(set.id)
+      || (row.createdAt && Date.parse(row.createdAt) === Date.parse(set.loggedAt)));
+    return { ...entry, sets: [...rows, ...entry.sets.filter((s) => s.optimistic && !has(s))] };
   });
 }
 

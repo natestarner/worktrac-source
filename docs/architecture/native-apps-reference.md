@@ -306,6 +306,10 @@ seconds (the set is under the exercise's name). Next says Skip until a set is lo
    this login can log for, their routines, last time's sets and today's, and the lists the picker opens with. `WatchLink.swift` passes it on as the application context.
 2. The Watch works from that plan alone and lays what was done on it over the top (`WatchWorkout.swift`), because
    the page that writes the plan is frozen while the phone is locked. The same set is recognised by its time.
+   **History's sets carry no time and no id**, so `withSavedSets` takes both from the exercise screen's own
+   `session-sets` query, and the Watch pairs one without a time by its numbers. Until 2026-12-26 neither happened:
+   every set logged on the Watch was listed twice there once History had it (one row was saved), and the tests
+   missed it because their History sets had times.
 3. Each set, routine move and finish is a `WatchItem`. `sendMessage` wakes the iPhone app; when the phone can't be
    reached, `transferUserInfo` delivers it later.
 4. `WatchLink` stores it, answers, then saves the set through `POST /api/people/{id}/live-sets`. With no signal it

@@ -12,9 +12,10 @@ const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, re
 const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
 const live = vi.hoisted(() => ({ session: null, history: [] }));
-const work = vi.hoisted(() => ({ takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
+const work = vi.hoisted(() => ({ listSessionSets: vi.fn(), takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
 vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), takeWatchSets: work.takeWatchSets }));
+vi.mock('../../api/sets', async (real) => ({ ...(await real()), listSessionSets: work.listSessionSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));
@@ -163,4 +164,15 @@ it('hands a timed routine to the player, and clears it once the Watch saved it',
   render(ui_());
   held({ routines: [{ key: 'm', personId: 7, run, ended: Date.now(), startedOnWatch: true }] });
   expect(timed.clear).toHaveBeenCalledWith({ ended: true });
+});
+
+it('sends each saved set with its id and time, so the Watch knows the ones it logged', async () => {
+  vi.useRealTimers();
+  const at = '2026-12-24T12:00:00Z';
+  work.listSessionSets.mockResolvedValue([{ id: 70, weight: 95, reps: 5, unit: 'kg', createdAt: at }]);
+  Object.assign(live, { session: { id: 90, startedAt: at }, history: [{ id: 90, startedAt: at, entries: [{ exerciseId: 1, sets: [{ weight: 95, reps: 5, unit: 'kg' }] }] }] });
+  render(ui_());
+  held();
+  await vi.waitFor(() => expect(native.publishToWatch.mock.lastCall?.[0].plan.people[0].numbers[1].today).toEqual([{ weight: 95, reps: 5, seconds: null, at: Date.parse(at), id: 70 }]));
+  expect(work.listSessionSets).toHaveBeenCalledWith(90, 1);
 });

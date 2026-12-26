@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -13,13 +13,15 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { queryKeys } from '../../api/queryKeys';
+import { listSessionSets } from '../../api/sets';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
+import { isTempExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
 import { setWatchRunsWorkout } from '../../lib/watchRunning';
-import { takeWatchEdits, takeWatchSets, watchTempId, withSetIds } from '../../lib/watchSets';
+import { takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
@@ -194,7 +196,6 @@ function WatchPlan({ login, people, account, unit }) {
 
 // One person's part, from the same hooks the screens read. Renders nothing.
 function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart }) {
-  const queryClient = useQueryClient();
   const { people } = useAuth();
   const colorOf = usePlayPeople();
   const { routines } = useRoutines(person.id);
@@ -210,11 +211,20 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
     liveOnly: true,
     confirmedAfter: updatedAt ?? 0,
   });
+  // The exercise screen's own query, for each exercise of the workout.
+  const rows = useQueries({
+    queries: entries.map(({ exerciseId }) => ({
+      queryKey: queryKeys.sessionSets(session?.id, exerciseId),
+      queryFn: () => listSessionSets(session.id, exerciseId),
+      enabled: !!session?.id && !isTempExerciseId(exerciseId),
+    })),
+  });
+  const saved = new Map(entries.map((entry, i) => [entry.exerciseId, { rows: rows[i].data, at: rows[i].dataUpdatedAt }]));
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
   const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following, nameOf: (id) => (people ?? []).find((p) => p.id === id)?.name });
   const part = JSON.stringify(watchPerson({
     person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session,
-    entries: withSetIds(queryClient, session?.id, entries),
+    entries: withSavedSets(entries, saved, updatedAt),
     notes: Object.fromEntries(theirs.filter((e) => e.note).map((e) => [e.id, e.note])),
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
     starters: starterExercises(exercises).map((e) => e.id), playsTimed, peopleCount,

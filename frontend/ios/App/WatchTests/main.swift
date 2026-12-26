@@ -288,6 +288,34 @@ check(w.numbers(7, mine).weight == 105 && w.numbers(7, nil).weight == 135, "numb
 w.go(to: 1, for: 7, now: t0 + 2000)
 check(w.numbers(7, mine) == w.draft(7), "and never land on another exercise")
 
+print("Watch: a set the iPhone sends back without its time")
+// History's sets carry neither a time nor an id, so this is a set logged here once the page has only that.
+let noTime = #"{"weight":95,"reps":5,"seconds":null,"at":null}"#
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(plan(at: t0 + 2000, active: w.places[7]!.run!.key, today: "[\(noTime)]", logged: "[0]"), login: "1:2", held: [], now: t0 + 2000)
+check(w.today(7, 1).count == 1 && w.setNumber(7) == 2, "is the one logged here, not a second")
+check(w.draft(7).weight == 100, "so the next set starts from last time’s second")
+w.expire(now: t0 + 60_000)
+check(w.today(7, 1).first?.canChange == true, "and it can still be corrected here a minute later")
+w.log(.init(weight: 95, reps: 5, seconds: 30), for: 7, now: t0 + 90_000)
+check(w.today(7, 1).count == 2, "a second with the same numbers is a second")
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(plan(at: t0 + 91_000, active: w.places[7]!.run!.key, today: "[\(noTime),\(noTime),\(noTime)]", logged: "[0]"), login: "1:2", held: [], now: t0 + 91_000)
+check(w.today(7, 1).count == 3, "and a third, logged on the iPhone, is a third")
+w.undo(7)
+check(w.today(7, 1).count == 2, "one taken back here goes, before the iPhone has heard")
+
+// The same routine again, the workout before it ended here and the iPhone's plan still from before that.
+w = fresh(plan(at: t0, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 - 600_000),"at":\#(t0 - 60_000),"exerciseId":1}"#))
+w.finish(7, now: t0 + 1000)
+w.start(w.person!.routines[0], for: 7, now: t0 + 2000)
+check(w.today(7, 1).isEmpty && w.setNumber(7) == 1, "one from a workout that ended isn’t in the next")
+w.take(plan(at: t0 + 3000, active: w.places[7]!.run!.key, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 + 2500),"at":\#(t0 + 2500),"exerciseId":1}"#), login: "1:2", held: [], now: t0 + 3000)
+check(w.today(7, 1).count == 1, "one in the new one is")
+
 print("Watch: correcting a set")
 let three = #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 90_000)),"id":70},{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#
 w = fresh(plan(at: t0, today: three))

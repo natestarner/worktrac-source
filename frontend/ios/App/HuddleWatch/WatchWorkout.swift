@@ -396,13 +396,15 @@ struct WatchWorkout: Codable {
 
     func last(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] { person(id)?.numbers[exerciseId]?.last ?? [] }
 
-    /// Today's sets of an exercise: the plan's, plus those logged here that it doesn't have yet. The same
-    /// set carries the same time in both.
+    /// Today's sets of an exercise: the plan's, plus those logged here that it doesn't have yet.
     func today(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] {
         let since = finishedAt[id] ?? 0
         let mine = sets.filter { $0.personId == id && $0.exerciseId == exerciseId && $0.loggedAt > since }
-        let planned = (person(id)?.numbers[exerciseId]?.today ?? [])
-            .filter { fact in (fact.at ?? .infinity) > since && !mine.contains { Self.same($0.loggedAt, fact.at) } }
+        let theirs = person(id)?.numbers[exerciseId]?.today ?? []
+        let ours = Set(found(in: theirs, id, exerciseId).values)
+        // One without a time is as old as its workout, which may be the one that ended here.
+        let started = person(id)?.workout?.startedAt ?? plan?.at ?? 0
+        let planned = theirs.indices.filter { (theirs[$0].at ?? started) > since && !ours.contains($0) }.map { theirs[$0] }
             .compactMap { fact -> WatchPlan.SetFacts? in
                 guard let edit = fact.id.flatMap({ edits?[$0] }) else { return fact }
                 return edit.deleted ? nil : WatchPlan.SetFacts(
@@ -422,6 +424,23 @@ struct WatchWorkout: Codable {
             let done = today(id, exercise).filter { ($0.at ?? 0) >= started - 1000 }
             return done.last.map { (exercise, done.count, $0.at ?? 0) }
         }.sorted { $0.2 > $1.2 }.map { ($0.0, $0.1) }
+    }
+
+    /// Which of the plan's sets were logged here, by their key. The same set carries the same time in both. One
+    /// the iPhone knows only from History has no time: then it is the first with the same numbers.
+    private func found(in facts: [WatchPlan.SetFacts], _ id: Int, _ exerciseId: Int) -> [String: Int] {
+        let mine = sets.filter { $0.personId == id && $0.exerciseId == exerciseId }
+        var found: [String: Int] = [:], taken: Set<Int> = []
+        func pair(_ set: WatchSet, _ isIt: (WatchPlan.SetFacts) -> Bool) {
+            guard found[set.key] == nil, let i = facts.indices.first(where: { !taken.contains($0) && isIt(facts[$0]) }) else { return }
+            found[set.key] = i
+            taken.insert(i)
+        }
+        for set in mine { pair(set) { Self.same(set.loggedAt, $0.at) } }
+        for set in mine {
+            pair(set) { $0.at == nil && abs($0.weight - set.weight) < 0.005 && $0.reps == set.reps && $0.seconds == set.durationSeconds }
+        }
+        return found
     }
 
     private static func same(_ a: Double, _ b: Double?) -> Bool { b.map { abs(a - $0) < 1000 } ?? false }
@@ -602,8 +621,8 @@ struct WatchWorkout: Codable {
         edits = edits?.filter { id, edit in edit.at >= oldest || outbox.contains { $0.key == Self.editKey(id) } }
         for i in sets.indices where !sets[i].undone && !waiting.contains(sets[i].key) {
             let set = sets[i]
-            let theirs = new.people.first { $0.id == set.personId }?.numbers[set.exerciseId]?.today
-            guard let fact = theirs?.first(where: { Self.same(set.loggedAt, $0.at) }) else {
+            let theirs = person(set.personId)?.numbers[set.exerciseId]?.today ?? []
+            guard let fact = found(in: theirs, set.personId, set.exerciseId)[set.key].map({ theirs[$0] }) else {
                 if seen?.contains(set.key) == true, gone?[set.key] == nil { gone = (gone ?? [:]).merging([set.key: now]) { $1 } }
                 continue
             }
