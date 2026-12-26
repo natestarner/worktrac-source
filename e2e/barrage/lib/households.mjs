@@ -7,6 +7,7 @@
 //
 // ⚠️ NOTHING HERE MAY REACH A REAL INBOX. The address must match lower's e2e-noop-recipient-pattern
 // (application-lower.yml), which drops every email to it. register() refuses any other.
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Api } from './api.mjs';
@@ -42,7 +43,7 @@ export class Households {
   async register(label, plan, personName) {
     const email = `huddle+e2e-barrage-${label}-${Date.now()}@starner.co`;
     if (!NOOP_ADDRESS.test(email)) throw new Error(`refusing to register ${email}: it could reach a real inbox`);
-    const password = `Barrage-${Math.random().toString(36).slice(2)}-1`;
+    const password = `Barrage-${randomBytes(18).toString('hex')}-1`;
     const anon = new Api(this.target.api, { testSupportKey: this.key });
     this.made.push({ email, password });
     this.save();
