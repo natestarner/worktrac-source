@@ -3,6 +3,7 @@
 # the Watch was thought to have a workout. A simulator has no Watch and is slower to freeze the page than a
 # phone, so this proves the alert is set and delivered, not that a real phone is in time.
 #
+# app-evidence: the app asked iOS = \[rest-notifications\] permission answered
 # app-evidence: iOS holds the alert = \[rest-notifications\] scheduled 1
 # app-evidence: the adapter FAILED = \[rest-notifications\] failed
 appId: fitness.huddle.app
@@ -13,8 +14,18 @@ name: Rest's up arrives on a locked phone
     env:
       EMAIL: ${MAESTRO_EMAIL_11}
 - runFlow: ../subflows/log-a-set.yaml
+# Huddle never asks to send notifications over a first set's celebration, and sign-in.yaml's grant doesn't
+# reach notifications on iOS 26.5 (run 52001280030). So a second set, whose rest asks, as in flow 07.
+- tapOn: 'Log set.*'
+- tapOn:
+    text: 'Allow'
+    optional: true
+- tapOn:
+    text: 'Nice'
+    optional: true
+- assertVisible: 'End workout'
 - pressKey: lock
-# The default rest is 90 seconds (utils/restTarget.js), and the set was logged a few steps ago.
+# The default rest is 90 seconds (utils/restTarget.js), and the last set was logged a few steps ago.
 - extendedWaitUntil:
     visible: '.*time for your next set.*'
     timeout: 150000
