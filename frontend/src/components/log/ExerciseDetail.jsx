@@ -105,6 +105,8 @@ import {
   IconPencil,
   IconPin,
   IconSliders,
+  IconStop,
+  IconTimer,
   IconStar,
   IconStarFilled,
   IconPlay,
@@ -2100,13 +2102,14 @@ export default function ExerciseDetail({
                 variant="dark", NOT secondary: this card is already --color-surface with a
                 --color-border edge, and .btn-secondary is that exact pair -- so a secondary button
                 here is surface-on-surface and reads as a label rather than a control. `dark` is a
-                solid filled chip, unmistakably tappable and unmistakably not the accent action.
-                size="lg" matches the Log set button's height so the two read as a stack of
-                controls, and the wrapper's margin keeps them from touching. */}
+                solid soft charcoal, unmistakably tappable and unmistakably not the accent action.
+                .hold-timer-button makes it shorter than Log set, so there is one big button here and
+                not two (Nate picked it from five looks, 2026-12-26). */}
             {isDuration && (
               <div style={{ marginBottom: 'var(--space-3)' }}>
                 <ReadOnlyWrap personId={personId}>
-                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth aria-label={holdRunning ? 'Stop timer' : undefined}>
+                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth className="hold-timer-button" aria-label={holdRunning ? 'Stop timer' : undefined}>
+                  {holdRunning ? <IconStop size={20} /> : <IconTimer size={20} />}
                   {holdRunning ? `Stop timer · ${formatRestTime(runningHoldElapsed)}` : 'Start timer'}
                 </Button>
                 </ReadOnlyWrap>

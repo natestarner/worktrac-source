@@ -32,7 +32,8 @@ const MIN_PENDING_MS = 400;
 //                 cancelButtonStyle, as a class). Cancel looks like this everywhere.
 //   ghost         accent-coloured text, no chrome. Inline/tertiary actions.
 //   danger        destructive, text only. danger-solid when it needs to be a real button.
-//   dark          the intentionally-dark chip (routine progress, keypad Done).
+//   dark          soft charcoal, the brand card's own. The second strong button beside a primary one:
+//                 the Log page's timer, Add and Save in Customize. Never black (Nate, 2026-12-26).
 export default function Button({
   onClick,
   style,

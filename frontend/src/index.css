@@ -4692,9 +4692,11 @@ button.search-trigger:active {
   color: var(--color-accent-contrast);
 }
 
+/* The brand card's charcoal and cream, the same in both themes (8.0:1). Not --color-dark: near-black beside
+   the orange was the harshest thing on the page, and competed with it (Nate, 2026-12-26). */
 .btn-dark {
-  background: var(--color-dark);
-  color: var(--color-accent-contrast);
+  background: var(--brand-card-top);
+  color: var(--brand-card-ink);
 }
 
 .btn:disabled {
@@ -6132,9 +6134,34 @@ button.person-row {
   box-shadow: var(--shadow-2), var(--elevation-hairline);
 }
 
+/* Start and Stop timer: shorter and quieter than Log set below it, and the running time keeps its width. */
+.hold-timer-button {
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: normal; /* very large text on a very small phone: two lines, never past the edges */
+}
+
+.hold-timer-button > span {
+  min-width: 0;
+}
+
+/* Level with the words' middle, which sits a pixel above their line's. */
+.hold-timer-button svg {
+  transform: translateY(-1px);
+}
+
 /* "Set 3 logged", over the button's own words for a second (ExerciseDetail#showLogged). */
 .log-set-button {
   position: relative;
+}
+
+/* Button's own wrapper: held to the button, so a very long name ends in "…" (.log-set-label) instead of
+   being cut off at both ends. */
+.log-set-button > span {
+  min-width: 0;
 }
 
 .log-set-label {

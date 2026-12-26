@@ -604,7 +604,11 @@ register; that list is specifically for behaviour that differs by network state.
   the instant it started, and a draft persisted by a build that predates the floor.
 - The **Start/Stop timer** button is `variant="dark"`, not `secondary`. The input card is already
   `--color-surface` with a `--color-border` edge and `.btn-secondary` is that exact pair, so a
-  secondary button there is surface-on-surface and reads as a label rather than a control.
+  secondary button there is surface-on-surface and reads as a label rather than a control. It is
+  soft charcoal, 48px high with a stopwatch (a stop square while it runs), so Log set below it stays
+  the one big button. It was near-black and as tall as Log set, and the two competed (2.5, Nate).
+- **A very long name ends in "…" on Log set**, on a 320px phone too: `.log-set-button > span` holds
+  `Button`'s own wrapper to the button. Without it the words were cut off at both ends.
 
 ### The hold timer is wall-clock, and that is load-bearing
 

@@ -187,6 +187,10 @@ retired. Spend 700 sparingly or it stops meaning anything — which is exactly w
 **Backing out is gray** (2.5): Cancel, Keep logging and the like are `quiet`. In the
 accent, "Cancel" competed with the button it stands beside.
 
+**The second strong button is soft charcoal** (`dark`, 2.5): the brand card's ground and cream words, the
+same in both themes, 8.0:1. It was near-black, which was the harshest thing on the Log page. `--color-dark`
+is still there for small tags; don't put it back under a button.
+
 **At most one `primary` visible per screen.** The History tab previously put "Log a past workout"
 (filled) directly beside "Export data" (outlined) — two equal-weight actions with two different
 treatments and no rule saying what the difference meant. They became two `secondary` buttons, and

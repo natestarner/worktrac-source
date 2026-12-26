@@ -487,6 +487,13 @@ export const IconCopy = (props) => (
   </Icon>
 );
 
+// Lucide "square", filled and a little smaller, so it reads as Stop. The Log page's running timer.
+export const IconStop = (props) => (
+  <Icon {...props} fill="currentColor">
+    <rect width="14" height="14" x="5" y="5" rx="2" />
+  </Icon>
+);
+
 // The timed routine player's controls (phase 4): Lucide "pause", "skip-forward", "skip-back",
 // "chevron-up" (the playing bar's "show more") and "users" (who is in the run).
 export const IconPause = (props) => (

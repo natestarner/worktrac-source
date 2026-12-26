@@ -3431,6 +3431,13 @@ describe('ExerciseDetail duration-tracked exercises', () => {
       expect(screen.getByRole('button', { name: /Stop timer/ })).toHaveTextContent('0:42');
     });
 
+    it('its picture is a decoration: the button is named by its words alone', async () => {
+      renderExerciseDetail({ exercise: plank });
+
+      const start = await screen.findByRole('button', { name: 'Start timer' });
+      expect(start.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    });
+
     // Stop fills the field and nothing else. A mis-tap must never commit a set, and "review, then
     // tap Log set" is what the primary button means on every other exercise.
     it('stopping writes the elapsed seconds into the draft without logging', async () => {
