@@ -82,7 +82,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   targets only.
 - **`routine_run_targets` (V181) keeps each target as it was that day**, copied by the server
   for every step when the run opens, never rewritten. Nothing reads it yet. An offline workout keeps the
-  targets the server has when it syncs.
+  targets the server has when it syncs. **All of a run's rows are written together** (`RoutineRunTargetWriter`),
+  never with `saveAll`, which is one trip a set (`RoutineRunTargetsTest`).
 - **`routine_run_plans` (V185, V186) keeps what the routine HELD at the start**: steps, exercises, rounds, times and
   the person's own choice, one per person and VERSION, shared by every run until it changes
   (`routine_runs.plan_id`). `RoutineRunPlans` is the one writer; never rewrite a plan or fill in a null one.

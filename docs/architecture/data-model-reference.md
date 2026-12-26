@@ -627,6 +627,9 @@ timed and cardio steps in routines", Phase 2.
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
   view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
   syncs, not the one the phone showed.
+  The rows go to the database together (`RoutineRunTargetWriter`), because an 8-exercise, 4-set routine is 32 of them,
+  written while the start holds the person's lock and a connection. Saved one at a time, with 16 people starting
+  together on a database slowed to lower's speed, a typical start took 5.5 s. Together, 2.3 s (2026-12-26).
 - **What the routine held on the day (V185 to V187, `routine_run_plans`).** Approved by Nate, 2026-12-26, for programs
   of several weeks: "did 5 of 6" can't be asked of a routine that has been edited since. When the server opens a
   run, `RoutineRunPlans` compares the routine with the person's latest plan for it and either points the run at

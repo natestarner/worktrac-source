@@ -27,17 +27,17 @@ import java.util.Set;
 public class RoutineTargets {
 
     private final RoutineStepTargetRepository targetRepository;
-    private final RoutineRunTargetRepository runTargetRepository;
+    private final RoutineRunTargetWriter runTargets;
     private final RoutineExerciseRepository stepRepository;
     private final RoutineChoices choices;
 
     public RoutineTargets(RoutineStepTargetRepository targetRepository,
-                          RoutineRunTargetRepository runTargetRepository,
+                          RoutineRunTargetWriter runTargets,
                           RoutineExerciseRepository stepRepository, RoutineChoices choices) {
         this.stepRepository = stepRepository;
         this.choices = choices;
         this.targetRepository = targetRepository;
-        this.runTargetRepository = runTargetRepository;
+        this.runTargets = runTargets;
     }
 
     /**
@@ -52,7 +52,7 @@ public class RoutineTargets {
         if (run.getRoutineId() == null) {
             return;
         }
-        List<RoutineRunTarget> rows = new ArrayList<>();
+        List<RoutineRunTargetWriter.Row> rows = new ArrayList<>();
         Own own = Own.of(targetRepository.findForRoutine(run.getPersonId(), run.getRoutineId()));
         Map<Long, Exercise> chosen = choices.forRoutine(run.getPersonId(), run.getRoutineId());
         for (Long stepId : own.steps()) {
@@ -71,10 +71,10 @@ public class RoutineTargets {
             }
             for (int i = 0; i < every.size(); i++) {
                 TargetValues values = carried ? new TargetValues(null, every.get(i).reps(), null) : every.get(i);
-                rows.add(new RoutineRunTarget(run.getId(), stepId, i + 1, target.getSetCount(), values));
+                rows.add(new RoutineRunTargetWriter.Row(stepId, i + 1, target.getSetCount(), values));
             }
         }
-        runTargetRepository.saveAll(rows);
+        runTargets.write(run.getId(), rows);
     }
 
     // Reps mean nothing to a hold, or seconds to reps (utils/stepAlternatives.js#carriedTarget).
