@@ -942,15 +942,8 @@ struct WatchWorkout: Codable {
         if personId == id, let other = training.first { personId = other.id }
     }
 
-    mutating func setRunning(_ on: Bool, now: Double) {
-        guard let login = login else { return }
-        // Only the latest is worth sending. Its time can't be the `rev`: too big for an Int here (WatchItem).
-        outbox.removeAll { $0.running != nil }
-        send(WatchItem(key: "running:\(UUID().uuidString)", login: login, running: WatchRunning(on: on, at: now)))
-    }
-
     /// What the Watch puts in Apple Health, told when it starts and again when it ends, so the iPhone doesn't
-    /// save the same workout. Unlike `setRunning`, every one is worth sending.
+    /// save the same workout. Every one is worth sending.
     mutating func setRecording(from: Double, to: Double? = nil, outcome: WatchRecording.Outcome? = nil) {
         guard let login = login else { return }
         send(WatchItem(key: "recording:\(from)", rev: to == nil ? 0 : 1, login: login,

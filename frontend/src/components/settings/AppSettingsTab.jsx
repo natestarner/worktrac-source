@@ -37,6 +37,7 @@ import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
+import RestAlertLog from './RestAlertLog';
 import { APP_BUILD } from '../../lib/appBuild';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Card from '../shared/Card';
@@ -758,6 +759,7 @@ export default function AppSettingsTab() {
             <div style={{ fontSize: 'var(--text-xs)', marginTop: 'var(--space-1)' }}>
               Huddle™ and the Huddle logo are trademarks of Starner Consulting Co.
             </div>
+            <RestAlertLog />
           </div>
         </>
       )}

@@ -1,5 +1,6 @@
 import HealthKit
 import SwiftUI
+import UserNotifications
 import WatchKit
 
 /// Huddle on Apple Watch: log the set, see the rest, leave the iPhone in the bag. There is no sign-in here
@@ -29,14 +30,22 @@ struct HuddleWatchApp: App {
     }
 }
 
-final class WatchDelegate: NSObject, WKApplicationDelegate {
+final class WatchDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching() {
+        UNUserNotificationCenter.current().delegate = self
         Task { @MainActor in await HealthWorkout.shared.recover() }
     }
 
     /// A workout started on the iPhone opened Huddle here (WatchLink.openOnWatch). Which one is in the plan.
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in HealthWorkout.shared.follow(PhoneLink.shared.workout, opened: true) }
+    }
+
+    /// The iPhone's "rest's up" or next step, which iOS sends here while this Watch is worn and the iPhone is
+    /// locked. watchOS keeps it quiet with Huddle on screen unless this says otherwise.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        Task { @MainActor in completionHandler(HealthWorkout.shared.tapsNow ? [] : [.banner, .sound]) }
     }
 
     func handleActiveWorkoutRecovery() {

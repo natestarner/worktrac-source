@@ -8,8 +8,8 @@ export { isInstalledApp } from './installed';
 export { keepScreenAwake, allowScreenSleep } from './keepAwake';
 export {
   ensureRestNotificationPermission,
+  noteRestAlerts,
   scheduleRestNotifications,
-  cancelRestNotifications,
   scheduleStepAlerts,
   cancelStepAlerts,
 } from './notifications';
@@ -47,3 +47,4 @@ export {
   renderGoogleButton,
   signInWithProvider,
 } from './socialSignIn';
+export { readRestAlertLog, showsRestAlertLog } from './restAlertLog';

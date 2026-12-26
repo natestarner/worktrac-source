@@ -3,6 +3,7 @@ import Foundation
 import HealthKit
 import Security
 import UIKit
+import UserNotifications
 import WatchConnectivity
 
 /// Huddle on the Apple Watch, the iPhone's half (page side: frontend/src/lib/native/watch.js).
@@ -99,10 +100,25 @@ final class WatchLink: NSObject {
             queue = before
             return false
         }
+        Self.removeAlerts(replacedBy: item)
         tellWatch()
         onChange?()
         sendNext()
         return true
+    }
+
+    /// The page left these when it was hidden, and is frozen now, so it can't take them back.
+    private static func removeAlerts(replacedBy item: WatchItem) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let ids = pending.filter { request in
+                guard let extra = request.content.userInfo["cap_extra"] as? [String: Any], let kind = extra["kind"] as? String,
+                      let personId = (extra["personId"] as? NSNumber)?.intValue,
+                      let since = (extra["since"] as? NSNumber)?.doubleValue else { return false }
+                return item.replacesAlert(kind, personId: personId, since: since)
+            }.map { $0.identifier }
+            if !ids.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ids) }
+        }
     }
 
     private func tellWatch() {
@@ -154,8 +170,6 @@ final class WatchLink: NSObject {
         var held: [String: Any] = settings.map { queue.show(login: $0.login) } ?? [:]
         held["login"] = settings?.login
         held["installed"] = isInstalled
-        // A Watch that died mid-workout never says it stopped.
-        held["running"] = queue.running.map { $0.on && nowMs() - $0.at < 3 * 3_600_000 } ?? false
         store()
         return held
     }
