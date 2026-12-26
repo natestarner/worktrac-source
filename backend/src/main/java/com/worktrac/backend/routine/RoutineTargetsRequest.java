@@ -4,6 +4,7 @@ import com.worktrac.backend.common.WeightLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -33,6 +34,9 @@ public record RoutineTargetsRequest(
             @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
             @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit,
             // A different target for each set (TargetSet): null leaves what is there.
-            @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets) {
+            @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets,
+            // How many sets (RoutineExerciseRequest): null leaves what is there, 0 is no number.
+            @Min(value = 0, message = "must be 0 or more")
+            @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer targetSetCount) {
     }
 }

@@ -56,7 +56,11 @@ public record RoutineExerciseRequest(
         @Pattern(regexp = "warmup|main|cooldown", message = "must be warmup, main or cooldown") String section,
         // This person's different target for each set (V176; a round, on a timed routine), from the first.
         // Null is a build from before it: the server keeps the sets they planned (TargetSet).
-        @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets) {
+        @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets,
+        // How many sets this person plans (V180), 0 for no number. Null is a build from before it: the
+        // server keeps theirs.
+        @Min(value = 0, message = "must be 0 or more")
+        @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer targetSetCount) {
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
     public StepSettings settings() {
