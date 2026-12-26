@@ -74,17 +74,25 @@ function edit(client, target, numbers) {
 }
 
 /**
+ * Whether History has been read since these rows and says something else: a set logged, corrected or deleted on
+ * another device. Then History is the one to believe, and the rows need reading again.
+ */
+export function isBehind(entry, { rows, at } = {}, historyAt = 0) {
+  if (!rows || historyAt <= at) return false;
+  const numbers = (sets) => JSON.stringify(sets.map((s) => [Number(s.weight), s.reps, s.durationSeconds ?? null]));
+  return numbers(entry.sets.filter((s) => !s.optimistic)) !== numbers(rows.filter((r) => !isTempSetId(r.id)));
+}
+
+/**
  * The live workout's entries, with the server's own row for each saved set: its id and time. History's sets
  * carry neither, and without them the Watch can't tell a set it logged from another, or correct one.
- * `saved`: { rows, at } by exercise, `at` when they were read. `historyAt`: when History was, which is the one
- * to believe when it is newer and has a set the rows don't.
+ * `saved`: { rows, at } by exercise, `at` when they were read. `historyAt`: when History was.
  */
 export function withSavedSets(entries, saved, historyAt = 0) {
   return entries.map((entry) => {
-    const { rows, at } = saved.get(entry.exerciseId) ?? {};
-    if (!rows) return entry;
-    const read = entry.sets.filter((s) => !s.optimistic);
-    if (read.length > rows.length && historyAt > at) return entry;
+    const read = saved.get(entry.exerciseId);
+    if (!read?.rows || isBehind(entry, read, historyAt)) return entry;
+    const { rows } = read;
     const has = (set) => rows.some((row) => row.tempId === set.id || row.id === resolveSetId(set.id)
       || (row.createdAt && Date.parse(row.createdAt) === Date.parse(set.loggedAt)));
     return { ...entry, sets: [...rows, ...entry.sets.filter((s) => s.optimistic && !has(s))] };

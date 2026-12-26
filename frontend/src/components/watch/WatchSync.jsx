@@ -21,7 +21,7 @@ import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
 import { isTempExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
 import { setWatchRunsWorkout } from '../../lib/watchRunning';
-import { takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
+import { isBehind, takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
@@ -220,6 +220,12 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
     })),
   });
   const saved = new Map(entries.map((entry, i) => [entry.exerciseId, { rows: rows[i].data, at: rows[i].dataUpdatedAt }]));
+  // Logged or changed on another device: read those again, once for each time History was.
+  const behind = entries.filter((entry) => isBehind(entry, saved.get(entry.exerciseId), updatedAt)).map((e) => e.exerciseId).join();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    for (const id of behind ? behind.split(',') : []) queryClient.invalidateQueries({ queryKey: queryKeys.sessionSets(session?.id, Number(id)) });
+  }, [queryClient, behind, session?.id, updatedAt]);
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
   const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following, nameOf: (id) => (people ?? []).find((p) => p.id === id)?.name });
   const part = JSON.stringify(watchPerson({

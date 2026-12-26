@@ -124,5 +124,6 @@ it('gives the live workout’s saved sets their ids and times, which History doe
   expect(sets([again])).toEqual([row]); // saved by native while this page still had it queued
   expect(sets([{ weight: 95 }, { weight: 100 }], 5)).toEqual([row]); // deleted here since
   expect(sets([{ weight: 95 }, { weight: 100 }], 20)).toHaveLength(2); // read before the second was saved
+  expect(sets([{ weight: 100 }], 20)).toEqual([{ weight: 100 }]); // corrected on another device since
   expect(withSavedSets([{ exerciseId: 2, sets: [{ weight: 5 }] }], saved)[0].sets).toEqual([{ weight: 5 }]);
 });
