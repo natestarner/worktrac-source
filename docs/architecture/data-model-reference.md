@@ -95,8 +95,9 @@ routes or calories.
   set without knowing the field, and would otherwise wipe it.
 - **Records** (`SetMeasures#distance`, `#speed`, mirrored in `formulas.js`): Longest
   distance and Best pace. Pace counts from 1 mi, 1 km or 500 m, so a sprint to the corner isn't the
-  record forever. Distances are compared in meters. An exercise with a distance is not also celebrated
-  for time or volume: a farther run would win all of them at once.
+  record forever. Distances are compared in meters. A SET with a distance is not also celebrated
+  for time or volume, since a farther run would win all of them at once; a run logged as a time alone
+  still can be. The first set with a distance is a starting mark (`prDetection.js#isRecordMark`).
 - **What can be added later without changing this:** weekly charts, best pace by length, a distance
   target on a routine step (a column there), and reading from Apple Health.
 

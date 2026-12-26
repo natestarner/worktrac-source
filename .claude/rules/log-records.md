@@ -26,8 +26,8 @@ predicates" on. What "volume" means and the shared fixture: `trends.md`.
 - They share maths through `prDetection.js#SET_MEASURE_VALUE` (imported, never copied) but stay two
   functions: the celebration must not depend on a cache that freezes offline.
 
-- **An exercise with a distance has two records, Longest distance and Best pace**, and is not also
-  celebrated for time or volume (`exerciseMetrics.js#DISTANCE_METRICS`). Its first distance is quiet.
+- **A SET with a distance is judged on Longest distance and Best pace alone**, never also time or volume
+  (`prDetection.js#isRecordMark`). One without still ranks on time. The first distance is quiet.
 
 ## One fold feeds every badge: `buildHistoryPrFlags(history, { liveSession, exerciseId })`
 
