@@ -30,9 +30,9 @@ enum Demo {
             for ago in [400.0, 300, 200, 64] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
         case "first", "long":
             workout.pick(screen == "first" ? 7 : 10, for: 1, now: now - 1000)
-        case "ready", "last", "goal", "hold", "dimset":
+        case "ready", "last", "goal", "hold", "dimset", "padtime", "padnone":
             workout.start(routines[0], for: 1, now: now - 1000)
-            if screen == "hold" { workout.go(to: 1, for: 1, now: now) }
+            if ["hold", "padtime", "padnone"].contains(screen) { workout.go(to: 1, for: 1, now: now) }
             if ["last", "goal"].contains(screen) { workout.go(to: 2, for: 1, now: now) }
             if screen == "goal" { workout.log(workout.draft(1), for: 1, now: now - 30_000) }
         default:
@@ -67,13 +67,25 @@ enum Demo {
         case "timeddrop": nav.ask(.dropTimed)
         case "switch": nav.path = [.ask(.startInstead(routine: 3))]
         case "delete": nav.path = [.workout, .log, .detail, .edit(second), .ask(.deleteSet(second))]
-        case "detail": nav.path = [.workout, .log, .detail]
+        case "detail", "saving": nav.path = [.workout, .log, .detail]
+        case "chosen": nav.chosen = .init(spot: workout.spot(1), field: .weight)
+        case "pad", "padstart", "padlong":
+            nav.path = [.workout, .log, .pad(.weight, of: nil)]
+        case "padreps": nav.path = [.workout, .log, .pad(.reps, of: nil)]
+        case "padtime", "padnone": nav.path = [.workout, .log, .pad(.seconds, of: nil)]
         case "edit": nav.path = [.workout, .log, .detail, .edit(second)]
         case "swap": nav.path = [.workout, .log, .detail, .swap]
         case "next": nav.path = [.workout, .log, .find(.next)]
         case "summary": finish()
         default: break
         }
+    }
+
+    /// What has been typed on the number pad.
+    static func typed(_ pad: WatchWorkout.Pad) -> WatchWorkout.Pad {
+        var pad = pad
+        for key in ["pad": "37", "padlong": "1002.75", "padreps": "15", "padtime": "175", "padnone": "0"][screen ?? ""] ?? "" { pad.press(key) }
+        return pad
     }
 
     static var isDimmed: Bool { screen?.hasPrefix("dim") == true }
@@ -83,8 +95,8 @@ enum Demo {
         func facts(_ weight: Double, _ reps: Int, _ seconds: Int? = nil) -> WatchPlan.SetFacts {
             WatchPlan.SetFacts(weight: weight, reps: reps, seconds: seconds)
         }
-        func before(_ last: [WatchPlan.SetFacts], then: Int? = nil, note: String? = nil) -> WatchPlan.Numbers {
-            WatchPlan.Numbers(last: last, today: [], then: then, note: note)
+        func before(_ last: [WatchPlan.SetFacts], today: [WatchPlan.SetFacts] = [], then: Int? = nil, note: String? = nil) -> WatchPlan.Numbers {
+            WatchPlan.Numbers(last: last, today: today, then: then, note: note)
         }
         let exercises = [
             ("Barbell Bench Press", "Chest", false, "barbell-bench-press"), ("Plank", "Abs", true, "plank"),
@@ -120,7 +132,7 @@ enum Demo {
                 id: $0.offset + 1, name: $0.element.0, color: $0.element.1, weightStep: 2.5, secondsStep: 5, rest: true,
                 restTarget: 90, resting: nil, active: nil, workout: nil,
                 lists: [WatchPlan.Choice(title: "Recent", ids: [1, 4, 3]), WatchPlan.Choice(title: "Favorites", ids: [2])],
-                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
+                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], today: screen == "saving" ? [facts(140, 5)] : [], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
                           4: before([facts(110, 10)]), 5: before([facts(115, 8)]), 10: before([facts(1002.5, 12)])],
                 routines: noRoutine ? [] : routines)
         }

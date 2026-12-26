@@ -4,7 +4,7 @@ import { queryKeys } from '../api/queryKeys';
 import { deleteSet, editSet, logLiveSet } from '../api/sets';
 import { LOG_SET_MUTATION_KEY, registerOfflineMutationDefaults } from './queryClient';
 import { clearSetIdMap } from './setIdMap';
-import { takeWatchEdits, takeWatchSets, watchTempId, withSetIds } from './watchSets';
+import { takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from './watchSets';
 
 vi.mock('../api/sets', () => ({ logLiveSet: vi.fn(), logSetIntoSession: vi.fn(), editSet: vi.fn(), deleteSet: vi.fn() }));
 
@@ -114,8 +114,16 @@ it('a set logged on the iPhone is corrected or deleted by its id, unless native 
   expect(editSet.mock.calls).toEqual([[70, { weight: 85, reps: 9, durationSeconds: null }]]);
 });
 
-it('gives the live workout’s sets their ids, where this page has read them', () => {
-  client.setQueryData(queryKeys.sessionSets(101, 1), [{ id: 70, createdAt: '2026-12-24T12:00:00Z' }]);
-  const entries = [{ exerciseId: 1, sets: [{ weight: 95, createdAt: '2026-12-24T12:00:00.000Z' }, { weight: 95, createdAt: '2026-12-24T12:03:00Z' }] }, { exerciseId: 2, sets: [{ weight: 5 }] }];
-  expect(withSetIds(client, 101, entries).flatMap((e) => e.sets.map((s) => s.id))).toEqual([70, null, undefined]);
+it('gives the live workout’s saved sets their ids and times, which History doesn’t have', () => {
+  const row = { id: 70, weight: 95, createdAt: '2026-12-24T12:00:00Z' };
+  const queued = { id: 'optimistic-q', weight: 95, loggedAt: '2026-12-24T12:03:00.000Z', optimistic: true };
+  const again = { id: 'optimistic-k', weight: 95, loggedAt: '2026-12-24T12:00:00.000Z', optimistic: true };
+  const saved = new Map([[1, { rows: [row], at: 10 }]]);
+  const sets = (list, historyAt) => withSavedSets([{ exerciseId: 1, sets: list }], saved, historyAt)[0].sets;
+  expect(sets([{ weight: 95 }, queued], 20)).toEqual([row, queued]);
+  expect(sets([again])).toEqual([row]); // saved by native while this page still had it queued
+  expect(sets([{ weight: 95 }, { weight: 100 }], 5)).toEqual([row]); // deleted here since
+  expect(sets([{ weight: 95 }, { weight: 100 }], 20)).toHaveLength(2); // read before the second was saved
+  expect(sets([{ weight: 100 }], 20)).toEqual([{ weight: 100 }]); // corrected on another device since
+  expect(withSavedSets([{ exerciseId: 2, sets: [{ weight: 5 }] }], saved)[0].sets).toEqual([{ weight: 5 }]);
 });
