@@ -19,6 +19,7 @@ jobs:
       - working-directory: frontend
         run: |
           set -o pipefail
+          mkdir -p ios/App/App/public; echo '{}' > ios/App/App/capacitor.config.json; echo '<widget/>' > ios/App/App/config.xml
           xcodebuild -project ios/App/App.xcodeproj -scheme HuddleWatch -configuration Debug -destination 'generic/platform=watchOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcodebuild.log || { grep -E 'error:' xcodebuild.log | sort -u | head -60; tail -20 xcodebuild.log; exit 1; }
           grep -E 'warning:' xcodebuild.log | sort -u | head -20 || true

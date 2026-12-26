@@ -44,7 +44,9 @@ struct RootView: View {
         .environmentObject(nav)
         .onChange(of: phone.workout.training.map(\.id)) { _, _ in health.follow(phone.workout) }
         // Started, ended or changed to someone else, here or on the iPhone.
-        .onChange(of: workoutKey, initial: true) { _, key in key == nil ? nav.path = [] : nav.open() }
+        .onChange(of: workoutKey, initial: true) { _, key in
+            if key == nil { nav.path = [] } else { nav.open() }
+        }
         #if DEBUG
         .task { await Demo.show(nav) { finish() } }
         #endif
