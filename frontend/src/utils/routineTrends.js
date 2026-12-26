@@ -1,5 +1,6 @@
 import { exercisesInPeriod } from './exerciseProgress';
 import { digestSessions, isoDay, localDay, trendsRange } from './statsFromHistory';
+import { writtenStep } from './stepAlternatives';
 
 // A routine over time, for Trends: which routines were done, how often, and how each exercise went in them.
 //
@@ -90,10 +91,15 @@ function withQueuedRuns(live, synced, routines) {
   return { ...live, runs };
 }
 
-// Every exercise that belongs to the routine as it is now, an alternative somebody can do instead included.
+// Every exercise that belongs to the routine as it is now: at each step the one this person does, the
+// routine's own where that is another (utils/stepAlternatives.js), and the alternatives on offer.
 export function exerciseIdsOf(routine) {
   return new Set(
-    (routine?.exercises ?? []).flatMap((step) => [step.exerciseId, ...(step.alternatives ?? []).map((a) => a.exerciseId)]),
+    (routine?.exercises ?? []).flatMap((step) => [
+      step.exerciseId,
+      writtenStep(step).exerciseId,
+      ...(step.alternatives ?? []).map((a) => a.exerciseId),
+    ]),
   );
 }
 

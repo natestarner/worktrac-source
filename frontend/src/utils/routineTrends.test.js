@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOW, ZONE, dayAgo, digestsOf, hold, lift, routineRun, sessionsOf } from '../test/trendsHistory';
 import { averageSeconds, routineExercises, routinesDone, routinesInPeriod, setCount } from './routineTrends';
+import { stepAsDone } from './stepAlternatives';
 import { trendsPeriod } from './trendsPeriod';
 
 const RANGE = { weeks: 12, zone: ZONE, now: NOW };
@@ -119,6 +120,13 @@ describe('routineExercises', () => {
     const rows = exercises(swapped, { 1: [push()], 8: [push()] }, withAlternative);
     expect(rows.every((e) => e.current)).toBe(true);
     expect(rows).toHaveLength(3);
+  });
+
+  it('keeps the routine’s own exercise when this person now does another there', () => {
+    const own = PUSH.exercises[0];
+    const doing = { ...PUSH, exercises: [stepAsDone({ ...own, chosen: { exerciseId: 4, exerciseName: 'Plank' } })] };
+    const log = { 1: { 4: [hold(30)] }, 8: { 1: [lift(135, 5)] } };
+    expect(exercises(log, { 1: [push()], 8: [push()] }, doing).every((e) => e.current)).toBe(true);
   });
 
   it('knows a hold the clock ended from one held as long as possible', () => {

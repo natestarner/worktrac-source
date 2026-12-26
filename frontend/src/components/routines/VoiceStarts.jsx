@@ -9,6 +9,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { listenForVoiceStarts, setVoiceRoutines } from '../../lib/native';
+import { routineAsDone } from '../../utils/stepAlternatives';
 import { isTimedRoutine } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { ROUTINES_PATH, routinePagePath } from './routineRoutes';
@@ -69,7 +70,7 @@ function useHeldRoutines(personId) {
 
 function VoiceStart({ routineId }) {
   const navigate = useNavigate();
-  const { activePersonId, activeRoutineId, routineIndex, routineLoggedSteps, activeRoutinesByPerson } = useAppState();
+  const { activePersonId, activeRoutineId, routineIndex, routineLoggedSteps, routineSwaps, activeRoutinesByPerson } = useAppState();
   const { people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
@@ -109,7 +110,8 @@ function VoiceStart({ routineId }) {
     }
     const underWay = activeRoutineId != null && (routineLoggedSteps ?? []).length > 0;
     if (underWay && String(activeRoutineId) === String(routine.id)) {
-      const step = routine.exercises?.[routineIndex] ?? routine.exercises?.[0];
+      const { exercises } = routineAsDone(routine, routineSwaps);
+      const step = exercises?.[routineIndex] ?? exercises?.[0];
       if (step) openExercise(step.exerciseId);
       return;
     }

@@ -255,6 +255,7 @@ struct EdgeRing: View {
             .padding(inset)
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false) // it passes right beside Back
         .accessibilityHidden(true)
     }
 }

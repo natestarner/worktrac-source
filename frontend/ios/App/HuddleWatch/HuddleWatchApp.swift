@@ -7,8 +7,9 @@ import WatchKit
 @main
 struct HuddleWatchApp: App {
     @WKApplicationDelegateAdaptor private var delegate: WatchDelegate
-    @StateObject private var phone = PhoneLink.shared
-    @StateObject private var health = HealthWorkout.shared
+    // Not observed here: the heart rate changes every few seconds, and everything on screen would be made again.
+    private let phone = PhoneLink.shared
+    private let health = HealthWorkout.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {

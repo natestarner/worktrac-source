@@ -109,6 +109,7 @@ import {
   IconTimer,
   IconStar,
   IconStarFilled,
+  IconSwap,
   IconPlay,
   IconTrash,
 } from '../shared/icons';
@@ -182,6 +183,9 @@ export default function ExerciseDetail({
   onSetLogged,
   // { primary, secondary } muscle codes from the exercise's catalog row (see `muscles` below).
   muscles: musclesProp,
+  // { insteadOf, onOpen } at a step of the running routine, else null: Swap beside the muscles, and the
+  // routine's own exercise under the name when this one stands in for it.
+  swap = null,
   // The library exercise's how-to video (utils/exerciseVideo.js), looked up from the catalog row by
   // LogTab like the muscles; null for no video.
   video = null,
@@ -1667,7 +1671,10 @@ export default function ExerciseDetail({
             >
               <ExerciseThumb exercise={exercisePicture} />
             </button>
-            <div className="exercise-detail-name">{exercise.name}</div>
+            <div className="exercise-detail-name">
+              {exercise.name}
+              {swap?.insteadOf && <span className="exercise-detail-instead">Instead of {swap.insteadOf}</span>}
+            </div>
             {/* The star beside the name (Duet loop 4). Favoriting writes to person_exercise, so it
                 belongs to whoever's screen this is. ReadOnlyWrap nests INSIDE any offline wrapper by
                 convention -- here there is none, because favoriting is a durable outbox write. */}
@@ -1685,6 +1692,14 @@ export default function ExerciseDetail({
             muscles={muscles}
             tags={exercise.tags}
             onOpen={() => setShowAboutSheet('about')}
+            end={
+              swap && (
+                <Button variant="ghost" size="sm" className="exercise-swap" onClick={swap.onOpen}>
+                  <IconSwap size={16} />
+                  Swap
+                </Button>
+              )
+            }
             actions={<>
             {/* Labeled 40px buttons (Duet loop 4), replacing a row of icons. Each keeps its old
                 accessible name verbatim as its aria-label -- e2e selects them by "Show how-to

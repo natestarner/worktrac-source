@@ -27,7 +27,7 @@ class SharedRoutineImageTest {
     private static SharedRoutineDto routine(String... imageKeys) {
         return new SharedRoutineDto("abcdefghij", "Zorp", "timed", 1, null, false, "Pat S.", null,
                 Stream.of(imageKeys).map(key -> new SharedRoutineDto.Step("Zorp Press", "reps", "main", null, null,
-                        null, null, "none".equals(key) ? null : key)).toList());
+                        null, null, "none".equals(key) ? null : key, List.of())).toList());
     }
 
     @Test

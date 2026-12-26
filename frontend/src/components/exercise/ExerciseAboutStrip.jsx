@@ -17,11 +17,13 @@ import { aboutLabel, primaryLine } from './muscleText';
 //
 // The About button's accessible name starts "About this exercise" (aboutLabel), which no other
 // control on the Log screen contains and which contains none of theirs.
-export default function ExerciseAboutStrip({ muscles, tags = [], onOpen, actions }) {
+//
+// `end` sits at the end of the muscles' line: Swap, at a step of a routine. The tags then go under it.
+export default function ExerciseAboutStrip({ muscles, tags = [], onOpen, actions, end = null }) {
   const line = primaryLine(muscles);
   return (
     <div className="exercise-strip">
-      <div className="exercise-strip-line">
+      <div className={`exercise-strip-line${end ? ' exercise-strip-line--end' : ''}`}>
         <button type="button" className="exercise-strip-about pressable" onClick={onOpen} aria-label={aboutLabel(muscles)}>
           <span className="exercise-strip-icon">
             <IconVitruvian size={16} />
@@ -29,6 +31,7 @@ export default function ExerciseAboutStrip({ muscles, tags = [], onOpen, actions
           <span className="exercise-strip-muscles">{line || 'About this exercise'}</span>
           <IconChevronRight size={14} className="exercise-strip-chevron" />
         </button>
+        {end}
         {tags.length > 0 && (
           <div className="exercise-strip-tags">
             {tags.map((tag) => (

@@ -34,6 +34,12 @@ it('carries today’s sets, the ones still waiting to sync included, and where t
   expect(build().workout).toBe(null);
 });
 
+it('knows a workout is under way from sets that carry no time, as History’s do', () => {
+  const entries = [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb' }] }];
+  const startedAt = Date.parse('2026-12-24T10:00:00Z');
+  expect(build({ entries }).workout).toEqual({ startedAt, at: startedAt, exerciseId: 1 });
+});
+
 it('lists recent exercises, then the other favorites, and starters only for someone new', () => {
   expect(build({ favorites: [2, 5], starters: [9] }).lists).toEqual([{ title: 'Recent', ids: [1, 2] }, { title: 'Favorites', ids: [5] }]);
   expect(build({ history: [], starters: [9] }).lists).toEqual([{ title: 'Start with one of these', ids: [9] }]);

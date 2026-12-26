@@ -83,6 +83,17 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **`routine_run_targets` (V181) keeps each target as it was that day**, copied by the server
   for every step when the run opens, never rewritten. Nothing reads it yet. An offline workout keeps the
   targets the server has when it syncs.
+- **`routine_run_plans` (V185, V186) keeps what the routine HELD at the start**: steps, exercises, rounds, times and
+  the person's own choice, one per person and VERSION, shared by every run until it changes
+  (`routine_runs.plan_id`). `RoutineRunPlans` is the one writer; never rewrite a plan or fill in a null one.
+  Nothing reads it yet. A new thing a step is judged by goes in `RoutineRunPlan.Step`.
+- **Alternatives belong to the ROUTINE** (`routine_step_alternatives`, V182, a note each); **which one a person
+  does is theirs** (`routine_step_choices`, V183, `RoutineChoices` the one writer; no row: the step's own).
+  A choice never enters `contentOf`, a copy, a link or a client's routine. Null `alternatives` in a save keeps them.
+- **A target is per exercise** (`routine_step_targets.exercise_id`, V184; null: the step's own). With none for a
+  chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
+- **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
+  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
 - The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a

@@ -116,7 +116,11 @@ function workoutNow(session, entries) {
       if (at && !(at <= latest?.at)) latest = { at, exerciseId: resolveExerciseId(entry.exerciseId) };
     }
   }
-  return latest && { startedAt: Date.parse(session.startedAt) || latest.at, ...latest };
+  const startedAt = Date.parse(session.startedAt) || latest?.at;
+  if (latest) return { startedAt, ...latest };
+  // History's sets carry no time. It is still a workout, from when it started.
+  const last = entries.filter((e) => e.sets.length && known(e.exerciseId)).at(-1);
+  return last && startedAt ? { startedAt, at: startedAt, exerciseId: resolveExerciseId(last.exerciseId) } : null;
 }
 
 /** A routine the Watch can run: every exercise known to the server. */

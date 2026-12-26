@@ -4,7 +4,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
+import { queryKeys } from '../../api/queryKeys';
+import { alternativesLine, writtenStep } from '../../utils/stepAlternatives';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -56,9 +59,13 @@ import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } fro
 import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { RoundRestLine, RoutineSection, StepSheetHead } from './RoutineParts';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import StepAlternatives from './StepAlternatives';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import {
+  addRowAlternative,
   appendExercises,
+  checkedExerciseId,
+  chooseRowExercise,
   clearRowTarget,
   copyRestSummary,
   copyRestToSection,
@@ -69,9 +76,11 @@ import {
   moveRow,
   moveRowByOne,
   removeRow,
+  removeRowAlternative,
   restoreRow,
   routineRequest,
   setDraftFamily,
+  setRowAlternativeNote,
   setDraftName,
   setDraftRoundRest,
   setDraftRounds,
@@ -143,6 +152,7 @@ export default function RoutineBuilder() {
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
   const { run } = useGatedMutation();
+  const queryClient = useQueryClient();
 
   const routineId = route?.routineId ?? null;
   const routine = routineId == null ? null : routines.find((r) => r.id === routineId) ?? null;
@@ -296,6 +306,20 @@ export default function RoutineBuilder() {
     });
   }
 
+  // Who else does an exercise at a step, for the line said when it stops being an alternative there: on a
+  // family routine it stays theirs. From the lists this device already holds, so it can miss somebody and
+  // never makes one up.
+  function othersDoing(stepId, exerciseId) {
+    if (stepId == null) return [];
+    return (people ?? []).filter(
+      (p) =>
+        String(p.id) !== String(activePersonId) &&
+        (queryClient.getQueryData(queryKeys.routines(p.id)) ?? []).some((r) =>
+          r.exercises?.some((step) => step.id === stepId && writtenStep(step).chosen?.exerciseId === exerciseId),
+        ),
+    );
+  }
+
   if (!route) return null;
 
   // The catalog holds every exercise the person can see, WITH its muscles and picture; their own list
@@ -387,6 +411,12 @@ export default function RoutineBuilder() {
       onSetCount={(key, count) => updateRoutineDraft((d) => setRowSetCount(d, key, count))}
       onClearTarget={(key) => updateRoutineDraft((d) => clearRowTarget(d, key))}
       onRoundTarget={(key, index, patch) => updateRoutineDraft((d) => setRowRoundTarget(d, key, index, patch, account?.defaultUnit))}
+      catalog={catalog}
+      othersDoing={othersDoing}
+      onChooseExercise={(key, id) => updateRoutineDraft((d) => chooseRowExercise(d, key, id, exerciseOf))}
+      onAddAlternative={(key, id) => updateRoutineDraft((d) => addRowAlternative(d, key, id))}
+      onRemoveAlternative={(key, id) => updateRoutineDraft((d) => removeRowAlternative(d, key, id))}
+      onAlternativeNote={(key, id, note) => updateRoutineDraft((d) => setRowAlternativeNote(d, key, id, note))}
       exerciseById={exerciseById}
       nameInputRef={nameInputRef}
       nameError={nameError}
@@ -432,6 +462,12 @@ function BuilderPage({
   onRoundTarget,
   onSetCount,
   onClearTarget,
+  catalog,
+  othersDoing,
+  onChooseExercise,
+  onAddAlternative,
+  onRemoveAlternative,
+  onAlternativeNote,
   exerciseById,
   nameInputRef,
   nameError,
@@ -492,6 +528,14 @@ function BuilderPage({
     },
   };
 
+  // "or Knee Push-up, Incline Push-up", and on a routine somebody else manages the one this person does.
+  function orLine(row) {
+    const doing = checkedExerciseId(row);
+    const nameById = (id) => exerciseById.get(id)?.name ?? 'Exercise';
+    if (doing !== row.exerciseId) return `You do ${nameById(doing)}`;
+    return alternativesLine({ alternatives: row.alternatives?.map((a) => ({ exerciseName: nameById(a.exerciseId) })) });
+  }
+
   function announce(row, index, section) {
     const where = structured ? ` in ${SECTION_NAMES[section].toLowerCase()}` : '';
     setLiveMessage(`${nameOf(row)} moved to step ${index + 1} of ${rows.length}${where}.`);
@@ -537,6 +581,8 @@ function BuilderPage({
         total={rows.length}
         rounds={rounds}
         exercise={exerciseById.get(row.exerciseId)}
+        doing={exerciseById.get(checkedExerciseId(row))}
+        orLine={orLine(row)}
         name={nameOf(row)}
         locked={locked}
         timed={timed}
@@ -579,7 +625,7 @@ function BuilderPage({
           <p className="routine-builder-managed">
             <span className="routine-family-mark">{capitalize(vocab.group)}</span>{' '}
             {draft.managedByName ? `${draft.managedByName} manages this routine.` : 'Someone else manages this routine.'}{' '}
-            {`Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets.`}
+            {`Open a step to set ${targetsLabel === 'Your targets' ? 'your' : targetsLabel.replace(/ targets$/, '')} targets${draft.rows.some((r) => r.alternatives?.length > 0) ? ', and to choose the exercise where there are alternatives' : ''}.`}
           </p>
         </div>
       ) : (
@@ -763,6 +809,13 @@ function BuilderPage({
           onRoundTarget={onRoundTarget}
           onSetCount={onSetCount}
           onClearTarget={onClearTarget}
+          exerciseOf={(id) => exerciseById.get(id)}
+          catalog={catalog}
+          othersDoing={othersDoing}
+          onChooseExercise={onChooseExercise}
+          onAddAlternative={onAddAlternative}
+          onRemoveAlternative={onRemoveAlternative}
+          onAlternativeNote={onAlternativeNote}
           rounds={rounds}
           onPickTime={(key, field) => setTimeSheet({ key, field })}
           onDuplicate={(key) => {
@@ -874,7 +927,7 @@ function RoundRestRow({ draft, locked, onOpen }) {
 // every scroll) and the arrow keys. The rest of the row is ONE button that opens the step's editor,
 // named "Details: {name} (3 of 7)" like the chevron it replaced. Under it, on a timed routine, the
 // rest after the step ("Rest 0:15" / "No rest"), inside the same list item so it moves with its step.
-function StepRow({ row, index, total, rounds, exercise, name, locked, timed, lastInSection, onOpen, onPickTime, onMoveByKey }) {
+function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, onOpen, onPickTime, onMoveByKey }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.key,
     disabled: locked,
@@ -887,7 +940,7 @@ function StepRow({ row, index, total, rounds, exercise, name, locked, timed, las
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const summary = [timed ? stepSummary(row, exercise, rounds) : stepTargetText(row, exercise), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const summary = [timed ? stepSummary(row, doing, rounds) : stepTargetText(row, doing), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
   const rest = timed && !lastInSection ? (row.restAfterSeconds > 0 ? row.restAfterSeconds : 0) : null;
 
   function handleKeyDown(event) {
@@ -919,6 +972,7 @@ function StepRow({ row, index, total, rounds, exercise, name, locked, timed, las
           <ExerciseThumb exercise={exercise} />
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
+            {orLine && <span className="routine-step-or">{orLine}</span>}
             {(summary || setTime) && (
               <span className="routine-step-summary">
                 {setTime && <span className="routine-step-set-time">No time set</span>}
@@ -977,7 +1031,19 @@ function StepEditor({
   onRemove,
   onPreview,
   onClose,
+  exerciseOf,
+  catalog,
+  othersDoing,
+  onChooseExercise,
+  onAddAlternative,
+  onRemoveAlternative,
+  onAlternativeNote,
 }) {
+  // The targets are for the exercise this person does here, which the check above them says.
+  const doing = checkedExerciseId(row);
+  const doingExercise = doing === row.exerciseId ? exercise : exerciseOf(doing);
+  const targetsFor = doing === row.exerciseId ? targetsLabel : `${targetsLabel} for ${doingExercise?.name ?? 'this exercise'}`;
+  const [stillDoing, setStillDoing] = useState(null);
   const muscles = exerciseMuscles(exercise);
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
   return (
@@ -997,12 +1063,33 @@ function StepEditor({
           onPickTime={onPickTime}
         />
       )}
+      <StepAlternatives
+        row={row}
+        position={position}
+        locked={locked}
+        exerciseOf={exerciseOf}
+        catalog={catalog}
+        stillDoing={stillDoing}
+        onChoose={onChooseExercise}
+        onAdd={(key, id) => {
+          setStillDoing(null);
+          onAddAlternative(key, id);
+        }}
+        onRemove={(key, id, other) => {
+          const names = othersDoing(row.stepId, id).map((p) => p.name);
+          const kept = names.length > 0 ? `${names.join(' and ')} still ${names.length === 1 ? 'does' : 'do'} ${other}.` : null;
+          setStillDoing(kept ?? (doing === id ? `You still do ${other}.` : null));
+          onRemoveAlternative(key, id);
+        }}
+        onNote={onAlternativeNote}
+      />
       {timed ? (
         <TimedTargets
+          key={doing}
           row={row}
-          exercise={exercise}
+          exercise={doingExercise}
           position={position}
-          label={targetsLabel}
+          label={targetsFor}
           rounds={rounds}
           split={split}
           defaultUnit={defaultUnit}
@@ -1012,10 +1099,11 @@ function StepEditor({
         />
       ) : (
         <SetTargets
+          key={doing}
           row={row}
-          exercise={exercise}
+          exercise={doingExercise}
           position={position}
-          label={targetsLabel}
+          label={targetsFor}
           split={split}
           defaultUnit={defaultUnit}
           onTarget={onTarget}

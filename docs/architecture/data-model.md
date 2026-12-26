@@ -682,7 +682,7 @@ another. A Countdown counts down and moves on; an Until done step shows the targ
 waits for Done. Cues: beeps on the last three seconds (with a haptic), a halfway cue, and a get-ready
 cue ten seconds before work, mixed over music. Controls: Back, Pause, Skip, +30s, End (asks once) and
 a lock that has to be held to undo. A family run is ONE clock for everyone, each person's own target
-under their name; Who's in it lets someone drop out or join (a joiner has no targets in the step
+under their name; tapping a name opens that person's sheet, to swap an exercise, drop out or add someone (a joiner has no targets in the step
 snapshot, so phase 5 falls back to their own last weight).
 
 **Why a wall clock and a device run, not a server one.** The run is a few timestamps

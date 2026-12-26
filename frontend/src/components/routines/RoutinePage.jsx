@@ -23,6 +23,8 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { keepStepChoice } from '../../lib/stepChoice';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
@@ -66,6 +68,7 @@ export default function RoutinePage() {
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
   const { showToast } = useUI();
+  const queryClient = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
   // The routine this phone's player already holds: the page opens it, as the card's row does, and
@@ -128,6 +131,11 @@ export default function RoutinePage() {
             exerciseById={exerciseById}
             familyWord={capitalize(accountVocab(account?.vocab).group)}
             notice={<RoutineUpdateLine routine={routine} personId={activePersonId} />}
+            onChoose={
+              canWritePerson(activePersonId)
+                ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
+                : null
+            }
           />
           <PageBar
             routine={routine}
@@ -158,7 +166,7 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
   const timed = isTimedRoutine(routine);
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -194,7 +202,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
           </p>
         </div>
-        <RoutineSteps routine={routine} exerciseById={exerciseById} />
+        <RoutineSteps routine={routine} exerciseById={exerciseById} shared />
       </>
     );
   }
@@ -219,7 +227,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {who && <div className="routine-page-who">{who}</div>}
       {notice}
-      <RoutineSteps routine={routine} exerciseById={exerciseById} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} />
     </>
   );
 }

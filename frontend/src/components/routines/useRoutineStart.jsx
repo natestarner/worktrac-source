@@ -11,6 +11,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { stepAsDone, writtenStep } from '../../utils/stepAlternatives';
 import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
@@ -150,6 +151,13 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     openFirstStep(routine);
   }
 
+  // Each person's own first exercise: theirs may be an alternative (utils/stepAlternatives.js).
+  function firstPathOf(routine, personId) {
+    const theirs = (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routine.id));
+    const step = (theirs ?? routine).exercises?.[0];
+    return step ? exercisePath((theirs ? stepAsDone(step) : writtenStep(step)).exerciseId) : LOG_PATH;
+  }
+
   function startTogether(routine, personIds) {
     if (plays(routine)) {
       setAsking(null);
@@ -160,7 +168,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     const holdingIncluded = personIds.some((id) => String(id) === String(activePersonId));
     startRoutineTogether(routine.id, {
       routineName: routine.name,
-      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId) })),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), firstPath: firstPathOf(routine, personId) })),
       firstPath: first != null ? exercisePath(first) : LOG_PATH,
       // The person holding the device stays on screen when they are doing it too. Otherwise the first
       // person ticked is, and AppShell's person switch opens their first step.

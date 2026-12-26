@@ -15,6 +15,8 @@ import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft'
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
 // (UPDATE_ROUTINE_DRAFT applying a function to the current draft), with none of the provider's
 // auth and persistence around it.
+vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal()), useQueryClient: () => ({ getQueryData: (key) => cachedLists.get(key[1]) }) }));
+const cachedLists = new Map();
 vi.mock('../../context/AppStateContext', async (importOriginal) => {
   const actual = await importOriginal();
   const { useSyncExternalStore } = await import('react');

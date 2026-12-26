@@ -95,6 +95,8 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
 - **On a self-paced routine the target is the summary card's FIRST page** (`TargetPage`) and what each set
   starts from (`log-entry.md`); there is no Target line. Only at the step's own exercise.
+- **Swap changes the exercise at a step, never the step**: `routineSwaps` by position, gone when the routine ends;
+  "Keep for next time" also queues the choice (`lib/stepChoice.js`). Sets already logged there still count.
 - **The Target line is a TIMED routine's, is text and never prefills**, read by position. It adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
 - **While the player runs someone's routine** (`inPlayer`): no routine card, no Target line, no rest
   timer, and a set logged carries the player's step (`playerStepIdFor`). See `timed-player.md`.

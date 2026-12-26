@@ -122,6 +122,31 @@ const SHIPPED = {
     lastActionAt: 1765130471000,
     group: { key: 'group-2', role: 'follower', personId: 12, starterName: 'Nate', own: false, left: false, gaps: [], rejoinFrom: null, followedAt: 1765130410000 },
   }),
+  // With alternatives (2.5): Max chose the knee version, and Nate swapped to it at the first step.
+  timedRunSwapped: JSON.stringify({
+    v: 1,
+    key: 'group-3',
+    routineId: 4,
+    routineName: 'Intervals',
+    startedAt: 1765130400000,
+    steps: [
+      { stepId: 41, exerciseId: 21, exerciseName: 'Push-up', trackingType: 'strength', stepMode: 'until_done', durationSeconds: null, restAfterSeconds: null, note: null, targets: { 11: { weight: 50, unit: 'lb', reps: 10, own: true } }, alternatives: [{ exerciseId: 23, exerciseName: 'Knee Push-up', trackingType: 'strength', note: null }], chosen: { 12: { exerciseId: 23, exerciseName: 'Knee Push-up', trackingType: 'strength' } }, otherTargets: { 12: { 23: { weight: null, unit: null, reps: 15 } } } },
+    ],
+    people: [
+      { personId: 11, runKey: 'run-11', groupKey: 'group-3', startedAt: '2026-12-07T18:00:00.000Z', freshWorkout: true, from: 0, to: null },
+      { personId: 12, runKey: 'run-12', groupKey: 'group-3', startedAt: '2026-12-07T18:00:00.000Z', freshWorkout: false, from: 0, to: null },
+    ],
+    swaps: { 11: { 0: { exerciseId: 23, exerciseName: 'Knee Push-up', trackingType: 'strength' } } },
+    keep: { 11: { 41: { exerciseId: 23, exerciseName: 'Knee Push-up', trackingType: 'strength' } } },
+    seg: 1,
+    segStartedAt: 1765130470000,
+    pausedAt: null,
+    extra: 0,
+    results: { 0: { 11: { seconds: 60, skipped: false, endedAt: 1765130470000, clockTimed: false, set: null }, 12: { seconds: 60, skipped: false, endedAt: 1765130470000, clockTimed: false, set: null } } },
+    status: 'review',
+    endedAt: 1765130480000,
+    lastActionAt: 1765130475000,
+  }),
 };
 
 beforeEach(() => localStorage.clear());
@@ -247,5 +272,12 @@ describe('state persisted by shipped builds still reads', () => {
     const rows = reviewRows(ended, 12, { exerciseOf: () => ({ trackingType: 'duration' }) });
     expect(rows.map((r) => [r.index, r.ticked])).toEqual([[0, true], [1, false]]);
   });
-});
 
+  it('a run with a swap in it, and one person who chose an alternative', () => {
+    localStorage.setItem('worktrac-timedplay-3:7', SHIPPED.timedRunSwapped);
+    const run = loadTimedRun(3, 7);
+    const row = (personId) => reviewRows(run, personId, { exerciseOf: () => ({ trackingType: 'strength' }) })[0];
+    expect(row(11)).toMatchObject({ exerciseId: 23, insteadOf: 'Push-up', reps: 10 });
+    expect(row(12)).toMatchObject({ exerciseId: 23, reps: 15 });
+  });
+});

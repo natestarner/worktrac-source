@@ -251,6 +251,68 @@ struct WatchWorkout: Codable {
         }
     }
 
+    /// One number being typed on the number pad.
+    struct Pad: Equatable {
+        let field: Draft.Field
+        let from: Draft
+        /// Nil until a key is pressed: the first one replaces the number.
+        private(set) var typed: String?
+
+        init(_ field: Draft.Field, from: Draft) { (self.field, self.from) = (field, from) }
+
+        /// Whole digits a number can have. A time is h:mm:ss, filled from the right.
+        private var most: Int { field == .weight ? 4 : field == .reps ? 3 : 5 }
+
+        mutating func press(_ key: Character) {
+            let now = typed == "0" && key != "." ? "" : typed ?? ""
+            let parts = now.split(separator: ".", omittingEmptySubsequences: false)
+            if key == "." {
+                if field == .weight, parts.count < 2 { typed = now.isEmpty ? "0." : now + "." }
+            } else if parts.count == 2 ? parts[1].count < 2 : now.count < most {
+                typed = now + String(key)
+            }
+        }
+
+        /// The last digit. Before anything is typed, the last of the number that was there.
+        mutating func delete() {
+            let whole = field == .seconds ? String(from.shown(field).filter(\.isNumber).drop { $0 == "0" }) : from.shown(field)
+            typed = String((typed ?? whole).dropLast())
+        }
+
+        /// Nothing typed, or all of it deleted: the number from before stays.
+        var isEmpty: Bool { (typed ?? "").isEmpty }
+
+        var shown: String {
+            guard let typed = typed, !typed.isEmpty else { return from.shown(field) }
+            guard field == .seconds else { return typed }
+            let (hours, minutes, seconds) = Self.clock(typed)
+            return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds) : String(format: "%d:%02d", minutes, seconds)
+        }
+
+        /// What 1:75 is on a clock, where that isn't what they typed.
+        var means: String? {
+            guard field == .seconds, let draft = draft, draft.shown(field) != shown else { return nil }
+            return draft.shown(field)
+        }
+
+        /// The numbers with this one in them. Nil for a hold of no time, which can't be saved.
+        var draft: Draft? {
+            guard let typed = typed, !typed.isEmpty else { return from }
+            switch field {
+            case .weight: return Draft(weight: Double(typed) ?? from.weight, reps: from.reps, seconds: from.seconds)
+            case .reps: return Draft(weight: from.weight, reps: Int(typed) ?? from.reps, seconds: from.seconds)
+            case .seconds:
+                let (hours, minutes, seconds) = Self.clock(typed), total = hours * 3600 + minutes * 60 + seconds
+                return total > 0 ? Draft(weight: from.weight, reps: from.reps, seconds: total) : nil
+            }
+        }
+
+        private static func clock(_ digits: String) -> (Int, Int, Int) {
+            let n = Int(digits) ?? 0
+            return (n / 10_000, n / 100 % 100, n % 100)
+        }
+    }
+
     /// Numbers they have changed for the set to log next, and the exercise they are for.
     struct Typed: Equatable {
         let spot: String
@@ -396,13 +458,15 @@ struct WatchWorkout: Codable {
 
     func last(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] { person(id)?.numbers[exerciseId]?.last ?? [] }
 
-    /// Today's sets of an exercise: the plan's, plus those logged here that it doesn't have yet. The same
-    /// set carries the same time in both.
+    /// Today's sets of an exercise: the plan's, plus those logged here that it doesn't have yet.
     func today(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] {
         let since = finishedAt[id] ?? 0
         let mine = sets.filter { $0.personId == id && $0.exerciseId == exerciseId && $0.loggedAt > since }
-        let planned = (person(id)?.numbers[exerciseId]?.today ?? [])
-            .filter { fact in (fact.at ?? .infinity) > since && !mine.contains { Self.same($0.loggedAt, fact.at) } }
+        let theirs = person(id)?.numbers[exerciseId]?.today ?? []
+        let ours = Set(found(in: theirs, id, exerciseId).values)
+        // One without a time is as old as its workout, which may be the one that ended here.
+        let started = person(id)?.workout?.startedAt ?? plan?.at ?? 0
+        let planned = theirs.indices.filter { (theirs[$0].at ?? started) > since && !ours.contains($0) }.map { theirs[$0] }
             .compactMap { fact -> WatchPlan.SetFacts? in
                 guard let edit = fact.id.flatMap({ edits?[$0] }) else { return fact }
                 return edit.deleted ? nil : WatchPlan.SetFacts(
@@ -422,6 +486,27 @@ struct WatchWorkout: Codable {
             let done = today(id, exercise).filter { ($0.at ?? 0) >= started - 1000 }
             return done.last.map { (exercise, done.count, $0.at ?? 0) }
         }.sorted { $0.2 > $1.2 }.map { ($0.0, $0.1) }
+    }
+
+    /// Which of the plan's sets were logged here, by their key. The same set carries the same time in both. One
+    /// the iPhone knows only from History has no time: then it is the first with the same numbers.
+    private func found(in facts: [WatchPlan.SetFacts], _ id: Int, _ exerciseId: Int) -> [String: Int] {
+        let mine = sets.filter { $0.personId == id && $0.exerciseId == exerciseId }
+        var found: [String: Int] = [:], taken: Set<Int> = []
+        func pair(_ set: WatchSet, _ isIt: (WatchPlan.SetFacts) -> Bool) {
+            guard found[set.key] == nil, let i = facts.indices.first(where: { !taken.contains($0) && isIt(facts[$0]) }) else { return }
+            found[set.key] = i
+            taken.insert(i)
+        }
+        for set in mine { pair(set) { Self.same(set.loggedAt, $0.at) } }
+        // Never one the iPhone hasn't even heard of.
+        let known = mine.filter { set in !outbox.contains { $0.key == set.key && $0.rev == 0 } }
+        for set in known {
+            pair(set) { $0.at == nil && abs($0.weight - set.weight) < 0.005 && $0.reps == set.reps && $0.seconds == set.durationSeconds }
+        }
+        // Corrected here: the iPhone still has the numbers from before.
+        for set in known where set.rev != nil { pair(set) { $0.at == nil } }
+        return found
     }
 
     private static func same(_ a: Double, _ b: Double?) -> Bool { b.map { abs(a - $0) < 1000 } ?? false }
@@ -579,6 +664,15 @@ struct WatchWorkout: Codable {
 
     // MARK: The iPhone
 
+    /// To store: the plan has a file of its own (PhoneLink).
+    var withoutPlan: WatchWorkout {
+        var copy = self
+        copy.plan = nil
+        return copy
+    }
+
+    mutating func restore(_ stored: WatchPlan) { if stored.v == WatchPlan.version { plan = stored } }
+
     /// A new plan. `held`: what the page has yet to take, so the plan can't know about it.
     mutating func take(_ new: WatchPlan?, login newLogin: String?, held: Set<String>, now: Double) {
         if login != newLogin {
@@ -602,8 +696,8 @@ struct WatchWorkout: Codable {
         edits = edits?.filter { id, edit in edit.at >= oldest || outbox.contains { $0.key == Self.editKey(id) } }
         for i in sets.indices where !sets[i].undone && !waiting.contains(sets[i].key) {
             let set = sets[i]
-            let theirs = new.people.first { $0.id == set.personId }?.numbers[set.exerciseId]?.today
-            guard let fact = theirs?.first(where: { Self.same(set.loggedAt, $0.at) }) else {
+            let theirs = person(set.personId)?.numbers[set.exerciseId]?.today ?? []
+            guard let fact = found(in: theirs, set.personId, set.exerciseId)[set.key].map({ theirs[$0] }) else {
                 if seen?.contains(set.key) == true, gone?[set.key] == nil { gone = (gone ?? [:]).merging([set.key: now]) { $1 } }
                 continue
             }

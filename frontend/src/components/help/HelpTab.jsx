@@ -674,6 +674,28 @@ export default function HelpTab() {
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
 
+        <h3 className="help-h3">Alternatives</h3>
+        <p>
+          An exercise in a routine can have alternatives, for anyone who can&rsquo;t or would rather not do
+          the usual one. In the builder, open the exercise and tap <T>Add</T> beside <T>Alternatives</T>. Each
+          can have its own note, such as &ldquo;No bar needed&rdquo;.
+        </p>
+        <p>
+          On the routine&rsquo;s page, tap an exercise that has alternatives to choose{' '}
+          <strong>Which one will you do?</strong> Your choice is yours alone, and it is used every time until
+          you change it. Each exercise keeps its own weight and reps. Until you set some, the sets and reps you
+          planned carry over, but never the weight.
+        </p>
+        <p>
+          To change one partway through a self-paced routine, tap <T>Swap</T> beside the exercise. Pick an
+          alternative, or <T>Something else</T> for any other exercise. It&rsquo;s for today only, unless you
+          turn on <T>Keep for next time</T>. Sets you&rsquo;ve already logged stay as they are.
+        </p>
+        <p>
+          If an alternative is taken off a routine, whoever does it keeps doing it. A shared link shows the
+          alternatives and their notes, but never who does which. Choosing and swapping work offline. <ChipGo />
+        </p>
+
         <h3 className="help-h3">A routine&rsquo;s own page</h3>
         <p>
           Each routine is a card: its name, what&rsquo;s in it (&ldquo;About 24 min &middot; 6
@@ -875,9 +897,15 @@ export default function HelpTab() {
             On a family routine one clock runs for everyone, with a line for each person and their own target
             (a dash if they have none). On an Until done step each person taps their own check when they finish
             (or <T>All done</T> for everyone); a check only marks you done and saves nothing.{' '}
-            <T>Continue to</T> moves everyone on whenever you&rsquo;re ready. <T>Who&rsquo;s working out</T> lets
-            someone drop out or join partway. Minimizing the player minimizes it for everyone doing the routine
+            <T>Continue to</T> moves everyone on whenever you&rsquo;re ready. Minimizing the player minimizes it for everyone doing the routine
             on this phone or iPad.
+          </p>
+          <p>
+            Tap someone&rsquo;s name to see their exercise, with <T>Swap</T> to change it, <T>Drop out</T>, or{' '}
+            <T>Add someone</T> partway.
+            Whoever drops out stays on screen, dimmed: tap them to rejoin. The big picture is the exercise most
+            of you are doing, and anyone doing another has it by their name. On your own, <T>Swap</T> is
+            by the exercise when it has alternatives. A swap here covers the rounds still to come, today only.
           </p>
           <p>
             Anyone with their own login can also follow a family routine on <strong>their own phone</strong>.
@@ -956,7 +984,8 @@ export default function HelpTab() {
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
-            (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
+            (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
+            say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
             person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
             you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page

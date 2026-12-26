@@ -73,9 +73,11 @@ vi.mock('./ExercisePicker', () => ({
 }));
 // Exposes onSetLogged as a button, so the routine-step wiring can be driven without the real screen.
 vi.mock('./ExerciseDetail', () => ({
-  default: ({ exercise, onSetLogged, onBack }) => (
-    <div data-exercise-id={exercise.id}>
+  default: ({ exercise, onSetLogged, onBack, swap, routineRun }) => (
+    <div data-exercise-id={exercise.id} data-step-id={routineRun?.stepId ?? ''}>
       exercise-detail
+      {swap && <button onClick={swap.onOpen}>mock-swap</button>}
+      {swap?.insteadOf && <p>{`instead of ${swap.insteadOf}`}</p>}
       <button onClick={() => onSetLogged({ tempId: 'optimistic-1' })}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
     </div>
@@ -213,6 +215,76 @@ describe('LogTab routine nav button placement', () => {
     render(logRoutesFor());
     expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
+  });
+
+  describe('Swap', () => {
+    const KNEE = { exerciseId: 3, exerciseName: 'Incline Press', trackingType: 'strength' };
+    const withIds = {
+      ...routine,
+      exercises: [
+        { id: 31, ...routine.exercises[0], alternatives: [{ ...KNEE, note: null }] },
+        { id: 32, ...routine.exercises[1], alternatives: [] },
+      ],
+    };
+    const at = (id, over) =>
+      baseAppState({ selectedExerciseId: id, swapRoutineStep: vi.fn(), routineRun: { key: 'r', startedAt: '2026-12-26T10:00:00Z' }, routineSets: [], ...over });
+    beforeEach(() => {
+      useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }, { id: 3, name: 'Incline Press' }], loading: false });
+      useRoutines.mockReturnValue({ routines: [withIds], loading: false, isFetching: false, fetchedAfterMount: true });
+    });
+
+    it('swaps the step for today and moves to the new exercise, in place', () => {
+      const state = at(1);
+      useAppState.mockReturnValue(state);
+      renderWithQuery(logRoutesFor());
+      fireEvent.click(screen.getByText('mock-swap'));
+      fireEvent.click(screen.getByRole('button', { name: /^Incline Press/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(state.swapRoutineStep).toHaveBeenCalledWith(0, KNEE);
+      expect(routed.pathname).toBe('/app/log/exercise/3');
+    });
+
+    it('runs the step on the exercise swapped to', () => {
+      const state = at(3, { routineSwaps: { 0: KNEE } });
+      useAppState.mockReturnValue(state);
+      renderWithQuery(logRoutesFor());
+      expect(screen.getByText('instead of Bench Press')).toBeInTheDocument();
+      expect(within(screen.getByTestId('routine-pills')).getByRole('button', { name: /^Incline Press/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByText('mock-log-set'));
+      expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 3 });
+    });
+
+    it('counts an alternative opened from the exercise list for the step once a set is logged', () => {
+      const state = at(3);
+      useAppState.mockReturnValue(state);
+      const { container } = renderWithQuery(logRoutesFor());
+      expect(container.querySelector('[data-step-id="31"]')).not.toBeNull();
+      expect(state.swapRoutineStep).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText('mock-log-set'));
+      expect(state.swapRoutineStep).toHaveBeenCalledWith(0, KNEE);
+      expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 3 });
+    });
+
+    it('leaves a step that is already done alone', () => {
+      const state = at(3, { routineLoggedSteps: [0] });
+      useAppState.mockReturnValue(state);
+      renderWithQuery(logRoutesFor());
+      expect(screen.queryByText('mock-swap')).toBeNull();
+      fireEvent.click(screen.getByText('mock-log-set'));
+      expect(state.recordRoutineStepLogged).not.toHaveBeenCalled();
+    });
+
+    it('takes only the removed exercise’s sets off a step done with two', () => {
+      const routineSets = [{ id: 'a', stepId: 31, exerciseId: 1 }, { id: 'b', stepId: 31, exerciseId: 3 }];
+      const state = at(null, { routineSwaps: { 0: KNEE }, routineSets, routineLoggedSteps: [0] });
+      useAppState.mockReturnValue(state);
+      useLiveSession.mockReturnValue({ session: { id: 5, startedAt: '2026-12-26T10:00:00Z' }, refetch: vi.fn() });
+      renderWithQuery(logRoutesFor());
+      fireEvent.click(screen.getByText('mock-remove-bench'));
+      expect(state.forgetRoutineSet).toHaveBeenCalledTimes(1);
+      expect(state.forgetRoutineSet).toHaveBeenCalledWith('a', 0);
+      expect(state.forgetRoutineStepsLogged).toHaveBeenCalledWith([], []);
+    });
   });
 
   it('shows its own Next while the bar is taken, and advances on click', () => {

@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRoutines } from '../api/routines';
 import { queryKeys } from '../api/queryKeys';
+import { routineAsDone } from '../utils/stepAlternatives';
 
 // One array, so a memo keyed on the list is not remade by every render before it has loaded.
 const NO_ROUTINES = [];
@@ -13,12 +14,15 @@ const NO_ROUTINES = [];
 // FIRST load is swallowed"). It is how a routine saved straight after signing up, or after adding a
 // person, stayed off the list for a minute on lower (routines-first-load-unavailable and
 // parity-routine-end-both, Dec 2026: both timed out waiting for the card the save had just made).
-// Safe here because nothing writes into a routines key mid-fetch: the lists have no optimistic writer.
+// Safe with the one optimistic writer of these lists (lib/stepChoice.js), which cancels a fetch in flight
+// before it writes: a cancel here goes back to what was held when the fetch began, its choice included.
 export function refreshRoutineLists(queryClient) {
   const queryKey = queryKeys.routinesForEveryone();
   return queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' }));
 }
 
+// The routines as this person DOES them: at a step where they do another exercise, that one, with their
+// target for it (utils/stepAlternatives.js). `writtenStep(step)` is the step as the routine has it.
 export function useRoutines(personId) {
   const queryClient = useQueryClient();
 
@@ -27,6 +31,8 @@ export function useRoutines(personId) {
     queryFn: () => listRoutines(personId),
     enabled: !!personId,
   });
+
+  const routines = useMemo(() => (query.data ?? NO_ROUTINES).map((routine) => routineAsDone(routine)), [query.data]);
 
   // After a routine is saved, deleted or reordered: refresh EVERY person's list this device holds,
   // fetched now even when nobody is looking at it. A family routine is on everyone's list (phase 2a),
@@ -37,7 +43,7 @@ export function useRoutines(personId) {
   const refetch = useCallback(() => refreshRoutineLists(queryClient), [queryClient]);
 
   return {
-    routines: query.data ?? NO_ROUTINES,
+    routines,
     loading: query.isLoading,
     // Never held on this device, and the fetch paused (offline) or failing (lie-fi, a cold or sick
     // backend): there is no list to show, and "No routines yet" would tell somebody with routines

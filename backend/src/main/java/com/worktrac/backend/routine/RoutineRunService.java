@@ -2,6 +2,7 @@ package com.worktrac.backend.routine;
 
 import com.worktrac.backend.billing.SubscriptionService;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.Person;
@@ -68,6 +69,7 @@ public class RoutineRunService {
     private final RoutineExerciseRepository stepRepository;
     private final PersonService personService;
     private final RoutineTargets targets;
+    private final RoutineRunPlans plans;
     private final WorkoutSessionRepository workoutSessionRepository;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
@@ -75,7 +77,8 @@ public class RoutineRunService {
     public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
                              RoutineExerciseRepository stepRepository, PersonService personService,
                              WorkoutSessionRepository workoutSessionRepository,
-                             SubscriptionService subscriptionService, RoutineTargets targets, Clock clock) {
+                             SubscriptionService subscriptionService, RoutineTargets targets,
+                             RoutineRunPlans plans, Clock clock) {
         this.runRepository = runRepository;
         this.routineRepository = routineRepository;
         this.stepRepository = stepRepository;
@@ -83,6 +86,7 @@ public class RoutineRunService {
         this.workoutSessionRepository = workoutSessionRepository;
         this.subscriptionService = subscriptionService;
         this.targets = targets;
+        this.plans = plans;
         this.clock = clock;
     }
 
@@ -127,7 +131,8 @@ public class RoutineRunService {
 
     /**
      * The step a set was done at: the one the device named, else the routine's first step for the set's
-     * exercise, else {@link #NOT_IN_ROUTINE}; or null when that can't be told, because the routine or the
+     * exercise, else the step it stands in for (an alternative, or the one this person does there), else
+     * {@link #NOT_IN_ROUTINE}; or null when that can't be told, because the routine or the
      * step the device named is gone (removed while the set waited to send). The device names a step only when the exercise was opened from the routine's
      * own row, so one opened from the exercise list arrived with none, and History, which groups by this,
      * would list one of the routine's own exercises as added to it. Decided here rather than on the
@@ -143,6 +148,8 @@ public class RoutineRunService {
         return stepRepository.findFirstByRoutine_IdAndExercise_IdOrderBySortOrderAscIdAsc(
                         run.getRoutineId(), set.getExercise().getId())
                 .map(RoutineExercise::getId)
+                .or(() -> stepRepository.findStepsItStandsInAt(run.getRoutineId(), run.getPersonId(),
+                        set.getExercise().getId()).stream().findFirst())
                 .orElse(named == null ? NOT_IN_ROUTINE : null);
     }
 
@@ -198,7 +205,7 @@ public class RoutineRunService {
         // cannot start after its own first set.
         Instant startedAt = ref.startedAt() == null || ref.startedAt().isAfter(loggedAt) ? loggedAt : ref.startedAt();
         return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt,
-                cleanKey(ref.groupKey()));
+                cleanKey(ref.groupKey()), routine == null ? null : plans.keep(person.getId(), routine));
     }
 
     /**
@@ -310,19 +317,22 @@ public class RoutineRunService {
 
         List<RoutineReportDto.Step> steps = new ArrayList<>();
         for (RoutineExercise step : routine.getExercises()) {
-            List<RoutineReportDto.Point> points = new ArrayList<>();
+            // One line per exercise done at the step: 40 push-ups and 12 knee push-ups are two records, never
+            // one that went down. The step's own is first, and is left out when they only ever do another.
+            Map<Long, Exercise> done = new LinkedHashMap<>();
             for (RoutineRun run : recent) {
-                List<WorkoutSet> atStep = setsByRun.getOrDefault(run.getId(), List.of()).stream()
+                setsByRun.getOrDefault(run.getId(), List.of()).stream()
                         .filter(s -> step.getId().equals(s.getRoutineStepId()))
-                        .toList();
-                if (!atStep.isEmpty()) {
-                    WorkoutSet best = best(atStep);
-                    points.add(new RoutineReportDto.Point(run.getStartedAt(), best.getWeight(), best.getReps(),
-                            best.getDurationSeconds(), best.getUnit(), atStep.size()));
-                }
+                        .forEach(s -> done.putIfAbsent(s.getExercise().getId(), s.getExercise()));
             }
-            steps.add(new RoutineReportDto.Step(step.getId(), step.getExercise().getId(),
-                    step.getExercise().getName(), step.getExercise().isDurationTracked(), points));
+            List<Exercise> lines = new ArrayList<>();
+            if (done.isEmpty() || done.containsKey(step.getExercise().getId())) {
+                lines.add(step.getExercise());
+            }
+            done.values().stream().filter(e -> !e.getId().equals(step.getExercise().getId())).forEach(lines::add);
+            for (Exercise exercise : lines) {
+                steps.add(reportStep(step, exercise, recent, setsByRun));
+            }
         }
 
         return new RoutineReportDto(
@@ -335,6 +345,25 @@ public class RoutineRunService {
                 allRuns.subList(Math.max(0, allRuns.size() - RoutineReportDto.RECENT_RUNS), allRuns.size()),
                 steps,
                 others(access, person, routine, floor));
+    }
+
+    private static RoutineReportDto.Step reportStep(RoutineExercise step, Exercise exercise, List<RoutineRun> recent,
+                                                    Map<Long, List<WorkoutSet>> setsByRun) {
+        List<RoutineReportDto.Point> points = new ArrayList<>();
+        for (RoutineRun run : recent) {
+            List<WorkoutSet> atStep = setsByRun.getOrDefault(run.getId(), List.of()).stream()
+                    .filter(s -> step.getId().equals(s.getRoutineStepId())
+                            && exercise.getId().equals(s.getExercise().getId()))
+                    .toList();
+            if (!atStep.isEmpty()) {
+                WorkoutSet best = best(atStep);
+                points.add(new RoutineReportDto.Point(run.getStartedAt(), best.getWeight(), best.getReps(),
+                        best.getDurationSeconds(), best.getUnit(), atStep.size()));
+            }
+        }
+        boolean own = exercise.getId().equals(step.getExercise().getId());
+        return new RoutineReportDto.Step(step.getId(), exercise.getId(), exercise.getName(),
+                exercise.isDurationTracked(), points, own ? null : step.getExercise().getName());
     }
 
     // Everyone else with this routine, latest done first, then those who haven't by name. Read through

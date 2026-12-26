@@ -15,11 +15,13 @@ export function isCopyOf(routine, { code, sharedBy, name }) {
 // the routine page counts it ("an exercise used twice counts once"). Pure.
 export function routineFromShared(shared) {
   const exerciseById = new Map();
+  const keyOf = ({ exerciseName, imageKey, trackingType }) => {
+    const key = `shared:${trackingType ?? ''}:${exerciseName}`;
+    if (!exerciseById.has(key)) exerciseById.set(key, { id: key, name: exerciseName, imageKey: imageKey ?? null, trackingType });
+    return key;
+  };
   const exercises = (shared?.exercises ?? []).map((step, i) => {
-    const key = `shared:${step.trackingType ?? ''}:${step.exerciseName}`;
-    if (!exerciseById.has(key)) {
-      exerciseById.set(key, { id: key, name: step.exerciseName, imageKey: step.imageKey ?? null, trackingType: step.trackingType });
-    }
+    const key = keyOf(step);
     return {
       id: `shared-${i}`,
       exerciseId: key,
@@ -29,6 +31,7 @@ export function routineFromShared(shared) {
       durationSeconds: step.durationSeconds,
       restAfterSeconds: step.restAfterSeconds,
       note: step.note,
+      alternatives: (step.alternatives ?? []).map((other) => ({ exerciseId: keyOf(other), exerciseName: other.exerciseName, note: other.note })),
     };
   });
   const routine = {
