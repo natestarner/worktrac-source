@@ -17,7 +17,8 @@ import OfflineDataNotice from '../shared/OfflineDataNotice';
 import EmptyState from '../shared/EmptyState';
 import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import { IconTrendingUp } from '../shared/icons';
-import { rangeReachesPastWindow, windowLabel } from '../shared/historyWindowCopy';
+import { rangeReachesPastWindow, windowHeading, windowLabel } from '../shared/historyWindowCopy';
+import { planIncludes } from '../../utils/planFeatures';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 
@@ -296,6 +297,7 @@ export default function TrendsTab() {
           metric={trendsExerciseMetric}
           onMetricChange={setTrendsExerciseMetric}
           defaultUnit={defaultUnit}
+          recordsPeriod={planIncludes(account?.plan, 'FULL_HISTORY') ? null : windowHeading(historyWindow?.windowStart).toLowerCase()}
         />
       </div>
     </div>

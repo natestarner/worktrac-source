@@ -23,7 +23,7 @@ vi.mock('../../hooks/useTrendsOverview', () => ({ useTrendsOverview: vi.fn() }))
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
 vi.mock('./WeeklyMetricChart', () => ({ default: () => <div>weekly-metric-chart</div> }));
 vi.mock('./ConsistencyHeatmap', () => ({ default: () => <div>consistency-heatmap</div> }));
-vi.mock('./ExerciseTrendSection', () => ({ default: () => <div>exercise-trend-section</div> }));
+vi.mock('./ExerciseTrendSection', () => ({ default: ({ recordsPeriod }) => <div>exercise-trend-section, records: {recordsPeriod ?? 'all'}</div> }));
 
 const overviewWithActivity = {
   weeks: [
@@ -161,7 +161,7 @@ describe('TrendsTab', () => {
     expect(screen.getByText('1 week')).toBeInTheDocument();
     expect(screen.getByText('consistency-heatmap')).toBeInTheDocument();
     expect(screen.getByText('weekly-metric-chart')).toBeInTheDocument();
-    expect(screen.getByText('exercise-trend-section')).toBeInTheDocument();
+    expect(screen.getByText(/^exercise-trend-section/)).toBeInTheDocument();
   });
 
   it('lets the user change the range toggle', () => {
@@ -353,6 +353,19 @@ describe('TrendsTab and the Free-tier window', () => {
     renderTrends();
 
     expect(screen.getByRole('button', { name: /21 earlier workouts/ })).toBeInTheDocument();
+  });
+
+  // Its records ignore the range toggle, so on Free they say the window on every range.
+  it('tells the exercise records what they cover', () => {
+    mockAppState(12);
+    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
+    const { unmount } = renderTrends();
+    expect(screen.getByText('exercise-trend-section, records: last 90 days')).toBeInTheDocument();
+    unmount();
+
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb', plan: 'PLUS' } });
+    renderTrends();
+    expect(screen.getByText('exercise-trend-section, records: all')).toBeInTheDocument();
   });
 
   // 12 weeks is 84 days and fits inside a 90-day window, so the charts for THAT range are complete

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePrs } from '../../hooks/usePrs';
 import { useExerciseTrend } from '../../hooks/useExerciseTrend';
@@ -11,20 +11,8 @@ import { metricTitle, visibleMetricOptions } from './exerciseMetrics';
 import { exerciseTrendHelp } from './chartHelp';
 import Skeleton from '../shared/Skeleton';
 import Card from '../shared/Card';
-
-// 16px avoids iOS Safari's input-zoom -- see ExercisePicker.jsx's fontSize comment.
-const selectStyle = {
-  width: '100%',
-  boxSizing: 'border-box',
-  padding: '12px 14px',
-  border: '1px solid var(--color-border)',
-  borderRadius: 'var(--radius-md)',
-  fontSize: 16,
-  fontWeight: 600,
-  background: 'var(--color-surface)',
-  color: 'var(--color-text)',
-  marginBottom: 12,
-};
+import ExerciseSelect from '../shared/ExerciseSelect';
+import { useExercises } from '../../hooks/useExercises';
 
 // A ghost-button link, not <Button variant="ghost">: it sits inside a card that already has its
 // own visual weight, and at --text-sm it reads as the tail of the card rather than as a control
@@ -48,10 +36,17 @@ export default function ExerciseTrendSection({
   metric,
   onMetricChange,
   defaultUnit,
+  recordsPeriod = null,
 }) {
   const navigate = useNavigate();
-  // The same board the PRs tab reads (derived from History), so the dropdown can't diverge from it.
+  // The same board the PRs tab reads (derived from History), so the picker can't diverge from it.
   const { prs: loggedExercises } = usePrs(personId);
+  const { exercises: catalog } = useExercises();
+  // Drawn with the catalog's picture, named as the board names them. One the catalog no longer has gets the dumbbell.
+  const choices = useMemo(() => {
+    const byId = new Map((catalog ?? []).map((e) => [e.id, e]));
+    return loggedExercises.map((pr) => ({ ...byId.get(pr.exerciseId), id: pr.exerciseId, name: pr.exerciseName }));
+  }, [catalog, loggedExercises]);
 
   // Default the dropdown to the first exercise once the list has loaded and none is selected yet, or the
   // remembered one has left it (its last set was deleted): the box then showed the first exercise over
@@ -84,8 +79,8 @@ export default function ExerciseTrendSection({
   // A Time exercise's first pill is Longest time; everything else's is est. 1RM, as before.
   const effectiveMetric = options.some((opt) => opt.value === metric) ? metric : options[0].value;
   const title = metricTitle(effectiveMetric, !recordsLoading && records?.bodyweightOnly);
-  // The row backing the <select>'s current value, for the history link's name. Read off the list
-  // already in hand rather than fetched: the link and the dropdown must name the same exercise.
+  // The row backing the picker's current value, for the history link's name. Read off the list
+  // already in hand rather than fetched: the link and the picker must name the same exercise.
   const selectedExercise = loggedExercises.find((pr) => pr.exerciseId === exerciseId);
 
   return (
@@ -99,13 +94,7 @@ export default function ExerciseTrendSection({
         <ChartHelp help={exerciseTrendHelp(effectiveMetric)} />
       </div>
 
-      <select value={exerciseId || ''} onChange={(e) => onSelectExercise(Number(e.target.value))} style={selectStyle}>
-        {loggedExercises.map((pr) => (
-          <option key={pr.exerciseId} value={pr.exerciseId}>
-            {pr.exerciseName}
-          </option>
-        ))}
-      </select>
+      <ExerciseSelect exercises={choices} value={exerciseId} onChange={onSelectExercise} />
 
       {/* `fill` because five pills at intrinsic width overflow a 390px phone -- see SegmentedToggle. */}
       <div style={{ marginBottom: 12 }}>
@@ -155,7 +144,7 @@ export default function ExerciseTrendSection({
         </div>
       )}
 
-      <ExerciseRecordsTable records={records} loading={recordsLoading} defaultUnit={defaultUnit} />
+      <ExerciseRecordsTable records={records} loading={recordsLoading} defaultUnit={defaultUnit} period={recordsPeriod} />
     </Card>
   );
 }

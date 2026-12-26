@@ -295,6 +295,21 @@ grid ignores the range toggle and is therefore clipped on all of them — but th
 ("this range shows…") appears only when the selected range really does reach past the window,
 since at 4wk and 12wk the charts for that range are complete and the lead would be false.
 
+### The exercise card says what its records cover
+
+`ExerciseRecordsTable`'s "All-time bests" and "Lifetime" were on screen on Free too, over 90 days of workouts.
+There `TrendsTab` passes `recordsPeriod` ("last 90 days", from the server's own window) and the headings read
+"Bests · last 90 days" and "Totals · last 90 days" (Nate, 2026-12-26). It goes by the plan, not by whether
+anything is hidden, so the heading doesn't change under someone; an unknown plan counts as paid, as everywhere.
+
+### Choosing the exercise is a sheet, not a wheel
+
+`shared/ExerciseSelect.jsx` replaced the browser's own `<select>` (Nate, 2026-12-26): a person's list runs to a
+hundred names, which a phone's wheel can neither search nor draw. Every exercise with its picture, in the
+board's order, a check on the one shown, and a search from eight up. `Select` stays right for a few short choices
+(the PRs board's Record). Its button is named "Choose an exercise" with the exercise as its description, so the
+exercise's name stays findable once on the page.
+
 ### The streak never follows the range
 
 It is the person's whole run of weeks, wherever it is shown: Trends at any range, the Clients page and

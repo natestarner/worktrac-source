@@ -122,7 +122,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     await page.getByRole('button', { name: 'View progress' }).click();
 
     await expect(page).toHaveURL(/\/app\/trends/);
-    await expect(page.getByRole('combobox').filter({ hasText: 'Barbell Back Squat' })).toBeVisible();
+    await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
   });
 
   // The other half of that chooser. Landing on Trends is not enough: the exercise has to be
@@ -143,7 +143,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     const heading = page.getByText(/^Exercise progress/);
     await expect(heading).toBeVisible();
     // The picker really is on the exercise we came from.
-    await expect(page.getByRole('combobox').filter({ hasText: 'Barbell Back Squat' })).toBeVisible();
+    await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
 
     // It actually scrolled, and the card cleared the sticky chrome rather than landing under it.
     await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

@@ -78,6 +78,19 @@ describe('ExerciseRecordsTable', () => {
     expect(screen.getByText(/74,210 lb/)).toBeInTheDocument();
   });
 
+  // On Free, "All-time bests" over 90 days of workouts was not true.
+  it('says what it covers when that is not everything', () => {
+    const { rerender } = render(<ExerciseRecordsTable records={loadedRecords} loading={false} defaultUnit="lb" period="last 90 days" />);
+    expect(screen.getByText('Bests · last 90 days')).toBeInTheDocument();
+    expect(screen.getByText('Totals · last 90 days')).toBeInTheDocument();
+    expect(screen.queryByText(/All-time|Lifetime/)).not.toBeInTheDocument();
+    rerender(<ExerciseRecordsTable records={bodyweightRecords} loading={false} defaultUnit="lb" period="last 90 days" />);
+    expect(screen.getByText('Records · bodyweight · last 90 days')).toBeInTheDocument();
+    rerender(<ExerciseRecordsTable records={loadedRecords} loading={false} defaultUnit="lb" />);
+    expect(screen.getByText('All-time bests')).toBeInTheDocument();
+    expect(screen.getByText('Lifetime')).toBeInTheDocument();
+  });
+
   it('drops every weight-based record for a bodyweight-only lift', () => {
     render(<ExerciseRecordsTable records={bodyweightRecords} loading={false} defaultUnit="lb" />);
 

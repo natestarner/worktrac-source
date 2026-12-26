@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import ExerciseTrendSection from './ExerciseTrendSection';
@@ -13,10 +13,11 @@ import { useExerciseRecords } from '../../hooks/useExerciseRecords';
 vi.mock('../../hooks/usePrs', () => ({ usePrs: vi.fn() }));
 vi.mock('../../hooks/useExerciseTrend', () => ({ useExerciseTrend: vi.fn() }));
 vi.mock('../../hooks/useExerciseRecords', () => ({ useExerciseRecords: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [{ id: 2, name: 'Bench Press', imageKey: 'barbell-bench-press' }] }) }));
 vi.mock('./ExerciseTrendChart', () => ({
   default: ({ metric }) => <div>chart-metric:{metric}</div>,
 }));
-vi.mock('./ExerciseRecordsTable', () => ({ default: () => <div>records-table</div> }));
+vi.mock('./ExerciseRecordsTable', () => ({ default: ({ period }) => <div>records-table {period}</div> }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -62,6 +63,24 @@ describe('ExerciseTrendSection exercise', () => {
     const onSelectExercise = vi.fn();
     setup({ exerciseId: 2, onSelectExercise });
     expect(onSelectExercise).not.toHaveBeenCalled();
+  });
+});
+
+describe('ExerciseTrendSection picker', () => {
+  it('names the exercise it shows, and changes it', () => {
+    const onSelectExercise = vi.fn();
+    setup({ exerciseId: 1, onSelectExercise });
+    const field = screen.getByRole('button', { name: 'Choose an exercise' });
+    expect(field).toHaveAccessibleDescription('Pull-ups');
+    fireEvent.click(field);
+    const sheet = within(screen.getByRole('dialog', { name: 'Choose an exercise' }));
+    expect(sheet.getByRole('button', { name: 'Pull-ups' })).toHaveAttribute('aria-current', 'true');
+    // The catalog's picture; one it doesn't have (Pull-ups here) gets the dumbbell.
+    expect(sheet.getByRole('button', { name: 'Bench Press' }).querySelector('[data-thumb="image"]')).not.toBeNull();
+    expect(sheet.getByRole('button', { name: 'Pull-ups' }).querySelector('[data-thumb="placeholder"]')).not.toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Bench Press' }));
+    expect(onSelectExercise).toHaveBeenCalledWith(2);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

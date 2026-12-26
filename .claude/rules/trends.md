@@ -75,6 +75,7 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 
 - **The streak ignores the range**: every week trained, one rule for Trends, the roster and the
   end-of-workout line. On Free it may reach the window's edge: `streakMayBeLonger`, "13+ weeks".
+- Records say what they cover: "last 90 days" on Free, "All-time" on a paid plan.
 - The heatmap (182 days) and records ignore the range. **No `weeks` on the records endpoint or key.**
 - **`hasAnyHistory` is read BEFORE the Free clamp.** Three empty states: never trained, nothing in this
   range, nothing in range with more behind the window (`HistoryWindowNotice`).

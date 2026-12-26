@@ -5,7 +5,8 @@ import Skeleton from '../shared/Skeleton';
 import SectionLabel from '../shared/SectionLabel';
 import { formatWhole } from '../../utils/formatSet';
 
-// All-time bests for the selected exercise. This is the one part of Trends meant to be consulted
+// The selected exercise's bests: all-time, or on Free `period` ("last 90 days"), all that Free's History holds.
+// The headings say which, so nobody reads a 90-day best as their best ever. This is the one part of Trends meant to be consulted
 // mid-workout ("what have I done for 5+ before?"), so it stays a plain readable table rather than
 // another plot.
 
@@ -42,7 +43,7 @@ function RecordsSectionLabel({ children }) {
   return <SectionLabel style={{ margin: 'var(--space-4) 0 var(--space-1)' }}>{children}</SectionLabel>;
 }
 
-export default function ExerciseRecordsTable({ records, loading, defaultUnit }) {
+export default function ExerciseRecordsTable({ records, loading, defaultUnit, period = null }) {
   if (loading) {
     return (
       <div style={{ marginTop: 16 }}>
@@ -55,6 +56,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
     return null;
   }
 
+  const covering = period ? ` \u00b7 ${period}` : '';
   const w = (lb) => displayWeight(lb, defaultUnit);
 
   // The session-volume record, in the exercise's own unit (utils/sessionVolume.js): pounds, total
@@ -81,7 +83,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
   if (records.durationTracked) {
     return (
       <div style={{ marginTop: 8 }}>
-        <RecordsSectionLabel>Records</RecordsSectionLabel>
+        <RecordsSectionLabel>Records{covering}</RecordsSectionLabel>
         <Row
           label="Longest time"
           value={
@@ -113,7 +115,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
   if (records.bodyweightOnly) {
     return (
       <div style={{ marginTop: 8 }}>
-        <RecordsSectionLabel>Records &middot; bodyweight</RecordsSectionLabel>
+        <RecordsSectionLabel>Records &middot; bodyweight{covering}</RecordsSectionLabel>
         <Row
           label="Most reps in a set"
           value={`${records.mostReps.reps} reps`}
@@ -128,7 +130,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
 
   return (
     <div style={{ marginTop: 8 }}>
-      <RecordsSectionLabel>All-time bests</RecordsSectionLabel>
+      <RecordsSectionLabel>{period ? `Bests${covering}` : 'All-time bests'}</RecordsSectionLabel>
       {/* Epley-estimated, so this legitimately disagrees with "Heaviest weight" below it: a
           185 lb x 8 estimates to ~234 lb and outranks a 225 lb x 1 single. That disagreement is
           the reason both rows exist -- the qualifier names the set the estimate came from, so a
@@ -161,7 +163,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
         date={records.mostReps.date}
       />
 
-      <RecordsSectionLabel>Lifetime</RecordsSectionLabel>
+      <RecordsSectionLabel>{period ? `Totals${covering}` : 'Lifetime'}</RecordsSectionLabel>
       <Row label="Total sets" value={records.totalSets} />
       <Row label="Total reps" value={records.totalReps} />
       <Row label="Total volume" value={`${formatWhole(w(records.totalVolumeLb))} ${defaultUnit}`} />
