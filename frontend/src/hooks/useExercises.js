@@ -17,6 +17,22 @@ export function refreshExerciseLists(queryClient, personId) {
   );
 }
 
+// Write the server's row for one exercise into the cached catalog, in place (never building it).
+//
+// A catalog read already on its way was asked for BEFORE the write, so its answer still holds the old
+// row, and landing last it put that back: a new exercise switched to Bodyweight went on asking for a
+// weight, because the create's own refresh was still in flight (nightly, 2026-12-26). So that read is
+// dropped first and asked for again, since it may carry other news.
+export async function patchExerciseRow(queryClient, updated) {
+  const queryKey = queryKeys.exercises();
+  const reading = (queryClient.getQueryState(queryKey)?.fetchStatus ?? 'idle') !== 'idle';
+  if (reading) await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData(queryKey, (rows) =>
+    rows === undefined ? undefined : rows.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)),
+  );
+  if (reading) queryClient.invalidateQueries({ queryKey });
+}
+
 // The full exercise catalog. Account-shared (no personId in the key), so the Log picker and the
 // Routines editor read ONE shared cache entry -- the catalog is fetched once and reused, not
 // re-fetched per person or per tab. Kept fresh for a long window since the catalog rarely changes.
