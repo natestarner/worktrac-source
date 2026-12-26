@@ -13,7 +13,7 @@ function card(props = {}, exerciseNames = names) {
       index={0}
       progress={{ done: exercises.map(() => false), skipped: exercises.map(() => false), nextIndex: 1 }}
       catalog={catalog}
-      barHasNext
+      barHasNext={false}
       onJump={vi.fn()}
       onNext={vi.fn()}
       onEnd={vi.fn()}
@@ -47,16 +47,16 @@ describe('RoutineRunCard', () => {
     expect(screen.getAllByRole('button', { name: 'Bench Press' })).toHaveLength(2);
   });
 
-  // Its name stays "Next exercise", so the exercise's own name is only ever its picture's.
-  it('says what is next as the panel\'s description', () => {
-    render(card());
-    expect(next()).toHaveAccessibleDescription('Overhead Press');
-    expect(next()).toHaveTextContent('Up next');
+  // Nate, 2026-12-26: no "Up next" in the card at any width, since the bar says it and has Next.
+  it('leaves Next to the bar', () => {
+    render(card({ barHasNext: true }));
+    expect(screen.queryByRole('button', { name: 'Next exercise' })).not.toBeInTheDocument();
   });
 
-  it('gives a long name the whole panel', () => {
-    render(card({}, ['Bench Press', 'Single Arm Half Kneeling Cable Overhead Press']));
-    expect(next()).toHaveClass('routine-next--long');
+  // Its name stays "Next exercise", so the exercise's own name is only ever its picture's.
+  it('has its own Next while something else has the bar', () => {
+    render(card());
+    expect(next()).toHaveAccessibleDescription('Overhead Press');
   });
 
   // Nate, 2026-12-25: a finish block at the card's end looked out of place.
@@ -88,7 +88,7 @@ describe('RoutineRunCard', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
-  // The panel goes on the last step, and a picture can be where it was.
+  // The row goes after the last step, and something else can be where it was.
   it('does not take the second half of a double click on Next as a tap on a picture', () => {
     const onJump = vi.fn();
     render(card({ onJump }));

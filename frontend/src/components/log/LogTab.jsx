@@ -713,8 +713,8 @@ export default function LogTab() {
               index={routineIndex}
               progress={progress}
               catalog={catalog}
-              // On a phone Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has
-              // the bar's place (a timed routine on this device), the card keeps its own.
+              // Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has the bar's
+              // place (a timed routine on this device), the card keeps its own.
               barHasNext={!timedPlay.run}
               onJump={(idx) => {
                 jumpToRoutineIndex(idx);
