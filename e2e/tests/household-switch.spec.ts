@@ -147,7 +147,7 @@ test.describe('One login, two households', () => {
     blocked.stop();
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
   });
 
   // A single-household login must see none of this. The overwhelmingly common path has to be

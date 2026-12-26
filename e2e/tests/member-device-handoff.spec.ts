@@ -138,7 +138,7 @@ test.describe('Two members sharing a device', () => {
     blocked.stop();
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
   });
 
   // BOTH members carrying queued work at once -- the shape the eviction is most dangerous in.
@@ -179,13 +179,13 @@ test.describe('Two members sharing a device', () => {
     blocked.stop();
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
 
     await logout(page);
     await loginAs(page, alex.email, alex.password);
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
   });
 
   // THE UPGRADE PATH, in a browser. Everything above is about a device that has only ever known

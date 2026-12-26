@@ -56,7 +56,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press').first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press').first()).toBeVisible();
     // The History holding the set, not the registration sync's copy from before it -- the rewrite
     // below flattens whatever is on disk (history-sync.spec.ts hit exactly this on lower).
     await sync.persistedSince(mark);
@@ -74,7 +74,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     await expect(offlineSavedLocallyBanner(page)).toBeVisible();
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByText('Legacy Marker Press')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press').first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press').first()).toBeVisible();
 
     // Back online, in a fresh page (this one reports navigator.onLine === false for good). It restores
     // the same old-format copy, which has no fingerprints to offer, so its first sync gets everything.

@@ -190,7 +190,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     await expect(page.locator('.session-exercises').getByText('Barbell Bench Press')).toBeVisible();
 
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press').first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press').first()).toBeVisible();
 
     faults.stop();
   });

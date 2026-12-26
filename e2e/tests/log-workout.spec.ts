@@ -44,7 +44,7 @@ test.describe('Log workout', () => {
     await expect(page.getByText('Today')).toBeVisible();
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     await page.getByRole('link', { name: 'Routines' }).click();
     await showMyRoutines(page);

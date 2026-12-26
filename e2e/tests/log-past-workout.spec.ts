@@ -72,7 +72,7 @@ test.describe('Log a past workout', () => {
     await expect(page).toHaveURL(/\/app\/history/);
 
     await expect(page.getByText('Jan 16')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     // …and once Done, Log is today's again. Wait for the tab's own content first, or the zero count
     // passes before it renders.
@@ -108,11 +108,11 @@ test.describe('Log a past workout', () => {
 
     // Only that workout: today's is still there, online and after a fresh read.
     await expect(page).toHaveURL(/\/app\/history/);
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
-    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
-    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toHaveCount(0);
   });
 
   // Every set still waiting to sync was listed in whichever workout was open, with a trash beside it that
@@ -128,7 +128,7 @@ test.describe('Log a past workout', () => {
     await logSetAt(page, 135, 5);
     await waitForOutboxDrain(page);
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await pickExercise(page, 'Barbell Bench Press');
