@@ -6,6 +6,9 @@ import WatchKit
 /// running with the wrist down (which is what lets "rest's up" tap it on time), and one workout saved to
 /// Health at the end.
 ///
+/// It is the wearer's: started for somebody else's sets, for the tap, it is thrown away at the end, where Huddle
+/// has been told whose Apple Health this is.
+///
 /// Heart rate is only shown. Nothing read here is stored, sent to the iPhone or to Huddle's servers. With
 /// Health refused, everything else works; only the tap then waits until the wrist is raised.
 @MainActor
@@ -26,6 +29,12 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var startedAt = 0.0
     private var nudges: [Timer] = []
 
+    /// Kept through a crash, like the workout.
+    private static var wasWearers: Bool {
+        get { UserDefaults.standard.bool(forKey: "workoutIsWearers") }
+        set { UserDefaults.standard.set(newValue, forKey: "workoutIsWearers") }
+    }
+
     /// Shorter than this it was opened by mistake, and isn't kept.
     private static let shortest: TimeInterval = 60
 
@@ -40,9 +49,11 @@ final class HealthWorkout: NSObject, ObservableObject {
         if Demo.screen != nil { return }
         #endif
         if opened { openedForWorkout = true }
+        if workout.wearerIsTraining { Self.wasWearers = true }
         if workout.training.isEmpty {
             if session != nil { Task { await end() } }
-        } else if session == nil, !starting, openedForWorkout || WKApplication.shared().applicationState != .background {
+        } else if session == nil, !starting, workout.isForThisWatch,
+                  openedForWorkout || WKApplication.shared().applicationState != .background {
             Task { await start() }
         }
         scheduleNudges(workout)
@@ -85,6 +96,7 @@ final class HealthWorkout: NSObject, ObservableObject {
         averageHeartRate = nil
         saved = .not
         if source != nil {
+            Self.wasWearers = PhoneLink.shared.workout.wearerIsTraining
             let now = Date()
             new.startActivity(with: now)
             try? await builder.beginCollection(at: now)
@@ -109,9 +121,9 @@ final class HealthWorkout: NSObject, ObservableObject {
         let ran = min(builder.elapsedTime, now.timeIntervalSince(builder.startDate ?? now))
         session.end()
         PhoneLink.shared.change { $0.setRunning(false, now: $1) }
-        guard ran >= Self.shortest else {
+        guard ran >= Self.shortest, Self.wasWearers else {
             builder.discardWorkout()
-            tell(from, now, .tooShort)
+            tell(from, now, .tooShort) // or not theirs: either way nothing is in Health
             return
         }
         saved = .saving

@@ -13,8 +13,9 @@ struct TimedView: View {
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var health: HealthWorkout
     @EnvironmentObject private var nav: Nav
-    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.isLuminanceReduced) private var reduced
 
+    private var dimmed: Bool { isDim(reduced) }
     private var follows: Bool { place.follows == true }
     private var isWork: Bool { run.segment.kind == .step }
 
@@ -28,15 +29,19 @@ struct TimedView: View {
 
     private func playing(_ color: Color) -> some View {
         VStack(spacing: 0) {
-            Button { nav.path.append(.detail) } label: {
-                HStack(spacing: 4) {
-                    Text(title).font(.headline).foregroundStyle(isWork ? Color.ink : color).lineLimit(1).minimumScaleFactor(0.7)
-                    if isWork { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted) }
+            if isWork {
+                Button { nav.path.append(.detail) } label: {
+                    HStack(spacing: 4) {
+                        Text(title).font(.headline)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows its drawing and notes")
+            } else {
+                Text(title).font(.headline).foregroundStyle(color)
             }
-            .buttonStyle(.plain)
-            .disabled(!isWork)
             Text(Say.clock(seconds))
                 .font(.system(size: 54, weight: .bold, design: .rounded).monospacedDigit())
                 .lineLimit(1)
@@ -45,15 +50,19 @@ struct TimedView: View {
             if let next = next { Text(next).font(.footnote.weight(.semibold)) }
             Spacer(minLength: 2)
             if follows {
-                Text(company).font(.footnote).foregroundStyle(Color.muted).padding(.bottom, 14)
+                // Nothing here can move it on, so it says what it waits for rather than look stuck.
+                Text(run.waits && !run.isPaused ? place.joined == true ? "Waiting for the group" : "Waiting for the iPhone" : company)
+                    .font(.footnote)
+                    .foregroundStyle(Color.muted)
+                    .padding(.bottom, 14)
             } else {
                 buttons
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Fit.side)
+        .padding(.bottom, Fit.bottom)
         .ignoresSafeArea(edges: .bottom)
     }
 
@@ -72,12 +81,8 @@ struct TimedView: View {
     private var seconds: Int { run.remaining(now).map { Int(($0 / 1000).rounded(.up)) } ?? Int(run.elapsed(now) / 1000) }
 
     private var detail: String {
-        // Nothing here can move it on, so it says what it waits for rather than look stuck.
-        if follows, run.waits, !run.isPaused {
-            return [isWork ? run.step.target : nil, place.joined == true ? "Waiting for the group" : "Waiting for the iPhone"].compactMap { $0 }.joined(separator: " · ")
-        }
         let round = run.rounds > 1 && isWork ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil
-        if run.waits, !isWork { return "Start when you’re ready" }
+        if run.waits, !isWork, !follows { return "Start when you’re ready" }
         return [isWork ? run.step.target : nil, round].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -139,35 +144,27 @@ struct TimedDoneView: View {
     let follows: Bool
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var health: HealthWorkout
-    @State private var leaving = false
+    @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        FinishCard(stats: stats) {
+        FinishCard(seconds: Int(run.worked(nowMs()) / 1000), line: "\(run.stepsDone) \(run.stepsDone == 1 ? "exercise" : "exercises") done", beats: health.averageHeartRate) {
             if follows {
                 Text("Save it where it was started.").font(.footnote).foregroundStyle(Color.muted)
-                Button("Done") { leave() }.buttonStyle(Pill(primary: true)).doubleTap()
+                Button("Done") { leave() }.buttonStyle(Pill(primary: true)).doubleTap().padding(.top, 4)
             } else if run.stepsDone > 0 {
                 HStack(spacing: 6) {
-                    Button("Don’t save") { leaving = true }.buttonStyle(Pill(size: .callout))
-                    Button("Save") { finish(saving: true) }.buttonStyle(Pill(primary: true, size: .callout)).doubleTap()
+                    Button("Don’t save") { nav.ask(.dropTimed) }.buttonStyle(Pill(size: .footnote))
+                    Button("Save", action: save).buttonStyle(Pill(primary: true, size: .callout)).doubleTap()
                 }
-                .padding(.top, 2)
-                Text("Uses your routine’s numbers. Edit them later on your iPhone.").font(.footnote).foregroundStyle(Color.muted)
+                .padding(.top, 6)
             } else {
-                Button("Close") { finish(saving: false) }.buttonStyle(Pill(primary: true)).doubleTap()
+                Button("Close") { finish(saving: false) }.buttonStyle(Pill(primary: true)).doubleTap().padding(.top, 4)
             }
         }
         .navigationBarBackButtonHidden()
-        .confirmationDialog("Don’t save this workout?", isPresented: $leaving, titleVisibility: .visible) {
-            Button("Don’t save", role: .destructive) { finish(saving: false) }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
-    private var stats: [Stat] {
-        [Stat(Int(run.worked(nowMs()) / 1000), "Time", isTime: true), Stat(run.stepsDone, run.stepsDone == 1 ? "Step" : "Steps")]
-            + (health.averageHeartRate.map { [Stat($0, "Avg heart")] } ?? [])
-    }
+    private func save() { finish(saving: true) }
 
     private func leave() {
         phone.change { $0.finish(person.id, now: $1) }

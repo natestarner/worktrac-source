@@ -10,10 +10,10 @@ func check(_ ok: Bool, _ what: String, line: Int = #line) {
 
 let t0 = 1_798_113_600_000.0 // 2026-12-24T12:00Z
 func plan(at: Double, active: String = "null", today: String = "[]", resting: String = "null", index: Int = 0,
-          timed: String = "null", workout: String = "null") -> WatchPlan {
-    let activeJson = active == "null" ? "null" : #"{"run":{"key":"\#(active)","routineId":\#(timed == "null" ? 3 : 4),"routineName":"Legs","startedAt":"2026-12-24T12:00:00.000Z","freshWorkout":true},"index":\#(index),"logged":[],"timed":\#(timed)}"#
+          timed: String = "null", workout: String = "null", logged: String = "[]", wearer: String = "null") -> WatchPlan {
+    let activeJson = active == "null" ? "null" : #"{"run":{"key":"\#(active)","routineId":\#(timed == "null" ? 3 : 4),"routineName":"Legs","startedAt":"2026-12-24T12:00:00.000Z","freshWorkout":true},"index":\#(index),"logged":\#(logged),"timed":\#(timed)}"#
     let json = #"""
-    {"v":1,"at":\#(at),"unit":"lb","activePersonId":7,"exercises":[
+    {"v":1,"at":\#(at),"unit":"lb","activePersonId":7,"wearer":\#(wearer),"exercises":[
       {"id":1,"name":"Squat","hold":false,"bodyweight":false,"aliases":[],"muscles":["Quads"]},
       {"id":2,"name":"Plank","hold":true,"bodyweight":true,"aliases":[],"muscles":["Abs"]},
       {"id":5,"name":"Lat Pulldown","hold":false,"bodyweight":false,"aliases":[],"muscles":["Back"]}],
@@ -135,6 +135,60 @@ let key = w.sets.last?.key ?? { w.log(w.draft(7), for: 7, now: t0 + 1000); retur
 w.take(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-\#(key)","stepId":11}]"#, active: "a"), login: "1:2", held: [], now: t0 + 2000)
 check(w.isDone(7) && w.draft(7).reps == 4, "and one logged here that the iPhone has taken counts once")
 
+w = fresh(aimed(sets: "[]"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.setNumber(7) == 1 && w.goal(7) == 2 && w.rows(7)[0].of == 2 && !w.rows(7)[0].isDone, "set 1 of 2")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.setNumber(7) == 2 && w.rows(7)[0].sets == 1 && !w.rows(7)[0].isDone && !w.isAllDone(7), "1 of 2 isn’t the check")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.rows(7)[0].isDone && w.goal(7) == nil && w.setNumber(7) == 3, "2 of 2 is, and a third is just set 3")
+w.go(to: 1, for: 7, now: t0 + 3000)
+w.go(to: 0, for: 7, now: t0 + 4000)
+w.swap(to: 5, for: 7, now: t0 + 5000)
+check(w.goal(7) == 2 && w.setNumber(7) == 1 && w.draft(7) == .init(weight: 0, reps: 8, seconds: 30), "done instead, it keeps the count and not the numbers")
+w.log(w.draft(7), for: 7, now: t0 + 6000)
+w.log(w.draft(7), for: 7, now: t0 + 7000)
+check(w.isDone(7) && w.rows(7)[0].isDone && w.nextIndex(7) == 1, "and is done at the same count")
+w = fresh(aimed(sets: #"[{"id":"70","stepId":11,"setId":70}]"#, active: "a"))
+check(w.setNumber(7) == 2, "a set logged on the iPhone counts")
+w.change(.init(weight: 1, reps: 1, seconds: nil, at: t0, id: 70), of: w.step(7)!, for: 7, to: nil, now: t0 + 1000)
+check(w.setNumber(7) == 1, "until it is deleted here")
+
+print("Watch: an exercise twice in a routine")
+func twice() -> WatchPlan {
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(plan(at: t0))) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]], routines = people[0]["routines"] as! [[String: Any]]
+    var steps = routines[0]["steps"] as! [[String: Any]]
+    var again = steps[0]
+    again["stepId"] = 13
+    steps.append(again)
+    routines[0]["steps"] = steps
+    people[0]["routines"] = routines
+    tree["people"] = people
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+w = fresh(twice())
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.isDone(7) && w.rows(7).map(\.sets) == [1, 0, 0] && w.rows(7).map(\.isDone) == [true, false, false], "each place has its own sets, and half of last time’s")
+w.go(to: 2, for: 7, now: t0 + 2000)
+check(!w.isDone(7) && w.nextIndex(7) == nil && w.draft(7).weight == 100, "the second isn’t done yet, and goes on from last time")
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+w.undo(7)
+check(w.places[7]?.logged == [0], "Undo takes back only its own")
+w.pick(1, for: 7, now: t0 + 4000)
+check(w.places[7]?.index == 2, "picking it goes to the one still to do")
+
+print("Watch: whose workout it is")
+w = fresh(plan(at: t0, active: "a"))
+check(w.isForThisWatch && w.wearerIsTraining, "not told, every workout is the wearer’s")
+w = fresh(plan(at: t0, active: "a", wearer: "8"))
+check(w.person?.id == 8 && !w.isForThisWatch && !w.wearerIsTraining, "somebody else’s on the iPhone is left to the iPhone")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.isForThisWatch && !w.wearerIsTraining, "logged for them here, the Watch taps for their rest, and it stays out of the wearer’s Health")
+w.start(w.person!.routines[0], for: 8, now: t0 + 2000)
+check(w.wearerIsTraining, "until the wearer trains too")
+
 print("Watch: new plans")
 w = fresh(plan(at: t0, active: "a"))
 check(w.places[7]?.run?.key == "a", "a routine started on the iPhone is here")
@@ -149,7 +203,7 @@ check(w.places[7]?.index == 1, "nor does one written before the page took it")
 let at = Int(t0 + 1000)
 w.take(plan(at: t0 + 5000, active: "a", today: #"[{"weight":95,"reps":5,"seconds":null,"at":\#(at)}]"#, index: 1), login: "1:2", held: [], now: t0 + 5000)
 check(w.today(7, 1).count == 1, "a set in both is counted once")
-w.take(plan(at: t0 + 6000, active: "a", index: 0), login: "1:2", held: [], now: t0 + 6000)
+w.take(plan(at: t0 + 6000, active: "a", index: 0, logged: "[0]"), login: "1:2", held: [], now: t0 + 6000)
 check(w.places[7]?.index == 0 && w.places[7]?.logged == [0], "moved on the iPhone, moved here")
 w.take(plan(at: t0 + 7000), login: "1:2", held: [], now: t0 + 7000)
 check(w.training.isEmpty, "ended on the iPhone, ended here")
@@ -180,7 +234,9 @@ let squat = w.step(7)!
 w.change(w.today(7, 1)[0], of: squat, for: 7, to: .init(weight: 97.5, reps: 6, seconds: 30), now: t0 + 2000)
 check(w.today(7, 1).map(\.weight) == [97.5] && w.outbox.last!.set!.reps == 6 && w.outbox.last!.rev == 1, "one logged here is the same item, newer")
 w.undo(7)
-check(w.outbox.last!.rev == 2 && w.outbox.last!.set!.undone && w.today(7, 1).isEmpty, "and Undo is newer still")
+let taken = w.outbox.last { $0.set != nil }!
+check(taken.rev == 2 && taken.set!.undone && w.today(7, 1).isEmpty, "and Undo is newer still")
+check(w.places[7]?.logged == [] && w.outbox.last?.routine?.loggedSteps == [], "with its only set gone, the exercise isn’t done")
 w.log(w.draft(7), for: 7, now: t0 + 3000)
 w.confirm(Set(w.outbox.map(\.receipt)))
 let changed = #"[{"weight":90,"reps":5,"seconds":null,"at":\#(Int(t0 + 3000)),"id":71},{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":70}]"#
@@ -193,6 +249,21 @@ check(w.today(7, 1).map(\.weight) == [90] && w.outbox.last!.edit!.deleted && w.o
 w.take(plan(at: t0 + 7000, today: changed), login: "1:2", held: [], now: t0 + 7000)
 check(w.today(7, 1).map(\.weight) == [90], "and stays so while the iPhone catches up")
 check(tooBig(w).isEmpty, "and all of it fits in 32 bits")
+
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+let here = #"[{"weight":95,"reps":5,"seconds":null,"at":\#(Int(t0 + 1000)),"id":72}]"#
+let running = w.places[7]!.run!.key
+w.take(plan(at: t0 + 2000, active: running, logged: "[0]"), login: "1:2", held: [], now: t0 + 2000)
+w.expire(now: t0 + 60_000)
+check(w.today(7, 1).count == 1, "a set the iPhone hasn’t shown yet stays")
+w.take(plan(at: t0 + 61_000, active: running, today: here, logged: "[0]"), login: "1:2", held: [], now: t0 + 61_000)
+w.take(plan(at: t0 + 62_000, active: running), login: "1:2", held: [], now: t0 + 62_000)
+check(w.today(7, 1).count == 1 && w.hasGone, "one it loses for a moment stays too")
+w.expire(now: t0 + 73_000)
+check(w.today(7, 1).isEmpty && w.setNumber(7) == 1 && w.places[7]?.logged == [], "one deleted on the iPhone goes, and its exercise isn’t done")
 
 print("Watch: another exercise for today")
 w = fresh(plan(at: t0))

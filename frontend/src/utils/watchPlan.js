@@ -21,6 +21,8 @@ export const WATCH_PLAN_VERSION = 1;
 // iOS caps what it hands a Watch at 256 KB. Numbers go along for the exercises someone is likely to
 // pick; any other still opens, and starts from nothing.
 const EXERCISES_WITH_NUMBERS = 100;
+// Shared out where there are many people, such as a trainer's clients.
+const NUMBERS_IN_ALL = 1500;
 const RECENT_SHOWN = 12;
 // A glance on a wrist, not the whole of a long note.
 const NOTE_LENGTH = 280;
@@ -41,6 +43,11 @@ const setFacts = (unit) => (set) => ({
 const todayFacts = (unit) => (set) => {
   const id = resolveSetId(set.id);
   return { ...setFacts(unit)(set), ...(id != null && !isTempSetId(id) && (set.unit || 'lb') === unit ? { id } : {}) };
+};
+// With the server's id where there is one, so the Watch knows it when it deletes that set.
+const stepSet = ({ id, stepId }) => {
+  const setId = resolveSetId(id);
+  return { id: String(id), stepId, ...(isTempSetId(setId) ? {} : { setId }) };
 };
 const noteOf = (note) => {
   const text = (note ?? '').trim();
@@ -80,10 +87,10 @@ function lastTimes(history, liveSessionId) {
   return found;
 }
 
-function numbers({ history, liveSessionId, entries, unit, ids, notes }) {
+function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
   const last = lastTimes(history, liveSessionId);
   const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets]));
-  const wanted = [...new Set([...today.keys(), ...ids, ...last.keys(), ...notes.keys()])].filter(known).slice(0, EXERCISES_WITH_NUMBERS);
+  const wanted = [...new Set([...today.keys(), ...ids, ...last.keys(), ...notes.keys()])].filter(known).slice(0, most);
   const facts = {};
   for (const id of wanted) {
     if (!last.has(id) && !today.has(id) && !notes.has(id)) continue;
@@ -162,11 +169,12 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
 /**
  * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps,
  * sets }), or null; `timed` the player's run when they are in it (watchTimed.js#watchTimedFor); `routines`
- * the ones they could start; `notes` their own words, by exercise; `playsTimed` whether this household has the timed player.
+ * the ones they could start; `notes` their own words, by exercise; `playsTimed` whether this household has the timed player;
+ * `peopleCount` how many people the plan is for.
  */
 export function watchPerson({
   person, color, unit, active, timed = null, routines, history, session = null, entries = [], exercises = [],
-  favorites = [], starters = [], notes = {}, playsTimed = false,
+  favorites = [], starters = [], notes = {}, playsTimed = false, peopleCount = 1,
 }) {
   const exercisesById = Object.fromEntries(exercises.map((e) => [e.id, e]));
   const usable = routines.filter(runsOnWatch);
@@ -185,7 +193,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: active.sets ?? [], timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).map(stepSet), timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.
@@ -194,7 +202,7 @@ export function watchPerson({
       { title: 'Favorites', ids: liked.filter((id) => !shown.includes(id)) },
       { title: 'Start with one of these', ids: shown.length || liked.length ? [] : starters.filter(known) },
     ].filter((list) => list.ids.length > 0),
-    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
+    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
     routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed })),
   };
 }

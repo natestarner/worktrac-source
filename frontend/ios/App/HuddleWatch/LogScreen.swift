@@ -6,8 +6,10 @@ struct ExerciseView: View {
     let person: WatchPlan.Person
     let finish: () -> Void
     @EnvironmentObject private var phone: PhoneLink
-    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.isLuminanceReduced) private var reduced
     @Environment(\.accessibilityReduceMotion) private var still
+
+    private var dimmed: Bool { isDim(reduced) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { time in
@@ -58,7 +60,7 @@ struct SetView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var draft: WatchWorkout.Draft?
     @State private var justLogged = false
-    @ScaledMetric(relativeTo: .body) private var onWidth = 62.0
+    @ScaledMetric(relativeTo: .body) private var onWidth = Fit.isSmall ? 52.0 : 62.0
 
     private var workout: WatchWorkout { phone.workout }
 
@@ -76,15 +78,15 @@ struct SetView: View {
             }
         } else {
             VStack(spacing: 0) {
-                header.frame(height: Self.headerHeight)
+                header.frame(height: Self.headerHeight, alignment: .bottom)
                 boxes.frame(maxHeight: .infinity).padding(.top, 4).padding(.bottom, 7)
                 HStack(spacing: 6) {
                     logButton
                     onButton.frame(width: hasOn ? onWidth : 0)
                 }
             }
-            .padding(.horizontal, 9)
-            .padding(.bottom, 12)
+            .padding(.horizontal, Fit.side)
+            .padding(.bottom, Fit.bottom)
             .ignoresSafeArea(edges: .bottom)
         }
     }
@@ -103,7 +105,7 @@ struct SetView: View {
                 }
                 Button { nav.path.append(.detail) } label: {
                     HStack(spacing: 4) {
-                        Text(step.name).font(.headline).lineLimit(hasStatus ? 1 : 2).minimumScaleFactor(0.85)
+                        Text(step.name).font(hasStatus ? .headline : .title3.weight(.semibold)).lineLimit(hasStatus ? 1 : 2).minimumScaleFactor(hasStatus ? 0.85 : 0.75)
                         Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted)
                         Spacer(minLength: 0)
                     }
@@ -153,13 +155,23 @@ struct SetView: View {
     private var numbers: WatchWorkout.Draft { draft ?? workout.draft(person.id) }
 
     private var boxes: some View {
-        NumberBoxes(numbers: Binding(get: { numbers }, set: { draft = $0 }), step: step, person: person, unit: workout.plan?.unit ?? "lb")
+        NumberBoxes(
+            numbers: Binding(get: { numbers }, set: { draft = $0 }), step: step, person: person, unit: workout.plan?.unit ?? "lb",
+            // Never done before: the weight is the one to set.
+            startsAtWeight: !step.bodyweight && !step.hold && numbers.weight == 0)
     }
 
     private var logButton: some View {
         Button(action: log) {
             if justLogged {
                 Label("Logged", systemImage: "checkmark").labelStyle(Tight())
+            } else if let of = workout.goal(person.id) {
+                let set = workout.setNumber(person.id)
+                ViewThatFits(in: .horizontal) {
+                    Text("Log set \(set) of \(of)")
+                    Text("Log set \(set)/\(of)")
+                }
+                .accessibilityLabel("Log set \(set) of \(of)")
             } else {
                 Text("Log set \(workout.setNumber(person.id))")
             }
@@ -223,6 +235,7 @@ struct NumberBoxes: View {
     let step: WatchPlan.Step
     let person: WatchPlan.Person
     let unit: String
+    var startsAtWeight = false
     @State private var editing = Field.count
     @State private var crown = 0.0
     @State private var turned = 0
@@ -232,7 +245,8 @@ struct NumberBoxes: View {
     enum Field { case weight, count }
 
     var body: some View {
-        HStack(spacing: 6) {
+        // The weight has the longer number.
+        Shares(first: 0.54, spacing: 6) {
             box(.weight, Say.weight(numbers.weight), step.bodyweight ? "\(unit) added" : unit, "Weight", numbers.weight)
             if step.hold {
                 box(.count, Say.clock(numbers.seconds), "hold", "Time", Double(numbers.seconds))
@@ -251,7 +265,10 @@ struct NumberBoxes: View {
             change(by: to - turned)
             turned = to
         }
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            if startsAtWeight { editing = .weight }
+        }
     }
 
     private func box(_ which: Field, _ value: String, _ unit: String, _ label: String, _ amount: Double) -> some View {
@@ -269,7 +286,7 @@ struct NumberBoxes: View {
                 Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 5)
+            .padding(.horizontal, 6)
             .background(Color.quiet, in: RoundedRectangle(cornerRadius: 18))
             .overlay { if on { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.title, lineWidth: 1.5) } }
         }
@@ -289,9 +306,26 @@ struct NumberBoxes: View {
         switch editing {
         case .weight: new.weight = min(WatchWorkout.maxWeight, max(0, new.weight + Double(amount) * person.weightStep))
         case .count where step.hold: new.seconds = max(1, new.seconds + amount * person.secondsStep)
-        case .count: new.reps = max(0, new.reps + amount)
+        case .count: new.reps = min(9999, max(0, new.reps + amount))
         }
         withAnimation(still ? nil : .snappy(duration: 0.12)) { numbers = new }
+    }
+}
+
+/// Two views side by side, the first with its share of the width.
+struct Shares: Layout {
+    let first: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (i, view) in subviews.enumerated() {
+            let width = (bounds.width - spacing) * (i == 0 ? first : 1 - first)
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
     }
 }
 
@@ -304,6 +338,11 @@ struct DimmedSet: View {
     let seldom: Bool
     @EnvironmentObject private var phone: PhoneLink
 
+    private var setLine: String {
+        let set = "Set \(phone.workout.setNumber(person.id))"
+        return phone.workout.goal(person.id).map { "\(set) of \($0)" } ?? set
+    }
+
     var body: some View {
         let draft = phone.workout.draft(person.id)
         let set = Say.set(weight: draft.weight, reps: draft.reps, seconds: step.hold ? draft.seconds : nil)
@@ -315,7 +354,7 @@ struct DimmedSet: View {
                 DimmedCard(title: step.name, number: Say.clock(Int(rest.elapsed(now) / 1000)), line: "Next: \(set)", color: .resting)
             }
         } else {
-            DimmedCard(title: step.name, number: set, line: "Set \(phone.workout.setNumber(person.id))", color: rest == nil ? .ink : .ready)
+            DimmedCard(title: step.name, number: set, line: setLine, color: rest == nil ? .ink : .ready)
         }
     }
 }

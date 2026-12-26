@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 /// The Watch's colours, from the app's dark theme on true black, and the few shapes every screen shares.
 extension Color {
@@ -45,6 +46,15 @@ struct Pill: ButtonStyle {
     }
 }
 
+/// The wrist is down. The simulator can't be asked for it, so the pictures say so themselves.
+func isDim(_ reduced: Bool) -> Bool {
+    #if DEBUG
+    return reduced || Demo.isDimmed
+    #else
+    return reduced
+    #endif
+}
+
 extension View {
     /// What a double tap of the fingers presses, on the Watches that have it. One to a screen.
     @ViewBuilder
@@ -62,11 +72,96 @@ struct Tight: LabelStyle {
     }
 }
 
+/// How far the last row of buttons stays from the edge, so the ring around the screen never touches it. The bigger
+/// Watches have rounder corners.
+enum Fit {
+    static let isSmall = WKInterfaceDevice.current().screenBounds.width < 180
+    static let side: CGFloat = isSmall ? 11 : 15
+    static let bottom: CGFloat = isSmall ? 14 : 18
+}
+
+/// Every screen that scrolls: its name at the left, where reading starts, then rows close together. A List sets
+/// its own gaps, too wide for a wrist.
+struct Page<Content: View>: View {
+    var title: String?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 5) {
+                if let title = title { Title(title) }
+                content()
+            }
+            .padding(.horizontal, Fit.isSmall ? 2 : 5)
+            .padding(.bottom, 10)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct Title: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.title3.weight(.bold))
+            .foregroundStyle(Color.title)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Over a group of rows.
 struct Heading: View {
     let text: String
     init(_ text: String) { self.text = text }
 
-    var body: some View { Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Color.muted).textCase(nil) }
+    var body: some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.muted)
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A row to tap.
+struct Card: ButtonStyle {
+    var color = Color.surface
+    var isRound = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .padding(.vertical, 6)
+            .padding(.horizontal, isRound ? 14 : 10)
+            .background(color, in: RoundedRectangle(cornerRadius: isRound ? 24 : 17))
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Something to read, on a card.
+struct Note: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.footnote).foregroundStyle(Color.muted)
+            Text(text).font(.body)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 17))
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// An exercise's drawing, from the app's own files (frontend/public/exercise-images).
@@ -109,11 +204,9 @@ struct ExerciseRow: View {
     let detail: String?
     let isDone: Bool
 
-    static let insets = EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 10)
-
     var body: some View {
         HStack(spacing: 8) {
-            Thumb(image: image)
+            Thumb(image: image).padding(.leading, -4)
             VStack(alignment: .leading, spacing: 0) {
                 Text(name).font(.callout.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
                 if let detail = detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8) }
@@ -147,7 +240,7 @@ struct EdgeRing: View {
 
     var body: some View {
         GeometryReader { space in
-            let width: CGFloat = dimmed ? 3 : 7, inset = width / 2 + 2
+            let width: CGFloat = dimmed ? 3 : 6, inset = width / 2 + 2
             let shape = EdgeShape(radius: space.size.width * 0.21)
             let style = StrokeStyle(lineWidth: width, lineCap: .round)
             // Open at the top right, where watchOS always shows the time.

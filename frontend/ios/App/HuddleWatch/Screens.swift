@@ -5,16 +5,17 @@ import WatchKit
 /// always goes up one of these.
 @MainActor
 final class Nav: ObservableObject {
-    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(Int), swap }
+    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(Int), swap, ask(Question) }
 
-    /// Asked once, over whatever is on screen.
-    enum Question: Equatable { case finish, startInstead(routine: Int) }
+    /// Asked on a screen of its own, one step on from where it was tapped. Back is no.
+    enum Question: Hashable { case finish, startInstead(routine: Int), dropTimed, deleteSet(Int) }
 
     @Published var path: [Route] = []
-    @Published var question: Question?
 
     /// The exercise they are on, with their workout one step back.
     func open() { path = [.workout, .log] }
+    func ask(_ question: Question) { path.append(.ask(question)) }
+    func back() { if !path.isEmpty { path.removeLast() } }
 }
 
 struct RootView: View {
@@ -71,47 +72,59 @@ struct RootView: View {
                     case .detail: DetailView(person: person)
                     case .edit(let index): EditSetView(person: person, index: index)
                     case .swap: PickExercise(person: person, reason: .swap)
+                    case .ask(let question): ask(question, person)
                     }
                 }
             }
         }
-        .confirmationDialog(title, isPresented: asking, titleVisibility: .visible, presenting: nav.question) { question in
-            switch question {
-            case .finish:
-                Button("Finish", action: finish)
-            case .startInstead(let id):
-                Button("Finish and start") { startInstead(id) }
-            }
-            Button("Keep going", role: .cancel) {}
-        } message: { _ in Text(done) }
     }
 
-    // MARK: Finishing
+    // MARK: Questions
 
-    private var asking: Binding<Bool> { Binding(get: { nav.question != nil }, set: { if !$0 { nav.question = nil } }) }
-
-    private var title: String {
-        guard let person = person else { return "" }
+    @ViewBuilder
+    private func ask(_ question: Nav.Question, _ person: WatchPlan.Person) -> some View {
         let name = phone.workout.places[person.id]?.run?.routineName ?? "your workout"
-        if case .startInstead(let id) = nav.question, let next = person.routines.first(where: { $0.id == id }) {
-            return "Finish \(name) and start \(next.name)?"
+        switch question {
+        case .finish:
+            AskView(title: "Finish \(name)?", line: done(person, asksNext: true), yes: "Finish", act: finish)
+        case .startInstead(let id):
+            AskView(title: "Start \(person.routines.first { $0.id == id }?.name ?? "it")?", line: "\(name.prefix(1).uppercased())\(name.dropFirst()) ends here. \(done(person, asksNext: false))",
+                    yes: "Start") { startInstead(id) }
+        case .dropTimed:
+            AskView(title: "Don’t save this workout?", line: "What you did in it is lost.", yes: "Don’t save", no: "Go back") {
+                WKInterfaceDevice.current().play(.click)
+                phone.change { $0.finishTimed(person.id, saving: false, now: $1) }
+                health.follow(phone.workout)
+            }
+        case .deleteSet(let i):
+            AskView(title: "Delete set \(i + 1)?", yes: "Delete", no: "Keep it") { delete(i, person) }
         }
-        return "Finish \(name)?"
     }
 
-    private var done: String {
-        guard let person = person else { return "" }
+    private func done(_ person: WatchPlan.Person, asksNext: Bool) -> String {
         if phone.workout.places[person.id]?.timed != nil {
-            return nav.question == .finish ? "Next you choose whether to save it." : "What you’ve done is saved."
+            return asksNext ? "Next you choose whether to save it." : "What you’ve done is saved."
         }
         let sets = phone.workout.summary(person.id, now: nowMs()).sets
         return sets == 0 ? "Nothing logged yet." : sets == 1 ? "1 set is saved." : "\(sets) sets are saved."
     }
 
+    private func delete(_ i: Int, _ person: WatchPlan.Person) {
+        nav.path = [.workout, .log, .detail]
+        guard let step = phone.workout.step(person.id) else { return }
+        let sets = phone.workout.today(person.id, step.exerciseId)
+        guard sets.indices.contains(i) else { return }
+        WKInterfaceDevice.current().play(.click)
+        phone.change { $0.change(sets[i], of: step, for: person.id, to: nil, now: $1) }
+        health.follow(phone.workout)
+    }
+
+    // MARK: Finishing
+
     /// With everything in the routine done there is nothing to ask.
     private func askToFinish() {
         guard let person = person else { return }
-        if phone.workout.isAllDone(person.id) { finish() } else { nav.question = .finish }
+        if phone.workout.isAllDone(person.id) { finish() } else { nav.ask(.finish) }
     }
 
     private func finish() {
@@ -141,6 +154,34 @@ struct RootView: View {
     }
 }
 
+/// One question, in the app's own look, with both answers in words.
+struct AskView: View {
+    let title: String
+    var line: String?
+    let yes: String
+    var no = "Keep going"
+    let act: () -> Void
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                VStack(spacing: 2) {
+                    Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                    if let line = line { Text(line).font(.footnote).foregroundStyle(Color.muted) }
+                }
+                .multilineTextAlignment(.center)
+                .padding(.bottom, 4)
+                Button(yes, action: act).buttonStyle(Pill(primary: true)).doubleTap()
+                Button(no) { nav.back() }.buttonStyle(Pill())
+            }
+            .padding(.horizontal, Fit.isSmall ? 4 : 8)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 // MARK: Start
 
 struct ConnectView: View {
@@ -157,33 +198,28 @@ struct ConnectView: View {
     }
 }
 
-/// The workout they are in, or one exercise on its own, then their routines.
+/// The workout they are in, or one exercise on its own, then their routines, or with none the exercises they do.
 struct StartView: View {
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
         if let person = phone.workout.person {
-            let training = phone.workout.isTraining(person.id)
-            List {
-                Group {
-                    if training { now(person) } else { logOne }
-                    if !person.routines.isEmpty {
-                        Text("Routines")
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(Color.title)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 0, trailing: 8))
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(person.routines) { routine in
-                            if !training || routine.id != phone.workout.places[person.id]?.run?.routineId { row(routine, person, training) }
-                        }
+            let training = phone.workout.isTraining(person.id), several = phone.workout.people.count > 1
+            Page {
+                if training { now(person) } else { logOne }
+                if phone.workout.waiting > 0 { WaitingNote(count: phone.workout.waiting) }
+                if !person.routines.isEmpty {
+                    Title("Routines").padding(.top, 8)
+                    ForEach(person.routines) { routine in
+                        if !training || routine.id != phone.workout.places[person.id]?.run?.routineId { row(routine, person, training) }
                     }
-                    if phone.workout.waiting > 0 { WaitingNote(count: phone.workout.waiting).listRowBackground(Color.clear) }
+                } else if !training {
+                    ExerciseLists(person: person, reason: .log)
                 }
             }
             .toolbar {
-                if phone.workout.people.count > 1 {
+                if several {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { nav.path = [.everyone] } label: { Avatar(person: person) }
                             .buttonStyle(.plain)
@@ -191,8 +227,7 @@ struct StartView: View {
                     }
                 }
             }
-            .navigationTitle { Text(phone.workout.people.count > 1 ? person.name : "Huddle").foregroundStyle(Color.ink) }
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(several ? "" : "Huddle")
         }
     }
 
@@ -206,22 +241,22 @@ struct StartView: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
             }
-            .padding(.vertical, 5)
         }
-        .listRowBackground(RoundedRectangle(cornerRadius: 17).fill(Color.editing))
+        .buttonStyle(Card(color: .editing))
     }
 
     private var logOne: some View {
         Button { nav.path = [.find(.log)] } label: {
-            Label("Log an exercise", systemImage: "plus").font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            Label("Log an exercise", systemImage: "plus").labelStyle(Tight()).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
         }
-        .listRowBackground(Capsule().fill(Color.raised))
+        .buttonStyle(Card(color: .raised, isRound: true))
     }
 
     private func row(_ routine: WatchPlan.Routine, _ person: WatchPlan.Person, _ training: Bool) -> some View {
         Button {
             if training {
-                nav.question = .startInstead(routine: routine.id)
+                nav.ask(.startInstead(routine: routine.id))
             } else {
                 WKInterfaceDevice.current().play(.start)
                 phone.change { $0.start(routine, for: person.id, now: $1) }
@@ -231,9 +266,8 @@ struct StartView: View {
                 Text(routine.name).font(.headline).lineLimit(2)
                 Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
             }
-            .padding(.vertical, 5)
         }
-        .listRowBackground(RoundedRectangle(cornerRadius: 17).fill(Color.surface))
+        .buttonStyle(Card())
     }
 
     private static func detail(_ routine: WatchPlan.Routine) -> String {
@@ -259,16 +293,17 @@ struct EveryoneView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { time in
             let now = time.date.timeIntervalSince1970 * 1000
-            List(phone.workout.people) { person in
-                Button {
-                    phone.change { workout, _ in workout.select(person.id) }
-                    // The same person again changes nothing else.
-                    if phone.workout.isTraining(person.id) { nav.open() } else { nav.path = [] }
-                } label: { row(person, now) }
-                    .listRowBackground(RoundedRectangle(cornerRadius: 17).fill(person.id == phone.workout.person?.id ? Color.editing : Color.surface))
+            Page(title: "Who’s logging?") {
+                ForEach(phone.workout.people) { person in
+                    Button {
+                        phone.change { workout, _ in workout.select(person.id) }
+                        // The same person again changes nothing else.
+                        if phone.workout.isTraining(person.id) { nav.open() } else { nav.path = [] }
+                    } label: { row(person, now) }
+                    .buttonStyle(Card(color: person.id == phone.workout.person?.id ? .editing : .surface))
+                }
             }
         }
-        .navigationTitle { Text("Who’s logging?").foregroundStyle(Color.title) }
     }
 
     private func row(_ person: WatchPlan.Person, _ now: Double) -> some View {
@@ -302,7 +337,6 @@ struct EveryoneView: View {
                     .foregroundStyle(color)
             }
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }
@@ -317,6 +351,8 @@ struct WaitingNote: View {
             systemImage: "iphone")
             .font(.footnote)
             .foregroundStyle(Color.muted)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
     }
 }
 
@@ -329,73 +365,66 @@ struct SummaryView: View {
     @EnvironmentObject private var health: HealthWorkout
 
     var body: some View {
-        FinishCard(stats: stats) {
+        FinishCard(seconds: finished.summary.seconds, line: line, beats: finished.averageHeartRate) {
             if phone.workout.waiting > 0 {
                 WaitingNote(count: phone.workout.waiting)
             } else {
                 Label(health.saved == .saved ? "Saved to Apple Health" : "Saved", systemImage: "checkmark")
+                    .labelStyle(Tight())
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.good)
-                    .padding(.vertical, 2)
             }
-            Button("Done", action: done).buttonStyle(Pill(primary: true)).doubleTap()
+            Button("Done", action: done).buttonStyle(Pill(primary: true)).doubleTap().padding(.top, 4)
         }
     }
 
-    private var stats: [Stat] {
+    private var line: String {
         let of = finished.summary
-        return [
-            Stat(of.seconds, "Time", isTime: true), Stat(of.sets, of.sets == 1 ? "Set" : "Sets"),
-            Stat(of.exercises, of.exercises == 1 ? "Exercise" : "Exercises")
-        ] + (finished.averageHeartRate.map { [Stat($0, "Avg heart")] } ?? [])
+        return "\(of.sets) \(of.sets == 1 ? "set" : "sets") · \(of.exercises) \(of.exercises == 1 ? "exercise" : "exercises")"
     }
 }
 
-/// The one card at the end of a workout, timed or not.
+/// The one card at the end of a workout, timed or not. All of it shows at once, down to the button.
 struct FinishCard<Actions: View>: View {
-    let stats: [Stat]
+    let seconds: Int
+    let line: String
+    let beats: Int?
     @ViewBuilder let actions: () -> Actions
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 6) {
-                LazyVGrid(columns: [GridItem(spacing: 6), GridItem(spacing: 6)], spacing: 6) {
-                    ForEach(stats, id: \.label) { $0 }
-                }
-                actions()
-            }
-        }
-        .navigationTitle { Text("Nice work").foregroundStyle(Color.title) }
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// A number, which counts up once.
-struct Stat: View {
-    let value: Int
-    let label: String
-    let isTime: Bool
     @State private var shown = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
-    init(_ value: Int, _ label: String, isTime: Bool = false) {
-        (self.value, self.label, self.isTime) = (value, label, isTime)
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            card
+            ScrollView { card }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        // Counts up once.
+        .onAppear { withAnimation(still ? nil : .easeOut(duration: 0.4)) { shown = seconds } }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(isTime ? Say.clock(shown) : "\(shown)")
-                .font(.title3.monospacedDigit().weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+    private var card: some View {
+        VStack(spacing: 3) {
+            Text("Nice work").font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
+            Text(Say.clock(shown))
+                .font(.system(size: Fit.isSmall ? 36 : 42, weight: .bold, design: .rounded).monospacedDigit())
                 .contentTransition(.numericText(value: Double(shown)))
-            Text(label).font(.footnote).foregroundStyle(Color.muted)
+                .minimumScaleFactor(0.6)
+                .padding(.vertical, -4)
+                .accessibilityLabel("Time \(Say.clock(seconds))")
+            Text(line).font(.footnote).foregroundStyle(Color.muted)
+            if let beats = beats {
+                Label { Text("\(beats) average") } icon: { Image(systemName: "heart.fill").foregroundStyle(Color.heart) }
+                    .labelStyle(Tight())
+                    .font(.footnote)
+                    .foregroundStyle(Color.muted)
+                    .accessibilityLabel("Average heart rate \(beats)")
+            }
+            actions()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
-        .onAppear { withAnimation(still ? nil : .easeOut(duration: 0.25)) { shown = value } }
+        .lineLimit(2)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, Fit.isSmall ? 4 : 8)
+        .padding(.bottom, 4)
     }
 }
