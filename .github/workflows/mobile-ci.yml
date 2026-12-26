@@ -15,7 +15,6 @@ name: Mobile CI — iOS simulator build
 
 on:
   push:
-    branches: [main] # TEMPORARY: this branch takes its Watch pictures with watch-pictures.yml
     paths:
       - 'frontend/**'
       - '.github/workflows/mobile-ci.yml'
@@ -87,7 +86,7 @@ jobs:
       # Pictures to look at, not a check: a runner with no Watch simulator must not hold the iPhone app back.
       - name: Apple Watch -- a picture of every screen
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 12
         run: bash ../scripts/watch-screens.sh build/Build/Products/Debug-iphonesimulator/App.app/Watch/HuddleWatch.app mobile-ci-out/Watch
 
       # Pictures and a record, not checks: a release must not stop because GitHub couldn't store them

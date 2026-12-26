@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Photographs the Watch app's screens in the simulator, from a made-up workout (HuddleWatch/Demo.swift).
-# Nobody here has a Mac, so this is how the Watch app is looked at before it reaches a wrist. Every screen on a
-# middle-sized Watch, then the ones with the least room on the smallest, the largest, and with the largest text.
+# Nobody here has a Mac, so this is how the Watch app is looked at before it reaches a wrist. CI takes the main
+# screens. `all` is for a change to how the app looks, and takes about 35 minutes: every screen on a middle-sized
+# Watch, then the ones with the least room on the smallest, the largest, and with the largest text.
 #
-#   bash scripts/watch-screens.sh <HuddleWatch.app> <out dir>
+#   bash scripts/watch-screens.sh <HuddleWatch.app> <out dir> [all]
 set -euo pipefail
 app="$1" out="$2"
 every="connect start noroutine find search nomatch ready first long goal logged resting restup full last hold together detail edit delete swap
@@ -41,6 +42,11 @@ shoot() { # <folder> <screens...>
 }
 
 boot 46mm
+if [ "${3:-}" != all ]; then
+  shoot 46mm start find ready goal resting detail workout timed summary
+  if boot 40mm; then shoot 40mm resting workout; fi
+  exit 0
+fi
 shoot 46mm $every
 SIMCTL_CHILD_HUDDLE_DEMO_TEXT=1 shoot large-text $tight
 if boot 40mm; then shoot 40mm $tight; fi
