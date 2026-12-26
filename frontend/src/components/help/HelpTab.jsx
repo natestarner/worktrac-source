@@ -939,8 +939,9 @@ export default function HelpTab() {
             <p>
               Your iPhone can stay locked, or in another room: sets are kept on the Watch until it&rsquo;s near.
               Start a workout on your iPhone and you can carry on with it on the Watch. If you allow Apple
-              Health, the Watch shows your heart rate and saves the workout to Health. Huddle never stores your
-              heart rate or sends it anywhere. For one tap to Huddle, add it to your watch face: touch and hold
+              Health, the Watch shows your heart rate and saves the workout to Health, and its taps come on time with
+              your wrist down. If you said no, everything else works, but a tap can come late; you can change your
+              answer in the Apple Health app, as above. Huddle never stores your heart rate or sends it anywhere. For one tap to Huddle, add it to your watch face: touch and hold
               the face, then tap <T>Edit</T>.
             </p>
           ) : null}

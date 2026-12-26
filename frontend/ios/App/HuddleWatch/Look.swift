@@ -28,7 +28,7 @@ extension Color {
 /// The app's pill: one filled in the accent per screen, the rest quiet.
 struct Pill: ButtonStyle {
     var primary = false
-    var height: CGFloat = 44
+    var height: CGFloat = Fit.button
     var size: Font.TextStyle = .body
     /// Quiet, but it ends something.
     var warm = false
@@ -77,7 +77,8 @@ struct Tight: LabelStyle {
 enum Fit {
     static let isSmall = WKInterfaceDevice.current().screenBounds.width < 180
     static let side: CGFloat = isSmall ? 11 : 15
-    static let bottom: CGFloat = isSmall ? 14 : 18
+    static let bottom: CGFloat = isSmall ? 12 : 18
+    static let button: CGFloat = isSmall ? 40 : 44
 }
 
 /// Every screen that scrolls: its name at the left, where reading starts, then rows close together. A List sets

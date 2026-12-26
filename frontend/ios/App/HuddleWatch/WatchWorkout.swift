@@ -862,7 +862,10 @@ enum Say {
             of: "0+$", with: "", options: .regularExpression)
     }
 
-    static func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
+    static func clock(_ seconds: Int) -> String {
+        seconds < 3600 ? String(format: "%d:%02d", seconds / 60, seconds % 60)
+            : String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
 
     static func set(weight value: Double, reps: Int, seconds: Int?) -> String {
         if let seconds = seconds { return value > 0 ? "\(weight(value)) × \(clock(seconds))" : clock(seconds) }

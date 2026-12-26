@@ -70,7 +70,7 @@ struct SetView: View {
             ScrollView {
                 VStack(spacing: 6) {
                     header
-                    boxes.frame(height: 78)
+                    boxes.frame(height: 62)
                     logButton
                     onButton
                 }
@@ -79,7 +79,7 @@ struct SetView: View {
         } else {
             VStack(spacing: 0) {
                 header.frame(height: Self.headerHeight, alignment: .bottom)
-                boxes.frame(maxHeight: .infinity).padding(.top, 4).padding(.bottom, 7)
+                boxes.frame(maxHeight: .infinity).padding(.top, Fit.isSmall ? 3 : 6).padding(.bottom, Fit.isSmall ? 5 : 7)
                 HStack(spacing: 6) {
                     logButton
                     onButton.frame(width: hasOn ? onWidth : 0)
@@ -92,7 +92,7 @@ struct SetView: View {
     }
 
     /// Always the same height, so nothing below it moves when the rest starts.
-    private static let headerHeight: CGFloat = WKInterfaceDevice.current().screenBounds.height < 205 ? 40 : 48
+    private static let headerHeight: CGFloat = Fit.isSmall ? 38 : 48
 
     // MARK: The exercise, and one line under it
 
@@ -277,9 +277,9 @@ struct NumberBoxes: View {
             editing = which
             focused = true
         } label: {
-            VStack(spacing: -1) {
+            VStack(spacing: Fit.isSmall ? -4 : -2) {
                 Text(value)
-                    .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: Fit.isSmall ? 28 : 32, weight: .bold, design: .rounded).monospacedDigit())
                     .contentTransition(.numericText(value: amount))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)

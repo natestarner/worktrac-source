@@ -337,7 +337,20 @@ seconds (the set is under the exercise's name). Next says Skip until a set is lo
   (`WatchEdit`), which the plan has only for exercises whose sets this page has read (`watchSets.js#withSetIds`):
   without one the set can be read but not changed. What was corrected on the Watch wins there for the rest of the day.
 - **Swapping an exercise** is the Watch's alone (`Place.swaps`): the step counts as done, the set is saved under what was
-  done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step.
+  done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step. It keeps
+  the number of sets to do, not the target's weight and reps.
+- **Targets in a self-paced routine** come as `sets` and `aims` (`watchPlan.js#aimsOf`), counted at the step, by the Log
+  screen's rules (`WatchWorkout.draft`, `doneAt`). They show only as "Log set 2/3" and "1 of 3 sets".
+- **A set deleted on the iPhone** goes from the Watch once a plan that had it no longer does for ten seconds
+  (`goneAfter`): the page's own list loses a set for a moment while it syncs. Taking back a step's last set, on either
+  side, un-does the step on both.
+- **Whose wrist.** `wearer` is the person chosen in App settings > Apple Health. Somebody else's workout on the same
+  iPhone then doesn't open the Watch or go into the wearer's Health; one logged for them on the Watch still taps for
+  their rest, and is thrown away. With nobody chosen it isn't known, and every workout counts as the wearer's.
+- **Health refused** is said once (`HealthOffView`): without a workout session, a tap can come late with the wrist down.
+- **Screens are a `Page`, not a `List`**, whose gaps are too wide here, and a question is a screen (`AskView`), because
+  the system's dialog hides the "no" behind an X. What loses something is never the bright button or a double tap.
+  Last buttons keep `Fit.side` and `Fit.bottom` from the edge, clear of the ring.
 - **Drawings** are the app's own files (`public/exercise-images`), copied into the Watch app by a folder reference, about
   5 MB. RepDB's credit is in Help.
 - **Wrist down.** With a workout running watchOS redraws about once a second, so clocks keep counting; without one

@@ -5,7 +5,7 @@ import WatchKit
 /// always goes up one of these.
 @MainActor
 final class Nav: ObservableObject {
-    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(Int), swap, ask(Question) }
+    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(Int), swap, healthOff, ask(Question) }
 
     /// Asked on a screen of its own, one step on from where it was tapped. Back is no.
     enum Question: Hashable { case finish, startInstead(routine: Int), dropTimed, deleteSet(Int) }
@@ -48,6 +48,13 @@ struct RootView: View {
         .onChange(of: workoutKey, initial: true) { _, key in
             if key == nil { nav.path = [] } else { nav.open() }
         }
+        // In the middle of a workout, and only once the exercise is there to go back to.
+        .onChange(of: health.shouldSayItIsOff) { _, now in
+            guard now, workoutKey != nil else { return }
+            nav.open()
+            nav.path.append(.healthOff)
+            health.saidItIsOff()
+        }
         #if DEBUG
         .task { await Demo.show(nav) { finish() } }
         #endif
@@ -72,6 +79,7 @@ struct RootView: View {
                     case .detail: DetailView(person: person)
                     case .edit(let index): EditSetView(person: person, index: index)
                     case .swap: PickExercise(person: person, reason: .swap)
+                    case .healthOff: HealthOffView()
                     case .ask(let question): ask(question, person)
                     }
                 }
@@ -91,13 +99,13 @@ struct RootView: View {
             AskView(title: "Start \(person.routines.first { $0.id == id }?.name ?? "it")?", line: "\(name.prefix(1).uppercased())\(name.dropFirst()) ends here. \(done(person, asksNext: false))",
                     yes: "Start") { startInstead(id) }
         case .dropTimed:
-            AskView(title: "Don’t save this workout?", line: "What you did in it is lost.", yes: "Don’t save", no: "Go back") {
+            AskView(title: "Don’t save this workout?", line: "What you did in it is lost.", yes: "Don’t save", no: "Go back", isLoss: true) {
                 WKInterfaceDevice.current().play(.click)
                 phone.change { $0.finishTimed(person.id, saving: false, now: $1) }
                 health.follow(phone.workout)
             }
         case .deleteSet(let i):
-            AskView(title: "Delete set \(i + 1)?", yes: "Delete", no: "Keep it") { delete(i, person) }
+            AskView(title: "Delete set \(i + 1)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(i, person) }
         }
     }
 
@@ -160,6 +168,8 @@ struct AskView: View {
     var line: String?
     let yes: String
     var no = "Keep going"
+    /// What can't be undone isn't the bright one, nor a double tap away.
+    var isLoss = false
     let act: () -> Void
     @EnvironmentObject private var nav: Nav
 
@@ -172,13 +182,32 @@ struct AskView: View {
                 }
                 .multilineTextAlignment(.center)
                 .padding(.bottom, 4)
-                Button(yes, action: act).buttonStyle(Pill(primary: true)).doubleTap()
+                Button(yes, action: act).buttonStyle(Pill(primary: !isLoss, warm: isLoss)).doubleTap(!isLoss)
                 Button(no) { nav.back() }.buttonStyle(Pill())
             }
             .padding(.horizontal, Fit.isSmall ? 4 : 8)
         }
         .scrollBounceBehavior(.basedOnSize)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Once, after they said no to Apple Health.
+struct HealthOffView: View {
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
+        Page {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Huddle works without Apple Health").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("The tap when rest is up can come late while your wrist is down.").font(.footnote)
+                Text("To change this, open the Health app on your iPhone, tap your picture, then Apps, then Huddle.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.muted)
+            }
+            .padding(.horizontal, 6)
+            Button("OK") { nav.back() }.buttonStyle(Pill(primary: true)).doubleTap().padding(.top, 4)
+        }
     }
 }
 

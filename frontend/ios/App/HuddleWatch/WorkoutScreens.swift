@@ -22,10 +22,10 @@ struct WorkoutView: View {
                 HStack(spacing: 6) {
                     if place?.timed == nil {
                         Button { nav.path.append(.find(.add)) } label: { Label("Exercise", systemImage: "plus").labelStyle(Tight()) }
-                            .buttonStyle(Pill(height: 40, size: .footnote))
+                            .buttonStyle(Pill(height: 36, size: .footnote))
                             .accessibilityLabel("Add exercise")
                     }
-                    Button("Finish", action: finish).buttonStyle(Pill(height: 40, size: .footnote, warm: true)).accessibilityLabel("Finish workout")
+                    Button("Finish", action: finish).buttonStyle(Pill(height: 36, size: .footnote, warm: true)).accessibilityLabel("Finish workout")
                 }
                 .padding(.vertical, 2)
             }
@@ -101,7 +101,7 @@ struct Vitals: View {
             Text(Date(timeIntervalSince1970: startedAt / 1000), style: .timer).foregroundStyle(beats == nil ? Color.ink : Color.muted)
             Spacer(minLength: 0)
         }
-        .font(.callout.monospacedDigit().weight(.semibold))
+        .font(.footnote.monospacedDigit().weight(.semibold))
         .padding(.horizontal, 6)
     }
 }

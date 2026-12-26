@@ -60,6 +60,7 @@ enum Demo {
         case "everyone": nav.path = [.everyone]
         case "workout", "waiting", "timedlist": nav.path = [.workout]
         case "now": nav.path = []
+        case "healthoff": nav.path = [.workout, .log, .healthOff]
         case "ask": nav.ask(.finish)
         case "timeddrop": nav.ask(.dropTimed)
         case "switch": nav.path = [.ask(.startInstead(routine: 3))]

@@ -7,8 +7,8 @@
 set -euo pipefail
 app="$1" out="$2"
 every="connect start noroutine find search nomatch ready first long goal logged resting restup full last hold together detail edit delete swap
-  workout waiting next now ask switch timed timedwait timedrest timedlist timeddone timeddrop follow followwait everyone summary dimrest dimset dimtimed"
-tight="start noroutine find ready long goal resting full hold detail edit workout ask timed timeddone follow summary everyone"
+  healthoff workout waiting next now ask switch timed timedwait timedrest timedlist timeddone timeddrop follow followwait everyone summary dimrest dimset dimtimed"
+tight="start noroutine find ready long goal resting full hold detail edit workout healthoff ask timed timeddone follow summary everyone"
 id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 runtime="$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and (.identifier | contains("watchOS")))] | last | .identifier // empty')"
 [ -n "$runtime" ] || { echo "No watchOS simulator on this runner."; exit 1; }
@@ -35,7 +35,7 @@ shoot() { # <folder> <screens...>
   mkdir -p "$folder"
   for screen in "$@"; do
     SIMCTL_CHILD_HUDDLE_DEMO="$screen" xcrun simctl launch --terminate-running-process "$watch" "$id"
-    sleep 5
+    sleep 4
     xcrun simctl io "$watch" screenshot "$folder/$screen.png"
   done
 }

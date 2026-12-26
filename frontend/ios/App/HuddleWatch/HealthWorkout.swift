@@ -20,6 +20,8 @@ final class HealthWorkout: NSObject, ObservableObject {
     @Published private(set) var heartRate: Int?
     @Published private(set) var averageHeartRate: Int?
     @Published private(set) var saved: Saved = .not
+    /// They said no, and haven't been told yet what that changes. Said once (Screens.swift#HealthOffView).
+    @Published private(set) var shouldSayItIsOff = false
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -33,6 +35,12 @@ final class HealthWorkout: NSObject, ObservableObject {
     private static var wasWearers: Bool {
         get { UserDefaults.standard.bool(forKey: "workoutIsWearers") }
         set { UserDefaults.standard.set(newValue, forKey: "workoutIsWearers") }
+    }
+
+    private static let saidItIsOff = "saidHealthIsOff"
+    func saidItIsOff() {
+        UserDefaults.standard.set(true, forKey: Self.saidItIsOff)
+        shouldSayItIsOff = false
     }
 
     /// Shorter than this it was opened by mistake, and isn't kept.
@@ -65,8 +73,9 @@ final class HealthWorkout: NSObject, ObservableObject {
         openedForWorkout = false
         defer { starting = false }
         try? await store.requestAuthorization(toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
-        guard store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized,
-              !PhoneLink.shared.workout.training.isEmpty else { return }
+        let allowed = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized
+        shouldSayItIsOff = !allowed && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
+        guard allowed, !PhoneLink.shared.workout.training.isEmpty else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
