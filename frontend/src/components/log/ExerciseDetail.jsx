@@ -28,9 +28,9 @@ import { isQueuedSetOf } from '../../lib/queuedSetOf';
 import {
   comparableValue,
   computePrefillDraft,
-  convertWeight,
   distanceMeasure,
   epley,
+  isBetterRecord,
   prefillWithTarget,
   ranksOnValue,
   setHasNumbers,
@@ -1069,10 +1069,10 @@ export default function ExerciseDetail({
     commitDraft({ weight: weight != null ? clampWeight(weight) : bodyweightLoad ? 0 : EMPTIED });
   }
   function decWeight() {
-    commitDraft({ weight: Math.max(0, Math.round((weightValue - weightStep) * 2) / 2) });
+    commitDraft({ weight: Math.max(0, Math.round((weightValue - weightStep) * 100) / 100) });
   }
   function incWeight() {
-    commitDraft({ weight: clampWeight(Math.round((weightValue + weightStep) * 2) / 2) });
+    commitDraft({ weight: clampWeight(Math.round((weightValue + weightStep) * 100) / 100) });
   }
   // The second stepper is Reps or Time depending on the exercise. Reps clamps at 0. Time steps in
   // 5s -- the granularity a hold is actually worth adjusting by -- and stepping off the bottom
@@ -1608,14 +1608,16 @@ export default function ExerciseDetail({
     // "ess", so it takes "an".
     const article = /^[AEIOU]/.test(recordName) ? 'an' : 'a';
     const current = comparableValue(draftSet);
+    // The celebration's own question, ties included: equal to the best with more weight on takes it.
+    const takesIt = (value) => isBetterRecord(value, weightLb(draftSet), bestComparable, weightLb(effectiveBest));
     // A failed set (0 reps) is no record, whatever is on the bar.
-    if (ranksOnValue(draftSet) && Number.isFinite(current) && current > bestComparable) {
+    if (ranksOnValue(draftSet) && Number.isFinite(current) && takesIt(current)) {
       return { arrived: true, text: `This would be ${article} ${recordName} PR`, set: draftSet };
     }
     if (isDuration) {
       const seconds = durationValue;
       if (!Number.isFinite(seconds)) return null;
-      const needed = Math.floor(bestComparable) + 1 - seconds;
+      const needed = bestComparable + (takesIt(bestComparable) ? 0 : 1) - seconds;
       if (needed <= 0 || needed > MAX_HINT_SECONDS) return null;
       return { arrived: false, text: `${formatRestTime(needed)} longer for ${article} ${recordName} PR` };
     }
@@ -1635,7 +1637,7 @@ export default function ExerciseDetail({
     // comparable IS the rep count) and for any future change to the formula.
     for (let gap = 1; gap <= MAX_HINT_REPS; gap += 1) {
       const candidate = comparableValue({ weight, reps: reps + gap, unit: defaultUnit });
-      if (candidate > bestComparable) {
+      if (takesIt(candidate)) {
         const noun = gap === 1 ? '1 more rep' : `${gap} more reps`;
         return { arrived: false, text: `${noun} for ${article} ${recordName} PR` };
       }

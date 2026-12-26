@@ -73,13 +73,28 @@ export function convertWeight(weight, fromUnit, toUnit) {
   return weight;
 }
 
+// A pound figure in the household's unit, not rounded: what a total or a chart reads.
+export function fromLb(lb, unit) {
+  return unit === 'kg' ? Number(lb) / LB_PER_KG : Number(lb);
+}
+
 // A pound figure as TEXT, in the household's unit, to one decimal. The measures above are exact on
 // purpose (ranking compares them with no tolerance), so a kg set read in pounds is 50.5 kg =
 // 111.33331 lb, and convertWeight leaves a same-unit value alone. Printing that raw put
 // "137.347826 lb" on the PRs board (1.5 test pass, 2026-11-28). Display only -- never rank,
 // compare or store what this returns.
+//
+// ⚠️ Not through convertWeight, whose half kilo is for a box someone is about to lift from: it showed
+// 41.25 kg as 41.5, and an estimate of 116.7 as 116.5 beside Log's 116.7. Records arrive as pounds to
+// one decimal, so a kilo figure comes back up to 0.023 off, near enough to know a quarter kilo (the
+// smallest plates) from the tenths either side of it.
+const LOST_IN_POUNDS = 0.024;
+
 export function displayWeight(lb, unit) {
-  return Math.round(convertWeight(Number(lb), 'lb', unit) * 10) / 10;
+  const value = fromLb(lb, unit);
+  const quarter = Math.round(value * 4) / 4;
+  if (unit === 'kg' && Math.abs(value - quarter) < LOST_IN_POUNDS) return quarter;
+  return Math.round(value * 10) / 10;
 }
 
 // How far a set went, in whole hundred-thousandths of a meter, or null without a distance: what Longest

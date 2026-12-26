@@ -121,8 +121,8 @@ export default function EditSetModal({
       label={weightLabel(loadType, set.unit || 'lb')}
       value={weight}
       size="sm"
-      onDec={() => setWeight(Math.max(0, Math.round(((weight ?? set.weight) - step) * 2) / 2))}
-      onInc={() => setWeight(clampWeight(Math.round(((weight ?? set.weight) + step) * 2) / 2))}
+      onDec={() => setWeight(Math.max(0, Math.round(((weight ?? set.weight) - step) * 100) / 100))}
+      onInc={() => setWeight(clampWeight(Math.round(((weight ?? set.weight) + step) * 100) / 100))}
       // Clamped like the - button is: a typed "-50" parses to -50, and EditSetRequest answers a
       // negative weight with a 400 -- terminal for a durable write, so the edit would be
       // discarded rather than corrected.

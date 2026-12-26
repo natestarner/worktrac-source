@@ -148,6 +148,12 @@ describe('deriveExerciseSummaryFromHistory', () => {
 // written -- and invalidation is a no-op while paused/unreachable. So during an offline or lie-fi
 // stretch the derived best freezes while the Log screen keeps showing newly logged sets. These
 // cover the fold that reconciles the two; ExerciseDetail.test.jsx covers it end-to-end.
+it('dates a best done twice by the first time, as the PRs board does', () => {
+  const workout = (id, startedAt) => ({ id, startedAt, entries: [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb' }] }] });
+  const history = [workout(2, '2026-12-10T10:00:00Z'), workout(1, '2026-12-01T10:00:00Z')];
+  expect(deriveExerciseSummaryFromHistory(history, 1).best.sessionStartedAt).toBe('2026-12-01T10:00:00Z');
+});
+
 describe('mergeBestWithLocalSets', () => {
   const bestOf = (weight, reps, unit = 'lb') => ({ weight, reps, unit, est1rm: 171, sessionStartedAt: '2026-07-01T12:00:00Z' });
 

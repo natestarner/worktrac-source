@@ -6,7 +6,7 @@
 // pull-up "1RM" is really a rep count. Total reps is the honest metric there, which is why the
 // switcher exists at all.
 //
-// isWeight decides whether a value goes through convertWeight for a kg household -- reps and set
+// isWeight decides whether a value goes through displayWeight for a kg household -- reps and set
 // counts must never be scaled by 2.2.
 // `dotMeaning` is the plain-English sentence ChartHelp shows for this metric, and it lives here
 // rather than in chartHelp.js so a new metric cannot ship without one -- and so it reaches the

@@ -194,7 +194,7 @@ describe('formatPrMeasure', () => {
 
   it('converts to the household unit, so the number agrees with the ranking', () => {
     const shown = formatPrMeasure(measureEntry(loaded, 'heaviest'), 'heaviest', loaded, 'kg');
-    expect(shown.value).toBe('102 kg');
+    expect(shown.value).toBe('102.1 kg');
   });
 
   // 1.5 test pass on lower: a 50.5 kg x 7 set on an lb household read "137.347826 lb" over
