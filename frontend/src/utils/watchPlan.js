@@ -128,7 +128,7 @@ function watchRoutine(routine, { person, unit, exercisesById, asksWho, playsTime
 
 /**
  * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps }),
- * or null; `timed` the player's run when it is theirs alone, as { play, state } (watchTimed.js); `routines`
+ * or null; `timed` the player's run when they are in it (watchTimed.js#watchTimedFor); `routines`
  * the ones they could start; `playsTimed` whether this household has the timed player.
  */
 export function watchPerson({

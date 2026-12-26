@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { REVIEW, createRun, done, end, viewOf } from './timedPlay';
 import { reviewRows, reviewWrites } from './timedReview';
-import { isTheirsAlone, watchPlay, watchSteps, watchTimed, withWatchState } from './watchTimed';
+import { isTheirsAlone, watchPlay, watchSteps, watchTimed, watchTimedFor, withWatchState } from './watchTimed';
 
 const exercises = [{ id: 1, name: 'Push-up', loadType: 'bodyweight' }, { id: 2, name: 'Plank', trackingType: 'duration', loadType: 'bodyweight' }, { id: 3, name: 'Bench', loadType: 'external' }];
 const exerciseOf = (id) => exercises.find((e) => e.id === Number(id));
@@ -53,4 +53,10 @@ it('leaves a run with someone else in it to the iPhone', () => {
   expect(isTheirsAlone({ ...run, people: [...run.people, { personId: 8, runKey: 'b', from: 0, to: null }] }, 7, 'run')).toBe(false);
   expect(isTheirsAlone(run, 7, 'other')).toBe(false);
   expect(isTheirsAlone(null, 7, 'run')).toBe(false);
+  const both = { ...run, people: [...run.people, { personId: 8, runKey: 'b', from: 0, to: null }] };
+  expect(watchTimedFor(run, 'run', options)).toEqual(watchTimed(run, options));
+  expect(watchTimedFor(run, 'run', { ...options, following: true }).follows).toBe(true);
+  expect(watchTimedFor(both, 'run', options)).toMatchObject({ follows: true, state: { seg: 0 } });
+  expect(watchTimedFor({ ...both, people: [{ ...run.people[0], away: true }, both.people[1]] }, 'run', options)).toBeNull();
+  expect(watchTimedFor(null, 'run', options)).toBeNull();
 });

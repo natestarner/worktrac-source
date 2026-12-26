@@ -97,6 +97,8 @@ struct WatchPlan: Codable {
     struct Timed: Codable {
         let play: Play
         let state: TimedState
+        /// Other people are in it, so it is moved on from the iPhone and only shown here.
+        let follows: Bool?
     }
 
     /// The workout under way on the iPhone, and the exercise it is at.
@@ -152,6 +154,8 @@ struct WatchWorkout: Codable {
         /// The exercise on screen when it isn't the routine's own.
         var exercise: Int?
         var timed: TimedRun?
+        /// The iPhone moves the timed routine on; nothing here may.
+        var follows: Bool?
         var startedOnWatch = false
         /// The iPhone's plan has had this workout in it, so its absence later means it ended there.
         var known = false
@@ -356,7 +360,10 @@ struct WatchWorkout: Codable {
             if place.index != active.index { place.exercise = nil }
             place.index = active.index
             place.logged = Array(Set(place.logged).union(active.logged)).sorted()
-            if let timed = active.timed { place.timed = TimedRun(timed.play, state: timed.state) }
+            if let timed = active.timed {
+                place.timed = TimedRun(timed.play, state: timed.state)
+                place.follows = timed.follows
+            }
             place.known = true
             places[id] = place
             return
@@ -461,7 +468,7 @@ struct WatchWorkout: Codable {
 
     /// A tap in a timed routine.
     mutating func play(_ id: Int, now: Double, _ tap: (inout TimedRun, Double) -> Void) {
-        guard var run = places[id]?.timed else { return }
+        guard var run = places[id]?.timed, places[id]?.follows != true else { return }
         tap(&run, now)
         places[id]?.timed = run
         places[id]?.changedAt = now
@@ -470,7 +477,8 @@ struct WatchWorkout: Codable {
 
     /// The end of a timed routine: what was done is saved, or nothing is, and the workout is over.
     mutating func finishTimed(_ id: Int, saving: Bool, now: Double) {
-        guard let login = login, let place = places[id], let run = place.run, let timed = place.timed?.at(now) else { return }
+        guard let login = login, let place = places[id], place.follows != true, let run = place.run,
+              let timed = place.timed?.at(now) else { return }
         for set in saving ? timed.sets(for: id, run: run) : [] {
             sets.append(set)
             send(WatchItem(key: set.key, login: login, set: set))
@@ -481,9 +489,11 @@ struct WatchWorkout: Codable {
     /// The workout is over: their routine, and the workout around it.
     mutating func finish(_ id: Int, now: Double) {
         guard let login = login else { return }
+        let follows = places[id]?.follows == true
         endRoutine(id, now: now)
         finishedAt[id] = now
-        send(WatchItem(key: "finish:\(UUID().uuidString)", login: login, finish: WatchFinish(personId: id, endedAt: now)))
+        // Only put away here: the iPhone is still running it, for them too.
+        if !follows { send(WatchItem(key: "finish:\(UUID().uuidString)", login: login, finish: WatchFinish(personId: id, endedAt: now))) }
         if personId == id, let other = training.first { personId = other.id }
     }
 
@@ -503,7 +513,7 @@ struct WatchWorkout: Codable {
     }
 
     private mutating func endRoutine(_ id: Int, now: Double) {
-        if places[id]?.run != nil { tell(id, ended: now) }
+        if places[id]?.run != nil, places[id]?.follows != true { tell(id, ended: now) }
         places[id] = nil
     }
 

@@ -21,7 +21,7 @@ import { takeWatchSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
-import { isTheirsAlone, watchTimed } from '../../utils/watchTimed';
+import { isTheirsAlone, watchTimedFor } from '../../utils/watchTimed';
 import { starterExercises } from '../log/starterExercises';
 import { usePlayPeople } from '../timed/playPeople';
 
@@ -183,7 +183,7 @@ function WatchPersonPart({ person, unit, asksWho, playsTimed, place, onPart }) {
     confirmedAfter: updatedAt ?? 0,
   });
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
-  const timed = !following && isTheirsAlone(played, person.id, place?.run?.key) ? watchTimed(played, { personId: person.id, unit, exerciseOf }) : null;
+  const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following });
   const part = JSON.stringify(watchPerson({
     person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session, entries,
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),

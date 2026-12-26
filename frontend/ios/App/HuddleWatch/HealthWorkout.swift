@@ -103,11 +103,13 @@ final class HealthWorkout: NSObject, ObservableObject {
         self.session = nil
         self.builder = nil
         heartRate = nil
-        let now = Date()
+        // Ended by watchOS or another app, it may be told late. Health counts only the time it ran.
+        let now = session.endDate ?? Date()
         let from = startedAt
+        let ran = min(builder.elapsedTime, now.timeIntervalSince(builder.startDate ?? now))
         session.end()
         PhoneLink.shared.change { $0.setRunning(false, now: $1) }
-        guard now.timeIntervalSince(builder.startDate ?? now) >= Self.shortest else {
+        guard ran >= Self.shortest else {
             builder.discardWorkout()
             tell(from, now, .tooShort)
             return
@@ -137,8 +139,9 @@ final class HealthWorkout: NSObject, ObservableObject {
         nudges = []
         let now = nowMs()
         for person in workout.training {
-            if let run = workout.places[person.id]?.timed {
-                run.changes(after: now).forEach { nudge(at: $0) }
+            if let place = workout.places[person.id], let run = place.timed {
+                // One it only follows: the iPhone's own alert for each step is what reaches the wrist.
+                if place.follows != true { run.changes(after: now).forEach { nudge(at: $0) } }
             } else if let rest = workout.rest(person.id, now: now), !rest.isUp(now) {
                 nudge(at: rest.upAt)
             }
