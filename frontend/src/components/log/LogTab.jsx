@@ -347,7 +347,7 @@ export default function LogTab() {
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
   // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) : null;
+  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets, routineRun }, sessionEntries) : null;
 
   // The step the routine is on, when its own exercise is the one open and this screen (not the player)
   // is running it; and that exercise's catalog row, which knows more than the person's own.

@@ -73,6 +73,6 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('3 of 3', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Session in progress')).toBeVisible();
+    await expect(page.getByText('Workout in progress')).toBeVisible();
   },
 });

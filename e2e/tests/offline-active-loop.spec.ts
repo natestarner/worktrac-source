@@ -177,7 +177,7 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await page.getByRole('button', { name: 'Add to favorites' }).click();
     await expect(page.getByRole('button', { name: 'Remove from favorites' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill('Felt strong today');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Felt strong today')).toBeVisible();
@@ -199,21 +199,21 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
 
     await page.getByRole('button', { name: '← Log' }).click();
-    await expect(page.getByText(/Session in progress/)).toBeVisible();
+    await expect(page.getByText(/Workout in progress/)).toBeVisible();
 
     await goHardOffline(page);
     await endWorkout(page);
 
     // Optimistic clear happens immediately -- doesn't wait for the write to settle.
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(page.getByText(/Workout in progress/)).toBeHidden();
     await expect(outboxCountText(page, 1)).toBeVisible();
 
     await goOnline(page);
     await waitForOutboxDrain(page);
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(page.getByText(/Workout in progress/)).toBeHidden();
 
     await page.reload();
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(page.getByText(/Workout in progress/)).toBeHidden();
   });
 
   // THE reported bug, end to end. Editing a not-yet-synced set queues a separate EDIT_SET against

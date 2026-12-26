@@ -32,7 +32,7 @@ export const WEEKLY_METRICS = {
     dataKey: 'workoutCount',
     isWeight: false,
     barMeaning:
-      'Every bar counts separate workout sessions, not exercises and not sets. Two sessions in ' +
+      'Every bar counts separate workouts, not exercises and not sets. Two workouts in ' +
       'the same day count as two.',
   },
   volume: {

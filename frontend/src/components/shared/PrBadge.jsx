@@ -74,7 +74,7 @@ export function recordLegendEntries() {
 // and a visible "Top weight" in the key would inflate every record count on this tab), so this
 // sentence is what a screen reader hears, and it has to name every shape the key shows.
 export const RECORD_LEGEND_LABEL =
-  'What the record badges mean: a double chevron is a top weight record, a trophy is an estimated 1RM record, a clock is a longest time record, a winding route is a longest distance record, a gauge is a best pace record, and stacked layers is a session volume record.';
+  'What the record badges mean: a double chevron is a top weight record, a trophy is an estimated 1RM record, a clock is a longest time record, a winding route is a longest distance record, a gauge is a best pace record, and stacked layers is a record for volume in one workout.';
 
 // ⚠️ What to CALL the est.-1RM record for a given set, which is not always "Est. 1RM".
 //

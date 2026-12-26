@@ -82,12 +82,14 @@
 
   /* The ground the exercise thumbnails were drawn for (public/exercise-images/, ExerciseThumb.jsx):
      the mark's cream, as its own token because it plays a different part here -- a picture's
-     backdrop, not the logo -- and must not move if the logo's palette ever does. Like the brand
-     card it is deliberately NOT redefined for dark mode: the drawings' charcoal shirt and dark
-     outlines need a light ground, so the tile is the same object in both themes. The placeholder
-     dumbbell on it is --exercise-art-placeholder (3.0:1 on the cream, an icon not text). */
+     backdrop, not the logo -- and must not move if the logo's palette ever does. In dark mode it is a
+     DIMMER cream, not a dark one: the drawings' charcoal shirt and dark outlines need a light ground,
+     but the full cream was the brightest thing on every dark screen (15.5:1 on the page; Nate, 2.4
+     regression). The placeholder dumbbell on it is --exercise-art-placeholder (3.0:1, an icon not
+     text); a person's initials, --exercise-art-initials (4.5:1). */
   --exercise-art-ground: #f2ede1;
   --exercise-art-placeholder: #8f877c;
+  --exercise-art-initials: #6f6b62;
   /* The simple icons drawn on that same ground (ExerciseIconArt.jsx): the drawings' own charcoal and
      clay, fixed in both themes for the same reason. */
   --exercise-art-ink: #3b3834;
@@ -192,17 +194,10 @@
   /* Dialogs and sheets (Modal.jsx; Duet loop 5, N24). Light: the page's surface over a soft scrim.
      Dark lifts the panel off the page with its own surface and hairline, over a stronger scrim. */
   --color-scrim: rgba(28, 27, 25, 0.45);
+  --color-seg-active-bg: var(--color-surface);
+  --color-seg-active-text: var(--color-accent-text);
   --color-dialog-surface: var(--color-surface);
   --color-dialog-border: var(--color-border);
-
-  /* Toasts are neutral, not green. A saturated success green is the one hue in the palette
-     that has nothing else to talk to -- next to the terracotta it read as borrowed from
-     another app. Confirmations are the overwhelming majority of toasts here and they don't
-     need a colour to carry their meaning; the message does. Only errors get a hue. */
-  --color-toast-bg: #1c1b19;
-  --color-toast-text: #faf9f7; /* 16.36:1 */
-  --color-toast-error-bg: #b34228;
-  --color-toast-error-text: #ffffff; /* 5.64:1 */
 
   --skeleton-base: #ece7de;
   --skeleton-highlight: #f8f6f2;
@@ -417,6 +412,15 @@
     --brand-mark-hairline: transparent;
     --brand-wordmark-ink: #f2ede1;
 
+    --exercise-art-ground: #d6cfc0; /* 11.66 on the page, was 15.48 */
+    --exercise-art-placeholder: #776f64;
+    --exercise-art-initials: #5c574f;
+
+    /* The picked pill in a row of them: --color-surface is DARKER than the row it sits in here, so the
+       pick read as a hole. Lighter instead, as it is in light mode. */
+    --color-seg-active-bg: #3d3832;
+    --color-seg-active-text: #e8935f; /* 4.84 */
+
     /* Both of these were left at their light-mode values and never re-derived,
        landing at ~3.3:1 against the dark surface -- under AA while carrying
        every success and every destructive affordance in the app. Lifted toward
@@ -474,16 +478,6 @@
        colors above -- i.e. invisible, not just low-contrast. Given a lighter, still-dark tone
        here so those chips stay visually distinct from the page in dark mode too. */
     --color-dark: #5c5548;
-
-    /* Lifted well clear of --color-bg/--color-surface: a near-black toast on a near-black
-       page reads as a hole rather than as something floating above it. */
-    --color-toast-bg: #4a443b;
-    --color-toast-text: #faf9f7; /* 9.15:1 */
-    /* Dark --color-danger is a light salmon, tuned to be readable AS TEXT on a dark ground.
-       Used as a toast FILL it inverts the relationship: white on it is only 2.95:1. The fill
-       stays, the label goes near-black. */
-    --color-toast-error-bg: #e07a5f;
-    --color-toast-error-text: #171614; /* 6.10:1 */
 
     --skeleton-base: #2c2822;
     --skeleton-highlight: #3c372f;
@@ -1147,6 +1141,40 @@ button:not(.pressable):active:not(:disabled) {
   text-overflow: ellipsis;
 }
 
+/* A person's tick in a list of people (WhoIsDoingThisSheet, CopyRoutineModal): the exercise picker's
+   circle below, drawn on a real checkbox so its name, keyboard and state stay the browser's. */
+.pick-circle {
+  appearance: none;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border: 1.5px solid var(--color-faint);
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.pick-circle:checked {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+}
+
+/* The check, from two borders of a turned box: no picture to load. */
+.pick-circle:checked::before {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--color-accent-contrast);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
 /* A row on a screen that picks several (the routine builder's Add exercises, the `selected` prop):
    a ring at the end that fills with the row's place in the order picked. */
 .exercise-result-pick {
@@ -1786,18 +1814,6 @@ p.routine-round-rest .routine-round-rest-value {
   text-align: center;
 }
 
-/* While a page with this bar is up, a toast clears it (Toast.jsx reads --toast-clearance): the bar is
-   ~70px of padding and a 44px button, plus the safe area the toast adds itself. */
-:root:has(.routine-builder-bar) {
-  --toast-clearance: 72px;
-}
-
-/* And a routine's own page, whose Start and Edit stand on top of the tabs and session bar: the "Copied"
-   toast covered them (Duet, 2026-12-25). Their bar is 76px, and the toast floats 32px above this. */
-:root:has(.routine-page-bar) {
-  --toast-clearance: calc(var(--bottom-chrome-height, 0px) + 56px);
-}
-
 /* The bar at the foot: the total and Save, always in reach. Sticky at the end of the page, so it
    reserves its own space and covers nothing past the end of the steps. */
 .routine-builder-bar {
@@ -1807,10 +1823,7 @@ p.routine-round-rest .routine-round-rest-value {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  /* Room at the end of the steps for the Undo toast, which floats just above this bar: without it the
-     toast sat on "Add exercises", the last thing on the page (Duet, Dec 13). The toast is one ~54px
-     line, its foot 104px up (--toast-clearance + --space-8), and the bar 70-100px tall. */
-  margin-top: calc(var(--space-10) * 2 + var(--space-3));
+  margin-top: var(--space-6);
   padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
@@ -1944,15 +1957,48 @@ p.routine-round-rest .routine-round-rest-value {
   font-size: var(--text-sm);
 }
 
+/* Toast.jsx. Sized to its message, up to the cap: shrink-to-fit from the middle of the screen offers a
+   box only the right half, so "Removed Jumping Jack · Undo" broke over two lines at 375px with room to
+   spare (Duet, Dec 13). */
+.toast {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--space-2));
+  left: 50%;
+  z-index: 40;
+  width: max-content;
+  max-width: min(92vw, 480px);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-3);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+  text-align: center;
+  transform: translateX(-50%);
+  animation: toastIn var(--dur-slow) var(--ease-out);
+  pointer-events: none;
+}
+
+.toast--error {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
 .toast-action {
-  margin-left: var(--space-3);
-  padding: var(--space-1) var(--space-2);
+  /* A finger's height without making the note any taller. */
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-1);
+  padding: var(--space-3);
   border: none;
   background: transparent;
-  color: inherit;
+  color: var(--color-accent-text);
   font: inherit;
-  text-decoration: underline;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 /* The Family tag: People's person-tag shape, in the highlight tone People uses for Trusted. */
@@ -2381,9 +2427,7 @@ p.routine-round-rest .routine-round-rest-value {
   overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--exercise-art-ground);
-  /* Initials on cream in both themes, so their colour is fixed too: the hand-off's muted grey
-     (Duet, round 1), 4.5:1 on the cream. */
-  color: #6f6b62;
+  color: var(--exercise-art-initials);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   flex-shrink: 0;
@@ -3265,11 +3309,6 @@ p.routine-round-rest .routine-round-rest-value {
   font-weight: var(--weight-semibold);
 }
 
-/* Copy to...'s person checkboxes in the app's colour, not the browser's blue. */
-.copy-routine-person input[type='checkbox'] {
-  accent-color: var(--color-accent-strong);
-}
-
 /* Copy to...'s "Let them know" (Pro): the switch sits level with its two lines. */
 .copy-routine-notify {
   display: flex;
@@ -3280,11 +3319,23 @@ p.routine-round-rest .routine-round-rest-value {
 }
 
 /* A client on the roster: the row opens them, the bell beside it reminds them. The bell's column is kept
-   on rows without one, so the "in 4 wks" column stays straight. */
+   on rows without one, so the "in 4 weeks" column stays straight. */
 .roster-row {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--color-border);
+}
+
+.roster-row-count {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.roster-row-count span {
+  display: block;
 }
 
 .roster-row-action {
@@ -3361,14 +3412,6 @@ p.routine-round-rest .routine-round-rest-value {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
-}
-
-.who-picker-person input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  flex-shrink: 0;
-  accent-color: var(--color-accent-strong);
 }
 
 .who-picker-hint {
@@ -4056,6 +4099,12 @@ button.search-trigger:active {
   opacity: 0.5;
 }
 
+/* Cancel, the same gray as ConfirmDialog.jsx's cancelButtonStyle, which thirteen dialogs draw it with. */
+.btn-quiet {
+  background: var(--color-subtle-bg);
+  color: var(--color-text);
+}
+
 /* A Button mid-action (Button.jsx's pending state) looks disabled but is NOT natively disabled: a
    focused button that becomes disabled drops the keyboard focus to the page, which took Escape
    away from an open dialog (Copy to..., 1.5 test pass). Button ignores the clicks itself. */
@@ -4442,8 +4491,8 @@ input[type='search']::-webkit-search-results-decoration {
 /* --color-accent-text, not --color-accent: this label is 13px on a white pill,
    where the brand orange is 3.62:1. */
 .seg-item.is-active {
-  background: var(--color-surface);
-  color: var(--color-accent-text);
+  background: var(--color-seg-active-bg);
+  color: var(--color-seg-active-text);
   box-shadow: var(--shadow-1);
 }
 
@@ -6704,7 +6753,7 @@ button.person-row {
 /* --- The session bar (SessionBar.jsx) --------------------------------------
    ONE fixed box at the bottom whose CONTENTS vary, never a stack of fixed siblings. That is
    .app-chrome's rule pointed the other way: siblings cannot know each other's height, and no CSS
-   token can supply it. It replaces two things at once -- the in-flow "Session in progress" card
+   token can supply it. It replaces two things at once -- the in-flow "Workout in progress" card
    that used to mount at the TOP of the Log tab (~66px, pushing the primary button out from under
    the thumb at the exact moment a set was logged) and the floating rest-timer pill that hovered
    over whatever was at the bottom of the scroll.
@@ -6758,7 +6807,7 @@ button.person-row {
 
 /* Truncates rather than wraps: the bar is a fixed height, so a second line would be clipped
    instead of shown. At 390px this row is genuinely tight, which is also why there is no green dot
-   in here -- it would sit immediately beside the words "Session in progress" and add nothing to
+   in here -- it would sit immediately beside the words "Workout in progress" and add nothing to
    them. The per-person dot on the pill is a different signal and stays. */
 .session-bar-status {
   flex: 1;
@@ -6782,7 +6831,7 @@ button.person-row {
 
 /* On a phone the start time goes under the label rather than being cut off by the rest timer.
    The middot is hidden, never removed, so the status keeps ONE text content
-   ("Session in progress · started 10:27 PM") for screen readers and for tests. Two short lines
+   ("Workout in progress · started 10:27 PM") for screen readers and for tests. Two short lines
    fit the fixed bar height, so the bar never grows -- see the rule above .session-bar-progress. */
 @media (max-width: 599px) {
   .session-bar-status {
@@ -7518,7 +7567,7 @@ button.person-row {
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 10px);
+    transform: translate(-50%, -10px);
   }
   to {
     opacity: 1;
@@ -8479,7 +8528,7 @@ button.person-row {
    sits the same distance from the next. */
 .history-entry-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
   width: 100%;
   background: none;
@@ -8490,6 +8539,26 @@ button.person-row {
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+/* The exercise's picture beside its name, on History's cards and Log's "This workout" (.pr-row's and
+   Favorites' tile, a little smaller). In the name's line, not a column of its own: the sets keep the
+   whole width, so three of them still fit one line on a phone. Its height is part of ENTRY_PX in
+   blockHeightEstimate.js. */
+.history-entry-header .exercise-thumb,
+.session-exercise-head .exercise-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.session-exercise-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 6px;
 }
 
 /* So a long exercise name wraps around the session-record badge instead of squeezing it. */
@@ -10123,11 +10192,10 @@ button.person-row {
   border-radius: var(--radius-lg);
 }
 
-@media (prefers-color-scheme: dark) {
-  /* The cream ground at full size is a lot of light in a dark room. */
-  .player-hero-thumb .exercise-thumb {
-    filter: brightness(0.9);
-  }
+/* No drawing: the dumbbell grows with the tile, instead of a list row's icon in the middle of it. */
+.player-hero-thumb .exercise-thumb svg {
+  width: 36%;
+  height: 36%;
 }
 
 /* A step's note pill under the name gets 16px to the time (the stage's 8px gap + this), so it never
@@ -10714,7 +10782,7 @@ button.person-row {
   line-height: 1.4;
   text-align: center;
   background: var(--color-dark);
-  color: var(--color-toast-text);
+  color: #faf9f7;
 }
 
 .playing-bar-main {
@@ -11204,7 +11272,7 @@ button.person-row {
   font-size: var(--text-sm);
 }
 
-.settings-detail-title {
+.page-title {
   margin: 0 0 var(--space-3);
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
@@ -12000,13 +12068,18 @@ button.person-row {
   color: var(--color-accent-text);
 }
 
+.routine-bar-next--ready,
 .routine-bar-next--done {
-  padding: 0 var(--space-4) 0 14px;
-  gap: 6px;
   background: var(--color-highlight-bg);
   color: var(--color-highlight-text);
 }
 
+.routine-bar-next--done {
+  padding: 0 var(--space-4) 0 14px;
+  gap: 6px;
+}
+
+.routine-bar-next--ready svg,
 .routine-bar-next--done svg {
   color: inherit;
 }

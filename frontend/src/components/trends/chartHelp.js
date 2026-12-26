@@ -69,7 +69,7 @@ export function exerciseTrendHelp(metric) {
     // spec.label as the identifying half of its own title.
     title: spec.label,
     lines: [
-      'One dot per workout session that included this exercise, not one per day. Two sessions in the same day give you two dots.',
+      'One dot per workout that included this exercise, not one per day. Two workouts in the same day give you two dots.',
       spec.dotMeaning,
       // Deliberately NOT "a new best estimated 1RM". PR marking runs through
       // SetMeasures#comparableValue, which ranks a bodyweight set by its rep count and a hold by
@@ -77,7 +77,7 @@ export function exerciseTrendHelp(metric) {
       // mistake .claude/rules/trends.md exists to prevent, and it would be wrong on every metric,
       // not just this one. What the reader actually needs from this line is why a larger dot is
       // sometimes not the highest point on the chart in front of them.
-      'A larger dot is a personal record: a new best for this exercise as of that session. ' +
+      'A larger dot is a personal record: a new best for this exercise as of that workout. ' +
         'PRs are judged the same way whatever this chart is showing: estimated 1RM for a loaded ' +
         'lift, rep count for a bodyweight exercise, time for a Time exercise. So a larger dot is not always ' +
         'the highest point on this chart.',

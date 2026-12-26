@@ -95,7 +95,7 @@ describe('CheckInsTab', () => {
     renderTab();
 
     expect(screen.queryByText(/^note/i)).toBeNull();
-    expect(screen.getByText(/Check-ins/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /check-ins$/ })).toBeInTheDocument();
   });
 
   it('sends a weigh-in with the unit the account is set to', async () => {

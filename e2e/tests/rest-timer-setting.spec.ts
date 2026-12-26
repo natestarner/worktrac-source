@@ -34,7 +34,7 @@ test.describe('Rest timer setting', () => {
     await dismissPrCelebration(page);
     await expect(restReadout(page)).toHaveCount(0);
     // The bar itself stays -- only the timer slot inside it is suppressed.
-    await expect(page.getByText(/Session in progress/)).toBeVisible();
+    await expect(page.getByText(/Workout in progress/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
 
     await openAppSetting(page, 'Rest timer');

@@ -67,7 +67,7 @@ export default function ExerciseRecordsTable({ records, loading, defaultUnit }) 
     <Row
       // A hold's session volume is its total time (lower test pass, Dec 4: "Best session volume
       // 0:30" on Child's Pose), so it is named as one there.
-      label={records.durationTracked ? 'Most time in a session' : 'Best session volume'}
+      label={records.durationTracked ? 'Most time in one workout' : 'Most volume in one workout'}
       value={formatVolume(records.bestSessionVolume.valueLb, dtoVolumeKind(records), defaultUnit)}
       date={records.bestSessionVolume.date}
     />

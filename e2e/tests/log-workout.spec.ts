@@ -36,7 +36,7 @@ test.describe('Log workout', () => {
     // timer, which counts UP from 0:00. The readout is deliberately bare digits (no visible "Rest"
     // text, which would substring-collide with Settings' "Rest timer" toggle), so it is selected by
     // its role="img" accessible name.
-    await expect(page.getByText(/Session in progress/)).toBeVisible();
+    await expect(page.getByText(/Workout in progress/)).toBeVisible();
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toBeVisible();
 
     // Browse every other tab and confirm each renders its expected empty/seed state.

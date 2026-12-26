@@ -1637,7 +1637,7 @@ export default function ExerciseDetail({
             actions={<>
             {/* Labeled 40px buttons (Duet loop 4), replacing a row of icons. Each keeps its old
                 accessible name verbatim as its aria-label -- e2e selects them by "Show how-to
-                video", "Edit note for this session" and "Customize this exercise" -- and shows a
+                video", "Edit note for this workout" and "Customize this exercise" -- and shows a
                 short word. No How-to button without a video.
                 Not wrapped: watching a video is not a write, so it is anyone's to do on any screen.
                 ⚠️ No label here may contain "Done" (or any other label on this screen): Playwright
@@ -1654,7 +1654,7 @@ export default function ExerciseDetail({
                 type="button"
                 className={`exercise-action pressable${sessionNote ? ' exercise-action--on' : ''}`}
                 onClick={() => setShowSessionNoteModal(true)}
-                aria-label={sessionNote ? 'Edit note for this session' : 'Add a note for this session'}
+                aria-label={sessionNote ? 'Edit note for this workout' : 'Add a note for this workout'}
               >
                 <IconNote size={16} />
                 Note
@@ -2398,7 +2398,7 @@ export default function ExerciseDetail({
 
       {showSessionNoteModal && (
         <ExerciseNoteModal
-          title="Note for this session"
+          title="Note for this workout"
           subtitle="Just for today's workout. It shows again next time, in your Last time card."
           initialNote={sessionNote || ''}
           onClose={() => setShowSessionNoteModal(false)}

@@ -28,6 +28,8 @@ const MIN_PENDING_MS = 400;
 //                 accent; at sm/md it uses --color-accent-strong, because white on the
 //                 brand orange is only 3.62:1 and needs AA Large to pass.
 //   secondary     bordered surface. The default for anything that isn't THE action.
+//   quiet         a gray fill, no border: Cancel in a pair of buttons (ConfirmDialog.jsx's
+//                 cancelButtonStyle, as a class). Cancel looks like this everywhere.
 //   ghost         accent-coloured text, no chrome. Inline/tertiary actions.
 //   danger        destructive, text only. danger-solid when it needs to be a real button.
 //   dark          the intentionally-dark chip (routine progress, keypad Done).

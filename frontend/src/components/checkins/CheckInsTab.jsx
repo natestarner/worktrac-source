@@ -8,7 +8,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { addCheckIn, listCheckIns, removeCheckIn } from '../../api/checkIns';
 import { accountVocab } from '../../utils/accountVocab';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
-import SectionLabel from '../shared/SectionLabel';
+import PageTitle from '../shared/PageTitle';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import Skeleton from '../shared/Skeleton';
@@ -125,7 +125,7 @@ export default function CheckInsTab() {
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
 
-      <SectionLabel>Check-ins{person ? ` — ${person.name}` : ''}</SectionLabel>
+      <PageTitle>{person ? `${person.name}’s check-ins` : 'Check-ins'}</PageTitle>
 
       {mayWrite && (
         <Card size="dense" style={{ marginBottom: 24 }}>
@@ -199,7 +199,7 @@ export default function CheckInsTab() {
       )}
 
       {entries && entries.length === 0 && (
-        <EmptyState title="No check-ins yet" body="Record a weigh-in or how a session felt." />
+        <EmptyState title="No check-ins yet" body="Record a weigh-in or how a workout felt." />
       )}
 
       {entries && entries.length > 0 && (

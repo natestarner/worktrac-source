@@ -162,7 +162,7 @@ it is the set `comparableValue` picks, substitutions and all. Two copies of one 
 
 `PrMeasureDto.sets` carries the winning session's sets, collapsed into runs (`PrSetDto`, with a
 `count`), and `setCount` is the true total. `weightLb`/`reps` stay null — no single set is the
-answer — but "One session" as the whole caption was unreadable: nothing distinguished a genuine
+answer — but "One workout" as the whole caption was unreadable: nothing distinguished a genuine
 heavy day from ten junk sets of an empty bar, which is exactly how a volume record gets gamed.
 
 - **Capped at `MAX_PR_BREAKDOWN_RUNS` (10), on the server and, identically, in the device's fold**
@@ -180,7 +180,7 @@ heavy day from ten junk sets of an empty bar, which is exactly how a volume reco
   otherwise claim far less work than it holds.
 - **It folds into `buildPrMeasures`'s existing pass**; `getPrList` has already loaded and grouped
   those rows, so it adds no query.
-- **`'One session'` survives as the fallback** for a row with no breakdown — once a `prs` entry
+- **`'One workout'` survives as the fallback** for a row with no breakdown — once a `prs` entry
   restored from an older cache (axis D); the derived board always carries one now. Same
   optional-chaining contract as the rest of `measureEntry`.
 

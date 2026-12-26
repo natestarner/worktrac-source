@@ -21,7 +21,7 @@ async function sampleBar(page: Page) {
     w.__barStop = false;
     const tick = () => {
       if (w.__barStop) return;
-      w.__barSamples.push(!!document.body.textContent?.includes('Session in progress'));
+      w.__barSamples.push(!!document.body.textContent?.includes('Workout in progress'));
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -53,7 +53,7 @@ test('the session bar stays up when the next workout starts while the last one i
   // Straight into the next workout, with the End still in flight.
   await pickExercise(page, 'Barbell Bench Press');
   await tapLogSet(page);
-  await expect(page.getByText('Session in progress', { exact: false })).toBeVisible();
+  await expect(page.getByText('Workout in progress', { exact: false })).toBeVisible();
   await sampleBar(page);
   await dismissPrCelebration(page);
   await expect(page.getByText('Set 1')).toBeVisible();

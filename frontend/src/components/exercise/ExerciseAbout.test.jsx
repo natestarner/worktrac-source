@@ -139,9 +139,9 @@ describe('ExerciseAboutSheet', () => {
     expect(screen.queryByRole('img', { name: 'Front of the body' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Body diagram' })).toBeNull();
     expect(screen.getByTestId('muscle-map-off')).toHaveTextContent(
-      'Want to see these muscles on a body diagram? Turn on the muscle highlighter on the Settings page.',
+      'Want to see these muscles on a body diagram? Turn on the muscle highlighter in App settings.',
     );
-    expect(screen.getByRole('link', { name: 'Settings page' })).toHaveAttribute('href', '/app/settings/muscles');
+    expect(screen.getByRole('link', { name: 'App settings' })).toHaveAttribute('href', '/app/settings/muscles');
     expect(screen.getByText('Primary muscles')).toBeTruthy();
     expect(screen.getByText('Triceps')).toBeTruthy();
   });
@@ -156,7 +156,7 @@ describe('ExerciseAboutSheet', () => {
   it('names who can turn it on when this login cannot', () => {
     renderSheet({ bodyFigure: 'male', muscleMap: { on: false, canChange: false, owner: 'trainer' } });
     expect(screen.getByTestId('muscle-map-off')).toHaveTextContent(
-      'Body diagrams are turned off. Your trainer can turn on the muscle highlighter on the Settings page.',
+      'Body diagrams are turned off. Your trainer can turn on the muscle highlighter in App settings.',
     );
   });
 
@@ -165,7 +165,7 @@ describe('ExerciseAboutSheet', () => {
     render(
       <ExerciseAboutContent exerciseName="Barbell Bench Press" muscles={BENCH} bodyFigure="male" onChooseFigure={vi.fn()} muscleMap={OFF} settingsLink={false} />,
     );
-    expect(screen.getByTestId('muscle-map-off')).toHaveTextContent('Turn on the muscle highlighter on the Settings page.');
+    expect(screen.getByTestId('muscle-map-off')).toHaveTextContent('Turn on the muscle highlighter in App settings.');
     expect(screen.queryByRole('link')).toBeNull();
   });
 

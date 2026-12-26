@@ -263,7 +263,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     // and that would make this spec fail for a reason unrelated to what it's testing. If
     // liveSession is suppressed here, contextSessionId is null and the ended session's cached
     // sets cannot reach "This workout" -- that leak is downstream of exactly this value.
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(page.getByText(/Workout in progress/)).toBeHidden();
     // The person pill's live-session dot is the other consumer of the same query -- same signal
     // offline-reads.spec.ts uses.
     await expect(

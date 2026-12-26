@@ -406,7 +406,7 @@ export default function HelpTab() {
         </p>
         <p>
           Each number is labelled once, under it (<T>lb</T> or <T>kg</T>, <T>reps</T>). Above them sit
-          two cards, once you have logged the exercise: <strong>Last time</strong>, showing that session&rsquo;s sets and
+          two cards, once you have logged the exercise: <strong>Last time</strong>, showing that workout&rsquo;s sets and
           any note you left, and your <strong>best</strong> for this exercise. When your biggest-volume
           workout of the exercise was an earlier one, swipe the <strong>Last time</strong> card (or
           tap the dots in its corner) to see that workout&rsquo;s sets, date and total; the numbers in
@@ -463,8 +463,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Starting and ending a workout</h3>
         <p>
-          There is no &ldquo;start workout&rdquo; button. Logging your first set starts the session,
-          and a bar appears at the bottom of the screen reading <T>Session in progress</T> with the
+          There is no &ldquo;start workout&rdquo; button. Logging your first set starts the workout,
+          and a bar appears at the bottom of the screen reading <T>Workout in progress</T> with the
           time you began. During a routine it shows the routine instead (see{' '}
           <Jump to="routines">Routines</Jump>).
         </p>
@@ -888,7 +888,7 @@ export default function HelpTab() {
           </p>
           <p>
             The starter&rsquo;s phone shows everyone invited and where they are (&ldquo;Invited, not here
-            yet&rdquo;, &ldquo;On Sam&rsquo;s phone · Step 3&rdquo;, &ldquo;Left at step 4&rdquo;, &ldquo;Not
+            yet&rdquo;, &ldquo;On Sam&rsquo;s phone · Step 3 of 5&rdquo;, &ldquo;Left · Step 4 of 5&rdquo;, &ldquo;Not
             connected&rdquo;), and its review leaves them to review and save on their own. Following needs a
             connection: a phone that loses it keeps time on its own, says it can&rsquo;t reach the starter&rsquo;s
             phone, and catches up when it&rsquo;s back. If the starter&rsquo;s phone goes quiet for a minute the
@@ -963,6 +963,7 @@ export default function HelpTab() {
             Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
             workout, but not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
             as it is counts as held for all of it, longest time included.
+            End a routine before doing any of it and it just ends, with no review.
             Saving then asks how to end the routine, like any other; on a family routine, ending the workout
             ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
             it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
@@ -979,7 +980,8 @@ export default function HelpTab() {
         <p>
           A card appears at the top of the Log tab with the routine&rsquo;s name, your position
           (&ldquo;3 of 6&rdquo;), and a row of pictures, with the current exercise outlined. A picture
-          gets a green check once you&rsquo;ve logged a set for it; one you moved past without logging
+          gets a green check once you&rsquo;ve logged a set for it in this routine (one you did earlier in the
+          same workout doesn&rsquo;t count); one you moved past without logging
           anything gets a dashed outline, so a skip stays obvious. Tap any picture to jump straight to
           that exercise.
         </p>
@@ -1216,8 +1218,9 @@ export default function HelpTab() {
         </p>
         <p>
           <T>Record</T> chooses which best the board is showing &mdash; the same five measures the
-          Trends progress chart plots, then two for cardio. Volume and Reps are{' '}
-          <strong>session totals</strong>; the rest measure a <strong>single best set</strong>:
+          Trends progress chart plots, then two for cardio. Volume and Reps{' '}
+          <strong>add up a whole workout&rsquo;s sets</strong> of that exercise; the rest measure a{' '}
+          <strong>single best set</strong>:
         </p>
         <HelpTable
           head={['Record', 'What it shows']}
@@ -1418,7 +1421,7 @@ export default function HelpTab() {
         <h3 className="help-h3">Per-exercise progress</h3>
         <p>
           Pick an exercise and choose what to plot. Three of the five measure a{' '}
-          <strong>single best set</strong>; two are <strong>session totals</strong>. Reading one as the
+          <strong>single best set</strong>; two <strong>add up every set</strong> of the workout. Reading one as the
           other will quietly mislead you about your own training, so the labels are worth knowing:
         </p>
         <HelpTable
@@ -1434,7 +1437,7 @@ export default function HelpTab() {
         <Note title="Three things about this chart that catch people out">
           <ul>
             <li>
-              <strong>A dot is one workout, not one day.</strong> Two sessions on a Tuesday put two
+              <strong>A dot is one workout, not one day.</strong> Two workouts on a Tuesday put two
               dots on the same date label.
             </li>
             <li>
@@ -1522,8 +1525,8 @@ export default function HelpTab() {
           rows={[
             ['Favorite', 'Pins the exercise to the top of your Log picker.', <ChipGo key="f" short />],
             [
-              'Session note',
-              'Attached to this one workout. Shows up on the “Last time” card next session, and in History.',
+              'Note for this workout',
+              'Attached to this one workout. Shows up on the “Last time” card next time, and in History.',
               <ChipGo key="s" short />,
             ],
             [
@@ -2176,7 +2179,7 @@ export default function HelpTab() {
             <ul>
               <li>Logging, editing and deleting sets</li>
               <li>Starting and ending a workout</li>
-              <li>Session notes</li>
+              <li>Notes on a workout</li>
               <li>Favoriting</li>
               <li>Creating your own exercise</li>
               <li>Running and finishing a routine</li>

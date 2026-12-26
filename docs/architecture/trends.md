@@ -365,7 +365,7 @@ discovered.
 
 ## A session-level record names the work behind it
 
-"One session" was the entire caption for the Volume and Reps records, because `PrMeasureDto` sent
+"One workout" was the entire caption for the Volume and Reps records, because `PrMeasureDto` sent
 `weightLb`/`reps` as null for a session-level measure — correctly, since no single set is the
 answer. But the number alone was unreadable: nothing distinguished a genuine heavy day from ten
 junk sets of an empty bar.

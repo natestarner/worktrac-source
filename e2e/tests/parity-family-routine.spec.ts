@@ -79,7 +79,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
     await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Session in progress')).toBeVisible();
+    await expect(page.getByText('Workout in progress')).toBeVisible();
   },
 
   // The run reached the server under the member's own person: their list counts it, and their

@@ -59,7 +59,7 @@ describe('countNoun', () => {
 describe('ChartTooltip', () => {
   it('renders the value in the household unit for a weight metric', () => {
     render(<ChartTooltip active payload={payload} metric="volume" defaultUnit="lb" />);
-    expect(screen.getByText('12450 lb')).toBeInTheDocument();
+    expect(screen.getByText('12,450 lb')).toBeInTheDocument();
   });
 
   // A bar is a whole week, so "Today" under this week's read as one day (Duet loop 6).
@@ -86,7 +86,7 @@ describe('ChartTooltip', () => {
     expect(() =>
       render(<ChartTooltip active payload={payload} metric={undefined} defaultUnit="lb" />),
     ).not.toThrow();
-    expect(screen.getByText('12450 workouts')).toBeInTheDocument();
+    expect(screen.getByText('12,450 workouts')).toBeInTheDocument();
   });
 
   // A week with one session is the most common bar this chart draws now that workouts is a metric

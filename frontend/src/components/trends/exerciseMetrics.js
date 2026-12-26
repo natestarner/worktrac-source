@@ -43,7 +43,7 @@
 //
 // recordMeaning cannot just reuse dotMeaning: these sentences describe an ALL-TIME best on a board
 // with no chart on it, so "each dot" would name something that is not on screen. What it must keep
-// is the best-set-vs-session-total distinction, because that is the whole point of both.
+// is the best-set-vs-workout-total distinction, because that is the whole point of both.
 export const EXERCISE_METRICS = {
   est1rm: {
     label: 'Est. 1RM',
@@ -53,7 +53,7 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Best est. 1RM',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Est. 1RM' },
     dotMeaning:
-      'Each dot is that session’s best single set, scored by estimated 1RM: one number that ' +
+      'Each dot is that workout’s best single set, scored by estimated 1RM: one number that ' +
       'combines the weight and the reps, counting at most 12 reps. A bodyweight exercise has no ' +
       'weight to estimate from, so it shows your rep count instead.',
     recordMeaning:
@@ -71,7 +71,7 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Heaviest weight',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Top weight' },
     dotMeaning:
-      'Each dot is the heaviest weight you touched that session. This is often a different set ' +
+      'Each dot is the heaviest weight you touched that workout. This is often a different set ' +
       'than your best estimated 1RM: a heavy single tops the bar but loses to a lighter set ' +
       'done for more reps once reps are counted.',
     recordMeaning:
@@ -87,18 +87,19 @@ export const EXERCISE_METRICS = {
     label: 'Volume',
     dataKey: 'sessionVolume',
     isWeight: true,
-    title: 'volume per session',
+    title: 'volume per workout',
     sortLabel: 'Most volume',
     pr: { scope: 'session', celebrates: true, badgeLabel: 'Volume' },
     dotMeaning:
-      'Each dot is the whole session added up: weight × reps for every set you did of this ' +
-      'exercise. For a bodyweight exercise it is your total reps, and for a Time exercise your total ' +
-      'time. It is a session total, not one set.',
+      'Each dot is weight × reps for every set you did of this exercise in that workout. For a ' +
+      'bodyweight exercise it is your total reps, and for a Time exercise your total time. It adds ' +
+      'up all your sets of this exercise, not just one.',
     recordMeaning:
-      'Your biggest single workout of this exercise: weight × reps for every set you did that ' +
-      'session, added up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
-      'your total time, not the longest single hold. It is a session total, not one set. Your first ' +
-      'workout of an exercise sets the baseline, so it is never marked as a volume record.',
+      'Your biggest single workout of this exercise: weight × reps for every set of it, added ' +
+      'up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
+      'your total time, not the longest single hold. It adds up all your sets of this exercise, not ' +
+      'just one. Your first workout of an exercise sets the baseline, so it is never marked as a ' +
+      'volume record.',
   },
   bestSetVolume: {
     label: 'Best set',
@@ -107,9 +108,9 @@ export const EXERCISE_METRICS = {
     title: 'best set volume',
     sortLabel: 'Best set volume',
     pr: { scope: 'set', celebrates: false, badgeLabel: 'Best set' },
-    dotMeaning: 'Each dot is your single best set that session, scored by weight × reps.',
+    dotMeaning: 'Each dot is your single best set that workout, scored by weight × reps.',
     recordMeaning:
-      'Your single best set ever, scored by weight × reps. It is one set, not a session total. ' +
+      'Your single best set ever, scored by weight × reps. It is one set, not all of them added up. ' +
       'A bodyweight exercise and a Time exercise have no weight × reps to rank.',
   },
   totalReps: {
@@ -120,11 +121,11 @@ export const EXERCISE_METRICS = {
     sortLabel: 'Most reps',
     pr: { scope: 'session', celebrates: false, badgeLabel: 'Reps' },
     recordMeaning:
-      'The most reps you have ever done of this exercise in one workout, added up across every ' +
-      'set. It is a session total, not one set. A Time exercise has no reps to add up.',
+      'The most reps you have ever done of this exercise in one workout. It adds up all your ' +
+      'sets of this exercise, not just one. A Time exercise has no reps to add up.',
     dotMeaning:
-      'Each dot is every rep you did of this exercise that session, added up. It is a session ' +
-      'total, not one set. A Time exercise counts as 0 reps.',
+      'Each dot is every rep you did of this exercise that workout. It adds up all your sets of ' +
+      'this exercise, not just one. A Time exercise counts as 0 reps.',
   },
 };
 
@@ -145,7 +146,7 @@ export const TIME_METRICS = {
     isWeight: false,
     seconds: true,
     title: 'longest time',
-    dotMeaning: 'Each dot is your longest single hold in that session.',
+    dotMeaning: 'Each dot is your longest single hold in that workout.',
   },
   totalTime: {
     label: 'Total time',
@@ -153,7 +154,7 @@ export const TIME_METRICS = {
     isWeight: false,
     seconds: true,
     title: 'total time',
-    dotMeaning: 'Each dot is all your time on this exercise in that session, added up.',
+    dotMeaning: 'Each dot is all your time on this exercise in that workout, added up.',
   },
 };
 

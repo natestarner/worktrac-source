@@ -259,6 +259,6 @@ test.describe('Multi-person switching', () => {
     // Both surfaces clear, and so does the bar that hosted them.
     await expect(restReadout(page)).toHaveCount(0);
     await expect(restRing(page, 'Alex')).toHaveCount(0);
-    await expect(page.getByText(/Session in progress/)).toHaveCount(0);
+    await expect(page.getByText(/Workout in progress/)).toHaveCount(0);
   });
 });

@@ -174,7 +174,7 @@ doc). Everything wider keeps the chrome above.
 
 `SessionBar` is the counterpart to `.app-chrome` at the other edge — **one** `position: fixed` box
 whose *contents* vary, mounted app-wide in `AppShell`, rendered only while the active person has a
-live session. It replaced two things at once: an in-flow "Session in progress" card at the top of
+live session. It replaced two things at once: an in-flow "Workout in progress" card at the top of
 the Log tab (~66px, which shoved the primary button down out from under the thumb at the exact
 moment a set was logged) and a floating rest-timer pill that hovered over whatever was at the
 bottom of the scroll.
@@ -185,9 +185,9 @@ bottom of the scroll.
 - **`fixed`, not `sticky`.** Sticky-to-bottom only works for an element in flow at the end of a
   scroll container; this has to hold its place over every tab.
 - **On a phone (< 600px) the status is two lines, and its text is still ONE string.**
-  "Session in progress" over a muted "Started 10:27 PM", because at 390px one line ran out of room
+  "Workout in progress" over a muted "Started 10:27 PM", because at 390px one line ran out of room
   the moment the rest timer appeared and cut the time to "started 1…". It is three spans with the
-  middot hidden by CSS, never removed, so the element's text stays "Session in progress · started
+  middot hidden by CSS, never removed, so the element's text stays "Workout in progress · started
   10:27 PM" for screen readers and for `parity-session-bar`'s selector. Two short lines fit the
   fixed height; the bar does not grow.
 - **Past the target the rest readout says "0:22 over", in words.** It was "−0:22", which read as

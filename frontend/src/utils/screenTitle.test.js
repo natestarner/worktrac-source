@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screenTitleFor } from './screenTitle';
+import { screenTitleFor, showsItsTitle } from './screenTitle';
 
 describe('screenTitleFor', () => {
   it('names each tab', () => {
@@ -38,6 +38,13 @@ describe('screenTitleFor', () => {
   // A shared routine's page names itself (its routine's name as the <h1> and <title>, Duet loop 2).
   it('returns null for a shared routine, which renders its own h1', () => {
     expect(screenTitleFor('/app/shared/AbCdE12345')).toBeNull();
+  });
+
+  it('knows which screens show their own title, and not the pages inside them', () => {
+    expect(showsItsTitle('/app/settings')).toBe(true);
+    expect(showsItsTitle('/app/billing/')).toBe(true);
+    expect(showsItsTitle('/app/settings/units')).toBe(false);
+    expect(showsItsTitle('/app/log')).toBe(false);
   });
 
   it('resolves a nested route to its section', () => {

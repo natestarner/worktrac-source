@@ -153,7 +153,7 @@ test.describe('Session bar stacking', () => {
     await prCelebration(page).click({ force: true });
     await expect(sessionBar(page)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill('Felt strong');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 

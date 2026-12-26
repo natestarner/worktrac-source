@@ -48,7 +48,7 @@ test.describe('Log a past workout', () => {
     // session bar stays away entirely, because editing a past session is an editor, not a live
     // session.
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toHaveCount(0);
-    await expect(page.getByText(/Session in progress/)).toHaveCount(0);
+    await expect(page.getByText(/Workout in progress/)).toHaveCount(0);
 
     // The day is said again at the button that writes to it: the card at the top has scrolled away.
     await expect(page.getByText('Goes into Thursday, Jan 15')).toBeVisible();

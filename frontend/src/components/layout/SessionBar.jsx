@@ -21,7 +21,7 @@ import { routineQuestion } from '../../utils/routineProgress';
 import RoutineBar from './RoutineBar';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
-// and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
+// and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Workout in progress"
 // card (which mounted at the top of the tab the instant a set was logged, shoving the primary button
 // out from under the thumb) and the floating RestTimerBar (which hovered over whatever happened to
 // be at the bottom of the scroll, including that same button).
@@ -217,7 +217,7 @@ export default function SessionBar() {
 
   return (
     <>
-      <div className="session-bar" role="region" aria-label="Workout session">
+      <div className="session-bar" role="region" aria-label="Workout in progress">
         <div className="session-bar-progress" style={{ width: `${progress * 100}%` }} aria-hidden="true" />
         {running ? (
           <RoutineBar
@@ -229,13 +229,13 @@ export default function SessionBar() {
           />
         ) : (
         <div className="session-bar-row">
-          {/* Three spans, ONE text: "Session in progress · started 10:27 PM" stays the element's
+          {/* Three spans, ONE text: "Workout in progress · started 10:27 PM" stays the element's
               text content everywhere (tests and screen readers read it whole). On a phone the CSS
               stacks the start time under the label instead of truncating it -- at 390px the single
               line ran out of room the moment the rest timer appeared ("started 1…"). The bar's
               height does not change, so nothing above it moves when the timer starts. */}
           <span className="session-bar-status">
-            <span className="session-bar-status-label">Session in progress</span>
+            <span className="session-bar-status-label">Workout in progress</span>
             {session.startedAt && (
               <>
                 <span className="session-bar-status-sep">{' \u00b7 '}</span>

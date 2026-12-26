@@ -328,7 +328,7 @@ async function liveWorkoutOnServer(request: APIRequestContext, email: string) {
 // workout. Offline mode is where it bites: the network still works, so a live-session fetch already
 // on the wire when the person switched offline mode on (the boot or warm-up fetch, typically) lands
 // AFTER their first set -- and its "none" answer used to replace the workout the set had just
-// started. The "Session in progress" bar vanished, the next set started a second placeholder from
+// started. The "Workout in progress" bar vanished, the next set started a second placeholder from
 // its own time, and this recap -- which counts sets logged since the workout started -- dropped
 // every set before it ("2 exercises · 2 sets" for three). Seen on lower once, in this file's
 // pinned-offline parity test; held deterministically here. Nothing was lost on the server -- the
@@ -350,7 +350,7 @@ test.describe('Session recap around a late live-session answer', () => {
     const answered = page.waitForResponse(/\/api\/people\/\d+\/sessions\/live$/);
     liveFetch.release();
     await answered;
-    await expect(page.getByText(/^Session in progress/)).toBeVisible();
+    await expect(page.getByText(/^Workout in progress/)).toBeVisible();
 
     await tapLogSet(page);
     await dismissPrCelebration(page);

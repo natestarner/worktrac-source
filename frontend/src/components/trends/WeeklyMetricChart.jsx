@@ -25,11 +25,12 @@ export function ChartTooltip({ active, payload, metric, defaultUnit }) {
   const point = payload[0].payload;
   const spec = weeklyMetricSpec(metric);
   const value = Math.round(point.metricValue);
+  const shown = value.toLocaleString('en-US');
   // Time is charted in minutes but said in its own words ("45 sec", "1 hr 12 min"), from the
   // week's raw seconds rather than the rounded bar height.
   const reading = spec.formatValue
     ? spec.formatValue(point[spec.dataKey])
-    : `${value} ${spec.isWeight ? defaultUnit : countNoun(spec, value)}`;
+    : `${shown} ${spec.isWeight ? defaultUnit : countNoun(spec, value)}`;
   return (
     <div
       style={{

@@ -124,7 +124,7 @@ test.describe('Routines', () => {
     await expect(ask.getByRole('button', { name: 'Back to routine' })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine & workout' }).click();
     await expect(page.getByRole('dialog', { name: 'Workout done' })).toBeVisible();
-    await expect(page.getByText('Session in progress')).toHaveCount(0);
+    await expect(page.getByText('Workout in progress')).toHaveCount(0);
   });
 
   // The grip handle's arrow-key path is covered in RoutineBuilder.test.jsx -- jsdom never lays

@@ -170,7 +170,7 @@ test.describe('Trends analytics', () => {
     // Workouts is the default, so this is the first explanation a new household sees here. What it
     // has to say is the same thing the standalone chart's "?" said: a bar is SESSIONS, not
     // exercises and not sets.
-    await expect(await open(weeklyHelp)).toContainText(/counts separate workout sessions/);
+    await expect(await open(weeklyHelp)).toContainText(/counts separate workouts/);
     await close();
 
     // The explanation follows the switcher, and every pill is reachable right after the "?" was
@@ -178,7 +178,7 @@ test.describe('Trends analytics', () => {
     await weeklyMetric.getByRole('button', { name: 'Volume', exact: true }).click();
     const volume = await open(weeklyHelp);
     await expect(volume).toContainText(/Volume is weight × reps/);
-    await expect(volume).not.toContainText(/counts separate workout sessions/);
+    await expect(volume).not.toContainText(/counts separate workouts/);
     await close();
     await weeklyMetric.getByRole('button', { name: 'Sets', exact: true }).click();
     await expect(await open(weeklyHelp)).toContainText(/Every set you logged that week counts once/);
@@ -203,7 +203,7 @@ test.describe('Trends analytics', () => {
     const exerciseMetric = page.getByRole('group', { name: 'Exercise metric' });
     await exerciseMetric.getByRole('button', { name: 'Volume', exact: true }).click();
     const total = await open(progressHelp);
-    await expect(total).toContainText(/session total, not one set/);
+    await expect(total).toContainText(/all your sets of this exercise, not just one/);
     await expect(total).not.toContainText(/best single set, scored by estimated 1RM/);
     await close();
 
@@ -211,7 +211,7 @@ test.describe('Trends analytics', () => {
     await exerciseMetric.getByRole('button', { name: 'Top weight', exact: true }).click();
     const top = await open(progressHelp);
     await expect(top).toContainText(/heaviest weight you touched that session/);
-    await expect(top).not.toContainText(/session total, not one set/);
+    await expect(top).not.toContainText(/all your sets of this exercise, not just one/);
     await close();
   });
 
@@ -458,7 +458,7 @@ test.describe('Trends analytics', () => {
     await expect(recordRow(page, 'Most reps in a set')).toContainText('12 reps');
     await expect(recordRow(page, 'Total reps')).toContainText('12 reps');
     // Session volume for an unloaded exercise is total reps, not a hidden 0 lb.
-    await expect(recordRow(page, 'Best session volume')).toContainText('12 reps');
+    await expect(recordRow(page, 'Most volume in one workout')).toContainText('12 reps');
 
     // The weight-based rows are suppressed entirely -- see StatsService#comparableLb for why
     // every weight record is meaningless at weight 0. That includes the est. 1RM, which Epley

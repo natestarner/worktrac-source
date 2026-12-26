@@ -880,7 +880,9 @@ earlier exercise as complete.
 - **Done = the step index is in `PERSON_DEFAULTS.routineLoggedSteps`**, recorded synchronously when
   a set is logged for the current step's exercise (`ExerciseDetail`'s `onSetLogged` →
   `LogTab.handleSetLogged`). By index, for the duplicate-exercise reason above. A set logged
-  off-script credits the exercise's first position only when no position of it is recorded.
+  off-script credits the exercise's first position only when no position of it is recorded, and only when
+  it was logged since the routine began (`progressOfRun`, `routineRun.startedAt`): a second routine in the
+  same workout starts fresh, not with the first one's exercises already checked (Nate, 2026-12-26).
 - **⚠️ A recorded step must NOT also require its exercise to appear in `useSessionEntries`.** That
   looks like the way to un-green a step whose sets were deleted, and it was the first cut — but a
   set leaves `useSessionEntries` the moment its LOG_SET succeeds and returns only when `history`'s
@@ -1047,11 +1049,11 @@ save (phase 5), so in-player logging can later go through the same save path. It
   Minimize did nothing on a joined phone (found by `parity-follow-along.spec.ts`; pinned by
   `TimedPlayContext.test.jsx`, verified red). After 60s with nothing from the
   starter's phone it offers "Continue on your own" (`goOwnWay`): the run becomes this phone's, and
-  the starter's phone shows "Left at step N".
+  the starter's phone shows "Left · Step 4 of 5".
 - **The starter's phone keeps everyone in view** (`StarterPresence`, only when `play.role ===
   'starter'`: a phone that went its own way listed itself, Duet Dec 16): under the names, in the markup
   too, from Start (Duet Dec 17), a line per person and no sentence above them (Nate, Dec 22), from `groupRun.js#followerLines`: "Invited, not here yet",
-  "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4", "Finished on their own"
+  "On Sam's phone · Step 3 of 5", "On their own · Step 5 of 5", "Left · Step 4 of 5", "Finished on their own"
   (V151) or "Not connected" (10s without a check-in), in body text with a dot per state. They
   leave this phone's run (`away`: off the lanes, the Who's in it sheet says "On their own phone",
   Finish skips them), and its review says "Sam reviews and saves on their own phone" and saves and
@@ -1240,7 +1242,7 @@ The exercise's picture, its name and the favorite star share the first line
 muscles' names or "About this exercise", a chevron), which opens `ExerciseAboutSheet` (muscles on a
 body, front and back), and the labeled 40px actions **How-to / Note / Customize** (`.exercise-action`,
 44px tap area). They were a row of five icons until Duet loop 4. **Each keeps its old accessible name
-as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this session", "Customize
+as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this workout", "Customize
 this exercise"), and shows a short word.
 
 - **Fixed height, and nothing in it waits on data.** It renders synchronously from the props, and

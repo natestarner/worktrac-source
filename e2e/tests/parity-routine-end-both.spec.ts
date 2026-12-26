@@ -63,7 +63,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     // Nothing follows: the routine's card was the workout's.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Workout saved to History.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Session in progress')).toHaveCount(0);
+    await expect(page.getByText('Workout in progress')).toHaveCount(0);
 
     // Started again straight away, it is a fresh run: the ended workout's set is not in it. With no
     // signal neither workout has a server id, and the new one listed the old one's queued set as its

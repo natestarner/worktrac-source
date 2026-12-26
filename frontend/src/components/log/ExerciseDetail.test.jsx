@@ -1514,7 +1514,7 @@ describe('ExerciseDetail exercise notes', () => {
     getSessionExerciseNote.mockResolvedValue(null);
     renderExerciseDetail({ liveSession: { id: 101 } });
 
-    expect(await screen.findByRole('button', { name: 'Add a note for this session' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add a note for this workout' })).toBeInTheDocument();
     expect(screen.queryByText('Shoulder felt off today')).not.toBeInTheDocument();
   });
 
@@ -1522,7 +1522,7 @@ describe('ExerciseDetail exercise notes', () => {
     getSessionExerciseNote.mockResolvedValue({ sessionId: 101, exerciseId: 1, note: 'Shoulder felt off today' });
     renderExerciseDetail({ liveSession: { id: 101 } });
 
-    expect(await screen.findByRole('button', { name: 'Edit note for this session' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit note for this workout' })).toBeInTheDocument();
     expect(screen.getByText('Shoulder felt off today')).toBeInTheDocument();
   });
 
@@ -1544,7 +1544,7 @@ describe('ExerciseDetail exercise notes', () => {
     saveLiveExerciseNote.mockResolvedValue({ sessionId: 101, exerciseId: 1, note: 'Cut it short' });
     renderExerciseDetail({ liveSession: null });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this session' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
     fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Cut it short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -1558,7 +1558,7 @@ describe('ExerciseDetail exercise notes', () => {
     saveSessionExerciseNote.mockResolvedValue({ sessionId: 55, exerciseId: 1, note: 'Backfilled note' });
     renderExerciseDetail({ editingSessionId: 55, liveSession: null });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this session' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
     fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Backfilled note' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -1581,7 +1581,7 @@ describe('ExerciseDetail exercise notes', () => {
 
     onlineManager.setOnline(false);
     try {
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this session' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
       fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Cut it short' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -1592,7 +1592,7 @@ describe('ExerciseDetail exercise notes', () => {
       // text -- while it's still open, the modal's own <textarea> also contains "Cut it short",
       // which would collide with the callout's text.
       await waitFor(() => expect(screen.queryByPlaceholderText('Write a note...')).not.toBeInTheDocument());
-      expect(await screen.findByRole('button', { name: 'Edit note for this session' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Edit note for this workout' })).toBeInTheDocument();
       expect(screen.getByText('Cut it short')).toBeInTheDocument();
 
       onlineManager.setOnline(true);
@@ -3419,7 +3419,7 @@ describe('ExerciseDetail Customize is unavailable until the exercise exists on t
     renderExerciseDetail({ exercise: { ...exercise, id: 'temp-exercise-abc', optimistic: true } });
 
     expect(screen.getByRole('button', { name: /favorites/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /note for this session/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /note for this workout/ })).toBeEnabled();
   });
 });
 
@@ -3469,7 +3469,7 @@ describe('ExerciseDetail Customize is read-only on somebody else\u2019s screen',
     expect(screen.getByRole('button', { name: 'Customize this exercise' })).toBeDisabled();
     // Its neighbours, which were already wrapped -- asserted alongside so the three read as one row.
     expect(screen.getByRole('button', { name: /favorites/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /note for this session/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /note for this workout/ })).toBeDisabled();
   });
 
   it('disables the pinned standing note too, since it opens the same modal', () => {

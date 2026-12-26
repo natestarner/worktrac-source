@@ -357,7 +357,7 @@ Both test layers select controls by their accessible name, and they behave diffe
 
 - **Playwright** matches `getByRole(role, { name })` as a **case-insensitive substring** unless you
   pass `exact: true`. So a new control whose label *contains* an existing one on the same screen
-  ("Edit note for this session" beside "Edit") will break a `toHaveCount` assertion elsewhere.
+  ("Edit note for this workout" beside "Edit") will break a `toHaveCount` assertion elsewhere.
   Keep labels on one screen mutually non-containing.
 - **React Testing Library** matches the accessible name as a **full string**.
 - **RTL's `getByText` concatenates only DIRECT text-node children.** Splitting a string into spans

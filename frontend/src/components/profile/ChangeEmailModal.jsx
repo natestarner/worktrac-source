@@ -217,13 +217,13 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
               ? err.message
               : "Couldn't reach the sign-in service. Try again.")}
           />
-          <Button type="button" onClick={onClose} fullWidth style={{ marginTop: 'var(--space-3)' }}>
+          <Button type="button" variant="quiet" onClick={onClose} fullWidth style={{ marginTop: 'var(--space-3)' }}>
             Cancel
           </Button>
         </div>
       ) : (
         <div style={buttonRowStyle}>
-          <Button type="button" onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
+          <Button type="button" variant="quiet" onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
           <Button type="submit" variant="primary" disabled={!online} aria-busy={pending || undefined} style={{ flex: 1 }}>
             {pending ? 'Sending…' : 'Send code'}
           </Button>

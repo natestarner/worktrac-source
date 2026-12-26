@@ -68,7 +68,7 @@ test.describe('on a phone', () => {
     // Fully drawn: nothing clipped by an ellipsis.
     expect(await when.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     // Still one text for tests and screen readers, middot included.
-    await expect(bar.getByText(/Session in progress · started/)).toBeVisible();
+    await expect(bar.getByText(/Workout in progress · started/)).toBeVisible();
   });
 });
 

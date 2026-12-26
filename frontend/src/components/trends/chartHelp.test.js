@@ -33,8 +33,8 @@ describe('chart help copy', () => {
   it('says a session total is a total, and a best set is one set', () => {
     // The distinction the whole feature exists for: three metrics plot a single best set and two
     // plot a session total, and the chart itself gives no clue which you are looking at.
-    expect(exerciseTrendHelp('sessionVolume').lines[1]).toMatch(/session total, not one set/);
-    expect(exerciseTrendHelp('totalReps').lines[1]).toMatch(/session total, not one set/);
+    expect(exerciseTrendHelp('sessionVolume').lines[1]).toMatch(/all your sets of this exercise, not just one/);
+    expect(exerciseTrendHelp('totalReps').lines[1]).toMatch(/all your sets of this exercise, not just one/);
     expect(exerciseTrendHelp('heaviest').lines[1]).toMatch(/heaviest weight you touched/);
     expect(exerciseTrendHelp('bestSetVolume').lines[1]).toMatch(/single best set/);
   });
@@ -64,8 +64,8 @@ describe('chart help copy', () => {
   it('carries the best-set / session-total distinction onto the PRs board too', () => {
     // Same reason the chart's copy does: nothing on the board says whether a number is one set or
     // a whole workout, and Volume vs Best set is the pair most easily conflated.
-    expect(prRecordHelp('sessionVolume').lines[1]).toMatch(/session total, not one set/);
-    expect(prRecordHelp('totalReps').lines[1]).toMatch(/session total, not one set/);
+    expect(prRecordHelp('sessionVolume').lines[1]).toMatch(/all your sets of this exercise, not just one/);
+    expect(prRecordHelp('totalReps').lines[1]).toMatch(/all your sets of this exercise, not just one/);
     expect(prRecordHelp('bestSetVolume').lines[1]).toMatch(/single best set/);
   });
 

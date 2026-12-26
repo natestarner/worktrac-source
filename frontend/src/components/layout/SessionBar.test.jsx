@@ -149,9 +149,9 @@ describe('SessionBar with a self-paced routine', () => {
     mockUI(baseUI({ restTimers: restTimer({ elapsed: 30 }) }));
     render(<SessionBar />);
 
-    expect(screen.getByRole('region', { name: 'Workout session' })).toContainElement(screen.getByTestId('routine-bar'));
+    expect(screen.getByRole('region', { name: 'Workout in progress' })).toContainElement(screen.getByTestId('routine-bar'));
     expect(screen.getByTestId('routine-bar')).toHaveAttribute('data-rest', '30');
-    expect(screen.queryByText(/Session in progress/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Workout in progress/)).not.toBeInTheDocument();
   });
 
   // On a phone Next is only here, and the workout opens with the first set.
@@ -192,7 +192,7 @@ describe('SessionBar visibility', () => {
   it('shows the session and its start time for a real live session', () => {
     render(<SessionBar />);
 
-    expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+    expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End workout' })).toBeInTheDocument();
   });
 
@@ -205,7 +205,7 @@ describe('SessionBar visibility', () => {
     useLiveSession.mockReturnValue({ session: { id: null, startedAt: '2026-07-22T09:00:00Z' }, refetch: vi.fn() });
     render(<SessionBar />);
 
-    expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+    expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End workout' })).toBeInTheDocument();
   });
 
@@ -237,7 +237,7 @@ describe('SessionBar visibility', () => {
     render(<SessionBar />);
 
     // Never "started Invalid Date".
-    expect(screen.getByText('Session in progress')).toBeInTheDocument();
+    expect(screen.getByText('Workout in progress')).toBeInTheDocument();
   });
 });
 
@@ -323,7 +323,7 @@ describe('SessionBar rest readout', () => {
     render(<SessionBar />);
 
     expect(restReadout()).toBeNull();
-    expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+    expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End workout' })).toBeInTheDocument();
   });
 
@@ -473,7 +473,7 @@ describe('SessionBar end workout', () => {
     expect(appState.endRoutine).not.toHaveBeenCalled();
     expect(tryForceUpdate).not.toHaveBeenCalled();
     expect(askForReviewAfterWorkout).not.toHaveBeenCalled();
-    expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+    expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
   });
 
   // The sheet outlives the bar (so the post-End question can), which means a sheet still ASKING
@@ -682,7 +682,7 @@ describe('SessionBar end routine', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Keep logging' }));
       expect(appState.endRoutine).toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByText('Session in progress', { exact: false })).toBeInTheDocument();
+      expect(screen.getByText('Workout in progress', { exact: false })).toBeInTheDocument();
     });
 
     it('closing it changes nothing', () => {
@@ -738,7 +738,7 @@ describe('SessionBar end routine', () => {
     expect(endWorkout).not.toHaveBeenCalled();
     expect(mockCloseExercise).not.toHaveBeenCalled();
     expect(tryForceUpdate).not.toHaveBeenCalled();
-    expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+    expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
   });
 
   it('"Back to routine" ends nothing', () => {
@@ -852,7 +852,7 @@ describe('SessionBar end routine', () => {
       expect(endWorkout).not.toHaveBeenCalled();
       expect(tryForceUpdate).not.toHaveBeenCalled();
       expect(ui.showToast).not.toHaveBeenCalled();
-      expect(screen.getByText(/Session in progress/)).toBeInTheDocument();
+      expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
     });
 
     // The card was on the question, so nothing follows it, however the workout began (a run from an
@@ -994,7 +994,7 @@ describe('the playing bar', () => {
     expect(within(bar).getByText('Next: Plank')).toBeInTheDocument();
     expect(within(bar).getByText('0:42')).toBeInTheDocument();
     expect(within(bar).getByText('left')).toBeInTheDocument();
-    expect(screen.queryByText(/Session in progress/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Workout in progress/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
     expect(restReadout()).not.toBeInTheDocument();
     // The slim bar is the session bar's height (Duet loop 4), so it reserves the same space.

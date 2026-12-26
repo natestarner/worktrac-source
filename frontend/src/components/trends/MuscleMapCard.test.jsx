@@ -91,7 +91,7 @@ describe('MuscleMapCard', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('img', { name: /of the body/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Settings page' })).toHaveAttribute('href', '/app/settings/muscles');
+    expect(screen.getByRole('link', { name: 'App settings' })).toHaveAttribute('href', '/app/settings/muscles');
     expect(screen.getByRole('list', { name: 'Sets per muscle' })).toBeInTheDocument();
   });
 

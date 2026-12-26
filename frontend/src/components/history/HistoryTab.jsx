@@ -7,6 +7,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
+import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
@@ -35,6 +36,7 @@ import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import EmptyState from '../shared/EmptyState';
 import HistoryWindowNotice from '../shared/HistoryWindowNotice';
 import { windowLabel } from '../shared/historyWindowCopy';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import SetPillRow from '../shared/SetPillRow';
 import PrBadge, { prBadgeLabel, prEntryBadgeTitle, recordLegendEntries, RECORD_LEGEND_LABEL } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
@@ -137,6 +139,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   const distanceStyles = useDistanceStyles();
+  const catalogById = useCatalogById();
   const filter = useExerciseFilter(initialExerciseFilter);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -578,6 +581,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             activePersonId={activePersonId}
             tagsByExerciseId={tagsByExerciseId}
             distanceStyles={distanceStyles}
+            catalogById={catalogById}
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
@@ -719,6 +723,7 @@ const SessionBlock = memo(function SessionBlock({
   activePersonId,
   tagsByExerciseId,
   distanceStyles,
+  catalogById,
   prSetMarks,
   prSessionMarks,
   onEdit,
@@ -769,6 +774,7 @@ const SessionBlock = memo(function SessionBlock({
                     aria-label={`View options for ${entry.exerciseName}`}
                     className="pressable history-entry-header"
                   >
+                    <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
                     {/* The session-level record, leading the entry header rather than a set pill --
                         "the biggest session of this exercise you have ever done" belongs to the
                         whole entry. Glyph-only in its own pill (`PrBadge`'s `pill` prop): the

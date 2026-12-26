@@ -365,7 +365,7 @@ describe('PRsTab record picker', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('4,625 lb')).toBeInTheDocument());
-    expect(screen.getByText('One session')).toBeInTheDocument();
+    expect(screen.getByText('One workout')).toBeInTheDocument();
   });
 
   it('labels Best set with the single set behind it', async () => {
@@ -375,7 +375,7 @@ describe('PRsTab record picker', () => {
 
     await waitFor(() => expect(screen.getByText('925 lb')).toBeInTheDocument());
     expect(screen.getByText('185 lb × 5')).toBeInTheDocument();
-    expect(screen.queryByText('One session')).not.toBeInTheDocument();
+    expect(screen.queryByText('One workout')).not.toBeInTheDocument();
   });
 
   // ⚠️ Never a zero -- a column of "0 lb" is worse than no column. But no longer a bare em dash
@@ -474,7 +474,7 @@ describe('PRsTab record picker', () => {
 
     await waitFor(() => expect(screen.getByText('Bench Press')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'What this board is measuring' }));
-    expect(screen.getByRole('dialog', { name: 'Volume' })).toHaveTextContent('It is a session total, not one set.');
+    expect(screen.getByRole('dialog', { name: 'Volume' })).toHaveTextContent('It adds up all your sets of this exercise, not just one.');
   });
 });
 

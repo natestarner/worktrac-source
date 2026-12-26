@@ -83,7 +83,8 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 
 - **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
-  recorded synchronously. An off-script set credits the first position only if none is recorded.
+  recorded synchronously. An off-script set credits the first position only if none is
+  recorded, and only if logged since the routine began: a routine starts fresh.
   **A step with a target number of sets is done at that many**, counted from `routineSets` (sets logged
   at that step in this run, nothing from outside it); its picture reads ×3, 1/3, then the check.
 - **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its

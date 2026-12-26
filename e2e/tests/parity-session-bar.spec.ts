@@ -16,7 +16,7 @@ async function warmCatalog(page: Page) {
   await closeSearch(page);
 }
 
-// The session bar is the app's bottom chrome: it carries "Session in progress", the start time, the
+// The session bar is the app's bottom chrome: it carries "Workout in progress", the start time, the
 // rest readout, and the only "End workout" control. It replaced an in-flow banner at the top of the
 // Log tab and a floating rest-timer pill.
 //
@@ -50,7 +50,7 @@ forEachConnectivityMode<{ personName: string }>('session bar appears with the re
   assert: async (page) => {
     // The bar, with an honest start time -- offline that comes from clientLoggedAt, not from a
     // server round trip that has not happened.
-    await expect(page.getByText(/Session in progress · started/)).toBeVisible();
+    await expect(page.getByText(/Workout in progress · started/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
 
     // The rest readout, counting up. Bare digits by design (a visible "Rest" would substring-collide
@@ -68,7 +68,7 @@ forEachConnectivityMode<{ personName: string }>('session bar appears with the re
     // Once the create-session round trip lands, the same bar is now backed by a REAL session id.
     // The user-visible result must be indistinguishable from the provisional one it replaced --
     // this is the half `assert` cannot see while degraded.
-    await expect(page.getByText(/Session in progress · started/)).toBeVisible();
+    await expect(page.getByText(/Workout in progress · started/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
   },
 });

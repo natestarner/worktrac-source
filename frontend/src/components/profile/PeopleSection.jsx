@@ -711,7 +711,7 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
         >
           Send invite
         </button>
-        <button onClick={onCancel} style={cancelStyle}>Cancel</button>
+        <Button variant="quiet" onClick={onCancel}>Cancel</Button>
       </div>
     </Modal>
   );
@@ -756,15 +756,4 @@ const disclosureStyle = {
   color: 'var(--color-muted)',
   display: 'grid',
   gap: 8,
-};
-
-const cancelStyle = {
-  padding: '12px 18px',
-  background: 'none',
-  border: '1px solid var(--color-border)',
-  borderRadius: 10,
-  fontSize: 14,
-  fontWeight: 600,
-  color: 'var(--color-text)',
-  cursor: 'pointer',
 };

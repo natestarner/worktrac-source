@@ -342,7 +342,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
 
     // Settled state: the session is live again and the set is listed under it -- i.e. the
     // revalidation resolved to the REAL session id rather than leaving contextSessionId null.
-    await expect(page.getByText(/Session in progress/)).toBeVisible();
+    await expect(page.getByText(/Workout in progress/)).toBeVisible();
     await expect(page.getByText('BW × 8', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1);
   });

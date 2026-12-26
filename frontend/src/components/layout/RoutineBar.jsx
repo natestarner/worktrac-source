@@ -35,6 +35,9 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
   const step = routine.exercises[Math.min(index, total - 1)];
   const next = progress.nextIndex == null ? null : routine.exercises[progress.nextIndex];
   const allDone = progress.done.every(Boolean);
+  // Every set planned for this step is in, so Next is what's left to do here: it takes the soft tint
+  // Finish does. Only with a planned number of sets: without one, nobody but the person knows.
+  const stepDone = progress.sets[index]?.of != null && progress.done[index];
   const onLog = isLogScreenPath(pathname);
 
   function openStep() {
@@ -94,7 +97,7 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
           exercise with one still to do, wide screens leave it out on Log (index.css). */}
       <button
         type="button"
-        className={`routine-bar-next pressable${allDone ? ' routine-bar-next--done' : next ? '' : ' routine-bar-next--last'}`}
+        className={`routine-bar-next pressable${allDone ? ' routine-bar-next--done' : next ? (stepDone ? ' routine-bar-next--ready' : '') : ' routine-bar-next--last'}`}
         aria-label={next ? 'Next exercise' : 'Finish routine'}
         onClick={handleNext}
       >

@@ -13,7 +13,7 @@ import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP, hasSections, restAfter, sectionOf } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
@@ -25,6 +25,7 @@ import ProgressBadge from '../shared/ProgressBadge';
 import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
+import { usePutAwayRun } from './usePutAwayRun';
 import { reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
@@ -131,6 +132,7 @@ function Playing() {
   const [showPeople, setShowPeople] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const [videoFor, setVideoFor] = useState(null);
+  const putAwayRun = usePutAwayRun(queryClient);
 
   const onStep = view.kind === SEGMENT.STEP;
   const together = view.people.length > 1;
@@ -210,10 +212,17 @@ function Playing() {
   // The clock stops while End asks, so a step is judged by when End was TAPPED: one left 2 seconds in
   // is skipped however long the question sat open (Duet, Dec 13: a Plank ended 2s in came in as 0:05).
   // Cancel picks up where it was; a run already paused stays paused.
+  //
+  // Ended before anything was done, there is nothing to review: every line read Skipped over "No sets to
+  // save" (Nate, 2.4 regression), so it just ends. Asked of the run as End would leave it.
   function askToEnd() {
     const wasPaused = view.paused;
     if (!wasPaused) play.pause();
-    openConfirm('Steps you did are kept for the review. Nothing is saved until you save it.', play.end, {
+    const empty = nothingDone(end(run, Date.now()));
+    const says = empty
+      ? "You haven't done any of it yet, so there's nothing to save."
+      : 'Steps you did are kept for the review. Nothing is saved until you save it.';
+    openConfirm(says, empty ? putAwayRun : play.end, {
       title: `End ${run.routineName ?? 'this routine'}?`,
       confirmLabel: 'End',
       destructive: true,
@@ -225,7 +234,7 @@ function Playing() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
 
-  const progressLabel = `${metaText(view)}, ${spokenLeft(view)}. Show the whole routine.`;
+  const progressLabel = `${metaText(view)}, ${leftShortText(view)}. Show the whole routine.`;
 
   return (
     <section
@@ -415,18 +424,6 @@ function useHeroRoom(ref, takenRef) {
     return () => observer.disconnect();
   }, [ref, takenRef]);
   return room;
-}
-
-// "5 minutes 19 seconds left", for the progress button's spoken name.
-function spokenLeft(view) {
-  const total = Math.ceil(view.routineLeftMs / 1000);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  const parts = [];
-  if (m) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
-  if (s || !m) parts.push(`${s} second${s === 1 ? '' : 's'}`);
-  const untimed = view.untimedLeft > 0 ? ` and ${view.untimedLeft} untimed` : '';
-  return `${parts.join(' ')} left${untimed}`;
 }
 
 // The clock: the big time, its caption, then a row of 30 ticks that go out from the right as the
