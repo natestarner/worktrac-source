@@ -87,6 +87,7 @@ function SharedRoutine({ code, signedIn }) {
 
 function SharedRoutineBody({ code, signedIn }) {
   const { routine: shared, loading, inactive, busy, unavailable, refetch } = useSharedRoutine(code);
+  const navigate = useNavigate();
 
   // Signed out, the page stands on its own: Huddle's name sits at the top of the cover (Duet loop 4).
   // The cover is dark in both themes, so the lockup is the one drawn for a dark ground.
@@ -110,8 +111,11 @@ function SharedRoutineBody({ code, signedIn }) {
       <EmptyState
         icon={IconClipboardList}
         title="This link isn't active"
-        body="Whoever shared it may have stopped sharing it, or the routine is gone."
+        body="Whoever shared it may have stopped sharing it. Ask them for a new link."
+        action={signedIn && <Button onClick={() => navigate(ROUTINES_PATH)}>Go to your routines</Button>}
       />
+      {!signedIn && <WhatIsHuddle />}
+      {!signedIn && <StartBar />}
       </>
     );
   }
@@ -146,7 +150,7 @@ function SharedRoutineBody({ code, signedIn }) {
   return (
     <>
       <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} cover coverLogo={logo} />
-      {!signedIn && <WhatIsHuddle />}
+      {!signedIn && <WhatIsHuddle besideRoutine />}
       {signedIn ? <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} /> : <SignUpBar code={code} name={shared.name} />}
     </>
   );
@@ -167,12 +171,12 @@ function PublicLogo() {
 // which is already Huddle: there it would link to itself. Decided by platform, through lib/native.
 const APP_STORE_URL = 'https://apps.apple.com/us/app/huddle-workout-tracker/id6826555272';
 
-function WhatIsHuddle() {
+function WhatIsHuddle({ besideRoutine = false }) {
   return (
     <section className="shared-what" aria-labelledby="shared-what-title">
       <h2 id="shared-what-title" className="shared-what-title">What is Huddle?</h2>
       <p className="shared-what-body">
-        A workout tracker for the whole family: log sets, run timed routines like this one, and keep
+        A workout tracker for the whole family: log sets, run timed routines{besideRoutine && ' like this one'}, and keep
         everyone&rsquo;s training in one place.
       </p>
       {!isNativeApp() && (
@@ -248,18 +252,31 @@ function SignUpBar({ code, name }) {
     // this tab's history state: nothing about the link is stored.
     navigate(path, { state: { sharedRoutineName: name } });
   };
+  // Adding it is what someone arriving here came to do, and it starts with signing up.
+  return <SignedOutBar label="Add this routine" onStart={go('/register')} onSignIn={go('/login')} />;
+}
+
+// Signed out on a link that isn't active: a way into Huddle all the same (Nate, 2026-12-26). Nothing to come
+// back to, so unlike SignUpBar it doesn't remember this link.
+function StartBar() {
+  const navigate = useNavigate();
   return (
-    // One main button (Duet loop 4): adding it is what someone arriving here came to do, and it starts
-    // with signing up. Someone who already has Huddle signs in instead.
+    <SignedOutBar label="Start free" onStart={() => navigate('/register')} onSignIn={() => navigate('/login')} />
+  );
+}
+
+// One main button (Duet loop 4), and for someone who already has Huddle, signing in instead.
+function SignedOutBar({ label, onStart, onSignIn }) {
+  return (
     <div className="routine-page-bar shared-routine-bar">
       <div className="shared-routine-bar-buttons">
-        <Button variant="primary" onClick={go('/register')} style={{ flex: 1 }}>
-          Add this routine
+        <Button variant="primary" onClick={onStart} style={{ flex: 1 }}>
+          {label}
         </Button>
       </div>
       <p className="shared-routine-bar-hint">
         Already have Huddle?{' '}
-        <button type="button" className="shared-routine-signin pressable" onClick={go('/login')}>
+        <button type="button" className="shared-routine-signin pressable" onClick={onSignIn}>
           Sign in
         </button>
       </p>

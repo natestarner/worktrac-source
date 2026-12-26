@@ -45,7 +45,8 @@ import { exerciseVideo } from '../../utils/exerciseVideo';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
-import { useOpenRoutinePage, useRestoreListScroll } from '../routines/routinePageNav';
+import { useOpenRoutinePage } from '../routines/routinePageNav';
+import { useRestoreListScroll } from '../../hooks/useListScroll';
 
 function routineBannerDismissKey(personId) {
   return `workout-tracker-routine-banner-dismissed-${personId}`;
@@ -139,7 +140,7 @@ export default function LogTab() {
   const { exerciseSearchOpen: searchOpen, setExerciseSearchOpen } = useUI();
   const location = useLocation();
   // A routine card on the picker opens the routine's page; Back comes back to the same place here
-  // (routinePageNav.js).
+  // (useListScroll.js).
   const openRoutinePage = useOpenRoutinePage('log');
   useRestoreListScroll(routines.length > 0);
   const onSearchRoute = location.pathname === EXERCISE_SEARCH_PATH;
@@ -347,7 +348,7 @@ export default function LogTab() {
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
   // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) : null;
+  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets, routineRun }, sessionEntries) : null;
 
   // The step the routine is on, when its own exercise is the one open and this screen (not the player)
   // is running it; and that exercise's catalog row, which knows more than the person's own.
@@ -826,6 +827,7 @@ export default function LogTab() {
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
               editingSessionId={editingSession?.id || null}
+              editingStartedAt={editingSession?.startedAt ?? null}
               goesInto={editingSession ? dayWithinSentence(editingSession.startedAt) : null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}

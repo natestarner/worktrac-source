@@ -3,18 +3,17 @@ import { RECORD_BADGES_HELP } from './historyHelp';
 import { recordLegendEntries } from '../shared/PrBadge';
 
 describe('RECORD_BADGES_HELP', () => {
-  // The key on History names each SHAPE beside it (Longest time included: a hold's record is a
-  // clock); the sheet behind its "?" must explain each by the same name, or the two describe
-  // different things.
-  it('explains every shape the key shows, by the name the key gives it', () => {
+  // Longest time included: a hold's record is a clock. The sheet is the only place a shape gets its name,
+  // so it has to have every one.
+  it('explains every shape a badge can take, by its own name', () => {
     const names = RECORD_BADGES_HELP.lines.map((line) => line.name);
     for (const { label } of recordLegendEntries()) {
       expect(names).toContain(label);
     }
   });
 
-  it('keeps the former link text as its accessible name and links on to the handbook section', () => {
-    expect(RECORD_BADGES_HELP.label).toBe('How records work');
+  it('is named by the words on screen, and links on to the handbook section', () => {
+    expect(RECORD_BADGES_HELP.label).toBe('What the record badges mean');
     // Section ids are API (user-facing-help.md); "history" is one of them.
     expect(RECORD_BADGES_HELP.more.to).toBe('/app/help#history');
   });

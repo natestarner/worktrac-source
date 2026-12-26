@@ -7,9 +7,12 @@ import { sessionVolume, volumeKindOf } from './sessionVolume';
 // this produces the SAME answer as the server endpoint, not a degraded approximation. Used by
 // ExerciseDetail.jsx as a fallback when the live exerciseSummary query has no data yet
 // (offline, or lie-fi where the fetch is attempted but fails).
-export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSessionId, liveSessionStartedAt) {
+//
+// `pastStartedAt` is the start of the past workout on screen, or null for today's: "Last time" there is
+// the workout before it, never one done since. The records stay all-time.
+export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSessionId, liveSessionStartedAt, pastStartedAt = null) {
   return {
-    lastSession: deriveLastSession(history, exerciseId, excludeSessionId),
+    lastSession: deriveLastSession(history, exerciseId, excludeSessionId, pastStartedAt),
     best: deriveBest(history, exerciseId),
     heaviestWeightLb: deriveHeaviestWeightLb(history, exerciseId),
     ...deriveDistanceBests(history, exerciseId),
@@ -52,14 +55,21 @@ function findEntry(session, exerciseId) {
   return session.entries.find((e) => e.exerciseId === exerciseId);
 }
 
+// Whether a workout comes before the past one on screen. Always, when that is today's (`pastStartedAt`
+// null): a live workout is the newest there is, and its start can be this device's own clock.
+export function isBeforePast(startedAt, pastStartedAt) {
+  return pastStartedAt == null || Date.parse(startedAt) < Date.parse(pastStartedAt);
+}
+
 // Most recent *other* session (history is already ordered most-recent-first by the backend)
 // whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion, and its
 // choice to pass over a workout with no numbers in it (a timed routine saved without any) while an
 // earlier one has some: "Last time" is there to be beaten, and "— — —" hid the useful one.
-export function deriveLastSession(history, exerciseId, excludeSessionId) {
+export function deriveLastSession(history, exerciseId, excludeSessionId, pastStartedAt = null) {
   let withoutNumbers = null;
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     const last = { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
@@ -72,11 +82,12 @@ export function deriveLastSession(history, exerciseId, excludeSessionId) {
 // The latest set with its weight recorded and the latest with its reps recorded, from any workout
 // but the one in view: what the Log fields fall back to when the last workout has neither
 // (formulas.js#computePrefillDraft). Each is a set or null; `history` is newest first.
-export function lastKnownNumbers(history, exerciseId, excludeSessionId) {
+export function lastKnownNumbers(history, exerciseId, excludeSessionId, pastStartedAt = null) {
   let weighed = null;
   let counted = null;
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
     const sets = [...(findEntry(session, exerciseId)?.sets ?? [])].reverse();
     weighed ??= sets.find((s) => !s.weightNotRecorded) ?? null;
     counted ??= sets.find((s) => !s.repsNotRecorded) ?? null;

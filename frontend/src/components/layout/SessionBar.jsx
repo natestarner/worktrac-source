@@ -8,20 +8,18 @@ import { useRunningRoutine } from '../../hooks/useRunningRoutine';
 import { allowScreenSleep, keepScreenAwake } from '../../lib/native';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
-import { formatRestTime, startedLabel } from '../../utils/datetime';
+import { formatRestTime } from '../../utils/datetime';
 import { askForReviewAfterWorkout } from '../../lib/reviewPrompt';
 import EndWorkoutSheet from '../shared/EndWorkoutSheet';
-import Button from '../shared/Button';
-import ReadOnlyWrap from '../shared/ReadOnlyWrap';
-import { IconTimer } from '../shared/icons';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import PlayingBar from '../timed/PlayingBar';
 import { routineQuestion } from '../../utils/routineProgress';
 import RoutineBar from './RoutineBar';
+import WorkoutBar from './WorkoutBar';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
-// and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
+// and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Workout in progress"
 // card (which mounted at the top of the tab the instant a set was logged, shoving the primary button
 // out from under the thumb) and the floating RestTimerBar (which hovered over whatever happened to
 // be at the bottom of the scroll, including that same button).
@@ -204,74 +202,29 @@ export default function SessionBar() {
   const overSeconds = Math.max(0, elapsed - targetSeconds);
   const progress = restTimer ? Math.min(1, elapsed / targetSeconds) : 0;
 
-  // The bar's numbers are bare digits on purpose -- Playwright's getByText is a case-insensitive
-  // SUBSTRING, so a visible "Rest" here would collide with Settings' "Rest timer" toggle, and this
-  // bar is on screen on the Settings tab too. The meaning is carried visually by IconTimer and
-  // programmatically by this label, following the live-session dot's role="img" + aria-label
-  // pattern on the person pill. Deliberately NOT in a live region: a number that changes every
-  // second inside aria-live spams a screen reader for the whole rest period.
+  // Never a visible "Rest" on its own: Playwright's getByText is a case-insensitive SUBSTRING, and this bar is
+  // on the Settings tab beside its "Rest timer" toggle. The clock's label says it whole. Deliberately NOT in a
+  // live region: a number that changes every second inside aria-live spams a screen reader for the whole rest.
   const restLabel =
     overSeconds > 0
       ? `Rest ${formatRestTime(elapsed)}, ${formatRestTime(overSeconds)} past target`
       : `Rest ${formatRestTime(elapsed)}`;
+  const rest = restTimer ? { elapsed, over: overSeconds, label: restLabel } : null;
 
   return (
     <>
-      <div className="session-bar" role="region" aria-label="Workout session">
+      <div className="session-bar" role="region" aria-label="Workout in progress">
         <div className="session-bar-progress" style={{ width: `${progress * 100}%` }} aria-hidden="true" />
         {running ? (
           <RoutineBar
             run={running}
             personId={activePersonId}
-            rest={restTimer ? { elapsed, over: overSeconds, label: restLabel } : null}
+            rest={rest}
             onFinish={askToEnd}
             onEndWorkout={visible ? askToEnd : null}
           />
         ) : (
-        <div className="session-bar-row">
-          {/* Three spans, ONE text: "Session in progress · started 10:27 PM" stays the element's
-              text content everywhere (tests and screen readers read it whole). On a phone the CSS
-              stacks the start time under the label instead of truncating it -- at 390px the single
-              line ran out of room the moment the rest timer appeared ("started 1…"). The bar's
-              height does not change, so nothing above it moves when the timer starts. */}
-          <span className="session-bar-status">
-            <span className="session-bar-status-label">Session in progress</span>
-            {session.startedAt && (
-              <>
-                <span className="session-bar-status-sep">{' \u00b7 '}</span>
-                <span className="session-bar-status-when">started {startedLabel(session.startedAt)}</span>
-              </>
-            )}
-          </span>
-          {restTimer && (
-            <span className="session-bar-rest" role="img" aria-label={restLabel}>
-              <IconTimer size={14} />
-              <span>{formatRestTime(elapsed)}</span>
-              {overSeconds > 0 && (
-                <span className="session-bar-over">
-                  {'\u00b7 '}
-                  {formatRestTime(overSeconds)} over
-                </span>
-              )}
-            </span>
-          )}
-          {/* Muted rather than the ghost variant's accent text, exactly as "End routine" is: this is a
-              relocation of the old banner's control, not a promotion of it, and an accent-coloured
-              control here would compete with "Log set" a few pixels above. */}
-          {/* Ending a workout closes someone's live session, so it follows the same rule as every
-              other write on their data. A member watching a sibling's session tick along must not be
-              able to end it. */}
-          <ReadOnlyWrap personId={activePersonId}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={askToEnd}
-              style={{ color: 'var(--color-muted)', flexShrink: 0 }}
-            >
-              End workout
-            </Button>
-          </ReadOnlyWrap>
-        </div>
+          <WorkoutBar personId={activePersonId} session={session} rest={rest} onEnd={askToEnd} />
         )}
       </div>
       {sheet}

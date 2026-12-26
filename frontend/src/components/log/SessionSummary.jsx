@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
@@ -13,6 +14,7 @@ import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
 import IconButton from '../shared/IconButton';
 import { liveSessionPrFlagKey } from '../../utils/historyPrFlags';
 import Card from '../shared/Card';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconPencil, IconTrash } from '../shared/icons';
 
 // `prFlags` is the { setMarks, sessionMarks } pair from historyPrFlags.js#buildHistoryPrFlags,
@@ -49,6 +51,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
 export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
+  const catalogById = useCatalogById();
   const queryClient = useQueryClient();
   // Someone else's workout, for a login that may only look: the server refuses both buttons, so neither
   // is offered (the notice above the page says why). An exercise still opens from the picker below.
@@ -150,7 +153,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
             }}
           >
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 4 }}>
+              <div className="session-exercise-head">
+                <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
                 {/* Leads the name, matching History's entry header -- glyph-only in its own pill
                     (`PrBadge`'s `pill` prop), not the wider icon+word badge this replaced.
                     flexShrink: 0 so a long name wraps around it instead of squeezing it. */}

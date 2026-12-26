@@ -11,7 +11,6 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
@@ -39,6 +38,7 @@ import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
 import { reviewState } from './playText';
+import { usePutAwayRun } from './usePutAwayRun';
 import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
 import Button from '../shared/Button';
@@ -105,9 +105,10 @@ export default function TimedReview() {
   const queryClient = useQueryClient();
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, activePersonId, setRestTimer, selectPerson, setLastTab } = useAppState();
-  const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
+  const { endRoutineFor, activePersonId, selectPerson, setLastTab } = useAppState();
+  const { openConfirm, setEndSheet, showToast } = useUI();
   const { exercises } = useExercises();
+  const putAwayRun = usePutAwayRun(queryClient);
 
   const defaultUnit = account?.defaultUnit || 'lb';
   const byId = useMemo(() => {
@@ -165,22 +166,7 @@ export default function TimedReview() {
   function discard() {
     openConfirm(
       `Nothing from this routine will be saved.${anySaved ? ' Sets saved during the workout stay in History.' : ''}`,
-      () => {
-        for (const p of here) {
-          endRoutineFor(p.personId, p.runKey);
-          // The workout this routine opened goes with it while nothing is in it (Duet run, Dec 8:
-          // everyone was left with "Session in progress · Nothing logged"). One that was already
-          // under way, or holds a set logged by hand, is left running.
-          if (p.freshWorkout && !liveWorkoutHasSets(p.personId, queryClient)) {
-            endWorkoutNow(
-              p.personId,
-              { clearRestTimer, clearAppRestTimer: () => setRestTimer({ personId: p.personId }) },
-              queryClient,
-            );
-          }
-        }
-        play.clear();
-      },
+      putAwayRun,
       { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true },
     );
   }

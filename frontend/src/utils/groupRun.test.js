@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYING, REVIEW, back, catchUp, createRun, currentPeople, done, end, pause, presentAt, skip, viewOf } from './timedPlay';
+import { metaText } from '../components/timed/playText';
 import {
   applySnapshot,
   followerRunFrom,
@@ -275,9 +276,9 @@ describe('what each phone says about the others', () => {
   it('names where each person is, and who was invited but has not joined (Duet, Dec 16)', () => {
     const lines = followerLines(view, { ...starterRun(), seg: 3 }, { heardAt: 5000, now: 5000, nameOf });
     expect(lines.map((l) => l.text)).toEqual([
-      'On Sam\'s phone · Step 3',
+      'On Sam\'s phone · Step 3 of 3',
       'Not connected',
-      'Left at step 2',
+      'Left · Step 2 of 3',
       'Invited, not here yet',
     ]);
     expect(lines[3].state).toBe('invited');
@@ -289,11 +290,23 @@ describe('what each phone says about the others', () => {
     const behind = { ...view, members: [{ personId: 2, followState: 'following', seg: 1, lastSeenAt: at(99_000), joinedAt: at(1) }] };
     const run = { ...starterRun(), seg: 2 };
     expect(followerLines(behind, run, { heardAt: 5000, now: 5000, nameOf }).map((l) => l.text)).toEqual([
-      `On Sam's phone · Step ${stepNumberAt(run, 2)}`,
+      `On Sam's phone · Step ${stepNumberAt(run, 2)} of 3`,
     ]);
     // Someone on their own is wherever THEY said they were.
     const own = { ...behind, members: [{ ...behind.members[0], followState: 'own' }] };
-    expect(followerLines(own, run, { heardAt: 5000, now: 5000, nameOf })[0].text).toBe(`On their own · Step ${stepNumberAt(run, 1)}`);
+    expect(followerLines(own, run, { heardAt: 5000, now: 5000, nameOf })[0].text).toBe(`On their own · Step ${stepNumberAt(run, 1)} of 3`);
+  });
+
+  // The player says "Round 2 of 2 · Step 1 of 3" on its header; the line under the names said "Step 4".
+  it("counts rounds the way the player's header does", () => {
+    const base = createRun({
+      key: 'g1', routineId: 5, routineName: 'Circuit', rounds: 2, steps: [1, 2].flatMap((round) => steps.map((s) => ({ ...s, section: 'main', round }))),
+      people: [{ personId: 1, runKey: 'r1', groupKey: 'g1' }], now: T0,
+    });
+    const run = { ...base, seg: 4 };
+    const sam = { ...view, members: [{ personId: 2, followState: 'following', seg: 4, lastSeenAt: at(99_000), joinedAt: at(1) }] };
+    expect(followerLines(sam, run, { heardAt: 5000, now: 5000, nameOf })[0].text).toBe(`On Sam's phone · ${metaText(viewOf(run, 5000))}`);
+    expect(metaText(viewOf(run, 5000))).toBe('Round 2 of 2 · Step 1 of 3');
   });
 
   it('leaves out someone the group only saw check in with a state it does not know', () => {
@@ -304,7 +317,7 @@ describe('what each phone says about the others', () => {
   it('says "On their own" for someone who went their own way, never "On Sam\'s phone" (Duet, Dec 16)', () => {
     const own = { ...view, members: [{ personId: 2, followState: 'own', seg: 3, lastSeenAt: at(99_000), joinedAt: at(1) }] };
     const [line] = followerLines(own, starterRun(), { heardAt: 0, now: 0, nameOf });
-    expect(line.text).toBe('On their own · Step 3');
+    expect(line.text).toBe('On their own · Step 3 of 3');
   });
 
   it('says "Finished on their own" for someone who left having reached the end alone (V151)', () => {

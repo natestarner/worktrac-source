@@ -91,23 +91,44 @@ export function formatDistance(distance, unit, { tight = false } = {}) {
   return `${formatDistanceNumber(distance)}${tight ? '' : ' '}${unit}`;
 }
 
-// The pace as { value, unit } ("8:54", "/mi"), or null when a half is missing. In `inUnit` when given,
+// The pace as numbers: { n, unit, style }, where `n` is whole seconds per `unit` (lower is better) or, for
+// a bike, miles or kilometers an hour to one decimal. Null when a half is missing. In `inUnit` when given,
 // else the set's own.
-export function paceParts({ distance, distanceUnit, durationSeconds } = {}, style, inUnit = distanceUnit) {
+export function paceNumber({ distance, distanceUnit, durationSeconds } = {}, style, inUnit = distanceUnit) {
   const seconds = Number(durationSeconds);
   if (!(Number(distance) > 0) || !(seconds > 0) || METERS_PER[distanceUnit] == null) return null;
   const meters = Number(distance) * METERS_PER[distanceUnit];
   const read = styleForSet({ distanceUnit }, style);
-  if (read === 'split') return { value: formatRestTime(Math.round((seconds * 500) / meters)), unit: '/500 m' };
+  if (read === 'split') return { n: Math.round((seconds * 500) / meters), unit: '/500 m', style: read };
   const per = inUnit === METERS ? MILES : inUnit;
   const count = meters / METERS_PER[per];
-  if (read === 'speed') return { value: (count / (seconds / 3600)).toFixed(1), unit: per === KILOMETERS ? 'km/h' : 'mph' };
-  return { value: formatRestTime(Math.round(seconds / count)), unit: `/${per}` };
+  if (read === 'speed') {
+    return { n: Number((count / (seconds / 3600)).toFixed(1)), unit: per === KILOMETERS ? 'km/h' : 'mph', style: read };
+  }
+  return { n: Math.round(seconds / count), unit: `/${per}`, style: read };
+}
+
+// The same as text: { value, unit } ("8:54", "/mi").
+export function paceParts(set, style, inUnit) {
+  const pace = paceNumber(set, style, inUnit);
+  return pace && { value: pace.style === 'speed' ? pace.n.toFixed(1) : formatRestTime(pace.n), unit: pace.unit };
 }
 
 export function formatPace(set, style, inUnit) {
   const parts = paceParts(set, style, inUnit);
   return parts && `${parts.value} ${parts.unit}`;
+}
+
+// Faster than anyone goes, so a slip in the distance or the time: 3.1 miles in 1:00 took the pace record
+// at 0:19 /mi (Claude's regression, 2026-12-26). In meters a second, each a little past the fastest there
+// is: the 100 m sprint is about 10.4, a 500 m row a little under 7.5, and a road bike's sprint about 21.
+const TOP_SPEED = { pace: 10.8, split: 8.4, speed: 27 };
+
+// Whether to ask before saving it. It only ever asks: a number the app doubts is still theirs to keep.
+export function isImplausiblePace(set, style) {
+  if (!hasDistance(set) || !(Number(set.durationSeconds) > 0)) return false;
+  const speed = (Number(set.distance) * METERS_PER[set.distanceUnit]) / Number(set.durationSeconds);
+  return speed > TOP_SPEED[styleForSet(set, style)];
 }
 
 // What its pace record is called: a bike's own display says speed.

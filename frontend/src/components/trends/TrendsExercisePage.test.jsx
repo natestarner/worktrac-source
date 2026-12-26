@@ -1,0 +1,230 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQuery } from '../../test/queryWrapper';
+import { CATALOG, NOW, dayAgo, every, hold, lift, run, statsReady } from '../../test/trendsHistory';
+import Whereabouts from '../../test/Whereabouts';
+import TrendsExercisePage from './TrendsExercisePage';
+import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
+
+vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: CATALOG }) }));
+vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
+
+let state;
+function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWindow = null, from, stats } = {}) {
+  state = {
+    activePersonId: 7,
+    trendsRangeWeeks: weeks,
+    setTrendsRange: vi.fn(),
+    trendsExerciseMetric: metric,
+    setTrendsExerciseMetric: vi.fn(),
+  };
+  useAppState.mockReturnValue(state);
+  useHistoryWindow.mockReturnValue({ historyWindow });
+  useStatsFromHistory.mockReturnValue({ ...statsReady(log, historyWindow), ...stats });
+  return renderWithQuery(
+    <MemoryRouter initialEntries={[{ pathname: `/app/trends/exercise/${id}`, state: from ? { from } : null }]}>
+      <Routes>
+        <Route path="/app/trends/exercise/:exerciseId" element={<TrendsExercisePage />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <Whereabouts />
+    </MemoryRouter>,
+  );
+}
+const whereabouts = () => JSON.parse(screen.getByTestId('whereabouts').textContent);
+const chart = () => within(screen.getByTestId('exercise-progress'));
+const records = () =>
+  within(screen.getByTestId('exercise-records')).getAllByRole('listitem').map((row) => row.textContent.replace(/\s+/g, ' ').trim());
+
+const BENCH = {
+  1: { 1: { sets: [lift(150, 5), lift(130, 8)], note: 'Belt on for the last one.' }, 3: [lift(0, 9)] },
+  8: { 1: [lift(140, 5)] },
+  15: { 1: { sets: [lift(145, 5)], note: 'Felt easy.' } },
+  22: { 1: [lift(135, 5)] },
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('an exercise’s page on Trends', () => {
+  it('opens on the latest workout, with its note and the way to it', () => {
+    renderPage(BENCH, 1);
+    expect(chart().getByRole('heading', { name: 'Latest · Dec 25' })).toBeInTheDocument();
+    expect(chart().getByTestId('exercise-figure')).toHaveTextContent('175 lb est. 1RM');
+    expect(chart().getByText('New PR')).toBeInTheDocument();
+    expect(chart().getByText('Belt on for the last one.')).toBeInTheDocument();
+    fireEvent.click(chart().getByRole('button', { name: /2 sets · best 150 lb × 5 See workout/ }));
+    expect(whereabouts()).toEqual({
+      pathname: '/app/history',
+      state: { historyDates: { from: dayAgo(1), to: dayAgo(1), backTo: 'Bench Press' } },
+    });
+  });
+
+  it('reads any workout along the line, from the keyboard too', () => {
+    renderPage(BENCH, 1);
+    const line = chart().getByRole('slider', { name: 'Workout on the chart' });
+    expect(line).toHaveAttribute('aria-valuenow', '4');
+    fireEvent.keyDown(line, { key: 'ArrowLeft' });
+    expect(chart().getByRole('heading', { name: 'Fri, Dec 18' })).toBeInTheDocument();
+    expect(line.getAttribute('aria-valuetext')).toMatch(/^Dec 18: .* lb$/);
+    // No note that day, so no note is left standing from another.
+    expect(chart().queryByText('Belt on for the last one.')).not.toBeInTheDocument();
+    fireEvent.keyDown(line, { key: 'ArrowLeft' });
+    expect(line.getAttribute('aria-valuetext')).toMatch(/new record$/);
+    expect(chart().getByText('Felt easy.')).toBeInTheDocument();
+    fireEvent.keyDown(line, { key: 'Home' });
+    expect(chart().getByText('The first on the chart.')).toBeInTheDocument();
+  });
+
+  it('reads the workout nearest a tap', () => {
+    renderPage(BENCH, 1);
+    const line = chart().getByRole('slider', { name: 'Workout on the chart' });
+    line.getBoundingClientRect = () => ({ left: 0, width: 300 });
+    fireEvent.pointerDown(line, { clientX: 95 });
+    expect(line).toHaveAttribute('aria-valuenow', '2');
+  });
+
+  it('marks records and notes on the line', () => {
+    renderPage(BENCH, 1);
+    expect(chart().getAllByTestId('exercise-dot').map((dot) => dot.hasAttribute('data-record'))).toEqual([false, true, false, true]);
+    expect(chart().getAllByTestId('note-mark')).toHaveLength(2);
+  });
+
+  it('shows its records whatever the range, each opening its workout', () => {
+    renderPage({ ...BENCH, 300: { 1: [lift(225, 1)] } }, 1);
+    expect(records()).toEqual([
+      expect.stringMatching(/^Best est\. 1RM Mar 1 225 lb 225 lb × 1$/),
+      expect.stringMatching(/^Heaviest weight Mar 1 225 lb × 1$/),
+      expect.stringMatching(/^Most volume in one workout Dec 25 1,790 lb$/),
+      expect.stringMatching(/^Best set volume Dec 25 1,040 lb$/),
+      expect.stringMatching(/^Most reps in a set Dec 25 8 reps at 130 lb$/),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: /^Heaviest weight/ }));
+    expect(whereabouts().state.historyDates).toMatchObject({ from: dayAgo(300), to: dayAgo(300) });
+  });
+
+  // Nate kept this row knowing its ends repeat two records (2026-12-26); three counts is when it says something new.
+  it('gives the best at each rep count once there are three', () => {
+    const { unmount } = renderPage(BENCH, 1);
+    expect(screen.queryByText(/Best at each rep count/i)).not.toBeInTheDocument();
+    unmount();
+    renderPage({ ...BENCH, 2: { 1: [lift(160, 3), lift(100, 12)] } }, 1);
+    const card = screen.getByText(/Best at each rep count/i).closest('.card');
+    expect(within(card).getAllByRole('listitem').map((li) => li.textContent.replace(/\s+/g, ' '))).toEqual([
+      '3 reps 160 Dec 24',
+      '5 reps 150 Dec 25',
+      '8 reps 130 Dec 25',
+      '12 reps 100 Dec 24',
+    ]);
+  });
+
+  it('goes to its history, and on to the next exercise', () => {
+    const { unmount } = renderPage(BENCH, 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Exercise history' }));
+    expect(whereabouts()).toEqual({
+      pathname: '/app/history',
+      state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } },
+    });
+    unmount();
+    renderPage(BENCH, 1, { from: 'prs' });
+    fireEvent.click(screen.getByRole('button', { name: /Next exercise Pull-up/ }));
+    expect(whereabouts()).toEqual({ pathname: '/app/trends/exercise/3', state: { from: 'prs' } });
+  });
+
+  it('names where Back goes', () => {
+    const { unmount } = renderPage(BENCH, 1, { from: 'history' });
+    expect(screen.getByRole('button', { name: /History$/ })).toBeInTheDocument();
+    unmount();
+    renderPage(BENCH, 1);
+    fireEvent.click(screen.getByRole('button', { name: /Trends$/ }));
+    expect(whereabouts().pathname).toBe('/app/trends');
+  });
+});
+
+describe('what each kind of exercise shows', () => {
+  const tiles = () => within(chart().getByRole('group', { name: 'Exercise metric' })).getAllByRole('button').map((b) => b.textContent);
+
+  it('a hold is times, never a weight or reps', () => {
+    renderPage({ 1: { 4: [hold(60), hold(75)] }, 5: { 4: [hold(60)] } }, 4);
+    expect(tiles()).toEqual(['1:15 Longest time', '2:15 Total time']);
+    expect(screen.getByTestId('exercise-progress')).not.toHaveTextContent(/lb|rep/);
+    expect(records()).toEqual([expect.stringMatching(/^Longest time/), expect.stringMatching(/^Most time in one workout/)]);
+  });
+
+  it('a run is distance, pace and time', () => {
+    renderPage({ 1: { 5: [run(3, 1500)] }, 5: { 5: [run(4, 2400)] } }, 5, { metric: 'bestPace' });
+    expect(tiles()).toEqual(['3 Distance', '8:20 Pace', '25:00 Time']);
+    expect(chart().getByText('1:40 faster')).toBeInTheDocument();
+    expect(chart().getByRole('button', { name: /1 set · 3 mi in 25:00/ })).toBeInTheDocument();
+    expect(records()[0]).toMatch(/^Longest distance Dec 21 4 mi/);
+  });
+
+  it('a bodyweight exercise is reps, and the metric chosen for lifts is left as it was', () => {
+    renderPage({ 1: { 3: [lift(0, 9)] }, 5: { 3: [lift(0, 8)] } }, 3, { metric: 'heaviest' });
+    expect(tiles()).toEqual(['9 Most reps', '9 Total reps']);
+    expect(state.setTrendsExerciseMetric).not.toHaveBeenCalled();
+    fireEvent.click(chart().getByRole('button', { name: /Total reps/ }));
+    expect(state.setTrendsExerciseMetric).toHaveBeenCalledWith('totalReps');
+  });
+});
+
+describe('when there is little or nothing to draw', () => {
+  it('says one workout is one workout', () => {
+    renderPage({ 1: { 1: [lift(135, 5)] } }, 1);
+    expect(chart().getByText('One workout here so far. Log it again to start the line.')).toBeInTheDocument();
+    expect(chart().queryByText('New PR')).not.toBeInTheDocument();
+    expect(screen.queryByText('Next exercise')).not.toBeInTheDocument();
+  });
+
+  it('says when it was last done, keeps its records, and offers everything', () => {
+    renderPage({ 120: { 1: [lift(135, 5)] } }, 1);
+    expect(chart().getByText('Not done in the last 12 weeks')).toBeInTheDocument();
+    expect(chart().getByText('The last time was Aug 28.')).toBeInTheDocument();
+    expect(records()).toHaveLength(5);
+    fireEvent.click(chart().getByRole('button', { name: 'See everything' }));
+    expect(state.setTrendsRange).toHaveBeenCalledWith(260);
+  });
+
+  it('knows an exercise nobody has logged, and an address that is no exercise', () => {
+    const { unmount } = renderPage(BENCH, 2);
+    expect(screen.getByText('Nothing logged for Calf Raise')).toBeInTheDocument();
+    unmount();
+    renderPage(BENCH, 'nonsense');
+    expect(screen.getByText('Nothing logged for this exercise')).toBeInTheDocument();
+  });
+
+  // The same honest answer Trends itself gives, on a device that has never held this person's History.
+  it('says it needs a connection rather than that nothing was logged', () => {
+    renderPage({}, 1, { stats: { digests: [], status: 'unavailable', isPaused: true } });
+    expect(screen.getByText('Trends need a connection')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing logged/)).not.toBeInTheDocument();
+  });
+
+  it('shows a skeleton only while History is on its way', () => {
+    renderPage({}, 1, { stats: { digests: [], status: 'loading' } });
+    expect(screen.getByTestId('trends-exercise-skeleton')).toBeInTheDocument();
+  });
+});
+
+it('says on Free that the records are the last 90 days’', () => {
+  const windowStart = new Date(NOW - 90 * 864e5).toISOString();
+  renderPage(every(5, 80, 0, () => ({ 1: [lift(160, 3), lift(150, 5), lift(100, 12)] })), 1, {
+    window: { windowStart, hiddenSessions: 3 },
+  });
+  expect(screen.getByRole('heading', { name: 'Records · last 90 days' })).toBeInTheDocument();
+  expect(screen.getByText(/Best at each rep count/i)).toHaveTextContent('last 90 days');
+});

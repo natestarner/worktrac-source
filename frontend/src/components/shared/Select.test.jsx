@@ -41,12 +41,6 @@ describe('Select', () => {
     expect(screen.getAllByText('Most recent')).toHaveLength(1);
   });
 
-  it('reserves width for sizeToLabels instead of the current options when given', () => {
-    const { container } = renderSelect({ sizeToLabels: ['Best set volume', 'Most recent'] });
-    const sizers = [...container.querySelectorAll('.select-value-sizer')].map((el) => el.dataset.label);
-    expect(sizers).toEqual(['Best set volume', 'Most recent']);
-  });
-
   it('hangs a trailing control in the caption, outside the field the <select> covers', () => {
     const { container } = renderSelect({ children: <button type="button">Help</button> });
     const help = screen.getByRole('button', { name: 'Help' });

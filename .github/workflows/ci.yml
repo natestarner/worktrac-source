@@ -70,6 +70,7 @@ jobs:
             marketing:
               - 'marketing/**'
               - 'scripts/check-marketing.sh'
+              - 'frontend/src/assets/device-iphone.jpg'
               - 'scripts/*site-origins*'
               - 'scripts/preview-marketing.sh'
               - 'e2e/marketing-tests/**'

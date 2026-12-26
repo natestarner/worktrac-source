@@ -7,6 +7,8 @@ import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.sessionexercisenote.SessionExerciseNote;
 import com.worktrac.backend.sessionexercisenote.SessionExerciseNoteRepository;
+import com.worktrac.backend.workoutsession.WorkoutSession;
+import com.worktrac.backend.workoutsession.WorkoutSessionRepository;
 import com.worktrac.backend.workoutset.WorkoutSet;
 import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import org.springframework.stereotype.Service;
@@ -45,6 +47,7 @@ public class StatsService {
     private static final int HEATMAP_DAYS = 182;
 
     private final WorkoutSetRepository workoutSetRepository;
+    private final WorkoutSessionRepository workoutSessionRepository;
     private final SessionExerciseNoteRepository sessionExerciseNoteRepository;
     private final PersonService personService;
     private final EpleyCalculator epleyCalculator;
@@ -56,11 +59,13 @@ public class StatsService {
     private final SessionVolume sessionVolume;
     private final Clock clock;
 
-    public StatsService(WorkoutSetRepository workoutSetRepository, SessionExerciseNoteRepository sessionExerciseNoteRepository,
+    public StatsService(WorkoutSetRepository workoutSetRepository, WorkoutSessionRepository workoutSessionRepository,
+                         SessionExerciseNoteRepository sessionExerciseNoteRepository,
                          PersonService personService, EpleyCalculator epleyCalculator,
                          SubscriptionService subscriptionService, SetMeasures setMeasures, SessionVolume sessionVolume,
                          Clock clock) {
         this.workoutSetRepository = workoutSetRepository;
+        this.workoutSessionRepository = workoutSessionRepository;
         this.sessionExerciseNoteRepository = sessionExerciseNoteRepository;
         this.personService = personService;
         this.epleyCalculator = epleyCalculator;
@@ -80,7 +85,7 @@ public class StatsService {
         // a fifth findByPerson_Id... call."
         List<WorkoutSet> all = workoutSetRepository.loadExerciseChronologically(person.getId(), exerciseId);
 
-        LastSessionDto lastSession = buildLastSession(all, exerciseId, excludeSessionId).orElse(null);
+        LastSessionDto lastSession = buildLastSession(all, person.getId(), exerciseId, excludeSessionId).orElse(null);
         BestDto best = bestSet(all).map(this::toBestDto).orElse(null);
         // Every record and volume below reads only sets whose weight was recorded (phase 5): "Last
         // time" above shows what was done, but an unknown weight ranks for nothing and adds no volume.
@@ -148,24 +153,31 @@ public class StatsService {
 
     // The sets from the most recent *other* session (excluding excludeSessionId) for
     // this person + exercise, passing over one with no numbers in it (a timed routine saved without
-    // any) while an earlier one has some. The device picks the same way
+    // any) while an earlier one has some. When the excluded one is a PAST workout being edited, "last"
+    // is the one before it, never one done since. The device picks the same way
     // (exerciseSummaryFromHistory.js#deriveLastSession).
     public Optional<LastSessionDto> getLastSession(Long personId, Long exerciseId, Long excludeSessionId) {
         return buildLastSession(workoutSetRepository.loadExerciseChronologically(personId, exerciseId),
-                exerciseId, excludeSessionId);
+                personId, exerciseId, excludeSessionId);
     }
 
     // The body of getLastSession, over a set list the caller has already loaded, so getSummary can
     // share one load across all four of its fields.
-    private Optional<LastSessionDto> buildLastSession(List<WorkoutSet> all, Long exerciseId, Long excludeSessionId) {
+    private Optional<LastSessionDto> buildLastSession(List<WorkoutSet> all, Long personId, Long exerciseId,
+                                                      Long excludeSessionId) {
+        Instant pastStartedAt = excludeSessionId == null ? null
+                : workoutSessionRepository.findByIdAndPerson_Id(excludeSessionId, personId)
+                        .filter(session -> session.getEndedAt() != null)
+                        .map(WorkoutSession::getStartedAt)
+                        .orElse(null);
+        List<WorkoutSet> earlier = all.stream()
+                .filter(s -> !s.getSession().getId().equals(excludeSessionId))
+                .filter(s -> pastStartedAt == null || s.getSession().getStartedAt().isBefore(pastStartedAt))
+                .toList();
         Long bestSessionId = null;
         java.time.Instant bestStartedAt = null;
-        boolean anyNumbers = all.stream().anyMatch(s ->
-                !s.getSession().getId().equals(excludeSessionId) && SetMeasures.hasNumbers(s));
-        for (WorkoutSet s : all) {
-            if (excludeSessionId != null && s.getSession().getId().equals(excludeSessionId)) {
-                continue;
-            }
+        boolean anyNumbers = earlier.stream().anyMatch(SetMeasures::hasNumbers);
+        for (WorkoutSet s : earlier) {
             if (anyNumbers && !SetMeasures.hasNumbers(s)) {
                 continue;
             }

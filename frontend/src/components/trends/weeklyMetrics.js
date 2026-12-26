@@ -1,9 +1,11 @@
 import { formatActiveTime } from '../../utils/activeTime';
+import { formatWhole } from '../../utils/formatSet';
+import { convertWeight } from '../../utils/formulas';
 
-// The five ways WeeklyMetricChart can plot a week. Split out of the component (and mirroring
-// exerciseMetrics.js, which was always its twin) so chartHelp.js can read a spec without importing
-// the chart -- the chart imports chartHelp, and a cycle between the two would leave one of these
-// tables undefined at module-evaluation time depending on which side loaded first.
+// The five ways the chart at the top of Trends (ActivityCard) can count a period, a week or a month. Split
+// out of the component (and mirroring exerciseMetrics.js, which was always its twin) so chartHelp.js can
+// read a spec without importing the chart -- the chart imports chartHelp, and a cycle between the two would
+// leave one of these tables undefined at module-evaluation time depending on which side loaded first.
 //
 // Workouts answers "did I show up", volume answers "how much load did I move", sets/reps answer
 // "how much work did I do". They disagree often: a heavy squat week can outweigh a whole week of
@@ -32,15 +34,14 @@ export const WEEKLY_METRICS = {
     dataKey: 'workoutCount',
     isWeight: false,
     barMeaning:
-      'Every bar counts separate workout sessions, not exercises and not sets. Two sessions in ' +
-      'the same day count as two.',
+      'Separate workouts are counted, not exercises and not sets. Two workouts in the same day count as two.',
   },
   volume: {
     label: 'Volume',
     dataKey: 'totalVolumeLb',
     isWeight: true,
     barMeaning:
-      'Volume is weight × reps, added up over every set of every exercise that week. A bodyweight ' +
+      'Volume is weight × reps, added up over every set of every exercise. A bodyweight ' +
       'set adds nothing (there is no weight on it), and neither does a Time exercise (it has no reps).',
   },
   sets: {
@@ -48,7 +49,7 @@ export const WEEKLY_METRICS = {
     dataKey: 'totalSets',
     isWeight: false,
     barMeaning:
-      'Every set you logged that week counts once, across every exercise, whatever the weight or ' +
+      'Every set you logged counts once, across every exercise, whatever the weight or ' +
       'the reps.',
   },
   reps: {
@@ -56,7 +57,7 @@ export const WEEKLY_METRICS = {
     dataKey: 'totalReps',
     isWeight: false,
     barMeaning:
-      'Every rep you logged that week, across every exercise, added up. A Time exercise counts as ' +
+      'Every rep you logged, across every exercise, added up. A Time exercise counts as ' +
       '0 reps. It is measured in seconds.',
   },
   time: {
@@ -68,7 +69,7 @@ export const WEEKLY_METRICS = {
     toChart: (seconds) => seconds / 60,
     formatValue: formatActiveTime,
     barMeaning:
-      'Active time is the time recorded on your sets that week, added up: holds, carries, runs, ' +
+      'Active time is the time recorded on your sets, added up: holds, carries, runs, ' +
       'rides and stretches. It never counts how long a workout was open, or rest between sets. Only ' +
       'sets that record a time add to it.',
   },
@@ -90,15 +91,47 @@ export function weeklyMetricSpec(metric) {
   return WEEKLY_METRICS[metric] || WEEKLY_METRICS.workouts;
 }
 
-// The chart's and the "?" sheet's heading. Most metrics are named by their pill; Time's pill is
-// short for room, and its heading says what it is.
+// The "?" sheet's heading. Most metrics are named by their pill; Time's pill is short for room, and its
+// heading says what it is.
 export function weeklyMetricTitle(spec) {
-  return `${spec.title ?? spec.label} per week`;
+  return spec.title ?? spec.label;
 }
 
-// Sets, reps and workouts are counts, and the tooltip says "3 sets" / "1 workout" by lowercasing
-// the option label -- which reads as "1 workouts" on the single most common value this chart has,
-// now that a week with one session is a bar rather than a whole separate chart's bar.
+// One period's, week's or month's number: `row` is any of them (utils/trendsPeriod.js).
+export const metricValue = (spec, row) => Number(row?.[spec.dataKey]) || 0;
+
+// The same number as the bars are drawn from: pounds in the household's unit, time in minutes.
+export function chartValue(spec, row, unit) {
+  const value = metricValue(spec, row);
+  if (spec.isWeight) return convertWeight(value, 'lb', unit);
+  return spec.toChart ? spec.toChart(value) : value;
+}
+
+// A number as { value, unit }: "7,840" "lb", "5" "workouts", "1 hr 12 min" with nothing after it.
+export function metricParts(spec, value, unit) {
+  if (spec.formatValue) return { value: value > 0 ? spec.formatValue(value) : '0 min', unit: '' };
+  if (spec.isWeight) return { value: formatWhole(convertWeight(value, 'lb', unit)), unit };
+  return { value: formatWhole(value), unit: countNoun(spec, value) };
+}
+
+export function metricReading(spec, value, unit) {
+  const parts = metricParts(spec, value, unit);
+  return parts.unit ? `${parts.value} ${parts.unit}` : parts.value;
+}
+
+// The same with no unit and never more than a few characters, for a fifth of a phone's width.
+export function metricBrief(spec, value, unit) {
+  if (spec.toChart) {
+    const minutes = Math.round(spec.toChart(value));
+    return minutes < 100 ? `${minutes} min` : `${Math.round(minutes / 60)} hr`;
+  }
+  const n = Math.round(spec.isWeight ? convertWeight(value, 'lb', unit) : value);
+  if (n >= 999500) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+  return n >= 10000 ? `${Math.round(n / 1000)}k` : formatWhole(n);
+}
+
+// Sets, reps and workouts are counts, named by lowercasing the option's label -- which would read as
+// "1 workouts" on the single most common value here.
 export function countNoun(spec, value) {
   const noun = spec.label.toLowerCase();
   return value === 1 ? noun.replace(/s$/, '') : noun;

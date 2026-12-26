@@ -44,7 +44,7 @@ const routine = {
 };
 
 // The card (the routines list hand-off, loop 1): Start is the round "Start <name>" on the card; Edit,
-// Copy to…, See report and Delete are in its ⋯ sheet; Reorder routines is in the sort sheet.
+// Copy to…, View progress and Delete are in its ⋯ sheet; Reorder routines is in the sort sheet.
 function startButtons() {
   return screen.queryAllByRole('button', { name: /^Start / });
 }
@@ -157,8 +157,8 @@ describe('RoutinesTab offline', () => {
     expect(menu.getByRole('button', { name: /^Copy to…/ })).toBeDisabled();
     expect(menu.getByRole('button', { name: /^Delete/ })).toBeDisabled();
     expect(menu.getByText('Editing a routine needs a connection.')).toBeInTheDocument();
-    // See report is a read, and works offline.
-    expect(menu.getByRole('button', { name: 'See report' })).not.toBeDisabled();
+    // View progress is a read, and works offline.
+    expect(menu.getByRole('button', { name: 'View progress' })).not.toBeDisabled();
     expect(screen.getByText(/Offline.*data as of/)).toBeInTheDocument();
   });
 
@@ -197,7 +197,7 @@ describe('RoutinesTab offline', () => {
     );
 
     expect(screen.getByText(/^Done 6 times · last /)).toBeInTheDocument();
-    fireEvent.click(openMenu('Push day').getByRole('button', { name: 'See report' }));
+    fireEvent.click(openMenu('Push day').getByRole('button', { name: 'View progress' }));
     expect(screen.getByText('report page')).toBeInTheDocument();
   });
 
@@ -743,7 +743,7 @@ describe('RoutinesTab family routines', () => {
     expect(menu.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Set targets' })).toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
-    expect(menu.getByRole('button', { name: 'See report' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
     closeSheet();
     menu = openMenu('Legs');
     expect(menu.getByRole('button', { name: 'Edit' })).toBeInTheDocument();

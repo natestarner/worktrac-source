@@ -4,11 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import { queryKeys } from '../../api/queryKeys';
 import { listRoster } from '../../api/roster';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
-import SectionLabel from '../shared/SectionLabel';
 import Card from '../shared/Card';
 import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import BackLink from '../shared/BackLink';
+import PageTitle from '../shared/PageTitle';
+import PersonCircle from '../shared/PersonCircle';
 import IconButton from '../shared/IconButton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconBell, IconBellOff, IconCheck } from '../shared/icons';
@@ -62,7 +63,7 @@ export default function RosterTab() {
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
 
-      <SectionLabel>{capitalize(vocab.member)}s</SectionLabel>
+      <PageTitle>{capitalize(vocab.member)}s</PageTitle>
 
       {isLoading && (
         <Card size="dense" style={{ marginBottom: 24 }}>
@@ -143,13 +144,13 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
           cursor: 'pointer',
           minHeight: 44,
           display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          gap: 'var(--space-2)',
+          alignItems: 'center',
+          gap: 'var(--space-3)',
           padding: 'var(--space-3)',
         }}
       >
-        <div style={{ minWidth: 0 }}>
+        <PersonCircle personId={entry.personId} size={36} />
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
             {entry.personName}
           </div>
@@ -163,9 +164,12 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
           )}
         </div>
         {/* The number a trainer scans down the column for. Rendered as its own element rather than
-            folded into the sentence above so the eye can run down it. */}
-        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>
-          {entry.sessionsInWindow} in 4 wks
+            folded into the sentence above so the eye can run down it, on two lines so whole words fit
+            beside a long name on a phone. */}
+        <div className="roster-row-count">
+          {entry.sessionsInWindow === 1 ? '1 workout' : `${entry.sessionsInWindow} workouts`}
+          {' '}
+          <span>in 4 weeks</span>
         </div>
       </button>
       <div className="roster-row-action">

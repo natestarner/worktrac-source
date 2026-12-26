@@ -5,7 +5,7 @@ import PersonCircle from '../shared/PersonCircle';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 // "Who's doing this?" (phase 2b of the timed and family routines plan): the question a FAMILY
-// routine asks when it starts. One row per person this login can log for, each a tick box; whoever
+// routine asks when it starts. One row per person this login can log for, each a tick; whoever
 // did the routine last time with the person starting it is ticked (just the starter the first time),
 // so a regular group is one tap. Start starts it for everyone ticked, each with their own routine
 // card, position and pills (AppStateContext's START_ROUTINE_TOGETHER). The X and Escape start
@@ -95,6 +95,7 @@ export default function WhoIsDoingThisSheet({
               {/* Named by the person alone, so the hint under a name never changes what its box is called. */}
               <input
                 type="checkbox"
+                className="pick-circle"
                 checked={ticked.has(String(p.id))}
                 onChange={() => toggle(p.id)}
                 aria-label={p.name}

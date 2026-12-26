@@ -54,9 +54,11 @@ public class EmailService {
     private final EmailClient emailClient;
     private final RegistrationAuditService auditService;
     private final String senderAddress;
+    // Each is templates/email/frame.html (the page, the band and the footer every email shares) around its
+    // own body, so how an email fits a phone is decided in one place.
+    private final String codeTemplate;
     private final String membershipInviteTemplate;
     private final String simpleNoticeTemplate;
-    private final String emailChangeCodeTemplate;
     private final String appUrl;
     // ⚠️ `appUrl` (APP_EMAIL_APP_URL) is configured in every environment as a full "open the app
     // here" link, NOT a bare origin -- lower and production both carry `.../app/log` (confirmed
@@ -70,10 +72,6 @@ public class EmailService {
     private final String appOrigin;
     private final String logoUrl;
     private final int codeExpirationMinutes;
-    private final String verificationCodeTemplate;
-    private final String registrationSuccessTemplate;
-    private final String passwordResetCodeTemplate;
-    private final String passwordResetSuccessTemplate;
     private final Pattern e2eNoopRecipientPattern;
 
     @Autowired
@@ -92,13 +90,11 @@ public class EmailService {
         this.appOrigin = originOf(appUrl);
         this.logoUrl = appOrigin + "/email/logo.png";
         this.codeExpirationMinutes = properties.getCodeExpirationMinutes();
-        this.verificationCodeTemplate = loadTemplate("templates/email/verification-code.html");
-        this.registrationSuccessTemplate = loadTemplate("templates/email/registration-success.html");
-        this.passwordResetCodeTemplate = loadTemplate("templates/email/password-reset-code.html");
-        this.passwordResetSuccessTemplate = loadTemplate("templates/email/password-reset-success.html");
-        this.membershipInviteTemplate = loadTemplate("templates/email/membership-invite.html");
-        this.simpleNoticeTemplate = loadTemplate("templates/email/simple-notice.html");
-        this.emailChangeCodeTemplate = loadTemplate("templates/email/email-change-code.html");
+        String frame = loadTemplate("templates/email/frame.html").replace("{{LOGO_URL}}", logoUrl);
+        this.codeTemplate = frame.replace("{{CONTENT}}", loadTemplate("templates/email/code.html"));
+        this.membershipInviteTemplate =
+                frame.replace("{{CONTENT}}", loadTemplate("templates/email/membership-invite.html"));
+        this.simpleNoticeTemplate = frame.replace("{{CONTENT}}", loadTemplate("templates/email/simple-notice.html"));
         String noopPattern = properties.getE2eNoopRecipientPattern();
         this.e2eNoopRecipientPattern = (noopPattern == null || noopPattern.isBlank())
                 ? null
@@ -109,30 +105,24 @@ public class EmailService {
     // alongside VERIFICATION_EMAIL_SENT so a later Event Grid delivery report (which only
     // carries a messageId, not this email's context) can be matched back to this send.
     public String sendVerificationCode(String toEmail, String code) {
-        String html = verificationCodeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{CODE_PART_1}}", code.substring(0, 3))
-                .replace("{{CODE_PART_2}}", code.substring(3))
-                .replace("{{EXPIRATION_MINUTES}}", String.valueOf(codeExpirationMinutes));
+        String html = codeHtml(code, "Your sign-up code", "Enter it in Huddle to confirm your email.",
+                "Didn't try to sign up? You can ignore this email.");
 
         return send(toEmail, "Your Huddle verification code", plainTextVerificationCode(code), html);
     }
 
     public String sendRegistrationSuccess(String toEmail) {
-        String html = registrationSuccessTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{APP_URL}}", appUrl);
+        String html = noticeHtml("You're all set", "Add the people you train with, pick an exercise, and log"
+                + " your first set. Everyone keeps their own weights, history and records.", "Open Huddle", appUrl);
 
         return send(toEmail, "You're all set! Your Huddle account is confirmed",
-                "Your Huddle account is confirmed and ready to go. Open the app: " + appUrl, html);
+                "You're all set. Add the people you train with, pick an exercise, and log your first set."
+                        + " Everyone keeps their own weights, history and records. Open Huddle: " + appUrl, html);
     }
 
     public String sendPasswordResetCode(String toEmail, String code) {
-        String html = passwordResetCodeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{CODE_PART_1}}", code.substring(0, 3))
-                .replace("{{CODE_PART_2}}", code.substring(3))
-                .replace("{{EXPIRATION_MINUTES}}", String.valueOf(codeExpirationMinutes));
+        String html = codeHtml(code, "Your password reset code", "Enter it in Huddle to choose a new password.",
+                "Didn't ask to reset it? Your password hasn't changed, and you can ignore this email.");
 
         return send(toEmail, "Your Huddle password reset code", plainTextPasswordResetCode(code), html);
     }
@@ -167,10 +157,9 @@ public class EmailService {
         String buttonLabel = recipientHasAccount ? "Join " + accountName : "Set up my login";
 
         String html = membershipInviteTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
                 .replace("{{JOIN_URL}}", joinUrl)
                 .replace("{{ACTION_SENTENCE}}", actionSentence)
-                .replace("{{BUTTON_LABEL}}", buttonLabel)
+                .replace("{{BUTTON_LABEL}}", escapeHtml(buttonLabel))
                 // Every one of these is somebody's typed text reaching an HTML document, so it is
                 // escaped rather than interpolated raw. OWNER_NAME and PERSON_NAME are person
                 // names and HOUSEHOLD_NAME is an account name -- all free text the household chose.
@@ -189,6 +178,28 @@ public class EmailService {
                 + " remove your login, but cannot see or set your password.";
 
         return send(toEmail, ownerName + " set up a Huddle login for you", plain, html);
+    }
+
+    // A six-digit code: the heading and one line, then the code, so nothing has to be read or scrolled
+    // past to reach it. The two halves copy as six digits (verificationCode.js takes a gap anyway).
+    private String codeHtml(String code, String heading, String body, String note) {
+        return codeTemplate
+                .replace("{{HEADING}}", heading)
+                .replace("{{BODY}}", body)
+                .replace("{{NOTE}}", note)
+                .replace("{{CODE_PART_1}}", code.substring(0, 3))
+                .replace("{{CODE_PART_2}}", code.substring(3))
+                .replace("{{EXPIRATION_MINUTES}}", String.valueOf(codeExpirationMinutes));
+    }
+
+    // Every email that is a heading, a few sentences and at most one button. `headingHtml` and `bodyHtml`
+    // are HTML (some need a paragraph break or a bold), so escaping the names in them is the CALLER's job.
+    // No `ctaUrl` drops the button: a login that no longer exists has nowhere to open.
+    private String noticeHtml(String headingHtml, String bodyHtml, String ctaLabel, String ctaUrl) {
+        String template = ctaUrl == null
+                ? simpleNoticeTemplate.replaceAll("(?s)<!--CTA-->.*?<!--/CTA-->", "")
+                : simpleNoticeTemplate.replace("{{CTA_URL}}", ctaUrl).replace("{{CTA_LABEL}}", ctaLabel);
+        return template.replace("{{HEADING}}", headingHtml).replace("{{BODY}}", bodyHtml);
     }
 
     // Minimal, and deliberately not a dependency: these values land in attribute-free text nodes
@@ -212,16 +223,13 @@ public class EmailService {
      */
     public String sendAddedToHousehold(String toEmail, String personName, String accountName,
                                         String ownerName) {
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", escapeHtml("You're in " + accountName))
-                .replace("{{BODY}}", escapeHtml("You're now logging as " + personName + " in "
+        String html = noticeHtml(escapeHtml("You're in " + accountName),
+                escapeHtml("You're now logging as " + personName + " in "
                         + accountName + ". " + ownerName + " can see your workouts and can remove"
                         + " your login, but cannot see or set your password.")
                         + "<br><br>You can leave this household at any time from Profile &rarr; "
-                        + "Leave household.")
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+                        + "Leave household.",
+                "Open Huddle", appUrl);
 
         return send(toEmail, "You've joined " + accountName + " on Huddle",
                 "You're now logging as " + personName + " in " + accountName + ". "
@@ -241,16 +249,13 @@ public class EmailService {
      */
     public String sendInviteAccepted(String toEmail, String memberEmail, String personName,
                                       String accountName) {
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", escapeHtml(personName + " has a login now"))
-                .replace("{{BODY}}", escapeHtml(memberEmail) + " accepted your invitation and can now"
+        String html = noticeHtml(escapeHtml(personName + " has a login now"),
+                escapeHtml(memberEmail) + " accepted your invitation and can now"
                         + " sign in as " + escapeHtml(personName) + " in "
                         + escapeHtml(accountName) + ".<br><br>If that address is not who you meant"
                         + " to invite, remove the login from Profile &rarr; Logins straight away —"
-                        + " they can see everyone's workouts.")
-                .replace("{{CTA_URL}}", appOrigin + "/app/profile")
-                .replace("{{CTA_LABEL}}", "Review logins");
+                        + " they can see everyone's workouts.",
+                "Review logins", appOrigin + "/app/profile");
 
         return send(toEmail, personName + " accepted their Huddle login",
                 memberEmail + " accepted your invitation and can now sign in as " + personName
@@ -302,15 +307,7 @@ public class EmailService {
 
         // A deleted login gets no "Open Huddle": it would open a sign-in that can only fail
         // (sendAccountDeleted's rule).
-        String template = loginDeleted
-                ? simpleNoticeTemplate.replaceAll("(?s)<!--CTA-->.*?<!--/CTA-->", "")
-                : simpleNoticeTemplate;
-        String html = template
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", escapeHtml(heading))
-                .replace("{{BODY}}", escapeHtml(body))
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+        String html = noticeHtml(escapeHtml(heading), escapeHtml(body), "Open Huddle", loginDeleted ? null : appUrl);
 
         return send(toEmail, heading, loginDeleted ? body : body + " " + appUrl, html);
     }
@@ -378,12 +375,7 @@ public class EmailService {
             default -> throw new IllegalArgumentException("Unknown security notice " + event.kind());
         }
 
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", body)
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+        String html = noticeHtml(heading, body, "Open Huddle", appUrl);
 
         String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", "")
                 .replace("&rarr;", "→")) + "\n\n" + appUrl;
@@ -392,11 +384,9 @@ public class EmailService {
 
     /** The code that proves a new sign-in email (EmailChangeService.start / resend), to that address. */
     public String sendEmailChangeCode(String toEmail, String code) {
-        String html = emailChangeCodeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{CODE_PART_1}}", code.substring(0, 3))
-                .replace("{{CODE_PART_2}}", code.substring(3))
-                .replace("{{EXPIRATION_MINUTES}}", String.valueOf(codeExpirationMinutes));
+        String html = codeHtml(code, "Confirm your new email",
+                "Enter this code in Huddle to make this the email your login uses.",
+                "Didn't ask for this? Nothing changes unless the code is entered, and you can ignore this email.");
 
         return send(toEmail, "Your Huddle email confirmation code",
                 "Your code to confirm this as your Huddle email is " + code + ". It expires in "
@@ -441,12 +431,7 @@ public class EmailService {
                 + " your old password.<br><br>"
                 + "If you made this change, there's nothing to do. Questions? Email " + support + ".";
 
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", body)
-                .replace("{{CTA_URL}}", url)
-                .replace("{{CTA_LABEL}}", "This wasn't me: secure my account");
+        String html = noticeHtml(heading, body, "This wasn't me: secure my account", url);
 
         String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", "")
                 .replace("use the button below", "open this link")
@@ -464,12 +449,7 @@ public class EmailService {
                 + "<br><br>We also told your old address, in case the change wasn't yours.<br><br>"
                 + RESET_IF_NOT_YOU;
 
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", body)
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+        String html = noticeHtml(heading, body, "Open Huddle", appUrl);
 
         String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", ""))
                 + "\n\n" + appUrl;
@@ -531,15 +511,7 @@ public class EmailService {
         }
 
         // A login that was deleted gets no "Open Huddle": it would open a sign-in that can only fail.
-        String template = event.loginRemains()
-                ? simpleNoticeTemplate
-                : simpleNoticeTemplate.replaceAll("(?s)<!--CTA-->.*?<!--/CTA-->", "");
-        String html = template
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle")
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", body.toString());
+        String html = noticeHtml(heading, body.toString(), "Open Huddle", event.loginRemains() ? appUrl : null);
 
         String plain = unescapeHtml(body.toString().replace("<br><br>", "\n\n").replace("<b>", "")
                 .replace("</b>", "").replace("&rarr;", "→")
@@ -582,12 +554,7 @@ public class EmailService {
                 + " Huddle sign-in screen. That signs out every device and disconnects every AI app"
                 + " connected from your login.";
 
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", body)
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+        String html = noticeHtml(heading, body, "Open Huddle", appUrl);
 
         String plain = unescapeHtml(body.replace("<br><br>", "\n\n").replace("<b>", "").replace("</b>", "")
                 .replace("&rarr;", "→")) + "\n\n" + appUrl;
@@ -656,12 +623,7 @@ public class EmailService {
         String heading = who + " started " + routine;
         String body = who + " just started " + routine + " and wants you to do it together."
                 + " Follow along on your own phone: you'll see each step and the timer as " + who + " runs it.";
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", body)
-                .replace("{{CTA_URL}}", followUrl)
-                .replace("{{CTA_LABEL}}", "Follow along");
+        String html = noticeHtml(heading, body, "Follow along", followUrl);
         String plain = unescapeHtml(body) + "\n\nFollow along: " + followUrl;
         return send(toEmail, unescapeHtml(heading), plain, html);
     }
@@ -687,13 +649,10 @@ public class EmailService {
                                    String ctaUrl) {
         String why = "You're getting this because " + who + " trains you on Huddle.";
         String settingsUrl = appOrigin + "/app/settings/reminders";
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", heading)
-                .replace("{{BODY}}", message + "<br><br>" + why
-                        + " <a href=\"" + settingsUrl + "\">Turn these off</a>.")
-                .replace("{{CTA_URL}}", ctaUrl)
-                .replace("{{CTA_LABEL}}", ctaLabel);
+        String html = noticeHtml(heading,
+                message + "<br><br>" + why
+                        + " <a href=\"" + settingsUrl + "\">Turn these off</a>.",
+                ctaLabel, ctaUrl);
         String plain = unescapeHtml(message + "\n\n" + why) + "\n\n" + ctaLabel + ": " + ctaUrl
                 + "\n\nTurn these off: " + settingsUrl;
         return send(toEmail, unescapeHtml(heading), plain, html);
@@ -728,13 +687,10 @@ public class EmailService {
     public String sendPlusWelcome(String toEmail, BillingPlan plan) {
         UpgradeCopy copy = upgradeCopy(plan);
 
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", escapeHtml(copy.heading()))
-                .replace("{{BODY}}", escapeHtml(copy.body())
-                        + "<br><br>Thanks for keeping Huddle going.")
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+        String html = noticeHtml(escapeHtml(copy.heading()),
+                escapeHtml(copy.body())
+                        + "<br><br>Thanks for keeping Huddle going.",
+                "Open Huddle", appUrl);
 
         return send(toEmail, copy.heading(),
                 copy.body() + " Thanks for keeping Huddle going. Open Huddle: " + appUrl,
@@ -773,20 +729,19 @@ public class EmailService {
      * a refund or a duplicate subscription rather than a welcome.
      */
     public String sendBillingNotice(String toEmail, String heading, String body) {
-        String html = simpleNoticeTemplate
-                .replace("{{LOGO_URL}}", logoUrl)
-                .replace("{{HEADING}}", escapeHtml(heading))
-                .replace("{{BODY}}", escapeHtml(body))
-                .replace("{{CTA_URL}}", appUrl)
-                .replace("{{CTA_LABEL}}", "Open Huddle");
+        String html = noticeHtml(escapeHtml(heading), escapeHtml(body), "Open Huddle", appUrl);
         return send(toEmail, heading, body + " Open Huddle: " + appUrl, html);
     }
 
     public String sendPasswordResetSuccess(String toEmail) {
-        String html = passwordResetSuccessTemplate.replace("{{LOGO_URL}}", logoUrl);
+        String html = noticeHtml("Your password was changed", "The password on your Huddle account was just"
+                + " reset. If this was you, there's nothing to do.<br><br>If it wasn't, someone else may have"
+                + " access to your account, so reset your password again right away.", null, null);
 
         return send(toEmail, "Your Huddle password was changed",
-                "The password on your Huddle account was just reset. If this wasn't you, reset it again right away.",
+                "The password on your Huddle account was just reset. If this was you, there's nothing to do. If it"
+                        + " wasn't, someone else may have access to your account, so reset your password again"
+                        + " right away.",
                 html);
     }
 
@@ -942,7 +897,7 @@ public class EmailService {
     }
 
     private String plainTextVerificationCode(String code) {
-        return "Your verification code is " + code + ". It expires in " + codeExpirationMinutes + " minutes.";
+        return "Your sign-up code is " + code + ". It expires in " + codeExpirationMinutes + " minutes.";
     }
 
     private String plainTextPasswordResetCode(String code) {

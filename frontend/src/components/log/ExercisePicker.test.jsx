@@ -218,7 +218,7 @@ describe('ExercisePicker routine quick-start row', () => {
   it('offers "View all" with four routines, and not with one', () => {
     const { unmount } = renderPicker({ routines: routines(4) });
     expect(screen.getByText('Routine 4')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View all 4 routines' })).toHaveTextContent('View all');
+    expect(screen.getByRole('button', { name: 'View all 4 routines' })).toHaveTextContent('View all 4');
     unmount();
 
     renderPicker({ routines: routines(1) });
@@ -263,20 +263,53 @@ describe('ExercisePicker routine quick-start row', () => {
     });
   });
 
-  it('shows the first four in the person\u2019s order beyond that, and "View all" opens the Routines tab', () => {
-    renderPicker({ routines: routines(14) });
+  // Four cards and then nothing looked like every routine there was (Nate, 2026-12-26).
+  it('ends on a card for the rest, naming the next three, which opens the Routines tab', () => {
+    const { container } = renderPicker({ routines: routines(14) });
 
+    expect(container.querySelectorAll('.picker-routines > .routine-card')).toHaveLength(4);
     expect(screen.getByText('Routine 4')).toBeInTheDocument();
-    expect(screen.queryByText('Routine 5')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Show all .* routines/ })).not.toBeInTheDocument();
+    const rest = screen.getByRole('button', { name: 'All 14 routines' });
+    expect(container.querySelector('.picker-routines').lastElementChild).toBe(rest);
+    expect([...rest.querySelectorAll('.all-routines-name')].map((n) => n.textContent)).toEqual([
+      'Routine 5',
+      'Routine 6',
+      'Routine 7',
+    ]);
+    expect(rest).toHaveTextContent('and 7 more');
 
+    fireEvent.click(rest);
+    expect(mockNavigate).toHaveBeenCalledWith('/app/routines');
+    mockNavigate.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'View all 14 routines' }));
     expect(mockNavigate).toHaveBeenCalledWith('/app/routines');
   });
 
-  it('lays the cards in one sideways row', () => {
-    const { container } = renderPicker({ routines: routines(6) });
-    expect(container.querySelectorAll('.picker-routines > .routine-card')).toHaveLength(4);
+  it('shows all five of five, and never a last card that hides just one', () => {
+    const { container, unmount } = renderPicker({ routines: routines(5) });
+    expect(container.querySelectorAll('.picker-routines > .routine-card')).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: /^All \d+ routines/ })).not.toBeInTheDocument();
+    unmount();
+
+    renderPicker({ routines: routines(6) });
+    const rest = screen.getByRole('button', { name: 'All 6 routines' });
+    expect([...rest.querySelectorAll('.all-routines-name')].map((n) => n.textContent)).toEqual(['Routine 5', 'Routine 6']);
+    expect(rest).not.toHaveTextContent('more');
+  });
+
+  // Back from the Routines tab, the row is where it was left; the next person's starts at its start.
+  it('keeps its place for the person who swiped it, and only for them', () => {
+    const row = (view) => view.container.querySelector('.picker-routines');
+    const first = renderPicker({ routines: routines(6), personId: 71 });
+    row(first).scrollLeft = 520;
+    fireEvent.scroll(row(first));
+    first.unmount();
+
+    const other = renderPicker({ routines: routines(6), personId: 72 });
+    expect(row(other).scrollLeft).toBe(0);
+    other.unmount();
+
+    expect(row(renderPicker({ routines: routines(6), personId: 71 })).scrollLeft).toBe(520);
   });
 
   // The card's round Start starts it; its name opens the routine's page (the routines list hand-off).

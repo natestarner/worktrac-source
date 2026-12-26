@@ -115,6 +115,35 @@ class GlobalExceptionHandlerTest {
         assertEquals(500, response.getBody().status());
     }
 
+    // Someone leaving the page mid-answer was a 500 and a row on the Errors tab each time (Claude's
+    // regression, 2026-12-26). Spring wraps Tomcat's exception, so the wrapped form is the usual one.
+    @Test
+    void aClientThatLeftIsNotAServerError() {
+        java.io.IOException brokenPipe = new java.io.IOException("Broken pipe");
+        org.apache.catalina.connector.ClientAbortException left =
+                new org.apache.catalina.connector.ClientAbortException(brokenPipe);
+
+        org.junit.jupiter.api.Assertions.assertNull(handler.handleUnexpected(left, requestTo("/api/exercises")));
+        org.junit.jupiter.api.Assertions.assertNull(handler.handleUnexpected(
+                new org.springframework.http.converter.HttpMessageNotWritableException("Could not write JSON", left),
+                requestTo("/api/people/7/history")));
+        org.junit.jupiter.api.Assertions.assertNull(handler.handleUnexpected(
+                new org.springframework.web.context.request.async.AsyncRequestNotUsableException("Response not usable", brokenPipe),
+                requestTo("/api/exercises")));
+        verifyNoInteractions(serverErrorRecorder);
+    }
+
+    // The same words from a service WE called are a real failure, and stay on the tab.
+    @Test
+    void aConnectionWeLostToSomeoneElseIsStillAServerError() {
+        HttpServletRequest request = requestTo("/api/billing/checkout");
+        IllegalStateException stripe =
+                new IllegalStateException("Stripe call failed", new java.io.IOException("Connection reset by peer"));
+
+        assertEquals(500, handler.handleUnexpected(stripe, request).getStatusCode().value());
+        verify(serverErrorRecorder).record(ServerErrorRecorder.Kind.SERVER, 500, request, stripe);
+    }
+
     // Spring's own request failures carry their status. They used to reach the catch-all above and
     // become a 500 and an Errors-tab row each; now they answer that status and record nothing.
     @Test

@@ -78,7 +78,7 @@ hashed into every month, so when either changes every device re-downloads once:
 - **`HistoryEpoch.FORMAT_VERSION`**, bumped in the same change as anything that alters History's
   content or shape without touching rows: a new field in the DTOs, a column a migration backfills (a
   metadata-only `ADD` leaves `row_version` alone), a change to ordering or rounding in the builder.
-  `HistoryFingerprintTest`'s DTO-shape guard says so when it fails.
+  `HistoryFingerprintTest`'s DTO-shape guard says so when it fails. Format 4 (2026-12-26) added each workout's `runs`.
 - **The database's `create_date`.** A point-in-time restore or a copy is a new database whose
   `row_version` counter carries on from the backup's value, so it hands out numbers devices have
   already seen, and a month could reach a count and sum a device already holds with different rows

@@ -111,32 +111,35 @@ test.describe('Routine reordering', () => {
   // The Log picker shows only the first four routines, so the arrangement set on the Routines tab
   // is exactly what decides which four those are. That coupling is the whole reason reordering
   // was worth building.
-  test('the Log picker quick-start shows the first four in the persons own order', async ({ page, request }) => {
+  test('the Log picker quick-start shows the first four in the persons own order, then a card for the rest', async ({ page, request }) => {
     await registerHousehold(page, request, 'Remy');
-    await seedRoutines(page, request, ROUTINE_NAMES);
+    await seedRoutines(page, request, [...ROUTINE_NAMES, 'Foxtrot']);
 
     await page.getByRole('link', { name: 'Routines' }).click();
     await enterReorder(page);
 
     // Keyboard here rather than a drag -- this test is about the picker, and the pointer path is
     // already proven above.
-    await page.getByRole('button', { name: 'Reorder: Echo (5 of 5)' }).focus();
+    await page.getByRole('button', { name: 'Reorder: Echo (5 of 6)' }).focus();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
-    await expect(page.getByRole('button', { name: 'Reorder: Echo (1 of 5)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reorder: Echo (1 of 6)' })).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();
 
     await page.getByRole('link', { name: 'Log' }).click();
 
     await expect(page.getByRole('button', { name: 'Echo', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Charlie', exact: true })).toBeVisible();
-    // Fifth in the new order, so it is not in the row; "View all 5 routines" goes to the Routines tab,
-    // which lists every one (Duet loop 4: no expand-in-place for routines).
+    // Fifth and sixth in the new order: not cards of their own, but named on the last card, which goes to
+    // the Routines tab with every one (Nate, 2026-12-26).
     await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);
+    const rest = page.getByRole('button', { name: 'All 6 routines', exact: true });
+    await expect(rest).toContainText('Delta');
+    await expect(rest).toContainText('Foxtrot');
 
-    await page.getByRole('button', { name: 'View all 5 routines' }).click();
+    await rest.click();
     await expect(page).toHaveURL(/\/app\/routines$/);
     await expect(page.getByRole('button', { name: 'Start Delta', exact: true })).toBeVisible();
   });
@@ -183,7 +186,7 @@ test.describe('Routine reordering', () => {
   // which put a fifth routine out of sight on the Log tab until reordered.
   test('a newly created routine goes to the top of the list', async ({ page, request }) => {
     await registerHousehold(page, request, 'Tove');
-    await seedRoutines(page, request, ['Alpha', 'Bravo', 'Charlie', 'Delta']);
+    await seedRoutines(page, request, ROUTINE_NAMES);
 
     await page.getByRole('link', { name: 'Routines' }).click();
     await startNewRoutine(page);
@@ -191,10 +194,10 @@ test.describe('Routine reordering', () => {
     await addExerciseToRoutine(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    const expected = ['Zulu', 'Alpha', 'Bravo', 'Charlie', 'Delta'];
+    const expected = ['Zulu', ...ROUTINE_NAMES];
     await expect.poll(() => visibleRoutineOrder(page, expected)).toEqual(expected);
 
-    // The Log picker reads the same order: the new one is on screen, the fifth is not.
+    // The Log picker reads the same order: the new one is on screen, the fifth has no card.
     await page.getByRole('link', { name: 'Log' }).click();
     await expect(page.getByRole('button', { name: 'Zulu', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Delta', exact: true })).toHaveCount(0);

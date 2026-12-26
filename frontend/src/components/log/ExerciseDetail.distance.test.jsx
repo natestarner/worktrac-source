@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
@@ -106,6 +106,24 @@ describe('logging cardio with a distance', () => {
     expect(showCelebration).not.toHaveBeenCalled();
   });
 
+  // 3.1 miles in 1:00 was saved, and took the pace record (Claude's regression, 2026-12-26).
+  it('asks before logging a pace nobody goes, and logs it when told to', async () => {
+    getExerciseSummary.mockResolvedValue(summary(set(3.1, 60)));
+    await open(<Screen />);
+    expect(await screen.findByLabelText('Distance (mi)')).toHaveValue('3.1');
+    logSet();
+    const { openConfirm, startRestTimer } = useUI();
+    expect(openConfirm).toHaveBeenCalledWith(
+      '3.1 mi in 1:00 is 0:19 /mi. That looks too fast, so check the distance and the time.',
+      expect.any(Function),
+      expect.objectContaining({ title: 'Is that pace right?', confirmLabel: 'Log it anyway', destructive: false }),
+    );
+    expect(startRestTimer).not.toHaveBeenCalled();
+    expect(logLiveSet).not.toHaveBeenCalled();
+    act(() => openConfirm.mock.calls[0][1]());
+    await waitFor(() => expect(logged()).toMatchObject({ durationSeconds: 60, distance: 3.1 }));
+  });
+
   it('lets the distance be left out', async () => {
     await open(<Screen />);
     const box = await screen.findByLabelText('Distance (mi)');
@@ -134,10 +152,10 @@ describe('logging cardio with a distance', () => {
     expect(screen.getByRole('status')).toHaveTextContent('This would be a Longest distance PR');
     logSet();
     expect(showCelebration).toHaveBeenCalledWith(
-      expect.objectContaining({ 
+      expect.objectContaining({
         prs: [
-          { type: 'longestDistance', valueText: '4.3 mi', caption: '36:30 · 8:29 /mi' },
-          { type: 'bestPace', label: 'Best pace', valueText: '8:29 /mi', caption: '4.3 mi in 36:30' },
+          { type: 'longestDistance', valueText: '4.3 mi', caption: '36:30 · 8:29 /mi', gain: { words: '0.1 mi', short: '+0.1 mi' } },
+          { type: 'bestPace', label: 'Best pace', valueText: '8:29 /mi', caption: '4.3 mi in 36:30', gain: { words: '14 seconds per mile', short: '0:14 faster' } },
         ],
       }),
     );

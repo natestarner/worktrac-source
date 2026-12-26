@@ -65,7 +65,7 @@ describe('previewing an exercise', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('img', { name: 'Front of the body' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Settings page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'App settings' })).toBeTruthy();
   });
 
   it('changes the person’s body figure, the same preference as the Log screen', () => {

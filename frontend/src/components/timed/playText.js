@@ -36,15 +36,6 @@ export function clockCaption(view, { following = false } = {}) {
   return `of ${formatRestTime(Math.round(view.totalMs / 1000))}`;
 }
 
-// "12:30 left", "12:30 left + 2 untimed", "2 untimed left".
-export function routineLeftText(view) {
-  if (!view) return '';
-  const seconds = Math.ceil(view.routineLeftMs / 1000);
-  const untimed = view.untimedLeft > 0 ? `${view.untimedLeft} untimed` : null;
-  if (seconds <= 0) return untimed ? `${untimed} left` : 'Last step';
-  return untimed ? `${formatRestTime(seconds)} left + ${untimed}` : `${formatRestTime(seconds)} left`;
-}
-
 // "Round 2 of 3 · Step 2 of 5" (the get-ready counts as the first step's).
 export function stepCountText(view) {
   if (!view) return '';
@@ -97,11 +88,15 @@ export function metaText(view) {
   return `${place ? `${place} · ` : ''}Step ${view.stepInPart} of ${view.stepsInPart}`;
 }
 
-// "-12:40 + 2 untimed": what is left, under the progress bar.
+// "About 12 min left": what is left, under the progress bar and in its spoken name. A person's words,
+// not a countdown ("-1:53 + 9 untimed"; Nate, 2.4 regression): the big clock counts this step. Steps
+// with no time of their own aren't in it, so a routine with only those left counts them instead.
 export function leftShortText(view) {
   if (!view) return '';
   const seconds = Math.ceil(view.routineLeftMs / 1000);
-  return `-${formatRestTime(seconds)}${view.untimedLeft > 0 ? ` + ${view.untimedLeft} untimed` : ''}`;
+  if (seconds >= 60) return `About ${Math.round(seconds / 60)} min left`;
+  if (seconds > 0) return 'Under 1 min left';
+  return view.untimedLeft > 1 ? `${view.untimedLeft} steps left` : 'Last step';
 }
 
 // A step's name with its note, for one-line places: "Side plank, left side".

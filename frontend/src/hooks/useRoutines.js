@@ -3,6 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRoutines } from '../api/routines';
 import { queryKeys } from '../api/queryKeys';
 
+// One array, so a memo keyed on the list is not remade by every render before it has loaded.
+const NO_ROUTINES = [];
+
 // Refresh every routine list this device holds after a routine write: CANCEL, then invalidate.
 // TanStack joins a refetch to a FIRST load already in flight instead of starting a new one, so an
 // invalidation that lands mid-first-load is swallowed: the load's answer, asked for before the save,
@@ -34,7 +37,7 @@ export function useRoutines(personId) {
   const refetch = useCallback(() => refreshRoutineLists(queryClient), [queryClient]);
 
   return {
-    routines: query.data ?? [],
+    routines: query.data ?? NO_ROUTINES,
     loading: query.isLoading,
     // Never held on this device, and the fetch paused (offline) or failing (lie-fi, a cold or sick
     // backend): there is no list to show, and "No routines yet" would tell somebody with routines

@@ -18,8 +18,8 @@ import { SIGN_IN_METHOD_NAMES as LABELS } from '../../lib/lastSignInMethod';
  * `only` limits it to the providers named (re-confirming must use one ALREADY connected), and
  * `verb` is the button's first word ("Continue with", "Connect", "Confirm with").
  *
- * `size="large"` on the Log in and Register screens: the primary button's own classes (`.btn-lg`),
- * so it is exactly the size of "Log in" / "Create household" beside it. Apple's Human Interface Guidelines ask that Sign in with
+ * `size="large"` on the Sign in and Register screens: the primary button's own classes (`.btn-lg`),
+ * so it is exactly the size of "Sign in" / "Create household" beside it. Apple's Human Interface Guidelines ask that Sign in with
  * Apple be no smaller than the screen's other ways to sign in, and App Review checks. Elsewhere
  * (Profile, confirm dialogs) the default 44px matches the buttons around it. Google's web button
  * is Google's own and tops out at 40px; that small difference is the accepted norm.
@@ -27,7 +27,7 @@ import { SIGN_IN_METHOD_NAMES as LABELS } from '../../lib/lastSignInMethod';
  * A provider whose script can't load (offline, a content blocker) just drops out; nothing else on
  * the screen depends on it.
  *
- * `lastUsed` (Log in and Register only) marks the provider this device signed in with last, with a
+ * `lastUsed` (Sign in and Register only) marks the provider this device signed in with last, with a
  * line under its button ("You last signed in with Apple", lib/lastSignInMethod.js). It is
  * DESCRIPTION, not part of the button's name, so "Continue with Apple" stays exactly that for
  * screen readers, voice control and every test. Under the button, never on it: Apple's guidelines
@@ -129,9 +129,9 @@ function ProviderButton({ provider, verb, size, disabled, describedBy, onToken, 
     }
   }
 
-  // Large = the primary button's own classes (.btn .btn-lg .btn-full, the "Log in" / "Create
+  // Large = the primary button's own classes (.btn .btn-lg .btn-full, the "Sign in" / "Create
   // household" box), so the two can never drift apart: an inline min-height of 52 measured 52px
-  // on lower while "Log in" is 58 (its padding and line height carry it past its own minimum).
+  // on lower while "Sign in" is 58 (its padding and line height carry it past its own minimum).
   // Only the colours are set here, because inline size properties would override the class.
   //
   // size="google" is the web's matched pair: the box Google's own button draws, so the two read as

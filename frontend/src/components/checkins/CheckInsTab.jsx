@@ -8,14 +8,14 @@ import { queryKeys } from '../../api/queryKeys';
 import { addCheckIn, listCheckIns, removeCheckIn } from '../../api/checkIns';
 import { accountVocab } from '../../utils/accountVocab';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
-import SectionLabel from '../shared/SectionLabel';
+import PageTitle from '../shared/PageTitle';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import IconButton from '../shared/IconButton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
-import { IconClose } from '../shared/icons';
+import { IconTrash } from '../shared/icons';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
 import TargetField from '../routines/TargetField';
@@ -41,7 +41,7 @@ export default function CheckInsTab() {
   const { activePersonId, checkInDraft, setCheckInDraft, clearCheckInDraft } = useAppState();
   const { canWritePerson, isMember, isOwner, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
-  const { openConfirm } = useUI();
+  const { openConfirm, showToast } = useUI();
 
   const vocab = accountVocab(account?.vocab);
   const person = people.find((p) => String(p.id) === String(activePersonId));
@@ -87,6 +87,8 @@ export default function CheckInsTab() {
       // after one successful save. Same trap frontend-core.md records for
       // LogTab.handleExerciseCreated; the refetch does not need to be waited on to happen.
       queryClient.invalidateQueries({ queryKey: queryKeys.checkIns(activePersonId) });
+      // The new entry can land below the screen, so this is what says it worked.
+      showToast('Check-in saved');
     },
     {
       offlineMessage: 'Saving a check-in needs a connection.',
@@ -106,7 +108,7 @@ export default function CheckInsTab() {
     },
   );
 
-  // The × asks first, like every other delete in the app: it removed the entry on the first tap,
+  // The trash asks first, like every other delete in the app: it removed the entry on the first tap,
   // with no undo, beside the text a trainer reads (Duet, 2026-12-18).
   function confirmDiscard(entry) {
     openConfirm("This can't be undone.", () => discard(entry), {
@@ -121,7 +123,7 @@ export default function CheckInsTab() {
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
 
-      <SectionLabel>Check-ins{person ? ` — ${person.name}` : ''}</SectionLabel>
+      <PageTitle>{person ? `${person.name}’s check-ins` : 'Check-ins'}</PageTitle>
 
       {mayWrite && (
         <Card size="dense" style={{ marginBottom: 24 }}>
@@ -189,7 +191,7 @@ export default function CheckInsTab() {
       )}
 
       {entries && entries.length === 0 && (
-        <EmptyState title="No check-ins yet" body="Record a weigh-in or how a session felt." />
+        <EmptyState title="No check-ins yet" body="Record a weigh-in or how a workout felt." />
       )}
 
       {entries && entries.length > 0 && (
@@ -229,7 +231,7 @@ export default function CheckInsTab() {
               {(entry.authoredByYou || !isMember) && (
                 <OfflineDisabledWrap message="Removing a check-in needs a connection.">
                   <IconButton
-                    icon={IconClose}
+                    icon={IconTrash}
                     label={`Remove check-in from ${formatDateLabel(toLocalDateStr(entry.enteredAt))}`}
                     tone="danger"
                     onClick={() => confirmDiscard(entry)}

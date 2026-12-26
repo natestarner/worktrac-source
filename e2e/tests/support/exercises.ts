@@ -312,6 +312,13 @@ export async function endWorkout(page: Page) {
   }
 }
 
+// The bar at the bottom while a workout runs WITHOUT a routine: the exercise logged last and "2 sets · since
+// 8:54 AM", or "Workout in progress" before the first set. A routine's bar has the same region name and does
+// not match, so "the workout's bar is gone" stays true while a routine runs.
+export function workoutBar(page: Page) {
+  return page.getByRole('region', { name: 'Workout in progress' }).filter({ hasText: /\bsince\b|Workout in progress/ });
+}
+
 // Logs one set at an exact weight/reps. Every caller so far logs strictly increasing bests, so a
 // celebration (the first-time card, then "New PR!") fires each time and must be dismissed before the next set can be logged.
 //

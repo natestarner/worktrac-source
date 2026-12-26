@@ -487,7 +487,7 @@ export default function EndWorkoutSheet({
           {/* The two fit the card at its 380px with a slimmer inset, and stack where a phone is narrower
               still: at the full one, End workout ran past the card's edge. */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-            <Button variant="secondary" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+            <Button variant="quiet" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               Keep logging
             </Button>
             <ReadOnlyWrap personId={personId}>
@@ -542,7 +542,7 @@ export default function EndWorkoutSheet({
             You can keep going any time. Logging another set later will simply start a new workout.
           </p>
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <Button variant="secondary" size="lg" onClick={onCancel} style={{ flex: 1 }}>
+            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1 }}>
               Cancel
             </Button>
             <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1 }}>
