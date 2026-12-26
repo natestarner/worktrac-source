@@ -177,10 +177,18 @@ public class AiOAuthService {
 
     @Transactional
     public String approve(AccountAccess access, int tokenVersion, String requestKey, List<Long> personIds,
-                          String timeZone) {
+                          String timeZone, boolean adult) {
         AiConnectStore.RequestRow request = liveRequest(requestKey);
         if (!access.accountPlan().has(PlanFeature.AI_CONNECTIONS)) {
             throw new ConflictException("AI connections are part of Huddle Plus.", "AI_CONNECTIONS_NEED_PLUS");
+        }
+        // Whoever connects says they are 18 or older, whichever app and whichever role. Asked here as
+        // well as on the page, and before decideRequest, so the request is still good once they
+        // confirm. Nothing is stored: a connection made since this check is the record of it, and the
+        // ones made before it were never asked (Nate, 2026-12-26).
+        if (!adult) {
+            throw new ConflictException(
+                    "Confirm you're 18 or older to connect an AI app. If you don't see that question, reload this page.");
         }
         if (personIds == null || personIds.isEmpty()) {
             throw new ConflictException("Choose at least one person to share.");

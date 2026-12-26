@@ -232,7 +232,11 @@ export default function WeightRepsStepper({
               // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
               // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
               // your finger, and it silently teaches that only raw seconds are accepted.
-              setDraft(String(typedValue ?? displayValue ?? value ?? ''));
+              const text = String(typedValue ?? displayValue ?? value ?? '');
+              // Written here as well, before selecting: "2,000" becoming "2000" in the render after
+              // this would drop the selection, and typing 5000 would then read "20005000".
+              if (e.target.value !== text) e.target.value = text;
+              setDraft(text);
               setNote(null);
               e.target.select();
             }}

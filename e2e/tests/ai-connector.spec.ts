@@ -47,6 +47,11 @@ async function allowAndCatchCode(page: Page): Promise<string> {
     callback = route.request().url();
     return route.fulfill({ status: 200, contentType: 'text/plain', body: 'connected' });
   });
+  // Allow waits for "I'm 18 or older", which starts unticked for every login.
+  const adult = page.getByRole('checkbox', { name: 'I’m 18 or older' });
+  await expect(adult).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Allow' })).toBeDisabled();
+  await adult.check();
   await page.getByRole('button', { name: 'Allow' }).click();
   await expect.poll(() => callback).toContain('code=');
   const url = new URL(callback);
@@ -137,7 +142,8 @@ test.describe('Connecting an AI app', () => {
     await memberPage.getByRole('button', { name: 'Log in' }).click();
     await expect(memberPage).toHaveURL(/\/connect\?request=/);
 
-    await expect(memberPage.getByRole('checkbox')).toHaveCount(1);
+    // Themselves, and the 18-or-older confirmation; nobody else in the household.
+    await expect(memberPage.getByRole('checkbox')).toHaveCount(2);
     await expect(memberPage.getByRole('checkbox', { name: /Zorp Sam/ })).toBeChecked();
 
     // A member sees their own connection in App Settings, not only the account holder.

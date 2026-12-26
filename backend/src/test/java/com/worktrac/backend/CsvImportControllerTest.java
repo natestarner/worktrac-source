@@ -158,10 +158,10 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         String[] lines = source.split("\n");
         assertTrue(lines[0].trim().endsWith(",Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded,Session End,Distance,Distance Unit"),
                 lines[0]);
-        // Each row's four facts, then the workout's end.
-        assertTrue(lines[1].trim().matches(".*,42,,Yes,,[^,]+$"), "time taken + weight not recorded: " + lines[1]);
-        assertTrue(lines[2].trim().matches(".*,,,,Yes,[^,]+$"), "reps not recorded: " + lines[2]);
-        assertTrue(lines[3].trim().matches(".*,,Yes,,,[^,]+$"), "a Countdown's hold: " + lines[3]);
+        // Each row's four facts, then the workout's end and a distance none of them has.
+        assertTrue(lines[1].trim().matches(".*,42,,Yes,,[^,]+,,$"), "time taken + weight not recorded: " + lines[1]);
+        assertTrue(lines[2].trim().matches(".*,,,,Yes,[^,]+,,$"), "reps not recorded: " + lines[2]);
+        assertTrue(lines[3].trim().matches(".*,,Yes,,,[^,]+,,$"), "a Countdown's hold: " + lines[3]);
 
         long otherPerson = createPerson("Ethan");
         JsonNode result = commitImport(otherPerson, source);
@@ -185,7 +185,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         assertTrue(result.get("rowErrors").isEmpty(), result.toString());
         String[] lines = exportCsv(personId).split("\n");
         for (int i = 1; i < lines.length; i++) {
-            assertTrue(lines[i].trim().matches(".*,,,,,[^,]+$"), "no fact the set can't carry: " + lines[i]);
+            assertTrue(lines[i].trim().matches(".*,,,,,[^,]+,,$"), "no fact the set can't carry: " + lines[i]);
         }
     }
 
@@ -373,7 +373,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
 
         String[] lines = exportCsv(personId).split("\n");
         // Rest is restored verbatim, not recomputed: it records what actually happened.
-        assertTrue(lines[1].endsWith(",kg,8,,,76.0,Chest,Shoulders; Triceps,,,,,2026-08-20 09:02:30"), lines[1]);
+        assertTrue(lines[1].endsWith(",kg,8,,,76.0,Chest,Shoulders; Triceps,,,,,2026-08-20 09:02:30,,"), lines[1]);
         assertTrue(lines[2].contains(",kg,8,,150,"), "rest_seconds is restored as recorded: " + lines[2]);
         // kg survives on an account whose default is lb.
         assertTrue(lines[1].contains(",kg,"), lines[1]);
@@ -402,7 +402,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
 
         String source = exportCsv(personId);
-        assertTrue(source.split("\n")[1].trim().endsWith(",2026-08-20 19:10:00"), source);
+        assertTrue(source.split("\n")[1].trim().endsWith(",2026-08-20 19:10:00,,"), source);
 
         long otherPerson = createPerson("Ethan");
         commitImport(otherPerson, source);
@@ -420,14 +420,14 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
 
         String source = exportCsv(personId);
         String[] lines = source.split("\n");
-        assertTrue(lines[2].trim().endsWith(","), "blank while it is still going: " + lines[2]);
+        assertTrue(lines[2].trim().endsWith(",,,"), "blank while it is still going: " + lines[2]);
 
         long otherPerson = createPerson("Ethan");
         commitImport(otherPerson, source);
         String[] imported = exportCsv(otherPerson).split("\n");
         String lastSetTime = imported[2].substring(0, imported[2].indexOf(',', imported[2].indexOf(',') + 1))
                 .replace(',', ' ');
-        assertTrue(imported[2].trim().endsWith("," + lastSetTime), "ended at its last set: " + imported[2]);
+        assertTrue(imported[2].trim().endsWith("," + lastSetTime + ",,"), "ended at its last set: " + imported[2]);
     }
 
     @Test

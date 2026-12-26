@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -777,8 +778,27 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(details.get("people")).hasSize(1);
         assertThat(details.at("/people/0/id").asLong()).isEqualTo(samPersonId);
         postJson(samToken, "/api/ai-connect/requests/approve",
-                Map.of("request", pending.requestKey, "people", List.of(leoPersonId), "timeZone", "UTC"))
+                Map.of("request", pending.requestKey, "people", List.of(leoPersonId), "timeZone", "UTC", "adult", true))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void connectingNeedsTheEighteenOrOlderConfirmationAndTheRequestSurvivesWithoutIt() throws Exception {
+        Pending pending = authorize();
+        // Missing is what a page loaded before the question existed sends.
+        for (Map<String, Object> answer : List.<Map<String, Object>>of(Map.of(), Map.of("adult", false))) {
+            Map<String, Object> body = new HashMap<>(answer);
+            body.putAll(Map.of("request", pending.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"));
+            postJson(ownerToken, "/api/ai-connect/requests/approve", body)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("18 or older")));
+        }
+        EmailTestSupport.awaitEmailsIdle(emailTaskExecutor);
+        verify(emailService, never()).sendAiAppConnected(any());
+
+        postJson(ownerToken, "/api/ai-connect/requests/approve",
+                Map.of("request", pending.requestKey, "people", List.of(natePersonId), "timeZone", "UTC", "adult", true))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -786,7 +806,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         setPlan("FREE");
         Pending pending = authorize();
         postJson(ownerToken, "/api/ai-connect/requests/approve",
-                Map.of("request", pending.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"))
+                Map.of("request", pending.requestKey, "people", List.of(natePersonId), "timeZone", "UTC", "adult", true))
                 .andExpect(status().isConflict());
     }
 
@@ -833,17 +853,17 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         // A person this login can't share.
         Pending refused = authorize();
         postJson(samToken, "/api/ai-connect/requests/approve",
-                Map.of("request", refused.requestKey, "people", List.of(leoPersonId), "timeZone", "UTC"))
+                Map.of("request", refused.requestKey, "people", List.of(leoPersonId), "timeZone", "UTC", "adult", true))
                 .andExpect(status().isForbidden());
         // A request already decided (the deny above) can't be approved after all.
         postJson(ownerToken, "/api/ai-connect/requests/approve",
-                Map.of("request", denied.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"))
+                Map.of("request", denied.requestKey, "people", List.of(natePersonId), "timeZone", "UTC", "adult", true))
                 .andExpect(status().isNotFound());
         // Free.
         setPlan("FREE");
         Pending free = authorize();
         postJson(ownerToken, "/api/ai-connect/requests/approve",
-                Map.of("request", free.requestKey, "people", List.of(natePersonId), "timeZone", "UTC"))
+                Map.of("request", free.requestKey, "people", List.of(natePersonId), "timeZone", "UTC", "adult", true))
                 .andExpect(status().isConflict());
 
         EmailTestSupport.awaitEmailsIdle(emailTaskExecutor);
@@ -947,7 +967,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
     private Pending authorizeAndApprove(String sessionToken, List<Long> people) throws Exception {
         Pending pending = authorize();
         JsonNode approved = json(postJson(sessionToken, "/api/ai-connect/requests/approve",
-                Map.of("request", pending.requestKey, "people", people, "timeZone", "America/Chicago"))
+                Map.of("request", pending.requestKey, "people", people, "timeZone", "America/Chicago", "adult", true))
                 .andExpect(status().isOk()));
         Map<String, String> back = query(approved.get("redirectUrl").asText());
         assertThat(back.get("state")).isEqualTo("xyz");
