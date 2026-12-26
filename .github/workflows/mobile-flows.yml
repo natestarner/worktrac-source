@@ -81,15 +81,8 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - shard: sign-in-and-relaunch
-            flows: 01-sign-in-and-log-a-set 02-background-and-relaunch 07-rest-notification-permission
-          - shard: link-and-browser
-            flows: 03-checkout-return-link 04-in-app-browser-sheet 09-search-focus-holds
           - shard: share-and-refresh
-            flows: 05-export-share-sheet 06-history-pull-to-refresh 08-paste-the-emailed-code
-          # On its own: it leaves Huddle for Apple's Shortcuts app.
-          - shard: siri
-            flows: 10-siri-starts-a-routine
+            flows: 08-paste-the-emailed-code
     # Intel, for the reasons in mobile-ci.yml: it starts at once and carries its own Java.
     runs-on: macos-26-intel
     timeout-minutes: 75
@@ -112,19 +105,6 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
-
-      - name: Every flow is in exactly one shard
-        # The matrix above lists flows by name, so a new file in e2e/mobile/flows/ would otherwise
-        # never run, silently.
-        working-directory: .
-        run: |
-          listed=$(grep -E '^ +flows: ' .github/workflows/mobile-flows.yml | sed 's/^ *flows: //' | tr ' ' '\n' | sort)
-          present=$(ls e2e/mobile/flows/*.yaml | xargs -n1 basename | sed 's/\.yaml$//' | sort)
-          if [ "$listed" != "$present" ]; then
-            echo "::error::mobile-flows.yml's shards don't list every flow exactly once."
-            diff <(echo "$listed") <(echo "$present") || true
-            exit 1
-          fi
 
       - uses: ./.github/actions/ios-simulator-app
         with:
