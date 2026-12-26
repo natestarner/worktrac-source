@@ -963,10 +963,12 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps a
-  Countdown's time. **End counts an Until done step only for whoever ticked their check** (regression,
-  2026-12-26: "0 of 2 done" on the screen, then two sets ready to save); on your own there is no check, so
-  Done counts it and End does not. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
+- **The large picture shows on a step and on Get ready** (Nate, 2026-12-26), where the first step's flight from
+  the Next bar is left out because its picture is already there. A rest has none: it is about resting.
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
+  ran, on an Until done step too, whether or not anyone ticked their check. That is deliberate, so that
+  ending needs no extra tap (Nate, 2026-12-26); PR 785 changed it for a few hours after a regression run
+  read "0 of 2 done", then two sets in the review, as a bug. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
   between (Nate, Dec 13: Skip means "didn't do it"; Duet saw six seconds of bench come in as its
   target). **Skip on an Until done step moves on like Done**, counted for everyone whether or not they
   checked in (past the floor). `timedPlay.js#skip`.

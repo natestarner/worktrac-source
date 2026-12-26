@@ -12,7 +12,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { formatRestTime } from '../../utils/datetime';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
-import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, roundsOf, sectionOf } from '../../utils/timedSteps';
+import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, restAfter, roundsOf, sectionOf, stepTargetText, timedTargetText } from '../../utils/timedSteps';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -23,10 +23,10 @@ import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
-import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconLock, IconShare } from '../shared/icons';
+import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
+import { RoundRestLine, RoutineSection } from './RoutineParts';
 import RoutineUpdateLine from './RoutineUpdate';
 import ShareSheet from './ShareSheet';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -34,7 +34,8 @@ import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
 
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, the name, the meta
-// line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down.
+// line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down,
+// in the builder's and the player's own containers.
 // A bar at the bottom holds Start and Edit (Your targets for someone following a family routine
 // somebody else manages, on a timed routine only). Someone who can only look gets no bar at all (Duet
 // loop 5, N23): the notice at the top already says whose it is.
@@ -193,12 +194,6 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
           </p>
         </div>
-        {/* Under the dark cover the list needs a heading of its own (Duet loop 5, round 2). */}
-        {routine.exercises.length > 0 && (
-          <SectionLabel as="h2" className="shared-steps-label">
-            Exercises
-          </SectionLabel>
-        )}
         <Steps routine={routine} exerciseById={exerciseById} />
       </>
     );
@@ -229,55 +224,72 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
   );
 }
 
-// Sections and rounds only on a timed routine: on a standard one they are not played (Nate, Dec 13),
-// so its steps are one list, names only.
+// The steps as the builder, the player's list and the review draw them (RoutineParts; Nate, 2026-12-26: one
+// routine had four looks). Sections, rounds, times and rests only on a timed routine: on a standard one
+// they are not played (Nate, Dec 13), so its steps are one box. Each step says this person's own target,
+// if they have one; a shared link's steps carry none.
 function Steps({ routine, exerciseById }) {
   const timed = isTimedRoutine(routine);
-  if (!timed || !hasSections(routine)) {
-    return (
-      <section className="routine-page-steps" aria-label="Steps">
-        <StepList steps={routine.exercises} timed={timed} exerciseById={exerciseById} />
-      </section>
-    );
-  }
   const rounds = roundsOf(routine);
+  const groups =
+    timed && hasSections(routine)
+      ? SECTIONS.map((section) => ({
+          heading: SECTION_NAMES[section],
+          steps: routine.exercises.filter((s) => sectionOf(s) === section),
+          repeats: section === MAIN && rounds > 1,
+        }))
+      : [{ heading: 'Exercises', steps: routine.exercises, repeats: false }];
+  const roundRest = routine.roundRestUntilReady === true ? 'Until ready' : routine.roundRestSeconds > 0 ? formatRestTime(routine.roundRestSeconds) : null;
   return (
-    <div className="routine-page-steps">
-      {SECTIONS.map((section) => {
-        const steps = routine.exercises.filter((s) => sectionOf(s) === section);
-        if (steps.length === 0) return null;
-        const repeats = section === MAIN && rounds > 1;
-        return (
-          <section key={section} aria-label={SECTION_NAMES[section]} className={repeats ? 'routine-page-repeats' : undefined}>
-            <h2 className="routine-page-section">
-              {SECTION_NAMES[section]}
-              {repeats && <span>{`Repeats ${rounds} times`}</span>}
-            </h2>
-            <StepList steps={steps} timed exerciseById={exerciseById} />
-          </section>
-        );
-      })}
-    </div>
+    <section className="routine-page-steps" aria-label="Steps">
+      {groups
+        .filter(({ steps }) => steps.length > 0)
+        .map(({ heading, steps, repeats }) => (
+          <RoutineSection
+            key={heading}
+            heading={heading}
+            headingAs="h2"
+            rounds={rounds}
+            repeats={repeats}
+            count={steps.length}
+            footer={repeats && roundRest && <RoundRestLine value={roundRest} />}
+          >
+            {steps.map((step, i) => (
+              <Step
+                key={step.id ?? `${step.exerciseId}-${i}`}
+                step={step}
+                exercise={exerciseById.get(step.exerciseId)}
+                timed={timed}
+                rounds={rounds}
+                rest={timed ? restAfter(step, i, steps.length, steps[i + 1]) : 0}
+              />
+            ))}
+          </RoutineSection>
+        ))}
+    </section>
   );
 }
 
-function StepList({ steps, timed, exerciseById }) {
+function Step({ step, exercise, timed, rounds, rest }) {
+  const target = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise);
   return (
-    <ol className="routine-page-list">
-      {steps.map((step, i) => (
-        <li key={step.id ?? `${step.exerciseId}-${i}`}>
-          <div className="routine-page-step-row">
-            <ExerciseThumb exercise={exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }} />
-            <span className="routine-page-step-name">{step.exerciseName}</span>
-            {timed && <span className="routine-page-step-time">{stepTime(step)}</span>}
-          </div>
-          {/* The step note (Duet loop 3, S1): a quiet secondary line, as in the builder, running the
-              full width UNDER the step's row (round 1: beside the time it squeezed to a sliver at
-              320px). Its line breaks are kept. Your own routine and a shared one alike. */}
-          {step.note && <p className="routine-step-setting-line routine-page-step-note">{step.note}</p>}
-        </li>
-      ))}
-    </ol>
+    <li className="routine-step plan-item">
+      <div className="plan-row routine-page-step-row">
+        <span className="plan-thumb">
+          <ExerciseThumb exercise={exercise ?? { name: step.exerciseName }} />
+        </span>
+        <span className="plan-text">
+          <span className="plan-name routine-page-step-name">{step.exerciseName}</span>
+          {target && <span className="routine-page-step-target">{target}</span>}
+        </span>
+        {timed && <span className="plan-time">{stepTime(step)}</span>}
+      </div>
+      {/* The step note (Duet loop 3, S1): a quiet secondary line, as in the builder, running the
+          full width UNDER the step's row (round 1: beside the time it squeezed to a sliver at
+          320px). Its line breaks are kept. Your own routine and a shared one alike. */}
+      {step.note && <p className="routine-step-setting-line routine-page-step-note">{step.note}</p>}
+      {rest > 0 && <p className="plan-rest">Rest {formatRestTime(rest)}</p>}
+    </li>
   );
 }
 
@@ -310,6 +322,7 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart
         </Button>
       ) : (
         <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>
+          <IconPlay size={16} />
           Start
         </Button>
       )}

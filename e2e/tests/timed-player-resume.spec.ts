@@ -51,29 +51,26 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await expect(reviewed.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeVisible();
 });
 
-// "0 of 2 done" on the screen, then two sets ready to save (regression, 2026-12-26). An Until done step
-// has no clock to say it was done, so ending the routine on one counts it for nobody who didn't say so.
-test('ending on an Until done step does not count it as done', async ({ page, request }) => {
+// Nate, 2026-12-26: "Get ready" had only a line of text, so what to set up for couldn't be seen from across the room.
+test('Get ready shows the first exercise large', async ({ page, request }) => {
   const email = await registerHousehold(page, request, 'Quill');
   await setEarlyAccess(request, email, 'timed_routines');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.getByRole('link', { name: 'Routines' }).click();
   await startNewRoutine(page);
   const builder = routineBuilder(page);
   await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
-  await addExercisesToRoutine(page, ['Barbell Bench Press']);
+  await addExercisesToRoutine(page, ['Plank']);
   await builder.getByRole('switch', { name: 'Timed' }).check();
   await builder.getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
 
   await page.getByRole('button', { name: /^Start / }).click();
   const player = page.getByRole('region', { name: 'Routine player' });
-  await expect(player.getByRole('heading', { name: 'Barbell Bench Press' })).toBeVisible({ timeout: 15_000 });
-  // Past the first five seconds, when leaving any step used to count it.
-  await page.waitForTimeout(6_500);
-  await player.getByRole('button', { name: 'End', exact: true }).click();
-  await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
-  await expect(
-    page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: 'Barbell Bench Press, Skipped. Edit' }),
-  ).toBeVisible();
+  await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+  const picture = player.locator('.player-hero-thumb .exercise-thumb');
+  await expect.poll(async () => (await picture.boundingBox())?.width ?? 0).toBeGreaterThan(150);
+  await expect(player.getByRole('heading', { name: 'Plank' })).toBeVisible({ timeout: 15_000 });
+  await expect(picture).toBeVisible();
 });

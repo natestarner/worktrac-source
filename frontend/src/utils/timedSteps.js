@@ -288,6 +288,11 @@ export function stepTargetText(step, exercise) {
   return [target.count != null ? setsLabel(target.count) : null, formatTarget(target.sets[0])].filter(Boolean).join(' · ');
 }
 
+// What a routine's own page says a person aims for at a timed step, or null: only their own (stepTarget says why).
+export function timedTargetText(step, exercise, rounds) {
+  return step.ownTarget === false ? null : targetText(step, exercise, rounds);
+}
+
 // The person's targets as text ("135 lb × 10", or every round's where they differ), or null. A Time
 // exercise's reps are never shown, and it has one target for every round.
 function targetText(step, exercise, rounds) {
