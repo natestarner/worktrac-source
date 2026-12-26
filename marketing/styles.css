@@ -40,6 +40,14 @@
   /* --- Marketing-only brand tones (from the logo mark) ------------- */
   --color-amber: #f2a65a;
 
+  /* The mark's circles as shapes behind photos and devices, lit from the upper left. The same
+     gradients as the App Store pictures; fixed in both schemes, like the mark itself. */
+  --orb-amber: radial-gradient(circle at 34% 26%, #fbc588, #f0a052 78%);
+  --orb-orange: radial-gradient(circle at 34% 26%, #f79468, #e2673b 78%);
+  --orb-rust: radial-gradient(circle at 34% 26%, #cf6d43, #a94a25 78%);
+  --hero-ground: #f7f0e4;
+  --sun-ground: linear-gradient(180deg, #fde8cb 0%, #fbd3a2 100%);
+
   /* The one dark surface on the page. Warm near-black. */
   --color-inverse-bg: #1c1b19;
   --color-inverse-text: #f7f5f1;
@@ -114,6 +122,10 @@
     --color-inverse-bg: #2f2b26;
     --color-inverse-text: #f7f5f1;
     --color-inverse-muted: rgba(247, 245, 241, 0.72);
+
+    --hero-ground: #231f1b;
+    /* Peach at full strength glares on a near-black page. */
+    --sun-ground: linear-gradient(180deg, #33231a 0%, #452a1a 100%);
 
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -741,8 +753,9 @@ img {
 }
 
 /* ============================================================================
-   Photo hero (index.html) -- a full-bleed photo with the real app held over the dad's face
-   (an iPad in the desktop layout, an iPhone at 900px and below)
+   Photo hero (index.html) -- the gym seen through one of the mark's circles, on the page's own cream
+   ground, with the real app held over the dad's face (an iPad in the desktop layout, an iPhone at
+   1000px and below). The same look as the App Store pictures (2026-12-24, "Daylight").
    ========================================================================= */
 
 /* The ONE hard requirement: the device covers the dad's face at every width. That is impossible to
@@ -752,57 +765,58 @@ img {
    phone hidden below 860px).
 
    So the crop is done by hand. .hero__photo is a size container; .hero__stage is the photo at its
-   OWN 3:2 shape, scaled to cover that container, and slid so a focal point (--fx, --fy) stays in
-   view without ever exposing an edge. The device is placed in percentages of the same stage, so it
-   moves and scales with the face whatever the crop.
+   OWN 3:2 shape. The circle, the device and the plain circles behind them are all placed in
+   fractions of that stage (--stage-w, --stage-x, --stage-y), so they move and scale with the face
+   whatever the crop.
 
-   The device is a layer ON the photo, not part of it: the photo's stage sits in .hero__clip, and
-   the device in .hero__stage--over, an unclipped twin with identical geometry. On phones that lets
-   the iPhone hang below the photo's bottom edge rather than being cut off by it.
+   The device is a layer ON the photo, not part of it: the photo's stage sits in .hero__clip, which
+   cuts the circle, and the device in .hero__stage--over, an unclipped twin with identical geometry,
+   so the circle's edge never cuts the device.
 
    In hero-row.jpg (1800 x 1200) the dad's face spans x 74-84%, y 22-36%, the boy's x 48-55%. The
-   iPad is 42% of the photo wide, from just past the boy's face to the right edge (centred on
-   x 78%, from y 14%); the iPhone 32%, centred on x 79% from y 16%. Re-measure if the photo is ever
-   replaced; landing.spec.ts checks the dad (covered), the boy and the headline (clear) at 18 real
-   viewport sizes.
+   iPad is 40% of the photo wide, from just past the boy's face almost to the photo's right edge; the
+   iPhone 34%, centred on x 80% from y 16%. Re-measure if the photo is ever replaced; landing.spec.ts
+   checks the dad (covered), the boy and the headline (clear) at 19 real viewport sizes.
 
    No entrance animation on the device, on purpose: anything that starts it elsewhere or
    transparent shows his face for that moment. */
 .hero--photo {
-  --hero-night: #1c1b19;
-  --hero-cream: #f7f5f1;
   position: relative;
   display: flex;
   align-items: center;
-  /* Tall enough to feel like a photo, capped by width too so a tall, narrow desktop window doesn't
-     crop the photo so hard that the phone runs into the headline. */
-  min-height: clamp(600px, min(88svh, 72vw), 1100px);
+  /* Its own cream, so the circle's cut-off lower edge ends with the band and not in mid-page. */
+  background: var(--hero-ground);
+  /* Tall enough to feel like a photo, capped by width too so the photo always covers the circle. */
+  min-height: clamp(520px, min(88svh, 55vw), 1100px);
   padding: 0;
-  background: var(--hero-night);
-  color: var(--hero-cream);
 }
 
 .hero__photo {
   position: absolute;
   inset: 0;
   container-type: size;
-  /* The stage's width: wide enough to cover the container in both directions. Substituted where
-     it is used, so the cq units there resolve against this container. */
-  --stage-w: max(100cqw, 150cqh);
-  --fx: 0.7;
-  --fy: 0.35;
+  /* Substituted where they are used, so the cq units resolve against this container. The stage ends
+     at the page's right edge and always covers the hero's height. */
+  --stage-w: max(90cqw, 150cqh);
+  --stage-x: calc(100cqw - var(--stage-w));
+  --stage-y: clamp(calc(100cqh - var(--stage-w) / 1.5), calc(50cqh - var(--stage-w) * 0.24), 0px);
   /* The cap still overhangs his face by 300px+ a side on a 3440px ultrawide. */
-  --dev-w: min(calc(var(--stage-w) * 0.42), 1100px);
+  --dev-w: min(calc(var(--stage-w) * 0.4), 1100px);
+  /* The circle: big enough to run off the top, the right and the bottom of the hero, so it reads as
+     a full photo with a curved edge toward the words rather than as an inset picture. */
+  --disc-x: calc(var(--stage-x) + var(--stage-w) * 0.735);
+  --disc-y: 50cqh;
+  --disc-r: calc(var(--stage-w) * 0.415);
 }
 
-/* Clips the photo (and its scrim) to the frame; the device's twin stage is outside it. */
+/* Cuts the photo to the circle; the device's twin stage is outside it. */
 .hero__clip {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  clip-path: circle(var(--disc-r) at var(--disc-x) var(--disc-y));
 }
 
-/* The unclipped twin: same box as the photo's stage, holding only the device, above the scrim. */
+/* The unclipped twin: same box as the photo's stage, holding only the device. */
 .hero__stage--over {
   z-index: 2;
 }
@@ -811,8 +825,8 @@ img {
   position: absolute;
   width: var(--stage-w);
   height: calc(var(--stage-w) / 1.5);
-  left: clamp(calc(100cqw - var(--stage-w)), calc(50cqw - var(--fx) * var(--stage-w)), 0px);
-  top: clamp(calc(100cqh - var(--stage-w) / 1.5), calc(50cqh - var(--fy) * var(--stage-w) / 1.5), 0px);
+  left: var(--stage-x);
+  top: var(--stage-y);
 }
 
 .hero__stage-img {
@@ -823,7 +837,7 @@ img {
 
 /* The hero's device is the page's one iPhone frame (.device--iphone, under "Device frames"),
    placed in the photo's coordinates; in the desktop layout the same frame becomes an iPad (the
-   min-width: 901px block there). Perspective sits on the PARENT (.hero__stage--over) at 6x the
+   min-width: 1001px block there). Perspective sits on the PARENT (.hero__stage--over) at 6x the
    device's width, about Rotato's camera, aimed at the device: 5x with the old proportions read as
    warped, and 12x read flat once the tilt grew. */
 .hero__stage--over {
@@ -838,25 +852,66 @@ img {
   transform: translateX(-50%) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz));
 }
 
-/* Dark from the left where the words sit, clear over the people; a fade at the top for the header
-   and at the floor so the proof strip meets it without a seam. */
-.hero__scrim {
+/* Warm daylight over the photo, strongest toward the words. It never carries text. */
+.hero__light {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(28, 27, 25, 0.94) 0%, rgba(28, 27, 25, 0.84) 38%, rgba(28, 27, 25, 0.45) 56%, rgba(28, 27, 25, 0) 76%),
-    linear-gradient(180deg, rgba(28, 27, 25, 0.6) 0%, rgba(28, 27, 25, 0) 18%),
-    linear-gradient(0deg, rgba(28, 27, 25, 0.8) 0%, rgba(28, 27, 25, 0) 26%);
+  background: linear-gradient(110deg, rgba(251, 197, 136, 0.3) 30%, rgba(251, 197, 136, 0) 72%);
+}
+
+/* The mark's circles, solid, behind the photo's own. Placed around the disc's edge by angle:
+   --ox / --oy are fractions of its radius from its centre. */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.orb--amber {
+  background: var(--orb-amber);
+}
+
+.orb--orange {
+  background: var(--orb-orange);
+}
+
+.orb--rust {
+  background: var(--orb-rust);
+}
+
+.hero__photo .orb {
+  --d: calc(var(--disc-r) * 2 * var(--size));
+  width: var(--d);
+  height: var(--d);
+  left: calc(var(--disc-x) + var(--disc-r) * var(--ox) - var(--d) / 2);
+  top: calc(var(--disc-y) + var(--disc-r) * var(--oy) - var(--d) / 2);
+}
+
+.hero__photo .orb--amber {
+  --size: 0.27;
+  --ox: -0.72;
+  --oy: -0.68;
+}
+
+.hero__photo .orb--orange {
+  --size: 0.15;
+  --ox: -0.87;
+  --oy: 0.58;
+}
+
+.hero__photo .orb--rust {
+  --size: 0.07;
+  --ox: -1.04;
+  --oy: 0.4;
 }
 
 .hero__copy {
   position: relative;
   z-index: 2;
   width: 100%;
-  /* 48%: at every desktop width the iPad's left edge stays to the right of that. */
-  max-width: min(600px, 48%);
+  /* Ends before the circle's leftmost point, which is 39-42% across at desktop widths. */
+  max-width: 34%;
   margin-left: clamp(20px, 5vw, 72px);
-  padding: 120px 0 clamp(56px, 6vw, 88px);
+  padding: 104px 0 clamp(40px, 5vw, 72px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -864,26 +919,24 @@ img {
   text-align: left;
 }
 
-.hero--photo .hero__title {
-  color: var(--hero-cream);
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
-}
+/* Three lines beside the circle, as on the first App Store picture. */
+@media (min-width: 1001px) {
+  .hero--photo .hero__title {
+    font-size: clamp(48px, 6.3vw, 120px);
+    line-height: 0.96;
+  }
 
-/* On the photo the accent settles on amber, not --color-accent-text (a deep rust made for the
-   light page, too dark to read here). */
-.hero--photo .hero__title em {
-  animation-name: hero-accent-in-photo;
-}
-
-@keyframes hero-accent-in-photo {
-  to {
-    color: var(--color-amber);
+  .hero--photo .hero__title em {
+    display: block;
   }
 }
 
+.hero--photo .hero__title em {
+  font-style: normal;
+}
+
 .hero--photo .hero__lead {
-  color: rgba(247, 245, 241, 0.9);
-  max-width: 34em;
+  max-width: 28em;
 }
 
 .hero--photo .hero__cta {
@@ -898,47 +951,46 @@ img {
 
 .hero--photo .hero__more {
   margin-top: 0;
-  color: var(--color-amber);
 }
 
 .hero--photo .hero__trust {
-  color: rgba(247, 245, 241, 0.75);
   text-align: left;
 }
 
-/* Explicit resting state, not just the sitewide duration cap (.claude/rules/marketing.md). Later
-   and more specific than the base override, which would otherwise pin the light-page rust. */
-@media (prefers-reduced-motion: reduce) {
-  .hero--photo .hero__title em {
-    color: var(--color-amber) !important;
+/* On a small laptop or a landscape tablet the words need more of the width: a tighter circle, no small
+   one beside the buttons, and less room above and below. */
+@media (min-width: 1001px) and (max-width: 1240px) {
+  .hero__photo {
+    --disc-r: calc(var(--stage-w) * 0.355);
+  }
+
+  .hero__photo .orb--rust {
+    display: none;
+  }
+
+  .hero__copy {
+    padding: 92px 0 var(--space-8);
+  }
+
+  .hero--photo .hero__more {
+    margin-top: 0;
+  }
+
+  .hero--photo .hero__trust {
+    max-width: 27ch;
   }
 }
 
-/* The header wears the hero's dark ground and cream type at every width. Desktop: it sits ON the
-   photo. Below 901px it is back in the page's flow, above the headline, because there the phone
-   stands near the top of the frame and the header would sit on it; it keeps the hero's night
-   colour so the two read as one dark band (2026-11-25: a light header bar over the dark hero left a
-   seam on every phone). */
-.site-header--over-photo {
-  background: #1c1b19;
+/* The homepage header sits on the hero's own ground: no rule between them, and in the desktop layout
+   it lies over the hero so the circle can run up behind the navigation. Its links stay readable
+   there because they carry their own light ground. */
+.site-header--over-hero {
   border-bottom-color: transparent;
+  background: var(--hero-ground);
 }
 
-.site-header--over-photo .brand,
-.site-header--over-photo .site-nav__link--strong {
-  color: #f7f5f1;
-}
-
-.site-header--over-photo .site-nav__link {
-  color: rgba(247, 245, 241, 0.86);
-}
-
-.site-header--over-photo .brand__mark-hairline {
-  stroke: none;
-}
-
-@media (min-width: 901px) {
-  .site-header--over-photo {
+@media (min-width: 1001px) {
+  .site-header--over-hero {
     position: absolute;
     top: 0;
     left: 0;
@@ -946,22 +998,28 @@ img {
     z-index: 5;
     background: transparent;
   }
+
+  .site-header--over-hero .site-nav {
+    padding: 6px 6px 6px var(--space-5);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-2);
+  }
 }
 
-/* Phones and portrait tablets: headline and lead first, then the photo with the iPhone, then the
+/* Up to 1000px, not the site's usual 900px: between the two the words beside the circle wrapped tall
+   enough to push the photo under them.
+
+   Phones and portrait tablets: headline and lead first, then the photo with the iPhone, then the
    buttons (chosen by Nate 2026-11-25 over photo-first, which put the headline at the bottom of the
    first screen, and words-first, which put the photo after everything). .hero__copy and .hero__cta
    become display: contents so their children can be ordered around the photo.
 
-   Same stage, same percentages as desktop -- only the frame and the focal point change, and the
-   iPhone takes a bigger share of the photo so the app is legible. It hangs below the frame's bottom
-   edge, so the buttons start under its overhang (--hero-overhang).
-
-   The overhang is worked out in vw because the photo's margin is set on the container itself, which
-   can't read its own cq units. The photo frame is full width at these sizes, so 100vw is its width, give or
-   take a desktop scrollbar (which only adds a few px of gap). In this range the stage's top is
-   always 0: its height equals the frame's. */
-@media (max-width: 900px) {
+   Here the whole circle shows, a little of it off the left edge on a phone, and the iPhone takes a
+   bigger share of the photo so the app is legible. It hangs below the circle, so the buttons start
+   under its overhang (--hero-overhang), which is worked out from --hero-stage-w because the photo's
+   margin is set on the container itself, which can't read its own cq units. */
+@media (max-width: 1000px) {
   .hero--photo {
     display: flex;
     flex-direction: column;
@@ -969,39 +1027,54 @@ img {
     min-height: 0;
     padding-bottom: var(--space-10);
     --hero-pad: clamp(20px, 5vw, 72px);
-    --hero-frame-h: clamp(320px, 100vw, 560px);
-    --hero-stage-w: max(100vw, var(--hero-frame-h) * 1.5);
-    --hero-phone-w: min(var(--hero-stage-w) * 0.32, 260px);
+    --hero-stage-w: min(140vw, 860px);
+    --hero-phone-w: calc(var(--hero-stage-w) * 0.34);
     /* top (16% of the stage) + the phone's height (2.15 x its width: a 440 x 956 screen, its
        border, and the tilt) - the frame. */
-    --hero-overhang: max(0px, var(--hero-stage-w) / 1.5 * 0.16 + var(--hero-phone-w) * 2.15 - var(--hero-frame-h));
+    --hero-overhang: calc(var(--hero-stage-w) / 1.5 * 0.16 + var(--hero-phone-w) * 2.15 - var(--hero-stage-w) / 1.5);
   }
 
   .hero__photo {
     order: 3;
     position: relative;
     inset: auto;
-    height: var(--hero-frame-h);
+    height: calc(var(--hero-stage-w) / 1.5);
     margin-bottom: calc(var(--hero-overhang) + var(--space-6));
-    --fx: 0.66;
-    --fy: 0.4;
-    --dev-w: min(var(--stage-w) * 0.32, 260px);
+    --stage-w: var(--hero-stage-w);
+    /* The iPhone's edge 12px from the page's on a phone; the pair centred once there is room. */
+    --stage-x: min(calc(100cqw - 12px - var(--stage-w) * 0.99), calc(50cqw - var(--stage-w) * 0.58));
+    --stage-y: 0px;
+    --dev-w: var(--hero-phone-w);
+    --disc-x: calc(var(--stage-x) + var(--stage-w) * 0.5);
+    --disc-y: 50cqh;
+    --disc-r: calc(var(--stage-w) * 0.325);
   }
 
   .hero__stage--over {
-    perspective-origin: 79% 45%;
+    perspective-origin: 80% 45%;
   }
 
   .hero__stage .hero__device {
-    left: 79%;
+    left: 80%;
     top: 16%;
   }
 
-  /* Fades into the dark ground at both ends: the lead above, the hanging iPhone below. */
-  .hero__scrim {
-    background:
-      linear-gradient(180deg, rgba(28, 27, 25, 1) 0%, rgba(28, 27, 25, 0) 22%),
-      linear-gradient(0deg, rgba(28, 27, 25, 1) 0%, rgba(28, 27, 25, 0.5) 14%, rgba(28, 27, 25, 0) 30%);
+  .hero__photo .orb--amber {
+    --size: 0.42;
+    --ox: 0.72;
+    --oy: -0.62;
+  }
+
+  .hero__photo .orb--orange {
+    --size: 0.3;
+    --ox: -0.42;
+    --oy: 0.98;
+  }
+
+  .hero__photo .orb--rust {
+    --size: 0.12;
+    --ox: 0.02;
+    --oy: 1.16;
   }
 
   .hero__copy,
@@ -1011,7 +1084,7 @@ img {
 
   .hero--photo .hero__title {
     order: 1;
-    margin: var(--space-8) var(--hero-pad) var(--space-3);
+    margin: var(--space-6) var(--hero-pad) var(--space-3);
   }
 
   .hero--photo .hero__lead {
@@ -1059,31 +1132,49 @@ img {
   }
 }
 
-/* The closing band with a photo behind it. The scrim keeps the band's own inverse text contrast. */
-.band-photo {
+/* The closing band: the peach ground of the App Store's celebration picture, with the mark's circles
+   coming in from its corners. */
+.band-sun {
   position: relative;
   overflow: hidden;
   isolation: isolate;
   padding-block: clamp(72px, 9vw, 128px);
+  background: var(--sun-ground);
 }
 
-.band-photo__img {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-  object-position: center 35%;
+.band-sun .prose {
+  color: var(--color-text);
 }
 
-.band-photo::before {
-  content: '';
-  position: absolute;
-  inset: 0;
+.band-sun .orb {
   z-index: -1;
-  background: rgba(28, 27, 25, 0.82);
+}
+
+.band-sun .orb--amber {
+  width: clamp(220px, 34vw, 520px);
+  aspect-ratio: 1;
+  left: clamp(-240px, -12vw, -110px);
+  bottom: clamp(-260px, -16vw, -110px);
+}
+
+.band-sun .orb--orange {
+  width: clamp(150px, 24vw, 380px);
+  aspect-ratio: 1;
+  right: clamp(-170px, -7vw, -60px);
+  top: clamp(-190px, -11vw, -80px);
+}
+
+.band-sun .orb--rust {
+  width: clamp(36px, 5vw, 80px);
+  aspect-ratio: 1;
+  right: clamp(24px, 15vw, 260px);
+  top: clamp(20px, 6vw, 110px);
+}
+
+@media (max-width: 700px) {
+  .band-sun .orb--rust {
+    display: none;
+  }
 }
 
 /* ============================================================================
@@ -1148,7 +1239,7 @@ img {
   --ey: calc(var(--dev-w) * 0.03);
   /* The status bar and island are placed in the SCREEN's points: its width is 94% of the device. */
   --pt: calc(var(--dev-w) * 0.94 / 440);
-  /* The tight and mid soft shadows' strength: full over the dark hero photo. */
+  /* The tight and mid soft shadows' strength: full over the hero photo. */
   --shade-tight: rgba(0, 0, 0, 0.5);
   --shade-mid: rgba(0, 0, 0, 0.42);
   position: relative;
@@ -1267,6 +1358,21 @@ img {
   transform: perspective(calc(var(--dev-w) * 6)) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz));
 }
 
+/* One of the mark's circles behind the phone, as in the App Store pictures. */
+.split__media--orb {
+  position: relative;
+  isolation: isolate;
+}
+
+.split__media--orb .orb {
+  z-index: -1;
+  width: min(440px, 88vw);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
 /* On the light page the hero's shadow strengths read as a grey smudge; in dark mode the page is
    near-black and they keep their full strength, as --contact-shadow does. */
 @media (prefers-color-scheme: light) {
@@ -1308,7 +1414,7 @@ img {
 /* The hero in the desktop layout: the same frame as an iPad in landscape, like the one on our gym
    wall. iPad Air 11": the black border ~3.8% of the width a side, corners ~7.5%, 6.1mm thick on
    a 247.6mm width; the screenshot is its whole 1180 x 820 screen, with no island or status bar. */
-@media (min-width: 901px) {
+@media (min-width: 1001px) {
   .hero__stage .hero__device {
     --bezel: calc(var(--dev-w) * 0.038);
     --radius: calc(var(--dev-w) * 0.075);

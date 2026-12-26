@@ -261,8 +261,8 @@ What each scene does:
   they only ever exist in that throwaway profile. A whole 6.9" iPhone screen, framed on the page
   like the hero phone (below). Light and dark, since the page swaps them with
   `<picture><source media="(prefers-color-scheme: dark)">`.
-- **`og`** builds the 1200 x 630 link preview from the hero phone capture, framed in the hero's
-  phone bezel (frame, status band, island) so the unfurl reads as a phone, not a floating card.
+- **`og`** builds the 1200 x 630 link preview, the homepage hero in miniature: the hero photo in its
+  circle, and the hero phone capture in a drawn bezel over the dad's face.
   It writes nothing to the account: `EMAIL=x PASSWORD=x SCENES=og` re-renders it from the
   `device-iphone.jpg` already on disk. **A changed preview gets a new filename** (the script's
   `OG_IMAGE`, and every page's `og:image` / `twitter:image`): iMessage, Signal and the like cache
@@ -390,34 +390,40 @@ Since 2026-11-25 the hero's device sits on a photo (below).
 
 ## The photo hero and the stock photos
 
-Since 2026-11-25 the homepage carries three licensed Adobe Stock photos (`marketing/assets/photos/`):
-the hero, a household photo leading into "Everyone's in the huddle", and the closing band's
-background. They are the one exception to "every image comes from the demo household", and they
-are photos of people, not of the app: no app screen is ever composited into them except the hero
-device, which is the real capture in its CSS bezel (not Apple's bezels: their license covers the
-App Store listing only).
+The homepage carries two licensed Adobe Stock photos (`marketing/assets/photos/`): the hero, and a
+household photo leading into "Everyone's in the huddle". They are the one exception to "every image
+comes from the demo household", and they are photos of people, not of the app: no app screen is ever
+composited into them except the hero device, here and on the link preview, which is the real capture
+in its own drawn bezel (not Apple's bezels: their license covers the App Store listing only).
+
+**The Daylight look (2026-12-24).** The homepage matches the App Store pictures: a cream hero, the gym
+seen through one big circle of the mark, and the mark's circles solid behind the hero, the section
+phones and the closing band (`.orb`, colours in `--orb-*`). The hero used to be a full-bleed photo
+under a dark scrim, and the closing band a third photo under another. The circle runs off the top,
+right and bottom of the hero on purpose: Nate rejected the photo as an inset card on 2026-11-25 ("the
+previous version was way better"), so it should read as a full photo with a curved edge.
 
 **The hero device covers the dad's face, at every screen size.** That is the design: the boy is the
 hero, and the app stands where the parent would. It cannot be done with `background-size: cover`
 or `object-fit: cover`, because those crop the photo by the viewport's shape while the phone is
 placed by the page's, so the two drift apart (the first mockup covered his face at 1440px only).
-Instead `.hero__photo` is a size container and `.hero__stage` is the photo at its own 3:2 shape,
-scaled to cover it and slid to a focal point. The device sits in an unclipped twin of that stage
-(`.hero__stage--over`), so it is placed in percentages of the photo but is a layer on top of it,
-never cut off by its edges. Desktop shows the iPad capture in a tablet frame, big (from just past
-the boy's face to the photo's right edge), with the words on the left over a scrim; at 900px and
-below it becomes the iPhone capture in a phone frame (one `<picture>`, so only one is downloaded), and
-the order is headline and lead, then the photo with the iPhone hanging below its bottom edge, then
+Instead `.hero__photo` is a size container and `.hero__stage` is the photo at its own 3:2 shape. The
+circle (`--disc-*`), the plain circles and the device are all placed in fractions of that stage; the
+device sits in an unclipped twin of it (`.hero__stage--over`), so the circle's edge never cuts it.
+Desktop shows the iPad capture in a tablet frame with a three-line headline on the left. At 1000px
+and below it becomes the iPhone capture in a phone frame (one `<picture>`, so only one is downloaded),
+and the order is headline and lead, then the photo with the iPhone hanging below the circle, then
 the buttons (Nate picked this on 2026-11-25 over photo-first, which left the headline at the bottom
-of the first screen, and words-first).
+of the first screen, and words-first). That breakpoint is 1000px and not the site's usual 900px
+because between the two the words beside the circle wrapped tall enough to push the photo under them.
 
-Two layouts were tried and dropped on 2026-11-25: the device clipped inside the photo (read as
-pasted into the scene, and too small), and the photo as an inset card beside the words (Nate:
-"the previous version was way better"; the hero photo stays full screen).
-The hero's two ways in are Start free and the App Store; Plus is asked for on its pricing card.
+The device clipped inside the photo was tried and dropped on 2026-11-25 (read as pasted into the
+scene, and too small). The hero's two ways in are Start free and the App Store; Plus is asked for on
+its pricing card.
 
 `landing.spec.ts` ("the hero device covers the dad's face") hit-tests his face (covered), the boy's
-face and the headline (both clear) at 18 real viewport sizes, 320 x 568 to 3440 x 1440. If
+face and the headline (both clear) at 19 real viewport sizes, 320 x 568 to 3440 x 1440, and checks
+that no line of the words runs onto the circle. If
 `hero-row.jpg` is ever replaced, re-measure both face boxes there and the device's `left`/`top` in
 `styles.css` together.
 

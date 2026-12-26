@@ -37,10 +37,10 @@
  * action buttons) is scrolled so its best content sits just under the sticky person/tab bar. That
  * is a scroll position anyone can reach, not an edit -- nothing on the page is hidden or restyled.
  *
- * The write scenes log three Back Squat sets for Alex (the third one a real est.-1RM record), then
- * DELETE exactly those sets and end the workout, so the reviewer account goes back to its seeded
- * state. They refuse to run if Alex already has a workout in progress -- that would be someone
- * else's, and the cleanup would delete it.
+ * The write scenes log one Back Squat set for Sam and three for Alex (his third a real est.-1RM
+ * record), then DELETE exactly those sets and end both workouts, so the account goes back to its
+ * seeded state. They refuse to run if either already has a workout in progress -- that would be
+ * someone else's, and the cleanup would delete it.
  *
  * Every image is a capture of the running app -- no mockups -- the same rule the marketing site's
  * screenshots follow (docs/marketing-site.md). The iOS status bar is not drawn: these are web
@@ -68,6 +68,9 @@ const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).j
 // working sets that are not records, then one that is (235 x 6 = est. 282).
 const WORKING_SETS = [[225, 5], [225, 6]];
 const RECORD_SET = [235, 6];
+// Sam's one set, well under her best squat, so it is never a record: it puts her mid-workout too, and
+// panel 2's lifted person row shows two people resting (their rings), not one.
+const SAM_SET = [165, 5];
 // The family timed routine demo-household.mjs writes.
 const ROUTINE = 'Saturday Circuit';
 
@@ -181,7 +184,7 @@ async function capture(device) {
   await shot('05-prs');
 
   await tab('History');
-  await park(page.locator('.history-block-label').first(), 12);
+  await park(page.locator('.history-block-label').first(), 12, { card: true });
   await shot('06-history');
 
   await tab('Log');
@@ -279,16 +282,24 @@ async function capture(device) {
       if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}`);
       return res.status === 204 ? null : res.json();
     };
-    const alex = (await call('GET', '/api/people')).find((p) => p.name === 'Alex');
-    if (await call('GET', `/api/people/${alex.id}/sessions/live`)) {
-      throw new Error('Alex already has a workout in progress -- not logging over it (and not deleting it)');
+    const people = await call('GET', '/api/people');
+    const loggers = ['Sam', 'Alex'].map((name) => people.find((p) => p.name === name));
+    for (const p of loggers) {
+      if (await call('GET', `/api/people/${p.id}/sessions/live`)) {
+        throw new Error(`${p.name} already has a workout in progress -- not logging over it (and not deleting it)`);
+      }
     }
     try {
+      await person('Sam');
+      await openExercise('Barbell Back Squat');
+      await logSet(...SAM_SET);
+      await person('Alex');
       await openExercise('Barbell Back Squat');
       // The 6.3" screen is shorter: a second set row would sit under the session bar, so it logs one.
       for (const [w, r] of device === 'iphone63' ? WORKING_SETS.slice(0, 1) : WORKING_SETS) await logSet(w, r);
-      // A minute on the rest clock reads as the middle of a workout; a few seconds reads as a demo.
-      await page.waitForTimeout(72_000);
+      // Most of a minute on Alex's rest clock reads as the middle of a workout; a few seconds reads as
+      // a demo. Sam logged first, and both must still be inside the 90s target: past it a ring is full.
+      await page.waitForTimeout(45_000);
       // Logging scrolls the page to reach the button. Panel 2 of app-store-photo-panels.mjs crops the
       // person row out of this capture at a fixed place, so it is always taken from the top.
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -301,16 +312,17 @@ async function capture(device) {
       console.log(`${device}-02-pr-celebration.png`);
       await page.keyboard.press('Escape');
     } finally {
-      // Delete exactly this run's sets (the guard above means the live workout is ours), then end it.
-      const live = await call('GET', `/api/people/${alex.id}/sessions/live`);
-      if (live) {
-        await page.waitForLoadState('networkidle');
-        const squat = (await call('GET', `/api/people/${alex.id}/exercises`)).find((e) => e.name === 'Barbell Back Squat');
+      // Delete exactly this run's sets (the guard above means the live workouts are ours), then end them.
+      await page.waitForLoadState('networkidle');
+      for (const p of loggers) {
+        const live = await call('GET', `/api/people/${p.id}/sessions/live`);
+        if (!live) continue;
+        const squat = (await call('GET', `/api/people/${p.id}/exercises`)).find((e) => e.name === 'Barbell Back Squat');
         for (const s of await call('GET', `/api/sessions/${live.id}/sets?exerciseId=${squat.id}`)) {
           await call('DELETE', `/api/sets/${s.id}`);
         }
-        await call('POST', `/api/people/${alex.id}/sessions/live/end`);
-        console.log(`cleaned up: workout ${live.id} emptied and ended`);
+        await call('POST', `/api/people/${p.id}/sessions/live/end`);
+        console.log(`cleaned up: ${p.name}'s workout ${live.id} emptied and ended`);
       }
     }
   }
