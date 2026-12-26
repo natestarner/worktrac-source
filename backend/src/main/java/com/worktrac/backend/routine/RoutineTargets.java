@@ -3,7 +3,6 @@ package com.worktrac.backend.routine;
 import com.worktrac.backend.person.Person;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -12,8 +11,9 @@ import java.util.Set;
 
 /**
  * Everyone's own targets on routines ("Your targets", phase 2a, V139): the one place that reads or
- * writes {@code routine_step_targets}. What everyone shares lives on the step; what is personal lives
- * here, one row per person per step, and every read and write names its person. Phase 3's time and
+ * writes {@code routine_step_targets} and its later sets ({@code routine_step_target_sets}, V176). What
+ * everyone shares lives on the step; what is personal lives here, one row per person per step, and
+ * every read and write names its person. Phase 3's time and
  * cardio targets join this class and that table rather than finding a new home.
  *
  * <p>Called from {@link RoutineService} inside its transactions, after the person guard has run;
@@ -66,27 +66,28 @@ public class RoutineTargets {
         for (RoutineTargetsRequest.StepTarget target : request.targets()) {
             byStep.putIfAbsent(target.stepId(), target);
         }
-        List<TargetValues> values = new ArrayList<>();
+        List<StepValues> values = new ArrayList<>();
         for (RoutineExercise step : routine.getExercises()) {
             RoutineTargetsRequest.StepTarget t = byStep.get(step.getId());
-            values.add(t == null ? TargetValues.NONE
-                    : TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()));
+            values.add(t == null ? StepValues.UNNAMED
+                    : StepValues.of(TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()), t.targetSets()));
         }
         writeTargets(person.getId(), routine, values);
     }
 
-    /** A target as written: a weight with its unit, reps, or nothing. */
-    record TargetValues(BigDecimal weight, Integer reps, String unit) {
-        static final TargetValues NONE = new TargetValues(null, null, null);
+    /**
+     * One step's target as a save names it: the first set's values, and every set's when they differ.
+     * {@code sets} null is a build from before V176, which knows only the first ({@link #writeTargets}).
+     */
+    private record StepValues(TargetValues first, List<TargetValues> sets) {
+        static final StepValues UNNAMED = new StepValues(TargetValues.NONE, null);
 
-        static TargetValues of(BigDecimal weight, Integer reps, String unit) {
-            // A weight with no unit can't be read, so it is no weight (RoutineExerciseRequest.hasWeightTarget).
-            BigDecimal w = weight != null && unit != null ? weight : null;
-            return new TargetValues(w, reps, w == null ? null : unit);
-        }
-
-        boolean isEmpty() {
-            return weight == null && reps == null;
+        static StepValues of(TargetValues single, List<TargetSet> sets) {
+            if (sets == null) {
+                return new StepValues(single, null);
+            }
+            List<TargetValues> every = sets.stream().map(TargetSet::values).toList();
+            return every.isEmpty() ? new StepValues(single, every) : new StepValues(every.getFirst(), every);
         }
     }
 
@@ -98,11 +99,11 @@ public class RoutineTargets {
      * set and a back-off set), and matching by id would give both the first one's target.
      */
     public void writeFromRows(Person person, Routine routine, List<RoutineExerciseRequest> rows) {
-        List<TargetValues> values = new ArrayList<>();
+        List<StepValues> values = new ArrayList<>();
         for (int i = 0; i < routine.getExercises().size(); i++) {
             RoutineExerciseRequest row = i < rows.size() ? rows.get(i) : null;
-            values.add(row == null ? TargetValues.NONE
-                    : TargetValues.of(row.targetWeight(), row.targetReps(), row.targetUnit()));
+            values.add(row == null ? StepValues.UNNAMED
+                    : StepValues.of(TargetValues.of(row.targetWeight(), row.targetReps(), row.targetUnit()), row.targetSets()));
         }
         writeTargets(person.getId(), routine, values);
     }
@@ -111,8 +112,12 @@ public class RoutineTargets {
      * One person's targets on one routine become exactly {@code values} (one per step, in step order):
      * a row is added or changed where there is a target and removed where there is none. Nobody
      * else's targets are touched.
+     *
+     * <p>⚠️ A save that names no sets (a build from before V176) leaves the ones there are, or renaming
+     * a routine on an older phone would wipe somebody's planned rounds. Unless it changed that step's
+     * one number: what they typed is then the target for every round, which is what that phone shows.
      */
-    private void writeTargets(Long personId, Routine routine, List<TargetValues> values) {
+    private void writeTargets(Long personId, Routine routine, List<StepValues> values) {
         Map<Long, RoutineStepTarget> existing = new HashMap<>();
         for (RoutineStepTarget target : targetRepository.findForRoutine(personId, routine.getId())) {
             existing.put(target.getStepId(), target);
@@ -120,9 +125,17 @@ public class RoutineTargets {
         List<RoutineExercise> steps = routine.getExercises();
         for (int i = 0; i < steps.size(); i++) {
             Long stepId = steps.get(i).getId();
-            TargetValues value = i < values.size() ? values.get(i) : TargetValues.NONE;
+            StepValues value = i < values.size() ? values.get(i) : StepValues.UNNAMED;
             RoutineStepTarget row = existing.get(stepId);
-            if (value.isEmpty()) {
+            List<TargetValues> later;
+            if (value.sets() != null) {
+                later = value.sets().stream().skip(1).toList();
+            } else if (row != null && row.firstSet().sameAs(value.first())) {
+                continue;
+            } else {
+                later = List.of();
+            }
+            if (value.first().isEmpty() && later.isEmpty()) {
                 if (row != null) {
                     targetRepository.delete(row);
                 }
@@ -130,7 +143,8 @@ public class RoutineTargets {
                 if (row == null) {
                     row = new RoutineStepTarget(stepId, personId);
                 }
-                row.set(value.weight(), value.reps(), value.unit());
+                row.set(value.first().weight(), value.first().reps(), value.first().unit());
+                row.setLaterSets(later);
                 targetRepository.save(row);
             }
         }
@@ -149,17 +163,18 @@ public class RoutineTargets {
                 theirs.put(t.getStepId(), t);
             }
         }
-        List<TargetValues> values = new ArrayList<>();
+        List<StepValues> values = new ArrayList<>();
         for (int i = 0; i < copy.getExercises().size(); i++) {
             Long sourceStepId = i < source.getExercises().size() ? source.getExercises().get(i).getId() : null;
             RoutineStepTarget own = sourceStepId == null ? null : theirs.get(sourceStepId);
             if (own != null && !own.isEmpty()) {
-                values.add(TargetValues.of(own.getTargetWeight(), own.getTargetReps(), own.getTargetUnit()));
+                values.add(new StepValues(own.firstSet(), own.everySet()));
             } else if (i < sourceSteps.size()) {
                 RoutineExerciseDto step = sourceSteps.get(i);
-                values.add(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetUnit()));
+                values.add(StepValues.of(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetUnit()),
+                        step.targetSets()));
             } else {
-                values.add(TargetValues.NONE);
+                values.add(StepValues.UNNAMED);
             }
         }
         writeTargets(target.getId(), copy, values);

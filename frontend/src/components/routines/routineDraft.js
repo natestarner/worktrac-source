@@ -6,7 +6,9 @@ import {
   SECTIONS,
   ROUTINE_STANDARD,
   ROUTINE_TIMED,
+  differingTargets,
   isTimedRoutine,
+  roundTargets,
   roundsOf,
   sectionOf,
   sectionRank,
@@ -28,6 +30,7 @@ import {
 //   editable: boolean,        // may this login change the routine itself (RoutineDto.editable)
 //   managedByName: string|null, // who manages a family routine, for the locked page's line
 //   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit, inheritedReps,
+//            targetSets, sameTargetSets,
 //            stepMode, durationSeconds, restAfterSeconds, note }],
 //   nextKey: number,          // keys are never reused, and must survive a reload
 //   base: { name, family, timed, steps }, // what was loaded, to tell whether anything changed
@@ -49,6 +52,13 @@ import {
 // targets on, the server sends the creator's reps with `ownTarget: false` (never the weight); those
 // are kept as `inheritedReps`, shown as a hint and never saved as the person's own. A step from a
 // build before 2a has no `ownTarget` and reads as the person's own, as it always did.
+//
+// A different target each round (V176): `targetSets` holds one target per round, the first always the
+// same as the row's own three fields. Null: the one target is for every round. The switch going off
+// parks them in `sameTargetSets`, so going back on before saving restores them, until the one target is
+// typed over. Rounds past the routine's stay in the list, hidden (lowering Rounds by mistake loses
+// nothing), and are dropped on the way out. `targetSets` UNDEFINED is a draft, or a cached routine, from
+// a build that didn't know them: it goes back absent, which tells the server to keep what it has.
 //
 // A draft persisted before 2a has no family/editable/managedByName: it reads as an ordinary routine
 // this login may change, which is what every routine was then.
@@ -92,8 +102,15 @@ function inSectionOrder(rows) {
     .map(([r]) => r);
 }
 
-function stepsOf(rows) {
-  return rows.map((r) => [r.exerciseId, r.targetWeight ?? null, r.targetReps ?? null, r.targetUnit ?? null, ...settingsOf(r)]);
+function stepsOf(rows, rounds) {
+  return rows.map((r) => [
+    r.exerciseId,
+    r.targetWeight ?? null,
+    r.targetReps ?? null,
+    r.targetUnit ?? null,
+    ...settingsOf(r),
+    (differingTargets(r, rounds) ?? []).map((t) => [t.targetWeight ?? null, t.targetReps ?? null]),
+  ]);
 }
 
 export function draftFromRoutine(routine) {
@@ -106,6 +123,7 @@ export function draftFromRoutine(routine) {
       targetWeight: own ? (e.targetWeight ?? null) : null,
       targetReps: own ? (e.targetReps ?? null) : null,
       targetUnit: own ? (e.targetUnit ?? null) : null,
+      targetSets: own ? e.targetSets : null,
       inheritedReps: own ? null : (e.targetReps ?? null),
       stepMode: e.stepMode ?? null,
       durationSeconds: e.durationSeconds ?? null,
@@ -134,9 +152,15 @@ export function draftFromRoutine(routine) {
     roundRestUntilReady,
     rows,
     nextKey: rows.length + 1,
-    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, steps: stepsOf(rows) },
+    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, steps: stepsOf(rows, rounds) },
   };
 }
+
+// A draft persisted before a different target each round has no rounds' targets in its base: none.
+function baseSteps(draft) {
+  return (draft.base?.steps ?? []).map((step) => (step.length < STEP_FIELDS ? [...step, []] : step));
+}
+const STEP_FIELDS = stepsOf([{}], 1)[0].length;
 
 // Whether leaving would lose anything. A new routine with nothing typed has nothing to lose.
 export function isDraftDirty(draft) {
@@ -145,7 +169,7 @@ export function isDraftDirty(draft) {
   if (!!draft.family !== !!draft.base?.family) return true;
   if (!!draft.timed !== !!draft.base?.timed) return true;
   if (JSON.stringify(roundsPartOf(draft)) !== JSON.stringify(roundsPartOf(draft.base))) return true;
-  return JSON.stringify(stepsOf(draft.rows)) !== JSON.stringify(draft.base?.steps ?? []);
+  return JSON.stringify(stepsOf(draft.rows, roundsOf(draft))) !== JSON.stringify(baseSteps(draft));
 }
 
 export function setDraftName(draft, name) {
@@ -163,9 +187,19 @@ export function setDraftTimed(draft, timed, exerciseOf) {
   return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
 }
 
-// The Rounds stepper (1 to ROUNDS_MAX). Going back to 1 keeps the rest between rounds, hidden.
-export function setDraftRounds(draft, rounds) {
-  return { ...draft, rounds: Math.max(1, Math.min(ROUNDS_MAX, Math.floor(rounds) || 1)) };
+// The Rounds stepper (1 to ROUNDS_MAX). Going back to 1 keeps the rest between rounds, hidden. A step
+// with a target per round gets one for each new round, a copy of its last.
+export function setDraftRounds(draft, value) {
+  const rounds = Math.max(1, Math.min(ROUNDS_MAX, Math.floor(value) || 1));
+  return {
+    ...draft,
+    rounds,
+    rows: draft.rows.map((r) => (r.targetSets?.length < rounds ? { ...r, targetSets: padded(r.targetSets, rounds) } : r)),
+  };
+}
+
+function padded(sets, rounds) {
+  return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets.at(-1) }))];
 }
 
 // The rest between rounds: a time (picking one turns Until ready off), or Until ready.
@@ -213,8 +247,9 @@ export function duplicateRow(draft, key) {
   return { ...draft, rows, nextKey: draft.nextKey + 1 };
 }
 
-// One step's own targets. A weight with no unit takes the one given (the account's default); a
-// cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set).
+// One step's own target, for every round. A weight with no unit takes the one given (the account's
+// default); a cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set). Typing
+// it is choosing it for every round, so targets the switch had parked are gone.
 export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUnit) {
   return {
     ...draft,
@@ -227,8 +262,68 @@ export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUn
         targetWeight: weight,
         targetReps: reps,
         targetUnit: weight == null ? null : (r.targetUnit ?? defaultUnit ?? 'lb'),
+        sameTargetSets: null,
       };
     }),
+  };
+}
+
+// The unit a step's targets are in: the one they were written in, else the account's default.
+export function targetUnitOf(row, defaultUnit) {
+  return row.targetUnit ?? row.targetSets?.find((t) => t.targetUnit)?.targetUnit ?? defaultUnit ?? 'lb';
+}
+
+// Whether a step's sheet shows a target per round.
+export function splitsTargets(row, rounds) {
+  return roundTargets(row, rounds) != null;
+}
+
+// "Different weight and reps each round". On, every round starts with the numbers already there, or with
+// the ones going off had parked. Off, the first round's are every round's.
+export function setRowSplit(draft, key, split) {
+  const rounds = roundsOf(draft);
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key) return r;
+      if (!split) return { ...r, targetSets: null, sameTargetSets: r.targetSets ?? null };
+      const { targetWeight = null, targetReps = null, targetUnit = null } = r;
+      return { ...r, targetSets: padded(r.sameTargetSets ?? [{ targetWeight, targetReps, targetUnit }], rounds), sameTargetSets: null };
+    }),
+  };
+}
+
+// One round's target (`index` from 0). The first is also the step's own.
+export function setRowRoundTarget(draft, key, index, patch, defaultUnit) {
+  const rounds = roundsOf(draft);
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key || !r.targetSets) return r;
+      const unit = targetUnitOf(r, defaultUnit);
+      const targetSets = padded(r.targetSets, rounds).map((t, i) => {
+        if (i !== index) return t;
+        const next = { ...t, ...patch };
+        return { ...next, targetUnit: next.targetWeight == null ? null : unit };
+      });
+      return { ...r, ...(index === 0 ? targetSets[0] : null), targetSets };
+    }),
+  };
+}
+
+// A row's targets as the server stores them. ⚠️ A weight with no unit is uninterpretable, and the
+// database refuses the pairing (CK_routine_step_targets_unit). A loaded row keeps the unit it was
+// WRITTEN in. `targetSets` is always sent, empty for one target every round; undefined (above) is left
+// out of the JSON, and the server keeps the rounds it has.
+function targetsOf(row, rounds, defaultUnit) {
+  const written = (t) => ({
+    targetWeight: t.targetWeight ?? null,
+    targetReps: t.targetReps ?? null,
+    targetUnit: t.targetWeight == null ? null : (t.targetUnit ?? defaultUnit ?? 'lb'),
+  });
+  return {
+    ...written(row),
+    targetSets: row.targetSets === undefined ? undefined : (differingTargets(row, rounds) ?? []).map(written),
   };
 }
 
@@ -245,6 +340,7 @@ export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN) 
       targetWeight: null,
       targetReps: null,
       targetUnit: null,
+      targetSets: null,
       stepMode: null,
       durationSeconds: null,
       restAfterSeconds: null,
@@ -314,11 +410,7 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
       return {
         ...(row.stepId != null ? { id: row.stepId } : {}),
         exerciseId: row.exerciseId,
-        targetWeight: row.targetWeight ?? null,
-        targetReps: row.targetReps ?? null,
-        // ⚠️ A weight with no unit is uninterpretable, and the database refuses the pairing
-        // (CK_routine_exercises_target_unit). A loaded row keeps the unit it was WRITTEN in.
-        targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? defaultUnit ?? 'lb'),
+        ...targetsOf(row, roundsOf(draft), defaultUnit),
         stepMode: row.stepMode ?? null,
         durationSeconds: row.durationSeconds ?? null,
         restAfterSeconds: row.restAfterSeconds ?? null,
@@ -337,9 +429,7 @@ export function targetsRequest(draft, defaultUnit) {
     .filter((row) => row.stepId != null)
     .map((row) => ({
       stepId: row.stepId,
-      targetWeight: row.targetWeight ?? null,
-      targetReps: row.targetReps ?? null,
-      targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? defaultUnit ?? 'lb'),
+      ...targetsOf(row, roundsOf(draft), defaultUnit),
     }));
 }
 

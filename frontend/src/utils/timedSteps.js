@@ -9,7 +9,7 @@
 // routine they are kept, hidden, for when Timed goes back on.
 
 import { formatRestTime } from './datetime';
-import { formatTarget } from './formatSet';
+import { formatTarget, sameTarget, targetSetsText } from './formatSet';
 import { LOAD_EXTERNAL, loadTypeOf } from './exerciseLoad';
 
 export const COUNTDOWN = 'countdown';
@@ -200,9 +200,31 @@ export function targetFieldsFor(exercise) {
   return { weight: loadTypeOf(exercise) === LOAD_EXTERNAL, reps: false };
 }
 
-// The person's targets as text ("135 lb × 10"), or null. A Time exercise's reps are never shown.
-function targetText(step, exercise) {
+// A different target for each round (V176). A step's `targetSets` lists every round's target from the
+// first ({ targetWeight, targetReps, targetUnit }); its first entry is always the step's own three target
+// fields, which is all an older build reads. Null or absent: the one target is for every round.
+//
+// Exactly one target per round, or null where the step has one for all of them: only a Workout step
+// that repeats has rounds. A person who planned fewer keeps their last one going, and any past the
+// routine's rounds are ignored (whoever manages a family routine can change its rounds under them).
+export function roundTargets(step, rounds) {
+  const sets = Array.isArray(step?.targetSets) ? step.targetSets : [];
+  if (sets.length < 1 || rounds < 2 || sectionOf(step) !== MAIN) return null;
+  return Array.from({ length: rounds }, (_, i) => sets[Math.min(i, sets.length - 1)]);
+}
+
+// The same, and null too when every round came out alike: that is one target, however it was typed.
+export function differingTargets(step, rounds) {
+  const sets = roundTargets(step, rounds);
+  return sets && sets.some((s) => !sameTarget(s, sets[0])) ? sets : null;
+}
+
+// The person's targets as text ("135 lb × 10", or every round's where they differ), or null. A Time
+// exercise's reps are never shown, and it has one target for every round.
+function targetText(step, exercise, rounds) {
   const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
+  const sets = fields.reps ? differingTargets(step, rounds) : null;
+  if (sets) return targetSetsText(sets, exercise);
   return formatTarget({
     targetWeight: fields.weight ? step.targetWeight : null,
     targetUnit: step.targetUnit,
@@ -211,26 +233,27 @@ function targetText(step, exercise) {
 }
 
 // A collapsed step's one-line summary in the builder: "6:00", "Until done · 135 lb × 10". The amber
-// "Set time" and the rest row are drawn apart from it.
-export function stepSummary(step, exercise) {
+// "Set time" and the rest row are drawn apart from it. `rounds` is the routine's.
+export function stepSummary(step, exercise, rounds = 1) {
   const parts = [];
   if (step.stepMode === UNTIL_DONE) parts.push('Until done');
   else if (countsDown(step)) parts.push(formatRestTime(step.durationSeconds));
-  const target = targetText(step, exercise);
+  const target = targetText(step, exercise, rounds);
   if (target) parts.push(target);
   return parts.join(' · ');
 }
 
 // The Log screen's Target line for a step of the routine being followed: what it shows after
 // "Target". On a timed routine the countdown's time, the person's own targets and the rest after it
-// ("6:00 · rest 1:00", "135 lb × 10 · rest 1:30"); on any other routine the targets alone, as before.
+// ("6:00 · rest 1:00", "135 lb × 10 · rest 1:30", every round's where they differ); on any other routine the targets alone, as before.
 // Null when there is nothing to show. Shown, NEVER prefilled (docs/incidents/2026-08-12).
-export function formatStepTarget(step, { timed = false, restSeconds = 0 } = {}) {
+export function formatStepTarget(step, { timed = false, restSeconds = 0, exercise = null } = {}) {
   if (!step) return null;
   if (!timed) return formatTarget(step);
   const parts = [];
   if (countsDown(step)) parts.push(formatRestTime(step.durationSeconds));
-  const target = formatTarget(step);
+  const sets = differingTargets(step, step.targetSets?.length ?? 1);
+  const target = sets ? targetSetsText(sets, exercise) : formatTarget(step);
   if (target) parts.push(target);
   if (restSeconds > 0) parts.push(`rest ${formatRestTime(restSeconds)}`);
   return parts.length > 0 ? parts.join(' · ') : null;

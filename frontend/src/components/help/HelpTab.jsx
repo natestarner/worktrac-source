@@ -802,6 +802,11 @@ export default function HelpTab() {
             numbers.
           </p>
           <p>
+            Going heavier as you go? In a workout with two or more rounds, open a step and turn on{' '}
+            <T>Different weight and reps each round</T>. Each round gets its own line, and the player shows the right
+            one when you get there. Turn it off and every round uses round 1&rsquo;s numbers.
+          </p>
+          <p>
             <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
             each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
             seconds and a cue at halfway; an Until done step counts up until you tap{' '}
@@ -897,8 +902,8 @@ export default function HelpTab() {
             logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
-            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight, each
-            round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
+            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
+            (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
             person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
             you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
@@ -929,8 +934,7 @@ export default function HelpTab() {
           that exercise.
         </p>
         <p>
-          On a phone, tap <T>Next</T> in the bar at the bottom to move to the next exercise you
-          haven&rsquo;t done. On a bigger screen, tap the picture of it at the end of the card. When
+          Tap <T>Next</T> in the bar at the bottom to move to the next exercise you haven&rsquo;t done. When
           every exercise has its check, <T>End routine</T> at the top of the card becomes{' '}
           <T>Finish routine</T>. The bar at the bottom
           says <T>Finish</T> then too.

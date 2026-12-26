@@ -9,7 +9,9 @@ export function listRoutines(personId) {
 // "no target", never "leave what was there". Anything that edits a routine must round-trip what it
 // read, not just the ids.
 //
-// Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit? }. `id` (phase 1d) is the step's own id when
+// Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit?, targetSets? }. `targetSets` (V176) is
+// every round's target where they differ, [] where they don't; left out, the server keeps what it has.
+// `id` (phase 1d) is the step's own id when
 // it already exists, so a reorder keeps each step's identity; omit it for a new step.
 //
 // The targets on each entry are the PERSON's own (phase 2a): the server writes them for `personId`
@@ -37,7 +39,7 @@ function routineBody({ name, exercises, family, routineType, rounds, roundRestSe
 }
 
 // One person's own targets on a routine they may not change (a family routine somebody else
-// manages): [{ stepId, targetWeight, targetReps, targetUnit }]. A step left out, or sent with
+// manages): [{ stepId, targetWeight, targetReps, targetUnit, targetSets? }]. A step left out, or sent with
 // nothing, has no targets of theirs afterwards. Tier-3 like every routine write.
 export function saveRoutineTargets(personId, routineId, targets) {
   return apiClient.put(`/api/people/${personId}/routines/${routineId}/targets`, { targets });

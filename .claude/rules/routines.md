@@ -72,6 +72,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **`RoutineTargets` is the one writer of `routine_step_targets`**, the one home for targets. Of the
   old `routine_exercises` columns only `target_reps` lives, as a family step's `sharedReps`. Nothing
   touches another person's row.
+- **A different target per round: `routine_step_target_sets` (V176) holds rounds 2 and up**, round 1 stays
+  on the target row. `targetSets` null in a save keeps them (older apps), unless that step's one target
+  changed; `[]` clears them. Read `data-model-reference.md`, "A different target each round".
 - The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a

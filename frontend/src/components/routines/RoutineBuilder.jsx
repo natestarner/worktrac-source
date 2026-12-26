@@ -30,6 +30,7 @@ import {
   UNTIL_DONE,
   hasSections,
   needsTime,
+  roundTargets,
   roundsOf,
   routineTotalLines,
   sectionOf,
@@ -49,6 +50,7 @@ import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
 import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
+import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { RoutineSection, StepSheetHead } from './RoutineParts';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import RoutineExercisePicker from './RoutineExercisePicker';
@@ -70,9 +72,12 @@ import {
   setDraftRoundRest,
   setDraftRounds,
   setDraftTimed,
+  setRowRoundTarget,
   setRowSettings,
+  setRowSplit,
   setRowTarget,
   showsTargets,
+  targetUnitOf,
   targetsRequest,
 } from './routineDraft';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
@@ -376,6 +381,8 @@ export default function RoutineBuilder() {
       }}
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
+      onSplitTargets={(key, on) => updateRoutineDraft((d) => setRowSplit(d, key, on))}
+      onRoundTarget={(key, index, patch) => updateRoutineDraft((d) => setRowRoundTarget(d, key, index, patch, account?.defaultUnit))}
       exerciseById={exerciseById}
       nameInputRef={nameInputRef}
       nameError={nameError}
@@ -418,6 +425,8 @@ function BuilderPage({
   onCopyRest,
   onDuplicate,
   onTarget,
+  onSplitTargets,
+  onRoundTarget,
   exerciseById,
   nameInputRef,
   nameError,
@@ -523,6 +532,7 @@ function BuilderPage({
         row={row}
         index={index}
         total={rows.length}
+        rounds={rounds}
         exercise={exerciseById.get(row.exerciseId)}
         name={nameOf(row)}
         locked={locked}
@@ -743,6 +753,9 @@ function BuilderPage({
           onSettings={onSettings}
           onCopyRest={onCopyRest}
           onTarget={onTarget}
+          onSplitTargets={onSplitTargets}
+          onRoundTarget={onRoundTarget}
+          rounds={rounds}
           onPickTime={(key, field) => setTimeSheet({ key, field })}
           onDuplicate={(key) => {
             onDuplicate(key);
@@ -860,7 +873,7 @@ function RoundRestRow({ draft, locked, onOpen }) {
 // every scroll) and the arrow keys. The rest of the row is ONE button that opens the step's editor,
 // named "Details: {name} (3 of 7)" like the chevron it replaced. Under it, on a timed routine, the
 // rest after the step ("Rest 0:15" / "No rest"), inside the same list item so it moves with its step.
-function StepRow({ row, index, total, exercise, name, locked, timed, lastInSection, onOpen, onPickTime, onMoveByKey }) {
+function StepRow({ row, index, total, rounds, exercise, name, locked, timed, lastInSection, onOpen, onPickTime, onMoveByKey }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.key,
     disabled: locked,
@@ -873,7 +886,7 @@ function StepRow({ row, index, total, exercise, name, locked, timed, lastInSecti
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const summary = [timed ? stepSummary(row, exercise) : '', row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const summary = [timed ? stepSummary(row, exercise, rounds) : '', row.note?.trim() ?? ''].filter(Boolean).join(' · ');
   const rest = timed && !lastInSection ? (row.restAfterSeconds > 0 ? row.restAfterSeconds : 0) : null;
 
   function handleKeyDown(event) {
@@ -949,10 +962,13 @@ function StepEditor({
   lastInSection,
   showTargets,
   targetsLabel,
+  rounds,
   defaultUnit,
   onSettings,
   onCopyRest,
   onTarget,
+  onSplitTargets,
+  onRoundTarget,
   onPickTime,
   onDuplicate,
   onRemove,
@@ -979,7 +995,17 @@ function StepEditor({
         />
       )}
       {showTargets && (
-        <StepTargets row={row} exercise={exercise} position={position} label={targetsLabel} defaultUnit={defaultUnit} onTarget={onTarget} />
+        <StepTargets
+          row={row}
+          exercise={exercise}
+          position={position}
+          label={targetsLabel}
+          rounds={rounds}
+          defaultUnit={defaultUnit}
+          onTarget={onTarget}
+          onSplitTargets={onSplitTargets}
+          onRoundTarget={onRoundTarget}
+        />
       )}
       {timed && !locked && <StepNote row={row} position={position} onSettings={onSettings} />}
       {exercise && (
@@ -1134,36 +1160,54 @@ function StepNote({ row, position, onSettings }) {
 // One person's own targets for one step ("Your targets", phase 2a; shown on a timed routine). The
 // draft holds numbers; each field keeps its own text so "12." can be typed on the way to "12.5".
 // Nothing half-typed is ever saved: a value that isn't a number yet leaves the draft as it was.
-function StepTargets({ row, exercise, position, label, defaultUnit, onTarget }) {
-  const unit = row.targetUnit ?? defaultUnit;
+//
+// A step that repeats can have a target per round (V176): the switch above the numbers turns its one
+// "Every round" line into a line each. Weight and reps go together, so a Time exercise has no switch.
+function StepTargets({ row, exercise, position, label, rounds, defaultUnit, onTarget, onSplitTargets, onRoundTarget }) {
   // Which fields this exercise asks for (utils/timedSteps.js#targetFieldsFor): a rep exercise both,
   // a weighted Time exercise (a carry) the weight, any other Time exercise neither. Unknown (a
   // catalog still loading) asks both, as before.
   const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
-  const inherited = fields.reps && row.targetReps == null && row.inheritedReps != null;
   if (!fields.weight && !fields.reps) return null;
+  const unit = targetUnitOf(row, defaultUnit);
+  const repeats = rounds > 1 && sectionOf(row) === MAIN;
+  const canSplit = repeats && fields.weight && fields.reps;
+  const each = canSplit ? roundTargets(row, rounds) : null;
+  const inherited = !each && fields.reps && row.targetReps == null && row.inheritedReps != null;
+  const boxes = (target, name, onCommit) => ({
+    weight: fields.weight && (
+      <TargetField
+        ariaLabel={`Target weight${name}: ${position}`}
+        value={target.targetWeight}
+        decimal
+        onCommit={(targetWeight) => onCommit({ targetWeight })}
+      />
+    ),
+    reps: fields.reps && (
+      <TargetField ariaLabel={`Target reps${name}: ${position}`} value={target.targetReps} onCommit={(targetReps) => onCommit({ targetReps })} />
+    ),
+  });
   return (
     <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
       <span className="routine-builder-label">{label}</span>
-      <div className="routine-step-target-fields">
-        {fields.weight && (
-          <TargetField
-            label={isBodyweightLoad(loadTypeOf(exercise)) ? `Added (${unit})` : `Weight (${unit})`}
-            ariaLabel={`Target weight: ${position}`}
-            value={row.targetWeight}
-            decimal
-            onCommit={(targetWeight) => onTarget(row.key, { targetWeight })}
+      {canSplit && (
+        <RoundSwitch label="Different weight and reps each round" checked={each != null} onChange={(on) => onSplitTargets(row.key, on)} />
+      )}
+      <RoundHeadings
+        weight={fields.weight && (isBodyweightLoad(loadTypeOf(exercise)) ? `Added (${unit})` : `Weight (${unit})`)}
+        reps={fields.reps && 'Reps'}
+      />
+      {each ? (
+        each.map((target, i) => (
+          <RoundLine
+            key={i}
+            label={`Round ${i + 1}`}
+            {...boxes(target, `, round ${i + 1}`, (patch) => onRoundTarget(row.key, i, patch))}
           />
-        )}
-        {fields.reps && (
-          <TargetField
-            label="Reps"
-            ariaLabel={`Target reps: ${position}`}
-            value={row.targetReps}
-            onCommit={(targetReps) => onTarget(row.key, { targetReps })}
-          />
-        )}
-      </div>
+        ))
+      ) : (
+        <RoundLine label={repeats ? 'Every round' : 'Target'} {...boxes(row, '', (patch) => onTarget(row.key, patch))} />
+      )}
       {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
           but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
           no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
