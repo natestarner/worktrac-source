@@ -1,10 +1,14 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.person.Person;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,9 +28,14 @@ public class RoutineTargets {
 
     private final RoutineStepTargetRepository targetRepository;
     private final RoutineRunTargetRepository runTargetRepository;
+    private final RoutineExerciseRepository stepRepository;
+    private final RoutineChoices choices;
 
     public RoutineTargets(RoutineStepTargetRepository targetRepository,
-                          RoutineRunTargetRepository runTargetRepository) {
+                          RoutineRunTargetRepository runTargetRepository,
+                          RoutineExerciseRepository stepRepository, RoutineChoices choices) {
+        this.stepRepository = stepRepository;
+        this.choices = choices;
         this.targetRepository = targetRepository;
         this.runTargetRepository = runTargetRepository;
     }
@@ -44,8 +53,16 @@ public class RoutineTargets {
             return;
         }
         List<RoutineRunTarget> rows = new ArrayList<>();
-        for (RoutineStepTarget target : targetRepository.findForRoutine(run.getPersonId(), run.getRoutineId())) {
-            if (target.isEmpty()) {
+        Own own = Own.of(targetRepository.findForRoutine(run.getPersonId(), run.getRoutineId()));
+        Map<Long, Exercise> chosen = choices.forRoutine(run.getPersonId(), run.getRoutineId());
+        for (Long stepId : own.steps()) {
+            RoutineStepTarget target = own.forExercise(stepId, chosen.containsKey(stepId) ? chosen.get(stepId).getId() : null);
+            // Doing another exercise with no target of its own: the sets and reps of the step's, never its weight.
+            boolean carried = target == null || target.isEmpty();
+            if (carried) {
+                target = chosen.containsKey(stepId) && carries(stepId, chosen.get(stepId)) ? own.byStep().get(stepId) : null;
+            }
+            if (target == null || target.isEmpty()) {
                 continue;
             }
             List<TargetValues> every = target.everySet();
@@ -53,19 +70,60 @@ public class RoutineTargets {
                 every = List.of(target.firstSet());
             }
             for (int i = 0; i < every.size(); i++) {
-                rows.add(new RoutineRunTarget(run.getId(), target.getStepId(), i + 1, target.getSetCount(), every.get(i)));
+                TargetValues values = carried ? new TargetValues(null, every.get(i).reps(), null) : every.get(i);
+                rows.add(new RoutineRunTarget(run.getId(), stepId, i + 1, target.getSetCount(), values));
             }
         }
         runTargetRepository.saveAll(rows);
     }
 
-    /** Every target the person has, by step: one statement keyed on the person, whatever the list. */
-    public Map<Long, RoutineStepTarget> ownByStep(Long personId) {
-        Map<Long, RoutineStepTarget> own = new HashMap<>();
-        for (RoutineStepTarget target : targetRepository.findByPersonId(personId)) {
-            own.put(target.getStepId(), target);
+    // Reps mean nothing to a hold, or seconds to reps (utils/stepAlternatives.js#carriedTarget).
+    private boolean carries(Long stepId, Exercise instead) {
+        return stepRepository.findById(stepId)
+                .map(step -> step.getExercise().isDurationTracked() == instead.isDurationTracked()).orElse(false);
+    }
+
+    /**
+     * One person's targets: by step for each step's own exercise, and by step for every other exercise
+     * they have one for there (V184).
+     */
+    record Own(Map<Long, RoutineStepTarget> byStep, Map<Long, List<RoutineStepTarget>> others) {
+
+        static final Own NONE = new Own(Map.of(), Map.of());
+
+        static Own of(List<RoutineStepTarget> targets) {
+            Map<Long, RoutineStepTarget> byStep = new HashMap<>();
+            Map<Long, List<RoutineStepTarget>> others = new HashMap<>();
+            for (RoutineStepTarget target : targets) {
+                if (target.getExerciseId() == null) {
+                    byStep.put(target.getStepId(), target);
+                } else {
+                    others.computeIfAbsent(target.getStepId(), id -> new ArrayList<>()).add(target);
+                }
+            }
+            return new Own(byStep, others);
         }
-        return own;
+
+        Set<Long> steps() {
+            Set<Long> steps = new LinkedHashSet<>(byStep.keySet());
+            steps.addAll(others.keySet());
+            return steps;
+        }
+
+        List<RoutineStepTarget> othersAt(Long stepId) {
+            return others.getOrDefault(stepId, List.of());
+        }
+
+        /** Their target at a step for one exercise, null being the step's own. */
+        RoutineStepTarget forExercise(Long stepId, Long exerciseId) {
+            return exerciseId == null ? byStep.get(stepId)
+                    : othersAt(stepId).stream().filter(t -> t.getExerciseId().equals(exerciseId)).findFirst().orElse(null);
+        }
+    }
+
+    /** Every target the person has: one statement keyed on the person, whatever the list. */
+    Own ownOf(Long personId) {
+        return Own.of(targetRepository.findByPersonId(personId));
     }
 
     /**
@@ -75,10 +133,7 @@ public class RoutineTargets {
      * it is the maker who saved), and otherwise only for steps nobody has planned yet ({@code added}).
      */
     public void shareReps(Person person, Routine routine, boolean all, Set<Long> added) {
-        Map<Long, RoutineStepTarget> theirs = new HashMap<>();
-        for (RoutineStepTarget target : targetRepository.findForRoutine(person.getId(), routine.getId())) {
-            theirs.put(target.getStepId(), target);
-        }
+        Map<Long, RoutineStepTarget> theirs = Own.of(targetRepository.findForRoutine(person.getId(), routine.getId())).byStep();
         for (RoutineExercise step : routine.getExercises()) {
             if (all || added.contains(step.getId())) {
                 RoutineStepTarget target = theirs.get(step.getId());
@@ -104,7 +159,9 @@ public class RoutineTargets {
                     : StepValues.of(TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()), t.targetSets(),
                             t.targetSetCount()));
         }
-        writeTargets(person.getId(), routine, values);
+        writeTargets(person.getId(), routine, values,
+                routine.getExercises().stream().map(step -> byStep.get(step.getId()))
+                        .map(t -> t == null ? null : t.alternativeTargets()).toList());
     }
 
     /**
@@ -139,7 +196,11 @@ public class RoutineTargets {
                     : StepValues.of(TargetValues.of(row.targetWeight(), row.targetReps(), row.targetUnit()), row.targetSets(),
                             row.targetSetCount()));
         }
-        writeTargets(person.getId(), routine, values);
+        List<List<ExerciseTarget>> others = new ArrayList<>();
+        for (int i = 0; i < routine.getExercises().size(); i++) {
+            others.add(i < rows.size() ? rows.get(i).alternativeTargets() : null);
+        }
+        writeTargets(person.getId(), routine, values, others);
     }
 
     /**
@@ -151,69 +212,108 @@ public class RoutineTargets {
      * a routine on an older phone would wipe somebody's planned rounds. Unless it changed that step's
      * one number: what they typed is then the target for every round, which is what that phone shows. The
      * number of sets (V180) is left alone the same way, and goes with a target that phone took away.
+     *
+     * <p>{@code others} is each step's targets for exercises other than its own (V184), or null to leave
+     * the ones there are. One is taken only for an exercise the person could be doing there: an
+     * alternative, the one they chose, or one they already had a target for.
      */
-    private void writeTargets(Long personId, Routine routine, List<StepValues> values) {
-        Map<Long, RoutineStepTarget> existing = new HashMap<>();
-        for (RoutineStepTarget target : targetRepository.findForRoutine(personId, routine.getId())) {
-            existing.put(target.getStepId(), target);
-        }
+    private void writeTargets(Long personId, Routine routine, List<StepValues> values,
+                              List<List<ExerciseTarget>> others) {
+        Own own = Own.of(targetRepository.findForRoutine(personId, routine.getId()));
+        Map<Long, RoutineStepTarget> existing = own.byStep();
         List<RoutineExercise> steps = routine.getExercises();
         for (int i = 0; i < steps.size(); i++) {
             Long stepId = steps.get(i).getId();
             StepValues value = i < values.size() ? values.get(i) : StepValues.UNNAMED;
-            RoutineStepTarget row = existing.get(stepId);
-            boolean sameFirst = row != null && row.firstSet().sameAs(value.first());
-            if (sameFirst && value.sets() == null && value.count() == null) {
+            writeOne(existing.get(stepId), stepId, personId, null, value);
+        }
+        Map<Long, Exercise> chosen = null;
+        for (int i = 0; i < steps.size(); i++) {
+            List<ExerciseTarget> sent = i < others.size() ? others.get(i) : null;
+            RoutineExercise step = steps.get(i);
+            if (sent == null || (sent.isEmpty() && own.othersAt(step.getId()).isEmpty())) {
                 continue;
             }
-            List<TargetValues> later;
-            if (value.sets() != null) {
-                later = value.sets().stream().skip(1).toList();
-            } else {
-                later = sameFirst ? row.everySet().stream().skip(1).toList() : List.of();
+            chosen = chosen == null ? choices.forRoutine(personId, routine.getId()) : chosen;
+            Set<Long> possible = new HashSet<>();
+            step.getAlternatives().forEach(a -> possible.add(a.getExercise().getId()));
+            own.othersAt(step.getId()).forEach(target -> possible.add(target.getExerciseId()));
+            if (chosen.containsKey(step.getId())) {
+                possible.add(chosen.get(step.getId()).getId());
             }
-            boolean none = value.first().isEmpty() && later.isEmpty();
-            Integer count;
-            if (value.count() != null) {
-                count = value.count() == 0 ? null : value.count();
-            } else {
-                count = row == null || (none && !sameFirst) ? null : row.getSetCount();
-            }
-            if (none && count == null) {
-                if (row != null) {
+            Map<Long, ExerciseTarget> byExercise = new LinkedHashMap<>();
+            sent.stream().filter(target -> possible.contains(target.exerciseId()))
+                    .forEach(target -> byExercise.putIfAbsent(target.exerciseId(), target));
+            for (RoutineStepTarget row : own.othersAt(step.getId())) {
+                if (!byExercise.containsKey(row.getExerciseId())) {
                     targetRepository.delete(row);
                 }
-            } else {
-                if (row == null) {
-                    row = new RoutineStepTarget(stepId, personId);
-                }
-                row.set(value.first().weight(), value.first().reps(), value.first().unit());
-                row.setLaterSets(later);
-                row.setSetCount(count);
-                targetRepository.save(row);
             }
+            byExercise.forEach((exerciseId, target) -> writeOne(own.forExercise(step.getId(), exerciseId), step.getId(),
+                    personId, exerciseId, StepValues.of(target.values(), target.targetSets(), target.targetSetCount())));
         }
+    }
+
+    private void writeOne(RoutineStepTarget row, Long stepId, Long personId, Long exerciseId, StepValues value) {
+        boolean sameFirst = row != null && row.firstSet().sameAs(value.first());
+        if (sameFirst && value.sets() == null && value.count() == null) {
+            return;
+        }
+        List<TargetValues> later;
+        if (value.sets() != null) {
+            later = value.sets().stream().skip(1).toList();
+        } else {
+            later = sameFirst ? row.everySet().stream().skip(1).toList() : List.of();
+        }
+        boolean none = value.first().isEmpty() && later.isEmpty();
+        Integer count;
+        if (value.count() != null) {
+            count = value.count() == 0 ? null : value.count();
+        } else {
+            count = row == null || (none && !sameFirst) ? null : row.getSetCount();
+        }
+        if (none && count == null) {
+            if (row != null) {
+                targetRepository.delete(row);
+            }
+            return;
+        }
+        if (row == null) {
+            row = new RoutineStepTarget(stepId, personId, exerciseId);
+        }
+        row.set(value.first().weight(), value.first().reps(), value.first().unit());
+        row.setLaterSets(later);
+        row.setSetCount(count);
+        targetRepository.save(row);
     }
 
     /**
      * A copy carries targets: copying is how a trainer assigns a program, and a template whose numbers
      * didn't travel would arrive as a bare list of names. For each step the new person's OWN target on
      * the original wins (somebody copying a family routine keeps their numbers, never a parent's);
-     * otherwise the targets as the original's person saw them. By position, as everywhere.
+     * otherwise the targets as the original's person saw them. By position, as everywhere. Their targets
+     * for the step's alternatives come the same way, so call it once the copy has its alternatives and
+     * its person's choices.
      */
     public void copyOnto(Routine source, List<RoutineExerciseDto> sourceSteps, Person target, Routine copy) {
-        Map<Long, RoutineStepTarget> theirs = new HashMap<>();
-        if (source.isFamily()) {
-            for (RoutineStepTarget t : targetRepository.findForRoutine(target.getId(), source.getId())) {
-                theirs.put(t.getStepId(), t);
-            }
-        }
+        Own own = source.isFamily() ? Own.of(targetRepository.findForRoutine(target.getId(), source.getId())) : Own.NONE;
+        Map<Long, RoutineStepTarget> theirs = own.byStep();
         List<StepValues> values = new ArrayList<>();
+        List<List<ExerciseTarget>> others = new ArrayList<>();
         for (int i = 0; i < copy.getExercises().size(); i++) {
             Long sourceStepId = i < source.getExercises().size() ? source.getExercises().get(i).getId() : null;
-            RoutineStepTarget own = sourceStepId == null ? null : theirs.get(sourceStepId);
-            if (own != null && !own.isEmpty()) {
-                values.add(new StepValues(own.firstSet(), own.everySet(), noNumberAsZero(own.getSetCount())));
+            RoutineStepTarget mine = sourceStepId == null ? null : theirs.get(sourceStepId);
+            // Theirs first: writeTargets takes the first target it is given for an exercise.
+            List<ExerciseTarget> forOthers = new ArrayList<>();
+            if (sourceStepId != null) {
+                own.othersAt(sourceStepId).forEach(t -> forOthers.add(ExerciseTarget.from(t)));
+            }
+            if (i < sourceSteps.size()) {
+                forOthers.addAll(sourceSteps.get(i).alternativeTargets());
+            }
+            others.add(forOthers);
+            if (mine != null && !mine.isEmpty()) {
+                values.add(new StepValues(mine.firstSet(), mine.everySet(), noNumberAsZero(mine.getSetCount())));
             } else if (i < sourceSteps.size()) {
                 RoutineExerciseDto step = sourceSteps.get(i);
                 values.add(StepValues.of(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetUnit()),
@@ -222,7 +322,7 @@ public class RoutineTargets {
                 values.add(StepValues.UNNAMED);
             }
         }
-        writeTargets(target.getId(), copy, values);
+        writeTargets(target.getId(), copy, values, others);
     }
 
     private static Integer noNumberAsZero(Integer count) {
