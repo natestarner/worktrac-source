@@ -566,6 +566,23 @@ timed and cardio steps in routines", Phase 2.
   step somebody else adds, they start as that person's. On the step because the maker may be a login
   with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
   person their own.
+- **A different target each round (V176, `routine_step_target_sets`).** One row per later round:
+  `step_target_id`, `position` (2 and up; "position", not "round", because a self-paced step's sets can
+  use the same rows), and a weight, reps, both or neither. Having any is what "different each round"
+  means; there is no flag. Cascades from the target.
+  - The DTO's `targetSets` lists every round from the first (null: one target for all), and its first
+    entry repeats the three target fields, which is all an older build reads.
+  - In a save, **null is a build that doesn't know them**: the rounds stay, unless that step's one target
+    changed, which is then the target for every round (what that phone shows). `[]` is one target; a list
+    is the rounds. The client sends `[]` when they all came out alike.
+  - Fetched with the target in one statement (`RoutineStepTargetRepository`), and changed in place by
+    position: Hibernate inserts before it deletes, against the unique index.
+  - Rounds belong to the routine and targets to each person, so the counts can disagree: a short plan
+    carries its last round on, a long one's extra rounds are ignored (`timedSteps.js#roundTargets`).
+  - In the draft, the switch going off parks the rounds (`sameTargetSets`) and lowering Rounds hides them;
+    both come back until the save. The review parks its weights the same way (`timedReview.js#splitWeight`).
+  - Only a Workout step with weight and reps, in a routine that repeats. The AI connector still reads and
+    writes round 1.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the

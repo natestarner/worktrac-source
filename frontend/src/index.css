@@ -1658,9 +1658,11 @@ p.routine-round-rest {
 }
 
 .routine-step-open .routine-step-summary {
+  /* Two lines, as the review's: three rounds of targets don't fit on one. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .routine-step-chevron {
