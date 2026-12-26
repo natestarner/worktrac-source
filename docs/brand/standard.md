@@ -1,0 +1,99 @@
+# The brand standard
+
+How Huddle looks, behaves and talks, beyond the logo. The logo's own rules are in
+[README.md](README.md), and token values are in
+[design-system.md](../architecture/design-system.md). This is the short version of the illustrated
+guide, kept as the artifact "Huddle brand guide" in the Huddle project (it is not public).
+
+Huddle should feel like a premium app: calm, clear and finished. People use it with a dumbbell in the
+other hand, often several of them on one device.
+
+## Before a screen is done
+
+1. **Is it calm?** One strong orange thing at most.
+2. **Can a new person use it without guessing?** Words beside icons, and an obvious next step.
+3. **Does it match its neighbors?** The same job looks and sits the same on every screen and device.
+4. **Does every card earn its place?** Nothing repeated, nothing the person doesn't need now.
+5. **Is it finished?** Long names, dark mode, no signal, nothing logged yet, one person and five.
+
+## Decided
+
+Nate has chosen these. Don't change one without asking.
+
+| What | Decision | Turned down |
+|---|---|---|
+| Phone tabs (2.4) | Bottom, full width, every name shown, soft gray block behind the chosen one, its icon filled in orange. Five at most | A floating rounded bar, a solid orange pill, icons without names |
+| Wider than 600px (2.4) | Tabs stay at the top, as words | |
+| Workout and routine bars (2.4) | One bar joined to the tabs. Self-paced and timed routines match | A second bar |
+| Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |
+| Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
+| Ending | One charcoal card, about this person's progress | Two cards in a row |
+| Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
+| History cards | The date is the divider, and the routine name is quieter | |
+| Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
+| Plus on History, PRs and Trends (2.5) | One quiet heading above the content: "Last 90 days", and "22 earlier workouts", which explains Plus. The offer comes once, at the end of History | The gray See Plus box, an offer only at the end |
+| A new PR (2.5) | One charcoal card: the exercise's drawing with the record's symbol, one big number, how much it beat the old best. Swipe to see the climb. Confetti across the whole screen | A generic triangle on a white card |
+| Tools on PRs, History and Routines (2.5) | Search first, then round buttons in the same row. History's record key is one line, "What the record badges mean" | Gray named menus above search, one button for everything |
+| The workout bar (2.5) | The last exercise: picture, name, "2 sets · since 9:41 AM", the rest clock and End. Drawn like the routine and timed bars | "Session in progress" with nothing about the workout |
+| Trends (2.5) | Muscle bars in the calendar's peach. Exercises are chosen from a sheet with pictures and search. On Free, headings say "last 90 days" | Near-black bars, the browser's own menu, "All-time" over 90 days of data |
+| Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
+| Last time and record (2.5) | One white card: the sets on the left, the record as a large number on the right. A note runs along the bottom, two lines and then "More". Three rows of sets, then "+5 more" | Two boxes, a peach one that stretches with the note |
+| Signing in on a computer (2.5) | Daylight: the tagline and a tilted phone showing Huddle, in the website's frame and circles, beside a white form. The logo animation plays once | Stock photos of people training together, a flat phone |
+| The second strong button (2.5) | Soft charcoal, `--brand-card-top`: Start timer, slimmer than Log set and with a stopwatch, and Add and Save in Customize | Solid black, a round play button, an outline, a tinted block |
+| One word (2.5) | "Workout" | "Session" |
+| Getting in and out (2.5) | "Sign in", "Sign up" and "Sign out" everywhere | "Log in" |
+| Dead ends (2.5) | Every page has a way on, a shared link that stopped working included | A message with nothing to tap |
+| Marketing | The Daylight look, below | The charcoal pictures |
+| Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
+| Tone | Never looks or sounds like a social app | "Community", "train together", "share" as a selling point |
+| Photos | Resistance training. The banner is all home workouts | Stretching, young children, stock poses |
+
+Rows marked 2.4 or 2.5 arrive with that version. Until it ships, the app on `main` can still look different.
+
+## How the app already works
+
+- **Orange:** `--color-accent` fills the one large button, `--color-accent-strong` small ones, and
+  `--color-accent-text` is for words. The logo's `#E8734A` is for the logo and marketing circles only.
+- **Meaning:** peach (`--color-highlight-*`) is finished, new or tagged. Apricot (`--color-record-*`) is
+  a personal record and nothing else. Green is done, blue gray is resting, sand is a warning, red is a problem.
+  A color never carries the meaning alone.
+- **People:** a person's color is theirs on every screen, and is never used for anything else.
+- **Icons:** thin rounded Lucide lines, filled only when chosen. Never emoji.
+- **Exercise drawings:** Huddle's own, on the cream tile, which stays cream in dark mode.
+- **Movement:** 120ms for a press, 180ms for color, 280ms to enter or slide. It confirms something and
+  never makes anyone wait. Reduce Motion turns it off. Confetti is for a personal record, and once
+  when Plus starts.
+- **Watch:** black ground, one number readable mid-set, one orange button at most, rest around the edge.
+- **Lock Screen card:** dark on any wallpaper, with no buttons.
+
+## Marketing: Daylight
+
+- Cream ground, light app screens, and Huddle's circles behind them, large and cropped.
+- One headline in Barlow Bold: the first part in ink, the second in rust. One plain sentence under it.
+- One piece of the real screen enlarged. Never a made-up screen or a feature that isn't out.
+- Photos sit in a large circle that runs off the edge.
+- **The picture of the app** appears on the home page, the family safety page, the link preview and, from 2.5,
+  the sign-in and sign-up pages. When it is retaken, it changes in all of them.
+- The website may only use a drawn Watch. Apple's device frames are for App Store pictures.
+
+Every photo of a person needs a license that covers advertising. Licensed photos and Apple's frames
+never go in this repo, which is public.
+
+## Words
+
+| Say | Not |
+|---|---|
+| Log set for Alex | Submit |
+| Next step | Done |
+| Workout saved to History. | Success! |
+| Tap a name. Trade places. | Switch people without losing anyone's place. |
+
+Short sentences, in sentence case. Say what Huddle does well, and never claim to be the only app that
+does it.
+
+## Proposed, not decided
+
+Don't build these without a yes.
+
+- One arrangement for the top of every page: a way back, a title, then the tools in one row.
+- New photos are always at home, not only on the banner, and never show AI-made people.
