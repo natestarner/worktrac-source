@@ -107,7 +107,7 @@ forEachConnectivityMode<object>('the session bar follows the last exercise, and 
     await expect(bar).toContainText('2 sets');
     await page.getByRole('link', { name: 'History' }).click();
     await bar.getByRole('button', { name: 'Open this exercise' }).click();
-    await expect(page.getByRole('heading', { name: EXERCISE })).toBeVisible();
+    await expect(page.locator('.exercise-detail-name', { hasText: EXERCISE })).toBeVisible();
   },
 
   afterReconnect: async (page) => {
