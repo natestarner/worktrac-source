@@ -901,7 +901,7 @@ function StepRow({ row, index, total, rounds, exercise, name, locked, timed, las
   }
 
   return (
-    <li ref={setNodeRef} style={style} className="routine-step">
+    <li ref={setNodeRef} style={style} className={locked ? 'routine-step routine-step--locked' : 'routine-step'}>
       <div className="routine-step-row">
         {!locked && (
           <IconButton

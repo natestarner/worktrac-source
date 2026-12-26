@@ -53,9 +53,13 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
 - **One `SET_DRAFT` writes both numbers and the whole stamp.** No partial writes.
 - **Only an exercise change or an added set may re-seed over `source: 'user'`**; never a refetch.
 - **A temp→real id swap is NOT an exercise change**: compare through `resolveExerciseId` both sides.
-- Reps has a blank state too. `repsValue` (`?? 8`) and `weightValue` (`?? 0`) are what get logged.
+- **Never log a number that isn't on screen.** Log set is disabled while weight, reps or time is blank
+  (`missing`), saying which to enter once it is known that nothing can fill it in. `weightValue`,
+  `repsValue` and `durationValue`'s defaults are only where stepping starts. A bodyweight move without
+  added weight isn't missing one.
+- A number still `null` in a `user` draft falls through to `prefill`: they set the other one first.
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
-  keystroke. Keep the `mouseup` guard on the focusing press: WebKit drops the selection without it.
+  keystroke. **Every number box in the app uses `useSelectOnFocus`** (WebKit needs its `mouseup` guard).
 
 ## What a number box takes (`utils/typedNumber.js`)
 

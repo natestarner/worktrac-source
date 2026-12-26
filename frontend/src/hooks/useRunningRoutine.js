@@ -22,7 +22,7 @@ export function useRunningRoutine(personId) {
   const { session } = useLiveSession(personId);
   const { history } = useHistory(personId, { fetch: false });
   const serverEntries = session?.id ? (history.find((s) => s.id === session.id)?.entries ?? []) : [];
-  const sessionEntries = useSessionEntries({ personId, serverEntries, exercises: catalog });
+  const sessionEntries = useSessionEntries({ personId, serverEntries, exercises: catalog, liveOnly: true });
 
   const routine = activeRoutineId != null ? routines.find((r) => r.id === activeRoutineId) : null;
   if (!routine) return null;

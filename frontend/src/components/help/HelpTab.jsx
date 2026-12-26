@@ -951,7 +951,8 @@ export default function HelpTab() {
             logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
-            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
+            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped; so does an Until done step
+            still waiting when you end the routine, unless it was checked off). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. Together, each
             person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
             you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}

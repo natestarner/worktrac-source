@@ -80,6 +80,7 @@ function typedDraft({ weight = 135, reps = 8, exerciseId = exercise.id } = {}) {
   return {
     weightDraft: weight,
     repsDraft: reps,
+    durationDraft: 30,
     draftExerciseId: exerciseId,
     draftSetCount: TYPED_AFTER_EVERYTHING,
     draftSource: 'user',
@@ -2728,6 +2729,7 @@ describe('ExerciseDetail weight prefill', () => {
 
     expect(await screen.findByRole('button', { name: '+ Add weight' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Added (lb)')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Log set' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
     await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 0, reps: 8 })));
   });
@@ -2767,13 +2769,36 @@ describe('ExerciseDetail weight prefill', () => {
 
   // Until the screen knows there is no history it must not claim there is none: no flash of
   // "Enter a weight" over an exercise whose last session is still loading.
-  it('does not ask for a weight while the summary is still loading', async () => {
+  // It waits, though: a set logged now would be saved with numbers that aren't on the screen.
+  it('does not ask for a weight while the summary is still loading, and does not log one', async () => {
     getExerciseSummary.mockReturnValue(new Promise(() => {}));
 
     renderWithQuery(<Harness loadType="external" />);
-    expect(await screen.findByRole('button', { name: 'Log set' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Log set' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Enter a weight' })).toBeNull();
     expect(screen.queryByText('Enter 0 for bodyweight')).toBeNull();
+  });
+
+  // On lower, 2026-12-26: a weight typed before last time had loaded left Reps at a dash for good, and
+  // Log set saved 8.
+  it('fills in the reps when last time arrives after a weight was typed, and never saves them unseen', async () => {
+    let answer;
+    getHistory.mockReturnValue(new Promise(() => {}));
+    getExerciseSummary.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+
+    renderWithQuery(<Harness loadType="external" />);
+    const weight = await screen.findByLabelText('Weight (lb)');
+    fireEvent.focus(weight);
+    fireEvent.change(weight, { target: { value: '100' } });
+    fireEvent.blur(weight);
+    expect(screen.getByLabelText('Reps')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Log set' })).toBeDisabled();
+
+    answer({ lastSession: { sets: [{ weight: 95, reps: 12, unit: 'lb' }] }, best: null });
+    await waitFor(() => expect(screen.getByLabelText('Reps')).toHaveValue('12'));
+    expect(screen.getByLabelText('Weight (lb)')).toHaveValue('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 100, reps: 12 })));
   });
 
   // A catalog cached before load types existed (axis D) has no loadType: the safe reading.
@@ -2920,6 +2945,7 @@ describe('ExerciseDetail draft ownership', () => {
   });
 
   it('shows the em dash, not the previous exercise, while this exercise has no summary yet', async () => {
+    getHistory.mockReturnValue(new Promise(() => {}));
     // The long window: uncached summary, or lie-fi where retries must exhaust before the derived
     // fallback takes over. "Not known yet" is honest; another exercise's number is not.
     mockDraft({ weightDraft: 185, repsDraft: 5, draftExerciseId: 999, draftSource: 'user' });
@@ -3159,17 +3185,17 @@ describe('ExerciseDetail duration-tracked exercises', () => {
     expect(setDraft).toHaveBeenCalledWith(expect.objectContaining({ durationSeconds: null, source: 'user' }));
   });
 
-  it('renders a cleared time as an em dash, and still logs a set', async () => {
+  // It used to log 0:30, a time that was nowhere on the screen.
+  it('renders a cleared time as an em dash, and Log set asks for one', async () => {
     mockDraft({ durationDraft: null });
     renderExerciseDetail({ exercise: plank });
 
     expect(await screen.findByLabelText('Time')).toHaveValue('');
 
-    // Blank is a display state, never a validation gate -- the same rule weight and reps follow.
-    fireEvent.click(screen.getByRole('button', { name: /Log set/ }));
-    await waitFor(() =>
-      expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ reps: 0, durationSeconds: 30 })),
-    );
+    const button = await screen.findByRole('button', { name: 'Enter a time' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(logLiveSet).not.toHaveBeenCalled();
   });
 
   // Turning the wheel is not a decision -- only Done is. Otherwise a stray Escape mid-set would

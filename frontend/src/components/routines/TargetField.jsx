@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import Input from '../shared/Input';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
@@ -33,6 +34,7 @@ export default function TargetField({
 }) {
   const [text, setText] = useState(value == null ? '' : String(value));
   const [note, setNote] = useState(null);
+  const selectOnFocus = useSelectOnFocus();
   // Follow the value when it changes from elsewhere (a discard, a reload of the routine, the review's
   // "every round" weight), adjusted during render rather than in an effect (React's "storing
   // information from previous renders").
@@ -56,6 +58,7 @@ export default function TargetField({
       placeholder={placeholder}
       autoComplete="off"
       invalid={invalid}
+      {...selectOnFocus}
       onBeforeInput={(e) => {
         const reason = refused(textAfter(e));
         if (reason) e.preventDefault();

@@ -23,7 +23,8 @@ import {
   isUnsyncedWrite,
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
-import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
+import { isSessionEnded } from '../../lib/endedSessions';
+import { isQueuedSetOf } from '../../lib/queuedSetOf';
 import {
   comparableValue,
   computePrefillDraft,
@@ -366,7 +367,11 @@ export default function ExerciseDetail({
   // gets stuck, the stale-but-present answer would otherwise stand forever. `history` doesn't have
   // this collapsed-key problem, so it's the more trustworthy source once the live query can't
   // confirm which of the two moments its cached data actually belongs to.
-  const summary = summaryQuery.isPaused || summaryQuery.isError
+  //
+  // With no answer at all yet, the first failed attempt is enough: Log set waits for its numbers, and
+  // the retries can take many seconds.
+  const summaryStuck = summaryQuery.isPaused || summaryQuery.isError || (summaryQuery.data == null && summaryQuery.failureCount > 0);
+  const summary = summaryStuck
     ? (derivedSummary ?? summaryQuery.data ?? null)
     : (summaryQuery.data ?? null);
   const sessionSets = sessionSetsQuery.data ?? [];
@@ -648,6 +653,9 @@ export default function ExerciseDetail({
     filters: { mutationKey: ['logSet', personId], predicate: isForThisExercise },
     select: (mutation) => ({
       tempId: mutation.state.variables?.tempId,
+      mode: mutation.state.variables?.mode,
+      sessionId: mutation.state.variables?.sessionId,
+      exerciseId: mutation.state.variables?.exerciseId,
       status: mutation.state.status,
       isPaused: mutation.state.isPaused,
       failureCount: mutation.state.failureCount,
@@ -672,8 +680,9 @@ export default function ExerciseDetail({
     // runs (offlineSetEdits.js's deleteQueuedSet) -- the row is gone as far as the person is concerned.
     .filter((m) => m.tempId && isUnsyncedWrite(m) && !isDeleteQueuedFor(queryClient, m.tempId))
     // A set still queued from a workout already ended is that workout's, not this one's: offline,
-    // neither has a server id, so without this the next workout listed it (Duet run, Dec 8).
-    .filter((m) => editingSessionId || !isCreateInEndedWorkout(personId, m.tempId));
+    // neither has a server id, so without this the next workout listed it (Duet run, Dec 8). The same
+    // for one logged into another workout than the one open here (queuedSetOf.js).
+    .filter((m) => isQueuedSetOf(queryClient, m, { personId, sessionId: editingSessionId, liveSessionId: liveSession?.id }));
 
   // "Saving..." is reserved for a write's very first attempt while it's genuinely in flight.
   // Once it's paused (offline), already failed at least once and is retrying, or sitting in a
@@ -814,7 +823,10 @@ export default function ExerciseDetail({
     () => lastKnownNumbers(history, exercise.id, contextSessionId),
     [history, exercise.id, contextSessionId],
   );
-  const usual = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers, distanceStyle) : null;
+  // This device's own History already says there is no earlier workout, so today's sets are all there is
+  // to go by, without waiting for the summary to agree: under lie-fi it retries for seconds.
+  const noneEarlier = derivedSummary != null && !derivedSummary.lastSession;
+  const usual = summary || noneEarlier ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers, distanceStyle) : null;
   // A set with a target starts at its target, every time; only its blanks come from the above.
   const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
 
@@ -932,11 +944,14 @@ export default function ExerciseDetail({
   // exercise", which is false. Reps gets a null state for the same reason weight has one: an
   // honest blank beats another exercise's rep count.
   const [weightTyping, setWeightTyping] = useState(false);
+  const [repsTyping, setRepsTyping] = useState(false);
   // Which exercise "+ Add weight" was tapped on (N32): by id, since a routine swaps the exercise
   // without remounting this screen. Compared through resolveExerciseId, like the draft's stamp: a new
   // exercise's temp id becomes its real one when the create syncs, and the box must not close then.
   const [addWeightFor, setAddWeightFor] = useState(null);
-  const shownWeightOrBlank = userOwnsDraft ? weightDraft : (prefill?.weight ?? null);
+  // A number still blank in their draft was not known when they set the other one, so it is filled in
+  // once it is. Without that, a weight typed before last time had loaded left Reps at a dash for good.
+  const shownWeightOrBlank = (userOwnsDraft ? weightDraft : null) ?? prefill?.weight ?? null;
   // ## A first set asks for its weight according to the exercise's load type (decided 2026-11-24)
   //
   // Blank means no history to fill in from: this person's first set of this exercise, nothing
@@ -952,26 +967,26 @@ export default function ExerciseDetail({
   // Both readings of a blank wait for `usual` (the screen KNOWS there is no history): before that
   // the em dash stays, or a bodyweight exercise with weighted history would flash 0 before its 25
   // (`log-workout.spec.ts` / `parity-active-loop.spec.ts` sample every frame for that flash).
-  // "Known to have nothing to fill in from": the summary has answered (`usual` exists), OR the
-  // device's own History already says there is no earlier session and nothing logged today. The
-  // second matters under lie-fi, where the summary request keeps retrying for seconds -- without it
-  // Log set read "Log set" and then flipped to "Enter a weight" under the thumb.
-  const blankIsKnown = usual != null || (derivedSummary != null && !derivedSummary.lastSession && displaySets.length === 0);
-  const shownWeight = shownWeightOrBlank ?? (bodyweightLoad && blankIsKnown ? 0 : null);
-  // `usual != null` is "the screen KNOWS there is nothing to fill in from" (it exists once a
-  // summary does, server or derived from History). While that is still loading, a blank must not
-  // flash "Enter a weight" over an exercise that has history. If it can never be known (a device
-  // that has never held this person's History, with no connection), the old reading stands: blank
-  // logs 0. That keeps Log set from ever being a button over a request that will not succeed.
+  // `usual` exists once the summary has answered, or this device's History says there is no earlier
+  // workout. The second matters under lie-fi, where the summary request keeps retrying for seconds --
+  // without it Log set read "Log set" and then flipped to "Enter a weight" under the thumb.
+  const blankIsKnown = usual != null;
+  // The summary has given up (offline, or errored) and there is no History here either.
+  const cannotKnow = summary == null && (summaryQuery.isPaused || summaryQuery.isError);
+  const shownWeight = shownWeightOrBlank ?? (bodyweightLoad && (blankIsKnown || cannotKnow) ? 0 : null);
+  // While that is still loading, a blank must not
+  // flash "Enter a weight" over an exercise that has history: Log set keeps its name and waits
+  // (`missing` below). If it can never be known (a device that has never held this person's History,
+  // with no connection), it asks too: typing the number is always a way on.
   // A number being typed counts: it commits on blur, which the tap on Log set itself causes, so the
   // button must already be enabled when that tap lands (`log-workout.spec.ts`, "no blur first").
-  const needsWeight = !bodyweightLoad && blankIsKnown && shownWeight == null && !weightTyping;
+  const needsWeight = !bodyweightLoad && (blankIsKnown || cannotKnow) && shownWeight == null && !weightTyping;
   // N32 (Duet loop 5): on a bodyweight move the weight stepper ("lb added") is hidden behind
   // "+ Add weight" until it is asked for on this exercise, or there is added weight to show (a
   // prefill from last time, or a typed value). Hidden, the weight logs as 0, as a blank always has.
   // Cardio with a distance has no "+ Add weight": a run in a vest is rare, so its switch is in Customize.
   const showWeightStepper = !bodyweightLoad || resolveExerciseId(addWeightFor) === resolveExerciseId(exercise.id) || (shownWeight ?? 0) > 0;
-  const shownReps = userOwnsDraft ? repsDraft : (prefill?.reps ?? null);
+  const shownReps = (userOwnsDraft ? repsDraft : null) ?? prefill?.reps ?? null;
   const shownDuration = userOwnsDraft ? durationDraft : (prefill?.durationSeconds ?? null);
   // A distance is optional, so a blank one stays blank and never waits for anything. Its unit is the one
   // this exercise was last logged in (computePrefillDraft), until "Distance in" changes it here.
@@ -980,10 +995,9 @@ export default function ExerciseDetail({
     : null;
   const shownDistance = distanceStyle ? ((userOwnsDraft ? distanceDraft : prefill?.distance) ?? null) : null;
 
-  // Everything that has to produce a NUMBER -- stepping, and the logged value itself -- reads
-  // these; only the on-screen value keeps the null so it can render as an em dash. 8 is
-  // computePrefillDraft's own no-history default, so a blank reps logs as the default rather than
-  // blocking the tap, exactly as a blank weight logs as 0. 30 seconds is the same idea for a hold.
+  // Everything that has to produce a NUMBER reads these; only the on-screen value keeps the null so
+  // it can render as an em dash. The defaults are where stepping starts from a blank. They are never
+  // logged unseen: Log set waits while a number is `missing`.
   const weightValue = shownWeight ?? 0;
   const repsValue = shownReps ?? 8;
   // Cardio with a distance has no such default: a 30 second run is nobody's, so its time starts from
@@ -995,9 +1009,17 @@ export default function ExerciseDetail({
   const runningHoldElapsed = holdTimers[personId]?.elapsed ?? null;
   const holdRunning = isDuration && runningHoldElapsed !== null;
   const displayedDuration = holdRunning ? runningHoldElapsed : shownDuration;
-  // Never logs a time nobody entered. It says "Enter a time" once the screen knows there is no earlier one
-  // to fill in from, the same wait as "Enter a weight" above, so the words can't flash over a real one.
-  const needsTime = !!distanceStyle && shownDuration == null && !holdRunning;
+  // Nothing saves a number that isn't on screen (2026-12-26: Log set saved 8 reps under a dash, and 0:30
+  // for a time that had been cleared). The button says which one to enter once the screen knows there is
+  // no earlier one to fill in from, so the words can't flash over a real one. A bodyweight move with no
+  // weight is not missing one: "+ Add weight" is there instead of a box.
+  const needsTime = isDuration && shownDuration == null && !holdRunning;
+  const needsReps = !isDuration && shownReps == null && !repsTyping;
+  const missing = needsTime || needsReps || (!bodyweightLoad && shownWeight == null && !weightTyping);
+  const missingLabel = needsWeight ? 'Enter a weight'
+    : !missing || !(blankIsKnown || cannotKnow) ? null
+    : needsTime ? 'Enter a time'
+    : 'Enter reps';
   const pace = distanceStyle && !holdRunning
     ? paceParts({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceStyle)
     : null;
@@ -1047,8 +1069,7 @@ export default function ExerciseDetail({
     }
     // null is the picker's cleared state, and it is deliberately NOT clamped up to the minimum:
     // it means "no duration chosen", the same em-dash blank weight and reps already have. Blank
-    // is a display state here, never a validation gate -- `durationValue` supplies the default at
-    // log time exactly as `weightValue` and `repsValue` do for theirs.
+    // can always be chosen here; Log set then says "Enter a time" (`missing`).
     commitDraft({ durationSeconds: value == null ? null : Math.max(MIN_HOLD_SECONDS, Math.round(value)) });
   }
 
@@ -1103,7 +1124,7 @@ export default function ExerciseDetail({
   const nextSet = isDuration
     ? { weight: weightValue, durationSeconds: durationValue, unit: defaultUnit, ...distanceOf({ distance: shownDistance, distanceUnit }) }
     : { weight: weightValue, reps: repsValue, unit: defaultUnit };
-  const restNext = restStart == null ? null : needsWeight || needsTime ? exercise.name : `${exercise.name} ${formatSetSpaced(nextSet)}`;
+  const restNext = restStart == null ? null : missing ? exercise.name : `${exercise.name} ${formatSetSpaced(nextSet)}`;
   useEffect(() => {
     if (restNext) setRestNext(personId, restNext);
   }, [restNext, restStart, personId, setRestNext]);
@@ -1137,9 +1158,9 @@ export default function ExerciseDetail({
   }
 
   function handleLogSet() {
-    // The button is disabled while a first set's weight is missing; this is the backstop for a
-    // keyboard Enter or a click that raced the render.
-    if (needsWeight || needsTime) return;
+    // The button is disabled while a number is missing; this is the backstop for a keyboard Enter or a
+    // click that raced the render.
+    if (missing) return;
     // A running hold is the value being logged -- take it rather than the stale draft, and clear
     // the timer so the next set starts from zero.
     let loggedDuration = durationValue;
@@ -1496,7 +1517,7 @@ export default function ExerciseDetail({
       if (holdRunning) return null;
       return distancePrHint({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceBests, distanceStyle);
     }
-    if (bestComparable == null) return null; // nothing to beat yet
+    if (bestComparable == null || missing) return null; // nothing to beat yet, or nothing to beat it with
     // The draft as a set, so both the measure and its NAME come from the same place the row badge
     // and the celebration read.
     const draftSet = isDuration
@@ -1939,16 +1960,17 @@ export default function ExerciseDetail({
                 onInc={incSecond}
                 onChange={changeSecond}
                 whole={!isDuration}
+                onTypingChange={isDuration ? undefined : setRepsTyping}
                 max={isDuration ? undefined : FIELD_LIMITS.maxReps}
                 // Reps dims at 0 because another - genuinely does nothing there. Time deliberately
                 // does NOT: on this screen there is no value where - is inert -- from blank it
                 // jumps to durationValue's ?? 30 default -- so dimming it would be a lie.
                 // Cardio with a distance has no default to jump to, so there - at blank is inert.
-                atMin={isDuration ? needsTime : repsValue <= 0}
+                atMin={isDuration ? !!distanceStyle && needsTime : repsValue <= 0}
                 // ...but a HELD - on Time floors one step above blank and stops there. Stepping off
                 // the bottom to blank stays reachable by a deliberate tap (that invariant is
-                // load-bearing -- see .claude/rules/log-screen.md), while a finger held down can no
-                // longer land on a blank field that then logs the 30s default. The two answers
+                // load-bearing -- see .claude/rules/log-screen.md), while a finger held down can't
+                // land on a blank field that Log set then waits on. The two answers
                 // differ here and only here, which is why floor is its own prop.
                 holdFloor={isDuration ? durationValue <= DURATION_STEP : repsValue <= 0}
                 // While a hold timer runs this field is a live readout of elapsed seconds, so it
@@ -2044,18 +2066,12 @@ export default function ExerciseDetail({
               variant="primary"
               size="lg"
               fullWidth
-              disabled={needsWeight || needsTime}
+              disabled={missing}
               className="log-set-button"
               data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
               <span className={`log-set-label${loggedSetNumber != null ? ' log-set-label--logged' : ''}`}>
-                {needsWeight
-                  ? 'Enter a weight'
-                  : needsTime && blankIsKnown
-                  ? 'Enter a time'
-                  : activePersonFirstName
-                    ? `Log set for ${activePersonFirstName}`
-                    : 'Log set'}
+                {missingLabel ?? (activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
               </span>
               {/* For a second, the button says what it just did, where the eyes already are. Drawn over
                   its words and not read out: the button keeps its name, and the next set can be logged

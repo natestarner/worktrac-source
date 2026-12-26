@@ -282,10 +282,12 @@ test.describe('endurance exercises', () => {
     await expect(sheet).toBeHidden();
     await expect(time).toHaveValue('');
 
-    // Blank is a display state, never a validation gate: Log set still works and logs the default.
+    // No time on the screen, so none is logged: the button asks for one, and the wheel still gives it.
+    await expect(page.getByRole('button', { name: 'Enter a time' })).toBeDisabled();
+    await setHoldSeconds(page, 25);
     await tapLogSet(page);
     await dismissPrCelebration(page);
-    await expect(setRows(page).getByText('0:30', { exact: true })).toBeVisible();
+    await expect(setRows(page).getByText('0:25', { exact: true })).toBeVisible();
   });
 
   // The - button empties the field on its last press rather than parking on 0:01, which would
@@ -307,15 +309,12 @@ test.describe('endurance exercises', () => {
     await page.getByTitle('Decrease Time').click();
     await expect(time).toHaveValue('');
 
-    // And blank is still not a validation gate.
-    await tapLogSet(page);
-    await dismissPrCelebration(page);
-    await expect(setRows(page).getByText('0:30', { exact: true })).toBeVisible();
+    // And no time on the screen is none to log.
+    await expect(page.getByRole('button', { name: 'Enter a time' })).toBeDisabled();
   });
 
   // Press-and-hold repeats the step. The floor sits one step ABOVE blank, deliberately: a held
-  // finger must never land on an empty field, because a blank duration logs durationValue's 30s
-  // default -- so holding - would silently arm a time nobody chose. Tapping still clears it.
+  // finger must never land on an empty field, which Log set then waits on. Tapping still clears it.
   test('holding the time down runs to the lowest real value and stops there, without clearing', async ({ page, request }) => {
     await registerHousehold(page, request, 'Hollis');
     await pickExercise(page, 'Wall Sit');

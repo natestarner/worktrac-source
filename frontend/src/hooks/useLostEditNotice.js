@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { useUI } from '../context/UIContext';
-import { EDIT_SET_MUTATION_KEY } from '../lib/queryClient';
+import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, READ_ONLY_PERSON } from '../lib/queryClient';
 
 // Long enough to read after looking back at the device: it says something is not as it was left.
 const NOTICE_MS = 8000;
@@ -13,6 +13,14 @@ const NOTICE_MS = 8000;
 //
 // It reads the write's own outcome, so it is one path in every connectivity mode: only a server that
 // answered can say the set is gone.
+//
+// The same for an edit or delete the server REFUSED because this login may only look at that person: a
+// member's, or an assistant's on the account holder, queued before their access changed or by a version
+// that still offered it. It is taken out of the queue and said once. Left there it could never land, and
+// "1 change waiting to sync" stood until someone found Discard (regression, 2026-12-26). Nothing is lost:
+// the set is on the server as it was. A refused CREATE is not dropped, because it is the only copy.
+const CHANGE_KEYS = new Set([EDIT_SET_MUTATION_KEY[0], DELETE_SET_MUTATION_KEY[0]]);
+
 export function useLostEditNotice() {
   const queryClient = useQueryClient();
   const { showToast } = useUI();
@@ -21,6 +29,20 @@ export function useLostEditNotice() {
   useEffect(
     () =>
       queryClient.getMutationCache().subscribe((event) => {
+        if (
+          event.type === 'updated' &&
+          event.action?.type === 'error' &&
+          event.action.error?.code === READ_ONLY_PERSON &&
+          CHANGE_KEYS.has(event.mutation.options.mutationKey?.[0])
+        ) {
+          const { mutation } = event;
+          const { message } = event.action.error;
+          notifyManager.schedule(() => {
+            queryClient.getMutationCache().remove(mutation);
+            showToast(`${message} That change wasn’t saved.`, { tone: 'info', durationMs: NOTICE_MS });
+          });
+          return;
+        }
         if (event.type !== 'updated' || event.action?.type !== 'success' || event.action.data !== null) return;
         if (event.mutation.options.mutationKey?.[0] !== EDIT_SET_MUTATION_KEY[0]) return;
         const now = Date.now();

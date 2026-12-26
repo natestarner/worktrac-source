@@ -334,12 +334,14 @@ export default function LogTab() {
   // The live workout's entries leave out sets still queued from a workout already ended (liveOnly):
   // offline neither workout has a server id, so the next one counted them -- a routine started again
   // came up with every step ticked and the last workout's sets in it (Duet run, Dec 8). A past
-  // workout being edited keeps everything, as before.
+  // workout being edited shows its own sets, and none of today's.
   const sessionEntries = useSessionEntries({
     personId: activePersonId,
     serverEntries: serverSessionEntries,
     exercises: catalog,
     liveOnly: !editingSession,
+    sessionId: editingSession?.id,
+    liveSessionId: liveSession?.id,
   });
 
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see

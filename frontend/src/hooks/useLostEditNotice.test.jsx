@@ -46,3 +46,28 @@ it('says nothing for a change that was saved, or a delete of a set already gone'
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(showToast).not.toHaveBeenCalled();
 });
+
+const refuse = (mutationKey, error) =>
+  act(async () => {
+    const mutation = client.getMutationCache().build(client, { mutationKey, mutationFn: async () => { throw error; } });
+    await mutation.execute({}).catch(() => {});
+  });
+const refusal = (code) => Object.assign(new Error('You can only change your own workouts.'), { status: 403, code });
+
+it.each([['editSet'], ['deleteSet']])('takes a refused %s out of the queue and says so', async (kind) => {
+  await refuse([kind], refusal('READ_ONLY_PERSON'));
+  await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(0));
+  expect(showToast).toHaveBeenCalledWith(
+    'You can only change your own workouts. That change wasn’t saved.',
+    expect.anything(),
+  );
+});
+
+it('keeps a refused set, and any 403 that is not that refusal', async () => {
+  await refuse(['logSet'], refusal('READ_ONLY_PERSON'));
+  await refuse(['deleteSet'], refusal(undefined));
+  await refuse(['deleteSet'], refusal('MEMBER_LOGIN_PAUSED'));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(client.getMutationCache().getAll()).toHaveLength(3);
+  expect(showToast).not.toHaveBeenCalled();
+});
