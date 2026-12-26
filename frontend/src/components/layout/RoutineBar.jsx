@@ -89,12 +89,12 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
           </span>
         </span>
       )}
-      {/* On Log from 600px up the routine card's panel is Next, so the bar leaves it out (index.css)
-          until everything is done. Then Finish is here at every size: the card's Finish routine can
-          be scrolled away, as it is after the last set on a phone on its side. */}
+      {/* Next at every size. Once everything is done it is Finish, since the card's Finish routine can
+          be scrolled away, as it is after the last set on a phone on its side. In between, on the last
+          exercise with one still to do, wide screens leave it out on Log (index.css). */}
       <button
         type="button"
-        className={`routine-bar-next pressable${allDone ? ' routine-bar-next--done' : ''}`}
+        className={`routine-bar-next pressable${allDone ? ' routine-bar-next--done' : next ? '' : ' routine-bar-next--last'}`}
         aria-label={next ? 'Next exercise' : 'Finish routine'}
         onClick={handleNext}
       >

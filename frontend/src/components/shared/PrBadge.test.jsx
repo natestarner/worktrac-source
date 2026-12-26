@@ -37,6 +37,8 @@ describe('recordLegendEntries', () => {
       { glyph: 'heaviest', label: 'Top weight' },
       { glyph: 'est1rm', label: 'Est. 1RM' },
       { glyph: 'longestTime', label: 'Longest time' },
+      { glyph: 'longestDistance', label: 'Longest distance' },
+      { glyph: 'bestPace', label: 'Best pace' },
       { glyph: 'sessionVolume', label: 'Volume' },
     ]);
   });

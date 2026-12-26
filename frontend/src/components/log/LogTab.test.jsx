@@ -48,6 +48,12 @@ vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: () => new M
 // An owner unless a test says otherwise (a member looking at someone else).
 let mockCanWrite = true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
+// A timed run by someone else on this device takes the bottom bar, so the routine card has its own Next.
+let mockTimedRun = null;
+vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useTimedPlay: () => ({ ...actual.useTimedPlay(), run: mockTimedRun }) };
+});
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
@@ -160,6 +166,10 @@ function baseAppState(overrides = {}) {
   };
 }
 
+afterEach(() => {
+  mockTimedRun = null;
+});
+
 describe('LogTab routine nav button placement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -184,6 +194,7 @@ describe('LogTab routine nav button placement', () => {
   it('shows the routine nav button on the exercise picker too, before an exercise is selected', () => {
     const appState = baseAppState({ selectedExerciseId: null, routineIndex: 0 });
     useAppState.mockReturnValue(appState);
+    mockTimedRun = { key: 'someone-else' };
     render(logRoutesFor());
 
     expect(screen.getByText('exercise-picker')).toBeInTheDocument();
@@ -204,7 +215,8 @@ describe('LogTab routine nav button placement', () => {
     expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
   });
 
-  it('shows "Next exercise" in the routine card while mid-routine, and advances on click', () => {
+  it('shows its own Next while the bar is taken, and advances on click', () => {
+    mockTimedRun = { key: 'someone-else' };
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
     render(logRoutesFor());
 
@@ -275,7 +287,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true },
+        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true, finished: false },
       });
       expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
       expect(appState.endRoutine).not.toHaveBeenCalled();
@@ -292,7 +304,7 @@ describe('LogTab routine nav button placement', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith(
-        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true } }),
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true, finished: true } }),
       );
     });
 
@@ -379,7 +391,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false },
+        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false, finished: false },
       });
       expect(appState.endRoutine).not.toHaveBeenCalled();
     });

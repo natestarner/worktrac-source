@@ -5,6 +5,8 @@
 // sides are pinned by shared/record-rules/set-measures-cases.json, which BOTH test suites run
 // (formulas.test.js, SetMeasuresTest.java). Change a rule on one side only and a build fails.
 
+import { convertDistance, defaultDistanceUnit, hasDistance } from './distance';
+
 const LB_PER_KG = 2.20462;
 // The same factor as an integer (x 1e5), so toLb can convert without floating-point error. Must
 // equal LB_PER_KG -- and UnitConverter.java's -- which the shared set-measure cases check.
@@ -80,6 +82,29 @@ export function displayWeight(lb, unit) {
   return Math.round(convertWeight(Number(lb), 'lb', unit) * 10) / 10;
 }
 
+// How far a set went, in whole hundred-thousandths of a meter, or null without a distance: what Longest
+// distance ranks on. Every distance is stored in hundredths of its unit, and this measure holds each of
+// those exactly, so miles and kilometers compare with no rounding and the server gets the same number.
+// Mirrors SetMeasures#distance.
+const DISTANCE_PER_HUNDREDTH = { mi: 1609344, km: 1000000, m: 1000 };
+
+export function distanceMeasure(set) {
+  const per = DISTANCE_PER_HUNDREDTH[set?.distanceUnit];
+  if (!per || set.durationSeconds == null || !(Number(set.distance) > 0)) return null;
+  return Math.round(Number(set.distance) * 100) * per;
+}
+
+// What Best pace (Best speed on a bike) ranks on: distance over time, higher is better. Null for a set
+// too short to count, under 1 mile, 1 kilometer or 500 meters by the unit it was entered in, so a sprint
+// can't hold the record over every run. Mirrors SetMeasures#speed.
+const LEAST_FOR_PACE = { mi: 160934400, km: 100000000, m: 50000000 };
+
+export function speedMeasure(set) {
+  const measured = distanceMeasure(set);
+  if (measured == null || !(set.durationSeconds >= 1) || measured < LEAST_FOR_PACE[set.distanceUnit]) return null;
+  return measured / set.durationSeconds;
+}
+
 // Prefill weight/reps, in this order of preference:
 //
 // 1. The same set-index in the most recent prior session -- e.g. if you're about to log your
@@ -108,7 +133,12 @@ export function displayWeight(lb, unit) {
 // ready to save "BW × 0" (Duet, 2026-12-25). Each number is looked up on its own: the set the order
 // above picks, then the nearest set of that workout that has it, then today's latest, then
 // `earlier` (exerciseSummaryFromHistory.js#lastKnownNumbers: the last ones recorded in any workout).
-export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlier = null) {
+//
+// `distanceStyle` is a cardio exercise's (V177, utils/distance.js). Its distance comes from the picked
+// set alone, never from an older one: a run logged without a distance opens without one again. The unit
+// is the one this exercise was last logged in, today's sets first, which is how "Distance in" in
+// Customize is remembered with nothing stored for it.
+export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlier = null, distanceStyle = null) {
   const todays = todaysSets || [];
   const last = lastSession?.sets ?? [];
   const idx = last.length > 0 ? Math.min(todays.length, last.length - 1) : -1;
@@ -125,7 +155,17 @@ export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlie
   return {
     weight: weighed ? convertWeight(weighed.weight, weighed.unit || 'lb', defaultUnit) : noWeight,
     reps: counted ? counted.reps : 8,
-    durationSeconds: picked?.durationSeconds ?? 30,
+    // Cardio with a distance has no time to suggest before it has been logged; a hold keeps its 0:30.
+    durationSeconds: picked?.durationSeconds ?? (distanceStyle ? null : 30),
+    ...(distanceStyle ? prefillDistance(picked, [...todays].reverse().concat([...last].reverse()), distanceStyle, defaultUnit) : {}),
+  };
+}
+
+function prefillDistance(picked, latestFirst, style, weightUnit) {
+  const unit = latestFirst.find(hasDistance)?.distanceUnit ?? defaultDistanceUnit(style, weightUnit);
+  return {
+    distance: hasDistance(picked) ? convertDistance(Number(picked.distance), picked.distanceUnit, unit) : null,
+    distanceUnit: unit,
   };
 }
 
@@ -138,6 +178,7 @@ export function prefillWithTarget(usual, target, defaultUnit) {
   if (!target) return usual;
   const { weight = null, reps = null, durationSeconds = null } = usual ?? {};
   return {
+    ...usual, // a run's distance, which has no target
     weight: target.targetWeight != null ? convertWeight(Number(target.targetWeight), target.targetUnit || 'lb', defaultUnit) : weight,
     reps: target.targetReps ?? reps,
     durationSeconds,

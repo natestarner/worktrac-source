@@ -5491,6 +5491,67 @@ button.person-row {
   margin-top: var(--space-1);
 }
 
+/* The pace under a distance and a time, worked out as they change. One line whether or not there is one
+   yet, so nothing below it moves. */
+.log-pace {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 26px;
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-pace b {
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+
+.edit-set-pace {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.set-row-pace {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cardio's two records on the card beside Last time: each with its glyph, its number and its day. */
+.distance-records {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-record-text);
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.distance-records li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.distance-records b {
+  font-size: var(--text-base);
+}
+
+.distance-records li > span:last-child {
+  font-size: var(--text-xs);
+}
+
 /* "1 more rep for a PR": a chip in the record tint, centered over Log set (Duet loop 4). */
 .pr-hint-chip {
   display: flex;
@@ -6889,6 +6950,37 @@ button.person-row {
 
     .stepper-pair > .stepper-row:not(:only-child) .stepper-value--fit-2 {
       font-size: var(--text-base);
+    }
+
+    /* A distance beside a time: one size for both, stepped down together when either runs long
+       ("2,000", "1:52:30"), because two sizes side by side read as one number mattering less. The wider
+       number gets the wider share. */
+    .stepper-pair--distance {
+      --pair-size: 28px;
+      --distance-share: 0.42;
+    }
+
+    .stepper-pair--distance.has-long {
+      --pair-size: 23px;
+      --distance-share: 0.52;
+    }
+
+    .stepper-pair--distance.has-hours {
+      --pair-size: 20px;
+      --distance-share: 0.41;
+    }
+
+    .stepper-pair--distance > .stepper-row {
+      --stepper-share: var(--distance-share);
+    }
+
+    .stepper-pair--distance > .stepper-row:last-child {
+      --stepper-share: calc(1 - var(--distance-share));
+    }
+
+    .stepper-pair--distance > .stepper-row:not(:only-child) .stepper-controls .stepper-value {
+      font-size: var(--pair-size);
+      font-variant-numeric: tabular-nums;
     }
   }
 
@@ -8404,6 +8496,15 @@ button.person-row {
   color: var(--color-text);
   font-size: 13px;
   font-weight: 400;
+}
+
+/* A cardio set's pace, worked out from the pill beside it: plain text, so it never reads as a set. */
+.set-pace {
+  align-self: center;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Two to a row in the Last time card on a phone, where one to a row pushed Log set off the screen. */
@@ -11431,8 +11532,7 @@ button.person-row {
 }
 
 /* ---- A self-paced routine on Log (RoutineRunCard.jsx) ---------------------------------------------
-   Its exercises as a row of pictures, and from 600px the panel for what comes next as the card's right
-   end. Sizes are custom properties, so the outline that glides between pictures is placed by the same
+   Its exercises as a row of pictures. Sizes are custom properties, so the outline that glides between pictures is placed by the same
    numbers that lay them out. */
 .routine-run {
   --run-pad: var(--space-4);
@@ -11655,17 +11755,16 @@ button.person-row {
   font-weight: var(--weight-bold);
 }
 
-/* What comes next. The whole panel is one button. */
+/* Next, only while something else has the bottom bar: one row under the pictures. */
 .routine-next {
-  --next-muted: #6a6355;
-  position: relative;
-  display: none;
-  flex: none;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--run-pad);
   border: 0;
-  border-radius: 0;
-  overflow: hidden;
-  background: linear-gradient(160deg, #fbf6ea 0%, #f2ecdf 55%, #eae1cf 100%);
+  border-top: 1px solid var(--color-border);
+  background: none;
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
@@ -11675,109 +11774,40 @@ button.person-row {
   outline-offset: -4px;
 }
 
-.routine-next-body--new {
-  animation: routineNextIn var(--dur-slow) var(--ease-out);
+.routine-next > svg {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.routine-next-picture {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.routine-next-picture .exercise-thumb {
+  width: 100%;
+  height: 100%;
+}
+
+.routine-next-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .routine-next-eyebrow {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  color: var(--next-muted);
+  color: var(--color-muted);
 }
 
 .routine-next-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  min-width: 0;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.18;
-}
-
-.routine-next-arrow {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-accent-text);
-  box-shadow: 0 1px 2px rgba(60, 44, 20, 0.1), 0 5px 14px rgba(60, 44, 20, 0.16);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-@media (hover: hover) {
-  .routine-next:hover .routine-next-arrow {
-    transform: translateX(3px);
-  }
-}
-
-.routine-next:active .routine-next-arrow {
-  transform: scale(0.94);
-}
-
-.routine-next .exercise-thumb {
-  width: 100%;
-  height: 100%;
-  background: none;
-}
-
-/* A phone, with something else in the bottom bar: the panel is one row under the pictures. */
-@media (max-width: 599px) {
-  .routine-run--own-next .routine-next {
-    display: block;
-    width: 100%;
-    box-shadow: inset 0 1px 0 var(--color-border);
-  }
-
-  .routine-next-body {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--space-3);
-    align-items: center;
-    padding: var(--space-2) var(--run-pad);
-  }
-
-  .routine-next-picture {
-    grid-row: 1 / 3;
-    grid-column: 1;
-    width: 48px;
-    height: 48px;
-  }
-
-  .routine-next-eyebrow {
-    grid-area: 1 / 2;
-    align-self: end;
-  }
-
-  .routine-next-foot {
-    grid-area: 2 / 2;
-    align-self: start;
-  }
-
-  .routine-next-name {
-    -webkit-line-clamp: 1;
-    font-size: var(--text-base);
-  }
-
-  .routine-next-arrow {
-    position: absolute;
-    right: var(--run-pad);
-    top: calc(50% - 18px);
-    width: 36px;
-    height: 36px;
-  }
-
-  .routine-next-foot,
-  .routine-next-eyebrow {
-    padding-right: 48px;
-  }
 }
 
 @media (min-width: 600px) {
@@ -11786,9 +11816,6 @@ button.person-row {
     --run-col: 98px;
     --run-pic: 68px;
     --run-gap: 6px;
-    display: flex;
-    /* The panel's height, kept once it goes so the page below doesn't jump. */
-    min-height: 176px;
     margin-bottom: var(--space-5);
   }
 
@@ -11799,97 +11826,12 @@ button.person-row {
   .routine-run-step-name {
     font-size: var(--text-sm);
   }
-
-  .routine-next {
-    display: block;
-    width: 206px;
-    box-shadow: inset 1px 0 0 rgba(120, 96, 60, 0.12);
-  }
-
-  .routine-next-body {
-    position: absolute;
-    inset: 0;
-  }
-
-  .routine-next-eyebrow {
-    position: absolute;
-    left: 18px;
-    top: var(--space-4);
-  }
-
-  .routine-next-picture {
-    position: absolute;
-    right: 14px;
-    top: 14px;
-  }
-
-  .routine-next-picture {
-    width: 116px;
-    height: 116px;
-  }
-
-  /* The drawing stands on the panel, so it gets a soft shadow to stand on. */
-  .routine-next-picture::before {
-    content: '';
-    position: absolute;
-    left: 8%;
-    right: 8%;
-    bottom: 3%;
-    height: 12%;
-    border-radius: 50%;
-    background: rgba(92, 70, 38, 0.13);
-    filter: blur(6px);
-  }
-
-  .routine-next-picture .exercise-thumb {
-    position: relative;
-  }
-
-  /* No drawing: the dumbbell or the exercise's icon on a small white tile. */
-  .routine-next-picture .exercise-thumb:not([data-thumb='image']) {
-    width: 66%;
-    height: 66%;
-    margin: 8% 0 0 auto;
-    border-radius: 22px;
-    background: var(--exercise-art-ground);
-    box-shadow: 0 2px 10px rgba(60, 44, 20, 0.1);
-  }
-
-  .routine-next-foot {
-    position: absolute;
-    left: 18px;
-    right: 14px;
-    bottom: 14px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .routine-next--long .routine-next-picture {
-    width: 92px;
-    height: 92px;
-  }
-
-  .routine-next--long .routine-next-name {
-    -webkit-line-clamp: 3;
-    font-size: 14px;
-    line-height: 1.24;
-  }
-
-  .routine-next--long .routine-next-arrow {
-    display: none;
-  }
 }
 
 @media (min-width: 1000px) {
   .routine-run {
     --run-col: 104px;
     --run-gap: var(--space-2);
-  }
-
-  .routine-next {
-    width: 236px;
   }
 }
 
@@ -11899,7 +11841,6 @@ button.person-row {
     --run-col: 86px;
     --run-pic: 52px;
     --run-gap: 10px;
-    min-height: 116px;
     margin-bottom: var(--space-3);
   }
 
@@ -11909,45 +11850,6 @@ button.person-row {
 
   .routine-run-step-name {
     font-size: var(--text-xs);
-  }
-
-  .routine-next-picture,
-  .routine-next--long .routine-next-picture {
-    top: 10px;
-    width: 80px;
-    height: 80px;
-  }
-
-  .routine-next-name {
-    max-width: calc(100% - 84px);
-    font-size: var(--text-base);
-  }
-
-  .routine-next--long .routine-next-name {
-    font-size: var(--text-sm);
-  }
-
-  .routine-next-arrow {
-    width: 36px;
-    height: 36px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .routine-next {
-    --next-muted: #b5ad9f;
-    background: linear-gradient(160deg, #37322b, #26221e);
-  }
-
-  .routine-next-arrow {
-    background: #4b453b;
-    color: var(--color-text);
-  }
-
-  /* The drawings need their cream ground (--exercise-art-ground), so here the picture is a tile. */
-  .routine-next-picture .exercise-thumb {
-    border-radius: 18px;
-    background: var(--exercise-art-ground);
   }
 }
 
@@ -11962,13 +11864,6 @@ button.person-row {
   }
   100% {
     transform: scale(1);
-  }
-}
-
-@keyframes routineNextIn {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
   }
 }
 
@@ -12038,9 +11933,10 @@ button.person-row {
   }
 }
 
-/* The routine card's panel is Next here. */
+/* On the last exercise with one still to do, End routine and End workout are both on screen here, and
+   Finish would only ask the same thing a third time. */
 @media (min-width: 600px) {
-  .routine-bar--on-log .routine-bar-next:not(.routine-bar-next--done) {
+  .routine-bar--on-log .routine-bar-next--last {
     display: none;
   }
 }

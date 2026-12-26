@@ -3,6 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { dispatchDurableWrite, EDIT_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { patchPendingLogSetDisplay, patchSessionSets } from '../../lib/offlineSetEdits';
 import { formatRestTime, MIN_HOLD_SECONDS } from '../../utils/datetime';
+import {
+  DISTANCE_MAX,
+  defaultDistanceUnit,
+  distanceLabel,
+  formatDistanceNumber,
+  formatPace,
+  hasDistance,
+  stepDistance,
+  styleForSet,
+} from '../../utils/distance';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import WeightRepsStepper from '../log/WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
@@ -20,7 +30,21 @@ import { weightLabel } from '../../utils/exerciseLoad';
 // because this modal is a leaf with no context of its own and should stay that way.
 // `loadType` is the exercise's (its catalog row), so the weight field is named as on the Log screen:
 // "Added (lb)" for a bodyweight exercise, "Weight (lb)" otherwise (1.5 test pass: it always said Weight).
-export default function EditSetModal({ set, personId, exerciseId, exerciseName, sessionId, loadType, onClose, onSaved }) {
+// `distanceStyle` is a cardio exercise's (utils/distance.js#distanceStyleOf): its sets also have a
+// distance to correct, add or take off, in the unit each was logged in (`distanceUnit` for one that has
+// none yet, the unit the Log screen is on).
+export default function EditSetModal({
+  set,
+  personId,
+  exerciseId,
+  exerciseName,
+  sessionId,
+  loadType,
+  distanceStyle = null,
+  distanceUnit: currentUnit = null,
+  onClose,
+  onSaved,
+}) {
   // Via context (not the app singleton) so this finds/patches whichever client actually dispatched
   // the pending logSet mutation being edited -- the same client ExerciseDetail's useMutation used.
   const queryClient = useQueryClient();
@@ -31,12 +55,20 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
   const isDuration = set.durationSeconds != null;
   const [durationSeconds, setDurationSeconds] = useState(set.durationSeconds ?? 0);
   const [showWheel, setShowWheel] = useState(false);
+  const takesDistance = isDuration && (distanceStyle != null || hasDistance(set));
+  const style = styleForSet(set, distanceStyle);
+  const distanceUnit = (hasDistance(set) ? set.distanceUnit : currentUnit) ?? defaultDistanceUnit(style, set.unit);
+  const [distance, setDistance] = useState(hasDistance(set) ? Number(set.distance) : null);
   // The same per-person preference the log screen steps by, so correcting a set moves in the jumps
   // that person chose. Read off the PERSON rather than off set.unit, which is what this used to
   // branch on: a step size is not a weight, so it applies whatever unit the set was recorded in.
   const { weightIncrement: step, durationIncrement: DURATION_STEP } = useStepperIncrements(personId);
   // Exactly one measure, matching how the set was logged -- same rule as handleLogSet.
   const measure = isDuration ? { reps: 0, durationSeconds } : { reps, durationSeconds: null };
+  // What the rows show, and what is sent. On the wire an emptied distance is 0, "take it off": left out,
+  // it means "leave the set's own alone", which is what an app without this field needs it to mean.
+  const shownDistance = takesDistance ? { distance, distanceUnit: distance == null ? null : distanceUnit } : {};
+  const sentDistance = takesDistance ? { distance: distance ?? 0, distanceUnit } : {};
   // Save refuses a sub-minimum hold rather than quietly rounding it up. EditSetRequest declares
   // @Min(1) too, and this write is just as durable -- and so just as permanently discarded by a
   // 4xx -- as the original. Silently correcting a number you just chose is worse than refusing it,
@@ -51,7 +83,7 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
     // workout live only as mutation state, not in this cache (see pendingBeforeSession).
     if (sessionId) {
       patchSessionSets(queryClient, sessionId, exerciseId, (rows) =>
-        rows.map((s) => (s.id === set.id ? { ...s, weight, ...measure } : s)),
+        rows.map((s) => (s.id === set.id ? { ...s, weight, ...measure, ...shownDistance } : s)),
       );
     }
     if (set.optimistic) {
@@ -60,7 +92,7 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
       // the same idempotency key risks the backend silently discarding the edit). Only the
       // pre-session display needs a direct patch; once a session exists patchSessionSets above
       // already covers it.
-      patchPendingLogSetDisplay(queryClient, set.id, { weight, ...measure });
+      patchPendingLogSetDisplay(queryClient, set.id, { weight, ...measure, ...shownDistance });
     }
     // Always a real, separate EDIT_SET write -- set.id is the tempId for an optimistic row
     // (resolved once its create syncs, see queryClient.js's requireResolvedSetId/setSetIdMapping)
@@ -68,28 +100,48 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
     // editing a synced set in every connectivity mode. Dispatched against the same context
     // `queryClient` used above (not the app-singleton-only enqueueOutboxWrite) so it lands in the
     // exact mutation cache holding the matching pending create.
-    dispatchDurableWrite(queryClient, EDIT_SET_MUTATION_KEY, { setId: set.id, weight, ...measure, personId, sessionId, exerciseId, exerciseName });
+    dispatchDurableWrite(queryClient, EDIT_SET_MUTATION_KEY, { setId: set.id, weight, ...measure, ...sentDistance, personId, sessionId, exerciseId, exerciseName });
     onSaved();
   }
+
+  const weightStepper = (
+    <WeightRepsStepper
+      label={weightLabel(loadType, set.unit || 'lb')}
+      value={weight}
+      size="sm"
+      onDec={() => setWeight(Math.max(0, Math.round((weight - step) * 2) / 2))}
+      onInc={() => setWeight(clampWeight(Math.round((weight + step) * 2) / 2))}
+      // Clamped like the - button is: a typed "-50" parses to -50, and EditSetRequest answers a
+      // negative weight with a 400 -- terminal for a durable write, so the edit would be
+      // discarded rather than corrected.
+      onChange={(next) => setWeight(clampWeight(next))}
+      atMin={weight <= 0}
+      max={FIELD_LIMITS.maxWeight}
+    />
+  );
 
   return (
     // initialFocus="dialog": landing on the first control put the focus on Weight's "-" (1.5 test
     // pass), and a text field there would raise the phone keyboard over the numbers being checked.
     // Same landing spot as Customize; Tab reaches every control from it.
     <Modal width={320} onClose={onClose} title="Edit set" initialFocus="dialog">
-      <WeightRepsStepper
-        label={weightLabel(loadType, set.unit || 'lb')}
-        value={weight}
-        size="sm"
-        onDec={() => setWeight(Math.max(0, Math.round((weight - step) * 2) / 2))}
-        onInc={() => setWeight(clampWeight(Math.round((weight + step) * 2) / 2))}
-        // Clamped like the - button is: a typed "-50" parses to -50, and EditSetRequest answers a
-        // negative weight with a 400 -- terminal for a durable write, so the edit would be
-        // discarded rather than corrected.
-        onChange={(next) => setWeight(clampWeight(next))}
-        atMin={weight <= 0}
-        max={FIELD_LIMITS.maxWeight}
-      />
+      {/* Cardio reads distance, time, then any added weight, the order the Log screen has them in. */}
+      {takesDistance ? (
+        <WeightRepsStepper
+          label={distanceLabel(distanceUnit)}
+          value={distance}
+          displayValue={distance == null ? undefined : formatDistanceNumber(distance)}
+          typedValue={distance ?? ''}
+          size="sm"
+          onDec={() => setDistance(stepDistance(distance, distanceUnit, -1))}
+          onInc={() => setDistance(stepDistance(distance, distanceUnit, 1))}
+          onChange={(next) => setDistance(next > 0 ? next : null)}
+          atMin={distance == null}
+          max={DISTANCE_MAX[distanceUnit]}
+        />
+      ) : (
+        weightStepper
+      )}
       {isDuration ? (
         <>
           {/* Stepping off the bottom goes to 0:00 rather than parking on 0:01 -- the same rule the
@@ -125,7 +177,12 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
               draft-until-committed shape DurationPickerSheet gives the log screen, so the floor
               lands in the same place -- on `measure` below, not on the wheel. */}
           {showWheel && (
-            <DurationWheel className="duration-wheel-inline" valueSeconds={durationSeconds} onChange={setDurationSeconds} />
+            <DurationWheel
+              className="duration-wheel-inline"
+              valueSeconds={durationSeconds}
+              onChange={setDurationSeconds}
+              hours={takesDistance}
+            />
           )}
         </>
       ) : (
@@ -140,6 +197,12 @@ export default function EditSetModal({ set, personId, exerciseId, exerciseName, 
           whole
           max={FIELD_LIMITS.maxReps}
         />
+      )}
+      {takesDistance && weightStepper}
+      {takesDistance && (
+        <p className="edit-set-pace" aria-live="polite">
+          {formatPace({ distance, distanceUnit, durationSeconds }, style) ?? 'Leave distance empty to keep just the time'}
+        </p>
       )}
       <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
         <button onClick={onClose} style={cancelButtonStyle}>

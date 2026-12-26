@@ -103,9 +103,9 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 The card renders above both the picker and the exercise, and both are normal mid-routine places, so
 nothing in it is gated on `selectedExercise`. `End routine` is reachable from step 1.
 
-- **Exactly one Next is on screen.** Under 600px it is the bar's, on every tab; from 600px it is the
-  card's panel on Log and the bar's elsewhere. Where the bar is taken (`barHasNext` false: a timed run)
-  the card shows its own. Change one side and check the other.
+- **Exactly one Next is on screen.** It is the bar's, on every tab and at every width. Where the bar
+  is taken (`barHasNext` false: a timed run) the card shows its own. No "Up next" panel in the card: Nate
+  had it removed (2026-12-26). Change one side and check the other.
 - **`End routine` becomes a tinted `Finish routine` only when every exercise has its check.** The
   bar then shows `Finish` at every size, in place of `End workout`. No finish block in the card: Nate
   turned one down.
@@ -118,6 +118,9 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   (`EndWorkoutSheet`'s `RoutineActions`, facts from `routineProgress.js#routineQuestion`): "End
   routine & workout", "End routine only", "Back to routine". No second confirm, no toast instead.
   "End routine only" leaves the open exercise alone.
+- **Every exercise done (`finished`): it is the workout's own sheet instead** (Nate, 2026-12-26: the
+  routine's was "the wrong card"): "End this workout?", its card and headline, "Keep logging" (ends
+  the routine only) and "End workout". A timed review's save follows the same rule.
 - That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
   and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
   question). Two ending sheets in a row is what Nate rejected, twice.

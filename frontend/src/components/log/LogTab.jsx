@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
+import { distanceStyleOf } from '../../utils/distance';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useExerciseScreen } from './useExerciseScreen';
 import ExerciseSearchScreen from './ExerciseSearchScreen';
@@ -728,8 +729,8 @@ export default function LogTab() {
               index={routineIndex}
               progress={progress}
               catalog={catalog}
-              // On a phone Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has
-              // the bar's place (a timed routine on this device), the card keeps its own.
+              // Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has the bar's
+              // place (a timed routine on this device), the card keeps its own.
               barHasNext={!timedPlay.run}
               onJump={(idx) => {
                 jumpToRoutineIndex(idx);
@@ -813,6 +814,8 @@ export default function LogTab() {
               // So is the load type (utils/exerciseLoad.js): how the weight box is labelled, and how
               // a first set asks for its weight. Unknown reads as 'external'.
               loadType={loadTypeOf(selectedRow)}
+              // And whether it takes a distance (utils/distance.js).
+              distanceStyle={distanceStyleOf(selectedRow)}
               // The how-to video lives on the catalog row too (library exercises only).
               video={exerciseVideo(selectedRow)}
               // And the picture beside the name (utils/exerciseImage.js).

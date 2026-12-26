@@ -6,12 +6,14 @@ import {
   computePrefillDraft,
   prefillWithTarget,
   convertWeight,
+  distanceMeasure,
   epley,
   setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
   ranksOnValue,
   ranksOnWeight,
+  speedMeasure,
   activeSeconds,
   toLb,
   weightLb,
@@ -45,6 +47,13 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
       expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
+    });
+  }
+  const orNull = (text) => (text == null ? null : Number(text));
+  for (const c of shared.distances) {
+    it(`distances: ${c.name}`, () => {
+      expect(distanceMeasure(c.set)).toBe(orNull(c.expected.distance));
+      expect(speedMeasure(c.set)).toBe(orNull(c.expected.speed));
     });
   }
 });
@@ -241,6 +250,11 @@ describe('prefillWithTarget', () => {
     expect(prefillWithTarget(usual, { targetWeight: 55, targetReps: 8, targetUnit: 'lb' }, 'lb')).toMatchObject({ weight: 55, reps: 8 });
     expect(prefillWithTarget(usual, { targetWeight: null, targetReps: 12, targetUnit: null }, 'lb')).toMatchObject({ weight: 50, reps: 12 });
     expect(prefillWithTarget(usual, { targetWeight: 0, targetReps: null, targetUnit: 'lb' }, 'lb')).toMatchObject({ weight: 0, reps: 10 });
+  });
+
+  it('keeps the distance of a run whose target is a number of sets', () => {
+    const run = { ...usual, distance: 3.1, distanceUnit: 'mi' };
+    expect(prefillWithTarget(run, { targetWeight: null, targetReps: null, targetUnit: null }, 'lb')).toEqual(run);
   });
 
   it('is what it always was with no target', () => {

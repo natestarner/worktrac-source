@@ -45,6 +45,11 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 // which time this is, the workout's card and its new records, and three choices in place of Cancel /
 // End workout (RoutineActions, below). The same sheet follows a timed routine's review.
 //
+// With every exercise done there is nothing left to ask about the routine, so the sheet is the
+// workout's own instead (Nate, 2026-12-26, on his phone: the routine's was "the wrong card"): "End this
+// workout?", the workout's card and headline, End workout. In Cancel's place is "Keep logging", which
+// puts the routine away and leaves the workout running; the X and Escape still change nothing.
+//
 // ONE card, whatever is chosen (Nate, 2026-12-06 and 2026-12-25). It is always the WHOLE workout's,
 // even when the workout began before the routine: that case used to show a thin card of the
 // routine's steps, and then the workout's own card after the choice, two sheets in a row.
@@ -351,7 +356,9 @@ export default function EndWorkoutSheet({
   // recap would be counting a workout that is not the one on screen.
   const reported = routine?.hadSets && run ? run : null;
   const nth = reported ? nthTimeOf(routines.find((r) => r.id === reported.routineId), reported.key) : null;
-  const showsRecords = !!routine && canEndWorkout && hasSets;
+  // Every exercise done, and a workout to end: the workout's own sheet (the header).
+  const finished = !!routine?.finished && canEndWorkout && hasSets;
+  const showsRecords = !!routine && !finished && canEndWorkout && hasSets;
   const records = useMemo(
     () => (showsRecords ? workoutRecords(stats.digests, { workoutId, ready: stats.status === 'ready' }) : []),
     [showsRecords, stats.digests, stats.status, workoutId],
@@ -404,11 +411,18 @@ export default function EndWorkoutSheet({
   // (or is not the one on screen).
   const asking = !canEndWorkout
     ? null
-    : routine
-      ? { tiles: routineSheetTiles(recap, run), headline: records.length === 0 ? headline : null }
+    : routine && !(finished && !routine.saved)
+      ? // A timed run's time stops at its end, not after its review.
+        { tiles: routineSheetTiles(recap, run), headline: records.length === 0 ? headline : null }
       : { tiles, headline };
   const card = done ?? asking;
-  const title = done ? 'Workout done' : routine ? `End ${routine.name}?` : 'End this workout?';
+  const title = done
+    ? 'Workout done'
+    : routine && !finished
+      ? `End ${routine.name}?`
+      : alsoEnds.length > 0
+        ? 'End these workouts?'
+        : 'End this workout?';
   // The household question, on "Workout done".
   const askingForPerson = !!(done?.tiles && askForPerson);
   const routineStatus = routine ? [routine.status, nth ? `${ordinal(nth)} time` : null].filter(Boolean).join(' · ') : null;
@@ -422,16 +436,18 @@ export default function EndWorkoutSheet({
     >
       {routine && !done && (
         <>
-          <p
-            style={{
-              margin: '0 0 var(--space-3)',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 'var(--weight-semibold)',
-              color: 'var(--color-muted)',
-            }}
-          >
-            {routineStatus}
-          </p>
+          {!finished && (
+            <p
+              style={{
+                margin: '0 0 var(--space-3)',
+                fontSize: 'var(--text-sm)',
+                fontWeight: 'var(--weight-semibold)',
+                color: 'var(--color-muted)',
+              }}
+            >
+              {routineStatus}
+            </p>
+          )}
           <PersonPager names={[personName, ...others.map((o) => nameOf(o.personId))]}>
             <>
               {card?.tiles && (
@@ -460,6 +476,25 @@ export default function EndWorkoutSheet({
         <Button variant="primary" size="lg" onClick={close} style={{ width: '100%' }}>
           Done
         </Button>
+      ) : finished && !done ? (
+        <>
+          <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+            {routine.gaps ? `${routine.gaps} ` : ''}
+            {alsoEnds.length > 0
+              ? `To leave the workouts for ${listNames([personId, ...alsoEnds], people)} open, tap Keep logging.`
+              : `${routine.name} is finished. To add more sets, tap Keep logging.`}
+          </p>
+          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            <Button variant="secondary" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1 }}>
+              Keep logging
+            </Button>
+            <ReadOnlyWrap personId={personId}>
+              <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1 }}>
+                {alsoEnds.length > 0 ? 'End workouts' : 'End workout'}
+              </Button>
+            </ReadOnlyWrap>
+          </div>
+        </>
       ) : routine && !done ? (
         <>
           {canEndWorkout && (

@@ -21,7 +21,7 @@
 // side -- and that check is what chartHelp.test.js does.
 // Both specs come from the metric-table modules, never from the chart components -- the charts
 // import this file, so reaching back into one would close an import cycle.
-import { EXERCISE_METRICS, metricSpec } from './exerciseMetrics';
+import { DISTANCE_METRICS, EXERCISE_METRICS, metricSpec } from './exerciseMetrics';
 import { weeklyMetricSpec, weeklyMetricTitle } from './weeklyMetrics';
 
 export const CONSISTENCY_HELP = {
@@ -97,7 +97,7 @@ export function exerciseTrendHelp(metric) {
 // because the picker and the chart's metric switcher offer the same five words -- the whole reason
 // recordMeaning lives on EXERCISE_METRICS rather than in a table of its own.
 //
-// Two of the five records apply to every exercise (Est. 1RM, Volume). The other three leave some
+// Two of the records apply to every exercise (Est. 1RM, Volume). The others leave some
 // rows out, and those rows show the best effort in grey rather than a bare dash. That sentence
 // used to be identical on every sheet, so the Est. 1RM sheet told you a Time exercise had no reps
 // and would go grey -- the opposite of the longest-time row sitting under that same choice.
@@ -116,10 +116,10 @@ const SESSION_BREAKDOWN = {
     '"3×155lb×8" means three sets of 155 lb for 8 reps.',
 };
 
-const SHOWS_GREY = new Set(['heaviest', 'bestSetVolume', 'totalReps']);
+const SHOWS_GREY = new Set(['heaviest', 'bestSetVolume', 'totalReps', 'longestDistance', 'bestPace']);
 
 export function prRecordHelp(measure) {
-  const key = EXERCISE_METRICS[measure] ? measure : 'est1rm';
+  const key = EXERCISE_METRICS[measure] || DISTANCE_METRICS[measure] ? measure : 'est1rm';
   const spec = metricSpec(key);
   return {
     // Deliberately contains neither "Record" nor "Sort" -- the two dropdowns beside it are

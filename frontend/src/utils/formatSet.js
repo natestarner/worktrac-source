@@ -1,5 +1,6 @@
 import { formatRestTime } from './datetime';
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
+import { formatDistance, hasDistance } from './distance';
 
 // The single place a logged set becomes text. Every screen that renders a set goes through here --
 // the Log tab's rows, History, PRs, the records table, the outbox detail list -- so a new measure
@@ -18,6 +19,8 @@ import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 //                "0lb×10" read as a blank someone forgot to fill in
 //   0:45         a bodyweight hold
 //   25lb×0:45    a loaded hold
+//   4.1mi · 36:30         a run with its distance; "2,000m · 8:04" on a rower
+//   20lb · 4.1mi · 36:30  the same in a weight vest. Not "×": three measures side by side aren't a product
 
 // A whole number as text, grouped the reader's way ("1,080" in en-US) -- volumes and other totals.
 // Built once: an Intl formatter per call was ~2.2s of History's 7s reload (frontend-core.md).
@@ -69,8 +72,19 @@ function formatLift(set, spaced) {
   return main ?? time ?? '—';
 }
 
+// A hold's text with its distance, or null for one without.
+function formatDistanceSet(set, spaced) {
+  if (!hasDistance(set)) return null;
+  const load = Number(set.weight) > 0 ? [weightPart(set, spaced)] : [];
+  return [...load, formatDistance(set.distance, set.distanceUnit, { tight: !spaced }), formatRestTime(set.durationSeconds)]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function formatSet(set) {
   if (isHold(set)) {
+    const withDistance = formatDistanceSet(set, false);
+    if (withDistance) return withDistance;
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight}${set.unit || 'lb'}×${time}` : time;
   }
@@ -79,6 +93,8 @@ export function formatSet(set) {
 
 export function formatSetSpaced(set) {
   if (isHold(set)) {
+    const withDistance = formatDistanceSet(set, true);
+    if (withDistance) return withDistance;
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight} ${set.unit || 'lb'} × ${time}` : time;
   }

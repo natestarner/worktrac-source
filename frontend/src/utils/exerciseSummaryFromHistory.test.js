@@ -33,6 +33,8 @@ describe('deriveExerciseSummaryFromHistory', () => {
     bestSessionVolume: null,
     volumeKind: null,
     bestVolumeSession: null,
+    longestDistance: null,
+    bestPace: null,
   };
 
   it('returns null lastSession/best when there is no history at all', () => {

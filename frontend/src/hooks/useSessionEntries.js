@@ -4,6 +4,7 @@ import { isTempExerciseId } from '../lib/exerciseIdMap';
 import { isDeleteQueuedFor, isUnsyncedWrite } from '../lib/queryClient';
 import { isCreateInEndedWorkout } from '../lib/endedSessions';
 import { setConfirmedAt } from '../lib/confirmedSets';
+import { hasDistance } from '../utils/distance';
 
 // Every not-yet-synced logSet/createExercise mutation, for ANY person -- the only place an
 // offline-logged set exists before it syncs (see offlineSetEdits.js). Covers the brief online
@@ -133,6 +134,7 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       weight: vars.weight,
       reps: vars.reps,
       durationSeconds: vars.durationSeconds ?? null,
+      ...(hasDistance(vars) ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
       unit: vars.unit,
       ...(vars.clientLoggedAt ? { loggedAt: vars.clientLoggedAt } : {}),
       // A timed routine's review facts (phase 5): the folds rank on them (formulas.js#ranksOnValue).

@@ -11,6 +11,10 @@ package com.worktrac.backend.stats;
 // seconds for a hold), so it always has a real value. That is the call ExerciseRecordsDto's
 // bodyweightOnly / durationTracked branches already make one screen over, and the one
 // exerciseMetrics.js#visibleMetricOptions makes for the chart's metric switcher.
+//
+// longestDistance and bestPace (V178) are null until a set carries a distance (and, for pace, one far
+// enough to count: SetMeasures#speed). They name a set rather than a value, so they are their own shape.
 public record PrMeasuresDto(PrMeasureDto heaviest, PrMeasureDto sessionVolume,
-                            PrMeasureDto bestSetVolume, PrMeasureDto totalReps) {
+                            PrMeasureDto bestSetVolume, PrMeasureDto totalReps,
+                            DistanceBestDto longestDistance, DistanceBestDto bestPace) {
 }
