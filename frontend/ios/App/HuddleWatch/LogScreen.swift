@@ -409,6 +409,7 @@ struct PadView: View {
                 .font(.system(size: primary ? 15 : Fit.isSmall ? 18 : 21, weight: primary ? .bold : .semibold, design: primary ? .default : .rounded))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .foregroundStyle(primary ? Color.white : Color.ink)
                 .background(primary ? Color.accent : Color.raised, in: RoundedRectangle(cornerRadius: 13))
