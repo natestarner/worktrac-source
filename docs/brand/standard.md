@@ -37,7 +37,11 @@ Nate has chosen these. Don't change one without asking.
 | The workout bar (2.5) | The last exercise: picture, name, "2 sets · since 9:41 AM", the rest clock and End. Drawn like the routine and timed bars | "Session in progress" with nothing about the workout |
 | Trends (2.5) | Muscle bars in the calendar's peach. Exercises are chosen from a sheet with pictures and search. On Free, headings say "last 90 days" | Near-black bars, the browser's own menu, "All-time" over 90 days of data |
 | Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
+| Last time and record (2.5) | One white card: the sets on the left, the record as a large number on the right. A note runs along the bottom, two lines and then "More". Three rows of sets, then "+5 more" | Two boxes, a peach one that stretches with the note |
+| Signing in on a computer (2.5) | Daylight: the tagline and a tilted phone showing Huddle, in the website's frame and circles, beside a white form. The logo animation plays once | Stock photos of people training together, a flat phone |
 | One word (2.5) | "Workout" | "Session" |
+| Getting in and out (2.5) | "Sign in", "Sign up" and "Sign out" everywhere | "Log in" |
+| Dead ends (2.5) | Every page has a way on, a shared link that stopped working included | A message with nothing to tap |
 | Marketing | The Daylight look, below | The charcoal pictures |
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
 | Tone | Never looks or sounds like a social app | "Community", "train together", "share" as a selling point |
@@ -67,6 +71,8 @@ Rows marked 2.4 or 2.5 arrive with that version. Until it ships, the app on `mai
 - One headline in Barlow Bold: the first part in ink, the second in rust. One plain sentence under it.
 - One piece of the real screen enlarged. Never a made-up screen or a feature that isn't out.
 - Photos sit in a large circle that runs off the edge.
+- **The picture of the app** appears on the home page, the family safety page, the link preview and, from 2.5,
+  the sign-in and sign-up pages. When it is retaken, it changes in all of them.
 - The website may only use a drawn Watch. Apple's device frames are for App Store pictures.
 
 Every photo of a person needs a license that covers advertising. Licensed photos and Apple's frames
