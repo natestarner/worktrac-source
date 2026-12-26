@@ -4,7 +4,6 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useUI } from '../../context/UIContext';
-import { asksWhoIsDoingIt } from '../routines/asksWho';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useHistory } from '../../hooks/useHistory';
@@ -17,7 +16,7 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { setWatchRunsWorkout } from '../../lib/watchRunning';
-import { takeWatchSets } from '../../lib/watchSets';
+import { takeWatchEdits, takeWatchSets, withSetIds } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
@@ -65,7 +64,7 @@ function useTakeFromWatch(login) {
     const app = latest.current;
 
     const sets = held.sets ?? [];
-    const taken = takeWatchSets(queryClient, sets);
+    const taken = [...takeWatchSets(queryClient, sets), ...takeWatchEdits(queryClient, held.edits ?? [])];
     // Forgotten a moment later, once this page's queue is on disk (outboxPersistence.js writes it at
     // once, but doesn't say when). Killed in between, native offers them again, which is harmless.
     if (taken.length) setTimeout(() => forgetWatchSets(taken), FORGET_AFTER_MS);
@@ -118,7 +117,6 @@ function WatchPlan({ login, people, account, unit }) {
   const { activePersonId, routinePlacesByPerson, restTimersByPerson } = useAppState();
   const queued = useOutboxPending();
   const { exercises } = useExercises();
-  const asksWho = people.length > 1 && asksWhoIsDoingIt(account);
   const [parts, setParts] = useState({});
   const report = useCallback((id, part) => setParts((held) => ({ ...held, [id]: part })), []);
 
@@ -162,12 +160,14 @@ function WatchPlan({ login, people, account, unit }) {
   }, [ready, runs]);
 
   return people.map((person) => (
-    <WatchPersonPart key={person.id} person={person} unit={unit} asksWho={asksWho} playsTimed={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES)} place={routinePlacesByPerson?.[person.id] ?? null} onPart={report} />
+    <WatchPersonPart key={person.id} person={person} unit={unit} playsTimed={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES)} place={routinePlacesByPerson?.[person.id] ?? null} onPart={report} />
   ));
 }
 
 // One person's part, from the same hooks the screens read. Renders nothing.
-function WatchPersonPart({ person, unit, asksWho, playsTimed, place, onPart }) {
+function WatchPersonPart({ person, unit, playsTimed, place, onPart }) {
+  const queryClient = useQueryClient();
+  const { people } = useAuth();
   const colorOf = usePlayPeople();
   const { routines } = useRoutines(person.id);
   const { exercises } = useExercises();
@@ -183,11 +183,13 @@ function WatchPersonPart({ person, unit, asksWho, playsTimed, place, onPart }) {
     confirmedAfter: updatedAt ?? 0,
   });
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
-  const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following });
+  const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following, nameOf: (id) => (people ?? []).find((p) => p.id === id)?.name });
   const part = JSON.stringify(watchPerson({
-    person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session, entries,
+    person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session,
+    entries: withSetIds(queryClient, session?.id, entries),
+    notes: Object.fromEntries(theirs.filter((e) => e.note).map((e) => [e.id, e.note])),
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
-    starters: starterExercises(exercises).map((e) => e.id), asksWho, playsTimed,
+    starters: starterExercises(exercises).map((e) => e.id), playsTimed,
   }));
   useEffect(() => onPart(person.id, JSON.parse(part)), [onPart, person.id, part]);
   return null;

@@ -65,3 +65,16 @@ it('leaves out a routine with an exercise the server doesn’t know yet, and an 
   expect(runsOnWatch({ exercises: [{ exerciseId: 'temp-exercise-1' }] })).toBe(false);
   expect(runsOnWatch({ exercises: [] })).toBe(false);
 });
+
+it('carries each exercise’s drawing, their own note and the routine’s, and the ids of today’s sets', () => {
+  const drawn = [{ ...exercises[0], imageKey: 'barbell-back-squat' }, { ...exercises[1], imageKey: 'icon-dumbbell' }];
+  expect(watchExercises(drawn)[0].image).toBe('barbell-back-squat');
+  const noted = { ...routine, exercises: [{ ...routine.exercises[0], note: ' Slow down ' }, routine.exercises[1]] };
+  const entries = [{ exerciseId: 1, sets: [{ id: 70, weight: 100, reps: 5, unit: 'lb' }, { id: 71, weight: 45, reps: 5, unit: 'kg' }, { id: 'optimistic-1', weight: 1, reps: 1, unit: 'lb' }] }];
+  const { numbers, routines: [{ steps }] } = build({ routines: [noted], entries, notes: { 1: 'Elbows in', 9: 'x'.repeat(400) } });
+  expect(steps.map((s) => s.note)).toEqual(['Slow down', undefined]);
+  expect(numbers[1].note).toBe('Elbows in');
+  expect(numbers[9]).toMatchObject({ last: [], today: [] });
+  expect(numbers[9].note).toHaveLength(280);
+  expect(numbers[1].today.map((s) => s.id)).toEqual([70, undefined, undefined]);
+});

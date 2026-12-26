@@ -14,7 +14,7 @@ const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.f
 const live = vi.hoisted(() => ({ session: null, history: [] }));
 const work = vi.hoisted(() => ({ takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
-vi.mock('../../lib/watchSets', () => ({ takeWatchSets: work.takeWatchSets }));
+vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), takeWatchSets: work.takeWatchSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));

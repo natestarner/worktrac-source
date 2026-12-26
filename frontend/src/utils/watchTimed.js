@@ -56,12 +56,14 @@ const isIn = (run, personId, runKey) =>
 
 /**
  * Their part of the player's run for the Watch, or null when they aren't in it. With other people in it, or
- * on a phone following someone else's, the run is moved on from the iPhone, so the Watch only `follows` it.
+ * on a phone following someone else's, the run is moved on from a phone, an iPad or a computer, so the Watch
+ * only `follows` it, and says who else is in it.
  */
-export function watchTimedFor(run, runKey, { following = false, ...options }) {
+export function watchTimedFor(run, runKey, { following = false, nameOf = () => null, ...options }) {
   if (!isIn(run, options.personId, runKey)) return null;
   const follows = following || !isTheirsAlone(run, options.personId, runKey);
-  return { ...watchTimed(run, options), ...(follows ? { follows: true } : {}) };
+  const others = currentPeople(run).filter((id) => String(id) !== String(options.personId)).map(nameOf).filter(Boolean);
+  return { ...watchTimed(run, options), ...(follows ? { follows: true, with: others } : {}), ...(following ? { joined: true } : {}) };
 }
 
 /** The player's run for the Watch: { play, state }. */

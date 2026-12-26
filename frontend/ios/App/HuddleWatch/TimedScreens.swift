@@ -2,38 +2,62 @@ import SwiftUI
 import WatchKit
 
 /// A timed routine, playing. The clock is TimedRun's; the wrist is tapped at each change by HealthWorkout.
+/// With other people in it, it is moved on from another device and only shown here.
 struct TimedView: View {
     let person: WatchPlan.Person
     let run: TimedRun
+    let place: WatchWorkout.Place
     let now: Double
+    let seldom: Bool
+    let finish: () -> Void
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var health: HealthWorkout
+    @EnvironmentObject private var nav: Nav
     @Environment(\.isLuminanceReduced) private var dimmed
 
+    private var follows: Bool { place.follows == true }
+    private var isWork: Bool { run.segment.kind == .step }
+
     var body: some View {
-        let working = run.segment.kind == .step
-        let color = working ? Color.title : Color.resting
+        let color = isWork ? Color.title : Color.resting
         ZStack {
-            EdgeRing(progress: run.progress(now) ?? 0, color: color.opacity(dimmed ? 0.5 : 1), dimmed: dimmed)
-            VStack(spacing: 2) {
-                Text(title).font(.headline).foregroundStyle(working ? Color.ink : color).lineLimit(1).minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                clock
-                if !detail.isEmpty {
-                    Text(detail).font(.footnote.weight(.medium)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let next = run.next, working || run.segment.kind == .rest {
-                    Text("Next: \(next.name)").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !dimmed { buttons.padding(.top, 4) }
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
+            EdgeRing(progress: run.progress(now) ?? 0, color: color.opacity(dimmed ? 0.6 : 1), dimmed: dimmed)
+            if dimmed { DimmedCard(title: title, number: dimmedNumber, line: dimmedLine, color: isWork ? .ink : .resting) } else { playing(color) }
         }
-        .overlay(alignment: .topLeading) { HeartBadge(beats: dimmed ? nil : health.heartRate) }
     }
+
+    private func playing(_ color: Color) -> some View {
+        VStack(spacing: 0) {
+            Button { nav.path.append(.detail) } label: {
+                HStack(spacing: 4) {
+                    Text(title).font(.headline).foregroundStyle(isWork ? Color.ink : color).lineLimit(1).minimumScaleFactor(0.7)
+                    if isWork { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isWork)
+            Text(Say.clock(seconds))
+                .font(.system(size: 54, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+            if let next = next { Text(next).font(.footnote.weight(.semibold)) }
+            Spacer(minLength: 2)
+            if follows {
+                Text(company).font(.footnote).foregroundStyle(Color.muted).padding(.bottom, 14)
+            } else {
+                buttons
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    // MARK: Words
 
     private var title: String {
         if run.isPaused { return "Paused" }
@@ -44,55 +68,59 @@ struct TimedView: View {
         }
     }
 
-    @ViewBuilder
-    private var clock: some View {
-        let left = run.remaining(now)
-        if dimmed, let left = left, !run.isPaused {
-            // Redrawn about once a minute with the wrist down, so a time that stays true.
-            Text(Date(timeIntervalSince1970: (now + left) / 1000), style: .time)
-                .font(.system(size: 40, weight: .medium).monospacedDigit())
-                .minimumScaleFactor(0.6)
-        } else {
-            // Up to the next second left, as the iPhone's player counts.
-            let seconds = left.map { Int(($0 / 1000).rounded(.up)) } ?? Int(run.elapsed(now) / 1000)
-            Text(Say.clock(seconds)).font(.system(size: 48, weight: .bold).monospacedDigit())
-        }
-    }
+    /// Up to the next second left, as the iPhone's player counts.
+    private var seconds: Int { run.remaining(now).map { Int(($0 / 1000).rounded(.up)) } ?? Int(run.elapsed(now) / 1000) }
 
     private var detail: String {
-        if dimmed, run.remaining(now) != nil, !run.isPaused { return "Changes at" }
-        switch run.segment.kind {
-        case .ready:
-            return run.next?.name ?? ""
-        case .rest:
-            return run.waits ? "Start when you’re ready" : "Time left"
-        case .step:
-            let round = run.rounds > 1 ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil
-            return [run.waits ? run.step.target.map { "Target \($0)" } ?? "So far" : run.step.target, round].compactMap { $0 }.joined(separator: " · ")
+        // Nothing here can move it on, so it says what it waits for rather than look stuck.
+        if follows, run.waits, !run.isPaused {
+            return [isWork ? run.step.target : nil, place.joined == true ? "Waiting for the group" : "Waiting for the iPhone"].compactMap { $0 }.joined(separator: " · ")
+        }
+        let round = run.rounds > 1 && isWork ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil
+        if run.waits, !isWork { return "Start when you’re ready" }
+        return [isWork ? run.step.target : nil, round].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var next: String? {
+        if let next = run.next { return run.segment.kind == .ready ? "First: \(next.name)" : "Next: \(next.name)" }
+        return isWork ? "Last one" : nil
+    }
+
+    private var company: String {
+        let names = place.with ?? []
+        switch names.count {
+        case 0: return "Following along"
+        case 1: return "With \(names[0])"
+        case 2: return "With \(names[0]) and \(names[1])"
+        default: return "With \(names[0]) and \(names.count - 1) more"
         }
     }
 
-    @ViewBuilder
+    private var dimmedNumber: String {
+        // Redrawn about once a minute without a workout running, so a time that stays true.
+        guard seldom, !run.isPaused, let left = run.remaining(now) else { return Say.clock(seconds) }
+        return Date(timeIntervalSince1970: (now + left) / 1000).formatted(date: .omitted, time: .shortened)
+    }
+
+    private var dimmedLine: String { seldom && !run.isPaused && run.remaining(now) != nil ? "Changes then" : next ?? detail }
+
+    // MARK: Taps
+
     private var buttons: some View {
         HStack(spacing: 6) {
-            if run.isPaused {
-                Button("Resume") { tap(.start) { $0.togglePause($1) } }.buttonStyle(Pill(primary: true, height: 38))
-            } else if run.waits {
-                Button(run.segment.kind == .rest ? "Start" : run.next == nil ? "Finish" : "Next step") {
-                    tap(.success) { run, now in if run.at(now).segment.kind == .step { run.done(now) } else { run.skip(now) } }
-                }
-                .buttonStyle(Pill(primary: true, height: 38))
+            Button(run.isPaused ? "Resume" : "Pause") { tap(run.isPaused ? .start : .stop) { $0.togglePause($1) } }
+                .buttonStyle(Pill(primary: run.isPaused, size: .callout))
+                .doubleTap(run.isPaused || !run.waits)
+            if isWork, run.next == nil, run.waits {
+                Button("Finish") { tap(.success) { $0.done($1) } }.buttonStyle(Pill(primary: !run.isPaused, size: .callout)).doubleTap(!run.isPaused)
             } else {
-                Button { tap(.stop) { $0.togglePause($1) } } label: { Image(systemName: "pause.fill") }
-                    .buttonStyle(Pill(height: 38))
-                    .accessibilityLabel("Pause")
-                if run.segment.kind == .step {
-                    Button("+30") { tap(.click) { $0.addTime($1) } }
-                        .buttonStyle(Pill(height: 38))
-                        .accessibilityLabel("Add 30 seconds")
-                } else {
-                    Button("Start") { tap(.start) { $0.skip($1) } }.buttonStyle(Pill(height: 38))
+                Button(isWork ? run.waits ? "Next step" : "Skip" : "Start") {
+                    tap(run.waits ? .success : .click) { run, now in
+                        if run.waits, run.at(now).segment.kind == .step { run.done(now) } else { run.skip(now) }
+                    }
                 }
+                .buttonStyle(Pill(primary: run.waits && !run.isPaused, size: .callout))
+                .doubleTap(run.waits && !run.isPaused)
             }
         }
     }
@@ -108,78 +136,47 @@ struct TimedView: View {
 struct TimedDoneView: View {
     let person: WatchPlan.Person
     let run: TimedRun
+    let follows: Bool
     @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var health: HealthWorkout
     @State private var leaving = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 6) {
-                Text(phone.workout.title(person.id))
-                    .font(.headline)
-                    .foregroundStyle(Color.title)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
+        FinishCard(stats: stats) {
+            if follows {
+                Text("Save it where it was started.").font(.footnote).foregroundStyle(Color.muted)
+                Button("Done") { leave() }.buttonStyle(Pill(primary: true)).doubleTap()
+            } else if run.stepsDone > 0 {
                 HStack(spacing: 6) {
-                    Stat(Say.clock(Int(run.worked(nowMs()) / 1000)), "Time")
-                    Stat("\(run.stepsDone)", run.stepsDone == 1 ? "Step" : "Steps")
+                    Button("Don’t save") { leaving = true }.buttonStyle(Pill(size: .callout))
+                    Button("Save") { finish(saving: true) }.buttonStyle(Pill(primary: true, size: .callout)).doubleTap()
                 }
-                if run.stepsDone > 0 {
-                    Text("Uses your routine’s numbers. Edit them later on your iPhone.")
-                        .font(.footnote)
-                        .foregroundStyle(Color.muted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Save") { finish(saving: true) }.buttonStyle(Pill(primary: true))
-                    Button("Don’t save") { leaving = true }.buttonStyle(Pill())
-                } else {
-                    Button("Close") { finish(saving: false) }.buttonStyle(Pill(primary: true))
-                }
+                .padding(.top, 2)
+                Text("Uses your routine’s numbers. Edit them later on your iPhone.").font(.footnote).foregroundStyle(Color.muted)
+            } else {
+                Button("Close") { finish(saving: false) }.buttonStyle(Pill(primary: true)).doubleTap()
             }
         }
+        .navigationBarBackButtonHidden()
         .confirmationDialog("Don’t save this workout?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Don’t save", role: .destructive) { finish(saving: false) }
             Button("Cancel", role: .cancel) {}
         }
     }
 
+    private var stats: [Stat] {
+        [Stat(Int(run.worked(nowMs()) / 1000), "Time", isTime: true), Stat(run.stepsDone, run.stepsDone == 1 ? "Step" : "Steps")]
+            + (health.averageHeartRate.map { [Stat($0, "Avg heart")] } ?? [])
+    }
+
+    private func leave() {
+        phone.change { $0.finish(person.id, now: $1) }
+        health.follow(phone.workout)
+    }
+
     private func finish(saving: Bool) {
         WKInterfaceDevice.current().play(saving ? .success : .click)
         phone.change { $0.finishTimed(person.id, saving: saving, now: $1) }
-        HealthWorkout.shared.follow(phone.workout)
-    }
-}
-
-/// Beside the set, for a timed routine.
-struct TimedControls: View {
-    let person: WatchPlan.Person
-    let back: () -> Void
-    @EnvironmentObject private var phone: PhoneLink
-    @State private var ending = false
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 6) {
-                Text(phone.workout.title(person.id))
-                    .font(.headline)
-                    .foregroundStyle(Color.title)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-                Button { tap { $0.back($1) } } label: { Label("Back", systemImage: "backward.end.fill") }.buttonStyle(Pill())
-                Button { tap { $0.skip($1) } } label: { Label("Skip", systemImage: "forward.end.fill") }.buttonStyle(Pill())
-                Button { ending = true } label: { Label("End", systemImage: "flag.checkered") }.buttonStyle(Pill(primary: true))
-            }
-        }
-        .confirmationDialog("End this routine?", isPresented: $ending, titleVisibility: .visible) {
-            Button("End") { tap { $0.end($1) } }
-            Button("Keep going", role: .cancel) {}
-        }
-    }
-
-    private func tap(_ change: @escaping (inout TimedRun, Double) -> Void) {
-        WKInterfaceDevice.current().play(.click)
-        phone.change { $0.play(person.id, now: $1, change) }
-        HealthWorkout.shared.follow(phone.workout)
-        back()
+        health.follow(phone.workout)
     }
 }

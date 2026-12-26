@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import SwiftUI
 
 /// A made-up workout for `scripts/watch-screens.sh`, which photographs each screen in the simulator: the only
 /// way to see the Watch app without a Mac. Debug builds only, and only when HUDDLE_DEMO names a screen.
@@ -13,46 +13,78 @@ enum Demo {
         workout.take(plan(now), login: "demo", held: [], now: now)
         let routines = workout.person?.routines ?? []
         switch screen {
-        case "routines", "noroutine", "search":
+        case "start", "noroutine", "search", "find", "everyone":
             return workout
-        case "timed", "untildone", "timedrest", "timeddone":
-            let starts: [String: Double] = ["timed": 16_000, "timedrest": 48_000, "untildone": 98_000]
-            let ago = starts[screen ?? ""] ?? 200_000
-            workout.start(routines[1], for: [1], now: now - ago)
+        case "timed", "timedwait", "timedrest", "timeddone", "timedlist", "dimtimed", "follow", "followwait":
+            let starts: [String: Double] = ["timedrest": 48_000, "timedwait": 98_000, "followwait": 98_000, "timeddone": 200_000]
+            workout.start(routines[1], for: 1, now: now - (starts[screen ?? ""] ?? 16_000))
             if screen == "timeddone" {
                 workout.play(1, now: now - 60_000) { $0.done($1) }
                 workout.play(1, now: now) { $0.done($1) }
             }
+            if screen?.hasPrefix("follow") == true { workout.follow(1, with: ["Max", "Lily"]) }
         case "next":
             workout.pick(1, for: 1, now: now - 900_000)
             for ago in [400.0, 300, 200, 64] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
-        default:
-            workout.start(routines[0], for: [1, 2, 3], now: now - 1_500_000)
-            for (id, ago) in [(1, 300.0), (1, 200), (2, 97), (1, screen == "ready" ? 102 : 64)] {
-                workout.log(workout.draft(id), for: id, now: now - ago * 1000)
-            }
-            if screen == "moveon" { workout.log(workout.draft(1), for: 1, now: now - 30_000) }
-            if ["set", "hold", "controls"].contains(screen) { workout.endRest(1, now: now) }
+        case "ready", "last", "hold", "dimset":
+            workout.start(routines[0], for: 1, now: now - 1000)
             if screen == "hold" { workout.go(to: 1, for: 1, now: now) }
+            if screen == "last" { workout.go(to: 2, for: 1, now: now) }
+        default:
+            workout.start(routines[0], for: 1, now: now - 1_500_000)
+            if screen == "together" { workout.start(routines[0], for: 2, now: now - 1_500_000) }
+            for ago in [300.0, 200, screen == "restup" ? 102 : screen == "logged" ? 3 : 41] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
+            if screen == "full" { workout.log(workout.draft(1), for: 1, now: now - 12_000) }
+            if ["workout", "now", "ask", "switch"].contains(screen) {
+                workout.go(to: 1, for: 1, now: now)
+                workout.log(workout.draft(1), for: 1, now: now - 1000)
+            }
         }
         workout.confirm(Set(workout.outbox.map(\.receipt)))
         return workout
     }
 
+    /// The way to the screen, as somebody would have tapped it.
+    @MainActor
+    static func show(_ nav: Nav, finish: () -> Void) async {
+        guard let screen = screen else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        switch screen {
+        case "find", "search": nav.path = [.find(.log)]
+        case "everyone": nav.path = [.everyone]
+        case "workout", "timedlist": nav.path = [.workout]
+        case "now": nav.path = []
+        case "ask": nav.question = .finish
+        case "switch":
+            nav.path = []
+            nav.question = .startInstead(routine: 3)
+        case "detail": nav.path = [.workout, .log, .detail]
+        case "edit": nav.path = [.workout, .log, .detail, .edit(1)]
+        case "swap": nav.path = [.workout, .log, .detail, .swap]
+        case "next": nav.path = [.workout, .log, .find(.next)]
+        case "summary": finish()
+        default: break
+        }
+    }
+
+    static var isDimmed: Bool { screen?.hasPrefix("dim") == true }
+    static let largeText = ProcessInfo.processInfo.environment["HUDDLE_DEMO_TEXT"] != nil
+
     private static func plan(_ now: Double) -> WatchPlan {
         func facts(_ weight: Double, _ reps: Int, _ seconds: Int? = nil) -> WatchPlan.SetFacts {
             WatchPlan.SetFacts(weight: weight, reps: reps, seconds: seconds)
         }
-        func before(_ last: [WatchPlan.SetFacts], then: Int? = nil) -> WatchPlan.Numbers {
-            WatchPlan.Numbers(last: last, today: [], then: then)
+        func before(_ last: [WatchPlan.SetFacts], then: Int? = nil, note: String? = nil) -> WatchPlan.Numbers {
+            WatchPlan.Numbers(last: last, today: [], then: then, note: note)
         }
         let exercises = [
-            ("Barbell Bench Press", "Chest", false), ("Plank", "Abs", true), ("Lateral Raise", "Shoulders", false), ("Lat Pulldown", "Back", false),
-            ("Incline Bench Press", "Chest", false), ("Incline Dumbbell Press", "Chest", false), ("Machine Incline Press", "Chest", false),
-            ("Push-up", "Chest", false), ("Air Squat", "Quads", false)
+            ("Barbell Bench Press", "Chest", false, "barbell-bench-press"), ("Plank", "Abs", true, "plank"),
+            ("Lateral Raise", "Shoulders", false, "dumbbell-lateral-raise"), ("Lat Pulldown", "Back", false, "lat-pulldown"),
+            ("Incline Bench Press", "Chest", false, "incline-barbell-bench-press"), ("Dumbbell Bench Press", "Chest", false, "dumbbell-bench-press"),
+            ("Machine Chest Press", "Chest", false, "machine-chest-press"), ("Push-up", "Chest", false, "push-up"), ("Air Squat", "Quads", false, "air-squat")
         ].enumerated().map {
             WatchPlan.Exercise(id: $0.offset + 1, name: $0.element.0, hold: $0.element.2, bodyweight: [2, 8, 9].contains($0.offset + 1),
-                               aliases: [], muscles: [$0.element.1], hidden: nil)
+                               aliases: [], muscles: [$0.element.1], hidden: nil, image: $0.element.3)
         }
         let steps = exercises.prefix(3).map {
             WatchPlan.Step(stepId: $0.id, exerciseId: $0.id, name: $0.name, hold: $0.hold, bodyweight: $0.bodyweight, target: nil)
@@ -67,21 +99,34 @@ enum Demo {
                        .init(kind: .step, step: 1, seconds: nil), .init(kind: .step, step: 2, seconds: nil)],
             steps: [timed(2, nil, 30), timed(8, "15 reps", nil), timed(9, "20 reps", nil)])
         let routines = [
-            WatchPlan.Routine(id: 1, name: "Upper Push", family: false, lastDone: now - 3 * 86_400_000, steps: steps, play: nil),
-            WatchPlan.Routine(id: 2, name: "Morning Circuit", family: false, lastDone: nil, steps: [], play: play),
-            WatchPlan.Routine(id: 3, name: "Legs", family: false, lastDone: nil, steps: steps, play: nil)
+            WatchPlan.Routine(id: 1, name: "Upper Push", lastDone: now - 3 * 86_400_000, steps: steps, play: nil),
+            WatchPlan.Routine(id: 2, name: "Morning Circuit", lastDone: nil, steps: [], play: play),
+            WatchPlan.Routine(id: 3, name: "Legs", lastDone: nil, steps: steps, play: nil)
         ]
-        let noRoutine = ["noroutine", "search", "next"].contains(screen)
+        let noRoutine = ["noroutine", "next"].contains(screen)
         let people = [("Nate", "#b8552f"), ("Max", "#3f6fb5"), ("Lily", "#7a58b3")].enumerated().map {
             WatchPlan.Person(
                 id: $0.offset + 1, name: $0.element.0, color: $0.element.1, weightStep: 2.5, secondsStep: 5, rest: true,
                 restTarget: 90, resting: nil, active: nil, workout: nil,
                 lists: [WatchPlan.Choice(title: "Recent", ids: [1, 4, 3]), WatchPlan.Choice(title: "Favorites", ids: [2])],
-                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], then: 4), 2: before([facts(0, 0, 45)]),
+                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
                           4: before([facts(110, 10)]), 5: before([facts(115, 8)])],
                 routines: noRoutine ? [] : routines)
         }
         return WatchPlan(v: WatchPlan.version, at: now - 2_000_000, unit: "lb", activePersonId: 1, exercises: exercises, people: people)
+    }
+}
+
+/// The wrist down, or the largest text, which the simulator can't be asked for.
+struct DemoLook: ViewModifier {
+    func body(content: Content) -> some View {
+        if Demo.isDimmed {
+            content.environment(\.isLuminanceReduced, true)
+        } else if Demo.largeText {
+            content.environment(\.dynamicTypeSize, .accessibility3)
+        } else {
+            content
+        }
     }
 }
 #endif

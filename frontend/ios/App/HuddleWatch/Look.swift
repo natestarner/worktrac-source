@@ -5,6 +5,7 @@ extension Color {
     static let ink = Color(hex: "#f7f3ec")
     static let muted = Color(hex: "#b3aca0")
     static let surface = Color(hex: "#24201d")
+    static let quiet = Color(hex: "#1d1a18")
     static let raised = Color(hex: "#322c28")
     static let editing = Color(hex: "#3a261d")
     static let accent = Color(hex: "#d4673e")
@@ -13,6 +14,7 @@ extension Color {
     static let ready = Color(hex: "#f0a27f")
     static let heart = Color(hex: "#ef8a70")
     static let good = Color(hex: "#7ccba0")
+    static let paper = Color(hex: "#f5ecdd")
     static let track = Color(hex: "#2a2522")
 
     init(hex: String) {
@@ -26,17 +28,100 @@ extension Color {
 struct Pill: ButtonStyle {
     var primary = false
     var height: CGFloat = 44
+    var size: Font.TextStyle = .body
+    /// Quiet, but it ends something.
+    var warm = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.body, design: .default, weight: .bold))
+            .font(.system(size, design: .default, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: height)
             .padding(.horizontal, 6)
-            .foregroundStyle(primary ? Color.white : Color.ink)
-            .background(primary ? Color.accent : Color.raised, in: Capsule())
+            .foregroundStyle(primary ? Color.white : warm ? Color.ready : Color.ink)
+            .background(primary ? Color.accent : warm ? Color.editing : Color.raised, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+extension View {
+    /// What a double tap of the fingers presses, on the Watches that have it. One to a screen.
+    @ViewBuilder
+    func doubleTap(_ on: Bool = true) -> some View {
+        if #available(watchOS 11.0, *) { handGestureShortcut(.primaryAction, isEnabled: on) } else { self }
+    }
+}
+
+struct Tight: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+struct Heading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Color.muted).textCase(nil) }
+}
+
+/// An exercise's drawing, from the app's own files (frontend/public/exercise-images).
+struct Thumb: View {
+    let image: String?
+    var size: CGFloat = 38
+    var radius: CGFloat = 11
+
+    private static let held = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius)
+            .fill(Color.paper)
+            .frame(width: size, height: size)
+            .overlay {
+                if let drawing = Self.drawing(image) {
+                    Image(uiImage: drawing).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "dumbbell.fill").font(.system(size: size * 0.4)).foregroundStyle(Color.accent)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .accessibilityHidden(true)
+    }
+
+    private static func drawing(_ key: String?) -> UIImage? {
+        guard let key = key else { return nil }
+        if let image = held.object(forKey: key as NSString) { return image }
+        // Newer than this app has: the dumbbell.
+        guard let path = Bundle.main.path(forResource: key, ofType: "webp", inDirectory: "exercise-images"),
+              let image = UIImage(contentsOfFile: path) else { return nil }
+        held.setObject(image, forKey: key as NSString)
+        return image
+    }
+}
+
+struct ExerciseRow: View {
+    let image: String?
+    let name: String
+    let detail: String?
+    let isDone: Bool
+
+    static let insets = EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 10)
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Thumb(image: image)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.callout.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                if let detail = detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            Spacer(minLength: 0)
+            if isDone { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.good).accessibilityLabel("Done") }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -1,0 +1,28 @@
+name: Watch pictures (temporary, this branch only)
+on:
+  push:
+    branches: [claude/project-thread-siyjgo]
+permissions:
+  contents: read
+concurrency:
+  group: watch-pictures
+  cancel-in-progress: true
+jobs:
+  pictures:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/select-xcode.sh 26
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - working-directory: frontend
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme HuddleWatch -configuration Debug -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcodebuild.log || { grep -E 'error:' xcodebuild.log | sort -u | head -60; tail -20 xcodebuild.log; exit 1; }
+          grep -E 'warning:' xcodebuild.log | sort -u | head -20 || true
+      - run: bash scripts/watch-screens.sh "$(find frontend/build/Build/Products -name HuddleWatch.app | head -1)" out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: watch-pictures, path: out, retention-days: 7}
