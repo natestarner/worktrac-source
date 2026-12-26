@@ -320,6 +320,28 @@ is what was settled on (2026-10-04).
 - `overscroll-behavior-x: contain` on the strip is load-bearing: without it a swipe past the last
   page carries on into the browser's back/forward gesture.
 
+### One card: the sets, the record and the note (Dec 26, 2026)
+
+"Last time" and the record used to be two cards side by side. The record's was solid peach and stretched to
+match a long note, so the loudest thing on the page was an empty box, and a ten-set day with a note pushed
+Log set under the bottom bar. Nate picked one white card (screen 6 of the brand guide's twelve, "One card").
+
+- **The record** is one large number in the record color, with what it doesn't say on a line under it: "from
+  172.5 lb × 9" for an estimate, "with 112.5 lb" for a loaded hold. Cardio keeps its two lines.
+- **Columns go by the card's own width**, not the screen's: 52% at most for the record, 38% and no "from" at
+  345px and under, and under the sets at 295px and under (cardio's two records at 320px and under).
+- **Three rows of sets**, then "+5 more" (`CappedSetPills`). How many fit is worked out from the pills' own
+  widths (`utils/pillsThatFit.js`), so the ones past the third row stay in the page, `visibility: hidden` and
+  out of the flow. Don't draw a second, hidden copy to measure: every set would then be on the page twice.
+  Its tolerance is a fiftieth of a pixel on purpose: with half a pixel, two pills the browser had wrapped
+  still counted as one row at 390px, and the cap never came.
+- **Two lines of note**, then More (`LastWorkoutNote`). More and Less are one button, so a keyboard keeps its
+  place. On the target and best-volume pages the note is hidden but keeps its space.
+- Nothing measured (jsdom, no `ResizeObserver`) means everything shows.
+- The heights, at 402px: ten sets with a 1,000-character note is 185px, from 468.
+
+`e2e/tests/parity-summary-card.spec.ts` holds the ten-set case in every connectivity mode.
+
 ### Session volume is a CROSSING, not a flag — don't key it on a session id
 
 `sessionVolume.js#crossesSessionVolume` asks whether the running total passed the record *with this

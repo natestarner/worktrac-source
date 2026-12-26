@@ -78,6 +78,10 @@ it works in all four connectivity modes.
   button's own smooth scroll, and a no-deps `useLayoutEffect` re-aligns the strip.
 - The off-page one is `aria-hidden` + `inert` but in the DOM, so Playwright calls it visible: assert
   inside the strip's box (`shownOnCard`), not a bare `getByText`.
+- **One white card** (`.summary-card-frame`): sets left, record right, the last workout's note along the bottom.
+  Its columns go by the card's own width (container queries). Three rows of sets, then "+5 more"
+  (`CappedSetPills`); two lines of note, then More (`LastWorkoutNote`). On another page the note is hidden
+  but keeps its space, so turning never moves the steppers.
 - The best page collapses runs; the Last-time page stays per set. The view is stamped with
   `exercise.id`. Keep `overscroll-behavior-x: contain` (else a swipe becomes browser Back).
 - Unfilled dots + accent chevron + swipe is the settled design; a segmented control was rejected.

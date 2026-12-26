@@ -83,6 +83,8 @@ import {
 import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
+import CappedSetPills from './CappedSetPills';
+import LastWorkoutNote from './LastWorkoutNote';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import { EMPTIED, leaveNumberBox } from '../../utils/typedNumber';
@@ -109,7 +111,6 @@ import {
   IconTrash,
 } from '../shared/icons';
 import Skeleton from '../shared/Skeleton';
-import SetPillRow from '../shared/SetPillRow';
 import PrBadge, { est1rmLabelForSet, prBadgeLabel, prBadgeTitle } from '../shared/PrBadge';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { exerciseMuscles } from '../../utils/muscles';
@@ -1495,7 +1496,8 @@ export default function ExerciseDetail({
     clearVolumePrCelebrated(exercise.id);
   }
 
-  const lastLabel = shownLast ? formatDateLabel(toLocalDateStr(shownLast.startedAt)) : '';
+  // Never broken inside the date ("Dec / 20").
+  const lastLabel = shownLast ? formatDateLabel(toLocalDateStr(shownLast.startedAt)).replaceAll(' ', '\u00a0') : '';
   // Both read effectiveBest, not summary.best -- the card and the pills must agree with each other
   // and with the rows on screen, in every connectivity mode.
   //
@@ -1508,17 +1510,19 @@ export default function ExerciseDetail({
   const bestText = !effectiveBest
     ? 'No PR yet'
     : effectiveBest.durationSeconds != null
-      ? formatSetSpaced(effectiveBest)
+      ? formatRestTime(effectiveBest.durationSeconds)
       : Number(effectiveBest.weight) === 0
         ? `${effectiveBest.reps} ${effectiveBest.reps === 1 ? 'rep' : 'reps'}`
         : `${effectiveBest.est1rm} ${effectiveBest.unit}`;
-  // The set behind an estimate: beside it with room, on a line of its own under it on a phone, where the
-  // two together wrapped in the middle of the set (index.css, .best-set).
-  const bestSetText = effectiveBest && effectiveBest.durationSeconds == null && Number(effectiveBest.weight) !== 0
-    ? formatSetSpaced(effectiveBest)
-    : null;
-  // No "Best" prefix -- the record-tinted card already reads as a best against the plain "Last
-  // time" card beside it, and the word was pushing the date onto its own wrapped line on iPhone
+  // What the number doesn't say, on a line of its own under it: the set behind an estimate, or the load a
+  // hold was done with. "from" goes where the card is narrow (index.css, .best-set-from).
+  const bestSetText = !effectiveBest || !(Number(effectiveBest.weight) > 0)
+    ? null
+    : effectiveBest.durationSeconds != null
+      ? `with ${effectiveBest.weight} ${effectiveBest.unit || 'lb'}`
+      : <><span className="best-set-from">from </span>{formatSetSpaced(effectiveBest)}</>;
+  // No "Best" prefix -- the record's own colour already reads as a best against the plain "Last
+  // time" beside it, and the word was pushing the date onto its own wrapped line on iPhone
   // portrait once a name like "Est. 1RM" and a date both had to fit ("Best · Est. 1RM · Sep 12").
   // Named by the record the best set actually holds, through the same helper History's badge and
   // the PR overlay use, so the three cannot call one record different things.
@@ -1776,16 +1780,20 @@ export default function ExerciseDetail({
           {!ready && (
             // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
             // the whole page wider than a 320px screen until the numbers loaded.
-            <div className="summary-cards-grid" data-columns={2}>
-              <div className="summary-card" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
-                <Skeleton width={90} height={11} style={{ marginBottom: 8 }} />
-                <Skeleton width={110} height={20} />
-              </div>
-              <div className="summary-card" style={{ background: 'var(--color-record-bg)', border: '1px solid var(--color-record-border)', borderRadius: 'var(--radius-lg)' }}>
-                {/* 110, not 90: this label carries a date ("Est. 1RM · Sep 12"), and a skeleton
-                    narrower than the text it stands in for makes the card jump on load. */}
-                <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
-                <Skeleton width={130} height={20} />
+            <div className="summary-card-frame">
+              <div className="summary-cards-grid">
+                <div className="summary-card">
+                  <Skeleton width={70} height={11} style={{ marginBottom: 8 }} />
+                  <Skeleton width="85%" height={22} style={{ marginBottom: 6 }} />
+                  <Skeleton width="60%" height={12} />
+                </div>
+                <div className="summary-card summary-card--record">
+                  {/* As wide as the label it stands in for ("Est. 1RM · Sep 12"), or the hairline
+                      moves when the numbers load. */}
+                  <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
+                  <Skeleton width={74} height={22} style={{ marginBottom: 6 }} />
+                  <Skeleton width={90} height={12} />
+                </div>
               </div>
             </div>
           )}
@@ -1817,15 +1825,10 @@ export default function ExerciseDetail({
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
           {ready && (cardPages.length > 0 || effectiveBest) && (
-            <div
-              className={`summary-cards-grid${bestSetText && !distanceRecords ? ' summary-cards-grid--best-set' : ''}`}
-              // Only a target: the best card waits for the first set, so this one has the row to itself.
-              data-columns={effectiveBest || !target ? 2 : 1}
-            >
-              <div
-                className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}
-                style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
-              >
+            <div className="summary-card-frame">
+            {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
+            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`}>
+              <div className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}>
                 {cardPages.length > 1 ? (
                   <>
                     {/* Its pages side by side in a horizontal scroll-snap strip: a swipe (or a
@@ -1870,7 +1873,12 @@ export default function ExerciseDetail({
                             {/* The best-volume day is usually the many-sets one, and one pill per
                                 set stacks a column down a half-width card. Collapsed into runs, as
                                 the PRs board shows this same record. */}
-                            <SetPillRow sets={session.sets} style={{ marginTop: 2 }} collapseRuns={isBest} />
+                            <CappedSetPills
+                              key={exercise.id}
+                              sets={session.sets}
+                              collapseRuns={isBest}
+                              distanceStyle={distanceStyle}
+                            />
                             {/* The date lives here rather than on the label, which has to share
                                 its row with the pager pill -- and beside it the total, which is
                                 what "best volume" is best at. */}
@@ -1878,7 +1886,6 @@ export default function ExerciseDetail({
                               {formatDateLabel(toLocalDateStr(session.startedAt))}
                               {captionVolume(session.sets, cardVolumeKind, defaultUnit)}
                             </div>
-                            {!isBest && session.note && <LastSessionNote note={session.note} />}
                           </div>
                         );
                       })}
@@ -1907,30 +1914,24 @@ export default function ExerciseDetail({
                       )}
                     </div>
                     {shownLast ? (
-                      <SetPillRow sets={shownLast.sets} style={{ marginTop: 2 }} distanceStyle={distanceStyle} />
+                      <CappedSetPills key={exercise.id} sets={shownLast.sets} distanceStyle={distanceStyle} />
                     ) : (
                       <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>No sets yet</div>
                     )}
-                    {shownLast?.note && <LastSessionNote note={shownLast.note} />}
                   </>
                 )}
               </div>
-              {/* Record-tinted only once there IS a record: "No PR yet" on the record colour read as
-                  a record (1.5 test pass). Until then it is the plain card "Last time" is. */}
+              {/* The record's color only once there IS a record: "No PR yet" in it read as a record
+                  (1.5 test pass). */}
               {(effectiveBest || !target) && (
-              <div
-                className="summary-card"
-                style={effectiveBest
-                  ? { background: 'var(--color-record-bg)', border: '1px solid var(--color-record-border)', borderRadius: 'var(--radius-lg)' }
-                  : { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
-              >
+              <div className={`summary-card summary-card--record${effectiveBest ? '' : ' is-empty'}`}>
                 {/* The separator belongs to the date, for the same reason it does on the "Last
-                    time" tile: a best merged from a set that predates this field (a query cache
+                    time" side: a best merged from a set that predates this field (a query cache
                     written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
-                    middot dangling off the end of the card. */}
-                <div style={{ ...cardLabelStyle, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>
-                  {bestCardLabel}
-                  {bestDateLabel && ` · ${bestDateLabel}`}
+                    middot dangling. Two pieces, so a narrow card breaks between them. */}
+                <div className="summary-record-label" style={cardLabelStyle}>
+                  <span>{bestCardLabel}{bestDateLabel && ' ·'}</span>
+                  {bestDateLabel && <span> {bestDateLabel}</span>}
                 </div>
                 {distanceRecords ? (
                   <ul className="distance-records">
@@ -1944,20 +1945,21 @@ export default function ExerciseDetail({
                     ))}
                   </ul>
                 ) : (
-                  <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>
+                  <div className="summary-card-value summary-record-value">
                     {bestText}
-                    {bestSetText && (
-                      <span className="best-set">
-                        {' '}
-                        <span className="best-set-paren">(</span>
-                        {bestSetText}
-                        <span className="best-set-paren">)</span>
-                      </span>
-                    )}
+                    {bestSetText && <span className="best-set"> {bestSetText}</span>}
                   </div>
                 )}
               </div>
               )}
+            </div>
+            {shownLast?.note && (
+              <LastWorkoutNote
+                key={exercise.id}
+                note={shownLast.note}
+                hidden={cardPages.length > 1 && cardPages[lastCardPage].view !== 'last'}
+              />
+            )}
             </div>
           )}
 
@@ -2533,27 +2535,6 @@ function TargetPage({ target, logged, paged = false }) {
         </div>
       )}
     </>
-  );
-}
-
-// The note left on the last session, under its sets on the "Last time" card -- in both the plain
-// card and the paged one, so it lives here once.
-function LastSessionNote({ note }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 'var(--space-1)',
-        fontSize: 'var(--text-xs)',
-        fontStyle: 'italic',
-        color: 'var(--color-muted)',
-        marginTop: 'var(--space-1)',
-      }}
-    >
-      <IconNote size={12} style={{ marginTop: 2 }} />
-      <span>{note}</span>
-    </div>
   );
 }
 

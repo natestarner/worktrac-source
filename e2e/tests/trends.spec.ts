@@ -97,7 +97,8 @@ test.describe('Trends analytics', () => {
     await expect(page.getByText('Reps per week', { exact: true })).toBeVisible();
 
     // --- All-time records (asserted before the exercise metric switches, see the header note) ---
-    await expect(page.getByText('All-time bests')).toBeVisible();
+    // A new household is on Free, whose records cover 90 days and say so.
+    await expect(page.getByText(/^Bests · last 90 days$/i)).toBeVisible();
     // The whole point of keeping an Epley-based row next to the raw one: 185x8 estimates to
     // ~234 lb and beats the 225x1 single, so these two rows genuinely disagree.
     await expect(recordRow(page, 'Best est. 1RM')).toContainText('234.3 lb');
@@ -463,7 +464,7 @@ test.describe('Trends analytics', () => {
     // The weight-based rows are suppressed entirely -- see StatsService#comparableLb for why
     // every weight record is meaningless at weight 0. That includes the est. 1RM, which Epley
     // collapses to 0 whatever the rep count.
-    await expect(page.getByText('All-time bests')).toBeHidden();
+    await expect(page.getByText(/^(All-time bests|Bests ·)/)).toBeHidden();
     await expect(page.getByText('Best est. 1RM', { exact: true })).toBeHidden();
     await expect(page.getByText('Heaviest weight', { exact: true })).toBeHidden();
   });

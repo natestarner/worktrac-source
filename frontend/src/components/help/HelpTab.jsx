@@ -405,10 +405,11 @@ export default function HelpTab() {
           <T>App settings</T> &rarr; <T>Steppers</T>.
         </p>
         <p>
-          Each number is labelled once, under it (<T>lb</T> or <T>kg</T>, <T>reps</T>). Above them sit
-          two cards, once you have logged the exercise: <strong>Last time</strong>, showing that workout&rsquo;s sets and
-          any note you left, and your <strong>best</strong> for this exercise. When your biggest-volume
-          workout of the exercise was an earlier one, swipe the <strong>Last time</strong> card (or
+          Each number is labelled once, under it (<T>lb</T> or <T>kg</T>, <T>reps</T>). Above them sits
+          one card, once you have logged the exercise: <strong>Last time</strong> on the left, with that workout&rsquo;s
+          sets, your <strong>best</strong> for this exercise on the right, and any note you left along the bottom.
+          Many sets end in <T>+5 more</T> and a long note in <T>More</T>: tap either to see it all. When your
+          biggest-volume workout of the exercise was an earlier one, swipe the <strong>Last time</strong> side (or
           tap the dots in its corner) to see that workout&rsquo;s sets, date and total; the numbers in
           the steppers still come from last time. Below,{' '}
           <T>This workout</T> lists what you&rsquo;ve logged so far, newest at the top, with edit and
