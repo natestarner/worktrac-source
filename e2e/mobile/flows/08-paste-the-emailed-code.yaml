@@ -32,93 +32,88 @@ name: Paste the emailed code
     visible: 'Reset code'
     timeout: 60000
 
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: mobile-flows-out/08-a-arrived
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 3000
+- launchApp:
+    stopApp: false
+    arguments:
+      huddleConsoleToFile: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: mobile-flows-out/08-b-back-from-mail
 - longPressOn:
     text: 'Reset code'
     index: 1
     point: "50%,50%"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-a-long-press
+- takeScreenshot: mobile-flows-out/08-c-press
 - tapOn:
     text: 'Paste'
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-b-pasted
-- assertVisible:
-    text: '482913'
-    optional: true
+- takeScreenshot: mobile-flows-out/08-d-pasted
 - eraseText: 6
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 3000
+- launchApp:
+    stopApp: false
+    arguments:
+      huddleConsoleToFile: true
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     text: 'Reset code'
     index: 1
-    point: "10%,50%"
+    point: "50%,50%"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-c-one-tap-left
-- tapOn:
-    text: 'Reset code'
-    index: 1
-    point: "10%,50%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-d-second-tap-left
-- longPressOn:
-    text: 'Reset code'
-    index: 1
-    point: "90%,50%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-e-long-press-right
+- takeScreenshot: mobile-flows-out/08-e-back-then-one-tap
 - tapOn:
     text: 'Paste'
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: mobile-flows-out/08-f-pasted
-- assertVisible:
-    text: '482913'
-    optional: true
 - eraseText: 6
 - tapOn: 'Check your email'
+- pressKey: Home
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-g-keyboard-away
+- launchApp:
+    stopApp: false
+    arguments:
+      huddleConsoleToFile: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: mobile-flows-out/08-g-keyboard-was-away
 - longPressOn:
     text: 'Reset code'
     index: 1
     point: "50%,50%"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-h-long-press-keyboard-away
-- tapOn:
-    text: 'Paste'
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-i-pasted
-- assertVisible:
-    text: '482913'
-    optional: true
-- eraseText: 6
-- tapOn: 'Check your email'
-- tapOn:
+- takeScreenshot: mobile-flows-out/08-h-press
+- longPressOn:
     text: 'Reset code'
     index: 1
     point: "50%,50%"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-j-tap-keyboard-away
-- tapOn:
-    text: 'Reset code'
-    index: 1
-    point: "50%,50%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: mobile-flows-out/08-k-second-tap
+- takeScreenshot: mobile-flows-out/08-i-press-again
 - tapOn:
     text: 'Paste'
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: mobile-flows-out/08-l-pasted
+- takeScreenshot: mobile-flows-out/08-j-pasted
