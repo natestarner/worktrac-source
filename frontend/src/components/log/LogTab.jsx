@@ -826,6 +826,7 @@ export default function LogTab() {
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
               editingSessionId={editingSession?.id || null}
+              editingStartedAt={editingSession?.startedAt ?? null}
               goesInto={editingSession ? dayWithinSentence(editingSession.startedAt) : null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}

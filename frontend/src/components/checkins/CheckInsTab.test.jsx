@@ -133,6 +133,8 @@ describe('CheckInsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
 
     await waitFor(() => expect(clearCheckInDraft).toHaveBeenCalled());
+    // The entry can land below the screen, so the toast is what says it worked.
+    await waitFor(() => expect(useUI().showToast).toHaveBeenCalledWith('Check-in saved'));
   });
 
   // An empty check-in records nothing, and the server refuses it with a 400 rather than letting the
@@ -181,7 +183,7 @@ describe('CheckInsTab', () => {
     expect(await screen.findByText(/only you/)).toBeInTheDocument();
   });
 
-  // Duet, 2026-12-18: the × removed a check-in on the first tap, with no undo.
+  // Duet, 2026-12-18: the × (now a trash) removed a check-in on the first tap, with no undo.
   it('asks before removing a check-in, and removes it only on Remove', async () => {
     const openConfirm = vi.fn();
     useUI.mockReturnValue({ showToast: vi.fn(), openConfirm });

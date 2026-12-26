@@ -110,6 +110,18 @@ export function formatPace(set, style, inUnit) {
   return parts && `${parts.value} ${parts.unit}`;
 }
 
+// Faster than anyone goes, so a slip in the distance or the time: 3.1 miles in 1:00 took the pace record
+// at 0:19 /mi (Claude's regression, 2026-12-26). In meters a second, each a little past the fastest there
+// is: the 100 m sprint is about 10.4, a 500 m row a little under 7.5, and a road bike's sprint about 21.
+const TOP_SPEED = { pace: 10.8, split: 8.4, speed: 27 };
+
+// Whether to ask before saving it. It only ever asks: a number the app doubts is still theirs to keep.
+export function isImplausiblePace(set, style) {
+  if (!hasDistance(set) || !(Number(set.durationSeconds) > 0)) return false;
+  const speed = (Number(set.distance) * METERS_PER[set.distanceUnit]) / Number(set.durationSeconds);
+  return speed > TOP_SPEED[styleForSet(set, style)];
+}
+
 // What its pace record is called: a bike's own display says speed.
 export function paceRecordName(style) {
   return style === 'speed' ? 'Best speed' : 'Best pace';

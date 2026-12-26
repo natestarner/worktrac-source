@@ -53,6 +53,7 @@ import { resolveRestTargetSeconds } from '../../utils/restTarget';
 import {
   deriveExerciseSummaryFromHistory,
   effectiveDistanceBests,
+  isBeforePast,
   lastKnownNumbers,
   mergeBestWithHistory,
   mergeBestVolumeSessionWithHistory,
@@ -72,6 +73,7 @@ import {
   formatDistanceNumber,
   formatPace,
   hasDistance,
+  isImplausiblePace,
   paceParts,
   paceRecordName,
   paceWord,
@@ -140,6 +142,8 @@ export default function ExerciseDetail({
   tags = [],
   onPersonalizationChanged,
   editingSessionId,
+  // When the past workout being edited began, or null for today's: "Last time" is the workout before it.
+  editingStartedAt = null,
   // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
   goesInto = null,
   liveSession,
@@ -342,8 +346,8 @@ export default function ExerciseDetail({
     () =>
       historyLoading
         ? null
-        : deriveExerciseSummaryFromHistory(historyWithSaved, exercise.id, contextSessionId, liveSession?.startedAt),
-    [historyWithSaved, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt],
+        : deriveExerciseSummaryFromHistory(historyWithSaved, exercise.id, contextSessionId, liveSession?.startedAt, editingStartedAt),
+    [historyWithSaved, historyLoading, exercise.id, contextSessionId, liveSession?.startedAt, editingStartedAt],
   );
 
   // Prefer the derived value once the live query has definitively given up -- paused (hard
@@ -818,10 +822,15 @@ export default function ExerciseDetail({
   // `summary` exactly as before, so first-load behaviour (em dash until the summary lands) is
   // unchanged; only WHICH last session is used once there is one. Always one of its two inputs, so
   // it is safe in the recording effect's dependency list below.
-  const lastSession = summary ? mergeLastSessionWithHistory(summary.lastSession ?? null, derivedSummary?.lastSession ?? null) : null;
+  //
+  // A summary kept on this device from before "Last time" stopped at the workout in view can still name a
+  // later one, so it is passed over here too.
+  const summaryLast =
+    summary?.lastSession && isBeforePast(summary.lastSession.startedAt, editingStartedAt) ? summary.lastSession : null;
+  const lastSession = summary ? mergeLastSessionWithHistory(summaryLast, derivedSummary?.lastSession ?? null) : null;
   const earlierNumbers = useMemo(
-    () => lastKnownNumbers(history, exercise.id, contextSessionId),
-    [history, exercise.id, contextSessionId],
+    () => lastKnownNumbers(history, exercise.id, contextSessionId, editingStartedAt),
+    [history, exercise.id, contextSessionId, editingStartedAt],
   );
   // This device's own History already says there is no earlier workout, so today's sets are all there is
   // to go by, without waiting for the summary to agree: under lie-fi it retries for seconds.
@@ -1157,10 +1166,26 @@ export default function ExerciseDetail({
     loggedTimer.current = setTimeout(() => setJustLogged(null), LOGGED_MS);
   }
 
-  function handleLogSet() {
+  function handleLogSet({ paceChecked = false } = {}) {
     // The button is disabled while a number is missing; this is the backstop for a keyboard Enter or a
     // click that raced the render.
     if (missing) return;
+    // A run nobody can run is asked about first, before anything below has started or been celebrated.
+    // Cancel leaves the numbers, and a running timer, as they were.
+    const going = {
+      ...distanceOf({ distance: shownDistance, distanceUnit }),
+      durationSeconds: holdRunning ? runningHoldElapsed : durationValue,
+    };
+    if (distanceStyle && !paceChecked && isImplausiblePace(going, distanceStyle)) {
+      openConfirm(
+        `${formatDistance(going.distance, going.distanceUnit)} in ${formatRestTime(going.durationSeconds)} is ${formatPace(going, distanceStyle)}. That looks too fast, so check the distance and the time.`,
+        () => {
+          handleLogSet({ paceChecked: true });
+        },
+        { title: `Is that ${paceWord(distanceStyle)} right?`, confirmLabel: 'Log it anyway', destructive: false },
+      );
+      return;
+    }
     // A running hold is the value being logged -- take it rather than the stale draft, and clear
     // the timer so the next set starts from zero.
     let loggedDuration = durationValue;
@@ -2062,7 +2087,7 @@ export default function ExerciseDetail({
                 must never be able to log a set onto somebody else's history. */}
             <ReadOnlyWrap personId={personId}>
             <Button
-              onClick={handleLogSet}
+              onClick={() => handleLogSet()}
               variant="primary"
               size="lg"
               fullWidth

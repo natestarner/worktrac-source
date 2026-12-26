@@ -338,6 +338,29 @@ class WorkoutFlowTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    // Editing December 23, "Last time" showed a set from the 26th (Claude's regression, 2026-12-26).
+    @Test
+    void lastTimeForAPastWorkoutIsTheOneBeforeItNotOneDoneSince() throws Exception {
+        long older = pastWorkout("2026-01-01T09:00:00Z");
+        addSet(older, Map.of("exerciseId", exerciseId, "weight", 100, "reps", 8, "unit", "lb"));
+        long edited = pastWorkout("2026-01-05T09:00:00Z");
+        addSet(edited, Map.of("exerciseId", exerciseId, "weight", 110, "reps", 8, "unit", "lb"));
+        long live = logLiveSet(185, 5).get("session").get("id").asLong();
+
+        assertEquals(older, lastSessionIdBeside(edited).asLong());
+        assertTrue(lastSessionIdBeside(older).isMissingNode(), "nothing came before the first workout");
+        assertEquals(edited, lastSessionIdBeside(live).asLong());
+    }
+
+    private JsonNode lastSessionIdBeside(long sessionInView) throws Exception {
+        String summary = mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId + "/summary")
+                        .param("excludeSessionId", String.valueOf(sessionInView))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(summary).path("lastSession").path("sessionId");
+    }
+
     @Test
     void aPastWorkoutCannotStartInTheFuture() throws Exception {
         mockMvc.perform(post("/api/people/" + personId + "/sessions")
