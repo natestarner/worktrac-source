@@ -92,15 +92,14 @@ test is "has a time, or some reps", never the reps alone.
   a column of `0 lb` is worse than no column. `bestEst1rm` is `null` for the same reason, and
   `sortPrRows` groups bodyweight rows last under the est.-1RM sort rather than letting them all
   tie at 0. The exercise chart's metric switcher applies the same rule one level up:
-  est. 1RM is labelled "Most reps" there, in the pill, the title and the chart's bubble (`metricTitle`):
+  est. 1RM is labelled "Most reps" there, in the pill, the title and the chart's bubble (`LABELS_BY_KIND`):
   the number is a rep count, and "Est. 1RM 9 lb" named a weight nobody lifted (Duet, 2026-12-25).
-  `exerciseMetrics.js#visibleMetricOptions` drops "Top weight"/"Best set" (raw weight or
-  weight × reps, so a flat zero line regardless of rep count) whenever `records.bodyweightOnly` is
-  true, reusing that same already-fetched field rather than adding a new one. "Est. 1RM", "Volume"
-  and "Reps" stay: the first substitutes rep count at weight 0, and Volume is total reps there. `ExerciseTrendSection`
-  falls back the *displayed* metric to `est1rm` when the person's stored preference isn't in the
-  filtered list for the currently-selected exercise — it never overwrites that stored preference,
-  so switching back to a weighted exercise restores it.
+  `exerciseMetrics.js#metricOptions(kind)` offers a bodyweight exercise "Most reps" and "Total reps"
+  only. `kind` is `exerciseProgress.js#kindOf`: judged on the workouts in the range, so one weighted
+  pull-up last year doesn't leave three months of bodyweight ones with no line. On a loaded exercise, a
+  workout with nothing on the bar is left off the weight views for the same reason (`exerciseChart.js`).
+  `TrendsExercisePage` shows the first view when the person's stored preference isn't offered here; it
+  never overwrites that preference, so the next lift restores it.
 
 ### The PRs board makes the same call PER ROW, not per board
 
@@ -136,7 +135,7 @@ Both remain full records on the board — not celebrating a measure is not the s
 
 Where they legitimately differ is **filtering**, and it is the one divergence to preserve:
 
-- The chart shows ONE exercise, so `visibleMetricOptions` can hide the weight-derived metrics
+- The chart shows ONE exercise, so `metricOptions` can hide the weight-derived metrics
   outright for a bodyweight lift.
 - The board is a MIX of exercises and its picker is board-wide, so applicability is decided per
   row instead: `measureEntry` returns **null**, and the row renders a caption naming why. **Do not
@@ -263,6 +262,14 @@ the `1+ reps` row was **not** a 1RM at all — `buildRepMaxes(1)` used the same
 `isBetter(weight, reps, …)` comparator and identical candidate pool as `heaviestWeight`, so it was
 an exact duplicate of it. Don't reintroduce a "1RM" row that ranks on raw weight.
 
+### Best at each rep count came back, on purpose
+
+`exerciseProgress.js#bestAtEachRepCount` is not that table. It answers "what should I load for 8?": the
+heaviest set at each rep count this person has really done, dropping any beaten for as many reps or more. Its two
+ends always repeat "Heaviest weight" and "Most reps in a set", which is why the old one was dropped. Nate was
+told both facts and wanted it (2026-12-26), shown only from **three** counts up, when the middle says something
+the records don't. Don't remove it as a repeat.
+
 ## Ranges: what follows the toggle and what deliberately doesn't
 
 | Data | Window | Why |
@@ -295,11 +302,11 @@ grid ignores the range toggle and is therefore clipped on all of them — but th
 ("this range shows…") appears only when the selected range really does reach past the window,
 since at 4wk and 12wk the charts for that range are complete and the lead would be false.
 
-### The exercise card says what its records cover
+### The records say what they cover
 
-`ExerciseRecordsTable`'s "All-time bests" and "Lifetime" were on screen on Free too, over 90 days of workouts.
-There `TrendsTab` passes `recordsPeriod` ("last 90 days", from the server's own window) and the headings read
-"Bests · last 90 days" and "Totals · last 90 days" (Nate, 2026-12-26). It goes by the plan, not by whether
+"All-time bests" was on screen on Free too, over 90 days of workouts. `ExerciseRecords` and `RepBests` take a
+`period` ("last 90 days", from the server's own window) and say it in their headings: "Records · all time" on a
+paid plan, "Records · last 90 days" on Free (Nate, 2026-12-26). It goes by the plan, not by whether
 anything is hidden, so the heading doesn't change under someone; an unknown plan counts as paid, as everywhere.
 
 ### Choosing the exercise is a sheet, not a wheel
@@ -309,6 +316,39 @@ hundred names, which a phone's wheel can neither search nor draw. Every exercise
 board's order, a check on the one shown, and a search from eight up. `Select` stays right for a few short choices
 (the PRs board's Record). Its button is named "Choose an exercise" with the exercise as its description, so the
 exercise's name stays findable once on the page.
+
+### The period before is compared only where it is fair
+
+`trendsPeriod.js` compares 4 or 12 weeks with the same length of time just before, **up to the same day of
+the week**, so a week that began yesterday isn't held against a whole one. `before` is null, and an average is
+said instead, when they had not started by then, on All, and wherever the Free window cuts it off (its 12
+weeks). Counts are said as a difference, weight and time as a percentage. Up is green; down is plain text.
+All starts at the first workout, not five empty years ago, and is drawn by month past 26 weeks.
+
+### Worth a look
+
+`worthALook.js`, at most one line of each kind, on every range:
+
+- **A lift that has been level**: trained steadily, still being trained, its best standing 8 to 26 weeks. Not in
+  a light block (most workouts near the best) and not climbing back (the last few no higher than where the
+  stretch began).
+- **A muscle left out**: usually trained (half the weeks before, at least 4), nothing for 3 to 8 weeks.
+
+Facts, never advice, and no new bests, which PRs has (Nate, 2026-12-26). A break is never held against anyone:
+nothing is said while someone is away 10 days, and a gap of 14 starts the count again. Each line has an upper
+limit because by then it is a choice, and repeating it is a nag. The card isn't there when there is nothing to say.
+
+### An exercise has a page
+
+`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", and "View progress" on PRs and History. A page
+and not a sheet, so Back leaves it as anywhere else; `state.from` names where that goes (`PROGRESS_FROM`). It
+works for an exercise with a temporary id and follows it once synced. `pageNames.js` counts it as `/app/trends`,
+so no exercise id reaches the page-view counts. `hooks/useListScroll.js` puts the scroll place, the bar and the
+workout picked into the history entry before leaving, so coming Back from History finds them. There is no swipe
+between exercises: sideways reads the line, and is Back at the edge of an iPhone.
+
+Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed
+History (one routine's sets, say).
 
 ### The streak never follows the range
 
@@ -384,14 +424,13 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
 
 - **Never index a metric table directly — always go through its fallback helper**
   (`metricSpec`, `weeklyMetricSpec`). This includes tooltips and any other lazily-mounted
-  subcomponent: `WeeklyMetricChart`'s tooltip read `WEEKLY_METRICS[metric]` raw while the chart
+  subcomponent: the old weekly chart's tooltip read `WEEKLY_METRICS[metric]` raw while the chart
   body fell back, so an unrecognized metric rendered fine and then blanked the entire page on
   hover. See `docs/incidents/2026-08-08-trends-hover-blank-page.md`.
-- **Recharts is mocked out in jsdom** (`ResponsiveContainer` has no layout), so chart components
-  are stubbed in `TrendsTab.test.jsx`. `ConsistencyHeatmap` is deliberately **plain DOM** for
-  exactly this reason and has real tests — keep it that way, and keep its grid maths in
-  `consistencyGrid.js` where it can be unit tested.
-- Colours come from CSS custom properties passed straight to recharts, so dark mode is free.
+- **Every chart is plain DOM or one SVG path**, so its behavior is tested in jsdom, not mocked away.
+  recharts (a third of a megabyte, no layout in jsdom, and the hover crash above) went with the 2026-12-26
+  redesign. Keep the maths in plain modules: `consistencyGrid.js`, `trendsPeriod.js`, `exerciseChart.js`.
+- Colours come from CSS custom properties, so dark mode is free.
   The heatmap's `--chart-heat-*` ramp is **sequential** (one hue, light→dark), validated with the
   dataviz skill's `validateOrdinal` against each mode's surface — not the categorical
   `--chart-cat-*` slots. Re-validate if you restep it; the categorical validator fails a correct
@@ -415,40 +454,31 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
   are any, since they can be what shaded it. Narrative: `docs/architecture/trends.md`, "Active
   time".
 
-### There is ONE weekly bar chart, and a new weekly series is an option on it
+### There is ONE bar chart, and a new series is an option on it
 
-`WeeklyMetricChart` plots any column of an `overview.weeks` row: `workoutCount`, `totalVolumeLb`,
-`totalSets`, `totalReps`, and `totalHoldSeconds` as **Time** ("Active time", 2026-12-04; plotted in
-minutes through the spec's `toChart`, worded through `utils/activeTime.js#formatActiveTime`). Workouts-per-week was a second, visually identical chart
-(`WeeklyFrequencyChart`) sitting directly above it until 2026-09-20, purely because it predated
-the switcher — same card, same height, same accent, same Monday buckets, a sibling field off the
-same row. **Don't add a second weekly bar chart back.** A new weekly series is an entry in
-`WEEKLY_METRICS` with its own `barMeaning`; it must not add a fourth `?` label, because every
-metric shares `'What the weekly totals chart shows'`.
+`ActivityBars` plots any total a week carries: `workoutCount`, `totalVolumeLb`, `totalSets`, `totalReps`, and
+`totalHoldSeconds` as **Time** (in minutes through the spec's `toChart`, worded by
+`utils/activeTime.js#formatActiveTime`). Workouts-per-week was a second, identical chart above it until
+2026-09-20. **Don't add a second one back.** A new series is an entry in `WEEKLY_METRICS` with its own
+`barMeaning`; it must not add a `?` label, because they all share `'What the activity chart shows'`.
 
+- **The weeks are one strip and the period is how much of it is in view.** So choosing 4 weeks slides and zooms
+  the bars somebody was looking at. That movement answers Nate's complaint that on a phone nothing visible
+  changed when the range did; so does the control staying in view. Bars out of view are `aria-hidden`.
 - **A count metric must not be `isWeight`.** `convertWeight` would scale a 4-workout week to 1.8
   for a kg household.
-- **The tooltip's noun goes through `countNoun`**, which singularizes at 1 — a one-session week is
-  the most common bar this chart draws, and the standalone chart it replaced said "1 workout".
+- **The noun goes through `countNoun`**, which singularizes at 1: a week with one workout is the most
+  common bar this chart draws.
 - **`weeklyMetricSpec`'s fallback tracks `PERSON_DEFAULTS.trendsWeeklyMetric`** (both `workouts`).
   Two different silent defaults for "unreadable persisted value" and "first visit" is a bug.
 - **Changing the default is only safe because `HYDRATE` underlays `PERSON_DEFAULTS`** — a persisted
   `volume`/`sets`/`reps` must survive untouched, or the change reads as the app forgetting a
   setting. Pinned in `AppStateContext.test.js`.
-- `weeklyMetricHelp`'s shared first line says **only** what is true of every metric (the Monday
-  bucket). Scope — "adding up every exercise you did that week" — lives on each `barMeaning`,
+- `weeklyMetricHelp`'s shared lines say **only** what is true of every metric. Scope — "adding up every exercise you did that week" — lives on each `barMeaning`,
   because it is false of Workouts.
-- **A fifth option needs `.seg-fill`'s budget checked, not just a label.** The control is `fill`
-  on its own row precisely because the fourth pill stopped fitting: at intrinsic padding the
-  toggle plus the `?` came to ~334px against a 303px row on a 375px phone, which put the `?`
-  outside the card's right border. `.seg` cannot wrap, so it overflows rather than reflowing.
-  `trends.spec.ts` measures six widths from 320px up. Note `.seg-fill` *may* wrap (that is what
-  saves the 5-pill exercise switcher), so "all four on one line" is asserted, never assumed.
-- **Two different claims at two different widths, and the split is deliberate.**
-  *Inside the card* is asserted at **every** width — that is the one that must never break.
-  *One line* is asserted from **375px** up (`ONE_LINE_MIN_WIDTH`), the narrowest iPhone portrait
-  Apple still ships. At 320px (the 2016 SE) the four fit at the natural font with only ~20px to
-  spare, which is thinner than the gap between one platform's substitute font and another's.
+- **A new option needs its tile's budget checked, not just a label.** The five tiles hold a number over a
+  name. They share one row from 375px up, the narrowest iPhone Apple still ships, and wrap below that. Two
+  claims, on purpose: *inside the card* at **every** width, *one row* from 375px (`trends.spec.ts`).
 - **Never assert this layout at the runner's natural font, and never by naming a "wide" font.**
   The app's stack falls through to a substitute on every non-Apple platform, and the Linux CI
   runner's is wider than a Windows dev machine's — the first version of this test had no style tag,
@@ -456,7 +486,7 @@ metric shares `'What the weekly totals chart shows'`.
   **`letter-spacing`**, which adds a fixed number of pixels per character whatever the face.
   Naming a font does *not* work: `"Times New Roman"` is **narrower** here than the Windows default
   sans, so borrowing that trick from `sticky-chrome.spec.ts` makes the test weaker while looking
-  stricter. Measured headroom: 375px survives 3px/char, 320px wraps between 1.5 and 2.
+  stricter.
 
 ## Every chart carries a "?" — keep it honest and keep it on screen
 

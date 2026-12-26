@@ -373,16 +373,14 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('"View progress" deep-links into Trends with that exercise seeded', async () => {
+  it('"View progress" opens that exercise’s page on Trends', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
 
     fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends', {
-      state: { trendsExerciseFocus: { exerciseId: 1 } },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'history' } });
   });
 
   it('clicking an exercise name, then "View this exercise’s history", filters history to just that exercise', async () => {

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, tapLogSet, logSetButton } from './support/exercises';
 import { expectEditingPastWorkout, openLogPastWorkout, pickWorkoutDay } from './support/history';
+import { openExerciseTrends } from './support/trends';
 
 // Tags an exercise via its Customize modal, one tag at a time. Submits via the "New tag"
 // input's own Enter handler rather than its "Add" button -- ConfigureExerciseModal has a SECOND
@@ -107,68 +108,41 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toHaveCount(0);
   });
 
-  // History's row chooser offers the identical second destination PRsTab's does. The scroll-into-
-  // view assertion itself is covered by the PR-row version of this test just below; this one only
-  // needs to prove History's own chevron-marked row reaches Trends with the right exercise seeded.
-  test('a History row can jump to that exercise\'s progress chart too', async ({ page, request }) => {
+  // Both choosers open the exercise's own page on Trends, at its top, and its back link names the screen it came from.
+  for (const from of ['History', 'PRs'] as const) {
+    test(`a row on ${from} opens that exercise's page on Trends, and its back link returns`, async ({ page, request }) => {
+      await registerHousehold(page, request, 'Nate');
+      await pickExercise(page, 'Barbell Back Squat');
+      await logSetAt(page, 225, 5);
+      await page.getByRole('link', { name: from }).click();
+      if (from === 'History') await page.getByRole('button', { name: 'View options for Barbell Back Squat' }).click();
+      else await page.locator('#main-content').getByText('Barbell Back Squat').click();
+      await page.getByRole('button', { name: 'View progress' }).click();
+
+      await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
+      await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+      // The page is its own address, so a reload is still it.
+      await page.reload();
+      await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
+      await page.locator('#main-content').getByRole('button', { name: `← ${from}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/app/${from.toLowerCase()}`));
+    });
+  }
+
+  test('an exercise\'s page on Trends links into a filtered History, and back', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
 
     await pickExercise(page, 'Barbell Back Squat');
     await logSetAt(page, 225, 5);
-    await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
+    await openExerciseTrends(page, 'Barbell Back Squat');
 
-    await page.getByRole('button', { name: 'View options for Barbell Back Squat' }).click();
-    await page.getByRole('button', { name: 'View progress' }).click();
-
-    await expect(page).toHaveURL(/\/app\/trends/);
-    await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
-  });
-
-  // The other half of that chooser. Landing on Trends is not enough: the exercise has to be
-  // SELECTED and the section has to be scrolled to, or it reads as a dead link -- the card sits
-  // far below the fold on a page that is entirely in the DOM, so visibility alone proves nothing.
-  test('a PR row can jump to that exercise\'s progress chart, scrolled into view', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Nate');
-
-    await pickExercise(page, 'Barbell Back Squat');
-    await logSetAt(page, 225, 5);
-    await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
-
-    await page.locator('#main-content').getByText('Barbell Back Squat').click();
-    await page.getByRole('button', { name: 'View progress' }).click();
-
-    await expect(page).toHaveURL(/\/app\/trends/);
-    const heading = page.getByText(/^Exercise progress/);
-    await expect(heading).toBeVisible();
-    // The picker really is on the exercise we came from.
-    await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
-
-    // It actually scrolled, and the card cleared the sticky chrome rather than landing under it.
-    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    const box = await heading.boundingBox();
-    expect(box!.y).toBeGreaterThan(0);
-
-    // The seed is consumed once: a reload must not re-apply it (React Router persists
-    // location.state into window.history.state).
-    await page.reload();
-    await expect(page.getByText(/^Exercise progress/)).toBeVisible();
-    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBe(0);
-  });
-
-  // The per-session list of best sets under the chart is gone; it repeated what the chart plots.
-  // What replaced it has to actually work.
-  test('the Trends progress card links into a filtered History', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Nate');
-
-    await pickExercise(page, 'Barbell Back Squat');
-    await logSetAt(page, 225, 5);
-    await page.getByRole('link', { name: 'Trends' }).click();
-
-    await page.getByRole('button', { name: 'View history for Barbell Back Squat' }).click();
+    await page.getByRole('button', { name: 'Exercise history' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Back Squat' })).toBeVisible();
+    await page.getByRole('button', { name: /Back to Barbell Back Squat/ }).click();
+    await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
   });
 
   test('the exercise screen\'s "View exercise history" link deep-links into a filtered History with a way back, and the seed does not survive a reload', async ({ page, request }) => {

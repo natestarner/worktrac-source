@@ -17,8 +17,8 @@
  *                        the same picture (scripts/check-marketing.sh fails when they are not).
  *                        SCENES=phone retakes this one alone.
  *   app-log.jpg          "Log a set in two taps": the log screen's content, cropped below the app's chrome
- *   app-trends-main.jpg  Sam's squat, est. 1RM climbing, with the all-time bests under it
- *   app-trends-secondary.jpg  Sam's workouts per week
+ *   app-trends-main.jpg  Sam's squat on its own page, est. 1RM climbing
+ *   app-trends-secondary.jpg  the chart Trends opens with, counting Sam's workouts
  *   ...-phone.jpg        each of those three again at phone width, for <picture> on small screens:
  *                        a 1000px-wide capture shrunk to a phone's column leaves 5px text
  *   app-routine.jpg      the family routine playing for Alex, Sam and Jordan (Huddle 2.0): a full phone
@@ -209,8 +209,9 @@ function drive(page) {
   // demotion leaves a stale page-wide hairline in Chromium's mobile emulation: the phone-width
   // weekly chart came out with its top 10px, the "4" and the tallest bars, under a line the app
   // never draws.
+  // `heading` is its title, or the card itself where the title changes with what it shows.
   const card = async (heading, path, maxHeight) => {
-    const el = page.getByText(heading).first();
+    const el = typeof heading === 'string' || heading instanceof RegExp ? page.getByText(heading).first() : heading;
     await el.waitFor();
     const handle = await el.evaluateHandle((node) => {
       let target = node;
@@ -251,17 +252,16 @@ function drive(page) {
   return { settle, tab, person, openExercise, logSet, card };
 }
 
-async function trends({ page, person, tab, card }, suffix) {
+async function trends({ page, person, tab, card, settle }, suffix) {
   await person('Sam');
   await tab('Trends');
-  await page.locator('select').last().selectOption({ label: EXERCISE });
-  await page.waitForTimeout(800);
-  // Down to the end of All-time bests: the chart and the records it names, not the lifetime table.
-  const bests = await page.getByText(/^Most reps in a set$/).first().evaluate((el) => el.getBoundingClientRect().bottom);
-  const top = await page.getByText(/^Exercise progress/).first().evaluate((el) => el.getBoundingClientRect().top);
-  await card(/^Exercise progress/, join(SHOTS, `app-trends-main${suffix}.jpg`), bests - top + 44);
+  await page.getByRole('button', { name: /Workouts$/ }).click();
+  await card(page.getByTestId('activity-card'), join(SHOTS, `app-trends-secondary${suffix}.jpg`));
   await page.evaluate(() => window.scrollTo(0, 0));
-  await card(/^Workouts per week$/, join(SHOTS, `app-trends-secondary${suffix}.jpg`));
+  // Her squat's own page: the chart and its number, not the records under it.
+  await page.locator('.trends-list').getByRole('button', { name: new RegExp(`^${EXERCISE}`) }).click();
+  await settle();
+  await card(page.getByTestId('exercise-progress'), join(SHOTS, `app-trends-main${suffix}.jpg`));
 }
 
 // Sam's "Muscles worked" card (2026-11-10). Bodies are drawn only while the account's muscle

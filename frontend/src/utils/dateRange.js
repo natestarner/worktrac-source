@@ -198,6 +198,12 @@ function label(dateStr, opts) {
   return localeFormat(noonDate(dateStr), opts);
 }
 
+// One day on its own, "Sep 12", with the year once it isn't this one, or in the `options` asked for.
+export function formatDay(dateStr, options) {
+  if (options) return label(dateStr, options);
+  return label(dateStr, dateStr.slice(0, 4) === String(new Date().getFullYear()) ? MONTH_DAY : MONTH_DAY_YEAR);
+}
+
 // The chip's text. The year appears only when it isn't this year, because nearly every search is
 // for something recent and "Sep 12, 2026" in September 2026 is a longer chip saying nothing more.
 //   single day:  "Sat, Sep 12"          (weekday included: "what did I do on Saturday?")

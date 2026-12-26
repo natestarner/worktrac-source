@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addedWeightField, addOwnTimedExercise, dismissPrCelebration, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
 import { goHardOffline, goOnline, waitForOutboxDrain } from './support/offline';
+import { exerciseMetric, exerciseRecord, openExerciseTrends } from './support/trends';
 
 // The "This workout" list. Scoping to it matters: the Best card above renders the SAME string
 // whenever the hold just logged is also the person's longest, so an unscoped getByText is a
@@ -434,7 +435,7 @@ test.describe('endurance exercises', () => {
     await expect(page.getByRole('button', { name: 'Start timer' })).toBeVisible();
   });
 
-  test('history and the records table read a hold as time', async ({ page, request }) => {
+  test('history and its page in Trends read a hold as time', async ({ page, request }) => {
     await registerHousehold(page, request, 'Pell');
     await pickExercise(page, 'Wall Sit');
     await logHoldAt(page, 65);
@@ -442,12 +443,11 @@ test.describe('endurance exercises', () => {
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByText('1:05').first()).toBeVisible();
 
-    await page.getByRole('link', { name: 'Trends' }).click();
-    // The chart plots time too (lower test pass, Dec 4): its first pill is Longest time, and the
-    // records table names the same record, so the words appear twice.
-    await expect(page.getByRole('button', { name: 'Longest time' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Est. 1RM' })).toHaveCount(0);
-    await expect(page.getByText('Longest time', { exact: true })).toHaveCount(2);
+    await openExerciseTrends(page, 'Wall Sit');
+    // The chart plots time too (lower test pass, Dec 4), and its records are times.
+    await expect(exerciseMetric(page, 'Longest time')).toHaveAttribute('aria-pressed', 'true');
+    await expect(exerciseMetric(page, 'Est. 1RM')).toHaveCount(0);
+    await expect(exerciseRecord(page, 'Longest time')).toContainText('1:05');
     // Weight-based rows disappear rather than rendering zeros.
     await expect(page.getByText('Best est. 1RM')).toHaveCount(0);
   });

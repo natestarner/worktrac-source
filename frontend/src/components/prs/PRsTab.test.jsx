@@ -213,16 +213,14 @@ describe('PRsTab tags, filtering, and row navigation', () => {
     });
   });
 
-  it('"View progress" deep-links into Trends with that exercise seeded', async () => {
+  it('"View progress" opens that exercise’s page on Trends', async () => {
     renderPRsTab();
     await screen.findByRole('button', { name: 'Push' });
 
     fireEvent.click(screen.getByText('Bench Press'));
     fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends', {
-      state: { trendsExerciseFocus: { exerciseId: 1 } },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'prs' } });
   });
 });
 

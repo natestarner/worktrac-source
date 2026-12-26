@@ -11,6 +11,28 @@ thing the other two can't do: give you a number you'd actually consult mid-worko
 That framing decides what belongs here. A per-exercise session list at the bottom of the exercise
 card overlaps History slightly, on purpose — it's the context for the curve above it.
 
+## The 2026-12-26 redesign: one big chart leads
+
+Nate: "I think we need to give it more life", and the 4wk / 12wk / All control was awkward, because on a phone
+nothing it changes was in view when you tapped it. Five tiles, a weekly chart, a calendar and an exercise chart
+behind a menu became, in order:
+
+1. **One chart with one number**, the period's total, how it compares, and the bars. The five metrics are tiles under
+   it carrying their own totals, so they replaced the summary tiles as well as the switcher. The control stays
+   in view while the page scrolls.
+2. **Your exercises**, each with how it moved and its line, instead of one chart behind a menu. Each opens a page.
+3. **Worth a look**, muscles, and the calendar.
+
+Everything on the page opens what it is made of: a bar, a day or a record its workouts in History, a muscle its
+exercises, the streak when it began. Nate picked it from three designs, then four additions from a round of market
+research (what to look at, notes on the line, best at each rep count, and the dashed line for the period before).
+Left out with reasons: strength levels, badges, goal lines, streak reminders, sharing and leaderboards. A private
+monthly look back ("Your November") is wanted later, on its own.
+
+Given up knowingly: this month against last month's volume, which didn't follow the control. What's below is older; where a
+section names a chart that is gone (`WeeklyMetricChart`, `ExerciseTrendSection`, the summary tiles), its
+reasoning is why the new ones are as they are.
+
 ## The 2026-08-07 expansion
 
 Trends launched with 3 stat tiles, a workouts-per-week bar chart, a volume-per-week bar chart, and
@@ -195,8 +217,8 @@ quantile scale silently redefines what "dark" means whenever the data shifts, so
 people nor one person across two months can be compared — and comparison is most of the point in a
 household where a dad and his sons all use the app.
 
-It's also the only chart here not built with recharts. A day grid isn't a plot, and staying out of
-recharts means it's the one Trends chart that can be asserted on for real in jsdom.
+It was the first chart here not built with recharts, so the first that could be asserted on for real in
+jsdom. Since 2026-12-26 none are.
 
 ### Active time, and a day shaded by sets OR minutes (2026-12-04)
 

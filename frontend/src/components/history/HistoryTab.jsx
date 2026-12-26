@@ -54,6 +54,7 @@ import {
   IconTrophy,
 } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import { trendsExercisePath } from '../trends/trendsRoutes';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -105,21 +106,37 @@ export default function HistoryTab() {
   // test pass: Edit the oldest workout, Done, and it was gone). The same one-shot seed, scrubbed the
   // same way, so a reload or Back does not jump again.
   const [revealSeed, setRevealSeed] = useState(() => location.state?.historyRevealSessionId ?? null);
+  // A day, week or month tapped on Trends: { from, to, backTo }, `backTo` naming what the back link goes to.
+  const [datesSeed, setDatesSeed] = useState(() => location.state?.historyDates ?? null);
   useEffect(() => {
-    if (!location.state?.historyExerciseFilter && !location.state?.historyRevealSessionId) return;
+    if (
+      !location.state?.historyExerciseFilter &&
+      !location.state?.historyRevealSessionId &&
+      !location.state?.historyDates
+    ) {
+      return;
+    }
     navigate(location.pathname, { replace: true, state: null }); // scrub the history entry
     setSeed(null); // scrub our own copies
     setRevealSeed(null);
+    setDatesSeed(null);
     // One-shot consume-on-mount, not a reactive sync against location.state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <HistoryTabContent key={activePersonId} initialExerciseFilter={seed} initialRevealSessionId={revealSeed} />;
+  return (
+    <HistoryTabContent
+      key={activePersonId}
+      initialExerciseFilter={seed}
+      initialRevealSessionId={revealSeed}
+      initialDates={datesSeed}
+    />
+  );
 }
 
 const NO_ENTRIES = [];
 
-function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null }) {
+function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null, initialDates = null }) {
   const navigate = useNavigate();
   // Back to the exercise screen this came from: its own history entry (LogTab, "Back and the
   // exercise screen"), so Back is Back and the browser's Back afterwards leaves it as usual.
@@ -140,7 +157,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
-  const filter = useExerciseFilter(initialExerciseFilter);
+  const filter = useExerciseFilter(initialExerciseFilter, initialDates && { from: initialDates.from, to: initialDates.to });
+  // The way back to the Trends screen this came from. Kept once the dates are cleared: it is where they came from.
+  const [backTo] = useState(initialDates?.backTo ?? null);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   // The row whose destination chooser is open, or null -- one modal for the whole list rather
@@ -366,10 +385,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
     setScrollToSessionId(sessionId);
   }
 
-  // The chooser's other destination -- same router-state seed PRsTab's "View progress" hands
-  // Trends, so the two entry points can't disagree about how that seed is shaped.
+  // The chooser's other destination: the exercise's page on Trends, as PRsTab's "View progress" opens it.
   function goProgress(exerciseId) {
-    navigate('/app/trends', { state: { trendsExerciseFocus: { exerciseId } } });
+    navigate(trendsExercisePath(exerciseId), { state: { from: 'history' } });
   }
 
   // Shared by the header line's own button AND the floating chevron hit-zone below -- two
@@ -402,11 +420,12 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       <button type="button" className="skip-link" onClick={refreshAllHistory}>
         Refresh History
       </button>
-      {/* The way back from the Log screen's "View exercise history" link. First on the page,
+      {/* The way back from the Log screen's "View exercise history" link, and from Trends. First on the page,
           where a back link is looked for, and outside the controls block below: that block renders
           only once History has loaded and holds something, and the way back should not wait on
           either. A BackLink, like every other back link in the app. */}
-      {filter.exerciseFilter?.fromLog && (
+      {backTo && <BackLink onClick={goBack}>&larr; Back to {backTo}</BackLink>}
+      {(filter.exerciseFilter?.fromLog || filter.exerciseFilter?.fromTrends) && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
       {/* With no list to search yet, the ··· menu still has a row of its own when there is

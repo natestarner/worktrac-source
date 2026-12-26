@@ -99,7 +99,6 @@ const PERSON_DEFAULTS = {
   // raise its keyboard.
   lastLogPath: '/app/log',
   trendsRangeWeeks: 12,
-  trendsExerciseId: null,
   // Which series the two Trends metric switchers are plotting. Per person like everything else
   // here: one person drilling into total reps must not retarget someone else's chart.
   // 'workouts' is the default because it is what the tab used to open on: workouts-per-week was a
@@ -349,8 +348,6 @@ export function reducer(state, action) {
       return updateActive(state, { lastLogPath: isLogScreenPath(action.path) ? action.path : LOG_PATH });
     case 'SET_TRENDS_RANGE':
       return updateActive(state, { trendsRangeWeeks: action.weeks });
-    case 'SELECT_TRENDS_EXERCISE':
-      return updateActive(state, { trendsExerciseId: action.exerciseId });
     case 'SET_TRENDS_WEEKLY_METRIC':
       return updateActive(state, { trendsWeeklyMetric: action.metric });
     case 'SET_TRENDS_EXERCISE_METRIC':
@@ -782,7 +779,6 @@ export function AppStateProvider({ children }) {
       setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
       setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
-      selectTrendsExercise: (exerciseId) => dispatch({ type: 'SELECT_TRENDS_EXERCISE', exerciseId }),
       setTrendsWeeklyMetric: (metric) => dispatch({ type: 'SET_TRENDS_WEEKLY_METRIC', metric }),
       setTrendsExerciseMetric: (metric) => dispatch({ type: 'SET_TRENDS_EXERCISE_METRIC', metric }),
       setPrsSort: (sort) => dispatch({ type: 'SET_PRS_SORT', sort }),

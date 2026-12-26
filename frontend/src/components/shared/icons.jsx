@@ -417,6 +417,23 @@ export const IconGauge = (props) => (
 
 // Trends tab: the line-and-arrow "trending up" mark, not a dumbbell -- this screen is about the
 // shape of the data over time, not the fact of a workout.
+// Lucide "flame": weeks in a row on Trends.
+export const IconFlame = (props) => (
+  <Icon {...props}>
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+  </Icon>
+);
+
+// Not Lucide's: a line that hasn't moved, for a lift that has been level (WorthALook).
+export const IconLevel = (props) => (
+  <Icon {...props}>
+    <path d="M3 12h18" />
+    <circle cx="6" cy="12" r="1.6" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+    <circle cx="18" cy="12" r="1.6" fill="currentColor" />
+  </Icon>
+);
+
 export const IconTrendingUp = (props) => (
   <Icon strokeWidth={1.5} {...props}>
     <path d="M16 7h6v6" />

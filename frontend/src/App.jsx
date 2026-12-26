@@ -46,6 +46,7 @@ import RoutineReport from './components/routines/RoutineReport';
 import RoutinePage from './components/routines/RoutinePage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
+import TrendsExercisePage from './components/trends/TrendsExercisePage';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
 import RosterTab from './components/roster/RosterTab';
@@ -230,6 +231,7 @@ export default function App() {
                     email, and a routine's Join, open the player in step from here. */}
                 <Route path="follow/:groupKey" element={<FollowPage />} />
                 <Route path="trends" element={<TrendsTab />} />
+                <Route path="trends/exercise/:exerciseId" element={<TrendsExercisePage />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 {/* A setting's own page (Duet loop 5, N14). */}
                 <Route path="settings/:section" element={<AppSettingsTab />} />

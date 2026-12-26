@@ -124,13 +124,9 @@ const squat = (await call('GET', `/api/people/${sam.id}/exercises`)).find((e) =>
 const liveBefore = await call('GET', `/api/people/${sam.id}/sessions/live`);
 const setsBefore = new Set(liveBefore ? (await call('GET', `/api/sessions/${liveBefore.id}/sets?exerciseId=${squat.id}`)).map((s) => s.id) : []);
 
-// Staging, off camera: Sam's Trends on the squat, then her Log on the squat (the app remembers both
-// per person), then Alex's squat, where the clip starts.
+// Staging, off camera: Sam's Log on the squat (the app remembers it per person), then Alex's squat, where the
+// clip starts.
 await person('Sam').click(); await settle();
-await openExercise(EXERCISE);
-await page.getByRole('link', { name: 'Trends', exact: true }).click(); await settle();
-await page.locator('select').last().selectOption({ label: EXERCISE });
-// The app returns each person to the tab they were last on, so Sam goes back to her Log first.
 await openExercise(EXERCISE);
 await person('Alex').click(); await settle();
 await openExercise(EXERCISE);
@@ -162,8 +158,9 @@ try {
   await page.waitForTimeout(300);
   await tap(page.getByRole('link', { name: 'Trends', exact: true }));
   await page.waitForTimeout(350);
-  // Her squat chart, scrolled up under the sticky bars with an eased scroll a thumb would make.
-  const target = await page.getByText(/^Exercise progress/).first().evaluate((el) => el.getBoundingClientRect().top + window.scrollY - 150);
+  // Down to her squat in the list with an eased scroll a thumb would make, then onto its own page.
+  const row = page.locator('.trends-list').getByRole('button', { name: new RegExp(`^${EXERCISE}`) });
+  const target = await row.evaluate((el) => el.getBoundingClientRect().top + window.scrollY - 300);
   await page.evaluate(async (to) => {
     const from = window.scrollY, dur = 800, t0 = performance.now();
     await new Promise((done) => {
@@ -175,6 +172,8 @@ try {
       requestAnimationFrame(step);
     });
   }, target);
+  await page.waitForTimeout(250);
+  await tap(row);
   // The chart is left alone: a tap on it draws the browser's focus outline around the plot.
   await page.waitForTimeout(1900);
   await cdp.send('Page.stopScreencast');

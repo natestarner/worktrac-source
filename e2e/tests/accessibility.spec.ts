@@ -1,7 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { registerHousehold } from './support/auth';
-import { pickExercise, logSetButton } from './support/exercises';
+import { logSetAt, pickExercise, logSetButton } from './support/exercises';
+import { openExerciseTrends, openTrends } from './support/trends';
 
 // The suite had 51 specs and asserted nothing at all about accessibility, so a whole class of
 // defect was structurally invisible -- the same shape of gap the screenshot audit found for
@@ -15,8 +16,8 @@ import { pickExercise, logSetButton } from './support/exercises';
 // NOT a "zero violations everywhere" gate. It runs on the screens someone actually uses, and any
 // exclusion below carries its reason, so a future reader can tell a deliberate exemption from a
 // forgotten one.
-async function analyze(page: Page) {
-  return new AxeBuilder({ page })
+async function analyze(page: Page, exempt: string[] = []) {
+  return exempt.reduce((axe, selector) => axe.exclude(selector), new AxeBuilder({ page }))
     // 'best-practice' is included deliberately, not just the WCAG tags. The three things this
     // suite actually found -- no <main>, no <h1>, six regions outside any landmark -- are ALL
     // best-practice rules rather than WCAG A/AA failures. Scoping to WCAG alone would have
@@ -58,6 +59,25 @@ test.describe('Accessibility baseline', () => {
       const results = await analyze(page);
       expect(summarize(results), `${tab}\n${summarize(results)}`).toBe('');
     }
+  });
+
+  test('Trends with workouts on it, and an exercise\'s page there', async ({ page, request }) => {
+    // Contrast is judged on where the figures land, not part way through fading in.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await registerHousehold(page, request, 'Noether');
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 135, 5);
+    await openTrends(page);
+    await expect(page.getByTestId('activity-card')).toBeVisible();
+    // Both are named for what they do, with the exercise as their description, so its name is found once on a
+    // page (label-content-name-mismatch): the workout bar, and the picker (trends-reference.md).
+    const exempt = ['.playing-bar-main', '.exercise-select'];
+    let results = await analyze(page, exempt);
+    expect(summarize(results), summarize(results)).toBe('');
+    await openExerciseTrends(page, 'Barbell Bench Press');
+    results = await analyze(page, exempt);
+    expect(summarize(results), summarize(results)).toBe('');
+    await expect(page.locator('h1')).toHaveCount(1);
   });
 
   // axe does NOT flag a duplicate <h1> -- `page-has-heading-one` only requires at least one, and

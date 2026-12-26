@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useLocation } from 'react-router-dom';
 import { DISTANCE_METRICS, EXERCISE_METRICS, TIME_METRICS } from '../trends/exerciseMetrics';
 import { WEEKLY_METRICS } from '../trends/weeklyMetrics';
-import { MUSCLE_MAP_HELP } from '../trends/chartHelp';
+import { EXERCISE_LIST_HELP, MUSCLE_MAP_HELP } from '../trends/chartHelp';
 import { DEFAULT_REST_TARGET_SECONDS, REST_CEILING_SECONDS } from '../../utils/restTarget';
 import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
@@ -1143,7 +1143,7 @@ export default function HelpTab() {
           <li><strong>Tag chips</strong> narrow the list to a category you&rsquo;ve defined.</li>
           <li>
             <strong>Tap an exercise name</strong> inside a workout to choose whether to filter
-            down to just that exercise or jump to its progress chart in Trends.
+            down to just that exercise or open its page in Trends.
           </li>
         </ul>
 
@@ -1219,8 +1219,8 @@ export default function HelpTab() {
           the Trends chart compare within the 90 days you can see. See <a href="#plan">Free and Plus</a>.
         </p>
         <p>
-          <T>Record</T> chooses which best the board is showing &mdash; the same five measures the
-          Trends progress chart plots, then two for cardio. Volume and Reps{' '}
+          <T>Record</T> chooses which best the board is showing &mdash; the same five measures an
+          exercise&rsquo;s page in Trends plots, then two for cardio. Volume and Reps{' '}
           <strong>add up a whole workout&rsquo;s sets</strong> of that exercise; the rest measure a{' '}
           <strong>single best set</strong>:
         </p>
@@ -1238,7 +1238,7 @@ export default function HelpTab() {
         <p>
           The round button beside the search sorts the board: <strong>Most recent</strong> (the default: what got better
           lately), <strong>Name A&ndash;Z</strong>, or best-first on whichever record you picked.
-          Tap a row and you can jump to that exercise in History or to its progress chart in Trends.
+          Tap a row and you can jump to that exercise in History or to its page in Trends.
           The same search and tag filters from History work here too.
         </p>
 
@@ -1375,60 +1375,111 @@ export default function HelpTab() {
           between.
         </p>
         <p>
-          The <strong>4wk / 12wk / All</strong> buttons at the top set the range for the charts. Every
-          chart also carries a <strong>?</strong> that explains its own marks in plain English. Tap
-          it whenever a chart surprises you.
-        </p>
-        <p>
-          <strong>Streak</strong> is how many weeks in a row you have trained, and it counts them all, not
-          just the range you picked. A week you haven&rsquo;t trained in yet doesn&rsquo;t end it until the
-          week is over. On <T>Free</T> it can show <strong>13+ weeks</strong>: that is as far back as Free
-          shows, so it may be longer.
+          <strong>4 weeks</strong>, <strong>12 weeks</strong> and <strong>All</strong> at the top set the time
+          for everything down to the muscles, and stay in view as you scroll. On <T>Free</T> the last one is{' '}
+          <strong>90 days</strong>, as far back as Free shows. Every chart also carries a <strong>?</strong> that
+          explains its own marks in plain English. Tap it whenever a chart surprises you.
         </p>
 
-        <h3 className="help-h3">The consistency grid</h3>
+        <h3 className="help-h3">The chart at the top</h3>
         <p>
-          One square per day; the darker the square, the more you did. A day is shaded by its sets or
-          by its minutes of active time, whichever is more, so a 40-minute run is a dark square even
-          though it is one set. Tap a square for that day&rsquo;s totals.
-        </p>
-        <Note title="The grid ignores the range buttons">
-          <p>
-            It always shows the last six months, whatever range is selected. Four weeks would be four
-            columns wide and look broken; five years would be unreadable on a phone. The shading also
-            uses fixed thresholds rather than scaling to your own history, so a dark square means the
-            same thing for you in March as it does for your son in August.
-          </p>
-          <p>
-            On <T>Free</T> the grid still spans six months, but only the last 90 days can be filled
-            in. That is as far back as Free shows. See <a href="#plan">Free and Plus</a>.
-          </p>
-        </Note>
-
-        <h3 className="help-h3">Weekly totals</h3>
-        <p>
-          One bar per week, starting Monday. Switch between five measures of that week:
+          The big number is the whole time you picked, and the line under it compares that with the same length
+          of time just before. Tap <strong>Workouts</strong>, <strong>Volume</strong>, <strong>Sets</strong>,{' '}
+          <strong>Reps</strong> or <strong>Time</strong> to count something else:
         </p>
         <HelpTable
-          head={['Metric', 'Each bar is']}
+          head={['Metric', 'What it counts']}
           rows={Object.values(WEEKLY_METRICS).map((m) => [m.title ?? m.label, m.barMeaning])}
         />
+        <ul>
+          <li>
+            There is one bar per week, starting Monday, or one per month once <strong>All</strong> covers more
+            than about six months.
+          </li>
+          <li>
+            <strong>Tap a bar</strong> to read it, then tap the line under the chart to see those workouts in
+            History.
+          </li>
+          <li>
+            The <strong>dashed line</strong> is an average week of the time before. It is there only when you
+            were already training then, and never on <strong>All</strong>. Nor is it there on Free&rsquo;s 12
+            weeks, because the 12 before them are past what Free shows.
+          </li>
+        </ul>
+        <p>
+          The flame counts how many <strong>weeks in a row</strong> you have trained: all of them, not just the
+          time you picked. A week you haven&rsquo;t trained in yet doesn&rsquo;t end it until the week is over.
+          Tap it to see when it began and your longest. On <T>Free</T> it can show{' '}
+          <strong>13+ weeks in a row</strong>: that is as far back as Free shows, so it may be longer.
+        </p>
+
+        <h3 className="help-h3">Your exercises</h3>
+        {/* Read from the cards' own "?" copy, so the two cannot disagree (user-facing-help.md). */}
+        {EXERCISE_LIST_HELP.lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+
+        <h3 className="help-h3">Worth a look</h3>
+        <p>
+          One or two things you might not notice by scrolling, and nothing at all when there is nothing to say:
+        </p>
+        <ul>
+          <li>
+            <strong>A lift that has been level</strong>: one you still train, whose best hasn&rsquo;t moved for 8
+            weeks or more.
+          </li>
+          <li>
+            <strong>A muscle left out</strong>: one you usually train that has had no sets for 3 weeks or more,
+            while you kept training others.
+          </li>
+        </ul>
+        <p>
+          These are facts, not advice: holding steady or resting something can be the plan. They don&rsquo;t
+          change with the time you pick.
+        </p>
 
         <h3 className="help-h3">Muscles worked</h3>
-        {/* Read from the card's own "?" copy, so the two cannot disagree (user-facing-help.md). */}
         {MUSCLE_MAP_HELP.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
         <p>
           The body is the one you picked in an exercise&rsquo;s About sheet. Every shade on it is also a
-          row underneath, with the muscle&rsquo;s name and its number of sets. The bodies are drawn only
+          row underneath, with the muscle&rsquo;s name and its number of sets. <strong>Tap a row</strong> to see
+          which exercises worked it. The bodies are drawn only
           when the muscle highlighter is on (<a href="#settings" className="help-inline-link">Settings</a>);
           with it off, the card keeps the rows.
         </p>
 
-        <h3 className="help-h3">Per-exercise progress</h3>
+        <h3 className="help-h3">Your calendar</h3>
         <p>
-          Pick an exercise and choose what to plot. Three of the five measure a{' '}
+          One square per day; the darker the square, the more you did. A day is shaded by its sets or
+          by its minutes of active time, whichever is more, so a 40-minute run is a dark square even
+          though it is one set. Tap a square for that day&rsquo;s totals, then <strong>See workout</strong> to
+          open it in History.
+        </p>
+        <Note title="The calendar ignores the time you picked">
+          <p>
+            It always shows the last six months. Four weeks would be four
+            columns wide and look broken; five years would be unreadable on a phone. The shading also
+            uses fixed thresholds rather than scaling to your own history, so a dark square means the
+            same thing for you in March as it does for your son in August.
+          </p>
+          <p>
+            On <T>Free</T> the calendar still spans six months, but only the last 90 days can be filled
+            in. That is as far back as Free shows. See <a href="#plan">Free and Plus</a>.
+          </p>
+        </Note>
+
+        <h3 className="help-h3">An exercise&rsquo;s own page</h3>
+        <p>
+          Tap an exercise anywhere on Trends, or <T>View progress</T> in PRs or History, for its whole story: a
+          chart, its records and the way to its history. Tap or slide along the chart to read any workout, with
+          the note you left on that exercise that day, and <T>See workout</T> opens it. Tap the name to switch to
+          another exercise.
+        </p>
+        <p>
+          The numbers under the chart are the workout you are reading, and each is also a button that draws it.
+          Three of a lift&rsquo;s five measure a{' '}
           <strong>single best set</strong>; two <strong>add up every set</strong> of the workout. Reading one as the
           other will quietly mislead you about your own training, so the labels are worth knowing:
         </p>
@@ -1441,12 +1492,17 @@ export default function HelpTab() {
           head={['Metric', 'Each dot is']}
           rows={Object.values(TIME_METRICS).map((m) => [m.label, m.dotMeaning])}
         />
+        <p>A run, a ride or a row logged with a distance has these, and its total time:</p>
+        <HelpTable
+          head={['Metric', 'Each dot is']}
+          rows={Object.values(DISTANCE_METRICS).map((m) => [m.label, m.dotMeaning])}
+        />
 
-        <Note title="Three things about this chart that catch people out">
+        <Note title="Four things about this chart that catch people out">
           <ul>
             <li>
               <strong>A dot is one workout, not one day.</strong> Two workouts on a Tuesday put two
-              dots on the same date label.
+              dots on the same date.
             </li>
             <li>
               <strong>A larger dot is a personal record</strong>, judged by the rules in the{' '}
@@ -1458,18 +1514,17 @@ export default function HelpTab() {
               workouts apart they were, not how much time passed.
             </li>
             <li>
-              <strong>Some of the five disappear for a bodyweight exercise.</strong> Top weight and
-              Best set are always zero with no added weight, so they&rsquo;re hidden rather than
-              shown as flat lines at 0. Est. 1RM becomes <strong>Most reps</strong>, your best single
-              set, because there&rsquo;s no weight to estimate from. Reps stays, and Volume becomes your
-              total reps.
+              <strong>A bodyweight exercise has two metrics, not five.</strong> With no added weight there is
+              nothing to estimate from, so it shows <strong>Most reps</strong>, your best single set, and{' '}
+              <strong>Total reps</strong>.
             </li>
           </ul>
         </Note>
         <p>
-          Below the chart are this exercise&rsquo;s records: <T>All-time bests</T>, or on Free your bests from
-          the last 90 days. And{' '}
-          <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
+          Below the chart are this exercise&rsquo;s records: <T>all time</T>, or on Free from
+          the last 90 days. Tap one to open the workout it was set in. A lift you have done for at least three
+          different rep counts also shows your <T>Best at each rep count</T>, for when you are choosing a weight.
+          And <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
         </p>
       </Section>
 

@@ -21,6 +21,7 @@ import {
   prMeasureSpec,
 } from './prMeasures';
 import { prRecordHelp } from '../trends/chartHelp';
+import { trendsExercisePath } from '../trends/trendsRoutes';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -103,8 +104,7 @@ function PRsTabContent() {
   //
   // History reuses the same deep-link machinery as ExerciseDetail's "View exercise history"
   // link (see HistoryTab.jsx), just without fromLog, since there's no exercise-logging screen to
-  // offer a "Back to" link for on this path. Trends mirrors it with its own seed key -- see
-  // TrendsTab.jsx, which consumes and scrubs it the same way.
+  // offer a "Back to" link for on this path.
   function goHistory(pr) {
     navigate('/app/history', {
       state: { historyExerciseFilter: { exerciseId: pr.exerciseId, exerciseName: pr.exerciseName } },
@@ -112,7 +112,7 @@ function PRsTabContent() {
   }
 
   function goProgress(pr) {
-    navigate('/app/trends', { state: { trendsExerciseFocus: { exerciseId: pr.exerciseId } } });
+    navigate(trendsExercisePath(pr.exerciseId), { state: { from: 'prs' } });
   }
 
   // The board is built on this device from the person's History (usePrs), so it works offline

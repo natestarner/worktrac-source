@@ -5083,12 +5083,11 @@ input[type='search']::-webkit-search-results-decoration {
 
 .seg-fill {
   display: flex;
-  /* Lets a row with more options than a narrow phone can hold (Trends' 5-way exercise metric
-     switcher: Est. 1RM / Top weight / Volume / Best set / Reps) break onto a second line instead
+  /* Lets a row with more options than a narrow phone can hold break onto a second line instead
      of every pill's text overflowing on top of its neighbour -- see .seg-fill .seg-item below for
      the half of this that actually decides WHEN that happens. `gap` above already spaces a second
      row the same as the first, so no wrapping-specific gap is needed here. A control with few
-     enough options to always fit one row (the 3-item range/weekly-metric toggles) never reaches
+     enough options to always fit one row (the 3-item range toggle) never reaches
      the width this triggers at, so this is a no-op for them. */
   flex-wrap: wrap;
   width: 100%;
@@ -5129,23 +5128,6 @@ input[type='search']::-webkit-search-results-decoration {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* Trends' five exercise measures on one row from 390px (Duet, 2026-12-25: Reps sat alone on a second
-   one). Tighter than a pill needs to be, so only this row and only on a phone. */
-@media (max-width: 599px) {
-  .seg-fill.seg-tight .seg-item {
-    padding-inline: 2px;
-    letter-spacing: -0.01em;
-  }
-}
-
-/* An iPhone mini (375px) is the narrowest one-row fit. */
-@media (max-width: 389px) {
-  .seg-fill.seg-tight .seg-item {
-    padding-inline: 0;
-    letter-spacing: -0.025em;
-  }
 }
 
 .seg-fill .seg-item {
@@ -5466,53 +5448,963 @@ button.person-row {
   scroll-margin-top: var(--sticky-chrome-clearance);
 }
 
-/* TrendsTab scrolls this into view for someone who arrived from a PR row's "View progress".
-   Uses --sticky-chrome-clearance for the same reason as everything else scrolled to:
-   without it `block: 'start'` parks the card's top edge where the sticky .app-chrome paints, so
-   the section we deep-linked to lands behind the tab bar. */
-.trends-exercise-anchor {
-  scroll-margin-top: var(--sticky-chrome-clearance);
-}
+/* --- Trends ------------------------------------------------------------
+   One big chart leads, then cards of rows (components/trends/). The bars, the lines and the dots are plain
+   elements placed in percent, so a change of period can slide and grow them. */
 
-/* Trends' three summary tiles. They were `repeat(auto-fit, minmax(140px, 1fr))`, which on every
-   phone fits two and strands the third alone in a half-width slot beside an empty one -- where its
-   "+110% vs last month" wrapped onto two lines at hero size and made it the tallest tile on the
-   screen. Two columns with the last tile spanning the row instead: nothing sits beside a hole, and
-   the full width lets the volume line stay on one line.
-
-   Three across only from 1000px, i.e. landscape iPad and desktop. Below that a third of the 840px
-   content column is too narrow for "VOLUME · LAST 30 DAYS" and its value without wrapping, which
-   would reintroduce the uneven heights this exists to remove. */
-.summary-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.trends-page,
+.trends-column {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  min-width: 0;
 }
 
-.summary-tiles > :last-child {
-  grid-column: 1 / -1;
+.trends-page p,
+.trends-page h2 {
+  margin: 0;
 }
 
-.summary-tile-value {
-  font-size: 22px;
-  font-weight: var(--weight-bold);
-}
-
-/* A 320px page: "workouts" has to fit half of it whole. */
-@media (max-width: 359px) {
-  .summary-tile-value {
-    font-size: var(--text-lg);
+@media (min-width: 700px) {
+  .trends-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
   }
 }
 
-@media (min-width: 1000px) {
-  .summary-tiles {
+@media (max-width: 699px) {
+  .trends-columns {
+    display: contents;
+  }
+}
+
+/* Stays under the tab bar while the cards it changes scroll by. It reaches the page's edges so nothing shows beside
+   it, and fades at its foot rather than ending in a line. */
+.period-toggle {
+  position: sticky;
+  top: calc(var(--app-chrome-height) + var(--safe-top));
+  z-index: 5;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2);
+  background: linear-gradient(var(--color-bg) 86%, transparent);
+}
+
+.trends-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+/* The "?" keeps its 32px without making the heading's row taller. */
+.trends-card-head > .icon-btn {
+  margin: -8px -8px -8px auto !important;
+}
+
+.trends-card-title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+}
+
+.trends-page .is-better,
+.trends-rows .is-better {
+  color: var(--color-success);
+}
+
+/* The number a card is about. */
+.trends-figure {
+  font-size: 40px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  animation: trends-rise var(--dur-slow) var(--ease-out);
+}
+
+.trends-figure small {
+  color: var(--color-muted);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+@media (max-width: 359px) {
+  .trends-figure {
+    font-size: var(--text-3xl);
+  }
+}
+
+.trends-page .activity-comparison {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.activity-comparison b {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* The dashed line's key, held to the last word before it. */
+.activity-key {
+  white-space: nowrap;
+}
+
+.activity-key i {
+  display: inline-block;
+  width: 18px;
+  margin: 0 1px 2px 6px;
+  border-top: 2px dashed var(--color-muted);
+  vertical-align: middle;
+}
+
+.activity-card {
+  container-type: inline-size;
+}
+
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 5px 10px 5px var(--space-2);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.streak-pill ~ .icon-btn {
+  margin-left: 0 !important;
+}
+
+.activity-plot {
+  --bar-dates: 22px; /* the room under the bars for their dates */
+  position: relative;
+  height: 172px;
+  margin-top: var(--space-2);
+}
+
+/* `--at` is how far up the axis, 0 to 1. The top tick keeps 12px for its number. */
+.activity-grid,
+.activity-before {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bar-dates) + (100% - var(--bar-dates) - 12px) * var(--at));
+  border-top: 1px dashed var(--color-border);
+}
+
+.activity-grid span,
+.exercise-line-grid span {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-before {
+  right: 34px;
+  z-index: 1;
+  border-top: 2px dashed var(--color-muted);
+  opacity: 0.65;
+  pointer-events: none;
+  transition: bottom var(--dur-slow) var(--ease-out);
+}
+
+/* The weeks before the ones in view wait to its left, cut off. */
+.activity-strip {
+  position: absolute;
+  inset: 12px 34px 0 0;
+  overflow: hidden;
+  animation: trends-appear var(--dur-slow) var(--ease-out);
+}
+
+.activity-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition:
+    left var(--dur-slow) var(--ease-out),
+    width var(--dur-slow) var(--ease-out);
+}
+
+.activity-bar-fill,
+.activity-bar::before {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: var(--bar-dates);
+  max-width: 46px;
+  margin: 0 auto;
+}
+
+/* A week with nothing in it is still a week. */
+.activity-bar::before {
+  content: '';
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.activity-bar-fill {
+  border-radius: 5px 5px 2px 2px;
+  background: var(--color-muscle-bar);
+  transition: height var(--dur-slow) var(--ease-out);
+}
+
+.activity-bar.is-picked .activity-bar-fill {
+  background: var(--chart-heat-3);
+}
+
+.activity-bar.is-now .activity-bar-fill {
+  background: var(--color-accent);
+}
+
+.activity-bar.is-picked .activity-bar-date {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.activity-bar-date {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.activity-bar-date.is-first {
+  left: 0;
+  transform: none;
+}
+
+.activity-bar-date.is-last {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* The line under a chart: what is picked on it, and the way to those workouts. */
+.chart-reading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chart-reading:disabled {
+  cursor: default;
+}
+
+.chart-reading-text,
+.chart-reading > .chart-reading-more {
+  flex: 1;
+  min-width: 0;
+}
+
+.chart-reading-more {
+  color: var(--color-muted);
+}
+
+.chart-reading > svg {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.chart-link {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.metric-tiles {
+  margin-top: var(--space-2);
+}
+
+.seg-fill.metric-tiles .seg-item {
+  /* No min-width: 0, for the reason .seg-fill .seg-item gives: a tile that can't hold its label wraps the row. */
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 2px;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-tight);
+}
+
+.metric-tile-number {
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-tile-number.is-empty {
+  color: var(--color-muted);
+  font-weight: var(--weight-semibold);
+}
+
+/* Large text, or a 320px phone: five in a row stop fitting, so three and two; and the streak takes its own line. */
+@container (max-width: 290px) {
+  .seg-fill.metric-tiles {
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .summary-tiles > :last-child {
-    grid-column: auto;
+  .activity-card .trends-card-head {
+    flex-wrap: wrap;
+  }
+
+  .activity-card .streak-pill {
+    order: 1;
+    margin-left: 0;
+  }
+}
+
+/* A card of rows: exercises, records, "Worth a look". The same rows fill the sheets. */
+.trends-list {
+  overflow: hidden;
+  container-type: inline-size;
+  padding-top: 14px;
+}
+
+.trends-list > .trends-card-head {
+  padding: 0 var(--space-4);
+}
+
+.trends-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trends-rows > li + li {
+  border-top: 1px solid var(--color-subtle-bg);
+}
+
+.trends-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: 10px var(--space-4);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trends-rows--sheet .trends-row {
+  padding-inline: 0;
+}
+
+.trends-row > svg:not(.sparkline),
+.trends-next > svg {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.trends-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trends-row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.trends-row-detail {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.trends-row-detail b {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.trends-row-number {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.trends-row-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+}
+
+.sparkline {
+  flex: none;
+  width: 92px;
+  height: 44px;
+  overflow: visible;
+}
+
+.sparkline path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkline .sparkline-line {
+  stroke: var(--color-accent);
+  stroke-dasharray: 1;
+  animation: trends-draw 420ms var(--ease-out);
+}
+
+.sparkline .sparkline-area {
+  fill: var(--color-accent);
+  opacity: 0.1;
+}
+
+.sparkline .sparkline-wait {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 5;
+}
+
+.sparkline circle {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+/* The name matters more than its picture of a line: with large text, or on a 320px phone, the line gives way. */
+@container (max-width: 300px) {
+  .trends-row .sparkline {
+    width: 60px;
+  }
+
+  .trends-row .exercise-thumb {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@container (max-width: 255px) {
+  .trends-row .sparkline {
+    display: none;
+  }
+}
+
+.trends-list-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-top: 1px solid var(--color-subtle-bg);
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.trends-none.card {
+  padding-block: var(--space-10);
+  text-align: center;
+}
+
+.trends-none h2 {
+  font-size: var(--text-lg);
+}
+
+.trends-none p {
+  margin: 6px 0 var(--space-4);
+  color: var(--color-muted);
+}
+
+.trends-sheet-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.trends-sheet-heading {
+  margin: 18px 0 2px;
+}
+
+.trends-sheet-heading span {
+  font-weight: var(--weight-normal);
+}
+
+.trends-facts {
+  margin: 0 0 var(--space-4);
+}
+
+.trends-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-subtle-bg);
+}
+
+.trends-facts dt {
+  color: var(--color-muted);
+}
+
+.trends-facts dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  text-align: right;
+}
+
+/* An exercise's own page. */
+.exercise-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.exercise-head .exercise-thumb {
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius-lg);
+}
+
+.exercise-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercise-head-text p {
+  margin-top: 3px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* The page's name is also the way to another exercise, so the field loses its box and picture and reads as a title. */
+.exercise-head .exercise-select {
+  width: auto;
+  max-width: 100%;
+  min-height: 40px;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 22px;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
+}
+
+.exercise-head .exercise-select .exercise-thumb {
+  display: none;
+}
+
+.exercise-head.is-long .exercise-select {
+  font-size: 18px;
+}
+
+@media (max-width: 359px) {
+  .exercise-head .exercise-thumb {
+    width: 60px;
+    height: 60px;
+  }
+
+  .exercise-head .exercise-select {
+    font-size: 19px;
+  }
+}
+
+.new-record {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  color: var(--color-record-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.new-record ~ .icon-btn {
+  margin-left: 0 !important;
+}
+
+.exercise-line {
+  position: relative;
+  height: 178px;
+  margin: 14px 0 26px;
+}
+
+@media (min-width: 700px) {
+  .exercise-line {
+    height: 260px;
+  }
+}
+
+.exercise-line-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--color-border);
+}
+
+/* A slide along it reads the line; a swipe up or down still scrolls the page. */
+.exercise-line-plot {
+  position: absolute;
+  inset: 0 38px 0 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.exercise-line-plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.exercise-line-stroke {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.exercise-line-area {
+  fill: var(--color-accent);
+  opacity: 0.09;
+}
+
+.exercise-line-plot > svg,
+.exercise-dot,
+.note-mark {
+  animation: trends-appear 420ms var(--ease-out);
+}
+
+.exercise-line-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--color-border);
+}
+
+.exercise-dot {
+  --size: 12px;
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.exercise-dot.is-small {
+  --size: 9px;
+  border-width: 1.5px;
+}
+
+.exercise-dot.is-record {
+  --size: 14px;
+  background: var(--color-record-text);
+}
+
+.exercise-dot.is-record.is-small {
+  --size: 11px;
+}
+
+.exercise-dot.is-picked {
+  --size: 20px;
+  z-index: 1;
+  border-width: 3px;
+  box-shadow: 0 0 0 1.5px var(--color-accent);
+}
+
+.exercise-dot.is-record.is-picked {
+  box-shadow: 0 0 0 1.5px var(--color-record-text);
+}
+
+.note-mark {
+  position: absolute;
+  bottom: 2px;
+  transform: translateX(-50%);
+  padding: 1px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  line-height: 0;
+}
+
+.note-mark.is-picked {
+  color: var(--color-accent-text);
+}
+
+.note-mark--dot {
+  bottom: 6px;
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-muted);
+}
+
+.exercise-line-dates {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 38px;
+  height: 16px;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+
+.exercise-line-dates span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.exercise-line-dates .is-first {
+  left: 0 !important;
+  transform: none;
+}
+
+.exercise-line-dates .is-last {
+  left: auto !important;
+  right: 0;
+  transform: none;
+}
+
+/* The note of the workout picked, on a ground of its own instead of the Log card's hairline. */
+.trends-page .summary-note {
+  margin: 6px 0 2px;
+  padding: var(--space-2) 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-subtle-bg);
+  animation: trends-rise var(--dur-slow) var(--ease-out);
+}
+
+.trends-record {
+  gap: 10px;
+  padding-right: var(--space-3);
+}
+
+.trends-record-glyph {
+  display: flex;
+  flex: none;
+  width: 20px;
+}
+
+.trends-record-label {
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+}
+
+.trends-record .trends-row-detail {
+  font-size: var(--text-xs);
+}
+
+.trends-record-value {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.trends-record-value small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.trends-totals {
+  display: flex;
+  margin: 0;
+  padding: var(--space-3) var(--space-2);
+  background: var(--color-subtle-bg);
+}
+
+.trends-totals > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  text-align: center;
+}
+
+.trends-totals dt {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.trends-totals dd {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-bests {
+  display: flex;
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  list-style: none;
+}
+
+.rep-bests > li {
+  flex: 1;
+  min-width: 0;
+}
+
+.rep-bests > li + li {
+  border-left: 1px solid var(--color-subtle-bg);
+}
+
+.rep-bests button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2) 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rep-bests span {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.rep-bests b {
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.trends-links button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.trends-links button + button {
+  border-top: 1px solid var(--color-subtle-bg);
+}
+
+.trends-links span {
+  flex: 1;
+}
+
+.trends-links svg {
+  color: var(--color-muted);
+}
+
+.trends-next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 10px var(--space-3) 10px var(--space-4);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@keyframes trends-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes trends-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes trends-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -6621,7 +7513,7 @@ button.person-row {
 
 .muscle-map-list {
   display: grid;
-  gap: var(--space-2);
+  gap: 0;
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
@@ -6629,13 +7521,33 @@ button.person-row {
 
 .muscle-map-row {
   display: grid;
-  grid-template-columns: minmax(0, 6.5rem) 1fr 2.5rem;
+  grid-template-columns: minmax(0, 6.5rem) 1fr 2.5rem 14px;
   align-items: center;
   gap: var(--space-3);
+  position: relative;
+  min-height: 32px;
   font-size: var(--text-sm);
 }
 
+.muscle-map-row > svg {
+  color: var(--color-muted);
+}
+
+/* The whole row is the button's: a name alone is a small thing to hit. */
+.muscle-map-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 .muscle-map-name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6669,6 +7581,7 @@ button.person-row {
   height: 100%;
   border-radius: var(--radius-full);
   background: var(--color-muscle-bar);
+  transition: width var(--dur-slow) var(--ease-out);
 }
 
 .muscle-map-sets {

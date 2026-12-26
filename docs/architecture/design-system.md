@@ -276,12 +276,11 @@ Two structural consequences:
 - **Top-of-tab actions are one row of equal secondary buttons** (History's "Log a past workout" /
   "Export data", Routines' "New routine" / "Reorder routines"). A lone text link on its own row
   costs as much height as a button row and is harder to hit. Trends' range toggle is that tab's
-  controls row, so it spans the width too.
+  controls row, so it spans the width too, and stays under the header as the page scrolls.
 - **Full-width actions are `Button` secondary**, not a hand-rolled grey fill — "+ Add your own
   exercise" and Settings' Export / Import were the last three drawn that way.
-- **Trends' summary tiles never leave a hole** (`.summary-tiles`): two columns with the last tile
-  spanning the row, three across only from 1000px, where a third of the content column fits the
-  volume tile's label and value without wrapping.
+- **Numbers that are also buttons are `MetricTiles`** (`.metric-tiles`): a number over its name, in the
+  segmented control's own look. Trends uses it to pick what a chart counts.
 
 ## Motion
 
@@ -427,7 +426,4 @@ to `0px`. `theme-color` has light and dark variants and tracks `--color-bg`, not
 
 ## Deliberately not migrated
 
-The admin portal (separate chrome, internal-facing) and the Recharts internals in
-`ExerciseTrendChart` / `WeeklyMetricChart`. Their duplicated tooltip markup is worth a pass, but
-it's a distinct concern. (`WeeklyFrequencyChart` was a third copy until it folded into
-`WeeklyMetricChart` as its "Workouts" metric — see `docs/architecture/trends.md`.)
+The admin portal (separate chrome, internal-facing).

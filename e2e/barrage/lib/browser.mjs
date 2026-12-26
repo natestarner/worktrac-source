@@ -74,6 +74,16 @@ export async function dismiss(page) {
 
 export const goTab = (page, name) => page.getByLabel('Sections').getByRole('link', { name, exact: true }).click();
 
+// Trends led with "Exercise progress" and said "12wk" until the redesign after 2.5. Both are matched, because
+// compare.mjs and a run against an older build still meet the old screen.
+export const trendsShown = async (page) => {
+  await page.getByTestId('consistency-grid').waitFor();
+  await page.getByTestId('activity-card').or(page.getByText(/^Exercise progress ·/)).first().waitFor();
+};
+export const trendsRange = (page, name) =>
+  page.getByRole('group', { name: 'Time range' }).getByRole('button', { name, exact: typeof name === 'string' });
+export const TWELVE_WEEKS = /^12 ?(wk|weeks)$/;
+
 // The Log picker's search "field" is a button that opens the search screen (ExerciseSearchScreen),
 // whose own field takes the typing. Same as e2e/tests/support/exercises.ts's searchFor.
 export const searchTrigger = (page) => page.getByRole('button', { name: 'Search all exercises', exact: true });

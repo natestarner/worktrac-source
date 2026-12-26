@@ -1,5 +1,5 @@
-// The five ways ExerciseTrendChart can plot one exercise's history. All five ride on the single
-// /trends/exercises/{id} response, so switching between them is instant and costs no request.
+// The five ways an exercise's page on Trends can plot its history (ExerciseLine). All five are read off the
+// same points, so switching between them is instant.
 //
 // Est. 1RM alone used to be the only view, and it's the wrong default for some work: the backend
 // substitutes rep count for estimated 1RM at weight 0 (see SetMeasures#comparableLb), so a
@@ -129,11 +129,6 @@ export const EXERCISE_METRICS = {
   },
 };
 
-export const EXERCISE_METRIC_OPTIONS = Object.entries(EXERCISE_METRICS).map(([value, m]) => ({
-  label: m.label,
-  value,
-}));
-
 // A Time exercise's chart (lower test pass, Dec 4: Child's Pose was plotted under "est. 1RM" with a
 // bare number axis). Its five weight-and-reps metrics say nothing true about a hold, so it gets two
 // of its own, read off the trend point's seconds and drawn in m:ss (`seconds`). Kept OUT of
@@ -159,8 +154,8 @@ export const TIME_METRICS = {
 };
 
 // Cardio's two records (V178), for sets logged with a distance. Celebrated, badged and on the PRs board,
-// but kept OUT of EXERCISE_METRICS: that table is also the Trends chart's switcher, and there is no
-// chart of either yet. `dataKey` is where PrMeasuresDto and the exercise summary carry each.
+// but kept OUT of EXERCISE_METRICS: that table is also the switcher of an exercise measured in weight and
+// reps. `dataKey` is where PrMeasuresDto and the exercise summary carry each.
 export const DISTANCE_METRICS = {
   longestDistance: {
     label: 'Distance',
@@ -169,6 +164,7 @@ export const DISTANCE_METRICS = {
     title: 'longest distance',
     sortLabel: 'Longest distance',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Longest distance' },
+    dotMeaning: 'Each dot is the farthest you went in one set of that workout.',
     recordMeaning:
       'The farthest you have ever gone in one set of a cardio exercise you log with a distance, whatever ' +
       'the time. Miles and kilometers are compared fairly.',
@@ -180,14 +176,15 @@ export const DISTANCE_METRICS = {
     title: 'best pace',
     sortLabel: 'Best pace',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Best pace' },
+    dotMeaning:
+      'Each dot is your fastest set of that workout: time per mile, kilometer or 500 meters, or speed on a bike ' +
+      'or elliptical. Higher on the chart is always faster.',
     recordMeaning:
       'Your fastest set of a cardio exercise you log with a distance: time per mile, kilometer or 500 ' +
       'meters, or speed on a bike or elliptical. It counts from 1 mile, 1 kilometer or 500 meters, so ' +
       'a short sprint cannot hold it.',
   },
 };
-
-const TIME_METRIC_OPTIONS = Object.entries(TIME_METRICS).map(([value, m]) => ({ value, label: m.label }));
 
 export function metricSpec(metric) {
   return EXERCISE_METRICS[metric] || TIME_METRICS[metric] || DISTANCE_METRICS[metric] || EXERCISE_METRICS.est1rm;
@@ -221,28 +218,32 @@ export const SESSION_PR_TYPES = CELEBRATED_PR_TYPES.filter(
   (key) => prSpec(key).scope === 'session',
 );
 
-// heaviest/bestSetVolume are raw weight or weight x reps, so for an exercise whose whole history is
-// bodyweight (weight always 0) they are flat zero lines no matter the rep count -- the
-// chart-switcher equivalent of ExerciseRecordsTable's bodyweightOnly branch, which hides the same
-// rows from the records table below this chart for the same reason. Est. 1RM survives unfiltered
-// because comparableLb already substitutes rep count for it at weight 0, and Volume survives
-// because it is total reps there (utils/sessionVolume.js).
-const WEIGHT_ONLY_METRICS = new Set(['heaviest', 'bestSetVolume']);
+// What an exercise is measured in decides which views of it mean anything (utils/exerciseProgress.js#kind),
+// and each is offered only those, the headline first:
+//
+//   weight    all five
+//   reps      an exercise never loaded: weight and weight x reps are flat zero lines, and est. 1RM IS the best
+//             set's reps (comparableLb), so it is called that. "Est. 1RM 9 lb" on a push-up is a claim about a
+//             weight nobody lifted (Duet, 2026-12-25)
+//   time      a hold: seconds, never reps
+//   distance  a run or a ride logged with how far it went
+const METRICS_BY_KIND = {
+  weight: Object.keys(EXERCISE_METRICS),
+  reps: ['est1rm', 'totalReps'],
+  time: ['longestTime', 'totalTime'],
+  distance: ['longestDistance', 'bestPace', 'totalTime'],
+};
+const LABELS_BY_KIND = {
+  reps: { est1rm: { label: 'Most reps', title: 'in one set' }, totalReps: { label: 'Total reps', title: 'in the workout' } },
+  distance: { longestDistance: { title: 'farthest' }, totalTime: { label: 'Time', title: 'total time' } },
+};
 
-// What est. 1RM is called for that exercise: the number IS the best set's reps, and "Est. 1RM 9 lb"
-// on a push-up is a claim about a weight nobody lifted (Duet, 2026-12-25).
-const BODYWEIGHT_BEST = { label: 'Most reps', title: 'most reps' };
-
-export function metricTitle(metric, bodyweightOnly = false) {
-  const spec = metricSpec(metric);
-  return bodyweightOnly && spec === EXERCISE_METRICS.est1rm ? BODYWEIGHT_BEST.title : spec.title;
-}
-
-export function visibleMetricOptions(bodyweightOnly, durationTracked = false) {
-  if (durationTracked) return TIME_METRIC_OPTIONS;
-  return bodyweightOnly
-    ? EXERCISE_METRIC_OPTIONS.filter((opt) => !WEIGHT_ONLY_METRICS.has(opt.value)).map((opt) =>
-        opt.value === 'est1rm' ? { ...opt, label: BODYWEIGHT_BEST.label } : opt,
-      )
-    : EXERCISE_METRIC_OPTIONS;
+// [{ value, label, title }]: `label` for the pill, `title` for after the number ("134 lb est. 1RM").
+export function metricOptions(kind) {
+  return (METRICS_BY_KIND[kind] ?? METRICS_BY_KIND.weight).map((value) => ({
+    value,
+    label: metricSpec(value).label,
+    title: metricSpec(value).title,
+    ...LABELS_BY_KIND[kind]?.[value],
+  }));
 }
