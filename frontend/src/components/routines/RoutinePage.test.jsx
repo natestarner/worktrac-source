@@ -140,12 +140,43 @@ describe('RoutinePage', () => {
 
   it('lays a timed routine out in its sections, with the rounds and each step\'s time', () => {
     renderPage(9);
-    expect(screen.getByRole('region', { name: 'Warm-up' })).toHaveTextContent('Jumping Jack0:40');
-    const workout = screen.getByRole('region', { name: 'Workout' });
+    expect(screen.getByRole('group', { name: 'Warm-up' })).toHaveTextContent('Jumping Jack0:40');
+    const workout = screen.getByRole('group', { name: 'Workout' });
     expect(workout).toHaveTextContent('Repeats 3 times');
     expect(workout).toHaveTextContent('Plank');
     expect(workout).toHaveTextContent('Until done');
-    expect(screen.getByRole('region', { name: 'Cool-down' })).toHaveTextContent("Child's Pose1:00");
+    expect(screen.getByRole('group', { name: 'Cool-down' })).toHaveTextContent("Child's Pose1:00");
+  });
+
+  // Nate, 2026-12-26: the builder's and the player's look, which has targets, rests and the rest between rounds.
+  it('says the targets, the rests, and the rest between rounds', () => {
+    const [jacks, pushUp, plank, pose] = circuit.exercises;
+    const planned = {
+      ...circuit,
+      roundRestSeconds: 60,
+      exercises: [
+        { ...jacks, restAfterSeconds: 30 },
+        { ...pushUp, restAfterSeconds: 15, targetReps: 10, targetWeight: 20, targetUnit: 'lb' },
+        { ...plank, restAfterSeconds: 45, targetReps: 8, ownTarget: false },
+        pose,
+      ],
+    };
+    useRoutines.mockReturnValue({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 });
+    const { container } = renderPage(9);
+    const workout = screen.getByRole('group', { name: 'Workout' });
+    expect(workout).toHaveTextContent('Repeats 3 times2 exercises');
+    expect(workout).toHaveTextContent('Rest between rounds1:00');
+    // Rests that are run: none after a section's last step. Someone else's target is never shown as yours.
+    expect([...container.querySelectorAll('.plan-rest')].map((r) => r.textContent)).toEqual(['Rest 0:15']);
+    expect([...container.querySelectorAll('.routine-page-step-target')].map((t) => t.textContent)).toEqual(['20 lb × 10']);
+  });
+
+  it("says a self-paced routine's targets", () => {
+    const [sled, ...others] = strongman.exercises;
+    const planned = { ...strongman, exercises: [{ ...sled, targetSetCount: 3, targetReps: 12 }, ...others] };
+    useRoutines.mockReturnValue({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 });
+    renderPage(7);
+    expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('3 sets · 12 reps');
   });
 
   it('starts the routine and opens it in the builder', () => {

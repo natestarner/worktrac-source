@@ -28,7 +28,7 @@ async function openImportModal(page) {
 }
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 async function chooseCsv(page, name: string, csv: string) {
@@ -82,6 +82,7 @@ test.describe('CSV import', () => {
 
     // Jordan has it...
     await page.getByRole('button', { name: 'View Jordan’s history' }).click();
+    await expect(page).toHaveURL(/\/app\/history$/);
     await expect(page.getByRole('button', { name: 'View options for Barbell Bench Press' })).toBeVisible();
 
     // ...and Casey still has exactly the one set they logged, not two.

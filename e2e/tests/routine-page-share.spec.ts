@@ -44,5 +44,29 @@ test('a routine is shared, and unshared, from its own page, with the same link a
   await sheet.getByRole('button', { name: 'Stop sharing' }).click();
   await expect(page.getByText('Link turned off.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
-  // SHOT
+});
+
+// The message sat on top of Start and Edit, which a phone keeps in a bar at the bottom (Duet, 2026-12-25).
+test("a message on a routine's page leaves Start and Edit uncovered on a phone", async ({ page, request }) => {
+  // Short enough that the bar sticks to the bottom, as it does under a routine of a few exercises.
+  await page.setViewportSize({ width: 390, height: 440 });
+  await registerHousehold(page, request, 'Pat');
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await startNewRoutine(page);
+  await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
+  await addExerciseToRoutine(page, 'Barbell Bench Press');
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await routineCard(page, NAME).getByText(NAME, { exact: true }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Stop sharing' }).click();
+
+  const toast = page.getByText('Link turned off.', { exact: true });
+  await expect(toast).toBeVisible();
+  const bar = (await page.locator('.routine-page-bar').boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = await toast.boundingBox();
+      return box ? box.y + box.height : Infinity;
+    })
+    .toBeLessThanOrEqual(bar.y);
 });

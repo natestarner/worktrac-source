@@ -29,15 +29,15 @@ export default function Toast() {
       aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
       style={{
         position: 'fixed',
-        // Clears the home indicator on a standalone-display PWA, AND the session bar when one is
-        // mounted (--bottom-bar-height is 0 otherwise). Without that term the toast lands on the
-        // bar -- which is exactly the defect it had against the floating rest timer it replaces,
+        // Clears the home indicator on a standalone-display PWA, AND whatever fixed bars are at the
+        // bottom: the session bar and a phone's tabs (--bottom-chrome-height). Without that term the
+        // toast lands on the bar -- which is exactly the defect it had against the floating rest timer it replaces,
         // where a z-40 toast blanked the z-18 countdown for the toast's full 3.2s. A full page with a
         // Save bar of its own (the routine builder, the review) hides the session bar and sets
         // --toast-clearance instead (index.css, `:root:has(.routine-builder-bar)`): the builder's
         // Undo toast sat on its total and Save (Duet, Dec 11).
         bottom:
-          'calc(max(var(--bottom-bar-height, 0px), var(--toast-clearance, 0px)) + var(--space-8) + env(safe-area-inset-bottom))',
+          'calc(max(var(--bottom-chrome-height, 0px), var(--toast-clearance, 0px)) + var(--space-8) + env(safe-area-inset-bottom))',
         left: '50%',
         // Sized to its message, up to the cap. Left to shrink-to-fit, a box starting at the middle of
         // the screen is only offered the right half, so "Removed Jumping Jack · Undo" broke over two

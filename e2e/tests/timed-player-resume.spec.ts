@@ -50,3 +50,27 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await expect(reviewed.getByRole('button', { name: /^Run, 0:(0[5-9]|1\d)\. Edit$/ })).toBeVisible();
   await expect(reviewed.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeVisible();
 });
+
+// Nate, 2026-12-26: "Get ready" had only a line of text, so what to set up for couldn't be seen from across the room.
+test('Get ready shows the first exercise large', async ({ page, request }) => {
+  const email = await registerHousehold(page, request, 'Quill');
+  await setEarlyAccess(request, email, 'timed_routines');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await startNewRoutine(page);
+  const builder = routineBuilder(page);
+  await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
+  await addExercisesToRoutine(page, ['Plank']);
+  await builder.getByRole('switch', { name: 'Timed' }).check();
+  await builder.getByRole('button', { name: 'Save routine' }).click();
+  await expect(page).toHaveURL(/\/app\/routines$/);
+
+  await page.getByRole('button', { name: /^Start / }).click();
+  const player = page.getByRole('region', { name: 'Routine player' });
+  await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+  const picture = player.locator('.player-hero-thumb .exercise-thumb');
+  await expect.poll(async () => (await picture.boundingBox())?.width ?? 0).toBeGreaterThan(150);
+  await expect(player.getByRole('heading', { name: 'Plank' })).toBeVisible({ timeout: 15_000 });
+  await expect(picture).toBeVisible();
+});

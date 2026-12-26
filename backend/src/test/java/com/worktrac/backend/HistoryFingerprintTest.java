@@ -501,7 +501,8 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "id", "startedAt", "endedAt", "manual",   // workout_sessions.row_version
                 "routineName",                             // workout_sessions.row_version (V135; no backfill,
                                                            // so no FORMAT_VERSION bump -- see HistoryEpoch)
-                "entries"));                               // derived from the sets below
+                "entries",                                 // derived from the sets below
+                "parts"));                                 // the sets' runs, as HistoryEntryDto.routineName
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
                 "exerciseName",                            // exercises.row_version
@@ -510,7 +511,8 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                                                            // a run's name and person never change
         covered.put(SetSummaryDto.class, Set.of(
                 "weight", "reps", "durationSeconds", "unit", "elapsedSeconds", "clockTimed",
-                "weightNotRecorded", "repsNotRecorded"));   // workout_sets.row_version (phase 5, V145; V148)
+                "weightNotRecorded", "repsNotRecorded",   // workout_sets.row_version (phase 5, V145; V148)
+                "distance", "distanceUnit"));   // workout_sets.row_version (V178)
 
         for (Map.Entry<Class<?>, Set<String>> entry : covered.entrySet()) {
             Set<String> actual = Arrays.stream(entry.getKey().getRecordComponents())

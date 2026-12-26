@@ -1,0 +1,382 @@
+import SwiftUI
+import WatchKit
+
+/// The exercise they are on: the timed routine playing, or the set to log.
+struct ExerciseView: View {
+    let person: WatchPlan.Person
+    let finish: () -> Void
+    @EnvironmentObject private var phone: PhoneLink
+    @Environment(\.isLuminanceReduced) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// Here, not in the set's own view: that one goes while the wrist is down, and took their numbers with it.
+    @State private var typed: WatchWorkout.Typed?
+
+    private var dimmed: Bool { isDim(reduced) }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { time in
+            let now = time.date.timeIntervalSince1970 * 1000
+            let place = phone.workout.places[person.id]
+            // With the wrist down watchOS redraws once a second in a workout, and once a minute otherwise.
+            let seldom = time.cadence == .minutes
+            if let place = place, let run = place.timed?.at(now) {
+                if run.isOver {
+                    TimedDoneView(person: person, run: run, follows: place.follows == true)
+                } else {
+                    TimedView(person: person, run: run, place: place, now: now, seldom: seldom, finish: finish)
+                }
+            } else if let step = phone.workout.step(person.id) {
+                let rest = phone.workout.rest(person.id, now: now)
+                ZStack {
+                    if let rest = rest { ring(rest, now) }
+                    if dimmed {
+                        DimmedSet(person: person, step: step, draft: phone.workout.numbers(person.id, typed), rest: rest, now: now, seldom: seldom)
+                    } else {
+                        SetView(person: person, step: step, typed: $typed, rest: rest, now: now, finish: finish)
+                            .id("\(place?.index ?? 0)-\(step.exerciseId)")
+                            .transition(still ? .identity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                    }
+                }
+            }
+        }
+        .onChange(of: phone.workout.spot(person.id)) { typed = nil }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func ring(_ rest: WatchWorkout.Rest, _ now: Double) -> some View {
+        let color = rest.isUp(now) ? Color.ready : Color.resting
+        return EdgeRing(progress: rest.elapsed(now) / 1000 / max(1, rest.target), color: color.opacity(dimmed ? 0.6 : 1), dimmed: dimmed)
+            .animation(still ? nil : .easeInOut(duration: 0.25), value: rest.isUp(now))
+    }
+}
+
+/// One set: the exercise, its two numbers, Log set and the way on. Resting adds a clock and moves nothing.
+struct SetView: View {
+    let person: WatchPlan.Person
+    let step: WatchPlan.Step
+    @Binding var typed: WatchWorkout.Typed?
+    let rest: WatchWorkout.Rest?
+    let now: Double
+    let finish: () -> Void
+    @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var nav: Nav
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var justLogged = false
+    @ScaledMetric(relativeTo: .body) private var onWidth = Fit.isSmall ? 52.0 : 62.0
+
+    private var workout: WatchWorkout { phone.workout }
+
+    var body: some View {
+        // Text this large doesn't fit one screen: Log set still does, and the way on is just below it.
+        if textSize.isAccessibilitySize {
+            ScrollView {
+                VStack(spacing: 6) {
+                    header
+                    boxes.frame(height: 62)
+                    logButton
+                    onButton
+                }
+                .padding(.horizontal, 8)
+            }
+        } else {
+            VStack(spacing: 0) {
+                header.frame(height: Self.headerHeight, alignment: .bottom)
+                boxes.frame(maxHeight: .infinity).padding(.top, Fit.isSmall ? 3 : 6).padding(.bottom, Fit.isSmall ? 5 : 7)
+                HStack(spacing: 6) {
+                    logButton
+                    onButton.frame(width: hasOn ? onWidth : 0)
+                }
+            }
+            .padding(.horizontal, Fit.side)
+            .padding(.bottom, Fit.bottom)
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    /// Always the same height, so nothing below it moves when the rest starts.
+    private static let headerHeight: CGFloat = Fit.isSmall ? 38 : 48
+
+    // MARK: The exercise, and one line under it
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                if workout.training.count > 1 {
+                    Button { nav.path.append(.everyone) } label: { Avatar(person: person, size: 22) }
+                        .accessibilityLabel("\(person.name). Change person")
+                }
+                Button { nav.path.append(.detail) } label: {
+                    HStack(spacing: 4) {
+                        Text(step.name).font(hasStatus ? .headline : .title3.weight(.semibold)).lineLimit(hasStatus ? 1 : 2).minimumScaleFactor(hasStatus ? 0.85 : 0.75)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(step.name)
+                .accessibilityHint("Shows its drawing, notes and today’s sets")
+            }
+            if hasStatus { status }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var undoable: WatchSet? { workout.undoableNow(person.id, now: now) }
+    private var hasStatus: Bool { rest != nil || undoable != nil }
+
+    private var status: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if let rest = rest {
+                let seconds = Int(rest.elapsed(now) / 1000), isUp = rest.isUp(now)
+                Text(isUp ? "Ready" : Say.clock(seconds))
+                    .font(.title3.monospacedDigit().weight(.bold))
+                    .foregroundStyle(isUp ? Color.ready : Color.resting)
+                Text(isUp ? "+\(Say.clock(seconds - Int(rest.target)))" : "of \(Say.clock(Int(rest.target)))")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Color.muted)
+            } else {
+                Text("Set \(workout.setNumber(person.id) - 1) logged").font(.footnote).foregroundStyle(Color.muted)
+            }
+            Spacer(minLength: 0)
+            if undoable != nil {
+                Button("Undo", action: undo)
+                    .font(.footnote.weight(.bold))
+                    .padding(.leading, 12)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Undo set")
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    // MARK: The numbers and the buttons
+
+    private var numbers: WatchWorkout.Draft { workout.numbers(person.id, typed) }
+
+    private var boxes: some View {
+        NumberBoxes(
+            numbers: Binding(get: { numbers }, set: { typed = .init(spot: workout.spot(person.id), draft: $0) }), step: step, person: person, unit: workout.plan?.unit ?? "lb",
+            // Never done before: the weight is the one to set.
+            startsAtWeight: !step.bodyweight && !step.hold && numbers.weight == 0)
+    }
+
+    private var logButton: some View {
+        Button(action: log) {
+            if justLogged {
+                Label("Logged", systemImage: "checkmark").labelStyle(Tight())
+            } else if let of = workout.goal(person.id) {
+                let set = workout.setNumber(person.id)
+                ViewThatFits(in: .horizontal) {
+                    Text("Log set \(set) of \(of)")
+                    Text("Log set \(set)/\(of)")
+                }
+                .accessibilityLabel("Log set \(set) of \(of)")
+            } else {
+                Text("Log set \(workout.setNumber(person.id))")
+            }
+        }
+        .buttonStyle(Pill(primary: !workout.isDone(person.id)))
+        .doubleTap(!workout.isDone(person.id))
+    }
+
+    private var on: (title: String, act: () -> Void)? {
+        let logged = workout.setNumber(person.id) > 1
+        if let index = workout.nextIndex(person.id) {
+            return (logged || workout.places[person.id]?.exercise != nil ? "Next" : "Skip", { go(to: index) })
+        }
+        if workout.routine(person.id) != nil { return ("Finish", finish) }
+        return logged ? ("Next", { nav.path.append(.find(.next)) }) : nil
+    }
+
+    private var hasOn: Bool { on != nil }
+
+    @ViewBuilder
+    private var onButton: some View {
+        if let on = on {
+            Button(on.title, action: on.act)
+                .buttonStyle(Pill(primary: workout.isDone(person.id), size: .callout))
+                .doubleTap(workout.isDone(person.id))
+                .accessibilityLabel(on.title == "Finish" ? "Finish workout" : on.title == "Skip" ? "Skip this exercise" : "Next exercise")
+        }
+    }
+
+    private func log() {
+        guard !justLogged else { return } // two taps on one set
+        let set = numbers
+        WKInterfaceDevice.current().play(.success)
+        justLogged = true
+        typed = nil
+        withAnimation(still ? nil : .easeOut(duration: 0.2)) { phone.change { $0.log(set, for: person.id, now: $1) } }
+        HealthWorkout.shared.follow(phone.workout)
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            justLogged = false
+        }
+    }
+
+    private func undo() {
+        WKInterfaceDevice.current().play(.click)
+        typed = nil
+        withAnimation(still ? nil : .easeOut(duration: 0.2)) { phone.change { workout, _ in workout.undo(person.id) } }
+        HealthWorkout.shared.follow(phone.workout)
+    }
+
+    private func go(to index: Int) {
+        WKInterfaceDevice.current().play(.click)
+        withAnimation(still ? nil : .easeOut(duration: 0.22)) { phone.change { $0.go(to: index, for: person.id, now: $1) } }
+        HealthWorkout.shared.follow(phone.workout)
+    }
+}
+
+/// Weight, and reps or time. A tap chooses one and the crown changes it.
+struct NumberBoxes: View {
+    @Binding var numbers: WatchWorkout.Draft
+    let step: WatchPlan.Step
+    let person: WatchPlan.Person
+    let unit: String
+    var startsAtWeight = false
+    @State private var onWeight = false
+    @State private var crown = 0.0
+    @State private var turned = 0
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    private typealias Field = WatchWorkout.Draft.Field
+    private var editing: Field { onWeight ? .weight : step.hold ? .seconds : .reps }
+
+    var body: some View {
+        // The weight has the longer number.
+        Shares(first: 0.54, spacing: 6) {
+            box(.weight, step.bodyweight ? "\(unit) added" : unit, "Weight", numbers.weight)
+            if step.hold {
+                box(.seconds, "hold", "Time", Double(numbers.seconds))
+            } else {
+                box(.reps, "reps", "Reps", Double(numbers.reps))
+            }
+        }
+        .focusable()
+        .focused($focused)
+        .digitalCrownRotation(
+            $crown, from: -100_000, through: 100_000, by: 1, sensitivity: .medium, isContinuous: true, isHapticFeedbackEnabled: true)
+        .digitalCrownAccessory(.hidden)
+        .onChange(of: crown) { _, value in
+            let to = Int(value.rounded())
+            guard to != turned else { return }
+            change(by: to - turned)
+            turned = to
+        }
+        .onAppear {
+            focused = true
+            if startsAtWeight { onWeight = true }
+        }
+    }
+
+    private func box(_ which: Field, _ unit: String, _ label: String, _ amount: Double) -> some View {
+        let on = editing == which, value = numbers.shown(which)
+        return Button {
+            onWeight = which == .weight
+            focused = true
+        } label: {
+            VStack(spacing: Fit.isSmall ? -4 : -2) {
+                Text(value)
+                    .font(.system(size: Fit.isSmall ? 28 : 32, weight: .bold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText(value: amount))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    // A long number shrinks, and its unit stays level with the other box's.
+                    .frame(height: Fit.isSmall ? 34 : 38)
+                Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 6)
+            .background(Color.quiet, in: RoundedRectangle(cornerRadius: 18))
+            .overlay { if on { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.title, lineWidth: 1.5) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(value) \(unit)")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAdjustableAction { direction in
+            onWeight = which == .weight
+            change(by: direction == .increment ? 1 : -1)
+        }
+    }
+
+    private func change(by amount: Int) {
+        withAnimation(still ? nil : .snappy(duration: 0.12)) { numbers = numbers.turned(editing, by: amount, for: person) }
+    }
+}
+
+/// Two views side by side, the first with its share of the width.
+struct Shares: Layout {
+    let first: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (i, view) in subviews.enumerated() {
+            let width = (bounds.width - spacing) * (i == 0 ? first : 1 - first)
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+}
+
+/// Wrist down: the exercise and the one number they need.
+struct DimmedSet: View {
+    let person: WatchPlan.Person
+    let step: WatchPlan.Step
+    let draft: WatchWorkout.Draft
+    let rest: WatchWorkout.Rest?
+    let now: Double
+    let seldom: Bool
+    @EnvironmentObject private var phone: PhoneLink
+
+    private var setLine: String {
+        let set = "Set \(phone.workout.setNumber(person.id))"
+        return phone.workout.goal(person.id).map { "\(set) of \($0)" } ?? set
+    }
+
+    var body: some View {
+        let set = Say.set(weight: draft.weight, reps: draft.reps, seconds: step.hold ? draft.seconds : nil)
+        if let rest = rest, !rest.isUp(now) {
+            if seldom {
+                DimmedCard(title: step.name, number: Date(timeIntervalSince1970: rest.upAt / 1000).formatted(date: .omitted, time: .shortened),
+                           line: "Rest is up", color: .resting)
+            } else {
+                DimmedCard(title: step.name, number: Say.clock(Int(rest.elapsed(now) / 1000)), line: "Next: \(set)", color: .resting)
+            }
+        } else {
+            DimmedCard(title: step.name, number: set, line: setLine, color: rest == nil ? .ink : .ready)
+        }
+    }
+}
+
+struct DimmedCard: View {
+    let title: String
+    let number: String
+    let line: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title).font(.headline).foregroundStyle(Color.muted).lineLimit(2)
+            Text(number)
+                .font(.system(size: 50, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Text(line).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

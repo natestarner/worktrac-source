@@ -1,0 +1,619 @@
+import Foundation
+
+// The rules of the Watch and of the iPhone's queue, with no Apple device: `scripts/test-watch-rules.sh`.
+// Runs on macOS and on Linux.
+var failures = 0
+func check(_ ok: Bool, _ what: String, line: Int = #line) {
+    if !ok { failures += 1 }
+    print(ok ? "  ok  \(what)" : "FAIL  \(what) (line \(line))")
+}
+
+let t0 = 1_798_113_600_000.0 // 2026-12-24T12:00Z
+func plan(at: Double, active: String = "null", today: String = "[]", resting: String = "null", index: Int = 0,
+          timed: String = "null", workout: String = "null", logged: String = "[]", wearer: String = "null") -> WatchPlan {
+    let activeJson = active == "null" ? "null" : #"{"run":{"key":"\#(active)","routineId":\#(timed == "null" ? 3 : 4),"routineName":"Legs","startedAt":"2026-12-24T12:00:00.000Z","freshWorkout":true},"index":\#(index),"logged":\#(logged),"timed":\#(timed)}"#
+    let json = #"""
+    {"v":1,"at":\#(at),"unit":"lb","activePersonId":7,"wearer":\#(wearer),"exercises":[
+      {"id":1,"name":"Squat","hold":false,"bodyweight":false,"aliases":[],"muscles":["Quads"]},
+      {"id":2,"name":"Plank","hold":true,"bodyweight":true,"aliases":[],"muscles":["Abs"]},
+      {"id":5,"name":"Lat Pulldown","hold":false,"bodyweight":false,"aliases":[],"muscles":["Back"]}],
+     "people":[
+      {"id":7,"name":"Sam","color":"#111111","weightStep":2.5,"secondsStep":5,"rest":true,"restTarget":90,"resting":\#(resting),"active":\#(activeJson),
+       "workout":\#(workout),"lists":[{"title":"Recent","ids":[1,5]}],
+       "numbers":{"1":{"last":[{"weight":95,"reps":5,"seconds":null,"at":null},{"weight":100,"reps":4,"seconds":null}],"today":\#(today),"then":5}},
+       "routines":[{"id":3,"name":"Legs","lastDone":null,"play":null,"steps":[
+         {"stepId":11,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null},
+         {"stepId":12,"exerciseId":2,"name":"Plank","hold":true,"bodyweight":true,"target":"0:45"}]},
+         {"id":4,"name":"Circuit","lastDone":null,"steps":[],"play":\#(circuit)}]},
+      {"id":8,"name":"Max","color":"#222222","weightStep":5,"secondsStep":5,"rest":false,"restTarget":90,"resting":null,"active":null,
+       "workout":null,"lists":[],"numbers":{},
+       "routines":[{"id":3,"name":"Legs","lastDone":null,"play":null,"steps":[{"stepId":11,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null}]}]}
+    ]}
+    """#
+    return try! JSONDecoder().decode(WatchPlan.self, from: Data(json.utf8))
+}
+/// Push-ups until done, rest 20, a 30-second plank, and a bench press with no numbers.
+let circuit = #"""
+{"segments":[{"kind":"ready","step":0,"seconds":10},{"kind":"step","step":0,"seconds":null},{"kind":"rest","step":0,"seconds":20},
+  {"kind":"step","step":1,"seconds":30},{"kind":"step","step":2,"seconds":null}],
+ "steps":[{"stepId":21,"exerciseId":9,"name":"Push-up","round":1,"target":"15 reps","hold":false,"weight":0,"unit":"lb","reps":15,"seconds":null,"weightNotRecorded":false,"repsNotRecorded":false},
+  {"stepId":22,"exerciseId":2,"name":"Plank","round":1,"target":null,"hold":true,"weight":0,"unit":"lb","reps":0,"seconds":30,"weightNotRecorded":false,"repsNotRecorded":false},
+  {"stepId":23,"exerciseId":3,"name":"Bench","round":null,"target":null,"hold":false,"weight":0,"unit":"lb","reps":0,"seconds":null,"weightNotRecorded":true,"repsNotRecorded":true}]}
+"""#
+func fresh(_ p: WatchPlan) -> WatchWorkout {
+    var w = WatchWorkout()
+    w.take(p, login: "1:2", held: [], now: t0)
+    return w
+}
+
+/// Every whole number inside, however deep, that a Watch with 32-bit Ints couldn't hold.
+func tooBig(_ value: Any) -> [Int] {
+    if let number = value as? Int { return Int32(exactly: number) == nil ? [number] : [] }
+    return Mirror(reflecting: value).children.flatMap { tooBig($0.value) }
+}
+
+print("Watch: whole numbers fit the 32 bits of a Series 8 and older")
+var small = fresh(plan(at: t0))
+small.setRunning(true, now: t0 + 500)
+small.start(small.person!.routines[0], for: 7, now: t0 + 1000)
+small.log(small.draft(7), for: 7, now: t0 + 2000)
+small.undo(7)
+small.log(small.draft(7), for: 7, now: t0 + 3000)
+small.setRunning(false, now: t0 + 3500)
+check(small.outbox.filter { $0.running != nil }.map { $0.running!.on } == [false], "only the latest word on running is sent")
+small.finish(7, now: t0 + 4000)
+small.start(small.person!.routines[1], for: 7, now: t0 + 5000)
+small.play(7, now: t0 + 16_000) { $0.done($1) }
+small.setRecording(from: t0 + 500)
+small.setRecording(from: t0 + 500, to: t0 + 3500, outcome: .saved)
+check(tooBig(small).isEmpty, "in everything kept and sent \(tooBig(small))")
+small.finishTimed(7, saving: true, now: t0 + 90_000)
+check(tooBig(small).isEmpty, "and after a timed routine \(tooBig(small))")
+check(tooBig(WatchItem(key: "a", rev: Int(t0), login: "")).count == 1, "and this check can see one that doesn't")
+
+print("Watch: a routine from start to finish")
+var w = fresh(plan(at: t0))
+check(w.person?.id == 7 && w.training.isEmpty, "opens on the person on the iPhone, nothing running")
+w.start(w.person!.routines[0], for: 7, now: t0 + 1000)
+check(w.draft(7) == .init(weight: 95, reps: 5, seconds: 30) && w.setNumber(7) == 1, "first set from last time's first")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.draft(7).weight == 100 && w.setNumber(7) == 2, "second from last time's second")
+check(w.rest(7, now: t0 + 32_000)?.elapsed(t0 + 32_000) == 30_000, "rest starts by itself")
+check(w.rest(7, now: t0 + 93_000)!.isUp(t0 + 93_000), "and is up at the target")
+check(w.rest(7, now: t0 + 700_000) == nil, "and is forgotten after ten minutes")
+let logged = w.outbox.first { $0.set != nil }!
+check(logged.set?.routineRun?.stepId == 11 && logged.login == "1:2" && w.waiting == 1, "the set carries its step and sign-in")
+w.undo(7)
+let undone = w.outbox.first { $0.set != nil }!
+check(undone.key == logged.key && undone.rev > logged.rev && undone.set!.undone && w.waiting == 0, "Undo is the same item, newer")
+check(w.rest(7, now: t0 + 3000) == nil && w.setNumber(7) == 1, "Undo takes the rest and the set back")
+w.log(w.draft(7), for: 7, now: t0 + 4000)
+w.endRest(7, now: t0 + 5000)
+check(w.rest(7, now: t0 + 6000) == nil, "a rest ended stays ended")
+check(w.nextIndex(7) == 1, "next is the plank")
+w.go(to: 1, for: 7, now: t0 + 7000)
+w.log(.init(weight: 0, reps: 8, seconds: 45), for: 7, now: t0 + 8000)
+check(w.sets.last!.durationSeconds == 45 && w.sets.last!.reps == 0, "a hold is seconds, never reps")
+check(w.nextIndex(7) == nil, "nothing after the last step")
+check(w.summary(7, now: t0 + 61_000) == .init(seconds: 60, sets: 2, exercises: 2), "the summary counts this workout")
+w.finish(7, now: t0 + 62_000)
+check(w.training.isEmpty && w.outbox.contains { $0.finish?.personId == 7 }, "finished")
+check(w.outbox.first { $0.routine != nil }?.routine?.ended == t0 + 62_000, "and the routine ended with its time")
+
+print("Watch: a target with sets")
+func aimed(sets: String, active: String = "null", index: Int = 0) -> WatchPlan {
+    let json = String(data: try! JSONEncoder().encode(plan(at: t0, active: active, index: index)), encoding: .utf8)!
+    var tree = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]]
+    var routines = people[0]["routines"] as! [[String: Any]]
+    var steps = routines[0]["steps"] as! [[String: Any]]
+    steps[0]["sets"] = 2
+    steps[0]["aims"] = [["weight": 60, "reps": 12], ["reps": 10]]
+    routines[0]["steps"] = steps
+    people[0]["routines"] = routines
+    if var now = people[0]["active"] as? [String: Any] {
+        now["sets"] = try! JSONSerialization.jsonObject(with: Data(sets.utf8))
+        people[0]["active"] = now
+    }
+    tree["people"] = people
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+w = fresh(aimed(sets: "[]"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.draft(7) == .init(weight: 60, reps: 12, seconds: 30), "the first set starts at its target, not last time")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.draft(7) == .init(weight: 100, reps: 10, seconds: 30), "a blank half comes from last time")
+check(!w.isDone(7) && w.nextIndex(7) == 1, "one of two is not done, and Next still works")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.isDone(7), "two of two is")
+check(w.draft(7) == .init(weight: 100, reps: 4, seconds: 30), "a set past the target starts from last time")
+w.undo(7)
+check(!w.isDone(7) && w.draft(7).reps == 10, "Undo takes it back")
+w = fresh(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-y","stepId":12}]"#, active: "a"))
+check(w.draft(7).reps == 10, "a set logged on the iPhone counts, at its own step")
+let key = w.sets.last?.key ?? { w.log(w.draft(7), for: 7, now: t0 + 1000); return w.sets.last!.key }()
+w.take(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-\#(key)","stepId":11}]"#, active: "a"), login: "1:2", held: [], now: t0 + 2000)
+check(w.isDone(7) && w.draft(7).reps == 4, "and one logged here that the iPhone has taken counts once")
+
+w = fresh(aimed(sets: "[]"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.setNumber(7) == 1 && w.goal(7) == 2 && w.rows(7)[0].of == 2 && !w.rows(7)[0].isDone, "set 1 of 2")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.setNumber(7) == 2 && w.rows(7)[0].sets == 1 && !w.rows(7)[0].isDone && !w.isAllDone(7), "1 of 2 isn’t the check")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.rows(7)[0].isDone && w.goal(7) == nil && w.setNumber(7) == 3, "2 of 2 is, and a third is just set 3")
+w.go(to: 1, for: 7, now: t0 + 3000)
+w.go(to: 0, for: 7, now: t0 + 4000)
+w.swap(to: 5, for: 7, now: t0 + 5000)
+check(w.goal(7) == 2 && w.setNumber(7) == 1 && w.draft(7) == .init(weight: 0, reps: 8, seconds: 30), "done instead, it keeps the count and not the numbers")
+w.log(w.draft(7), for: 7, now: t0 + 6000)
+w.log(w.draft(7), for: 7, now: t0 + 7000)
+check(w.isDone(7) && w.rows(7)[0].isDone && w.nextIndex(7) == 1, "and is done at the same count")
+w = fresh(aimed(sets: #"[{"id":"70","stepId":11,"setId":70}]"#, active: "a"))
+check(w.setNumber(7) == 2, "a set logged on the iPhone counts")
+w.change(.init(weight: 1, reps: 1, seconds: nil, at: t0, id: 70), of: w.step(7)!, for: 7, to: nil, now: t0 + 1000)
+check(w.setNumber(7) == 1, "until it is deleted here")
+
+print("Watch: an exercise twice in a routine")
+func twice() -> WatchPlan {
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(plan(at: t0))) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]], routines = people[0]["routines"] as! [[String: Any]]
+    var steps = routines[0]["steps"] as! [[String: Any]]
+    var again = steps[0]
+    again["stepId"] = 13
+    steps.append(again)
+    routines[0]["steps"] = steps
+    people[0]["routines"] = routines
+    tree["people"] = people
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+w = fresh(twice())
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.isDone(7) && w.rows(7).map(\.sets) == [1, 0, 0] && w.rows(7).map(\.isDone) == [true, false, false], "each place has its own sets, and half of last time’s")
+w.go(to: 2, for: 7, now: t0 + 2000)
+check(!w.isDone(7) && w.nextIndex(7) == nil && w.draft(7).weight == 100, "the second isn’t done yet, and goes on from last time")
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+w.undo(7)
+check(w.places[7]?.logged == [0], "Undo takes back only its own")
+w.pick(1, for: 7, now: t0 + 4000)
+check(w.places[7]?.index == 2, "picking it goes to the one still to do")
+
+print("Watch: whose workout it is")
+w = fresh(plan(at: t0, active: "a"))
+check(w.isForThisWatch && w.wearerIsTraining, "not told, every workout is the wearer’s")
+w = fresh(plan(at: t0, active: "a", wearer: "8"))
+check(w.person?.id == 8 && !w.isForThisWatch && !w.wearerIsTraining, "somebody else’s on the iPhone is left to the iPhone")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.isForThisWatch && !w.wearerIsTraining, "logged for them here, the Watch taps for their rest, and it stays out of the wearer’s Health")
+w.start(w.person!.routines[0], for: 8, now: t0 + 2000)
+check(w.wearerIsTraining, "until the wearer trains too")
+
+print("Watch: new plans")
+w = fresh(plan(at: t0, active: "a"))
+check(w.places[7]?.run?.key == "a", "a routine started on the iPhone is here")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.go(to: 1, for: 7, now: t0 + 2000)
+w.take(plan(at: t0 + 500, active: "a"), login: "1:2", held: [], now: t0 + 3000)
+check(w.places[7]?.index == 1, "an older plan doesn't move them back")
+w.confirm(Set(w.outbox.map(\.receipt)))
+check(w.outbox.isEmpty, "confirmed items are gone")
+w.take(plan(at: t0 + 4000, active: "a"), login: "1:2", held: ["routine:a"], now: t0 + 4000)
+check(w.places[7]?.index == 1, "nor does one written before the page took it")
+let at = Int(t0 + 1000)
+w.take(plan(at: t0 + 5000, active: "a", today: #"[{"weight":95,"reps":5,"seconds":null,"at":\#(at)}]"#, index: 1), login: "1:2", held: [], now: t0 + 5000)
+check(w.today(7, 1).count == 1, "a set in both is counted once")
+w.take(plan(at: t0 + 6000, active: "a", index: 0, logged: "[0]"), login: "1:2", held: [], now: t0 + 6000)
+check(w.places[7]?.index == 0 && w.places[7]?.logged == [0], "moved on the iPhone, moved here")
+w.take(plan(at: t0 + 7000), login: "1:2", held: [], now: t0 + 7000)
+check(w.training.isEmpty, "ended on the iPhone, ended here")
+w = fresh(plan(at: t0, active: "a", resting: "\(Int(t0))"))
+check(w.rest(7, now: t0 + 1000) != nil, "a rest from the iPhone runs here")
+w.finish(7, now: t0 + 2000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(plan(at: t0 + 3000, active: "a"), login: "1:2", held: [], now: t0 + 3000)
+check(w.training.isEmpty, "a workout finished here doesn't come back")
+
+print("Watch: other people, other sign-ins")
+w = fresh(plan(at: t0))
+w.select(8)
+w.start(w.person!.routines[0], for: 8, now: t0)
+check(w.training.map(\.id) == [8] && w.places[8]!.run?.groupKey == nil, "started for the one person")
+w.log(w.draft(8), for: 8, now: t0 + 1000)
+check(w.sets.last?.personId == 8 && w.rest(8, now: t0 + 2000) == nil, "logged for Max, whose rest timer is off")
+w.take(plan(at: t0 + 3000), login: "5:6", held: [], now: t0 + 3000)
+check(w.sets.isEmpty && w.waiting == 1 && w.outbox.allSatisfy { $0.login == "1:2" }, "a new sign-in sees nothing; the old one's sets still wait")
+let kept = try! JSONDecoder().decode(WatchWorkout.self, from: JSONEncoder().encode(w))
+check(kept.waiting == 1 && kept.login == "5:6", "all of it survives a restart")
+
+print("Watch: what a number box shows is what is saved")
+// The web app's own is e2e/tests/number-boxes.spec.ts.
+/// What was just sent, written the way the boxes write it.
+func boxes(_ set: WatchSet) -> [String] { [Say.weight(set.weight), set.durationSeconds.map { Say.clock($0) } ?? "\(set.reps)"] }
+func boxes(_ edit: WatchEdit) -> [String] { [Say.weight(edit.weight), edit.durationSeconds.map { Say.clock($0) } ?? "\(edit.reps)"] }
+func boxes(_ draft: WatchWorkout.Draft, hold: Bool) -> [String] { [draft.shown(.weight), draft.shown(hold ? .seconds : .reps)] }
+/// Last time's numbers as a history can hold them, for the first exercise (a lift) or the second (a hold).
+func from(_ weight: Double, _ reps: Int, _ seconds: Int?, today: Bool = false) -> WatchPlan {
+    var p = plan(at: t0)
+    let fact = WatchPlan.SetFacts(weight: weight, reps: reps, seconds: seconds, at: today ? t0 - 60_000 : nil, id: today ? 70 : nil)
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]]
+    let set = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(fact))
+    people[0]["numbers"] = [seconds == nil ? "1" : "2": ["last": today ? [] : [set], "today": today ? [set] : []] as [String: Any]]
+    tree["people"] = people
+    p = try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+    return p
+}
+let starts: [(Double, Int, Int?)] = [
+    (0, 0, nil), (95, 5, nil), (102.25, 8, nil), (33.333, 8, nil), (9999.99, 999, nil), (20_000, 2_000, nil), (-5, -1, nil),
+    (0, 0, 0), (10.125, 0, 45), (0, 0, 3600)]
+let turns = [0, 1, -1, 3, -200, 20_000]
+var apart: [String] = []
+for start in starts {
+    let hold = start.2 != nil, second: WatchWorkout.Draft.Field = hold ? .seconds : .reps
+    for up in turns {
+        for along in turns {
+            // The set to log next.
+            w = fresh(from(start.0, start.1, start.2))
+            w.start(w.person!.routines[0], for: 7, now: t0)
+            if hold { w.go(to: 1, for: 7, now: t0) }
+            var typed: WatchWorkout.Typed?
+            for (field, clicks) in [(WatchWorkout.Draft.Field.weight, up), (second, along)] where clicks != 0 {
+                typed = .init(spot: w.spot(7), draft: w.numbers(7, typed).turned(field, by: clicks, for: w.person!))
+            }
+            var shown = w.numbers(7, typed)
+            w.log(shown, for: 7, now: t0 + 1000)
+            if boxes(shown, hold: hold) != boxes(w.outbox.last { $0.set != nil }!.set!) { apart.append("log \(start) \(up) \(along)") }
+            // One logged here, then changed.
+            shown = WatchWorkout.Draft(w.today(7, hold ? 2 : 1)[0]).turned(.weight, by: up, for: w.person!).turned(second, by: along, for: w.person!)
+            w.change(w.today(7, hold ? 2 : 1)[0], of: w.step(7)!, for: 7, to: shown, now: t0 + 2000)
+            if boxes(shown, hold: hold) != boxes(w.outbox.last { $0.set != nil }!.set!) { apart.append("change \(start) \(up) \(along)") }
+            // One logged on the iPhone, then changed here.
+            w = fresh(from(start.0, start.1, start.2, today: true))
+            w.start(w.person!.routines[0], for: 7, now: t0)
+            if hold { w.go(to: 1, for: 7, now: t0) }
+            shown = WatchWorkout.Draft(w.today(7, hold ? 2 : 1)[0]).turned(.weight, by: up, for: w.person!).turned(second, by: along, for: w.person!)
+            w.change(w.today(7, hold ? 2 : 1)[0], of: w.step(7)!, for: 7, to: shown, now: t0 + 2000)
+            if boxes(shown, hold: hold) != boxes(w.outbox.last { $0.edit != nil }!.edit!) { apart.append("edit \(start) \(up) \(along)") }
+        }
+    }
+}
+check(apart.isEmpty, "from every start, turned every way, logged or corrected \(apart.prefix(5))")
+w = fresh(from(95, 5, nil))
+w.start(w.person!.routines[0], for: 7, now: t0)
+let mine = WatchWorkout.Typed(spot: w.spot(7), draft: w.draft(7).turned(.weight, by: 4, for: w.person!))
+check(w.numbers(7, mine).weight == 105, "four clicks are four of their steps")
+w.take(from(135, 3, nil), login: "1:2", held: [], now: t0 + 1000)
+check(w.numbers(7, mine).weight == 105 && w.numbers(7, nil).weight == 135, "numbers they changed stay when the iPhone sends others")
+w.go(to: 1, for: 7, now: t0 + 2000)
+check(w.numbers(7, mine) == w.draft(7), "and never land on another exercise")
+
+print("Watch: correcting a set")
+let three = #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 90_000)),"id":70},{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#
+w = fresh(plan(at: t0, today: three))
+let open = w.today(7, 1)[1]
+w.take(plan(at: t0 + 1000, today: #"[{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#), login: "1:2", held: [], now: t0 + 1000)
+check(w.find(open, 7, 1)?.id == 71, "the set they opened is still the one, with one before it deleted on the iPhone")
+w.take(plan(at: t0 + 2000), login: "1:2", held: [], now: t0 + 2000)
+check(w.find(open, 7, 1) == nil, "and none, once it is deleted too")
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+let squat = w.step(7)!
+w.change(w.today(7, 1)[0], of: squat, for: 7, to: .init(weight: 97.5, reps: 6, seconds: 30), now: t0 + 2000)
+check(w.today(7, 1).map(\.weight) == [97.5] && w.outbox.last!.set!.reps == 6 && w.outbox.last!.rev == 1, "one logged here is the same item, newer")
+w.undo(7)
+let taken = w.outbox.last { $0.set != nil }!
+check(taken.rev == 2 && taken.set!.undone && w.today(7, 1).isEmpty, "and Undo is newer still")
+check(w.places[7]?.logged == [] && w.outbox.last?.routine?.loggedSteps == [], "with its only set gone, the exercise isn’t done")
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+let changed = #"[{"weight":90,"reps":5,"seconds":null,"at":\#(Int(t0 + 3000)),"id":71},{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":70}]"#
+w.take(plan(at: t0 + 4000, today: changed), login: "1:2", held: [], now: t0 + 4000)
+check(w.today(7, 1).map(\.weight) == [80, 90], "one corrected on the iPhone is corrected here")
+w.change(w.today(7, 1)[0], of: squat, for: 7, to: .init(weight: 85, reps: 9, seconds: 30), now: t0 + 5000)
+check(w.today(7, 1).map(\.weight) == [85, 90] && w.outbox.last!.edit?.setId == 70, "one logged on the iPhone goes by its id")
+w.change(w.today(7, 1)[0], of: squat, for: 7, to: nil, now: t0 + 6000)
+check(w.today(7, 1).map(\.weight) == [90] && w.outbox.last!.edit!.deleted && w.outbox.last!.rev == 2 && w.outbox.count == 1, "and can be deleted")
+w.take(plan(at: t0 + 7000, today: changed), login: "1:2", held: [], now: t0 + 7000)
+check(w.today(7, 1).map(\.weight) == [90], "and stays so while the iPhone catches up")
+check(tooBig(w).isEmpty, "and all of it fits in 32 bits")
+
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+let here = #"[{"weight":95,"reps":5,"seconds":null,"at":\#(Int(t0 + 1000)),"id":72}]"#
+let running = w.places[7]!.run!.key
+w.take(plan(at: t0 + 2000, active: running, logged: "[0]"), login: "1:2", held: [], now: t0 + 2000)
+w.expire(now: t0 + 60_000)
+check(w.today(7, 1).count == 1, "a set the iPhone hasn’t shown yet stays")
+w.take(plan(at: t0 + 61_000, active: running, today: here, logged: "[0]"), login: "1:2", held: [], now: t0 + 61_000)
+w.take(plan(at: t0 + 62_000, active: running), login: "1:2", held: [], now: t0 + 62_000)
+check(w.today(7, 1).count == 1 && w.hasGone, "one it loses for a moment stays too")
+w.expire(now: t0 + 73_000)
+check(w.today(7, 1).isEmpty && w.setNumber(7) == 1 && w.places[7]?.logged == [], "one deleted on the iPhone goes, and its exercise isn’t done")
+
+print("Watch: another exercise for today")
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.swap(to: 5, for: 7, now: t0 + 1000)
+check(w.step(7)?.name == "Lat Pulldown" && w.rows(7).map(\.exerciseId) == [5, 2] && w.places[7]?.index == 0, "it takes the step's place")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.places[7]?.logged == [0] && w.sets.last?.exerciseId == 5 && w.sets.last?.routineRun?.stepId == nil && w.nextIndex(7) == 1, "counts as the step, under its own name")
+check(w.rows(7)[0].isDone && w.rows(7)[0].sets == 1 && !w.isAllDone(7), "and shows as done")
+w.pick(5, for: 7, now: t0 + 3000)
+check(w.places[7]?.exercise == nil && w.places[7]?.index == 0, "picking it again is that step")
+w.swap(to: 1, for: 7, now: t0 + 4000)
+check(w.step(7)?.stepId == 11 && w.places[7]?.swaps == nil, "and swapping back is the routine's own")
+check(w.undoableNow(7, now: t0 + 5000) == nil, "Undo is offered only for the exercise on screen")
+
+print("Watch: no routine")
+w = fresh(plan(at: t0))
+w.pick(1, for: 7, now: t0 + 1000)
+check(w.step(7)?.name == "Squat" && w.draft(7).weight == 95 && w.outbox.isEmpty, "any exercise, with last time's numbers, and nothing to tell yet")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.sets.last?.routineRun == nil && w.outbox.count == 1, "its set belongs to no routine")
+check(!w.isDone(7) && w.nextIndex(7) == nil && w.suggestion(7)?.id == 5, "what came next last time is offered")
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+check(w.isDone(7), "as many sets as last time is done")
+w.pick(5, for: 7, now: t0 + 4000)
+check(w.rest(7, now: t0 + 4500) == nil && w.step(7)?.exerciseId == 5 && w.suggestion(7) == nil, "moving on ends the rest")
+w.take(plan(at: t0 + 3500), login: "1:2", held: [], now: t0 + 5000)
+check(w.step(7)?.exerciseId == 5, "a plan that knows nothing of it leaves it alone")
+w.log(w.draft(7), for: 7, now: t0 + 6000)
+check(w.doneToday(7).map(\.exerciseId) == [5, 1] && w.summary(7, now: t0 + 61_000) == .init(seconds: 60, sets: 3, exercises: 2), "all of it counts")
+w.confirm(Set(w.outbox.map(\.receipt)))
+let onPhone = #"{"startedAt":\#(Int(t0 + 2000)),"at":\#(Int(t0 + 6000)),"exerciseId":5}"#
+w.pick(2, for: 7, now: t0 + 7000)
+w.take(plan(at: t0 + 8000, workout: onPhone), login: "1:2", held: [], now: t0 + 8000)
+check(w.step(7)?.exerciseId == 2, "the iPhone catching up doesn't pull them back")
+w.take(plan(at: t0 + 9000), login: "1:2", held: [], now: t0 + 9000)
+check(w.training.isEmpty, "ended on the iPhone, ended here")
+w = fresh(plan(at: t0 + 7000, workout: onPhone))
+check(w.step(7)?.exerciseId == 5 && w.setNumber(7) == 1, "started on the iPhone, here at the same exercise")
+w.finish(7, now: t0 + 9000)
+check(w.outbox.map { $0.finish?.personId } == [7], "finishing it ends the workout, and no routine")
+w.take(plan(at: t0 + 10_000, workout: onPhone), login: "1:2", held: [], now: t0 + 10_000)
+check(w.training.isEmpty, "and it stays finished")
+w = fresh(plan(at: t0, workout: #"{"startedAt":1,"at":1,"exerciseId":5}"#))
+check(w.training.isEmpty, "one left open days ago isn't one")
+
+print("Watch: another exercise during a routine")
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.pick(5, for: 7, now: t0 + 1000)
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.sets.last?.routineRun?.key == w.places[7]?.run?.key && w.sets.last?.routineRun?.stepId == nil && w.places[7]?.logged == [], "in the routine, at none of its steps")
+check(w.nextIndex(7) == 0, "next is back where they were")
+w.go(to: 0, for: 7, now: t0 + 3000)
+check(w.step(7)?.exerciseId == 1, "and goes there")
+w.pick(2, for: 7, now: t0 + 4000)
+check(w.places[7]?.index == 1 && w.places[7]?.exercise == nil, "one the routine has is its own step")
+w.expire(now: t0 + 4 * 3_600_000)
+check(w.training.isEmpty, "a workout nobody finished is let go")
+
+print("Watch: a timed routine")
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[1], for: 7, now: t0)
+func timed(_ now: Double) -> TimedRun { w.places[7]!.timed!.at(now) }
+check(w.training.count == 1 && w.step(7) == nil && timed(t0 + 4000).remaining(t0 + 4000) == 6000, "counts them in")
+check(w.places[7]!.timed!.changes(after: t0 + 1000) == [t0 + 10_000], "and taps the wrist when it starts, then waits")
+check(timed(t0 + 25_000).waits && timed(t0 + 25_000).elapsed(t0 + 25_000) == 15_000, "a step with no clock counts up")
+w.play(7, now: t0 + 40_000) { $0.done($1) }
+check(w.outbox.last?.routine?.timed?.seg == 2 && w.outbox.count == 1, "the iPhone hears where it is")
+check(w.places[7]!.timed!.changes(after: t0 + 41_000) == [t0 + 60_000, t0 + 90_000], "rest, then the plank, each on time")
+check(timed(t0 + 95_000).step.name == "Bench" && timed(t0 + 95_000).stepsDone == 2, "both run out by themselves")
+w.play(7, now: t0 + 65_000) { $0.togglePause($1) }
+check(timed(t0 + 500_000).remaining(t0 + 500_000) == 25_000, "paused, it stands still")
+w.play(7, now: t0 + 75_000) { $0.togglePause($1) }
+w.play(7, now: t0 + 76_000) { $0.addTime($1) }
+check(timed(t0 + 76_000).remaining(t0 + 76_000) == 54_000, "and carries on, with 30 more seconds")
+w.play(7, now: t0 + 77_000) { $0.skip($1) }
+check(timed(t0 + 77_000).stepsDone == 1 && timed(t0 + 77_000).step.name == "Bench", "skipping a countdown isn't doing it")
+w.play(7, now: t0 + 78_000) { $0.back($1) }
+check(timed(t0 + 78_000).step.name == "Plank", "Back at once is the step before")
+w.play(7, now: t0 + 120_000) { $0.done($1) } // the plank ran out at 108
+check(timed(t0 + 120_000).isOver && timed(t0 + 120_000).worked(t0 + 200_000) == 110_000, "finished, and the pause isn't counted")
+w.finishTimed(7, saving: true, now: t0 + 130_000)
+let saved = w.outbox.compactMap(\.set)
+check(saved.map(\.reps) == [15, 0, 0] && saved.map(\.durationSeconds) == [nil, 30, nil] && saved.map(\.elapsedSeconds) == [30, nil, 12], "saved as the review saves it")
+check(saved[1].clockTimed == true && saved[2].repsNotRecorded == true && saved[2].weightNotRecorded == true && saved[0].weightNotRecorded == nil, "what nobody knows is marked")
+check(saved[0].key.hasPrefix("review-") && saved[0].key.hasSuffix("-0") && saved[0].loggedAt == t0 + 40_000 && saved[0].routineRun?.stepId == 21, "each under the review's key, when it ended")
+check(w.training.isEmpty && w.outbox.contains { $0.finish != nil } && w.outbox.contains { $0.routine?.ended != nil }, "and the workout is over")
+
+let state = #"{"play":\#(circuit),"state":{"seg":3,"segStartedAt":\#(Int(t0 + 60_000)),"pausedAt":null,"extra":0,"startedAt":\#(Int(t0)),"pausedMs":0,"lastActionAt":\#(Int(t0 + 40_000)),"over":false,"endedAt":null,"results":{"0":{"seconds":30,"skipped":false,"endedAt":\#(Int(t0 + 40_000)),"clockTimed":false,"saved":true}},"undone":{}}}"#
+w = fresh(plan(at: t0 + 61_000, active: "a", timed: state))
+check(timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000 && w.title(7) == "Legs", "started on the iPhone, it runs on here")
+w.play(7, now: t0 + 95_000) { $0.end($1) }
+check(w.places[7]!.timed!.sets(for: 7, run: w.places[7]!.run!).map(\.exerciseId) == [2, 3], "a set already logged on the iPhone isn't saved twice")
+w.finishTimed(7, saving: false, now: t0 + 96_000)
+check(w.waiting == 0 && w.training.isEmpty, "not saving saves nothing")
+w = fresh(plan(at: t0 + 61_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#))
+check(w.training.count == 1 && timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000, "with other people in it, it is shown here too")
+w.play(7, now: t0 + 65_000) { $0.skip($1) }
+w.finishTimed(7, saving: true, now: t0 + 66_000)
+check(timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000 && w.outbox.isEmpty, "but only the iPhone moves it on, or saves it")
+w.finish(7, now: t0 + 67_000)
+check(w.training.isEmpty && w.outbox.isEmpty, "put away here, it carries on there")
+w.take(plan(at: t0 + 68_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#), login: "1:2", held: [], now: t0 + 68_000)
+check(w.training.isEmpty, "and doesn't come back")
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[1], for: 7, now: t0)
+check(timed(t0 + 5 * 3_600_000).state.endedAt == t0 + 10_000 && timed(t0 + 5 * 3_600_000).stepsDone == 0, "left waiting, it ends when they left")
+
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[1], for: 7, now: t0)
+w.play(7, now: t0 + 40_000) { $0.done($1) }
+w.play(7, now: t0 + 45_000) { $0.jump(to: 2, $1) }
+check(timed(t0 + 46_000).step.name == "Bench" && timed(t0 + 46_000).stepsDone == 1, "straight to a step from the list")
+w.play(7, now: t0 + 50_000) { $0.jump(to: 0, $1) }
+check(timed(t0 + 50_000).step.name == "Push-up" && timed(t0 + 50_000).stepsDone == 0, "and back to one, which is then done again")
+w.play(7, now: t0 + 60_000) { $0.done($1) }
+w.finishAndStart(w.person!.routines[0], for: 7, now: t0 + 61_000)
+check(w.title(7) == "Legs" && w.places[7]?.timed == nil && w.waiting == 1 && w.rest(7, now: t0 + 62_000) == nil, "starting another routine saves this one first")
+check(w.summary(7, now: t0 + 62_000).sets == 0, "and the new one starts from nothing")
+
+print("Watch: the iPhone player's own cases")
+struct PlayerCases: Decodable {
+    struct After: Decodable {
+        let seg: Int, segStartedAt: Double, paused: Bool, extra: Int, pausedMs: Double, over: Bool, endedAt: Double?
+        let results: [Int: TimedState.Result]? // after the last tap
+    }
+    enum Part: Decodable {
+        case tap(String), at(Double)
+        init(from decoder: Decoder) throws {
+            let value = try decoder.singleValueContainer()
+            if let tap = try? value.decode(String.self) { self = .tap(tap) } else { self = .at(try value.decode(Double.self)) }
+        }
+    }
+    struct Case: Decodable { let taps: [[Part]], after: [After] }
+    let startedAt: Double, play: WatchPlan.Play, cases: [Case]
+}
+let player = try! JSONDecoder().decode(PlayerCases.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
+for (i, one) in player.cases.enumerated() {
+    var run = TimedRun(player.play, at: player.startedAt), wrong: String?
+    for (parts, after) in zip(one.taps, one.after) {
+        guard case .tap(let tap) = parts[0], case .at(let ms) = parts[1] else { fatalError("not a tap") }
+        let now = player.startedAt + ms
+        switch tap {
+        case "done": run.done(now)
+        case "skip": run.skip(now)
+        case "back": run.back(now)
+        case "addTime": run.addTime(now)
+        case "pause": run.togglePause(now)
+        case "end": run.end(now)
+        default: run.catchUp(now)
+        }
+        let got = run.state
+        let same = got.seg == after.seg && got.segStartedAt - player.startedAt == after.segStartedAt && (got.pausedAt != nil) == after.paused
+            && got.extra == after.extra && got.pausedMs == after.pausedMs && got.over == after.over
+            && got.endedAt.map { $0 - player.startedAt } == after.endedAt && after.results.map { $0 == got.results } ?? true
+        if !same, wrong == nil { wrong = "after \(tap) at \(ms): \(got), not \(after)" }
+    }
+    check(wrong == nil, "case \(i + 1)\(wrong.map { ": " + $0 } ?? "")")
+}
+
+print("Watch: finding an exercise")
+struct Cases: Decodable {
+    struct Row: Decodable { let name: String, aliases: [String]?, isGlobal: Bool }
+    struct Search: Decodable { let term: String, expect: [String] }
+    let catalog: [Row], search: [Search]
+}
+let cases = try! JSONDecoder().decode(Cases.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+let own = Set(cases.catalog.filter { !$0.isGlobal }.map { $0.name.lowercased() })
+let library = cases.catalog.enumerated().map { i, row in
+    WatchPlan.Exercise(id: i, name: row.name, hold: false, bodyweight: false, aliases: row.aliases ?? [], muscles: [],
+                       hidden: row.isGlobal && own.contains(row.name.lowercased()))
+}
+for wanted in cases.search {
+    let found = ExerciseSearch.find(wanted.term, in: library).map(\.name)
+    check(found == wanted.expect, "\(wanted.term): \(found)")
+}
+let spoken = ["Lat Pulldown", "Push-up", "Émile Press"].enumerated().map {
+    WatchPlan.Exercise(id: $0.offset, name: $0.element, hold: false, bodyweight: false, aliases: [], muscles: ["Chest"], hidden: nil)
+}
+func heard(_ term: String) -> String? { ExerciseSearch.find(term, in: spoken).first?.name }
+check(heard("Lat pull down.") == "Lat Pulldown" && heard("pushups") == "Push-up" && heard("push ups") == "Push-up", "as dictation writes them")
+check(heard("emile") == "Émile Press" && ExerciseSearch.find("chest", in: spoken).count == 3 && heard("zzz") == nil && heard(" ") == nil, "accents, muscles, and nothing")
+
+print("iPhone: the queue")
+func item(_ key: String, _ at: Double = t0, undone: Bool = false, login: String = "1:2") -> WatchItem {
+    WatchItem(key: key, rev: undone ? 1 : 0, login: login, set: WatchSet(
+        key: key, personId: 7, exerciseId: 1, exerciseName: "Squat", unit: "lb", weight: 95, reps: 5,
+        durationSeconds: nil, loggedAt: at, routineRun: nil, undone: undone))
+}
+let ok = Data(#"{"set":{"id":55},"session":{"id":9}}"#.utf8)
+func kinds(_ q: inout WatchQueue, _ kind: String) -> [[String: Any]] { q.show(login: "1:2")[kind] as! [[String: Any]] }
+func shown(_ q: inout WatchQueue) -> [[String: Any]] { q.show(login: "1:2")["sets"] as! [[String: Any]] }
+
+var q = WatchQueue()
+check(q.receive(item("b", t0 + 1)) && q.receive(item("a")) && !q.receive(item("a")), "an item twice is one")
+check(q.next(login: "1:2")?.key == "a" && q.next(login: "9:9") == nil, "oldest first, and only for its own sign-in")
+check(shown(&q).first { $0["key"] as? String == "a" }?["savedId"] == nil, "an unsaved set has no id")
+q.markSent("a")
+let a = item("a").set!
+check(q.answer("a", .save(a), status: nil, body: nil) == .tryLater && q.next(login: "1:2")?.key == "a", "no answer: again")
+check(q.answer("a", .save(a), status: 503, body: nil) == .tryLater, "server busy: again")
+check(q.answer("a", .save(a), status: 401, body: nil) == .signedOut, "signed out: stop")
+_ = q.answer("a", .save(a), status: 200, body: ok)
+check(q.next(login: "1:2")?.key == "b", "saved: on to the next")
+check(shown(&q).contains { $0["savedId"] as? Int == 55 && $0["sessionId"] as? Int == 9 }, "the page hears its id")
+_ = q.receive(item("a", undone: true))
+check(q.next(login: "1:2")!.send == .delete(setId: 55), "undone after saving: deleted")
+q.forget(["a"])
+check(q.entries.count == 2, "the page can't forget an Undo it wasn't shown")
+_ = q.answer("a", .delete(setId: 55), status: 404, body: nil)
+_ = shown(&q)
+q.forget(["a"])
+check(q.entries.count == 1, "deleted, shown, forgotten")
+_ = q.receive(item("b", t0 + 1, undone: true))
+check(q.next(login: "1:2") == nil, "undone before it was sent: never sent")
+_ = q.receive(item("c", undone: true))
+check(q.next(login: "1:2")!.send == .save(item("c", undone: true).set!), "an Undo for a set the page took: found by its key, then deleted")
+_ = q.receive(item("d"))
+_ = q.answer("d", .save(item("d").set!), status: 400, body: nil)
+check(!shown(&q).isEmpty && q.next(login: "1:2")?.key == "c", "refused: left for the page, and the rest go on")
+_ = q.receive(WatchItem(key: "running:a", login: "1:2", running: WatchRunning(on: true, at: t0)))
+check(q.running?.on == true && q.entries.count == 3, "running is a fact, not an entry")
+
+print("iPhone: a set corrected on the Watch")
+func corrected(_ key: String, _ weight: Double, rev: Int) -> WatchItem {
+    var set = item(key).set!
+    (set.weight, set.rev) = (weight, rev)
+    return WatchItem(key: key, rev: rev, login: "1:2", set: set)
+}
+let row = Data(#"{"set":{"id":55,"weight":95.00,"reps":5,"durationSeconds":null},"session":{"id":9}}"#.utf8)
+var e = WatchQueue()
+_ = e.receive(item("a"))
+_ = e.receive(corrected("a", 100, rev: 1))
+check(e.next(login: "1:2")!.send == .save(corrected("a", 100, rev: 1).set!), "before it was sent, it is saved as corrected")
+_ = e.answer("a", .save(corrected("a", 100, rev: 1).set!), status: 200, body: row)
+check(e.next(login: "1:2")!.send == .edit(setId: 55, .init(weight: 100, reps: 5, seconds: nil)), "the server had the first one already: corrected there")
+check(kinds(&e, "sets")[0]["edited"] as? Bool == true, "and the page is told, should it get there first")
+_ = e.answer("a", .edit(setId: 55, .init(weight: 100, reps: 5, seconds: nil)), status: 200, body: nil)
+check(e.next(login: "1:2") == nil && kinds(&e, "sets")[0]["edited"] as? Bool == false, "once")
+_ = e.receive(corrected("z", 80, rev: 1))
+check(kinds(&e, "sets").first { $0["key"] as? String == "z" }?["sent"] as? Bool == true, "one the page took before may be saved already")
+let edit = WatchEdit(setId: 70, personId: 7, exerciseId: 1, exerciseName: "Squat", weight: 85, reps: 9, durationSeconds: nil, at: t0 - 1)
+_ = e.receive(WatchItem(key: "edit:70", rev: 1, login: "1:2", edit: edit))
+check(e.next(login: "1:2")!.send == .edit(setId: 70, .init(edit)) && kinds(&e, "edits")[0]["done"] as? Bool == false, "one logged on the iPhone, by its id")
+_ = e.answer("edit:70", .edit(setId: 70, .init(edit)), status: 404, body: nil)
+check(e.next(login: "1:2")?.key == "z" && kinds(&e, "edits")[0]["done"] as? Bool == true, "gone since: nothing left to correct")
+
+print("iPhone: what the Watch has in Apple Health")
+let hour = 3_600_000.0
+func records(_ all: (Double, Double?, WatchRecording.Outcome?)...) -> WatchQueue {
+    var q = WatchQueue()
+    for (i, r) in all.enumerated() {
+        _ = q.receive(WatchItem(key: "recording:\(i)", login: "1:2", recording: WatchRecording(from: t0 + r.0, to: r.1.map { t0 + $0 }, outcome: r.2)))
+    }
+    return q
+}
+func asked(_ q: WatchQueue, at: Double = hour) -> WatchQueue.OnWatch { q.onWatch(from: t0, to: t0 + hour, now: t0 + at) }
+check(asked(records()) == .no, "never heard from the Watch: the iPhone saves")
+check(asked(records((60_000, nil, nil))) == .notYet, "still recording: wait")
+check(asked(records((60_000, hour, .saved))) == .yes && asked(records((60_000, hour, .unsure))) == .yes, "saved, or perhaps: never twice")
+check(asked(records((60_000, hour, .failed))) == .no && asked(records((60_000, 90_000, .tooShort))) == .no, "not saved there: saved here")
+check(asked(records((hour, 2 * hour, .saved), (-hour, 0, .saved))) == .no, "the workouts either side of it don't count")
+check(asked(records((60_000, nil, nil)), at: 13 * hour) == .yes, "never said how it went: left alone")
+check(asked(records((-13 * hour, nil, nil))) == .no, "and one lost long before doesn't hold this one up")
+check(asked(records((60_000, hour, .failed), (60_000, nil, nil))) == .no, "its start arriving after its end")
+check(asked(records((10, nil, nil), (60_000, hour, .failed))) == .no, "a later one closes one a crash left open")
+var told = fresh(plan(at: t0))
+told.setRecording(from: t0)
+told.setRecording(from: t0, to: t0 + 1, outcome: .saved)
+told.setRecording(from: t0 + 2)
+check(told.outbox.compactMap { $0.recording?.outcome } == [.saved] && told.outbox.count == 2, "each is sent, in its latest form")
+let before = Data(#"{"entries":[],"receipts":[]}"#.utf8)
+check((try? JSONDecoder().decode(WatchQueue.self, from: before)) != nil, "a queue stored by an older Huddle still opens")
+
+q.prune(now: t0 + 40 * 86_400_000)
+check(q.entries.isEmpty, "month-old ones go")
+
+print("Words")
+check(Say.weight(102.5) == "102.5" && Say.weight(100) == "100" && Say.weight(88.18) == "88.18" && Say.clock(64) == "1:04", "numbers")
+check(Say.set(weight: 0, reps: 8, seconds: nil) == "BW × 8" && Say.set(weight: 25, reps: 0, seconds: 45) == "25 × 0:45", "sets")
+
+print(failures == 0 ? "All passed." : "\(failures) failed.")
+exit(failures == 0 ? 0 : 1)

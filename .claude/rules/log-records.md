@@ -26,6 +26,9 @@ predicates" on. What "volume" means and the shared fixture: `trends.md`.
 - They share maths through `prDetection.js#SET_MEASURE_VALUE` (imported, never copied) but stay two
   functions: the celebration must not depend on a cache that freezes offline.
 
+- **A SET with a distance is judged on Longest distance and Best pace alone**, never also time or volume
+  (`prDetection.js#isRecordMark`). One without still ranks on time. The first distance is quiet.
+
 ## One fold feeds every badge: `buildHistoryPrFlags(history, { liveSession, exerciseId })`
 
 - The `exerciseId` filter keeps the walk over `history` off the Log screen's hot path.
@@ -62,6 +65,7 @@ it works in all four connectivity modes.
 ## The "Last time" card's second page (best-volume workout)
 
 - **Display only**: `prefill` reads `lastSession` whichever page is up.
+- **In a self-paced routine with a target, Target is the first page**, and the card opens on it at each step.
 - Offered only when the two sessions differ; `bestVolumeSession` is null until two earlier sessions
   exist. `mergeBestVolumeSessionWithHistory` always returns one of its inputs.
 - **State follows the scroll** (`handleLastCardScroll`); `pagerScrollTarget` makes it ignore the

@@ -1,4 +1,4 @@
-import { comparableValue, epley, isBetterRecord, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isBetterRecord, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -12,6 +12,7 @@ export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSes
     lastSession: deriveLastSession(history, exerciseId, excludeSessionId),
     best: deriveBest(history, exerciseId),
     heaviestWeightLb: deriveHeaviestWeightLb(history, exerciseId),
+    ...deriveDistanceBests(history, exerciseId),
     ...deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSessionStartedAt),
   };
 }
@@ -52,16 +53,36 @@ function findEntry(session, exerciseId) {
 }
 
 // Most recent *other* session (history is already ordered most-recent-first by the backend)
-// whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion.
-function deriveLastSession(history, exerciseId, excludeSessionId) {
+// whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion, and its
+// choice to pass over a workout with no numbers in it (a timed routine saved without any) while an
+// earlier one has some: "Last time" is there to be beaten, and "— — —" hid the useful one.
+export function deriveLastSession(history, exerciseId, excludeSessionId) {
+  let withoutNumbers = null;
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
     const entry = findEntry(session, exerciseId);
-    if (entry) {
-      return { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
-    }
+    if (!entry) continue;
+    const last = { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
+    if (entry.sets.some(setHasNumbers)) return last;
+    withoutNumbers ??= last;
   }
-  return null;
+  return withoutNumbers;
+}
+
+// The latest set with its weight recorded and the latest with its reps recorded, from any workout
+// but the one in view: what the Log fields fall back to when the last workout has neither
+// (formulas.js#computePrefillDraft). Each is a set or null; `history` is newest first.
+export function lastKnownNumbers(history, exerciseId, excludeSessionId) {
+  let weighed = null;
+  let counted = null;
+  for (const session of history || []) {
+    if (excludeSessionId && session.id === excludeSessionId) continue;
+    const sets = [...(findEntry(session, exerciseId)?.sets ?? [])].reverse();
+    weighed ??= sets.find((s) => !s.weightNotRecorded) ?? null;
+    counted ??= sets.find((s) => !s.repsNotRecorded) ?? null;
+    if (weighed && counted) break;
+  }
+  return { weighed, counted };
 }
 
 // Fold sets known only to this client -- optimistic rows and still-queued outbox writes -- into a
@@ -178,6 +199,64 @@ function deriveHeaviestWeightLb(history, exerciseId) {
     }
   }
   return heaviest;
+}
+
+// Cardio's two records (V178), each naming the set behind it: { distance, distanceUnit,
+// durationSeconds, sessionStartedAt }, the server's DistanceBestDto. One rule everywhere one is chosen:
+// the higher value, then the better other half (the faster of two equal distances, the farther of two
+// equal paces), then the earlier set (StatsService#longestDistance, #bestPace).
+const DISTANCE_RANK = {
+  longestDistance: { value: distanceMeasure, beats: (a, b) => a.durationSeconds < b.durationSeconds },
+  bestPace: { value: speedMeasure, beats: (a, b) => distanceMeasure(a) > distanceMeasure(b) },
+};
+
+// `b` when it takes the record from `a`; a full tie leaves it with `a`.
+export function betterDistanceBest(type, a, b) {
+  const { value, beats } = DISTANCE_RANK[type];
+  const next = value(b);
+  if (next == null) return a ?? null;
+  const held = value(a);
+  if (held == null || next > held) return b;
+  return next === held && beats(b, a) ? b : a;
+}
+
+export function distanceBestOf(set, sessionStartedAt) {
+  return {
+    distance: Number(set.distance),
+    distanceUnit: set.distanceUnit,
+    durationSeconds: set.durationSeconds,
+    sessionStartedAt,
+  };
+}
+
+function deriveDistanceBests(history, exerciseId) {
+  let longestDistance = null;
+  let bestPace = null;
+  // Oldest first, so the earlier of two equal sets keeps the record.
+  for (const session of [...(history || [])].reverse()) {
+    for (const set of findEntry(session, exerciseId)?.sets ?? []) {
+      if (!ranksOnValue(set) || distanceMeasure(set) == null) continue;
+      const candidate = distanceBestOf(set, session.startedAt);
+      longestDistance = betterDistanceBest('longestDistance', longestDistance, candidate);
+      bestPace = betterDistanceBest('bestPace', bestPace, candidate);
+    }
+  }
+  return { longestDistance, bestPace };
+}
+
+// The two records against everything the device knows: the summary's, history's, and the sets on screen
+// that haven't synced. Maxes throughout, for every reason given at mergeBestWithLocalSets and at the two
+// merges below.
+export function effectiveDistanceBests(summary, derivedSummary, sets, localSessionStartedAt) {
+  const best = (type) => {
+    let merged = betterDistanceBest(type, summary?.[type] ?? null, derivedSummary?.[type] ?? null);
+    for (const set of sets || []) {
+      if (!ranksOnValue(set) || distanceMeasure(set) == null) continue;
+      merged = betterDistanceBest(type, merged, distanceBestOf(set, localSessionStartedAt ?? new Date().toISOString()));
+    }
+    return merged;
+  };
+  return { longestDistance: best('longestDistance'), bestPace: best('bestPace') };
 }
 
 // Biggest single-session volume for this exercise across every session OTHER than the one in
@@ -321,6 +400,8 @@ function isUsableLastSession(last) {
 //
 //   - Same session on both sides: the summary's copy, i.e. exactly what the card showed before this.
 //     Two copies of one workout fetched at different moments cannot be ranked by freshness.
+//   - A session with numbers beats one with none, however recent (deriveLastSession's rule): a
+//     summary cached before the server passed over such workouts still names one.
 //   - A strict `>` on startedAt, so a tie between two sessions also keeps the summary's.
 //   - The Free-tier window can only make history MISS a session, never be ahead of the summary, so
 //     a more recent summary session wins and nothing a Free household knows is hidden by this.
@@ -333,6 +414,10 @@ export function mergeLastSessionWithHistory(lastSession, historyLastSession) {
   if (!isUsableLastSession(historyLastSession)) return lastSession ?? null;
   if (!isUsableLastSession(lastSession)) return historyLastSession;
   if (historyLastSession.sessionId === lastSession.sessionId) return lastSession;
+  const historyHasNumbers = historyLastSession.sets.some(setHasNumbers);
+  if (historyHasNumbers !== lastSession.sets.some(setHasNumbers)) {
+    return historyHasNumbers ? historyLastSession : lastSession;
+  }
   return Date.parse(historyLastSession.startedAt) > Date.parse(lastSession.startedAt) ? historyLastSession : lastSession;
 }
 

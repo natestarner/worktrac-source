@@ -1,5 +1,6 @@
 package com.worktrac.backend.stats;
 
+import com.worktrac.backend.workoutset.SetDistance;
 import com.worktrac.backend.workoutset.WorkoutSet;
 import org.springframework.stereotype.Component;
 
@@ -29,17 +30,73 @@ public class SetMeasures {
     // Whether a set competes for the records ranked by comparableValue (est. 1RM, Longest time). A
     // weight or reps not recorded ranks for nothing (its 0 means "unknown", not bodyweight or a failed set). A Countdown's hold
     // DOES rank on its time (Nate, Dec 8: the review lets the time be lowered, so one left as it is
-    // was held for the whole countdown). Mirrored by formulas.js#ranksOnValue and pinned by the shared
-    // set-measure cases.
+    // was held for the whole countdown). A lift with 0 reps never does: it is a failed attempt, and
+    // 1,000 lb x 0 took the PR for top weight and est. 1RM (Duet, 2026-12-25). Mirrored by
+    // formulas.js#ranksOnValue and pinned by the shared set-measure cases.
     public static boolean ranksOnValue(WorkoutSet set) {
-        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded();
+        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
+    }
+
+    // A hold carries reps 0, so its time is what says it was done.
+    private static boolean didWork(WorkoutSet set) {
+        return set.getDurationSeconds() != null || set.getReps() > 0;
     }
 
     // Whether a set competes for the records ranked by its load (top weight, Heaviest load held,
-    // best set volume) and adds to volume. A Countdown's load still counts; an unknown weight never
-    // does. Mirrored by formulas.js#ranksOnWeight.
+    // best set volume) and adds to volume. A Countdown's load still counts; an unknown weight, or one
+    // never lifted (0 reps), does not. Mirrored by formulas.js#ranksOnWeight.
     public static boolean ranksOnWeight(WorkoutSet set) {
-        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded();
+        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
+    }
+
+    // How far a set went, in whole hundred-thousandths of a meter: every stored distance is hundredths of
+    // a unit, and this is the largest measure that holds a hundredth of a mile, a kilometer and a meter
+    // exactly. So miles and kilometers rank against each other with no rounding, and the client's figure
+    // is the same number. Null when the set has none. Mirrored by formulas.js#distanceMeasure.
+    public static Long distance(WorkoutSet set) {
+        return set.getDurationSeconds() == null ? null : distance(set.getDistance(), set.getDistanceUnit());
+    }
+
+    static Long distance(BigDecimal distance, String unit) {
+        if (distance == null || unit == null) {
+            return null;
+        }
+        long perHundredth = switch (unit) {
+            case SetDistance.MILES -> 1_609_344L;
+            case SetDistance.KILOMETERS -> 1_000_000L;
+            case SetDistance.METERS -> 1_000L;
+            default -> 0L;
+        };
+        return perHundredth == 0 ? null : distance.movePointRight(2).longValue() * perHundredth;
+    }
+
+    // What Best pace (Best speed on a bike) ranks by: distance over time, higher is better. Null for a
+    // set too short to count, which is under 1 mile, 1 kilometer or 500 meters by the unit it was entered
+    // in, so a 100 meter sprint doesn't hold the record over every run. Mirrored by formulas.js#speedMeasure.
+    public static Double speed(WorkoutSet set) {
+        return speed(set.getDistance(), set.getDistanceUnit(), set.getDurationSeconds());
+    }
+
+    static Double speed(BigDecimal distance, String unit, Integer durationSeconds) {
+        Long measured = distance(distance, unit);
+        if (measured == null || durationSeconds == null || durationSeconds < 1) {
+            return null;
+        }
+        long least = switch (unit) {
+            case SetDistance.MILES -> 160_934_400L;
+            case SetDistance.KILOMETERS -> 100_000_000L;
+            default -> 50_000_000L;
+        };
+        return measured < least ? null : measured.doubleValue() / durationSeconds;
+    }
+
+    // Whether a set has a number to show as "Last time": its time, its reps, or a load. One saved from a
+    // timed routine with none of them has none, and a load of 0 is only "bodyweight", so without reps it
+    // says nothing either. Mirrored by formulas.js#setHasNumbers and pinned by the shared set-measure
+    // cases.
+    public static boolean hasNumbers(WorkoutSet set) {
+        return set.getDurationSeconds() != null || !set.isRepsNotRecorded()
+                || (!set.isWeightNotRecorded() && set.getWeight().signum() != 0);
     }
 
     // A set's active time (Trends' Time, the consistency grid's minutes): a hold's seconds, or the time

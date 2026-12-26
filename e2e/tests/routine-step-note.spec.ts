@@ -51,6 +51,7 @@ for (const [label, size, underName] of [
     await expect(row).toContainText('Until done');
     await expect(note).toHaveText(NOTE);
 
+    const pictureBox = (await row.locator('.exercise-thumb').boundingBox())!;
     const rowBox = (await row.boundingBox())!;
     const nameBox = (await name.boundingBox())!;
     const noteBox = (await note.boundingBox())!;
@@ -62,11 +63,11 @@ for (const [label, size, underName] of [
       return parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
     });
     expect(noteBox.height).toBeGreaterThan(lineHeight * 1.5);
-    // Where the note's TEXT starts: its box always begins at the row's edge; on wider screens its
-    // left padding moves the text past the picture to the name.
+    // Where the note's TEXT starts: on wider screens its left padding moves the text past the
+    // picture to the name.
     const textLeft = await note.evaluate(
       (el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft),
     );
-    expect(Math.abs(textLeft - (underName ? nameBox.x : rowBox.x))).toBeLessThanOrEqual(2);
+    expect(Math.abs(textLeft - (underName ? nameBox.x : pictureBox.x))).toBeLessThanOrEqual(2);
   });
 }

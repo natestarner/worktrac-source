@@ -1,0 +1,208 @@
+// What the iPhone tells the Apple Watch: who is training, their routines, every exercise there is, and the
+// numbers already filled in for each set. The Watch works from this alone, with the phone locked and this
+// page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
+//
+// Built from what this device already holds, so it is the same in every connectivity mode.
+import { convertWeight } from './formulas';
+import { searchable } from './exerciseSearch';
+import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
+import { isTempSetId, resolveSetId } from '../lib/setIdMap';
+import { drawingKeyOf } from './exerciseImage';
+import { isBodyweightLoad } from './exerciseLoad';
+import { exerciseMuscles, muscleName } from './muscles';
+import { recentExerciseIds } from './recentExercises';
+import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
+import { formatTarget } from './formatSet';
+import { resolveRestTargetSeconds } from './restTarget';
+import { watchPlay } from './watchTimed';
+
+export const WATCH_PLAN_VERSION = 1;
+
+// iOS caps what it hands a Watch at 256 KB. Numbers go along for the exercises someone is likely to
+// pick; any other still opens, and starts from nothing.
+const EXERCISES_WITH_NUMBERS = 100;
+// Shared out where there are many people, such as a trainer's clients.
+const NUMBERS_IN_ALL = 1500;
+const RECENT_SHOWN = 12;
+// A glance on a wrist, not the whole of a long note.
+const NOTE_LENGTH = 280;
+
+// The numbers the Watch fills in come from the same two places as the Log screen's
+// (formulas.js#computePrefillDraft): last time's sets, then today's last one. It gets both lists and
+// walks them itself, since it logs sets this page doesn't know about yet.
+const inUnit = (weight, from, unit) => Math.round((convertWeight(Number(weight ?? 0), from || 'lb', unit) ?? 0) * 100) / 100;
+const setFacts = (unit) => (set) => ({
+  weight: inUnit(set.weight, set.unit, unit),
+  reps: set.reps ?? 0,
+  seconds: set.durationSeconds ?? null,
+  // Tells the Watch which of these it logged itself.
+  at: loggedAt(set),
+});
+// Today's can be corrected on the Watch, by their id, where this page has it. Not one in another unit: the
+// Watch works in this one.
+const todayFacts = (unit) => (set) => {
+  const id = resolveSetId(set.id);
+  return { ...setFacts(unit)(set), ...(id != null && !isTempSetId(id) && (set.unit || 'lb') === unit ? { id } : {}) };
+};
+// With the server's id where there is one, so the Watch knows it when it deletes that set.
+const stepSet = ({ id, stepId }) => {
+  const setId = resolveSetId(id);
+  return { id: String(id), stepId, ...(isTempSetId(setId) ? {} : { setId }) };
+};
+const noteOf = (note) => {
+  const text = (note ?? '').trim();
+  return text ? { note: text.length > NOTE_LENGTH ? `${text.slice(0, NOTE_LENGTH - 1).trimEnd()}…` : text } : {};
+};
+const loggedAt = (set) => Date.parse(set.createdAt ?? set.loggedAt) || null;
+
+const known = (id) => !isTempExerciseId(resolveExerciseId(id));
+
+/** Every exercise the Watch can find, with what it is found by (exerciseSearch.js). */
+export function watchExercises(exercises) {
+  const found = new Set(searchable(exercises));
+  return exercises.filter((e) => known(e.id)).map((e) => ({
+    id: resolveExerciseId(e.id),
+    name: e.name,
+    hold: e.trackingType === 'duration',
+    bodyweight: isBodyweightLoad(e.loadType),
+    aliases: e.aliases ?? [],
+    muscles: exerciseMuscles(e).primary.map(muscleName).filter(Boolean),
+    ...(drawingKeyOf(e) ? { image: drawingKeyOf(e) } : {}),
+    // Behind the household's own of the same name: known, but never listed.
+    ...(found.has(e) ? {} : { hidden: true }),
+  }));
+}
+
+// For each exercise, last time's sets and what came after it that day. One walk over a History that is
+// already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one).
+function lastTimes(history, liveSessionId) {
+  const found = new Map();
+  for (const session of history ?? []) {
+    if (liveSessionId && session.id === liveSessionId) continue;
+    (session.entries ?? []).forEach((entry, i) => {
+      const id = resolveExerciseId(entry.exerciseId);
+      if (!found.has(id)) found.set(id, { sets: entry.sets ?? [], then: session.entries[i + 1]?.exerciseId ?? null });
+    });
+  }
+  return found;
+}
+
+function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
+  const last = lastTimes(history, liveSessionId);
+  const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets]));
+  const wanted = [...new Set([...today.keys(), ...ids, ...last.keys(), ...notes.keys()])].filter(known).slice(0, most);
+  const facts = {};
+  for (const id of wanted) {
+    if (!last.has(id) && !today.has(id) && !notes.has(id)) continue;
+    const { sets = [], then = null } = last.get(id) ?? {};
+    facts[id] = {
+      last: sets.map(setFacts(unit)),
+      today: (today.get(id) ?? []).map(todayFacts(unit)),
+      then: then != null && known(then) ? resolveExerciseId(then) : null,
+      ...noteOf(notes.get(id)),
+    };
+  }
+  return facts;
+}
+
+// The workout under way, routine or not, and the exercise it is at.
+function workoutNow(session, entries) {
+  if (!session) return null;
+  let latest = null;
+  for (const entry of entries) {
+    if (!known(entry.exerciseId)) continue;
+    for (const set of entry.sets) {
+      const at = loggedAt(set);
+      if (at && !(at <= latest?.at)) latest = { at, exerciseId: resolveExerciseId(entry.exerciseId) };
+    }
+  }
+  return latest && { startedAt: Date.parse(session.startedAt) || latest.at, ...latest };
+}
+
+/** A routine the Watch can run: every exercise known to the server. */
+export function runsOnWatch(routine) {
+  const steps = routine?.exercises ?? [];
+  return steps.length > 0 && steps.every((s) => known(s.exerciseId));
+}
+
+function aimsOf(step, exercise, unit) {
+  const target = stepTarget(step, exercise);
+  if (!target) return { target: null };
+  return {
+    target: stepTargetText(step, exercise),
+    sets: target.count,
+    aims: target.sets.map((t) => ({
+      weight: t.targetWeight == null ? null : inUnit(t.targetWeight, t.targetUnit, unit),
+      reps: t.targetReps,
+    })),
+  };
+}
+
+function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
+  const timed = playsTimed && isTimedRoutine(routine);
+  const steps = routine.exercises.map((step) => {
+    const exerciseId = resolveExerciseId(step.exerciseId);
+    const exercise = exercisesById[exerciseId] ?? exercisesById[step.exerciseId];
+    return {
+      stepId: step.id ?? null,
+      exerciseId,
+      name: step.exerciseName ?? exercise?.name ?? 'Exercise',
+      hold: exercise?.trackingType === 'duration',
+      bodyweight: isBodyweightLoad(exercise?.loadType),
+      // An untimed routine's target also says how many sets and what each starts from, which the Watch
+      // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
+      // that is for every set.
+      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit)),
+      ...noteOf(step.note),
+    };
+  });
+  return {
+    id: routine.id,
+    name: routine.name,
+    lastDone: Date.parse(routine.lastDoneAt) || null,
+    // Started on the Watch, any of them is for one person. A family starts one together on a bigger screen.
+    steps: timed ? [] : steps,
+    play: timed ? watchPlay(routine, { personId: person.id, unit, exerciseOf: (id) => exercisesById[resolveExerciseId(id)] }) : null,
+  };
+}
+
+/**
+ * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps,
+ * sets }), or null; `timed` the player's run when they are in it (watchTimed.js#watchTimedFor); `routines`
+ * the ones they could start; `notes` their own words, by exercise; `playsTimed` whether this household has the timed player;
+ * `peopleCount` how many people the plan is for.
+ */
+export function watchPerson({
+  person, color, unit, active, timed = null, routines, history, session = null, entries = [], exercises = [],
+  favorites = [], starters = [], notes = {}, playsTimed = false, peopleCount = 1,
+}) {
+  const exercisesById = Object.fromEntries(exercises.map((e) => [e.id, e]));
+  const usable = routines.filter(runsOnWatch);
+  const current = active?.run ? usable.find((r) => String(r.id) === String(active.run.routineId)) : null;
+  const inPlayer = !!current && playsTimed && isTimedRoutine(current);
+  const recent = recentExerciseIds(history).filter(known).map(resolveExerciseId);
+  const liked = favorites.filter(known).map(resolveExerciseId);
+  const shown = recent.slice(0, RECENT_SHOWN);
+  const ids = [...usable.flatMap((r) => r.exercises.map((s) => resolveExerciseId(s.exerciseId))), ...shown, ...liked];
+  return {
+    id: person.id,
+    name: person.name,
+    color,
+    weightStep: Number(person.weightIncrement ?? 2.5),
+    secondsStep: Number(person.durationIncrementSeconds ?? 5),
+    rest: person.restTimerEnabled !== false,
+    restTarget: resolveRestTargetSeconds({ person }),
+    active: current && (!inPlayer || timed)
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).map(stepSet), timed: inPlayer ? timed : null }
+      : null,
+    workout: workoutNow(session, entries),
+    // In the order the picker shows them.
+    lists: [
+      { title: 'Recent', ids: shown },
+      { title: 'Favorites', ids: liked.filter((id) => !shown.includes(id)) },
+      { title: 'Start with one of these', ids: shown.length || liked.length ? [] : starters.filter(known) },
+    ].filter((list) => list.ids.length > 0),
+    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
+    routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed })),
+  };
+}

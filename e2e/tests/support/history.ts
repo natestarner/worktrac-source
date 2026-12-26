@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // History's two actions (Log a past workout, Export data) live in its "History actions" (···) sheet
 // since Duet loop 4. Opens the sheet if it isn't open and returns the named action inside it. A click
@@ -50,4 +50,57 @@ export async function openLogPastWorkout(page: Page) {
 export async function closeHistoryMenu(page: Page) {
   await page.keyboard.press('Escape');
   await expect(historyMenu(page)).toBeHidden();
+}
+
+// The card at the top of Log while a past workout is added or edited (PastWorkoutHeader.jsx).
+export async function expectEditingPastWorkout(page: Page) {
+  await expect(pastWorkout(page)).toBeVisible();
+}
+
+export function pastWorkout(page: Page) {
+  return page.locator('.past-workout');
+}
+
+export async function showWholePastWorkout(page: Page) {
+  const back = page.getByRole('button', { name: '← Log' });
+  if (await back.isVisible()) await back.click();
+  await expect(pastWorkout(page).getByText(/^(Past workout|Workout in progress)$/)).toBeVisible();
+}
+
+export function dateAndTime(page: Page) {
+  return page.getByRole('dialog', { name: 'Date and time' });
+}
+
+// Picks the day ("2026-01-15") in a sheet that asks when a workout was (WorkoutWhen.jsx): Day opens the
+// calendar, this pages back to the month and taps the day, which closes it.
+export async function pickWorkoutDay(sheet: Locator, iso: string) {
+  const [year, month, day] = iso.split('-').map(Number);
+  const name = new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const calendar = sheet.getByRole('grid');
+  if (!(await calendar.isVisible())) await sheet.getByRole('button', { name: /^Day/ }).click();
+  await expect(calendar).toBeVisible();
+  const target = calendar.getByRole('button', { name: new RegExp(`${name}\\b`) });
+  for (let back = 0; back < 24 && !(await target.isVisible()); back += 1) {
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+  }
+  await target.click();
+  await expect(calendar).toBeHidden();
+}
+
+// Opens the edited workout's Date and time sheet. With an exercise open the card is only its day and
+// Done, so this goes back to the Log page first.
+export async function openDateAndTime(page: Page) {
+  await showWholePastWorkout(page);
+  await page.getByRole('button', { name: /^Change date and time/ }).click();
+  await expect(dateAndTime(page)).toBeVisible();
+  return dateAndTime(page);
+}
+
+// Saves the open sheet and returns the server's answer.
+export async function saveDateAndTime(page: Page) {
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && /\/api\/sessions\/\d+$/.test(r.url()),
+  );
+  await dateAndTime(page).getByRole('button', { name: 'Save' }).click();
+  return saved;
 }

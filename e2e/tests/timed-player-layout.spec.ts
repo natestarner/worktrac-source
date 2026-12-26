@@ -19,7 +19,7 @@ const SIZES = [
 ];
 
 function personPill(page: Page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
 async function startFamilyRun(page: Page, request: Parameters<typeof registerHousehold>[1], people: string[]) {

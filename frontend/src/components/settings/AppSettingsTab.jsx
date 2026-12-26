@@ -29,6 +29,8 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ImportDataModal from './ImportDataModal';
 import AiConnectionsSection from './AiConnectionsSection';
 import TrainerMessagesSection from './TrainerMessagesSection';
+import HealthSection, { healthValue, useHealthAccess } from './HealthSection';
+import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
@@ -61,6 +63,8 @@ export default function AppSettingsTab() {
   // Anyone a trainer can remind: not the owner, and only a login that is a person, on a plan with it.
   const hearsFromTrainer = !isOwner && selfPersonId != null && planIncludes(plan, 'CLIENT_REMINDERS');
   const { data: trainerMessages } = useTrainerMessages(hearsFromTrainer);
+  const [healthAccess, setHealthAccess] = useHealthAccess();
+  const { saving: healthSaving } = useHealthSaving();
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm } = useUI();
@@ -487,6 +491,12 @@ export default function AppSettingsTab() {
         </Card>
       ),
     },
+    healthAccess !== 'none' && writablePeople.length > 0 && {
+      id: 'health',
+      title: 'Apple Health',
+      value: healthValue(healthAccess, healthSaving.personId, writablePeople),
+      body: <HealthSection people={writablePeople} access={healthAccess} onAccess={setHealthAccess} />,
+    },
     {
       id: 'tags',
       title: 'Tags',
@@ -737,11 +747,12 @@ function SwitchRow({ label, children }) {
 
 const explainStyle = { fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 };
 
-// Two of these render per person: a row label beside a compact SegmentedToggle.
+// Two of these render per person: a row label beside a compact SegmentedToggle, or above it on a
+// narrow phone (.settings-pill-row).
 function IncrementPills({ rowLabel, options, selected, onSelect, disabled, online }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <div style={{ fontSize: 14, color: 'var(--color-muted)', flexShrink: 0 }}>{rowLabel}</div>
+    <div className="settings-pill-row">
+      <div className="settings-pill-label">{rowLabel}</div>
       <SegmentedToggle
         ariaLabel={rowLabel}
         className="seg-compact"

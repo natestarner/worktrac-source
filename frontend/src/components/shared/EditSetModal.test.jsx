@@ -1,5 +1,5 @@
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import { LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
@@ -78,6 +78,63 @@ describe('EditSetModal', () => {
 
     await waitFor(() => expect(editSet).toHaveBeenCalledWith(55, { weight: 225, reps: 5, durationSeconds: null }));
     expect(onSaved).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Weight (lb)', 'Enter a weight', '140', { weight: 140, reps: 5 }],
+    ['Reps', 'Enter reps', '3', { weight: 135, reps: 3 }],
+  ])('an emptied %s asks for its number instead of saving 0', async (label, ask, typed, saved) => {
+    const set = { id: 55, weight: 135, reps: 5, unit: 'lb' };
+    renderWithQuery(<EditSetModal set={set} personId={7} exerciseId={1} sessionId={101} onClose={onClose} onSaved={onSaved} />);
+    const box = screen.getByLabelText(label);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    expect(screen.getByRole('button', { name: ask })).toBeDisabled();
+    fireEvent.blur(box);
+    expect(screen.getByRole('button', { name: ask })).toBeDisabled();
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: typed } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(editSet).toHaveBeenCalledWith(55, { ...saved, durationSeconds: null }));
+  });
+
+  // A screen reader can press Save with the box still focused: the old number was saved.
+  it('never saves the old number while a new one is still being typed', async () => {
+    const set = { id: 55, weight: 135, reps: 5, unit: 'lb' };
+    renderWithQuery(<EditSetModal set={set} personId={7} exerciseId={1} sessionId={101} onClose={onClose} onSaved={onSaved} />);
+    const box = screen.getByLabelText('Weight (lb)');
+    act(() => box.focus());
+    fireEvent.change(box, { target: { value: '140' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSaved).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(editSet).toHaveBeenCalledWith(55, { weight: 140, reps: 5, durationSeconds: null }));
+  });
+
+  it('+ and - on an emptied box step from the number the set was logged with', () => {
+    const set = { id: 55, weight: 135, reps: 5, unit: 'lb' };
+    renderWithQuery(<EditSetModal set={set} personId={7} exerciseId={1} sessionId={101} onClose={onClose} onSaved={onSaved} />);
+    const box = screen.getByLabelText('Reps');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByTitle('Increase Reps'));
+    expect(box).toHaveValue('6');
+  });
+
+  it('emptied added weight on a bodyweight move saves none', async () => {
+    const set = { id: 55, weight: 25, reps: 5, unit: 'lb' };
+    renderWithQuery(
+      <EditSetModal set={set} personId={7} exerciseId={1} sessionId={101} loadType="bodyweight" onClose={onClose} onSaved={onSaved} />,
+    );
+    const box = screen.getByLabelText('Added (lb)');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
+    expect(box).toHaveValue('0');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(editSet).toHaveBeenCalledWith(55, { weight: 0, reps: 5, durationSeconds: null }));
   });
 
   // Editing a not-yet-synced set used to remove and re-dispatch its pending create -- which always
@@ -215,7 +272,7 @@ describe('EditSetModal negative values', () => {
   // Same reasoning as the log screen: EditSetRequest declares @DecimalMin("0") / @Min(0), so a
   // negative reaches the server as a 400 -- and a definitive 4xx permanently DISCARDS a durable
   // write rather than bouncing it back to be fixed. The correction would simply vanish.
-  it('clamps a typed negative weight to zero', async () => {
+  it('does not take a typed negative weight', async () => {
     renderWithQuery(
       <EditSetModal
         set={{ id: 55, weight: 135, reps: 5, unit: 'lb' }}
@@ -235,11 +292,11 @@ describe('EditSetModal negative values', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
-      expect(editSet).toHaveBeenCalledWith(55, { weight: 0, reps: 5, durationSeconds: null }),
+      expect(editSet).toHaveBeenCalledWith(55, { weight: 135, reps: 5, durationSeconds: null }),
     );
   });
 
-  it('clamps typed negative reps to zero', async () => {
+  it('does not take typed negative reps', async () => {
     renderWithQuery(
       <EditSetModal
         set={{ id: 55, weight: 135, reps: 5, unit: 'lb' }}
@@ -259,7 +316,44 @@ describe('EditSetModal negative values', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
-      expect(editSet).toHaveBeenCalledWith(55, { weight: 135, reps: 0, durationSeconds: null }),
+      expect(editSet).toHaveBeenCalledWith(55, { weight: 135, reps: 5, durationSeconds: null }),
     );
+  });
+});
+
+describe('EditSetModal, cardio with a distance', () => {
+  const run = { id: 55, weight: 0, reps: 0, durationSeconds: 1668, unit: 'lb' };
+  const open = (set) =>
+    renderWithQuery(
+      <EditSetModal set={set} personId={7} exerciseId={5} sessionId={101} loadType="bodyweight" distanceStyle="pace" distanceUnit="mi" onClose={vi.fn()} onSaved={vi.fn()} />,
+    );
+  const type = (value) => {
+    const box = screen.getByLabelText(/Distance/);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value } });
+    fireEvent.blur(box);
+  };
+  const saved = () => editSet.mock.calls.at(-1)?.[1];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    editSet.mockResolvedValue({});
+  });
+
+  it('adds a distance to an old run', async () => {
+    open(run);
+    expect(screen.getByText('Leave distance empty to keep just the time')).toBeInTheDocument();
+    type('3.1');
+    expect(screen.getByText('8:58 /mi')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved()).toMatchObject({ durationSeconds: 1668, distance: 3.1, distanceUnit: 'mi' }));
+  });
+
+  it('takes one off by sending 0, in the unit it was logged in', async () => {
+    open({ ...run, distance: 5, distanceUnit: 'km' });
+    expect(screen.getByLabelText('Distance (km)')).toHaveValue('5');
+    type('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved()).toMatchObject({ distance: 0, distanceUnit: 'km' }));
   });
 });

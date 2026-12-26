@@ -1,6 +1,6 @@
 import { toLocalDateStr, toLocalTimeStr } from './datetime';
 
-// The past-session frame's End field: a time of day, read against the workout's start.
+// The End field of a past workout's Date and time sheet: a time of day, read against the workout's start.
 //
 // One field, no second date: an end at or after the start's time is that day; an earlier one is the
 // next day ("11:30 PM to 12:40 AM") when that makes the workout NEXT_DAY_LIMIT or shorter. Further

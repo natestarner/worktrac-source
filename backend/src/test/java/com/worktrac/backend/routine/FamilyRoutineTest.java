@@ -638,10 +638,519 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
         }
     }
 
+    // ── a different target each round (V176) ───────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("a different target for each round")
+    class TargetSets {
+
+        private Map<String, Object> set(Number weight, Integer reps) {
+            Map<String, Object> set = target(0, weight, reps);
+            set.remove("stepId");
+            return set;
+        }
+
+        @SafeVarargs
+        private Map<String, Object> withSets(Map<String, Object> row, Map<String, Object>... sets) {
+            Map<String, Object> copy = new HashMap<>(row);
+            copy.put("targetSets", List.of(sets));
+            return copy;
+        }
+
+        /** Nate's two steps, the first at 95 x 12, 115 x 10, 135 x 8. */
+        private JsonNode pyramid(Boolean family) throws Exception {
+            earlyAccess(true);
+            return json(create(ownerToken, ownerPersonId, body("Pyramid", family, List.of(
+                    withSets(row(null, exerciseIds.get(0), 95, 12), set(95, 12), set(115, 10), set(135, 8)),
+                    row(null, exerciseIds.get(1), 50, 10))))
+                    .andExpect(status().isOk()));
+        }
+
+        private JsonNode step(String token, long personId, long routineId, int index) throws Exception {
+            return find(list(token, personId), routineId).get("exercises").get(index);
+        }
+
+        private String text(JsonNode step) {
+            StringBuilder out = new StringBuilder();
+            for (JsonNode set : step.get("targetSets")) {
+                out.append(set.get("targetWeight").isNull() ? "-" : set.get("targetWeight").decimalValue().intValue())
+                        .append('x').append(set.get("targetReps").isNull() ? "-" : set.get("targetReps").asInt())
+                        .append(' ');
+            }
+            return out.toString().trim();
+        }
+
+        @Test
+        void everyRoundIsKeptAndTheFirstIsTheStepsOwnTarget() throws Exception {
+            long id = pyramid(null).get("id").asLong();
+            JsonNode first = step(ownerToken, ownerPersonId, id, 0);
+            assertThat(text(first)).isEqualTo("95x12 115x10 135x8");
+            assertThat(first.get("targetWeight").decimalValue().intValue()).isEqualTo(95);
+            assertThat(first.get("targetReps").asInt()).isEqualTo(12);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSets").isNull()).isTrue();
+        }
+
+        @Test
+        void roundsAreChangedAddedAndTakenAway() throws Exception {
+            JsonNode made = pyramid(null);
+            long id = made.get("id").asLong();
+            long stepId = made.get("exercises").get(0).get("id").asLong();
+            Map<String, Object> row = row(stepId, exerciseIds.get(0), 100, 12);
+            save(ownerToken, ownerPersonId, id, body("Pyramid", null,
+                    List.of(withSets(row, set(100, 12), set(null, 9), set(null, null), set(140, null)))))
+                    .andExpect(status().isOk());
+            assertThat(text(step(ownerToken, ownerPersonId, id, 0))).isEqualTo("100x12 -x9 -x- 140x-");
+
+            save(ownerToken, ownerPersonId, id, body("Pyramid", null, List.of(withSets(row, set(100, 12), set(110, 9)))))
+                    .andExpect(status().isOk());
+            assertThat(text(step(ownerToken, ownerPersonId, id, 0))).isEqualTo("100x12 110x9");
+
+            // An empty list is one target for every round.
+            save(ownerToken, ownerPersonId, id, body("Pyramid", null, List.of(withSets(row))))
+                    .andExpect(status().isOk());
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSets").isNull()).isTrue();
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetWeight").decimalValue().intValue()).isEqualTo(100);
+        }
+
+        @Test
+        void anOlderAppsSaveKeepsTheRoundsUnlessItChangedThatStepsTarget() throws Exception {
+            JsonNode made = pyramid(null);
+            long id = made.get("id").asLong();
+            long step1 = made.get("exercises").get(0).get("id").asLong();
+            long step2 = made.get("exercises").get(1).get("id").asLong();
+            save(ownerToken, ownerPersonId, id, body("Renamed", null, List.of(
+                    row(step2, exerciseIds.get(1), 55, 10), row(step1, exerciseIds.get(0), 95, 12))))
+                    .andExpect(status().isOk());
+            assertThat(text(step(ownerToken, ownerPersonId, id, 1))).isEqualTo("95x12 115x10 135x8");
+
+            save(ownerToken, ownerPersonId, id, body("Renamed", null, List.of(row(step1, exerciseIds.get(0), 105, 12))))
+                    .andExpect(status().isOk());
+            JsonNode changed = step(ownerToken, ownerPersonId, id, 0);
+            assertThat(changed.get("targetSets").isNull()).isTrue();
+            assertThat(changed.get("targetWeight").decimalValue().intValue()).isEqualTo(105);
+        }
+
+        @Test
+        void aBlankFirstRoundIsKeptByAnOlderAppToo() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Later", null, List.of(
+                    withSets(row(null, exerciseIds.get(0), null, null), set(null, null), set(60, 8))))));
+            long id = made.get("id").asLong();
+            long stepId = made.get("exercises").get(0).get("id").asLong();
+            assertThat(text(step(ownerToken, ownerPersonId, id, 0))).isEqualTo("-x- 60x8");
+            save(ownerToken, ownerPersonId, id, body("Later", null, List.of(row(stepId, exerciseIds.get(0), null, null))))
+                    .andExpect(status().isOk());
+            assertThat(text(step(ownerToken, ownerPersonId, id, 0))).isEqualTo("-x- 60x8");
+        }
+
+        @Test
+        void eachPersonHasTheirOwnRoundsOnAFamilyRoutine() throws Exception {
+            JsonNode made = pyramid(true);
+            long id = made.get("id").asLong();
+            long stepId = made.get("exercises").get(0).get("id").asLong();
+            // Sam has none: Nate's reps as a hint, never Nate's rounds.
+            JsonNode before = step(memberToken, memberPersonId, id, 0);
+            assertThat(before.get("ownTarget").asBoolean()).isFalse();
+            assertThat(before.get("targetSets").isNull()).isTrue();
+
+            saveTargets(memberToken, memberPersonId, id,
+                    List.of(withSets(target(stepId, 30, 10), set(30, 10), set(35, 8)))).andExpect(status().isOk());
+            assertThat(text(step(memberToken, memberPersonId, id, 0))).isEqualTo("30x10 35x8");
+            assertThat(text(step(ownerToken, ownerPersonId, id, 0))).isEqualTo("95x12 115x10 135x8");
+
+            // An older app's targets save, unchanged, keeps them.
+            saveTargets(memberToken, memberPersonId, id, List.of(target(stepId, 30, 10))).andExpect(status().isOk());
+            assertThat(text(step(memberToken, memberPersonId, id, 0))).isEqualTo("30x10 35x8");
+        }
+
+        @Test
+        void aCopyCarriesTheRounds() throws Exception {
+            long id = pyramid(null).get("id").asLong();
+            JsonNode copies = json(mockMvc.perform(post("/api/people/" + ownerPersonId + "/routines/" + id + "/copy")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(memberPersonId)))))
+                    .andExpect(status().isOk()));
+            long copyId = copies.get(0).get("id").asLong();
+            assertThat(text(step(memberToken, memberPersonId, copyId, 0))).isEqualTo("95x12 115x10 135x8");
+        }
+
+        private Map<String, Object> withCount(Map<String, Object> row, Integer count) {
+            Map<String, Object> copy = new HashMap<>(row);
+            copy.put("targetSetCount", count);
+            return copy;
+        }
+
+        @Test
+        void aNumberOfSetsIsKeptOnItsOwnAndByAnOlderApp() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Sets", null, List.of(
+                    withCount(row(null, exerciseIds.get(0), 55, 8), 3),
+                    withCount(row(null, exerciseIds.get(1), null, null), 4)))));
+            long id = made.get("id").asLong();
+            long step1 = made.get("exercises").get(0).get("id").asLong();
+            long step2 = made.get("exercises").get(1).get("id").asLong();
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(3);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSetCount").asInt()).isEqualTo(4);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("ownTarget").asBoolean()).isTrue();
+
+            // A build that doesn't know the number: a rename keeps it, and so does another weight.
+            save(ownerToken, ownerPersonId, id, body("Renamed", null, List.of(
+                    row(step1, exerciseIds.get(0), 60, 8), row(step2, exerciseIds.get(1), null, null))))
+                    .andExpect(status().isOk());
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(3);
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSetCount").asInt()).isEqualTo(4);
+
+            // It took the target away: nothing is left behind it.
+            save(ownerToken, ownerPersonId, id, body("Renamed", null, List.of(
+                    row(step1, exerciseIds.get(0), null, null), withCount(row(step2, exerciseIds.get(1), null, null), 0))))
+                    .andExpect(status().isOk());
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").isNull()).isTrue();
+            assertThat(step(ownerToken, ownerPersonId, id, 1).get("targetSetCount").isNull()).isTrue();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_step_targets WHERE routine_exercise_id IN (?, ?)",
+                    Integer.class, step1, step2)).isZero();
+        }
+
+        @Test
+        void aNumberOfSetsIsNobodyElsesAndGoesWithACopy() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Shared", true, List.of(
+                    withCount(row(null, exerciseIds.get(0), 55, 8), 3)))));
+            long id = made.get("id").asLong();
+            long stepId = made.get("exercises").get(0).get("id").asLong();
+            assertThat(step(memberToken, memberPersonId, id, 0).get("targetSetCount").isNull()).isTrue();
+            saveTargets(memberToken, memberPersonId, id, List.of(withCount(target(stepId, 20, 12), 2)))
+                    .andExpect(status().isOk());
+            assertThat(step(memberToken, memberPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(2);
+            assertThat(step(ownerToken, ownerPersonId, id, 0).get("targetSetCount").asInt()).isEqualTo(3);
+
+            long own = json(create(ownerToken, ownerPersonId, body("Mine", null, List.of(
+                    withCount(row(null, exerciseIds.get(0), 55, 8), 3))))).get("id").asLong();
+            long copyId = json(mockMvc.perform(post("/api/people/" + ownerPersonId + "/routines/" + own + "/copy")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(memberPersonId))))))
+                    .get(0).get("id").asLong();
+            assertThat(step(memberToken, memberPersonId, copyId, 0).get("targetSetCount").asInt()).isEqualTo(3);
+        }
+
+        @Test
+        void aRunKeepsTheTargetAsItWasOnTheDay() throws Exception {
+            earlyAccess(true);
+            JsonNode made = json(create(ownerToken, ownerPersonId, body("Day", null, List.of(
+                    withCount(withSets(row(null, exerciseIds.get(0), 45, 12), set(45, 12), set(55, 10)), 2),
+                    row(null, exerciseIds.get(1), null, null)))));
+            long id = made.get("id").asLong();
+            long step1 = made.get("exercises").get(0).get("id").asLong();
+            String key = UUID.randomUUID().toString();
+            logInRun(id, key, step1);
+
+            save(ownerToken, ownerPersonId, id, body("Day", null, List.of(
+                    withCount(withSets(row(step1, exerciseIds.get(0), 100, 5)), 5)))).andExpect(status().isOk());
+            logInRun(id, key, step1);
+
+            List<Map<String, Object>> kept = jdbc.queryForList("SELECT t.routine_step_id, t.position, t.set_count, "
+                    + "t.target_weight, t.target_reps, t.target_unit FROM routine_run_targets t "
+                    + "JOIN routine_runs r ON r.id = t.routine_run_id WHERE r.client_key = ? ORDER BY t.position", key);
+            assertThat(kept).hasSize(2);
+            assertThat(kept).allSatisfy(row -> {
+                assertThat(((Number) row.get("routine_step_id")).longValue()).isEqualTo(step1);
+                assertThat(row.get("set_count")).isEqualTo(2);
+                assertThat(row.get("target_unit")).isEqualTo("lb");
+            });
+            assertThat(kept.stream().map(row -> ((java.math.BigDecimal) row.get("target_weight")).intValue() + "x"
+                    + row.get("target_reps")).toList()).containsExactly("45x12", "55x10");
+        }
+
+        private void logInRun(long routineId, String key, long stepId) throws Exception {
+            mockMvc.perform(post("/api/people/" + ownerPersonId + "/live-sets")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("exerciseId", exerciseIds.get(0), "weight", 45,
+                                    "reps", 12, "idempotencyKey", UUID.randomUUID().toString(),
+                                    "routineRun", Map.of("key", key, "routineId", routineId, "routineName", "Day", "stepId", stepId)))))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        void aNumberNoTargetCanBeIsRefused() throws Exception {
+            earlyAccess(true);
+            for (Map<String, Object> bad : List.of(set(-5, 10), set(100000, 10), set(50, 0))) {
+                create(ownerToken, ownerPersonId, body("Bad", null, List.of(
+                        withSets(row(null, exerciseIds.get(0), 50, 10), set(50, 10), bad))))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+
+        @Test
+        void removingTheRoutineTakesTheRoundsWithIt() throws Exception {
+            long id = pyramid(null).get("id").asLong();
+            String count = """
+                    SELECT COUNT(*) FROM routine_step_target_sets s
+                    JOIN routine_step_targets t ON t.id = s.step_target_id WHERE t.person_id = ?""";
+            assertThat(jdbc.queryForObject(count, Integer.class, ownerPersonId)).isEqualTo(2);
+            mockMvc.perform(delete("/api/people/" + ownerPersonId + "/routines/" + id)
+                    .header("Authorization", bearer(ownerToken))).andExpect(status().is2xxSuccessful());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_step_target_sets s WHERE NOT EXISTS "
+                    + "(SELECT 1 FROM routine_step_targets t WHERE t.id = s.step_target_id)", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject(count, Integer.class, ownerPersonId)).isZero();
+        }
+    }
+
+    // ── it belongs to the account's primary person (V175) ───────────────────────────────────
+
+    @Nested
+    @DisplayName("every family routine belongs to the account holder")
+    class Ownership {
+
+        private long lily;
+
+        @BeforeEach
+        void aKidWithNoLogin() throws Exception {
+            earlyAccess(true);
+            lily = addPerson("Lily");
+        }
+
+        private long addPerson(String name) throws Exception {
+            return json(mockMvc.perform(post("/api/people").header("Authorization", bearer(ownerToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", name))))).get("id").asLong();
+        }
+
+        private long madeBy(String token, long personId, String name, Boolean family) throws Exception {
+            return json(create(token, personId, body(name, family, List.of(
+                    row(null, exerciseIds.get(0), 50, 12), row(null, exerciseIds.get(1), null, null))))
+                    .andExpect(status().isOk())).get("id").asLong();
+        }
+
+        private long ownerOf(long routineId) {
+            return jdbc.queryForObject("SELECT person_id FROM routines WHERE id = ?", Long.class, routineId);
+        }
+
+        private List<String> names(JsonNode list) {
+            List<String> names = new java.util.ArrayList<>();
+            list.forEach(r -> names.add(r.get("name").asText()));
+            return names;
+        }
+
+        private void remove(long personId) throws Exception {
+            mockMvc.perform(delete("/api/people/" + personId).header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().isNoContent());
+        }
+
+        private List<Map<String, Object>> sameSteps(long routineId, Number weight, Integer reps) throws Exception {
+            JsonNode steps = find(list(ownerToken, ownerPersonId), routineId).get("exercises");
+            return List.of(row(steps.get(0).get("id").asLong(), exerciseIds.get(0), weight, reps),
+                    row(steps.get(1).get("id").asLong(), exerciseIds.get(1), null, null));
+        }
+
+        @Test
+        void removingThePersonItWasMadeForLeavesItWithEveryoneTargetsAndAll() throws Exception {
+            long personal = madeBy(ownerToken, lily, "Lily's Own", null);
+            long routineId = madeBy(ownerToken, lily, "Family Night", true);
+            assertThat(ownerOf(routineId)).isEqualTo(ownerPersonId);
+            long step1 = find(list(memberToken, memberPersonId), routineId).get("exercises").get(0).get("id").asLong();
+            saveTargets(memberToken, memberPersonId, routineId, List.of(target(step1, 40, 8))).andExpect(status().isOk());
+
+            remove(lily);
+
+            // Sam's own numbers, and for Nate, who set none, the reps it was planned with.
+            JsonNode sams = find(list(memberToken, memberPersonId), routineId).get("exercises").get(0);
+            assertThat(sams.get("targetWeight").decimalValue().intValue()).isEqualTo(40);
+            JsonNode nates = find(list(ownerToken, ownerPersonId), routineId).get("exercises").get(0);
+            assertThat(nates.get("targetReps").asInt()).isEqualTo(12);
+            assertThat(nates.get("ownTarget").asBoolean()).isFalse();
+            // Her own personal routine goes with her.
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routines WHERE id = ?", Integer.class, personal)).isZero();
+        }
+
+        @Test
+        void oneStillBelongingToTheRemovedPersonMovesFirst() throws Exception {
+            // What V175 leaves alone: a household whose members couldn't see each other.
+            long routineId = madeBy(ownerToken, lily, "Family Night", true);
+            jdbc.update("UPDATE routines SET person_id = ? WHERE id = ?", lily, routineId);
+            remove(lily);
+            assertThat(ownerOf(routineId)).isEqualTo(ownerPersonId);
+            assertThat(find(list(memberToken, memberPersonId), routineId)).isNotNull();
+        }
+
+        @Test
+        void sharingAnExistingRoutineMovesNobodysList() throws Exception {
+            long shared = madeBy(memberToken, memberPersonId, "Sam's Circuit", null);
+            madeBy(memberToken, memberPersonId, "Sam's Legs", null);
+            madeBy(ownerToken, ownerPersonId, "Nate's Arms", null);
+
+            save(memberToken, memberPersonId, shared, body("Sam's Circuit", true, List.of(
+                    row(null, exerciseIds.get(0), 50, 12), row(null, exerciseIds.get(1), null, null))))
+                    .andExpect(status().isOk());
+
+            assertThat(ownerOf(shared)).isEqualTo(ownerPersonId);
+            assertThat(names(list(memberToken, memberPersonId))).containsExactly("Sam's Legs", "Sam's Circuit");
+            assertThat(names(list(ownerToken, ownerPersonId))).containsExactly("Sam's Circuit", "Nate's Arms");
+            // Sam made it, so Sam still manages it, and Sam's reps are what others are shown.
+            JsonNode sams = find(list(memberToken, memberPersonId), shared);
+            assertThat(sams.get("editable").asBoolean()).isTrue();
+            assertThat(sams.get("exercises").get(0).get("ownTarget").asBoolean()).isTrue();
+            assertThat(find(list(ownerToken, ownerPersonId), shared).get("exercises").get(0).get("targetReps").asInt())
+                    .isEqualTo(12);
+        }
+
+        @Test
+        void turningFamilyOffGivesItToWhoeversListItWasTurnedOffFrom() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            madeBy(memberToken, memberPersonId, "Sam's Legs", null);
+
+            save(memberToken, memberPersonId, routineId, body("Sam's Circuit", false, sameSteps(routineId, 50, 12)))
+                    .andExpect(status().isOk());
+
+            assertThat(ownerOf(routineId)).isEqualTo(memberPersonId);
+            assertThat(names(list(memberToken, memberPersonId))).containsExactly("Sam's Legs", "Sam's Circuit");
+            assertThat(find(list(ownerToken, ownerPersonId), routineId)).isNull();
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isTrue();
+        }
+
+        @Test
+        void havingItMadeInYourListDoesntMakeItYoursToChange() throws Exception {
+            long routineId = madeBy(ownerToken, memberPersonId, "Family Night", true);
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isFalse();
+            save(memberToken, memberPersonId, routineId, body("Renamed", null, sameSteps(routineId, null, null)))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void onlyTheMakersOwnRepsBecomeEveryonesAndAPlannedStepKeepsItsOwn() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            // Nate, who may change it, saves his own number: Lily keeps seeing Sam's.
+            save(ownerToken, ownerPersonId, routineId, body("Sam's Circuit", null, sameSteps(routineId, 100, 5)))
+                    .andExpect(status().isOk());
+            assertThat(find(list(ownerToken, lily), routineId).get("exercises").get(0).get("targetReps").asInt()).isEqualTo(12);
+            // Sam changes theirs, and it follows.
+            save(memberToken, memberPersonId, routineId, body("Sam's Circuit", null, sameSteps(routineId, 50, 15)))
+                    .andExpect(status().isOk());
+            assertThat(find(list(ownerToken, lily), routineId).get("exercises").get(0).get("targetReps").asInt()).isEqualTo(15);
+            assertThat(find(list(ownerToken, ownerPersonId), routineId).get("exercises").get(0).get("targetReps").asInt()).isEqualTo(5);
+        }
+
+        @Test
+        void whoeverMadeItIsWhoCanShareItAndWhoseNameTheLinkCarries() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("canShare").asBoolean()).isTrue();
+            assertThat(find(list(ownerToken, ownerPersonId), routineId).get("canShare").asBoolean()).isFalse();
+            mockMvc.perform(post("/api/people/" + ownerPersonId + "/routines/" + routineId + "/share")
+                            .header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().isForbidden());
+            String code = json(mockMvc.perform(post("/api/people/" + memberPersonId + "/routines/" + routineId + "/share")
+                            .header("Authorization", bearer(memberToken)))
+                    .andExpect(status().isOk())).get("code").asText();
+            JsonNode page = json(mockMvc.perform(get("/api/shared/" + code)).andExpect(status().isOk()));
+            assertThat(page.toString()).contains("Sam").doesNotContain("Nate");
+            // Sam opening their own link has it already.
+            JsonNode added = json(mockMvc.perform(post("/api/shared/" + code + "/add")
+                    .header("Authorization", bearer(memberToken)).contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("personId", memberPersonId))))
+                    .andExpect(status().isOk()));
+            assertThat(added.get("alreadyHad").asBoolean()).isTrue();
+        }
+
+        @Test
+        void itsMakerKeepsItWhenTheHouseholdStopsSeeingEachOther() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            long natesOwn = madeBy(ownerToken, ownerPersonId, "Family Night", true);
+            jdbc.update("UPDATE accounts SET members_see_everyone = 0 WHERE id = ?", accountId);
+            accountAccessService.invalidateAccount(accountId);
+            assertThat(names(list(memberToken, memberPersonId))).containsExactly("Sam's Circuit");
+            assertThat(find(list(memberToken, memberPersonId), natesOwn)).isNull();
+            assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isTrue();
+        }
+
+        // V175 itself, on routines put back the way they were stored before it: every list, order, target
+        // and right to edit has to read the same after it as before, for everyone.
+        @Test
+        void movingTheExistingOnesChangesNothingAnyoneSees() throws Exception {
+            long sams = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            long lilys = madeBy(ownerToken, lily, "Lily's Swim", true);
+            long unplaced = madeBy(ownerToken, lily, "Lily's Second", true);
+            long unplacedToo = madeBy(ownerToken, lily, "Lily's Third", true);
+            long nates = madeBy(ownerToken, ownerPersonId, "Family Night", true);
+            madeBy(ownerToken, ownerPersonId, "Nate's Arms", null);
+            madeBy(memberToken, memberPersonId, "Sam's Legs", null);
+            putBack(sams, memberPersonId);
+            putBack(lilys, lily);
+            putBack(unplaced, lily);
+            putBack(unplacedToo, lily);
+            jdbc.update("DELETE FROM routine_list_positions WHERE person_id = ? AND routine_id IN (?, ?)",
+                    ownerPersonId, unplaced, unplacedToo);
+            // Nate's own numbers on Sam's; Lily's cleared on hers, so nobody is shown any there.
+            long samStep = find(list(ownerToken, ownerPersonId), sams).get("exercises").get(0).get("id").asLong();
+            saveTargets(ownerToken, ownerPersonId, sams, List.of(target(samStep, 90, 6))).andExpect(status().isOk());
+            jdbc.update("DELETE FROM routine_step_targets WHERE person_id = ? AND routine_exercise_id IN "
+                    + "(SELECT id FROM routine_exercises WHERE routine_id = ?)", lily, lilys);
+            // What the old code showed there: nothing. A stale number in the column has to go.
+            jdbc.update("UPDATE routine_exercises SET target_reps = NULL WHERE routine_id = ?", lilys);
+
+            Map<Long, List<String>> before = whatEveryoneSees();
+            jdbc.update("UPDATE routine_exercises SET target_reps = 99 WHERE routine_id IN (?, ?, ?)", sams, lilys, nates);
+
+            runMigration();
+
+            assertThat(whatEveryoneSees()).isEqualTo(before);
+            for (long routineId : List.of(sams, lilys, unplaced, unplacedToo, nates)) {
+                assertThat(ownerOf(routineId)).isEqualTo(ownerPersonId);
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_list_positions WHERE routine_id = ? "
+                        + "AND person_id = ?", Integer.class, routineId, ownerPersonId)).isZero();
+            }
+        }
+
+        @Test
+        void aHouseholdWhoseMembersCantSeeEachOtherIsLeftAsItIs() throws Exception {
+            long routineId = madeBy(memberToken, memberPersonId, "Sam's Circuit", true);
+            putBack(routineId, memberPersonId);
+            jdbc.update("UPDATE accounts SET members_see_everyone = 0 WHERE id = ?", accountId);
+            runMigration();
+            assertThat(ownerOf(routineId)).isEqualTo(memberPersonId);
+        }
+
+        // As a family routine was stored before V175: its person's place on the routine, everyone
+        // else's (the primary person's included) in a row.
+        private void putBack(long routineId, long personId) {
+            int primarysPlace = jdbc.queryForObject("SELECT sort_order FROM routines WHERE id = ?", Integer.class, routineId);
+            int place = jdbc.queryForObject("SELECT sort_order FROM routine_list_positions WHERE routine_id = ? AND person_id = ?",
+                    Integer.class, routineId, personId);
+            jdbc.update("DELETE FROM routine_list_positions WHERE routine_id = ? AND person_id = ?", routineId, personId);
+            jdbc.update("INSERT INTO routine_list_positions (person_id, routine_id, sort_order) VALUES (?, ?, ?)",
+                    ownerPersonId, routineId, primarysPlace);
+            jdbc.update("UPDATE routines SET person_id = ?, sort_order = ? WHERE id = ?", personId, place, routineId);
+        }
+
+        private void runMigration() {
+            jdbc.execute((java.sql.Connection connection) -> {
+                org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                        new org.springframework.core.io.ClassPathResource(
+                                "db/migration/V175__give_family_routines_to_the_account_holder.sql"));
+                return null;
+            });
+        }
+
+        private Map<Long, List<String>> whatEveryoneSees() throws Exception {
+            Map<Long, List<String>> seen = new HashMap<>();
+            for (long personId : List.of(ownerPersonId, memberPersonId, lily)) {
+                List<String> rows = new java.util.ArrayList<>();
+                list(ownerToken, personId).forEach(r -> rows.add(r.get("name").asText() + r.get("exercises")
+                        + r.get("managedByName") + r.get("editable")));
+                seen.put(personId, rows);
+            }
+            List<String> samsOwnLogin = new java.util.ArrayList<>();
+            list(memberToken, memberPersonId).forEach(r -> samsOwnLogin.add(r.get("name").asText() + r.get("editable")
+                    + r.get("canShare")));
+            seen.put(-1L, samsOwnLogin);
+            return seen;
+        }
+    }
+
     @Test
-    void aFamilyRoutineWhoseCreatorIsUnknownStaysWithItsOwnPersonAndTheOwner() throws Exception {
+    void aFamilyRoutineWhoseCreatorIsUnknownIsTheOwnersToChange() throws Exception {
         // A null stamp is what a removed login leaves (AccountDeletionService clears it). Nobody is
-        // named, and the routine is still changeable by its own person and the owner.
+        // named, and nobody in the household but the owner (and a Trusted login) may change it.
         earlyAccess(true);
         long routineId = json(create(memberToken, memberPersonId, body("Orphan", true,
                 List.of(row(null, exerciseIds.get(0), null, null))))).get("id").asLong();
@@ -650,6 +1159,6 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
         JsonNode onNates = find(list(ownerToken, ownerPersonId), routineId);
         assertThat(onNates.get("managedByName").isNull()).isTrue();
         assertThat(onNates.get("editable").asBoolean()).isTrue();
-        assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isTrue();
+        assertThat(find(list(memberToken, memberPersonId), routineId).get("editable").asBoolean()).isFalse();
     }
 }

@@ -48,6 +48,12 @@ vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: () => new M
 // An owner unless a test says otherwise (a member looking at someone else).
 let mockCanWrite = true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
+// A timed run by someone else on this device takes the bottom bar, so the routine card has its own Next.
+let mockTimedRun = null;
+vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, useTimedPlay: () => ({ ...actual.useTimedPlay(), run: mockTimedRun }) };
+});
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
@@ -70,7 +76,7 @@ vi.mock('./ExerciseDetail', () => ({
   default: ({ exercise, onSetLogged, onBack }) => (
     <div data-exercise-id={exercise.id}>
       exercise-detail
-      <button onClick={onSetLogged}>mock-log-set</button>
+      <button onClick={() => onSetLogged({ tempId: 'optimistic-1' })}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
     </div>
   ),
@@ -150,6 +156,7 @@ function baseAppState(overrides = {}) {
     endRoutine: vi.fn(),
     recordRoutineStepLogged: vi.fn(),
     forgetRoutineStepsLogged: vi.fn(),
+    forgetRoutineSet: vi.fn(),
     doneEditingSession: vi.fn(),
     updateEditingSession: vi.fn(),
     // Passed down to SessionSummary's onChanged: removing an entry lowers that exercise's
@@ -158,6 +165,10 @@ function baseAppState(overrides = {}) {
     ...overrides,
   };
 }
+
+afterEach(() => {
+  mockTimedRun = null;
+});
 
 describe('LogTab routine nav button placement', () => {
   beforeEach(() => {
@@ -183,6 +194,7 @@ describe('LogTab routine nav button placement', () => {
   it('shows the routine nav button on the exercise picker too, before an exercise is selected', () => {
     const appState = baseAppState({ selectedExerciseId: null, routineIndex: 0 });
     useAppState.mockReturnValue(appState);
+    mockTimedRun = { key: 'someone-else' };
     render(logRoutesFor());
 
     expect(screen.getByText('exercise-picker')).toBeInTheDocument();
@@ -193,12 +205,23 @@ describe('LogTab routine nav button placement', () => {
     expect(routed.pathname).toBe('/app/log/exercise/2');
   });
 
-  it('shows "Next exercise" in the routine card while mid-routine, and advances on click', () => {
+  // Today's routine and an old day must not mix: a set added to that day is not one of its steps.
+  it('puts the running routine away while a past workout is being edited, and offers no other', () => {
+    useAppState.mockReturnValue(
+      baseAppState({ editingSession: { id: 9, startedAt: '2026-06-10T18:00:00Z', endedAt: null } }),
+    );
+    render(logRoutesFor());
+    expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
+  });
+
+  it('shows its own Next while the bar is taken, and advances on click', () => {
+    mockTimedRun = { key: 'someone-else' };
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
     render(logRoutesFor());
 
-    const button = screen.getByText('Next exercise');
-    expect(button).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Next exercise' });
+    expect(button).toHaveAccessibleDescription('Overhead Press');
     expect(screen.getByText('Push Day')).toBeInTheDocument();
 
     fireEvent.click(button);
@@ -209,12 +232,12 @@ describe('LogTab routine nav button placement', () => {
     expect(routed.pathname).not.toBe('/app/log/exercise/1');
   });
 
-  it('shows "Finish routine" in the routine card on the last exercise', () => {
+  it('offers no Next on the last exercise, and End routine until it is done', () => {
     useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 2, routineIndex: 1 }));
     render(logRoutesFor());
 
-    expect(screen.getByText('Finish routine')).toBeInTheDocument();
-    expect(screen.queryByText('Next exercise')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End routine' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next exercise' })).not.toBeInTheDocument();
   });
 
   // A pill used to turn green purely for being behind the current position, so skipping ahead
@@ -259,12 +282,12 @@ describe('LogTab routine nav button placement', () => {
       useUI.mockReturnValue({ ...SEARCH_UI, setEndSheet });
       render(logRoutesFor());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
+      fireEvent.click(screen.getByRole('button', { name: 'End routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', doneCount: 1, total: 2, hadSets: true },
+        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true, finished: false },
       });
       expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
       expect(appState.endRoutine).not.toHaveBeenCalled();
@@ -281,7 +304,7 @@ describe('LogTab routine nav button placement', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith(
-        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', doneCount: 2, total: 2, hadSets: true } }),
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true, finished: true } }),
       );
     });
 
@@ -292,10 +315,10 @@ describe('LogTab routine nav button placement', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-log-set' }));
 
-      expect(appState.recordRoutineStepLogged).toHaveBeenCalledWith(1);
+      expect(appState.recordRoutineStepLogged.mock.calls[0][0]).toBe(1);
     });
 
-    // Removing an exercise from "Session exercises" says it wasn't done. Every position of that
+    // Removing an exercise from "This workout" says it wasn't done. Every position of that
     // exercise is forgotten -- by index, since the routine could repeat it.
     it('forgets the routine steps of an exercise removed from the session', () => {
       const appState = baseAppState({ selectedExerciseId: null, routineIndex: 1, routineLoggedSteps: [0] });
@@ -306,7 +329,7 @@ describe('LogTab routine nav button placement', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-remove-bench' }));
 
-      expect(appState.forgetRoutineStepsLogged).toHaveBeenCalledWith([0]);
+      expect(appState.forgetRoutineStepsLogged.mock.calls[0][0]).toEqual([0]);
     });
 
     it('does not credit the current step with a set logged off-script for another exercise', () => {
@@ -321,7 +344,7 @@ describe('LogTab routine nav button placement', () => {
     });
   });
 
-  // Ending a routine early. Before this button the only exit was "Finish routine", which shows
+  // Ending a routine early. Before this button the only exit was "Finish routine", which showed
   // solely on the LAST step -- so bailing out at step 1 of 8 meant scrubbing the pill strip to
   // the end and tapping in, or stepping through every remaining exercise.
   // Ending both later shows the workout's card after the routine's end sheet only when the workout held
@@ -368,7 +391,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '0 of 2 done', doneCount: 0, total: 2, hadSets: false },
+        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false, finished: false },
       });
       expect(appState.endRoutine).not.toHaveBeenCalled();
     });
@@ -423,19 +446,6 @@ describe('LogTab routine nav button placement', () => {
 
       expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
     });
-  });
-
-  it('scrolls the current routine pill into view as the routine advances', () => {
-    // jsdom has no real layout/scrolling, so this only verifies the effect calls
-    // scrollIntoView on the newly-current pill -- not actual on-screen movement.
-    Element.prototype.scrollIntoView = vi.fn();
-    useAppState.mockReturnValue(baseAppState({ selectedExerciseId: 1, routineIndex: 0 }));
-    render(logRoutesFor());
-
-    useAppState.mockReturnValue(baseAppState({ routineIndex: 1 }));
-    act(() => routed.navigate(exercisePath(2), { replace: true }));
-
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   });
 
   // Regression test: `routinesLoading`/`isFetching` both read as "settled" (false) in states where

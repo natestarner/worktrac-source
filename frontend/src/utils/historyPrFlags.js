@@ -1,5 +1,6 @@
 import { ranksOnWeight } from './formulas';
-import { SET_MEASURE_VALUE, beatsPrior } from './prDetection';
+import { hasDistance } from './distance';
+import { SET_MEASURE_VALUE, beatsPrior, isRecordMark } from './prDetection';
 import { weightLb } from './formulas';
 import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
@@ -29,7 +30,7 @@ import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMet
 // ## THE LIVE SESSION FOLDS IN HERE TOO -- that is what makes the Log screen agree with History
 //
 // This is now the single derivation behind History's badges, the Log screen's set rows AND the
-// "Session exercises" list. Before, the Log screen asked formulas.js#isPrSet ("is this my best",
+// "This workout" list. Before, the Log screen asked formulas.js#isPrSet ("is this my best",
 // a +-0.5 TIE) while History asked this ("did this beat everything before it", a strict >), so
 // hitting your best three times badged one row on History and pilled all three on Log -- one idea
 // with two answers depending on the tab. There is now one answer.
@@ -98,7 +99,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   // ascending order regardless of how the caller's array happens to be sorted.
   sessions.sort((a, b) => startedAtOrder(a) - startedAtOrder(b));
 
-  // { [exerciseId]: { est1rm, heaviest } } -- one running best per measure per exercise.
+  // { [exerciseId]: { est1rm, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
   const runningBests = new Map();
   // { [exerciseId]: best session volume so far }, for the session-level marker.
   const runningSessionVolume = new Map();
@@ -135,9 +136,10 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
           // bodyweight set claiming a top-weight record, with no exercise-type flag involved.
           if (!Number.isFinite(value) || value <= 0) continue;
           if (beatsPrior(type, value, set, best[type], best.est1rmWeightLb)) {
+            const prior = best[type];
             best[type] = value;
             if (type === 'est1rm') best.est1rmWeightLb = weightLb(set);
-            taken.push(type);
+            if (isRecordMark(type, set, prior)) taken.push(type);
           }
         }
         return taken;
@@ -156,7 +158,8 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
       const volume = sessionVolume(entry.sets, volumeKinds.get(entry.exerciseId));
       const priorVolume = runningSessionVolume.get(entry.exerciseId);
       const sessionTaken = [];
-      if (takesSessionVolumeRecord(volume, priorVolume)) {
+      // A workout with a distance in it is judged on that, like its sets (prDetection.js#isRecordMark).
+      if (takesSessionVolumeRecord(volume, priorVolume) && !entry.sets.some(hasDistance)) {
         for (const type of SESSION_PR_TYPES) sessionTaken.push(type);
       }
       if (priorVolume == null || volume > priorVolume) {

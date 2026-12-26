@@ -1,4 +1,4 @@
-import { measureEntry, PR_MEASURE_OPTIONS, prMeasureSpec } from '../components/prs/prMeasures';
+import { DISTANCE_KIND, measureEntry, PR_MEASURE_OPTIONS, prMeasureSpec } from '../components/prs/prMeasures';
 import { VOLUME_KINDS } from './sessionVolume';
 
 // Sort orders for the PRs board. "Most recent" exists because Trends used to carry a Recent PRs
@@ -56,6 +56,9 @@ export const PR_SORT_LABELS_ANY_MEASURE = [
   ...new Set(PR_MEASURE_OPTIONS.flatMap(({ value }) => prSortOptions(value).map((option) => option.label))),
 ];
 
+// Rows measured in different units rank within their own, and the units group in this order.
+const KINDS = [...VOLUME_KINDS, DISTANCE_KIND];
+
 const byName = (a, b) => a.exerciseName.localeCompare(b.exerciseName, undefined, { sensitivity: 'base' });
 
 export function sortPrRows(rows, sort, measure) {
@@ -79,8 +82,8 @@ export function sortPrRows(rows, sort, measure) {
       if (!aEntry) return byName(a, b);
       // Session volume and est. 1RM are measured in each exercise's own unit (pounds, reps or seconds), and 50
       // reps is not "less" than 5000 lb -- it is a different axis. So rows rank within their
-      // kind, and the kinds group in VOLUME_KINDS order. Other measures carry no kind.
-      const kindOrder = VOLUME_KINDS.indexOf(aEntry.volumeKind) - VOLUME_KINDS.indexOf(bEntry.volumeKind);
+      // kind, and the kinds group in KINDS order. Other measures carry no kind.
+      const kindOrder = KINDS.indexOf(aEntry.volumeKind) - KINDS.indexOf(bEntry.volumeKind);
       if (kindOrder) return kindOrder;
       return bEntry.value - aEntry.value || byName(a, b);
     });

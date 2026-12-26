@@ -71,13 +71,13 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await review(page).getByRole('button', { name: 'Barbell Bench Press, Skipped. Edit' }).click();
     const bench = sheet('Barbell Bench Press');
     await bench.getByRole('button', { name: 'Save this after all' }).click();
-    await expect(bench.getByText('Add your weight and reps if you know them.', { exact: true })).toBeVisible();
+    await expect(bench.getByText('Fill in what you know. A blank saves as not recorded.', { exact: true })).toBeVisible();
     await bench.getByLabel('Reps', { exact: true }).fill('8');
     await bench.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(
       review(page).getByRole('button', { name: 'Barbell Bench Press, missing lb × 8, no weight yet. Add' }),
     ).toBeVisible();
-    await expect(review(page).getByText('1 without all their numbers', { exact: true })).toBeVisible();
+    await expect(review(page).getByText('Blanks are fine to leave', { exact: true })).toBeVisible();
 
     // Save always saves: the weight goes in as not recorded.
     await review(page).getByRole('button', { name: 'Save', exact: true }).click();
@@ -86,9 +86,8 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
   // Mode-independent: this IS the parity claim.
   async assert(page) {
     await expect(page).toHaveURL(/\/app\/log$/);
-    const done = page.getByRole('dialog', { name: `End ${NAME}?` });
-    await expect(done.getByText(/^2 of 2 done/)).toBeVisible();
-    await done.getByRole('button', { name: 'End routine & workout' }).click();
+    const done = page.getByRole('dialog', { name: 'End this workout?' });
+    await done.getByRole('button', { name: 'End workout' }).click();
     // A household of one is asked who else trains (EndWorkoutSheet): the workout's card was shown.
     const workoutDone = page.getByRole('dialog', { name: 'Workout done' });
     await workoutDone.getByRole('button', { name: 'Just me' }).click();

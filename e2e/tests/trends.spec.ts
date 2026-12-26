@@ -17,7 +17,7 @@ import { pickExercise, logSetAt as logSet } from './support/exercises';
 // The header's account-holder dropdown trigger shows the primary person's name too, so scope
 // person switching to the pill row (see multi-person.spec.ts's identical note).
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 function recordRow(page, label: string) {
@@ -478,10 +478,10 @@ test.describe('Trends analytics', () => {
 
     // Top weight/Best set are raw weight or weight x reps, always 0 for a bodyweight lift -- hidden
     // from the switcher rather than shown as flat zero lines, the chart-switcher equivalent of the
-    // records table's rep-focused view above. Est. 1RM survives (it already substitutes rep count
-    // at weight 0), and so do Reps and Volume (which is total reps for a bodyweight exercise).
+    // records table's rep-focused view above. Est. 1RM survives as "Most reps" (it substitutes rep
+    // count at weight 0), and so do Reps and Volume (which is total reps for a bodyweight exercise).
     const exerciseMetric = page.getByRole('group', { name: 'Exercise metric' });
-    await expect(exerciseMetric.getByRole('button', { name: 'Est. 1RM', exact: true })).toBeVisible();
+    await expect(exerciseMetric.getByRole('button', { name: 'Most reps', exact: true })).toBeVisible();
     await expect(exerciseMetric.getByRole('button', { name: 'Reps', exact: true })).toBeVisible();
     await expect(exerciseMetric.getByRole('button', { name: 'Volume', exact: true })).toBeVisible();
     await expect(exerciseMetric.getByRole('button', { name: 'Top weight', exact: true })).toBeHidden();

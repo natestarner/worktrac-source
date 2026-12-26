@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deriveExerciseSummaryFromHistory,
   historyWithSavedSets,
+  lastKnownNumbers,
   mergeBestVolumeSessionWithHistory,
   mergeBestWithHistory,
   mergeBestWithLocalSets,
@@ -32,6 +33,8 @@ describe('deriveExerciseSummaryFromHistory', () => {
     bestSessionVolume: null,
     volumeKind: null,
     bestVolumeSession: null,
+    longestDistance: null,
+    bestPace: null,
   };
 
   it('returns null lastSession/best when there is no history at all', () => {
@@ -644,5 +647,33 @@ describe('historyWithSavedSets', () => {
     expect(merged[1].entries).toEqual([entry(SQUAT, [set(1), set(2)], 'felt strong')]);
     expect(merged[0].entries.map((e) => [e.exerciseId, e.sets.length])).toEqual([[BENCH, 1], [SQUAT, 1]]);
     expect(history).toEqual(before);
+  });
+});
+
+// "Last time — — —" hid the workout with the numbers in it (Duet, 2026-12-25). Same rule as
+// StatsService#buildLastSession.
+describe('workouts saved without numbers', () => {
+  const unknown = { weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true };
+  const known = { weight: 135, reps: 8, unit: 'lb' };
+  const newer = session(2, '2026-12-24T12:00:00Z', [entry(SQUAT, [unknown])]);
+  const older = session(1, '2026-12-20T12:00:00Z', [entry(SQUAT, [known])]);
+
+  it('last time passes over them to one with numbers, and falls back to the latest', () => {
+    expect(deriveExerciseSummaryFromHistory([newer, older], SQUAT, null).lastSession.sessionId).toBe(1);
+    expect(deriveExerciseSummaryFromHistory([newer], SQUAT, null).lastSession.sessionId).toBe(2);
+  });
+
+  it('a cached summary naming one loses to a workout with numbers, however old', () => {
+    const of = (s) => ({ sessionId: s.id, startedAt: s.startedAt, sets: s.entries[0].sets, note: null });
+    expect(mergeLastSessionWithHistory(of(newer), of(older)).sessionId).toBe(1);
+    expect(mergeLastSessionWithHistory(of(older), of(newer)).sessionId).toBe(1);
+  });
+
+  it('lastKnownNumbers finds the latest of each, skipping the workout in view', () => {
+    const repsOnly = { ...unknown, reps: 12, repsNotRecorded: false };
+    const middle = session(3, '2026-12-22T12:00:00Z', [entry(SQUAT, [repsOnly])]);
+    expect(lastKnownNumbers([newer, middle, older], SQUAT, null)).toEqual({ weighed: known, counted: repsOnly });
+    expect(lastKnownNumbers([older], SQUAT, 1)).toEqual({ weighed: null, counted: null });
+    expect(lastKnownNumbers(undefined, SQUAT, null)).toEqual({ weighed: null, counted: null });
   });
 });

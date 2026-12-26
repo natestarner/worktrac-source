@@ -7,6 +7,8 @@ import { apiClient } from './client';
 // durationSeconds carries a hold's seconds instead of a rep count (reps is then 0). Both endpoints
 // take it -- rest_seconds still keys off WHICH endpoint handled the write, never off the measure.
 //
+// distance and distanceUnit (V178) are cardio's second measure, sent only when there is a distance.
+//
 // routineRun (phase 1d) names the routine run a live set was logged in -- { key, routineId,
 // routineName, startedAt, stepId } -- and is sent only when present. A past workout's sets join no
 // run, so logSetIntoSession takes none.
@@ -17,7 +19,7 @@ import { apiClient } from './client';
 // anyone knew, so its 0 is unknown, not a failed set). Older servers ignore unknown fields.
 export function logLiveSet(
   personId,
-  { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded },
+  { exerciseId, weight, reps, durationSeconds, distance, distanceUnit, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded },
 ) {
   return apiClient.post(`/api/people/${personId}/live-sets`, {
     exerciseId,
@@ -26,6 +28,7 @@ export function logLiveSet(
     durationSeconds,
     idempotencyKey,
     clientLoggedAt,
+    ...(distance > 0 ? { distance, distanceUnit } : {}),
     ...(routineRun?.key ? { routineRun } : {}),
     ...(elapsedSeconds != null ? { elapsedSeconds } : {}),
     ...(clockTimed ? { clockTimed: true } : {}),
@@ -34,7 +37,7 @@ export function logLiveSet(
   });
 }
 
-export function logSetIntoSession(sessionId, { exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt }) {
+export function logSetIntoSession(sessionId, { exerciseId, weight, reps, durationSeconds, distance, distanceUnit, idempotencyKey, clientLoggedAt }) {
   return apiClient.post(`/api/sessions/${sessionId}/sets`, {
     exerciseId,
     weight,
@@ -42,11 +45,19 @@ export function logSetIntoSession(sessionId, { exerciseId, weight, reps, duratio
     durationSeconds,
     idempotencyKey,
     clientLoggedAt,
+    ...(distance > 0 ? { distance, distanceUnit } : {}),
   });
 }
 
-export function editSet(setId, { weight, reps, durationSeconds }) {
-  return apiClient.patch(`/api/sets/${setId}`, { weight, reps, durationSeconds });
+// A set's distance is left as it was unless `distance` is sent; 0 takes it off. That is what keeps an
+// edit from an older app, which doesn't know about distance, from erasing one.
+export function editSet(setId, { weight, reps, durationSeconds, distance, distanceUnit }) {
+  return apiClient.patch(`/api/sets/${setId}`, {
+    weight,
+    reps,
+    durationSeconds,
+    ...(distance != null ? { distance, distanceUnit } : {}),
+  });
 }
 
 export function deleteSet(setId) {

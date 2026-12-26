@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSet, formatSetSpaced, formatTarget } from './formatSet';
+import { formatSet, formatSetSpaced, formatTarget, targetSetsText } from './formatSet';
 
 describe('formatSet', () => {
   it('formats compactly with a multiplication sign', () => {
@@ -113,7 +113,7 @@ describe('formatTarget', () => {
   // A target of zero reps cannot be stored (CK_routine_exercises_target_reps), but zero WEIGHT is
   // legitimate -- a bodyweight prescription -- and must not be read as "no target".
   it('treats a zero weight as a real target rather than an absent one', () => {
-    expect(formatTarget({ targetWeight: 0, targetReps: 10, targetUnit: 'lb' })).toBe('0 lb × 10');
+    expect(formatTarget({ targetWeight: 0, targetReps: 10, targetUnit: 'lb' })).toBe('BW × 10');
   });
 });
 
@@ -137,4 +137,19 @@ describe('timed routine sets (phase 5)', () => {
     expect(formatSetSpaced({ weight: 35, reps: 0, unit: 'lb', repsNotRecorded: true, elapsedSeconds: 40 })).toBe('35 lb · 0:40');
     expect(formatSet({ weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true, elapsedSeconds: 30 })).toBe('0:30');
   });
+});
+
+describe('targetSetsText: a different target each round', () => {
+  const set = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+  const PULL_UP = { loadType: 'bodyweight' };
+  it.each([
+    ['the weight changes', [set(95, 12), set(115, 10), set(135, 8)], null, '95×12, 115×10, 135×8 lb'],
+    ['only the reps change', [set(135, 12), set(135, 10), set(135, 8)], null, '135 lb × 12, 10, 8'],
+    ['every round alike', [set(95, 12), set('95.00', 12)], null, '95 lb × 12'],
+    ['bodyweight, then some added', [set(null, 15), set(0, 12), set(5, 10)], PULL_UP, 'BW×15, BW×12, 5×10 lb'],
+    ['no weight at all', [set(null, 15), set(null, 12)], null, '15, 12 reps'],
+    ['weights with no reps', [set(95, null), set(115, null)], null, '95, 115 lb'],
+    ['a round left blank', [set(95, 12), set(null, null), set(135, null)], null, '95×12, –, 135×– lb'],
+    ['nothing planned', [set(null, null), set(null, null)], null, null],
+  ])('%s', (_, sets, exercise, text) => expect(targetSetsText(sets, exercise)).toBe(text));
 });

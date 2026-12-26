@@ -39,6 +39,10 @@ import {
 // `workoutCounts` (Map<dateStr, number>) puts a dot under every day something was logged, and the
 // count in that day's accessible name -- so the calendar answers "which days did I train?" before
 // a single tap, instead of making someone guess a date and hit an empty result.
+//
+// `onlyItsWeeks` draws no empty weeks at a short month's end. For a calendar with more under it, where
+// a blank row reads as a gap; on its own in a sheet the constant six keep the arrows still
+// (dateRange.js#monthGrid).
 export default function DateCalendar({
   selection,
   onSelectDay,
@@ -47,6 +51,7 @@ export default function DateCalendar({
   maxDate,
   workoutCounts,
   weekStartsOn = 0,
+  onlyItsWeeks = false,
 }) {
   const monthLabelId = useId();
   const [focusedDate, setFocusedDate] = useState(() =>
@@ -125,7 +130,8 @@ export default function DateCalendar({
   }
 
   const weekdays = weekdayNames(weekStartsOn);
-  const weeks = monthGrid(displayMonth, weekStartsOn);
+  const grid = monthGrid(displayMonth, weekStartsOn);
+  const weeks = onlyItsWeeks ? grid.filter((week) => week.some(Boolean)) : grid;
 
   return (
     <div className="date-cal">

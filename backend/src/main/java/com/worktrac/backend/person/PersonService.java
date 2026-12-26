@@ -11,6 +11,7 @@ import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.FamilyRoutines;
 import com.worktrac.backend.routine.RoutineListPositionRepository;
 import com.worktrac.backend.routine.RoutineStepTargetRepository;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,14 @@ public class PersonService {
 
     // The 403 a MANAGER gets on the owner's own person. Says who CAN, like PermissionInterceptor's
     // messages, and names nobody: the caller can already see the owner's name on screen.
+    /**
+     * On both refusals below, so a queued edit or delete of someone else's set can be dropped by the
+     * client instead of sitting in its outbox for good: nothing is lost, the server keeps the set as
+     * it is. A bare 403 can also come from a proxy in between, and must never drop anything. The
+     * client's copy is {@code READ_ONLY_PERSON} in {@code lib/queryClient.js}.
+     */
+    public static final String READ_ONLY_PERSON = "READ_ONLY_PERSON";
+
     static final String OWNER_ONLY = "Only the account owner can change their own workouts.";
 
     private final RoutineStepTargetRepository routineStepTargetRepository;
@@ -39,12 +48,14 @@ public class PersonService {
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
     private final ImportBatchCleanup importBatchCleanup;
+    private final FamilyRoutines familyRoutines;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
                           QuotaService quotaService, AccountMembershipRepository membershipRepository,
                           RoutineStepTargetRepository routineStepTargetRepository,
                           RoutineListPositionRepository routineListPositionRepository,
-                          ImportBatchCleanup importBatchCleanup) {
+                          ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines) {
+        this.familyRoutines = familyRoutines;
         this.importBatchCleanup = importBatchCleanup;
         this.routineStepTargetRepository = routineStepTargetRepository;
         this.routineListPositionRepository = routineListPositionRepository;
@@ -117,10 +128,10 @@ public class PersonService {
             return person;
         }
         if (!access.has(Permission.WRITE_OTHER_PEOPLE)) {
-            throw new ForbiddenException("You can only change your own workouts.");
+            throw new ForbiddenException("You can only change your own workouts.", READ_ONLY_PERSON);
         }
         if (isOwnersPersonClosedTo(person, access)) {
-            throw new ForbiddenException(OWNER_ONLY);
+            throw new ForbiddenException(OWNER_ONLY, READ_ONLY_PERSON);
         }
         return person;
     }
@@ -250,6 +261,8 @@ public class PersonService {
         if (person.isPrimary()) {
             throw new ConflictException("Cannot remove the primary person on an account");
         }
+        // A Family routine is the household's, never deleted along with one person (FamilyRoutines).
+        familyRoutines.keepBeforeRemoving(person);
         // Their own targets on other people's family routines go with them: routine_step_targets has
         // no FK to people (V139), so nothing else would. Their own routines' targets go with the steps.
         routineStepTargetRepository.deleteByPersonId(person.getId());

@@ -56,7 +56,7 @@ the confirm dialog, the PR celebration.
 | Feature | Offline? |
 |---|---|
 | Log/edit/delete a set, session start/end, session note, favorite/unfavorite, create a custom exercise | ✅ `useDurableMutation` |
-| Add/edit person, routine CRUD, tags, default unit, rest-timer preference, exercise rename/tags/custom fields, log a past workout or change its times, export, import and undo, delete account, Contact Us, check-in | ❌ `useGatedMutation` |
+| Add/edit person, routine CRUD, tags, default unit, rest-timer preference, exercise rename/tags/custom fields, log a past workout, change its times or delete it, export, import and undo, delete account, Contact Us, check-in | ❌ `useGatedMutation` |
 
 - Gated writes are gated because a replay would duplicate them. `useGatedMutation` supplies the error
   path; never open-code `try/finally` without a catch.

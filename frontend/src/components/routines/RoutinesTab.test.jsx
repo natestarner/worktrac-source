@@ -736,26 +736,18 @@ describe('RoutinesTab family routines', () => {
     expect(screen.queryByText('Family', { exact: true })).not.toBeInTheDocument();
   });
 
-  it('a routine somebody else manages offers no Edit or Delete, and no Set targets unless timed', () => {
-    const { unmount } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+  it('a routine somebody else manages offers Set targets in place of Edit, and no Delete', () => {
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     let menu = openMenu('Family Night');
     expect(menu.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(menu.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(menu.queryByRole('button', { name: 'Set targets' })).not.toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'Set targets' })).toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'See report' })).toBeInTheDocument();
     closeSheet();
     menu = openMenu('Legs');
     expect(menu.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
-    unmount();
-
-    const timed = { ...familyNight, routineType: 'timed', exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
-    useRoutines.mockReturnValue({ routines: [timed, routine, legs], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
-    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    menu = openMenu('Family Night');
-    expect(menu.getByRole('button', { name: 'Set targets' })).toBeInTheDocument();
-    expect(menu.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
   it('without early access a locked routine offers nothing to change', () => {

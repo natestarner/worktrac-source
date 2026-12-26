@@ -21,11 +21,13 @@ import {
   removePerson,
   resultsFor,
   resume,
+  roundsDone,
   segmentsOf,
   skip,
   stepAlertsFrom,
   toggleCheck,
   viewOf,
+  wasSkipped,
 } from './timedPlay';
 
 const T0 = 1_700_000_000_000;
@@ -229,6 +231,14 @@ describe('a family run: one clock, each person\'s own presence', () => {
     const r = end(run(people), AT_STEP_1 + s(25));
     expect(r.results[0][1].seconds).toBe(25);
     expect(r.results[0][2].seconds).toBe(25);
+  });
+
+  // Deliberate, so ending needs no extra tap (Nate, 2026-12-26). The review can take it off.
+  it('End counts an Until done step under way for everyone, ticked or not', () => {
+    const on = AT_STEP_1 + s(45);
+    const r = end(catchUp(run(people), on), on + s(14));
+    expect(r.results[1][1]).toMatchObject({ seconds: 14, skipped: false });
+    expect(r.results[1][2]).toMatchObject({ seconds: 14, skipped: false });
   });
 
   it('someone removed mid-run is reviewed only for the steps they were there for', () => {
@@ -441,5 +451,43 @@ describe('rounds and check-ins', () => {
     const r = { ...run(), seg: segmentsOf(STEPS).length - 1, segStartedAt: T0 };
     expect(skip(r, T0 + s(10)).finished).toBe(true);
     expect(end(run(), T0 + s(10)).finished).toBeFalsy();
+  });
+});
+
+describe('roundsDone', () => {
+  const steps = [
+    { baseIndex: 0 },
+    { baseIndex: 1, round: 1 },
+    { baseIndex: 1, round: 2 },
+    { baseIndex: 1, round: 3 },
+  ];
+  const did = { seconds: 40, skipped: false };
+  const skipped = { seconds: null, skipped: true };
+
+  it('counts the rounds really done: a skipped one never does', () => {
+    const run = { steps, results: { 0: { 7: did }, 1: { 7: did }, 2: { 7: skipped } } };
+    expect(roundsDone(run, 0)).toEqual({ done: 1, of: 1 });
+    expect(roundsDone(run, 1)).toEqual({ done: 1, of: 3 });
+    expect(wasSkipped(run, 2)).toBe(true);
+    expect(wasSkipped(run, 1)).toBe(false);
+    expect(wasSkipped(run, 3)).toBe(false); // not reached yet
+  });
+
+  it('counts a family\u2019s round once anyone did it', () => {
+    const run = { steps, results: { 1: { 7: skipped, 8: did } } };
+    expect(roundsDone(run, 1)).toEqual({ done: 1, of: 3 });
+    expect(wasSkipped(run, 1)).toBe(false);
+  });
+
+  it('takes a round off while Back has it open, and gives it back when it is left as a skip', () => {
+    const now = 1_000_000;
+    const loop = [1, 2].map((round) => ({ baseIndex: 0, section: 'main', round, stepMode: 'until_done', targets: {} }));
+    let run = createRun({ key: 'k', routineId: 1, steps: loop, rounds: 2, people: [{ personId: 7, runKey: 'k7' }], now });
+    run = done(skip(run, now + 1_000), now + 40_000);
+    expect(roundsDone(run, 0)).toEqual({ done: 1, of: 2 });
+    run = back(run, now + 41_000);
+    expect(roundsDone(run, 0)).toEqual({ done: 0, of: 2 });
+    run = skip(run, now + 42_000);
+    expect(roundsDone(run, 0)).toEqual({ done: 1, of: 2 });
   });
 });

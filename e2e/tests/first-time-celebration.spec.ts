@@ -3,7 +3,7 @@ import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, prCelebration, setStepperPair } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
-import { openLogPastWorkout } from './support/history';
+import { openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 // THE QUIET FIRST-TIME CARD. A 2026-11-24 walk-through as a brand-new person popped the full-screen
 // "New PR!" on 5 of their first 6 sets. The very first set of an exercise is a starting mark, not a
@@ -66,7 +66,7 @@ test.describe('First-time celebration', () => {
   test("names the person in a household of two: \"Sam's first …\"", async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
     await addPerson(page, 'Sam');
-    await page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ }).click();
     const answered = summaryAnswered(page);
     await pickExercise(page, 'Plank');
     await answered;
@@ -92,7 +92,7 @@ test.describe('First-time celebration', () => {
     await page.getByRole('link', { name: 'History' }).click();
     await openLogPastWorkout(page);
     const modal = page.getByRole('dialog');
-    await modal.locator('input[type="date"]').fill(outOfWindow);
+    await pickWorkoutDay(modal, outOfWindow);
     await modal.locator('input[type="time"]').fill('09:00');
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
     await expect(page).toHaveURL(/\/app\/log/);

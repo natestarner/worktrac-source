@@ -379,4 +379,93 @@ class FamilyRoutineRunTest extends AbstractIntegrationTest {
         assertThat(ids(routineAsSeenBy(nate).get("lastTogether"))).containsExactly(nate);
         assertThat(who(nate)).containsExactly("Nate");
     }
+
+    // ── Who else has done it (Duet's 2.4 round, H3) ──────────────────────────────────────────
+
+    private JsonNode others(String auth, long personId, long routine) throws Exception {
+        return json(mockMvc.perform(get("/api/people/" + personId + "/routines/" + routine + "/report")
+                        .header("Authorization", bearer(auth)))
+                .andExpect(status().isOk())).get("others");
+    }
+
+    private JsonNode copyToSam(long routine) throws Exception {
+        return json(mockMvc.perform(post("/api/people/" + nate + "/routines/" + routine + "/copy")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("targetPersonIds", List.of(sam)))))
+                .andExpect(status().isOk())).get(0);
+    }
+
+    private long ownRoutine(String name) throws Exception {
+        List<Map<String, Object>> rows = List.of(Map.of("exerciseId", bench), Map.of("exerciseId", bench + 1));
+        return json(mockMvc.perform(post("/api/people/" + nate + "/routines")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", rows))))
+                .andExpect(status().isOk())).get("id").asLong();
+    }
+
+    @Test
+    void theReportListsWhoHasACopyAndWhenTheyDidIt() throws Exception {
+        long routine = ownRoutine("Leg Day");
+        JsonNode copy = copyToSam(routine);
+
+        JsonNode before = others(token, nate, routine);
+        assertThat(before).hasSize(1);
+        assertThat(before.get(0).get("name").asText()).isEqualTo("Sam");
+        assertThat(before.get(0).get("lastDoneAt").isNull()).isTrue();
+        assertThat(before.get(0).get("exercises").asInt()).isEqualTo(2);
+
+        logLive(sam, run(key(), null, copy.get("id").asLong(), copy.get("exercises").get(0).get("id").asLong()));
+        JsonNode after = others(token, nate, routine).get(0);
+        assertThat(after.get("timesDone").asInt()).isEqualTo(1);
+        assertThat(after.get("lastDoneAt").isNull()).isFalse();
+        assertThat(after.get("exercisesDone").asInt()).isEqualTo(1);
+        assertThat(after.get("exercises").asInt()).isEqualTo(2);
+        // The copy is not a shared-link copy: no "From ..." and no updates.
+        JsonNode samsCopy = json(mockMvc.perform(get("/api/people/" + sam + "/routines").header("Authorization", bearer(token))))
+                .get(0);
+        assertThat(samsCopy.path("sourceName").isNull() || samsCopy.path("sourceName").isMissingNode()).isTrue();
+    }
+
+    @Test
+    void aCopyMadeBeforeItsSourceWasRecordedStillCounts() throws Exception {
+        long routine = ownRoutine("Leg Day");
+        long copy = copyToSam(routine).get("id").asLong();
+        jdbc.update("UPDATE routines SET source_routine_id = NULL WHERE id = ?", copy);
+        assertThat(others(token, nate, routine)).hasSize(1);
+        // Another routine of the same trainer's doesn't claim it.
+        assertThat(others(token, nate, ownRoutine("Arm Day"))).isEmpty();
+    }
+
+    @Test
+    void aFamilyRoutinesReportListsEverybodyElseWhoeverDidItFirst() throws Exception {
+        logLive(lily, run(key(), null, routineId, steps.get(0)));
+        assertThat(others(token, nate, routineId)).extracting(o -> o.get("name").asText())
+                .containsExactly("Lily", "Sam");
+        JsonNode sam = others(token, nate, routineId).get(1);
+        assertThat(sam.get("lastDoneAt").isNull()).isTrue();
+        assertThat(sam.get("exercises").asInt()).isEqualTo(steps.size());
+    }
+
+    @Test
+    void aClientWhoCannotSeeTheOthersIsToldNothingAboutThem() throws Exception {
+        mockMvc.perform(post("/api/auth/test/billing-plan").header("X-E2E-Test-Key", TEST_KEY)
+                        .param("email", email).param("plan", "PRO"))
+                .andExpect(status().isNoContent());
+        String samsEmail = "sam-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        mockMvc.perform(post("/api/auth/test/member").header("X-E2E-Test-Key", TEST_KEY)
+                        .param("ownerEmail", email).param("personName", "Sam")
+                        .param("memberEmail", samsEmail).param("password", "password123"))
+                .andExpect(status().isNoContent());
+        String samsToken = json(mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", samsEmail, "password", "password123")))))
+                .get("token").asText();
+        long copy = copyToSam(routineId).get("id").asLong();
+        logLive(lily, run(key(), null, routineId, steps.get(0)));
+        logLive(lily, run(key(), null, copy, null));
+
+        assertThat(others(samsToken, sam, copy)).isEmpty();
+        assertThat(others(token, nate, routineId)).extracting(o -> o.get("name").asText()).contains("Sam", "Lily");
+    }
 }

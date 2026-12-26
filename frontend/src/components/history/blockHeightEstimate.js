@@ -50,7 +50,7 @@ export function estimatedSessionBlockHeight(
   let height = BLOCK_PX + (labels > 0 ? GROUP_LABEL_PX + (labels - 1) * NEXT_LABEL_PX : 0);
   for (const entry of entries) {
     height += ENTRY_PX + PILL_ROW_PX * Math.ceil((entry.sets?.length || 0) / perRow);
-    if (entry.note) height += LINE_GAP_PX + LINE_PX * Math.min(2, Math.ceil(entry.note.length / charsPerLine));
+    if (entry.note && !entry.again) height += LINE_GAP_PX + LINE_PX * Math.min(2, Math.ceil(entry.note.length / charsPerLine));
     if (hasTags(entry)) height += TAG_LINE_PX;
   }
   return Math.round(height);

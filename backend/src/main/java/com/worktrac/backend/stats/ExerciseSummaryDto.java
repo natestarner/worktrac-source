@@ -53,7 +53,12 @@ import java.math.BigDecimal;
 // The bests are null when there is nothing to report, never 0 -- the client reads null as "no
 // prior best on this measure" and 0 as a real record of zero. For session volume that difference
 // is the first-workout rule: null (no earlier session) never celebrates.
+//
+// longestDistance and bestPace are the bests of a cardio exercise's sets with a distance (V178), over
+// everything including the session in view, like best. Null means no such set yet, and the client then
+// takes the first one as a starting mark rather than a record (prDetection.js).
 public record ExerciseSummaryDto(LastSessionDto lastSession, BestDto best,
                                  BigDecimal heaviestWeightLb, BigDecimal bestSessionVolume, String volumeKind,
-                                 BigDecimal bestSessionVolumeLb, BestVolumeSessionDto bestVolumeSession) {
+                                 BigDecimal bestSessionVolumeLb, BestVolumeSessionDto bestVolumeSession,
+                                 DistanceBestDto longestDistance, DistanceBestDto bestPace) {
 }

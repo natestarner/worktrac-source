@@ -3,6 +3,7 @@ package com.worktrac.backend.routine;
 import com.worktrac.backend.billing.SubscriptionService;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.membership.AccountAccess;
+import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.workoutsession.WorkoutSession;
@@ -20,7 +21,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +67,7 @@ public class RoutineRunService {
     private final RoutineRepository routineRepository;
     private final RoutineExerciseRepository stepRepository;
     private final PersonService personService;
+    private final RoutineTargets targets;
     private final WorkoutSessionRepository workoutSessionRepository;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
@@ -71,13 +75,14 @@ public class RoutineRunService {
     public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
                              RoutineExerciseRepository stepRepository, PersonService personService,
                              WorkoutSessionRepository workoutSessionRepository,
-                             SubscriptionService subscriptionService, Clock clock) {
+                             SubscriptionService subscriptionService, RoutineTargets targets, Clock clock) {
         this.runRepository = runRepository;
         this.routineRepository = routineRepository;
         this.stepRepository = stepRepository;
         this.personService = personService;
         this.workoutSessionRepository = workoutSessionRepository;
         this.subscriptionService = subscriptionService;
+        this.targets = targets;
         this.clock = clock;
     }
 
@@ -100,6 +105,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, loggedAt));
+            targets.keepForRun(run);
         } else if (!run.getPersonId().equals(person.getId())) {
             // Another person's run. A device names a run per person -- people who start a family routine
             // together each get their own run, tied by its group key (phase 2b) -- so this is a forged
@@ -168,6 +174,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, startedAt));
+            targets.keepForRun(run);
         } else if (!run.getPersonId().equals(person.getId())) {
             return;
         }
@@ -326,7 +333,73 @@ public class RoutineRunService {
                 runs.isEmpty() ? List.of() : who(access, person, routine, shown),
                 measured == 0 ? null : Math.round((double) measuredTotal / measured),
                 allRuns.subList(Math.max(0, allRuns.size() - RoutineReportDto.RECENT_RUNS), allRuns.size()),
-                steps);
+                steps,
+                others(access, person, routine, floor));
+    }
+
+    // Everyone else with this routine, latest done first, then those who haven't by name. Read through
+    // PersonService's own rule, so a client who can't see the others never learns who has the routine.
+    private List<RoutineReportDto.Other> others(AccountAccess access, Person person, Routine routine, Instant floor) {
+        if (!access.has(Permission.VIEW_OTHER_PEOPLE)) {
+            return List.of();
+        }
+        Map<Long, Routine> copies = new LinkedHashMap<>();
+        for (Routine copy : routineRepository.findCopiesHeldByOthers(access.accountId(), person.getId(),
+                routine.getId(), access.userId(), routine.getName(), routine.getCreatedAt())) {
+            copies.put(copy.getId(), copy);
+        }
+        List<Long> routineIds = new ArrayList<>(copies.keySet());
+        routineIds.add(routine.getId());
+
+        Map<Long, List<RoutineRun>> runsByPerson = new HashMap<>();
+        Map<Long, String> names = new LinkedHashMap<>();
+        copies.values().forEach(copy -> names.put(copy.getPerson().getId(), copy.getPerson().getName()));
+        if (routine.isFamily()) {
+            // On everybody's Routines tab, so everybody has it.
+            personService.list(access).stream().filter(p -> !p.id().equals(person.getId()))
+                    .forEach(p -> names.putIfAbsent(p.id(), p.name()));
+        }
+        for (Object[] row : runRepository.findDoneRunsByOthers(routineIds, access.accountId(), person.getId())) {
+            names.putIfAbsent((Long) row[0], (String) row[1]);
+            runsByPerson.computeIfAbsent((Long) row[0], id -> new ArrayList<>()).add((RoutineRun) row[2]);
+        }
+        if (names.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> latestRunIds = runsByPerson.values().stream().map(runs -> runs.getLast().getId()).toList();
+        Map<Long, Set<String>> stepsDone = new HashMap<>();
+        if (!latestRunIds.isEmpty()) {
+            for (Object[] row : runRepository.findStepsWithSets(latestRunIds)) {
+                Long stepId = (Long) row[1];
+                if (stepId != null && stepId == NOT_IN_ROUTINE) {
+                    continue; // added on the day, not one of the routine's
+                }
+                stepsDone.computeIfAbsent((Long) row[0], id -> new HashSet<>())
+                        .add(stepId == null ? "exercise-" + row[2] : "step-" + stepId);
+            }
+        }
+
+        List<RoutineReportDto.Other> others = new ArrayList<>();
+        names.forEach((personId, name) -> {
+            List<RoutineRun> runs = runsByPerson.getOrDefault(personId, List.of());
+            RoutineRun latest = runs.isEmpty() ? null : runs.getLast();
+            // The steps of what they did: their own copy as it is now, or this routine.
+            Routine theirs = latest != null ? copies.getOrDefault(latest.getRoutineId(), routine)
+                    : copies.values().stream().filter(c -> c.getPerson().getId().equals(personId))
+                            .findFirst().orElse(routine);
+            Integer done = latest == null || !SubscriptionService.isVisible(floor, latest.getStartedAt())
+                    ? null
+                    : stepsDone.getOrDefault(latest.getId(), Set.of()).size();
+            // An exercise taken out since that run still counted then.
+            int exercises = Math.max(theirs.getExercises().size(), done == null ? 0 : done);
+            others.add(new RoutineReportDto.Other(personId, name, runs.size(),
+                    latest == null ? null : latest.getStartedAt(), done, exercises));
+        });
+        others.sort(Comparator.comparing(RoutineReportDto.Other::lastDoneAt,
+                Comparator.nullsLast(Comparator.<Instant>reverseOrder()))
+                .thenComparing(RoutineReportDto.Other::name));
+        return others;
     }
 
     // The report's "Who": this person, then everyone who did one of the runs shown with them (phase

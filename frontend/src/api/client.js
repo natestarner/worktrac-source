@@ -59,9 +59,10 @@ export function setUnauthorizedHandler(handler) {
 }
 
 class ApiError extends Error {
-  // `code` is the server's optional machine-readable reason (ApiError.java). It is set for exactly
-  // one refusal today -- MEMBER_LOGIN_PAUSED -- and exists because that 403 means the OPPOSITE of
-  // every other 403 for a queued write: recoverable, not definitive. See isDeadWrite.
+  // `code` is the server's optional machine-readable reason (ApiError.java), set only where the client
+  // acts on it. MEMBER_LOGIN_PAUSED's 403 means the OPPOSITE of every other for a queued write:
+  // recoverable, not definitive (isDeadWrite). READ_ONLY_PERSON's ends a queued edit or delete
+  // (useLostEditNotice).
   constructor(status, message, code) {
     super(message);
     this.status = status;

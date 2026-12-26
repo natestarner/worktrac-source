@@ -15,7 +15,8 @@ import { flattenHistory } from './historySync';
 // END_WORKOUT write, so it is the same in every connectivity mode.
 //
 // `clearRestTimer(personId)` is UIContext's; `clearAppRestTimer()` AppStateContext's setRestTimer({}).
-export function endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer }, client = defaultClient) {
+// `endedAt`: when it was ended somewhere else first (the Apple Watch), an ISO time; otherwise now.
+export function endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer, endedAt = null }, client = defaultClient) {
   // Record the ended id SYNCHRONOUSLY before touching the query cache. The cache clear below only
   // reaches disk on the persister's next throttled tick, so a silent service-worker reload can
   // restore this finished session and -- because it carries a real id -- have it treated as live.
@@ -38,7 +39,7 @@ export function endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer }, c
   clearAppRestTimer?.();
   // The tap's time travels with the write, so the workout ends when it was ended, not when the
   // queued end reaches the server.
-  enqueueOutboxWrite(END_WORKOUT_MUTATION_KEY, { personId, endedAt: new Date().toISOString() });
+  enqueueOutboxWrite(END_WORKOUT_MUTATION_KEY, { personId, endedAt: endedAt ?? new Date().toISOString() });
 }
 
 // Whether this device knows of ANY set in the person's live workout: a queued live set, a set in its

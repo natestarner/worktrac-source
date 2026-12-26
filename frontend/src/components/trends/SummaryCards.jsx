@@ -1,11 +1,13 @@
 import { convertWeight } from '../../utils/formulas';
 import SectionLabel from '../shared/SectionLabel';
 import Card from '../shared/Card';
+import { addDays, todayStr } from '../../utils/dateRange';
 import { formatWhole } from '../../utils/formatSet';
 
-function streakText(weeks) {
+// "13+ weeks": a Free account's streak that reaches the edge of its History window (statsFromHistory.js).
+function streakText(weeks, mayBeLonger) {
   if (weeks === 0) return 'No streak yet';
-  return `${weeks} week${weeks === 1 ? '' : 's'}`;
+  return `${weeks}${mayBeLonger ? '+' : ''} week${weeks === 1 && !mayBeLonger ? '' : 's'}`;
 }
 
 // Plain words rather than "+1 vs last week (0)": the bare signed number plus a bracketed count
@@ -18,6 +20,13 @@ function weekDeltaText(thisWeek, lastWeek) {
   if (thisWeek === 0) return `${lastWeek} last week`;
   const n = Math.abs(diff);
   return `${n} ${diff > 0 ? 'more' : 'fewer'} than last week (${lastWeek})`;
+}
+
+// Volume adds up weight, so a month of push-ups and planks is 0: that is not a month of nothing. The
+// window is the tile's own, today and the 29 days before (statsFromHistory.js#trendsOverview).
+function trainedInLast30Days(workoutDays) {
+  const from = addDays(todayStr(), -29);
+  return (workoutDays ?? []).some((d) => d.date >= from && d.setCount > 0);
 }
 
 export default function SummaryCards({ overview, defaultUnit }) {
@@ -38,7 +47,9 @@ export default function SummaryCards({ overview, defaultUnit }) {
   // to compare this with".
   let volumeNote = null;
   if (thisMonth === 0 && !hasComparison) {
-    volumeText = 'No sets logged in the last 30 days';
+    volumeText = trainedInLast30Days(overview.workoutDays)
+      ? 'No weighted sets in the last 30 days'
+      : 'No sets logged in the last 30 days';
   } else if (!hasComparison) {
     volumeText = `${formatWhole(thisMonth)} ${defaultUnit}`;
     volumeNote = 'Nothing the 30 days before to compare';
@@ -54,7 +65,7 @@ export default function SummaryCards({ overview, defaultUnit }) {
     <div className="summary-tiles">
       <Card size="dense">
         <SectionLabel>Streak</SectionLabel>
-        <div style={{ fontSize: 22, fontWeight: 'var(--weight-bold)' }}>{streakText(overview.currentStreakWeeks)}</div>
+        <div style={{ fontSize: 22, fontWeight: 'var(--weight-bold)' }}>{streakText(overview.currentStreakWeeks, overview.streakMayBeLonger)}</div>
       </Card>
       <Card size="dense">
         <SectionLabel>This week</SectionLabel>

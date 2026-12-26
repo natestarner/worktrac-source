@@ -1,0 +1,147 @@
+import Foundation
+
+/// What the Watch app tells the iPhone app. Compiled into both.
+///
+/// An item always says how things ARE, never what changed: a set logged and then undone is the same item
+/// sent again, marked undone. So items may arrive twice, late or out of order, and the highest `rev` of a
+/// key is always the whole truth about it.
+///
+/// Times are milliseconds since 1970, as in the page (frontend/src/lib/watchSets.js), and always a Double:
+/// up to Series 8, Int on a Watch is 32 bits, and making one from such a time crashes. No simulator shows it.
+struct WatchItem: Codable, Equatable {
+    /// A set's key is the one the server knows it by, made at the tap.
+    let key: String
+    var rev = 0
+    /// The sign-in the Watch was working for. Never saved to another.
+    let login: String
+    var set: WatchSet?
+    var edit: WatchEdit?
+    var routine: WatchRoutine?
+    var finish: WatchFinish?
+    /// Whether a workout is running on the Watch, so the iPhone leaves the "rest's up" to it.
+    var running: WatchRunning?
+    var recording: WatchRecording?
+
+    /// Names this version of it: how the iPhone says what it has stored.
+    var receipt: String { "\(key)#\(rev)" }
+
+    static let messageKey = "item"
+}
+
+struct WatchSet: Codable, Equatable {
+    let key: String
+    let personId: Int
+    let exerciseId: Int
+    let exerciseName: String
+    let unit: String
+    var weight: Double
+    var reps: Int
+    var durationSeconds: Int?
+    let loggedAt: Double
+    let routineRun: RoutineRun?
+    var undone = false
+    /// A step of a timed routine, as its review saves one (frontend/src/utils/timedReview.js#rowSet).
+    var elapsedSeconds: Int?
+    var clockTimed: Bool?
+    var weightNotRecorded: Bool?
+    var repsNotRecorded: Bool?
+    /// Changed or undone on the Watch since it was logged, this many times.
+    var rev: Int?
+}
+
+/// A set the Watch didn't log itself, corrected or deleted there. Known by the server's id.
+struct WatchEdit: Codable, Equatable {
+    let setId: Int
+    let personId: Int
+    let exerciseId: Int
+    let exerciseName: String
+    let weight: Double
+    let reps: Int
+    let durationSeconds: Int?
+    var deleted = false
+    let at: Double
+}
+
+struct RoutineRun: Codable, Equatable {
+    let key: String
+    let routineId: Int
+    let routineName: String?
+    /// ISO 8601, as the page wrote it.
+    let startedAt: String?
+    let groupKey: String?
+    var stepId: Int?
+}
+
+struct WatchRoutine: Codable, Equatable {
+    let personId: Int
+    let run: RoutineRun
+    let index: Int
+    let loggedSteps: [Int]
+    let startedOnWatch: Bool
+    /// When it was ended on the Watch.
+    var ended: Double?
+    var timed: TimedState?
+}
+
+/// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the
+/// wall clock, so this only has to travel when someone taps something.
+struct TimedState: Codable, Equatable {
+    struct Result: Codable, Equatable {
+        var seconds: Int?
+        var skipped: Bool
+        var endedAt: Double?
+        var clockTimed: Bool
+        /// Logged from the iPhone's Log screen meanwhile, so never saved again.
+        var saved: Bool
+    }
+
+    var seg = 0
+    var segStartedAt: Double
+    var pausedAt: Double?
+    var extra = 0
+    var startedAt: Double
+    var pausedMs = 0.0
+    var lastActionAt: Double
+    var over = false
+    var endedAt: Double?
+    /// By step.
+    var results: [Int: Result] = [:]
+    var undone: [Int: Result] = [:]
+}
+
+struct WatchFinish: Codable, Equatable {
+    let personId: Int
+    let endedAt: Double
+}
+
+struct WatchRunning: Codable, Equatable {
+    let on: Bool
+    let at: Double
+}
+
+/// A workout the Watch put in Apple Health, or is still running. The iPhone saves finished workouts there too
+/// (App/HealthSavePlugin.swift), and never one the Watch has.
+struct WatchRecording: Codable, Equatable {
+    enum Outcome: String, Codable {
+        /// `unsure`: Health gave no error, but no workout either.
+        case saved, unsure, failed, tooShort
+    }
+
+    let from: Double
+    /// Both nil while it runs.
+    var to: Double?
+    var outcome: Outcome?
+}
+
+/// What the iPhone app tells the Watch app: the latest of everything, replacing the one before.
+enum PhoneContext {
+    /// The plan (frontend/src/utils/watchPlan.js) as compressed JSON; absent when signed out.
+    static let plan = "plan"
+    static let login = "login"
+    /// Receipts of the items stored on the iPhone, for those iOS delivered without an answer.
+    static let have = "have"
+    /// Keys of the items the page has not taken yet, so the plan doesn't know about them.
+    static let held = "held"
+}
+
+func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }

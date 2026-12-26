@@ -30,6 +30,28 @@ test.describe('your own exercise\'s load type', () => {
     await expect(page.getByRole('button', { name: 'Log set' })).toBeEnabled();
   });
 
+  test('the added weight box stays open when the new exercise finishes saving', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Odile');
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/\/api\/exercises$/, async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.continue();
+    });
+    await page.getByRole('button', { name: '+ Add your own exercise' }).click();
+    await page.getByPlaceholder('Exercise name').fill('Zorp Dip');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: 'Bodyweight', exact: true }).check();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).last().click();
+
+    const added = await addedWeightField(page);
+    await expect(added).toBeVisible();
+    release();
+    // Customize needs the real id, so it is enabled once the create has synced.
+    await expect(page.getByRole('button', { name: 'Customize this exercise' })).toBeEnabled();
+    await expect(added).toBeVisible();
+  });
+
   test('can be switched to Bodyweight later in Customize', async ({ page, request }) => {
     await registerHousehold(page, request, 'Odile');
     await addOwnExercise(page, 'Zorp Row');

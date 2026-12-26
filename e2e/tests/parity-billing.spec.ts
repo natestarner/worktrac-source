@@ -1,15 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { goHardOffline } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
-// The account dropdown is reached by scoping to .header-bar rather than matching the account
+// The account dropdown is reached by scoping to .account-menu rather than matching the account
 // holder's name, which varies per test -- the same idiom admin.spec.ts uses, and for the same
 // reason. Note PlanBadge now also lives in that bar: on both Free and Plus it renders a LINK (not
 // a button), so the "only button in the header" assumption those specs rely on still holds.
 async function openAccountMenu(page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
 }
+
+// The width index.css and usePhoneLayout.js switch at. By layout, never by connectivity mode.
+const isPhone = (page: Page) => page.viewportSize()!.width < 600;
 
 // The claim: a household sees its own plan identically in every connectivity mode.
 //
@@ -29,7 +32,16 @@ forEachConnectivityMode<{ email: string }>('a Plus household reads as Plus', {
     await setBillingPlan(request, email, 'PLUS');
     // Reload while still online so the snapshot carries the new plan into the degraded modes.
     await page.reload();
-    await expect(page.getByText('Plus', { exact: true })).toBeVisible();
+    // A phone has no header badge: there the account menu stops offering Go Plus instead.
+    if (isPhone(page)) {
+      await openAccountMenu(page);
+      await expect(page.getByRole('menuitem', { name: 'Plan & billing' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Go Plus' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menuitem', { name: 'Plan & billing' })).toHaveCount(0);
+    } else {
+      await expect(page.getByText('Plus', { exact: true })).toBeVisible();
+    }
     return { email };
   },
   navigate: async (page) => {
@@ -48,8 +60,8 @@ forEachConnectivityMode<{ email: string }>('a Plus household reads as Plus', {
     // The upgrade offer must never appear for a household that already pays -- including when the
     // subscription request cannot complete, which is exactly what three of these four modes do.
     await expect(page.getByRole('button', { name: 'Upgrade to Plus' })).toHaveCount(0);
-    // exact:true -- "Plus" is a substring of "Profile" in the same header.
-    await expect(page.getByText('Plus', { exact: true }).first()).toBeVisible();
+    // exact:true -- "Plus" is a substring of "Profile" in the same header. A phone has no badge.
+    if (!isPhone(page)) await expect(page.getByText('Plus', { exact: true }).first()).toBeVisible();
   },
 });
 

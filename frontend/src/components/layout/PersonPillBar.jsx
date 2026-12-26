@@ -9,6 +9,7 @@ import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
 import AddPersonModal from '../shared/AddPersonModal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import UserMenu from './UserMenu';
 import PersonCircle from '../shared/PersonCircle';
 
 // The pill itself, with no data of its own: the person bar's pill (below) and the routine review's
@@ -111,7 +112,9 @@ function PersonPill({ person, active, onSelect }) {
 // Clear of the edge's fade, with a little of the next pill showing that there is one.
 const PILL_MARGIN_PX = 40;
 
-export default function PersonPillBar() {
+// `withAccount`: the phone layout, where this is the app's one top row and ends in the account button
+// (AppShell.jsx).
+export default function PersonPillBar({ withAccount = false }) {
   const { people } = useAuth();
   const { activePersonId, selectPerson } = useAppState();
   const { isMember } = useAccountAccess();
@@ -134,7 +137,7 @@ export default function PersonPillBar() {
   return (
     <>
       <div
-        className="person-pill-bar"
+        className={`person-pill-bar${withAccount ? ' person-pill-bar--account' : ''}`}
         // Anchors the WHOLE bar, not just "+ Add person" -- tour step 2's copy covers adding AND
         // switching, and this makes the step render identically for a one-person household (a
         // single always-active pill) and a five-person one. Also survives the bar's own move in
@@ -184,6 +187,7 @@ export default function PersonPillBar() {
         </OfflineDisabledWrap>
         )}
         </div>
+        {withAccount && <UserMenu compact onAddPerson={() => setShowAddPerson(true)} />}
       </div>
       {showAddPerson && <AddPersonModal onClose={() => setShowAddPerson(false)} />}
     </>

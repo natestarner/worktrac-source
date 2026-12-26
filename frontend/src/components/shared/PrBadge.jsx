@@ -1,4 +1,5 @@
-import { IconTrophy, IconChevronsUp, IconLayers, IconClock } from './icons';
+import { paceRecordName } from '../../utils/distance';
+import { IconTrophy, IconChevronsUp, IconGauge, IconLayers, IconClock, IconRoute } from './icons';
 import { prSpec, SET_PR_TYPES, SESSION_PR_TYPES } from '../trends/exerciseMetrics';
 
 // The one badge for "this took a record", used by History's set pills, History's exercise entry
@@ -38,6 +39,8 @@ const GLYPHS = {
   est1rm: IconTrophy,
   longestTime: IconClock,
   heaviest: IconChevronsUp,
+  longestDistance: IconRoute,
+  bestPace: IconGauge,
   sessionVolume: IconLayers,
 };
 
@@ -71,7 +74,7 @@ export function recordLegendEntries() {
 // and a visible "Top weight" in the key would inflate every record count on this tab), so this
 // sentence is what a screen reader hears, and it has to name every shape the key shows.
 export const RECORD_LEGEND_LABEL =
-  'What the record badges mean: a double chevron is a top weight record, a trophy is an estimated 1RM record, a clock is a longest time record, and stacked layers is a session volume record.';
+  'What the record badges mean: a double chevron is a top weight record, a trophy is an estimated 1RM record, a clock is a longest time record, a winding route is a longest distance record, a gauge is a best pace record, and stacked layers is a session volume record.';
 
 // ⚠️ What to CALL the est.-1RM record for a given set, which is not always "Est. 1RM".
 //
@@ -88,13 +91,22 @@ export function est1rmLabelForSet(set) {
   return 'Est. 1RM';
 }
 
+// What a record is called on this set. The est.-1RM record's name follows the set, and a pace record's
+// follows the exercise: `distanceStyle` 'speed' (a bike, an elliptical) says "Best speed". One name for
+// the overlay, the badges and the PR hint.
+export function recordNameForSet(type, set, distanceStyle) {
+  if (type === 'est1rm' && set) return est1rmLabelForSet(set);
+  if (type === 'bestPace') return paceRecordName(distanceStyle);
+  return prSpec(type)?.badgeLabel;
+}
+
 // "personal record: top weight" -- see the naming note above.
 //
 // `set` is optional but should be passed wherever it is known: without it the est.-1RM record
 // falls back to the spec's generic name, which is the costume problem above.
-export function prBadgeLabel(types, set) {
+export function prBadgeLabel(types, set, distanceStyle) {
   const names = (types || [])
-    .map((t) => (t === 'est1rm' && set ? est1rmLabelForSet(set) : prSpec(t)?.badgeLabel))
+    .map((t) => recordNameForSet(t, set, distanceStyle))
     .filter(Boolean);
   if (names.length === 0) return 'personal record';
   return 'personal record: ' + names.join(', ').toLowerCase();
@@ -103,13 +115,13 @@ export function prBadgeLabel(types, set) {
 // The same name, sentence-cased for a `title` tooltip. Two call sites render this badge with a
 // hover title (History's set pills and the Log screen's set rows) and they must not each own a
 // copy of the capitalisation, or one of them drifts.
-export function prBadgeTitle(types, set) {
-  const label = prBadgeLabel(types, set);
+export function prBadgeTitle(types, set, distanceStyle) {
+  const label = prBadgeLabel(types, set, distanceStyle);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 // The hover title for a badge that leads an exercise's NAME rather than sitting in a set pill
-// (History's and Session exercises' entry headers). There is no number beside it to say what it
+// (History's and This workout' entry headers). There is no number beside it to say what it
 // marks, so a session-wide record says so: "Personal record: most volume in one workout". Without a
 // title the glyph meant nothing on hover (1.6 test pass); the accessible label was already there.
 export function prEntryBadgeTitle(type) {

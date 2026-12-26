@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WeightRepsStepper from './WeightRepsStepper';
 
 // Replaces NumericKeypad.test.jsx -- the modal keypad these cases used to cover is gone; the
-// same "replace, don't append" and "0 on empty" guarantees now live on the stepper's own
+// same "replace, don't append" and "null on empty" guarantees now live on the stepper's own
 // input. See the component's header comment and docs/exercise-favorites-redesign.md's
 // 2026-08-10 entry for why.
 
@@ -46,6 +46,16 @@ describe('WeightRepsStepper value input', () => {
     expect(input().selectionEnd).toBe('135'.length);
   });
 
+  it('keeps a number shown with a comma selected while it turns into the one you edit', () => {
+    render(
+      <WeightRepsStepper label="Distance (m)" value={2000} displayValue="2,000" typedValue={2000} onDec={vi.fn()} onInc={vi.fn()} onChange={vi.fn()} />,
+    );
+    act(() => input('Distance (m)').focus());
+    expect(input('Distance (m)')).toHaveValue('2000');
+    expect(input('Distance (m)').selectionStart).toBe(0);
+    expect(input('Distance (m)').selectionEnd).toBe(4);
+  });
+
   it('commits the parsed value on blur, not on every keystroke', () => {
     const onChange = vi.fn();
     render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
@@ -72,6 +82,48 @@ describe('WeightRepsStepper value input', () => {
     expect(input()).toHaveValue('2.5');
   });
 
+  // Duet, 2026-12-25: letters became 0, 5.5 reps became 6 and 1,250 became 1, all without a word.
+  it('refuses what it cannot use as it is typed, and says why', () => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Reps" whole value={8} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+
+    input('Reps').focus();
+    fireEvent.change(input('Reps'), { target: { value: '5' } });
+    fireEvent.change(input('Reps'), { target: { value: '5.' } });
+    expect(input('Reps')).toHaveValue('5');
+    expect(screen.getByRole('status')).toHaveTextContent('Whole numbers only');
+    fireEvent.change(input('Reps'), { target: { value: '5a' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Numbers only');
+
+    fireEvent.change(input('Reps'), { target: { value: '15' } });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.blur(input('Reps'));
+    expect(onChange).toHaveBeenCalledWith(15);
+    expect(input('Reps')).toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it.each([
+    ['1,250', 1250],
+    ['62,5', 62.5],
+  ])('takes a weight typed as %s', (text, value) => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+    input().focus();
+    fireEvent.change(input(), { target: { value: text } });
+    fireEvent.blur(input());
+    expect(onChange).toHaveBeenCalledWith(value);
+  });
+
+  it('goes back to the number it had when only a point was typed', () => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+    input().focus();
+    fireEvent.change(input(), { target: { value: '.' } });
+    fireEvent.blur(input());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input()).toHaveValue('135');
+  });
+
   it('Enter commits the same way blur does', () => {
     const onChange = vi.fn();
     render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
@@ -83,7 +135,7 @@ describe('WeightRepsStepper value input', () => {
     expect(onChange).toHaveBeenCalledWith(95);
   });
 
-  it('reports 0 when the field is cleared and blurred, matching the old keypad Done-on-empty behaviour', () => {
+  it('reports an emptied field as null, for its screen to ask again, never as 0', () => {
     const onChange = vi.fn();
     render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
 
@@ -91,7 +143,17 @@ describe('WeightRepsStepper value input', () => {
     fireEvent.change(input(), { target: { value: '' } });
     fireEvent.blur(input());
 
-    expect(onChange).toHaveBeenCalledWith(0);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('reports nothing for a blank field that is tapped and left', () => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={null} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+
+    input().focus();
+    fireEvent.blur(input());
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   // The blank-weight case: computePrefillDraft returns null when there's no history, so the
@@ -217,7 +279,7 @@ describe('WeightRepsStepper with a max', () => {
     render(<WeightRepsStepper label="Weight (lb)" value={135} max={9999.99} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
 
     input().focus();
-    fireEvent.change(input(), { target: { value: '1e5' } });
+    fireEvent.change(input(), { target: { value: '10000' } });
     fireEvent.blur(input());
 
     expect(onChange).toHaveBeenCalledWith(9999.99);

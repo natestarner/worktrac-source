@@ -11,8 +11,9 @@ Narrative: `docs/marketing-site.md`. Guards: `scripts/check-marketing.sh` and `e
 
 ## Pages
 
-- The homepage converts **families**, `for-trainers.html` converts **trainers**, `pricing.html` compares
-  tiers. Don't blend audiences.
+- The homepage converts **people who lift in the same room** (couples, partners, families),
+  `for-trainers.html` converts **trainers**, `pricing.html` compares tiers. Don't blend audiences, and
+  never make Huddle sound like a social app.
 - **A new page needs**: the shared header, footer and `styles.css`; its own title, description, canonical
   and `og:url`; exactly one `<h1>`; `__SITE_ORIGIN__` / `__APP_ORIGIN__` in every absolute URL and
   `<meta name="robots" content="__SITE_ROBOTS__" />`; entries in `sitemap.xml`,

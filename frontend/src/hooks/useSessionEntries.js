@@ -2,8 +2,9 @@ import { useRef, useSyncExternalStore } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { isTempExerciseId } from '../lib/exerciseIdMap';
 import { isDeleteQueuedFor, isUnsyncedWrite } from '../lib/queryClient';
-import { isCreateInEndedWorkout } from '../lib/endedSessions';
+import { isQueuedSetOf } from '../lib/queuedSetOf';
 import { setConfirmedAt } from '../lib/confirmedSets';
+import { hasDistance } from '../utils/distance';
 
 // Every not-yet-synced logSet/createExercise mutation, for ANY person -- the only place an
 // offline-logged set exists before it syncs (see offlineSetEdits.js). Covers the brief online
@@ -49,7 +50,7 @@ function resolveExerciseName(exerciseId, exercisesById, tempExerciseNames, carri
   return exercisesById[exerciseId]?.name || 'an exercise';
 }
 
-// The Log tab's "Session exercises" list (SessionSummary.jsx) is normally sourced entirely from
+// The Log tab's "This workout" list (SessionSummary.jsx) is normally sourced entirely from
 // the server `history` query (see LogTab.jsx). Offline -- or in the instant before an online
 // write settles -- the server has no record of these sets at all; they exist only as pending
 // mutations. This merges those in by exerciseId so the list is never empty just because nothing
@@ -58,15 +59,15 @@ function resolveExerciseName(exerciseId, exercisesById, tempExerciseNames, carri
 //
 // `liveOnly` narrows the pending sets to the workout in progress: not a past workout being edited
 // (`mode: 'session'`), and not a workout already ended whose creates are still queued
-// (endedSessions.js#isCreateInEndedWorkout). The Log tab's own list shows whichever session it is
-// in and leaves this off; the PRs board and Trends fold the live workout only (useStatsFromHistory).
+// (endedSessions.js#isCreateInEndedWorkout). `sessionId` narrows them to that one workout instead: the
+// past one open on the Log tab (lib/queuedSetOf.js; `liveSessionId` says when it is the live one).
 //
 // `confirmedAfter` (a time, ms) also keeps sets the server has ALREADY SAVED, if it confirmed them
 // after that time -- pass History's dataUpdatedAt, and a saved set stays in the list until a History
 // fetched after its save is in hand (lib/confirmedSets.js). Without it a saved set is in neither the
 // queue nor History for the round trip in between. Off by default: the Log tab's list is fed by
 // History's own refresh and has always accepted that window (SessionSummary#mayHaveServerRows).
-export function useSessionEntries({ personId, serverEntries, exercises, liveOnly = false, confirmedAfter = null }) {
+export function useSessionEntries({ personId, serverEntries, exercises, liveOnly = false, sessionId = null, liveSessionId = null, confirmedAfter = null }) {
   const queryClient = useQueryClient();
 
   // getSnapshot must return a referentially-stable value between calls unless the mutation cache
@@ -103,9 +104,9 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       m.state.variables?.personId === personId &&
       (isUnsynced(m) ||
         (confirmedAfter != null && (setConfirmedAt(m.state.variables?.tempId) ?? -Infinity) > confirmedAfter)) &&
-      (!liveOnly ||
+      ((!liveOnly && sessionId == null) ||
         m.options.mutationKey?.[0] !== 'logSet' ||
-        (m.state.variables?.mode !== 'session' && !isCreateInEndedWorkout(personId, m.state.variables?.tempId))),
+        isQueuedSetOf(queryClient, m.state.variables, { personId, sessionId, liveSessionId })),
   );
 
   const exercisesById = Object.fromEntries(exercises.map((e) => [e.id, e]));
@@ -133,7 +134,9 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       weight: vars.weight,
       reps: vars.reps,
       durationSeconds: vars.durationSeconds ?? null,
+      ...(hasDistance(vars) ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
       unit: vars.unit,
+      ...(vars.clientLoggedAt ? { loggedAt: vars.clientLoggedAt } : {}),
       // A timed routine's review facts (phase 5): the folds rank on them (formulas.js#ranksOnValue).
       ...(vars.elapsedSeconds != null ? { elapsedSeconds: vars.elapsedSeconds } : {}),
       ...(vars.clockTimed ? { clockTimed: true } : {}),

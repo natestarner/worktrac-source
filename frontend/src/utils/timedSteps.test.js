@@ -10,6 +10,10 @@ import {
   formatRoutineTotal,
   routineTotalLines,
   formatStepTarget,
+  setCountOf,
+  stepTarget,
+  stepTargetText,
+  targetForNextSet,
   isCardio,
   isTimedRoutine,
   needsTime,
@@ -148,8 +152,8 @@ describe('the Log screen Target line', () => {
     expect(formatStepTarget({ stepMode: UNTIL_DONE }, { timed: true })).toBeNull();
   });
 
-  it('on any other routine: the targets alone, as before', () => {
-    expect(formatStepTarget(step, { restSeconds: 60 })).toBe('135 lb × 10');
+  it('on any other routine: none, since the target is a page of the summary card', () => {
+    expect(formatStepTarget(step, { restSeconds: 60 })).toBeNull();
     expect(formatStepTarget(null)).toBeNull();
   });
 });
@@ -181,5 +185,44 @@ describe('the routine total with rounds and sections', () => {
 
   it('plays once, with no round rest, at one round', () => {
     expect(routineTotal(steps, { rounds: 1, roundRestSeconds: 45 }).seconds).toBe(60 + 90 + 120);
+  });
+});
+
+describe('a self-paced target', () => {
+  const one = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+  const same = { ...one(55, 8), targetSetCount: 3, targetSets: null };
+  const each = { ...one(45, 12), targetSetCount: 3, targetSets: [one(45, 12), one(55, 10), one(65, 8)] };
+
+  it('reads as one line, wherever it is shown', () => {
+    expect(stepTargetText(same, bench)).toBe('3 sets · 55 lb × 8');
+    expect(stepTargetText(each, bench)).toBe('45×12, 55×10, 65×8 lb');
+    expect(stepTargetText({ targetReps: 12, targetSetCount: 1 }, bench)).toBe('1 set · 12 reps');
+    expect(stepTargetText({ targetSetCount: 3 }, plank)).toBe('3 sets');
+    expect(stepTargetText({ targetSetCount: null }, bench)).toBeNull();
+  });
+
+  it('gives each set its own, and the sets after the last none', () => {
+    const target = stepTarget(each, bench);
+    expect([0, 1, 2, 3].map((done) => targetForNextSet(target, done)?.targetWeight)).toEqual([45, 55, 65, undefined]);
+    expect(targetForNextSet(stepTarget(same, bench), 2)).toMatchObject({ targetWeight: 55, targetReps: 8 });
+    expect(targetForNextSet(null, 0)).toBeNull();
+  });
+
+  it('repeats the last one when the list is shorter than the sets', () => {
+    expect(stepTarget({ ...each, targetSetCount: 4 }, bench).sets.map((s) => s.targetWeight)).toEqual([45, 55, 65, 65]);
+  });
+
+  it('with no number of sets (kept from when it was Timed) is for every set', () => {
+    const target = stepTarget(one(135, 5), bench);
+    expect(target.count).toBeNull();
+    expect(targetForNextSet(target, 9)).toMatchObject({ targetWeight: 135 });
+    // A target each round, kept the same way, is that many sets.
+    expect(setCountOf({ targetSets: each.targetSets })).toBe(3);
+  });
+
+  it('is never somebody else’s, and never a number the exercise does not take', () => {
+    expect(stepTarget({ targetReps: 12, ownTarget: false }, bench)).toBeNull();
+    expect(stepTarget({ ...same, targetSetCount: null }, plank)).toBeNull();
+    expect(stepTarget(same, plank).sets).toEqual([{ targetWeight: null, targetReps: null, targetUnit: null }]);
   });
 });

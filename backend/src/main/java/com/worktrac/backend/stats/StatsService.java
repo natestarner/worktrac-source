@@ -134,7 +134,8 @@ public class StatsService {
         // 220.5, hid a 100 kg top-weight record online that the offline path correctly found.
         return new ExerciseSummaryDto(lastSession, best, heaviestWeightLb,
                 bestSessionVolume, volumeKind == null ? null : volumeKind.wire(),
-                scaled(legacyBestSessionVolumeLb), bestVolumeSession);
+                scaled(legacyBestSessionVolumeLb), bestVolumeSession,
+                DistanceBestDto.of(longestDistance(all)), DistanceBestDto.of(bestPace(all)));
     }
 
     // Max estimated 1RM across every set ever logged for this person + exercise,
@@ -146,7 +147,9 @@ public class StatsService {
     }
 
     // The sets from the most recent *other* session (excluding excludeSessionId) for
-    // this person + exercise.
+    // this person + exercise, passing over one with no numbers in it (a timed routine saved without
+    // any) while an earlier one has some. The device picks the same way
+    // (exerciseSummaryFromHistory.js#deriveLastSession).
     public Optional<LastSessionDto> getLastSession(Long personId, Long exerciseId, Long excludeSessionId) {
         return buildLastSession(workoutSetRepository.loadExerciseChronologically(personId, exerciseId),
                 exerciseId, excludeSessionId);
@@ -157,8 +160,13 @@ public class StatsService {
     private Optional<LastSessionDto> buildLastSession(List<WorkoutSet> all, Long exerciseId, Long excludeSessionId) {
         Long bestSessionId = null;
         java.time.Instant bestStartedAt = null;
+        boolean anyNumbers = all.stream().anyMatch(s ->
+                !s.getSession().getId().equals(excludeSessionId) && SetMeasures.hasNumbers(s));
         for (WorkoutSet s : all) {
             if (excludeSessionId != null && s.getSession().getId().equals(excludeSessionId)) {
+                continue;
+            }
+            if (anyNumbers && !SetMeasures.hasNumbers(s)) {
                 continue;
             }
             java.time.Instant startedAt = s.getSession().getStartedAt();
@@ -233,7 +241,7 @@ public class StatsService {
                     SessionVolume.Kind volumeKind = sessionVolume.kindOf(durationTracked, sets);
                     return new PrRowDto(exercise.getId(), exercise.getName(), toBestDto(best),
                             buildPrMeasures(sets, bodyweightOnly, durationTracked, volumeKind),
-                            bodyweightOnly, durationTracked, volumeKind.wire());
+                            bodyweightOnly, durationTracked, volumeKind.wire(), latestDistanceUnit(sets));
                 })
                 .sorted(Comparator.comparing(PrRowDto::exerciseName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -285,7 +293,46 @@ public class StatsService {
                 bodyweightOnly ? null : setMeasure(setMeasures.weightLb(heaviest), heaviest),
                 sessionMeasure(volumeBySession, anySetInSession, setsBySession),
                 noVolumeMeasure ? null : setMeasure(setVolumeLb(bestSetVolume), bestSetVolume),
-                durationTracked ? null : sessionRepMeasure(repsBySession, anySetInSession, setsBySession));
+                durationTracked ? null : sessionRepMeasure(repsBySession, anySetInSession, setsBySession),
+                DistanceBestDto.of(longestDistance(sets)), DistanceBestDto.of(bestPace(sets)));
+    }
+
+    // The two distance records, each naming its set: the higher value, then the better other half (the
+    // faster of two equal distances, the farther of two equal paces), then the earlier set. Null when
+    // no set competes. statsFromHistory.js applies the same rule on the device.
+    private static WorkoutSet longestDistance(List<WorkoutSet> sets) {
+        WorkoutSet best = null;
+        for (WorkoutSet s : sets) {
+            Long distance = SetMeasures.distance(s);
+            if (distance == null) continue;
+            if (best == null || distance > SetMeasures.distance(best)
+                    || (distance.equals(SetMeasures.distance(best)) && s.getDurationSeconds() < best.getDurationSeconds())) {
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private static WorkoutSet bestPace(List<WorkoutSet> sets) {
+        WorkoutSet best = null;
+        for (WorkoutSet s : sets) {
+            Double speed = SetMeasures.speed(s);
+            if (speed == null) continue;
+            if (best == null || speed > SetMeasures.speed(best)
+                    || (speed.equals(SetMeasures.speed(best)) && SetMeasures.distance(s) > SetMeasures.distance(best))) {
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    // `sets` are chronological, so the last one with a distance is the latest.
+    private static String latestDistanceUnit(List<WorkoutSet> sets) {
+        String unit = null;
+        for (WorkoutSet s : sets) {
+            if (s.getDistanceUnit() != null) unit = s.getDistanceUnit();
+        }
+        return unit;
     }
 
     // How many collapsed runs a session-level record's breakdown may carry. A cap rather than the
@@ -519,12 +566,17 @@ public class StatsService {
 
         // Shared with the trainer roster (WeeklyStreak), so the number a client sees on Trends and
         // the number their trainer sees on the roster cannot disagree. The current-week-in-progress
-        // rule lives there.
-        Set<LocalDate> weeksTrained = workoutCountByWeek.entrySet().stream()
-                .filter(e -> e.getValue() > 0)
-                .map(Map.Entry::getKey)
+        // rule lives there. From every workout this person may see, whatever the range on screen.
+        Set<LocalDate> weeksTrained = sessionDate.values().stream()
+                .map(date -> date.with(DayOfWeek.MONDAY))
                 .collect(Collectors.toSet());
-        int currentStreakWeeks = WeeklyStreak.consecutiveWeeks(weeksTrained, currentWeekStart, rangeStart);
+        int currentStreakWeeks = WeeklyStreak.consecutiveWeeks(weeksTrained, currentWeekStart);
+        // On Free the count can only reach the History window's edge: "13+ weeks", not a number that
+        // looks like a streak that began then.
+        Instant floor = subscriptionService.historyFloor(access.accountId());
+        boolean streakMayBeLonger = floor != null && all.size() < loaded.size()
+                && !WeeklyStreak.weekBefore(weeksTrained, currentWeekStart)
+                        .isAfter(LocalDate.ofInstant(floor, zoneId).with(DayOfWeek.MONDAY));
 
         LocalDate thisWindowStart = today.minusDays(29);
         LocalDate lastWindowStart = today.minusDays(59);
@@ -543,6 +595,7 @@ public class StatsService {
         return new TrendsOverviewDto(
                 weeklyPoints,
                 currentStreakWeeks,
+                streakMayBeLonger,
                 workoutCountByWeek.getOrDefault(currentWeekStart, 0),
                 workoutCountByWeek.getOrDefault(currentWeekStart.minusWeeks(1), 0),
                 volumeThisMonthLb.setScale(1, RoundingMode.HALF_UP),

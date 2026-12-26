@@ -103,6 +103,8 @@ function Consent({ requestKey }) {
 function ConsentForm({ requestKey, details }) {
   const { user } = useAuth();
   const [chosen, setChosen] = useState(() => new Set(details.people.filter((p) => p.you).map((p) => p.id)));
+  // "I'm 18 or older": starts unticked for everyone, and the server refuses without it.
+  const [adult, setAdult] = useState(false);
   const { run } = useGatedMutation({
     offlineMessage: 'Connecting an AI app needs a connection.',
     errorMessage: "That didn't go through. Try again.",
@@ -121,7 +123,7 @@ function ConsentForm({ requestKey, details }) {
 
   const allow = run(async () => {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const { redirectUrl } = await approveAiConnectRequest(requestKey, [...chosen], timeZone);
+    const { redirectUrl } = await approveAiConnectRequest(requestKey, [...chosen], timeZone, adult);
     window.location.assign(redirectUrl);
   });
   const deny = run(async () => {
@@ -196,8 +198,13 @@ function ConsentForm({ requestKey, details }) {
           )}
         </fieldset>
 
+        <label className="ai-adult">
+          <input type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} />
+          <span>I&rsquo;m 18 or older</span>
+        </label>
+
         <div style={buttonRowStyle}>
-          <Button variant="primary" fullWidth onClick={allow} disabled={chosen.size === 0}>
+          <Button variant="primary" fullWidth onClick={allow} disabled={chosen.size === 0 || !adult}>
             Allow
           </Button>
           <Button fullWidth onClick={deny}>

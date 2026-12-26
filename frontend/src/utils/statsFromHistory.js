@@ -1,3 +1,5 @@
+import { hasDistance } from './distance';
+import { betterDistanceBest, distanceBestOf } from './exerciseSummaryFromHistory';
 import { activeSeconds, comparableLb, comparableValue, epley, isBetterRecord, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
 import { setVolumeScaled, volumeScale } from './sessionVolume';
 
@@ -108,6 +110,7 @@ export function digestSessions(sessions) {
         ex = {
           name: entry.exerciseName, anyHold: false, anyLoaded: false,
           best: null, heaviest: null, bestSetVolume: null, bestEst1rm: null, mostReps: null, longestHold: null, heaviestLoadHeld: null,
+          longestDistance: null, bestPace: null, distanceUnit: null,
           totalSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
           bestSession: { load: null, reps: null, seconds: null },
           sessions: [],
@@ -150,6 +153,14 @@ export function digestSessions(sessions) {
           if (ranksOnValue(set)) ex.longestHold = better(ex.longestHold, it, ...BY_HOLD);
           ex.heaviestLoadHeld = better(ex.heaviestLoadHeld, it, ...BY_LOAD_HELD);
           ex.totalHold += set.durationSeconds;
+        }
+        if (hasDistance(set)) {
+          ex.distanceUnit = set.distanceUnit;
+          if (ranksOnValue(set)) {
+            const best = distanceBestOf(set, session.startedAt);
+            ex.longestDistance = betterDistanceBest('longestDistance', ex.longestDistance, best);
+            ex.bestPace = betterDistanceBest('bestPace', ex.bestPace, best);
+          }
         }
         ex.totalSets += 1;
         ex.totalReps += set.reps;
@@ -282,6 +293,9 @@ function combineExercise(digests, exerciseId) {
     ex.mostReps = better(ex.mostReps, part.mostReps, ...BY_REPS);
     ex.longestHold = better(ex.longestHold, part.longestHold, ...BY_HOLD);
     ex.heaviestLoadHeld = better(ex.heaviestLoadHeld, part.heaviestLoadHeld, ...BY_LOAD_HELD);
+    ex.longestDistance = betterDistanceBest('longestDistance', ex.longestDistance, part.longestDistance);
+    ex.bestPace = betterDistanceBest('bestPace', ex.bestPace, part.bestPace);
+    ex.distanceUnit = part.distanceUnit ?? ex.distanceUnit;
     ex.totalSets += part.totalSets;
     ex.totalReps += part.totalReps;
     ex.totalHold += part.totalHold;
@@ -404,10 +418,14 @@ export function prBoard(digests) {
         sessionVolume: sessionMeasure(volumeSession, tenths(pointVolume(volumeSession, ex.kind), volumeScale(ex.kind))),
         bestSetVolume: noVolumeMeasure ? null : setMeasure(ex.bestSetVolume.load, E7, ex.bestSetVolume),
         totalReps: ex.durationTracked ? null : sessionMeasure(ex.bestSession.reps, ex.bestSession.reps.reps),
+        longestDistance: ex.longestDistance,
+        bestPace: ex.bestPace,
       },
       bodyweightOnly: ex.bodyweightOnly,
       durationTracked: ex.durationTracked,
       volumeKind: ex.kind,
+      // The unit the board shows its distances in: that of the latest set with one.
+      distanceUnit: ex.distanceUnit,
     });
   }
   return rows.sort(byNameIgnoringCase);
@@ -521,7 +539,7 @@ export function trendsRange({ weeks, zone, now }) {
 // `hiddenSessions` is the History window's count of workouts with sets behind the Free floor: the
 // overview's hasAnyHistory is all-time, so History behind the window still means this person has
 // trained. (The server's count requires sets, as its History does -- WorkoutSessionRepository.)
-export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }) {
+export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0, windowStart = null }) {
   const { today, currentWeek, rangeStart } = trendsRange({ weeks, zone, now });
 
   const byWeek = new Map();
@@ -529,11 +547,14 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
   let thisMonth = 0;
   let lastMonth = 0;
   let anyWorkout = false;
+  // Every week trained, whatever the range: the streak is never cut off at it (Duet, 2026-12-25).
+  const weeksTrained = new Set();
   const days = new Map();
   for (const digest of digests) {
     for (const w of digest.workouts) {
       anyWorkout = true;
       const day = localDay(w.startedAt, zone);
+      weeksTrained.add(mondayOf(day));
       const week = byWeek.get(mondayOf(day));
       if (week) {
         week.workouts += 1;
@@ -556,13 +577,15 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
 
   // WeeklyStreak#consecutiveWeeks: the current week counts once trained, but an untrained one so
   // far does not break the streak.
-  const trained = (w) => (byWeek.get(w)?.workouts ?? 0) > 0;
-  let cursor = trained(currentWeek) ? currentWeek : currentWeek - 7;
+  let cursor = weeksTrained.has(currentWeek) ? currentWeek : currentWeek - 7;
   let streak = 0;
-  while (cursor >= rangeStart && trained(cursor)) {
+  while (weeksTrained.has(cursor)) {
     streak += 1;
     cursor -= 7;
   }
+  // On Free the device holds only the History window, so a streak reaching its edge may be longer.
+  const streakMayBeLonger =
+    windowStart != null && hiddenSessions > 0 && cursor <= mondayOf(localDay(windowStart, zone));
 
   return {
     weeks: [...byWeek].map(([w, v]) => ({
@@ -574,6 +597,7 @@ export function trendsOverview(digests, { weeks, zone, now, hiddenSessions = 0 }
       totalHoldSeconds: v.hold,
     })),
     currentStreakWeeks: streak,
+    streakMayBeLonger,
     workoutsThisWeek: byWeek.get(currentWeek)?.workouts ?? 0,
     workoutsLastWeek: byWeek.get(currentWeek - 7)?.workouts ?? 0,
     volumeThisMonthLb: tenths(thisMonth, E7),

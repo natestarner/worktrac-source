@@ -31,6 +31,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 ## Skip, End, Back
 
 - A step left in its first 5 seconds is skipped (`SKIP_FLOOR_MS`); later, End keeps the time it ran.
+- **End counts an Until done step under way as done, ticked or not**: deliberate (Nate, 2026-12-26), so ending
+  needs no extra tap. The review can take it off. Not a bug.
 - **Skip on a Countdown is always a skip**, past the rests between. On an Until done step it counts
   like Done, for everyone.
 - **End pauses the clock while it asks; Cancel resumes it**, unless it was already paused. The step is
@@ -45,12 +47,16 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 
 - **A 0 target means none** (`playSteps.js#targetOf`): show a dash. Weight 0 stays 0 on a bodyweight or
   timed exercise.
+- **Each round's step carries its own target** (`playSteps.js`, V176), so lanes, the Lock Screen and the
+  Watch need nothing. A round left blank is a dash, never another round's number.
 - **Lanes list everyone, always**; getting ready and resting show the NEXT step's target. **Solo is
   the exception**: one "Target" lane, only when there is a target.
 - A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
 - **A phone on its side puts a family beside the clock** (`index.css`, landscape block), so every name is
   clear of the dock. `timed-player-layout.spec.ts`.
-- The routine list is to read, never to jump: rows are not buttons.
+- The routine list is to read, never to jump: rows are not buttons. Its boxes are `RoutineSection`, shared with the
+  builder and the review; the workout shows once. A picture's corner counts the rounds really done, over the
+  whole routine (`roundsDone`); the current round is told by the highlight and muted names, never a second mark.
 - The finish shows only for a run that reached its end, once, before the review. Its Exercises count
   is exercises done.
 - Minimized, the SessionBar is the mini player (`frontend-core.md`).
@@ -58,7 +64,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 ## The review (`TimedReview.jsx`)
 
 - One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.
-- A missing number is marked, never required. Edits go into the persisted run, so a reload keeps them.
+- Its lines per round are the builder's (`RoundLines.jsx`): change both sheets together.
+- A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
   in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."

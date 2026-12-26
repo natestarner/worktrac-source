@@ -124,6 +124,15 @@ public class WorkoutSet {
     @Column(name = "reps_not_recorded")
     private Boolean repsNotRecorded;
 
+    // How far a timed set went, and the unit it was entered in (V178): both or neither, only beside a
+    // time, and null on every set logged without one. Written only through recordDistance. Pace is
+    // worked out from the two (SetMeasures#speed), never stored.
+    @Column(precision = 8, scale = 2)
+    private BigDecimal distance;
+
+    @Column(name = "distance_unit", length = 2)
+    private String distanceUnit;
+
     protected WorkoutSet() {
     }
 
@@ -261,6 +270,21 @@ public class WorkoutSet {
         this.weightNotRecorded = Boolean.TRUE.equals(weightNotRecorded) && weight != null
                 && weight.signum() == 0 ? Boolean.TRUE : null;
         this.repsNotRecorded = Boolean.TRUE.equals(repsNotRecorded) && !hold && reps == 0 ? Boolean.TRUE : null;
+    }
+
+    public BigDecimal getDistance() {
+        return distance;
+    }
+
+    public String getDistanceUnit() {
+        return distanceUnit;
+    }
+
+    /** Null clears it. A set with no time takes no distance. */
+    public void recordDistance(SetDistance distance) {
+        SetDistance kept = durationSeconds == null ? null : distance;
+        this.distance = kept == null ? null : kept.value();
+        this.distanceUnit = kept == null ? null : kept.unit();
     }
 
     /** An edit gave the set a weight, so it is no longer "not recorded". */

@@ -7,14 +7,15 @@ import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
+import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
 import { takeHistoryReload } from '../../lib/historyReload';
 import { formatDateLabel, formatDayHeading, formatTime, formatTimeRange, toLocalDateStr } from '../../utils/datetime';
 import { buildHistoryPrFlags, historyPrFlagKey } from '../../utils/historyPrFlags';
-import { collectTagVocabulary, filterHistorySessions, sessionDaySpan, sessionMatchesDateRange } from '../../utils/exerciseFilter';
-import { eachDay, formatDateRangeLabel, normalizeRange, startOfMonth, todayStr } from '../../utils/dateRange';
+import { collectTagVocabulary, filterHistorySessions, sessionMatchesDateRange, workoutDayCounts } from '../../utils/exerciseFilter';
+import { formatDateRangeLabel, normalizeRange, startOfMonth, todayStr } from '../../utils/dateRange';
 import PastSessionModal from './PastSessionModal';
 import PullToRefresh from './PullToRefresh';
 import { jumpAndSettle } from '../../lib/jumpAndSettle';
@@ -135,6 +136,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const unavailable = held === false && (isPaused || isError);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
+  const distanceStyles = useDistanceStyles();
   const filter = useExerciseFilter(initialExerciseFilter);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -144,7 +146,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const [navTarget, setNavTarget] = useState(null);
   // The exercise whose muscles and video are open (the menu's "About this exercise").
   const [preview, setPreview] = useState(null);
-  // Starts at the workout handed over by the past-session Done, if any (HistoryTab above); the jump
+  // Starts at the workout handed over by the past workout's Done, if any (HistoryTab above); the jump
   // effect below draws it first when it is past the first page.
   const [scrollToSessionId, setScrollToSessionId] = useState(initialRevealSessionId);
   const sessionRefs = useRef({});
@@ -224,20 +226,11 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   // find before a person's first workout, so "Previous month" stops there rather than paging
   // through empty months.
   //
-  // A workout counts on EVERY day it ran across (sessionDaySpan), the same rule the search uses,
-  // so the dots and the results can never disagree: a workout from 11:30 PM Friday to 12:40 AM
-  // Saturday dots both days, and searching either finds it.
-  //
   // Derived from the cached `history`, like everything else on this tab, so the dots are the same
   // online and offline -- there is no date-search request to fail.
   const { workoutCounts, dateBounds } = useMemo(() => {
-    const counts = new Map();
-    let earliest = null;
-    for (const session of history) {
-      const span = sessionDaySpan(session);
-      for (const day of eachDay(span.from, span.to)) counts.set(day, (counts.get(day) || 0) + 1);
-      if (!earliest || span.from < earliest) earliest = span.from;
-    }
+    const counts = workoutDayCounts(history);
+    const earliest = [...counts.keys()].reduce((first, day) => (first === null || day < first ? day : first), null);
     const today = todayStr();
     return { workoutCounts: counts, dateBounds: { min: earliest ? startOfMonth(earliest) : startOfMonth(today), max: today } };
   }, [history]);
@@ -330,7 +323,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
     if (!scrollToSessionId) return;
     // A workout not drawn yet is drawn first; this runs again once it is.
     const index = filteredSessions.findIndex(({ session }) => session.id === scrollToSessionId);
-    // Not in the list yet: a workout handed over by the past-session Done can arrive with the
+    // Not in the list yet: a workout handed over by the past workout's Done can arrive with the
     // refresh that Done set off (a brand-new "Log a past workout"), so wait while History is
     // fetching. With nothing coming, give up quietly and stay where the list is.
     if (index === -1) {
@@ -584,6 +577,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             entries={entries}
             activePersonId={activePersonId}
             tagsByExerciseId={tagsByExerciseId}
+            distanceStyles={distanceStyles}
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
@@ -724,6 +718,7 @@ const SessionBlock = memo(function SessionBlock({
   entries,
   activePersonId,
   tagsByExerciseId,
+  distanceStyles,
   prSetMarks,
   prSessionMarks,
   onEdit,
@@ -738,7 +733,7 @@ const SessionBlock = memo(function SessionBlock({
       className="history-block"
       // The one per-block style left inline: it differs per workout. See .history-block.
       style={{
-        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
+        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(groups.flatMap((group) => group.entries), rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
       }}
     >
       {/* One card per workout, headed by its DATE: the page is read by day, and a routine's name as the
@@ -761,6 +756,7 @@ const SessionBlock = memo(function SessionBlock({
             {hasLabel(group) && <GroupLabel group={group} />}
             {group.entries.map((entry) => {
               const entryTags = tagsByExerciseId.get(entry.exerciseId);
+              const setMarks = prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId));
               return (
                 <div key={entry.exerciseId} className="history-entry">
                   {/* The header line is the tap target, not the whole entry -- mirroring PRsTab's
@@ -781,7 +777,9 @@ const SessionBlock = memo(function SessionBlock({
                         Leading it, matching where a set pill's own glyph sits, rather than
                         trailing the name as before. flexShrink: 0 so a long name wraps around it
                         instead of squeezing it. */}
-                    {(prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId)) || []).map((type) => (
+                    {/* This and the note belong to the exercise's whole workout, so an exercise done in two
+                        routines carries them once. */}
+                    {((!entry.again && prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId))) || []).map((type) => (
                       <span
                         key={type}
                         className="history-entry-badge"
@@ -825,7 +823,7 @@ const SessionBlock = memo(function SessionBlock({
 
                       Clamped to two lines rather than one: it wraps like prose now, and `title`
                       still carries the whole thing for a pointer device. */}
-                  {entry.note && (
+                  {entry.note && !entry.again && (
                     <div
                       title={entry.note}
                       style={{
@@ -867,7 +865,11 @@ const SessionBlock = memo(function SessionBlock({
                       ))}
                     </div>
                   )}
-                  <SetPillRow sets={entry.sets} prMarks={prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId))} />
+                  <SetPillRow
+                    sets={entry.sets}
+                    prMarks={entry.setAt ? entry.setAt.map((i) => setMarks?.[i] ?? []) : setMarks}
+                    distanceStyle={distanceStyles.get(entry.exerciseId)}
+                  />
                 </div>
               );
             })}

@@ -4,12 +4,16 @@ import {
   comparableLb,
   comparableValue,
   computePrefillDraft,
+  prefillWithTarget,
   convertWeight,
+  distanceMeasure,
   epley,
+  setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
   ranksOnValue,
   ranksOnWeight,
+  speedMeasure,
   activeSeconds,
   toLb,
   weightLb,
@@ -42,6 +46,14 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnValue(c.set)).toBe(c.expected.onValue);
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
+      expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
+    });
+  }
+  const orNull = (text) => (text == null ? null : Number(text));
+  for (const c of shared.distances) {
+    it(`distances: ${c.name}`, () => {
+      expect(distanceMeasure(c.set)).toBe(orNull(c.expected.distance));
+      expect(speedMeasure(c.set)).toBe(orNull(c.expected.speed));
     });
   }
 });
@@ -169,6 +181,46 @@ describe('computePrefillDraft', () => {
   });
 });
 
+// A timed routine can save a set nobody gave a weight or reps: its 0 means "unknown". Log set opened
+// ready to save "BW × 0" (Duet, 2026-12-25).
+describe('computePrefillDraft over sets saved without numbers', () => {
+  const unknown = { weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true };
+  const known = { weight: 135, reps: 8, unit: 'lb' };
+
+  it('opens blank with 8 reps when nothing was ever recorded', () => {
+    expect(computePrefillDraft({ sets: [unknown] }, [], 'lb')).toMatchObject({ weight: null, reps: 8 });
+  });
+
+  it('takes the nearest set of that workout that has the number', () => {
+    expect(computePrefillDraft({ sets: [unknown, known] }, [], 'lb')).toMatchObject({ weight: 135, reps: 8 });
+    expect(computePrefillDraft({ sets: [known, unknown] }, [known], 'lb')).toMatchObject({ weight: 135, reps: 8 });
+  });
+
+  it('looks each number up on its own', () => {
+    const repsOnly = { weight: 0, reps: 12, unit: 'lb', weightNotRecorded: true };
+    expect(computePrefillDraft({ sets: [repsOnly, known] }, [], 'lb')).toMatchObject({ weight: 135, reps: 12 });
+  });
+
+  it("then today's sets, then the last ones recorded in any workout", () => {
+    const earlier = { weighed: { weight: 95, reps: 5, unit: 'lb' }, counted: { weight: 0, reps: 6, unit: 'lb' } };
+    expect(computePrefillDraft({ sets: [unknown] }, [known], 'lb', earlier)).toMatchObject({ weight: 135, reps: 8 });
+    expect(computePrefillDraft({ sets: [unknown] }, [], 'lb', earlier)).toMatchObject({ weight: 95, reps: 6 });
+  });
+
+  it('keeps a real 0: a bodyweight set, and a hold with no added weight on record', () => {
+    expect(computePrefillDraft({ sets: [{ weight: 0, reps: 12, unit: 'lb' }] }, [], 'lb')).toMatchObject({ weight: 0, reps: 12 });
+    const hold = { weight: 0, reps: 0, durationSeconds: 40, unit: 'lb', weightNotRecorded: true };
+    expect(computePrefillDraft({ sets: [hold] }, [], 'lb')).toMatchObject({ weight: 0, durationSeconds: 40 });
+  });
+
+  it('counts a set as having numbers when any one of them is known', () => {
+    expect(setHasNumbers(unknown)).toBe(false);
+    expect(setHasNumbers({ ...unknown, repsNotRecorded: false })).toBe(true);
+    expect(setHasNumbers({ ...unknown, durationSeconds: 30 })).toBe(true);
+    expect(setHasNumbers(null)).toBe(false);
+  });
+});
+
 describe('comparableLb', () => {
   it('uses the Epley-based estimate when weight is nonzero', () => {
     expect(comparableLb(135, 8, 'lb')).toBe(toLb(epley(135, 8), 'lb'));
@@ -188,5 +240,33 @@ describe('isBetterRecord', () => {
     expect(isBetterRecord(126, 95, 126, 100)).toBe(false);
     expect(isBetterRecord(126, 100, 126, 100)).toBe(false);
     expect(isBetterRecord(125, 200, 126, 100)).toBe(false);
+  });
+});
+
+describe('prefillWithTarget', () => {
+  const usual = { weight: 50, reps: 10, durationSeconds: 30 };
+
+  it('starts at the target, and takes each half the target leaves blank from last time', () => {
+    expect(prefillWithTarget(usual, { targetWeight: 55, targetReps: 8, targetUnit: 'lb' }, 'lb')).toMatchObject({ weight: 55, reps: 8 });
+    expect(prefillWithTarget(usual, { targetWeight: null, targetReps: 12, targetUnit: null }, 'lb')).toMatchObject({ weight: 50, reps: 12 });
+    expect(prefillWithTarget(usual, { targetWeight: 0, targetReps: null, targetUnit: 'lb' }, 'lb')).toMatchObject({ weight: 0, reps: 10 });
+  });
+
+  it('keeps the distance of a run whose target is a number of sets', () => {
+    const run = { ...usual, distance: 3.1, distanceUnit: 'mi' };
+    expect(prefillWithTarget(run, { targetWeight: null, targetReps: null, targetUnit: null }, 'lb')).toEqual(run);
+  });
+
+  it('is what it always was with no target', () => {
+    expect(prefillWithTarget(usual, null, 'lb')).toBe(usual);
+    expect(prefillWithTarget(null, null, 'lb')).toBeNull();
+  });
+
+  it('shows the target before last time is known, and leaves blank what is not', () => {
+    expect(prefillWithTarget(null, { targetWeight: null, targetReps: 12, targetUnit: null }, 'lb')).toEqual({ weight: null, reps: 12, durationSeconds: null });
+  });
+
+  it('converts a target written in the other unit', () => {
+    expect(prefillWithTarget(usual, { targetWeight: 20, targetReps: 8, targetUnit: 'kg' }, 'lb').weight).toBe(44);
   });
 });

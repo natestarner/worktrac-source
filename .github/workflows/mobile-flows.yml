@@ -76,6 +76,9 @@ jobs:
     name: flows (${{ matrix.shard }})
     strategy:
       fail-fast: false
+      # Macs run five at a time for the whole account. In a release all four shards at once made the
+      # simulator check, which the upload waits for, wait 24 minutes for its turn.
+      max-parallel: 2
       matrix:
         include:
           - shard: sign-in-and-relaunch
@@ -87,7 +90,8 @@ jobs:
           # On its own: it leaves Huddle for Apple's Shortcuts app.
           - shard: siri
             flows: 10-siri-starts-a-routine
-    runs-on: macos-26
+    # Intel, for the reasons in mobile-ci.yml: it starts at once and carries its own Java.
+    runs-on: macos-26-intel
     timeout-minutes: 75
     environment: mobile-e2e
     defaults:

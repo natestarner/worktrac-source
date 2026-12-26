@@ -11,6 +11,8 @@ import { ColorBlock, NameBlock, sheetHeadingStyle } from './PersonBlocks';
 import { IconChevronRight, IconPlus } from '../shared/icons';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useUI } from '../../context/UIContext';
+import { queryKeys } from '../../api/queryKeys';
+import { queryClient } from '../../lib/queryClient';
 import { listLogins, inviteLogin, revokeLogin, unlockLogin, setLoginRole } from '../../api/logins';
 import { removePerson, updatePerson } from '../../api/people';
 import { planIncludes } from '../../utils/planFeatures';
@@ -190,6 +192,9 @@ export default function PeopleSection({
       await removePerson(person.id);
       setOpenPersonId(null);
       await refreshPeople?.();
+      // What else counts people, as in AddPersonModal#afterAdd: the client list and Plan's "12 of 15".
+      queryClient.invalidateQueries({ queryKey: ['roster'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscription() });
       await load();
     },
     {
@@ -244,10 +249,15 @@ export default function PeopleSection({
   }
 
   function confirmRemovePerson(person) {
+    // A family routine belongs to the account holder, so it outlives whoever made it. Read from the list
+    // this device holds for them, and left unsaid when it holds none.
+    const familyStays = (queryClient.getQueryData(queryKeys.routines(person.id)) ?? []).some((r) => r.family);
     openConfirm(
-      "This permanently deletes all of their sessions, sets, routines, and setup values. This can't be undone.",
+      `This permanently deletes all of their workouts, their own routines and their setup values.${
+        familyStays ? ' Family routines stay.' : ''
+      } This can't be undone.`,
       () => deletePerson(person),
-      { title: `Remove ${person.name}?` },
+      { title: `Remove ${person.name}?`, confirmLabel: 'Remove' },
     );
   }
 

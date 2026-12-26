@@ -52,13 +52,13 @@ test.describe('Log workout', () => {
 
     // App Settings and Profile are both reached via the account-holder dropdown in the
     // header, not a tab.
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'App settings' }).click();
     await expect(page.getByText('Units')).toBeVisible();
 
     await page.screenshot({ path: 'test-results/app-settings-tab.png' });
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await expect(page.getByTestId('people-list').getByText('Owner', { exact: true })).toBeVisible();
 
@@ -214,7 +214,8 @@ test.describe('Log workout', () => {
     const deadline = Date.now() + 1000;
     while (Date.now() < deadline) {
       if ((await weightInput.count()) > 0) expect(['', '0']).toContain(await weightInput.inputValue());
-      expect(await repsInput.inputValue()).toBe('');
+      // 8 is a first set's own number: this device's History knows there is no earlier one.
+      expect(['', '8']).toContain(await repsInput.inputValue());
       await page.waitForTimeout(50);
     }
 

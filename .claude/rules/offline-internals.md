@@ -41,7 +41,9 @@ pin, after `probeReachability()`.
 | A definitive 4xx, or `error.terminal` (dead dependency) | Retry loop ends; the write stays queued and gets a fresh try on reconnect, focus, login and boot |
 | Success, 404 on edit/delete, or an explicit human action | Leaves the queue |
 
-- Nothing leaves **because it failed**. `isDeadWrite` excludes 401.
+- Nothing leaves **because it failed**. `isDeadWrite` excludes 401. One exception, which loses nothing: an
+  edit or delete refused with the code `READ_ONLY_PERSON` (`useLostEditNotice`); never by a bare 403.
+- **A list that folds queued sets in asks `isQueuedSetOf`** which workout each is in.
 - **A dependent write dies with its dependency** (`dependencyIsGone`, a local check): one that can never
   succeed blocks everyone's queue (`docs/incidents/2026-09-04-outbox-wedged-by-orphaned-edit.md`). Any
   new dependent write needs an answer to "what if its dependency never lands?"
