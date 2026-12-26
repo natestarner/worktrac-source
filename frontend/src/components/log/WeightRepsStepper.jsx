@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
 import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
@@ -93,9 +93,10 @@ export default function WeightRepsStepper({
   repeatOnHold = true,
   // Draws the value as a gentle "fill me in" (a first set of an exercise that expects a weight).
   highlight = false,
-  // Told whether the field holds typed-but-uncommitted text. A value commits on blur, so without
-  // this a button that waits for a number (Log set's "Enter a weight") would still be disabled at
-  // the instant a thumb taps it straight after typing, and the tap would be lost.
+  // Told what the field holds while it is being typed in: 'typed', 'empty', or null once it is left. A
+  // value commits on blur, so without this a button that waits for a number (Log set's "Enter a
+  // weight") would still be disabled at the instant a thumb taps it straight after typing, and the tap
+  // would be lost.
   onTypingChange,
   max,
   whole = false,
@@ -130,6 +131,8 @@ export default function WeightRepsStepper({
   // "12") and makes a decimal impossible to enter digit by digit. Committing only on
   // blur/Enter keeps typing free-form and mirrors the old keypad's explicit "Done".
   const [draft, setDraft] = useState(null);
+  // What the box held when it was tapped.
+  const before = useRef('');
   const selectOnFocus = useSelectOnFocus((e) => {
     // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
     // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
@@ -138,6 +141,7 @@ export default function WeightRepsStepper({
     // Written here as well, before selecting: "2,000" becoming "2000" in the render after
     // this would drop the selection, and typing 5000 would then read "20005000".
     if (e.target.value !== text) e.target.value = text;
+    before.current = text;
     setDraft(text);
     setNote(null);
   });
@@ -149,14 +153,15 @@ export default function WeightRepsStepper({
 
   function commit(raw) {
     setDraft(null);
-    onTypingChange?.(false);
+    onTypingChange?.(null);
     const typed = parse ? parse(raw) : typedNumber(raw);
-    // A lone "." is no number: the box goes back to the one it had. Emptied, it is 0, as ever.
-    if (typed == null && raw.trim() !== '' && !parse) return;
-    const next = typed ?? (parse ? typed : 0);
-    const over = max != null && next > max;
+    // A lone "." is no number: the box goes back to the one it had, and one that was blank and still is
+    // hasn't changed. Emptied is null, for the caller to ask again: it was 0, which saved a number
+    // nobody entered (Nate, 2026-12-26).
+    if (typed == null && !parse && (raw.trim() !== '' || before.current === '')) return;
+    const over = max != null && typed > max;
     setNote(over ? `Up to ${formatMax(max)}` : null);
-    onChange(over ? max : next);
+    onChange(over ? max : typed);
   }
 
   // The Time field reads its own text (`parse`).
@@ -253,7 +258,7 @@ export default function WeightRepsStepper({
               setNote(reason);
               if (reason) return;
               setDraft(e.target.value);
-              onTypingChange?.(e.target.value.trim() !== '');
+              onTypingChange?.(e.target.value.trim() === '' ? 'empty' : 'typed');
             }}
             onBlur={(e) => commit(e.target.value)}
             onKeyDown={(e) => {

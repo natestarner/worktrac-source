@@ -54,9 +54,10 @@ const PERSON_DEFAULTS = {
   // object in hand when entering edit mode (History's Edit button / the Past Session modal). Only ever
   // the person on screen's: switching person closes it, as leaving Log or reloading does (AppShell), so
   // nobody comes back to an old day still open and logs today's sets into it (Duet, 2026-12-25).
-  // null, not a number: "no history yet". Rendered as an em dash and logged as 0 -- see
-  // utils/formulas.js#computePrefillDraft for why the old 45 lb default was wrong for every
-  // exercise that isn't a barbell lift.
+  // null, not a number: "no history yet". Rendered as an em dash, and Log set waits
+  // for a number -- see utils/formulas.js#computePrefillDraft for why the old 45 lb default was wrong
+  // for every exercise that isn't a barbell lift. Here and in repsDraft, '' is a box its person emptied
+  // (utils/typedNumber.js#EMPTIED).
   weightDraft: null,
   repsDraft: 8,
   // The second measure for a duration-tracked exercise (a plank's seconds), sitting beside

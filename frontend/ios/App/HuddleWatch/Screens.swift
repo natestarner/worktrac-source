@@ -5,10 +5,10 @@ import WatchKit
 /// always goes up one of these.
 @MainActor
 final class Nav: ObservableObject {
-    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(Int), swap, healthOff, ask(Question) }
+    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(WatchPlan.SetFacts), swap, healthOff, ask(Question) }
 
     /// Asked on a screen of its own, one step on from where it was tapped. Back is no.
-    enum Question: Hashable { case finish, startInstead(routine: Int), dropTimed, deleteSet(Int) }
+    enum Question: Hashable { case finish, startInstead(routine: Int), dropTimed, deleteSet(WatchPlan.SetFacts) }
 
     @Published var path: [Route] = []
 
@@ -77,7 +77,7 @@ struct RootView: View {
                     case .workout: WorkoutView(person: person, finish: askToFinish)
                     case .log: ExerciseView(person: person, finish: askToFinish)
                     case .detail: DetailView(person: person)
-                    case .edit(let index): EditSetView(person: person, index: index)
+                    case .edit(let set): EditSetView(person: person, opened: set)
                     case .swap: PickExercise(person: person, reason: .swap)
                     case .healthOff: HealthOffView()
                     case .ask(let question): ask(question, person)
@@ -104,8 +104,10 @@ struct RootView: View {
                 phone.change { $0.finishTimed(person.id, saving: false, now: $1) }
                 health.follow(phone.workout)
             }
-        case .deleteSet(let i):
-            AskView(title: "Delete set \(i + 1)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(i, person) }
+        case .deleteSet(let set):
+            let sets = phone.workout.step(person.id).map { phone.workout.today(person.id, $0.exerciseId) } ?? []
+            let number = sets.firstIndex(of: set).map { "set \($0 + 1)" } ?? "this set"
+            AskView(title: "Delete \(number)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
         }
     }
 
@@ -117,13 +119,12 @@ struct RootView: View {
         return sets == 0 ? "Nothing logged yet." : sets == 1 ? "1 set is saved." : "\(sets) sets are saved."
     }
 
-    private func delete(_ i: Int, _ person: WatchPlan.Person) {
+    private func delete(_ set: WatchPlan.SetFacts, _ person: WatchPlan.Person) {
         nav.path = [.workout, .log, .detail]
         guard let step = phone.workout.step(person.id) else { return }
-        let sets = phone.workout.today(person.id, step.exerciseId)
-        guard sets.indices.contains(i) else { return }
+        guard let now = phone.workout.find(set, person.id, step.exerciseId) else { return }
         WKInterfaceDevice.current().play(.click)
-        phone.change { $0.change(sets[i], of: step, for: person.id, to: nil, now: $1) }
+        phone.change { $0.change(now, of: step, for: person.id, to: nil, now: $1) }
         health.follow(phone.workout)
     }
 

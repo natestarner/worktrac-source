@@ -4,7 +4,7 @@ import Foundation
 struct WatchPlan: Codable {
     static let version = 1
 
-    struct SetFacts: Codable, Equatable {
+    struct SetFacts: Codable, Hashable {
         var weight: Double
         var reps: Int
         var seconds: Int?
@@ -214,10 +214,47 @@ struct WatchWorkout: Codable {
         var upAt: Double { startedAt + target * 1000 }
     }
 
+    /// The numbers of a set. Held to what one can be when it is made and whenever it changes, never as it is saved: the numbers
+    /// in the boxes are the ones sent.
     struct Draft: Equatable {
-        var weight: Double
-        var reps: Int
-        var seconds: Int
+        private(set) var weight: Double
+        private(set) var reps: Int
+        private(set) var seconds: Int
+
+        init(weight: Double, reps: Int, seconds: Int) {
+            // The boxes, and the database, have two decimals.
+            self.weight = min(WatchWorkout.maxWeight, max(0, (weight * 100).rounded() / 100))
+            self.reps = min(WatchWorkout.maxReps, max(0, reps))
+            self.seconds = max(1, seconds)
+        }
+
+        /// A set to correct.
+        init(_ fact: WatchPlan.SetFacts) { self.init(weight: fact.weight, reps: fact.reps, seconds: fact.seconds ?? 30) }
+
+        enum Field { case weight, reps, seconds }
+
+        /// The crown, or a swipe with VoiceOver, turned this many clicks.
+        func turned(_ field: Field, by clicks: Int, for person: WatchPlan.Person) -> Draft {
+            Draft(
+                weight: field == .weight ? weight + Double(clicks) * person.weightStep : weight,
+                reps: field == .reps ? reps + clicks : reps,
+                seconds: field == .seconds ? seconds + clicks * person.secondsStep : seconds)
+        }
+
+        /// The box's own text.
+        func shown(_ field: Field) -> String {
+            switch field {
+            case .weight: return Say.weight(weight)
+            case .reps: return "\(reps)"
+            case .seconds: return Say.clock(seconds)
+            }
+        }
+    }
+
+    /// Numbers they have changed for the set to log next, and the exercise they are for.
+    struct Typed: Equatable {
+        let spot: String
+        let draft: Draft
     }
 
     /// One line of the workout they are in.
@@ -256,6 +293,7 @@ struct WatchWorkout: Codable {
     /// As the page counts it (utils/restTarget.js): past this they have wandered off.
     static let restCeiling = 600_000.0
     static let maxWeight = 9999.99
+    static let maxReps = 999
     static let alternativesShown = 12
     /// How long Undo stays on the log screen. After that the set is under the exercise's name.
     static let undoFor = 10_000.0
@@ -387,6 +425,23 @@ struct WatchWorkout: Codable {
     }
 
     private static func same(_ a: Double, _ b: Double?) -> Bool { b.map { abs(a - $0) < 1000 } ?? false }
+
+    /// Which exercise someone is on, as a place their changed numbers belong to.
+    func spot(_ id: Int) -> String { "\(id)-\(places[id]?.index ?? 0)-\(step(id)?.exerciseId ?? 0)" }
+
+    /// The numbers on screen, and the ones Log set saves: theirs, or what the set starts from.
+    func numbers(_ id: Int, _ typed: Typed?) -> Draft {
+        guard let typed = typed, typed.spot == spot(id) else { return draft(id) }
+        return typed.draft
+    }
+
+    /// The same set in today's, wherever it is now: one before it may have been deleted on the iPhone.
+    func find(_ fact: WatchPlan.SetFacts, _ id: Int, _ exerciseId: Int) -> WatchPlan.SetFacts? {
+        let sets = today(id, exerciseId)
+        // One logged here gets the server's id later. Its time stays.
+        return sets.first { (fact.id != nil && $0.id == fact.id) || (fact.key != nil && $0.key == fact.key) }
+            ?? sets.first { Self.same(fact.at ?? .infinity, $0.at) }
+    }
 
     /// What the next set starts from. The Log screen's own rule (utils/formulas.js#computePrefillDraft).
     func draft(_ id: Int) -> Draft {
@@ -670,7 +725,7 @@ struct WatchWorkout: Codable {
             if let draft = draft {
                 sets[i].weight = draft.weight
                 sets[i].reps = step.hold ? 0 : draft.reps
-                sets[i].durationSeconds = step.hold ? max(1, draft.seconds) : nil
+                sets[i].durationSeconds = step.hold ? draft.seconds : nil
             } else {
                 sets[i].undone = true
             }
@@ -679,7 +734,7 @@ struct WatchWorkout: Codable {
         } else if let setId = fact.id {
             let edit = WatchEdit(
                 setId: setId, personId: id, exerciseId: step.exerciseId, exerciseName: step.name, weight: draft?.weight ?? fact.weight,
-                reps: step.hold ? 0 : draft?.reps ?? fact.reps, durationSeconds: step.hold ? max(1, draft?.seconds ?? fact.seconds ?? 1) : nil,
+                reps: step.hold ? 0 : draft?.reps ?? fact.reps, durationSeconds: step.hold ? draft?.seconds ?? max(1, fact.seconds ?? 1) : nil,
                 deleted: draft == nil, at: now)
             edits = (edits ?? [:]).merging([setId: edit]) { $1 }
             let key = Self.editKey(setId), rev = (editRevs?[setId] ?? 0) + 1
@@ -730,7 +785,7 @@ struct WatchWorkout: Codable {
         let set = WatchSet(
             key: UUID().uuidString.lowercased(), personId: id, exerciseId: step.exerciseId, exerciseName: step.name,
             unit: plan.unit, weight: draft.weight, reps: step.hold ? 0 : draft.reps,
-            durationSeconds: step.hold ? max(1, draft.seconds) : nil, loggedAt: now, routineRun: run)
+            durationSeconds: step.hold ? draft.seconds : nil, loggedAt: now, routineRun: run)
         sets.append(set)
         send(WatchItem(key: set.key, login: login, set: set))
         place.changedAt = now

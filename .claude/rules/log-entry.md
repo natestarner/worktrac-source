@@ -57,6 +57,9 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
   (`missing`), saying which to enter once it is known that nothing can fill it in. `weightValue`,
   `repsValue` and `durationValue`'s defaults are only where stepping starts. A bodyweight move without
   added weight isn't missing one.
+- **An emptied box is not 0 and not unknown** (Nate, 2026-12-26): the draft keeps `EMPTIED` (`''`), nothing
+  fills it in, and Log set asks for the number. Added weight on a bodyweight move is the exception: 0.
+  Edit set works the same way, with Save asking.
 - A number still `null` in a `user` draft falls through to `prefill`: they set the other one first.
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
   keystroke. **Every number box in the app uses `useSelectOnFocus`** (WebKit needs its `mouseup` guard).
@@ -66,6 +69,10 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
 `WeightRepsStepper` and `TargetField` refuse a keystroke they can't use and say why. **Nothing typed is
 ever changed on the way out**: no letter becomes 0, no 5.5 becomes 6. A comma is a decimal point, or a
 thousands mark before three digits (a weight has at most two decimals). Reps are `whole`, up to 999.
+
+**What is saved is what the box shows.** `e2e/tests/number-boxes.spec.ts` types into every box and reads the
+request; `numberBoxes.test.js` fails when a box is added that isn't in it. On the Watch, limits belong in
+`WatchWorkout.Draft`, never in `log` or `change` (`WatchTests/main.swift`).
 
 ## Reps or Time: `isDuration = exercise.trackingType === 'duration'`
 

@@ -8,6 +8,8 @@ struct ExerciseView: View {
     @EnvironmentObject private var phone: PhoneLink
     @Environment(\.isLuminanceReduced) private var reduced
     @Environment(\.accessibilityReduceMotion) private var still
+    /// Here, not in the set's own view: that one goes while the wrist is down, and took their numbers with it.
+    @State private var typed: WatchWorkout.Typed?
 
     private var dimmed: Bool { isDim(reduced) }
 
@@ -28,15 +30,16 @@ struct ExerciseView: View {
                 ZStack {
                     if let rest = rest { ring(rest, now) }
                     if dimmed {
-                        DimmedSet(person: person, step: step, rest: rest, now: now, seldom: seldom)
+                        DimmedSet(person: person, step: step, draft: phone.workout.numbers(person.id, typed), rest: rest, now: now, seldom: seldom)
                     } else {
-                        SetView(person: person, step: step, rest: rest, now: now, finish: finish)
+                        SetView(person: person, step: step, typed: $typed, rest: rest, now: now, finish: finish)
                             .id("\(place?.index ?? 0)-\(step.exerciseId)")
                             .transition(still ? .identity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                     }
                 }
             }
         }
+        .onChange(of: phone.workout.spot(person.id)) { typed = nil }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -51,6 +54,7 @@ struct ExerciseView: View {
 struct SetView: View {
     let person: WatchPlan.Person
     let step: WatchPlan.Step
+    @Binding var typed: WatchWorkout.Typed?
     let rest: WatchWorkout.Rest?
     let now: Double
     let finish: () -> Void
@@ -58,7 +62,6 @@ struct SetView: View {
     @EnvironmentObject private var nav: Nav
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var draft: WatchWorkout.Draft?
     @State private var justLogged = false
     @ScaledMetric(relativeTo: .body) private var onWidth = Fit.isSmall ? 52.0 : 62.0
 
@@ -152,11 +155,11 @@ struct SetView: View {
 
     // MARK: The numbers and the buttons
 
-    private var numbers: WatchWorkout.Draft { draft ?? workout.draft(person.id) }
+    private var numbers: WatchWorkout.Draft { workout.numbers(person.id, typed) }
 
     private var boxes: some View {
         NumberBoxes(
-            numbers: Binding(get: { numbers }, set: { draft = $0 }), step: step, person: person, unit: workout.plan?.unit ?? "lb",
+            numbers: Binding(get: { numbers }, set: { typed = .init(spot: workout.spot(person.id), draft: $0) }), step: step, person: person, unit: workout.plan?.unit ?? "lb",
             // Never done before: the weight is the one to set.
             startsAtWeight: !step.bodyweight && !step.hold && numbers.weight == 0)
     }
@@ -206,7 +209,7 @@ struct SetView: View {
         let set = numbers
         WKInterfaceDevice.current().play(.success)
         justLogged = true
-        draft = nil
+        typed = nil
         withAnimation(still ? nil : .easeOut(duration: 0.2)) { phone.change { $0.log(set, for: person.id, now: $1) } }
         HealthWorkout.shared.follow(phone.workout)
         Task {
@@ -217,7 +220,7 @@ struct SetView: View {
 
     private func undo() {
         WKInterfaceDevice.current().play(.click)
-        draft = nil
+        typed = nil
         withAnimation(still ? nil : .easeOut(duration: 0.2)) { phone.change { workout, _ in workout.undo(person.id) } }
         HealthWorkout.shared.follow(phone.workout)
     }
@@ -236,22 +239,23 @@ struct NumberBoxes: View {
     let person: WatchPlan.Person
     let unit: String
     var startsAtWeight = false
-    @State private var editing = Field.count
+    @State private var onWeight = false
     @State private var crown = 0.0
     @State private var turned = 0
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var still
 
-    enum Field { case weight, count }
+    private typealias Field = WatchWorkout.Draft.Field
+    private var editing: Field { onWeight ? .weight : step.hold ? .seconds : .reps }
 
     var body: some View {
         // The weight has the longer number.
         Shares(first: 0.54, spacing: 6) {
-            box(.weight, Say.weight(numbers.weight), step.bodyweight ? "\(unit) added" : unit, "Weight", numbers.weight)
+            box(.weight, step.bodyweight ? "\(unit) added" : unit, "Weight", numbers.weight)
             if step.hold {
-                box(.count, Say.clock(numbers.seconds), "hold", "Time", Double(numbers.seconds))
+                box(.seconds, "hold", "Time", Double(numbers.seconds))
             } else {
-                box(.count, "\(numbers.reps)", "reps", "Reps", Double(numbers.reps))
+                box(.reps, "reps", "Reps", Double(numbers.reps))
             }
         }
         .focusable()
@@ -267,14 +271,14 @@ struct NumberBoxes: View {
         }
         .onAppear {
             focused = true
-            if startsAtWeight { editing = .weight }
+            if startsAtWeight { onWeight = true }
         }
     }
 
-    private func box(_ which: Field, _ value: String, _ unit: String, _ label: String, _ amount: Double) -> some View {
-        let on = editing == which
+    private func box(_ which: Field, _ unit: String, _ label: String, _ amount: Double) -> some View {
+        let on = editing == which, value = numbers.shown(which)
         return Button {
-            editing = which
+            onWeight = which == .weight
             focused = true
         } label: {
             VStack(spacing: Fit.isSmall ? -4 : -2) {
@@ -298,19 +302,13 @@ struct NumberBoxes: View {
         .accessibilityValue("\(value) \(unit)")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityAdjustableAction { direction in
-            editing = which
+            onWeight = which == .weight
             change(by: direction == .increment ? 1 : -1)
         }
     }
 
     private func change(by amount: Int) {
-        var new = numbers
-        switch editing {
-        case .weight: new.weight = min(WatchWorkout.maxWeight, max(0, new.weight + Double(amount) * person.weightStep))
-        case .count where step.hold: new.seconds = max(1, new.seconds + amount * person.secondsStep)
-        case .count: new.reps = min(9999, max(0, new.reps + amount))
-        }
-        withAnimation(still ? nil : .snappy(duration: 0.12)) { numbers = new }
+        withAnimation(still ? nil : .snappy(duration: 0.12)) { numbers = numbers.turned(editing, by: amount, for: person) }
     }
 }
 
@@ -335,6 +333,7 @@ struct Shares: Layout {
 struct DimmedSet: View {
     let person: WatchPlan.Person
     let step: WatchPlan.Step
+    let draft: WatchWorkout.Draft
     let rest: WatchWorkout.Rest?
     let now: Double
     let seldom: Bool
@@ -346,7 +345,6 @@ struct DimmedSet: View {
     }
 
     var body: some View {
-        let draft = phone.workout.draft(person.id)
         let set = Say.set(weight: draft.weight, reps: draft.reps, seconds: step.hold ? draft.seconds : nil)
         if let rest = rest, !rest.isUp(now) {
             if seldom {

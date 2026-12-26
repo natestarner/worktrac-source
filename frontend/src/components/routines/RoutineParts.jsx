@@ -2,17 +2,17 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 import SectionLabel from '../shared/SectionLabel';
 import { IconRepeat } from '../shared/icons';
 
-// The pieces the routine builder, the player's routine list and the routine review draw alike (the
+// The pieces the routine builder, a routine's own page, the player's routine list and the review draw alike (the
 // review hand-off: the review is the builder's look). One copy each, so the screens cannot drift apart.
 
 // One section of a routine: a bare heading (no "Plays once" on either screen: Nate, Dec 9 for the
 // builder, Dec 13 for the review), and its steps in one container. A repeating Workout is the accent box, "Repeats N times" at its
 // top; `footer` goes at its foot (the rest between rounds). `status` takes the exercise count's place
 // (the player's "Round 2 of 3").
-export function RoutineSection({ heading, rounds = 1, repeats = false, count, status, footer, children }) {
+export function RoutineSection({ heading, headingAs, rounds = 1, repeats = false, count, status, footer, children }) {
   return (
     <div className="routine-section" role="group" aria-label={heading}>
-      <SectionLabel className="routine-section-head">
+      <SectionLabel as={headingAs} className="routine-section-head">
         {heading}
       </SectionLabel>
       <div className={repeats ? 'routine-list routine-list--repeats' : 'routine-list'}>

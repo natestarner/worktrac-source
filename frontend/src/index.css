@@ -2775,88 +2775,35 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-muted);
 }
 
+/* The steps are the builder's sections and containers with the player's list rows (.plan-row). */
 .routine-page-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
   margin-top: var(--space-6);
 }
 
-.routine-page-section {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-
-.routine-page-section span {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  color: var(--color-accent-text);
-}
-
-.routine-page-repeats {
-  padding: var(--space-3);
-  border: 2px solid var(--color-accent);
-  border-radius: var(--radius-md);
-}
-
-.routine-page-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.routine-page-list li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* Picture, name and time on one row; a step note, if any, runs the full width beneath it. */
-.routine-page-step-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 44px;
-}
-
-.routine-page-list .exercise-thumb {
-  width: 40px;
-  height: 40px;
-}
-
 .routine-page-step-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-base);
   overflow-wrap: anywhere;
 }
 
+.routine-page-step-target {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* A step note under its step (Duet loop 3, S1): the builder's quiet secondary line (muted, small),
-   full width, wrapping, its line breaks kept. */
+   full width from the picture's edge, wrapping, its line breaks kept. */
 .routine-page-step-note {
+  padding: 0 var(--space-2) var(--space-2);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
-/* Wider screens have room to start the note under the exercise's NAME, past the 40px picture and
-   the row's gap; a phone keeps the full width (round 2's low 4). */
+/* Wider screens have room to start the note under the exercise's NAME, past the picture and the row's
+   gap; a phone keeps the full width (round 2's low 4). */
 @media (min-width: 600px) {
   .routine-page-step-note {
-    padding-left: calc(40px + var(--space-3));
+    padding-left: calc(44px + var(--space-4) + var(--space-2));
   }
-}
-
-.routine-page-step-time {
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Start + Edit, stuck to the bottom of the page above the bottom bars (which reserve their own
@@ -2935,10 +2882,6 @@ p.routine-round-rest .routine-round-rest-value {
    as cream tiles, its name, who it is by and one plain facts line, on the brand card's dark ground in
    both themes (like the workout card, deliberately not themed), Huddle's name on top when the page
    stands on its own. The steps start under it, on the first screen at 390x844. */
-.shared-steps-label {
-  margin: 0 0 var(--space-2);
-}
-
 .shared-cover {
   display: flex;
   flex-direction: column;
@@ -12348,7 +12291,7 @@ button.exercise-option-pick {
 /* On a routine's page and a shared routine's: the quiet line under a step with alternatives, and its row
    as a button. */
 .routine-page-alternatives {
-  margin: 0;
+  margin: 0 0 var(--space-4);
   color: var(--color-muted);
   font-size: var(--text-sm);
   line-height: 1.4;
@@ -12356,7 +12299,6 @@ button.exercise-option-pick {
 
 .routine-page-step-open {
   width: 100%;
-  padding: 0;
   border: 0;
   background: none;
   color: inherit;

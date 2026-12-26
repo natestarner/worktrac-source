@@ -700,7 +700,7 @@ export default function HelpTab() {
           exercises &middot; 3 rounds&rdquo; on a timed one), a picture of each exercise in the order
           you&rsquo;ll do them, and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
-          warm-up, workout and cool-down, with each step&rsquo;s time) and has <T>Start</T> and{' '}
+          warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
           <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
           <T>Edit</T>, <T>See report</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
@@ -979,8 +979,7 @@ export default function HelpTab() {
             logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
-            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped; so does an Until done step
-            still waiting when you end the routine, unless it was checked off). Tap a line to change it: the weight
+            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
             person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
