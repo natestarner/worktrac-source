@@ -39,9 +39,22 @@ final class Nav: ObservableObject {
     func back() { if !path.isEmpty { path.removeLast() } }
 }
 
+/// Observes Apple Health for RootView, which doesn't.
+private struct WhenHealthIsOff: ViewModifier {
+    let say: () -> Void
+    @EnvironmentObject private var health: HealthWorkout
+
+    init(_ say: @escaping () -> Void) { self.say = say }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: health.shouldSayItIsOff) { _, now in if now { say() } }
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject private var phone: PhoneLink
-    @EnvironmentObject private var health: HealthWorkout
+    /// Not observed: with every heartbeat the whole stack, Back included, would be made again under a finger.
+    private let health = HealthWorkout.shared
     @StateObject private var nav = Nav()
     @State private var finished: Finished?
 
@@ -72,12 +85,12 @@ struct RootView: View {
         }
         .onChange(of: person.map { phone.workout.spot($0.id) }) { nav.forgetNumbers() }
         // In the middle of a workout, and only once the exercise is there to go back to.
-        .onChange(of: health.shouldSayItIsOff) { _, now in
-            guard now, workoutKey != nil else { return }
+        .modifier(WhenHealthIsOff {
+            guard workoutKey != nil else { return }
             nav.open()
             nav.path.append(.healthOff)
             health.saidItIsOff()
-        }
+        })
         #if DEBUG
         .task { await Demo.show(nav) { finish() } }
         #endif

@@ -6,13 +6,12 @@ struct WorkoutView: View {
     let person: WatchPlan.Person
     let finish: () -> Void
     @EnvironmentObject private var phone: PhoneLink
-    @EnvironmentObject private var health: HealthWorkout
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
         let place = phone.workout.places[person.id]
         Page(title: phone.workout.title(person.id)) {
-            if let place = place { Vitals(startedAt: place.startedAt, beats: health.heartRate) }
+            if let place = place { Vitals(startedAt: place.startedAt) }
             if place?.follows == true {
                 Text(place?.joined == true ? "The group’s device runs this one. Your Watch follows along." : "Your iPhone runs this one. Your Watch follows along.")
                     .font(.footnote)
@@ -89,9 +88,11 @@ private extension WatchWorkout.Row {
 /// Heart rate and the time so far, together and out of the way of the set.
 struct Vitals: View {
     let startedAt: Double
-    let beats: Int?
+    /// Here and not in the screen around it, which would be made again with every heartbeat.
+    @EnvironmentObject private var health: HealthWorkout
 
     var body: some View {
+        let beats = health.heartRate
         HStack(spacing: 10) {
             if let beats = beats {
                 Label { Text("\(beats)") } icon: { Image(systemName: "heart.fill").foregroundStyle(Color.heart) }
