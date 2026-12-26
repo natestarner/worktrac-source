@@ -464,6 +464,40 @@ describe('ExerciseDetail PR celebration payload', () => {
     expect(rowFor('est1rm').label).toBe('Most reps');
   });
 
+  // On an assisted machine the number is help, so the least of it is the record.
+  describe('on an assisted machine', () => {
+    const helpedBefore = {
+      lastSession: null, best: { weight: 60, reps: 12, unit: 'lb', est1rm: 84, assisted: true }, bodyweightReps: null,
+      heaviestWeightLb: null, bestSessionVolume: 12, volumeKind: 'reps',
+    };
+
+    it('celebrates less help, and says by how much', async () => {
+      getExerciseSummary.mockResolvedValue(helpedBefore);
+      useAppState.mockReturnValue(typedDraft({ weight: 40, reps: 5 }));
+      renderExerciseDetail({ loadType: 'assisted' });
+      expect(await screen.findByText('This would be a Least help PR')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Help (lb)' })).toHaveValue('40');
+
+      fireEvent.click(screen.getByText('Log set'));
+
+      await waitFor(() => expect(showCelebration).toHaveBeenCalled());
+      expect(showCelebration.mock.calls.at(-1)[0].prs).toHaveLength(1);
+      expect(rowFor('est1rm')).toMatchObject({ label: 'Least help', valueText: '40 lb', caption: 'for 5 reps', gain: { words: '20 lb less help' } });
+    });
+
+    it('celebrates nothing for more help, however much was done with it', async () => {
+      getExerciseSummary.mockResolvedValue(helpedBefore);
+      useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 15 }));
+      renderExerciseDetail({ loadType: 'assisted' });
+
+      expect(await screen.findByText('60 lb')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Log set'));
+
+      await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+      expect(showCelebration).not.toHaveBeenCalled();
+    });
+  });
+
   // Nate, Dec 26, 2026: the best is the weighted set, and the most reps without weight is still a record.
   it('celebrates more reps at bodyweight on an exercise whose best has weight on it, and says by how many', async () => {
     getExerciseSummary.mockResolvedValue({

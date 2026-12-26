@@ -1,5 +1,5 @@
 import { DISTANCE_METRICS, EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
-import { comparableValue, displayWeight, distanceMeasure, speedMeasure, weightLb } from '../../utils/formulas';
+import { comparableValue, displayWeight, distanceMeasure, isAssisted, speedMeasure, weightLb } from '../../utils/formulas';
 import { formatDistance, formatPace } from '../../utils/distance';
 import { bestInUnit } from '../../utils/distancePrHint';
 import { formatRestTime } from '../../utils/datetime';
@@ -65,8 +65,8 @@ function est1rmEntry(row) {
     reps: best.reps,
     durationSeconds: isHold ? best.durationSeconds : null,
     sessionStartedAt: best.sessionStartedAt,
-    // Seconds, reps or pounds, whichever `value` is (utils/formulas.js#comparableValue).
-    volumeKind: volumeKindOf([best]),
+    // Seconds, reps, pounds or pounds of help, whichever `value` is (utils/formulas.js#comparableValue).
+    volumeKind: isAssisted(best) ? ASSISTED_KIND : volumeKindOf([best]),
   };
 }
 
@@ -84,6 +84,8 @@ function distanceEntry(row, key) {
 
 // A distance is no more or less than a number of pounds, so it ranks among its own (prSort.js).
 export const DISTANCE_KIND = 'distance';
+// Nor is help from an assisted machine, where less is better.
+export const ASSISTED_KIND = 'assisted';
 
 // The one normalized shape the row renders and the sort ranks, whichever measure is selected.
 // Returns null when the measure means nothing for this exercise -- never a zero. A null here is
@@ -97,6 +99,8 @@ export function measureEntry(row, measure) {
   const key = resolvePrMeasure(measure);
   if (key === 'est1rm') return est1rmEntry(row);
   if (DISTANCE_VALUE[key]) return distanceEntry(row, key);
+  // More help makes more reps easy, so its total is no record (utils/sessionVolume.js#canTakeVolumeRecord).
+  if (key === 'sessionVolume' && isAssisted(row?.best)) return null;
   const entry = row?.measures?.[key];
   if (!entry || entry.value == null) return null;
   return {
@@ -172,6 +176,7 @@ export function formatPrBreakdown(entry, defaultUnit, { limit = Infinity } = {})
 // hover-only text: this app is used on an iPad mid-workout, where hover does not exist.
 export function measureUnavailableCaption(row) {
   if (row?.durationTracked) return 'Time exercise';
+  if (isAssisted(row?.best)) return 'Assisted';
   if (row?.bodyweightOnly) return 'Bodyweight';
   return 'Not recorded';
 }
@@ -200,6 +205,7 @@ export function measureFallback(row, defaultUnit, distanceStyle) {
 export function measureUnavailableTitle(row, measure) {
   const spec = prMeasureSpec(measure);
   if (row?.durationTracked) return `A Time exercise has no ${spec.label.toLowerCase()}.`;
+  if (isAssisted(row?.best)) return `An assisted exercise has no ${spec.label.toLowerCase()}.`;
   if (row?.bodyweightOnly) return `A bodyweight exercise has no ${spec.label.toLowerCase()}.`;
   return `No ${spec.label.toLowerCase()} recorded for this exercise.`;
 }
@@ -238,6 +244,11 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
         value: formatRestTime(entry.durationSeconds),
         caption: entry.weightLb > 0 ? `Longest time at ${w(entry.weightLb)} ${defaultUnit}` : 'Longest time',
       };
+    }
+    if (entry.volumeKind === ASSISTED_KIND) {
+      return entry.weightLb === 0
+        ? { value: `${entry.reps} reps`, caption: 'No help' }
+        : { value: `${w(entry.weightLb)} ${defaultUnit}`, caption: `of help × ${entry.reps}` };
     }
     if (entry.weightLb === 0) {
       return { value: `${entry.reps} reps`, caption: 'Bodyweight' };

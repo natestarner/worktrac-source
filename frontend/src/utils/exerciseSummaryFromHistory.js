@@ -1,4 +1,4 @@
-import { comparableValue, distanceMeasure, epley, isBodyweightReps, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -141,7 +141,7 @@ export function mergeBestWithLocalSets(best, sets, localSessionStartedAt) {
       const startedAt = localSessionStartedAt ?? new Date().toISOString();
       merged = isHold
         ? { weight: set.weight, reps: 0, durationSeconds: set.durationSeconds, unit: set.unit || 'lb', est1rm: null, sessionStartedAt: startedAt }
-        : { weight: set.weight, reps: set.reps, unit: set.unit || 'lb', est1rm: epley(set.weight, set.reps), sessionStartedAt: startedAt };
+        : { weight: set.weight, reps: set.reps, unit: set.unit || 'lb', est1rm: epley(set.weight, set.reps), sessionStartedAt: startedAt, assisted: set.assisted };
     }
   }
   return merged;
@@ -165,6 +165,7 @@ function deriveBest(history, exerciseId) {
           durationSeconds: set.durationSeconds ?? null,
           unit: set.unit,
           sessionStartedAt: session.startedAt,
+          assisted: set.assisted,
         };
       }
     }
@@ -199,7 +200,7 @@ function deriveHeaviestWeightLb(history, exerciseId) {
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     for (const set of entry.sets) {
-      if (!ranksOnWeight(set)) continue;
+      if (!ranksOnWeight(set) || isAssisted(set)) continue;
       const lb = weightLb(set);
       if (heaviest === null || lb > heaviest) heaviest = lb;
     }
@@ -305,7 +306,9 @@ function deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSess
       bestSession = { sessionId: session.id, startedAt: session.startedAt, sets };
     }
   }
-  return { bestSessionVolume: best, volumeKind, bestVolumeSession: sessionCount < 2 ? null : bestSession };
+  // Nor is there one to show on an assisted machine: more help makes more reps easy.
+  const none = sessionCount < 2 || allSets.some(isAssisted);
+  return { bestSessionVolume: best, volumeKind, bestVolumeSession: none ? null : bestSession };
 }
 
 // Fold client-only sets into the all-time heaviest, for the same reason mergeBestWithLocalSets
@@ -319,7 +322,7 @@ function deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSess
 export function mergeHeaviestWithLocalSets(heaviestLb, sets) {
   let merged = heaviestLb ?? null;
   for (const set of sets || []) {
-    if (set?.weight == null || !ranksOnWeight(set)) continue;
+    if (set?.weight == null || !ranksOnWeight(set) || isAssisted(set)) continue;
     const lb = weightLb(set);
     if (merged === null || lb > merged) merged = lb;
   }

@@ -53,6 +53,9 @@ the record, so `bestSessionVolume` is **null, never 0**. Weekly volume on Trends
 compare two sets by `comparableValue` alone. Most reps at bodyweight is its own record, and the first bodyweight
 set after weighted ones is a starting mark.
 
+**An assisted machine is the other way round**: the least help is best, then more reps (`isAssisted(set)`,
+`workout-data-model.md` "Load type"). No est. 1RM, no top weight, no volume record, nothing in pounds.
+
 **Ties:** the heavier load, then the earlier workout, on both sides. An equal est. 1RM at a heavier load
 IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 

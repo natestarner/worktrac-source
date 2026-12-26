@@ -67,7 +67,7 @@ export const EXERCISE_LIST_HELP = {
   title: 'Your exercises',
   lines: [
     'The exercises you did in the time you picked, the ones you did most first.',
-    'The change is from the first of those workouts to the latest: in estimated 1RM for a lift, reps in a set for a bodyweight exercise, longest time for a Time exercise, and farthest distance for a run or a ride.',
+    'The change is from the first of those workouts to the latest: in estimated 1RM for a lift, reps in a set for a bodyweight exercise, help on an assisted machine (less is better), longest time for a Time exercise, and farthest distance for a run or a ride.',
     'Tap one for its own page.',
   ],
 };
@@ -127,7 +127,7 @@ export function exerciseTrendHelp(metric) {
       // sometimes not the highest point on the chart in front of them.
       'A larger, darker dot is a personal record: a new best for this exercise as of that workout. ' +
         'PRs are judged the same way whatever this chart is showing: estimated 1RM for a loaded ' +
-        'lift, rep count for a bodyweight exercise, distance for a run or a ride, and time for any other ' +
+        'lift, rep count for a bodyweight exercise, least help on an assisted machine, distance for a run or a ride, and time for any other ' +
         'Time exercise. So a larger dot is not always the highest point on this chart.',
       // The cap changes what this line's own numbers mean, so it is stated where the measure is
       // described rather than left to the handbook alone. Only where there are reps.
@@ -145,7 +145,7 @@ export function exerciseTrendHelp(metric) {
 // because the picker and the chart's metric switcher offer the same five words -- the whole reason
 // recordMeaning lives on EXERCISE_METRICS rather than in a table of its own.
 //
-// Two of the records apply to every exercise (Est. 1RM, Volume). The others leave some
+// Est. 1RM applies to every exercise, and Volume to all but an assisted machine. The others leave some
 // rows out, and those rows show the best effort in grey rather than a bare dash. That sentence
 // used to be identical on every sheet, so the Est. 1RM sheet told you a Time exercise had no reps
 // and would go grey -- the opposite of the longest-time row sitting under that same choice.

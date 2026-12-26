@@ -7,6 +7,7 @@ import {
   measureUnavailableCaption,
   prMeasureSpec,
 } from './prMeasures';
+import { sortPrRows } from '../../utils/prSort';
 
 const loaded = {
   exerciseId: 1,
@@ -44,6 +45,31 @@ const plank = {
   bodyweightOnly: true,
   durationTracked: true,
 };
+
+describe('an assisted machine', () => {
+  const machine = (weight, reps) => ({
+    ...pullUp,
+    best: { ...pullUp.best, weight, reps, assisted: true },
+    measures: { ...pullUp.measures, sessionVolume: { value: 40, sessionStartedAt: '2026-07-02T00:00:00Z' } },
+  });
+
+  it('shows its least help, and the reps when there was none', () => {
+    expect(measureFallback(machine(40, 8), 'lb')).toEqual({ value: '40 lb', caption: 'of help × 8' });
+    expect(measureFallback(machine(0, 3), 'lb')).toEqual({ value: '3 reps', caption: 'No help' });
+  });
+
+  it('has no top weight and no volume record, and says why', () => {
+    expect(measureEntry(machine(40, 8), 'heaviest')).toBeNull();
+    expect(measureEntry(machine(40, 8), 'sessionVolume')).toBeNull();
+    expect(measureUnavailableCaption(machine(40, 8))).toBe('Assisted');
+  });
+
+  it('ranks among its own, the least help first, and never against pounds or reps', () => {
+    const row = (exerciseName, from) => ({ ...from, exerciseName });
+    const rows = [row('More help', machine(60, 12)), row('No help', machine(0, 1)), row('Pull-Up', pullUp), row('Less help', machine(40, 5)), loaded];
+    expect(sortPrRows(rows, 'record', 'est1rm').map((r) => r.exerciseName)).toEqual(['Bench Press', 'Pull-Up', 'No help', 'Less help', 'More help']);
+  });
+});
 
 describe('PR measure options', () => {
   // The board's picker and the Trends chart's switcher are the same five words, read off the same

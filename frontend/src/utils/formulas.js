@@ -58,6 +58,13 @@ export function lbE7(weight, unit) {
   return unit === 'kg' ? hundredths * LB_PER_KG_E5 : hundredths * 100000;
 }
 
+// An assisted machine's number is HELP: the counterweight lifts that much of the person (`assisted` on the set,
+// from its exercise's load type). So less of it is the better set, however many reps the easier one had, then
+// more reps at the same help, and a set with no help is the best of them. Nothing says how strong that makes
+// anyone (it needs their body weight), so there is no estimate and no top weight, and help is in no volume
+// (sessionVolume.js). Mirrors SetMeasures.java, pinned by the shared cases.
+export const isAssisted = (set) => set?.assisted === true;
+
 // THE top-weight measure: the load on the bar in pounds, so kg and lb sets rank together. Weight 0
 // (bodyweight) is 0, which is why top weight never fires for one. Also the load half of every
 // weight x reps figure (sessionVolume.js). Mirrors SetMeasures.java#weightLb, pinned by the shared
@@ -235,6 +242,7 @@ export function comparableLb(weight, reps, unit) {
 // the app doesn't store. Load is surfaced as its own "Heaviest load held" record instead.
 export function comparableValue(set) {
   if (set == null) return null;
+  if (isAssisted(set)) return 0 - weightLb(set);
   if (set.durationSeconds != null) return set.durationSeconds;
   return comparableLb(set.weight, set.reps, set.unit);
 }
@@ -288,9 +296,20 @@ export function isBetterRecord(value, tiebreak, bestValue, bestTiebreak) {
   return value > bestValue || (value === bestValue && Number(tiebreak) > Number(bestTiebreak));
 }
 
-// Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds.
+// What decides between two sets of equal comparableValue: the heavier load, or on an assisted machine more reps.
+export function rankTiebreak(set) {
+  return isAssisted(set) ? Number(set.reps) : weightLb(set);
+}
+
+// Whether a value can be a record at all: more than nothing, which help from a machine never is.
+export function canBeRecord(value, set) {
+  return Number.isFinite(value) && (value > 0 || isAssisted(set));
+}
+
+// Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds. Not on an assisted
+// machine, where 0 is the least help of all.
 export function isBodyweightReps(set) {
-  return set != null && set.durationSeconds == null && Number(set.weight) === 0;
+  return set != null && !isAssisted(set) && set.durationSeconds == null && Number(set.weight) === 0;
 }
 
 // Whether `set` is a better set of an exercise than `best`: the one ranking of whole sets, behind the PRs
@@ -301,5 +320,5 @@ export function isBodyweightReps(set) {
 export function outranks(set, best) {
   const repsOnly = isBodyweightReps(set);
   if (repsOnly !== isBodyweightReps(best)) return !repsOnly;
-  return isBetterRecord(comparableValue(set), weightLb(set), comparableValue(best), weightLb(best));
+  return isBetterRecord(comparableValue(set), rankTiebreak(set), comparableValue(best), rankTiebreak(best));
 }

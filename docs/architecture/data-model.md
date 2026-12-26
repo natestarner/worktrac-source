@@ -468,11 +468,8 @@ CHECK-widening migration plus nullable columns plus a third arm on the same `isD
 RPE, tempo and per-side disambiguation are out of scope for a different reason — they are
 *annotations on a set*, not measures, so they never interact with `tracking_type` at all.
 
-### Two adjacent gaps found while building this (each its own change)
+### An adjacent gap found while building this (its own change)
 
-- **Assisted lifts are ranked backwards.** `Assisted Pull-up Machine` and `Assisted Dip Machine`
-  are in the library, but `comparableLb` treats weight as more-is-stronger — so logging *more*
-  assistance registers as a bigger lift.
 - **Bodyweight tracking** would retire the hold-ranking limitation above and make bodyweight-lift
   progression honest generally.
 

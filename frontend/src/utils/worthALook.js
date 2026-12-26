@@ -53,6 +53,7 @@ function levelLift(digests, byId, { today, back, zone, now, windowStart }) {
     if (byId.get(String(exerciseId))?.countsTowardMuscles === false) continue; // stretches and cardio
     const points = exerciseTrend(digests, exerciseId, { weeks: ALL_WEEKS, zone, now, windowStart });
     if (points.length < LEVEL.minWorkouts || points[0].volumeKind === 'seconds') continue; // holds
+    if (points[0].est1rmLb == null) continue; // an assisted machine, which has no estimate to stay level
     // Not findLast or at(-1): iOS has them only since 15.4, and the app supports 15.0.
     // Where any of it was done with weight, the best set has weight on it.
     const withWeight = points.some((p) => p.weightLb > 0);

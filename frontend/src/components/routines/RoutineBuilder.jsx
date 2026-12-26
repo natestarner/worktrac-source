@@ -22,7 +22,7 @@ import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { formatRestTime } from '../../utils/datetime';
-import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
+import { loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
 import {
   COUNTDOWN,
   MAIN,
@@ -1397,7 +1397,7 @@ function TargetLines({ row, exercise, position, each, noun, all, defaultUnit, on
   return (
     <>
       <RoundHeadings
-        weight={fields.weight && (isBodyweightLoad(loadTypeOf(exercise)) ? `Added (${unit})` : `Weight (${unit})`)}
+        weight={fields.weight && weightLabel(loadTypeOf(exercise), unit)}
         reps={fields.reps && 'Reps'}
       />
       {each ? (

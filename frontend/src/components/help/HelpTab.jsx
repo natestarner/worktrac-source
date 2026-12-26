@@ -1142,7 +1142,7 @@ export default function HelpTab() {
           Workouts are listed newest first, each with its date, its time (or a start&ndash;end range),
           every exercise and every set. Personal records are badged where they happened, and the
           badge says which kind: a double chevron for a top weight, a trophy for your best single
-          effort (an estimated 1RM, or the most reps on a bodyweight exercise), and a clock for the
+          effort (an estimated 1RM, the most reps on a bodyweight exercise, or the least help on an assisted machine), and a clock for the
           longest time on a Time exercise. A whole-workout record sits next to the exercise name
           rather than on one set, because no single set is the answer to &ldquo;most volume&rdquo;.
           <T>What the record badges mean</T>, above the list, shows every shape with its name. See{' '}
@@ -1283,7 +1283,7 @@ export default function HelpTab() {
         </p>
 
         <Note title="Not everything is ranked the same way">
-          <p>Comparing sets fairly depends on what the exercise is, so Huddle uses three different rules:</p>
+          <p>Comparing sets fairly depends on what the exercise is, so Huddle uses four different rules:</p>
           <ul>
             <li><strong>A loaded lift</strong> is ranked by estimated 1RM, which combines weight and reps.</li>
             <li>
@@ -1292,10 +1292,16 @@ export default function HelpTab() {
               Once you add weight to one, your best weighted set leads, however many reps you did without. Your most
               reps at bodyweight is still a record of its own, celebrated and marked when you beat it.
             </li>
+            <li>
+              <strong>An assisted machine</strong> (Assisted Pull-up Machine and Assisted Dip Machine) lifts part
+              of you, so its number is <T>Help</T> and less is better. Between two sets with the same help, more
+              reps wins, and a set with 0, no help at all, beats them all. Help is not weight you lifted, so it
+              counts as reps and adds nothing to your pounds.
+            </li>
             <li><strong>A Time exercise</strong> is ranked by its longest time, or its longest distance once you log one.</li>
           </ul>
           <p>
-            When two sets tie, the one with more weight on it holds the record. If they match exactly,
+            When two lifts tie, the one with more weight on it holds the record. If they match exactly,
             it stays with the workout that set it first.
           </p>
         </Note>
@@ -1309,14 +1315,14 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Est. 1RM</strong> &mdash; your best single effort. On a bodyweight exercise this
-            is your rep count, and on a Time exercise it&rsquo;s your longest time. Matching your best
+            is your rep count, on an assisted machine your least help, and on a Time exercise it&rsquo;s your longest time. Matching your best
             estimate with more weight on the bar counts too: 100 lb &times; 8 after 95 lb &times; 10
             (both an estimated 126.7) is a new record, while the other way round is not.
           </li>
           <li>
             <strong>Top weight</strong> &mdash; the heaviest you&rsquo;ve ever loaded this exercise.
             It&rsquo;s the one record nothing can inflate: you have to actually lift more. A
-            bodyweight exercise has no weight to beat, so it never fires there; a{' '}
+            bodyweight exercise has no weight to beat and an assisted machine only takes weight off, so it never fires there; a{' '}
             <em>weighted</em> hold does have one, and gets it.
           </li>
           <li>
@@ -1325,7 +1331,8 @@ export default function HelpTab() {
             your old record, not again on every set after it. Volume is weight &times; reps added
             up; on a bodyweight exercise it&rsquo;s your total reps, and on a Time exercise your total time.
             Your first workout of an exercise sets the baseline, so volume can only be beaten from
-            your second workout on.
+            your second workout on. An assisted machine has no volume record, because more help makes more
+            reps easy.
           </li>
           <li>
             <strong>Longest distance</strong> and <strong>Best pace</strong> (or Best speed) &mdash; for

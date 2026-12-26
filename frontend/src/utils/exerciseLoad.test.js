@@ -9,13 +9,14 @@ import {
 } from './exerciseLoad';
 
 describe('loadTypeOf', () => {
-  it('reads bodyweight only when the row says so', () => {
+  it('reads bodyweight or assisted only when the row says so', () => {
     expect(loadTypeOf({ loadType: 'bodyweight' })).toBe('bodyweight');
     expect(loadTypeOf({ loadType: 'external' })).toBe('external');
+    expect(loadTypeOf({ loadType: 'assisted' })).toBe('assisted');
   });
 
   // Axis D and a newer server: never stuck, at worst typing a 0 ("Enter 0 for bodyweight").
-  it.each([undefined, null, {}, { loadType: 'assisted' }, { loadType: '' }])(
+  it.each([undefined, null, {}, { loadType: 'none' }, { loadType: '' }])(
     'reads %o as external',
     (row) => {
       expect(loadTypeOf(row)).toBe('external');
@@ -24,8 +25,9 @@ describe('loadTypeOf', () => {
 });
 
 describe('weightLabel', () => {
-  it('says "Added" for a bodyweight exercise and "Weight" otherwise', () => {
+  it('says "Added" for a bodyweight exercise, "Help" for an assisted machine and "Weight" otherwise', () => {
     expect(weightLabel('bodyweight', 'lb')).toBe('Added (lb)');
+    expect(weightLabel('assisted', 'lb')).toBe('Help (lb)');
     expect(weightLabel('external', 'kg')).toBe('Weight (kg)');
   });
 

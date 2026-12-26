@@ -18,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -104,7 +105,8 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
         assertEquals("bodyweight", catalogRow("Zorp Dip").get("loadType").asText());
     }
 
-    // A newer client's value ('none', 'assisted') or a typo must never discard a durable create.
+    // A newer client's value ('none') or a typo must never discard a durable create. Nor can one make a machine
+    // 'assisted': that turns every set's weight into help, so only a migration says it (V189).
     @Test
     void anUnknownLoadTypeIsReadAsExternalNeverRefused() throws Exception {
         assertEquals("external", create("Assisted Zorp Dip", "assisted").get("loadType").asText());
@@ -142,7 +144,7 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
     // 2 captain's chair raises V159 added (2026-12-23), and the 45 V164 added the same day (every home
     // exercise but the 4 with a kettlebell), and the 78 V169 added (band, TRX, balance dome and holds). The count
     // is pinned so a later edit to the list is deliberate; the spot checks are the cases the review
-    // turned on (a weighted variant, a carry, an assisted machine are all 'external').
+    // turned on (a weighted variant and a carry are 'external'). V189 made the two assisted machines 'assisted'.
     @Test
     void theLibraryIsClassifiedAsReviewed() throws Exception {
         Integer bodyweight = jdbcTemplate.queryForObject(
@@ -153,6 +155,9 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
         assertEquals("external", catalogRow("Barbell Bench Press").get("loadType").asText());
         assertEquals("external", catalogRow("Weighted Sit-up").get("loadType").asText());
         assertEquals("external", catalogRow("Farmer's Carry").get("loadType").asText());
-        assertEquals("external", catalogRow("Assisted Pull-up Machine").get("loadType").asText());
+        assertEquals(List.of("Assisted Dip Machine", "Assisted Pull-up Machine"), jdbcTemplate.queryForList(
+                "SELECT name FROM exercises WHERE load_type = 'assisted' ORDER BY name", String.class));
+        assertEquals("assisted", catalogRow("Assisted Pull-up Machine").get("loadType").asText());
+        assertEquals("bodyweight", catalogRow("Band-Assisted Pull-up").get("loadType").asText());
     }
 }

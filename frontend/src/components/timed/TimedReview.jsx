@@ -38,6 +38,7 @@ import {
 import { stepOptions, targetFor } from '../../utils/stepAlternatives';
 import { keepStepChoice } from '../../lib/stepChoice';
 import SwapSheet from '../swap/SwapSheet';
+import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
 import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
@@ -590,7 +591,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
   const openIndexes = open.map((r) => r.index);
   const allOff = !open.some((r) => r.ticked);
   const unit = rounds[0].unit;
-  const weightLabel = `${line.bodyweight || line.timed ? 'Added' : 'Weight'} (${unit})`;
+  const weightLabel = nameOfWeight(line.timed ? LOAD_BODYWEIGHT : loadTypeOf(exercise), unit);
   const timeRow = rounds.find((r) => r.index === timeFor);
 
   function weightField(row, ariaLabel) {

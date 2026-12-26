@@ -74,7 +74,7 @@ export function recordLegendEntries() {
 // ⚠️ What to CALL the est.-1RM record for a given set, which is not always "Est. 1RM".
 //
 // comparableValue substitutes a rep count at weight 0 and seconds for a hold, so that name is
-// wrong for a pull-up and wrong for a plank. .claude/rules/trends.md is explicit: name all three
+// wrong for a pull-up, for a plank and for an assisted machine. .claude/rules/trends.md is explicit: name all three
 // cases, or name none. These are the words the records table already uses.
 //
 // One derivation, two consumers -- the celebration overlay's row label and History's accessible
@@ -82,6 +82,7 @@ export function recordLegendEntries() {
 // on the History row it produced.
 export function est1rmLabelForSet(set) {
   if (set?.durationSeconds != null) return LONGEST_TIME_BADGE_LABEL;
+  if (set?.assisted) return Number(set.weight) === 0 ? 'No help' : 'Least help';
   if (Number(set?.weight) === 0) return 'Most reps';
   return 'Est. 1RM';
 }

@@ -92,6 +92,15 @@
       "expected": { "kind": "reps", "sessionVolumes": [8, 8], "records": [false, false] }
     },
     {
+      "name": "help from an assisted machine is not weight lifted: its volume is reps, and never a record",
+      "durationTracked": false,
+      "sessions": [
+        [{ "weight": 80, "reps": 8, "unit": "lb", "assisted": true }, { "weight": 0, "reps": 2, "unit": "lb", "assisted": true }],
+        [{ "weight": 100, "reps": 20, "unit": "lb", "assisted": true }]
+      ],
+      "expected": { "kind": "reps", "sessionVolumes": [10, 20], "records": [false, false] }
+    },
+    {
       "name": "nothing logged has no measure",
       "durationTracked": false,
       "sessions": [],

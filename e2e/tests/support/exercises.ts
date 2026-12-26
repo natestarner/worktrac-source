@@ -170,12 +170,12 @@ export type StepperLabel = 'Weight' | 'Reps' | 'Time';
 // expect.poll because ExerciseDetail's computePrefillDraft effect re-seeds the draft when the
 // summary / session-sets queries settle, which can land after this and stomp the value -- the
 // same race offline-reads.spec.ts's setWeight documents.
-// The weight row is "Weight (lb)" on a Weight & reps exercise and "Added (lb)" on a bodyweight one
-// (utils/exerciseLoad.js#weightLabel); both are the Weight stepper.
+// The weight row is "Weight (lb)" on a Weight & reps exercise, "Added (lb)" on a bodyweight one and "Help (lb)"
+// on an assisted machine (utils/exerciseLoad.js#weightLabel); all three are the Weight stepper.
 function stepperRow(page: Page, label: StepperLabel) {
   // Found by the field's own name: the Log screen's rows carry no visible label since Duet loop 5
   // (N32), only a caption under each number.
-  const input = label === 'Weight' ? 'input[aria-label^="Weight"], input[aria-label^="Added"]' : `input[aria-label="${label}"]`;
+  const input = label === 'Weight' ? 'input[aria-label^="Weight"], input[aria-label^="Added"], input[aria-label^="Help ("]' : `input[aria-label="${label}"]`;
   return page.locator(`.stepper-row:has(${input})`);
 }
 

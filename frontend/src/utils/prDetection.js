@@ -1,5 +1,5 @@
 import { hasDistance } from './distance';
-import { comparableValue, distanceMeasure, isBetterRecord, isBodyweightReps, ranksOnValue, ranksOnWeight, speedMeasure, weightLb } from './formulas';
+import { canBeRecord, comparableValue, distanceMeasure, isAssisted, isBetterRecord, isBodyweightReps, rankTiebreak, ranksOnValue, ranksOnWeight, speedMeasure, weightLb } from './formulas';
 import { formatSetSpaced } from './formatSet';
 import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exerciseMetrics';
 
@@ -33,6 +33,8 @@ import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exercise
 //   bodyweight lift  weight 0, so toLb(weight) is 0                          -> heaviest never fires
 //   failed set       0 reps at weight 0 -> comparable 0                      -> nothing fires
 //
+// An assisted machine is the one exception (formulas.js#canBeRecord): its help counts below zero, and 0 is the best.
+//
 // Session volume is deliberately NOT one of these set measures and is not decided in this file: it
 // is measured in each exercise's own unit (pounds, reps or seconds) and has its own first-workout
 // rule, and both live in sessionVolume.js -- the one definition the server's SessionVolume.java is
@@ -54,7 +56,7 @@ import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exercise
 // reads as "takes nothing".
 export const SET_MEASURE_VALUE = {
   est1rm: (set) => (ranksOnValue(set) ? comparableValue(set) : null),
-  heaviest: (set) => (ranksOnWeight(set) ? weightLb(set) : null),
+  heaviest: (set) => (ranksOnWeight(set) && !isAssisted(set) ? weightLb(set) : null),
   longestDistance: (set) => (ranksOnValue(set) ? distanceMeasure(set) : null),
   bestPace: (set) => (ranksOnValue(set) ? speedMeasure(set) : null),
 };
@@ -81,7 +83,7 @@ export function isRecordMark(type, set, prior) {
 // on purpose, Duet's loop 1).
 //
 // `bests` holds the best before this set on each measure, null or missing for none. est. 1RM keeps two, because
-// reps at bodyweight and pounds are never compared (formulas.js#outranks): `est1rm` with its `est1rmWeightLb`,
+// reps at bodyweight and pounds are never compared (formulas.js#outranks): `est1rm` with its `est1rmTiebreak`,
 // and `bodyweightReps`.
 //
 //   - The first set with weight on takes the record, as it takes Top weight.
@@ -93,7 +95,7 @@ export function beatsPrior(type, value, set, bests) {
   }
   const prior = bests[type];
   if (prior == null) return true;
-  return type === 'est1rm' ? isBetterRecord(value, weightLb(set), prior, bests.est1rmWeightLb) : value > prior;
+  return type === 'est1rm' ? isBetterRecord(value, rankTiebreak(set), prior, bests.est1rmTiebreak) : value > prior;
 }
 
 // `priorBests` is `{ best, bodyweightReps, heaviestLb, distance, speed }`: the exercise's best set, the most reps
@@ -107,7 +109,7 @@ export function setPrTypes(set, priorBests) {
   const bestIsReps = isBodyweightReps(best);
   const priors = {
     est1rm: best == null || bestIsReps ? null : comparableValue(best),
-    est1rmWeightLb: best == null || bestIsReps ? null : weightLb(best),
+    est1rmTiebreak: best == null || bestIsReps ? null : rankTiebreak(best),
     bodyweightReps: priorBests?.bodyweightReps ?? (bestIsReps ? best.reps : null),
     heaviest: priorBests?.heaviestLb,
     longestDistance: priorBests?.distance,
@@ -115,7 +117,7 @@ export function setPrTypes(set, priorBests) {
   };
   return SET_PR_TYPES.filter((type) => {
     const value = SET_MEASURE_VALUE[type](set);
-    if (!Number.isFinite(value) || value <= 0) return false;
+    if (value == null || !canBeRecord(value, set)) return false;
     return isRecordMark(type, set, priors[type]) && beatsPrior(type, value, set, priors);
   });
 }

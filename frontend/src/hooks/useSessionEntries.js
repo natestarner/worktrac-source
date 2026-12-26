@@ -5,6 +5,7 @@ import { isDeleteQueuedFor, isUnsyncedWrite } from '../lib/queryClient';
 import { isQueuedSetOf } from '../lib/queuedSetOf';
 import { setConfirmedAt } from '../lib/confirmedSets';
 import { hasDistance } from '../utils/distance';
+import { isAssistedLoad } from '../utils/exerciseLoad';
 
 // Every not-yet-synced logSet/createExercise mutation, for ANY person -- the only place an
 // offline-logged set exists before it syncs (see offlineSetEdits.js). Covers the brief online
@@ -136,6 +137,8 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       durationSeconds: vars.durationSeconds ?? null,
       ...(hasDistance(vars) ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
       unit: vars.unit,
+      // The server says so on every set it sends (SetSummaryDto).
+      ...(isAssistedLoad(exercisesById[vars.exerciseId]?.loadType) ? { assisted: true } : {}),
       ...(vars.clientLoggedAt ? { loggedAt: vars.clientLoggedAt } : {}),
       // A timed routine's review facts (phase 5): the folds rank on them (formulas.js#ranksOnValue).
       ...(vars.elapsedSeconds != null ? { elapsedSeconds: vars.elapsedSeconds } : {}),

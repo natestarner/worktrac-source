@@ -27,7 +27,7 @@ export const RECORD_BADGES_HELP = {
   lines: [
     'A badge marks the set that beat your previous best for that exercise. Matching your best again is not marked a second time.',
     { glyph: 'heaviest', name: heaviest, text: `the heaviest weight you have lifted on that exercise.` },
-    { glyph: 'est1rm', name: est1rm, text: `your best single effort on a lift, as an estimated 1RM. On a bodyweight exercise the same trophy means the most reps.` },
+    { glyph: 'est1rm', name: est1rm, text: `your best single effort on a lift, as an estimated 1RM. On a bodyweight exercise the same trophy means the most reps, and on an assisted machine the least help.` },
     { glyph: 'longestTime', name: LONGEST_TIME_BADGE_LABEL, text: `your longest single hold on a Time exercise. It is that exercise's best single effort, so it takes the place of ${est1rm}.` },
     { glyph: 'longestDistance', name: distance, text: `the farthest you have gone in one set of cardio you log with a distance.` },
     { glyph: 'bestPace', name: pace, text: `your fastest such set of at least 1 mile, 1 kilometer or 500 meters. On a bike or elliptical it is your best speed.` },

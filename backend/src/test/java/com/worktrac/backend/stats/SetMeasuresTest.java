@@ -141,7 +141,7 @@ class SetMeasuresTest {
 
     private static WorkoutSet toSet(JsonNode set) {
         Integer duration = set.hasNonNull("durationSeconds") ? set.get("durationSeconds").asInt() : null;
-        WorkoutSet built = new WorkoutSet(null, null, null, decimal(set.get("weight")), set.get("reps").asInt(),
+        WorkoutSet built = new WorkoutSet(null, null, AssistedMachine.orNull(set), decimal(set.get("weight")), set.get("reps").asInt(),
                 duration, set.get("unit").asText(), null, null, null);
         built.recordTimedStep(set.hasNonNull("elapsedSeconds") ? set.get("elapsedSeconds").asInt() : null,
                 set.path("clockTimed").asBoolean(false), set.path("weightNotRecorded").asBoolean(false),

@@ -1,6 +1,6 @@
 // A made-up person's training, the same every time for one seed, holding what real ones do and random
 // ones rarely would: kilos beside pounds, quarter kilos, body weight then weight, failed lifts, numbers
-// left out by a timed routine, holds, runs in miles and kilometers, two workouts at once, workouts either
+// left out by a timed routine, an assisted machine, holds, runs in miles and kilometers, two workouts at once, workouts either
 // side of midnight, a clock change and New Year.
 const ZONES = ['America/New_York', 'Pacific/Auckland', 'UTC', 'Asia/Kolkata', 'America/Los_Angeles', 'Europe/London'];
 // Its last day: just into a year, a Monday, a Sunday, and the days clocks change.
@@ -42,6 +42,10 @@ const EXERCISES = [
     }),
   },
   { id: 7, name: 'Row', make: ({ pick }, unit) => set({ unit, durationSeconds: pick([75, 110, 480]), distance: pick([400, 500, 2000]), distanceUnit: 'm' }) },
+  {
+    id: 8, name: 'Assisted Pull-up Machine',
+    make: ({ chance, pick }, unit) => set({ unit, assisted: true, weight: chance(0.15) ? 0 : pick([2.5, 20, 40, 41.25, 60]), reps: pick([0, 1, 5, 8, 10, 12, 15]) }),
+  },
 ];
 
 // What a timed routine saves for a set nobody gave a number to, and the time it took.

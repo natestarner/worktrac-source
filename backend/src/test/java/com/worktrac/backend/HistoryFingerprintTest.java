@@ -518,7 +518,8 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         covered.put(SetSummaryDto.class, Set.of(
                 "weight", "reps", "durationSeconds", "unit", "elapsedSeconds", "clockTimed",
                 "weightNotRecorded", "repsNotRecorded",   // workout_sets.row_version (phase 5, V145; V148)
-                "distance", "distanceUnit"));   // workout_sets.row_version (V178)
+                "distance", "distanceUnit",               // workout_sets.row_version (V178)
+                "assisted"));                             // exercises.row_version (load_type, V188)
 
         for (Map.Entry<Class<?>, Set<String>> entry : covered.entrySet()) {
             Set<String> actual = Arrays.stream(entry.getKey().getRecordComponents())

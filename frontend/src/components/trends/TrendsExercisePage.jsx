@@ -69,6 +69,7 @@ function workoutText({ sets, ...point }, kind, unit) {
     if (far) return `${count} · ${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`;
   }
   if (kind === 'time' || kind === 'distance') return `${count} · best ${formatRestTime(point.bestHoldSeconds ?? 0)}`;
+  if (kind === 'assisted' && point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} of help × ${point.reps}`;
   if (point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} × ${point.reps}`;
   return `${count} · best ${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`;
 }

@@ -5,7 +5,7 @@ import { comparableLb, distanceMeasure, ranksOnValue, speedMeasure } from './for
 // One exercise over the period picked, as Trends draws it: its line on its own page, and its row in the list.
 // Read off the History digests (statsFromHistory.js), so it works with no signal by the same code.
 
-// What the exercise is measured in here: 'distance', 'time', 'reps' or 'weight'. Judged on the workouts in view,
+// What the exercise is measured in here: 'distance', 'time', 'assisted' (help, less is better), 'reps' or 'weight'. Judged on the workouts in view,
 // not on its whole history, because one weighted pull-up last year must not leave three months of bodyweight
 // ones with no line. With none in view, the whole history decides.
 function kindOf(exercise, points) {
@@ -14,6 +14,7 @@ function kindOf(exercise, points) {
     const far = points.length ? points.some((p) => p.distance != null) : exercise.longestDistance != null;
     return far ? 'distance' : 'time';
   }
+  if (exercise.assisted) return 'assisted';
   const bodyweight = points.length ? points.every((p) => p.weightLb === 0) : exercise.bodyweightOnly;
   return bodyweight ? 'reps' : 'weight';
 }

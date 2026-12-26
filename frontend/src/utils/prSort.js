@@ -1,4 +1,4 @@
-import { DISTANCE_KIND, measureEntry, prMeasureSpec } from '../components/prs/prMeasures';
+import { ASSISTED_KIND, DISTANCE_KIND, measureEntry, prMeasureSpec } from '../components/prs/prMeasures';
 import { VOLUME_KINDS } from './sessionVolume';
 
 // Sort orders for the PRs board. "Most recent" exists because Trends used to carry a Recent PRs
@@ -49,7 +49,7 @@ export function prSortOptions(measure) {
 }
 
 // Rows measured in different units rank within their own, and the units group in this order.
-const KINDS = [...VOLUME_KINDS, DISTANCE_KIND];
+const KINDS = [...VOLUME_KINDS, ASSISTED_KIND, DISTANCE_KIND];
 
 const byName = (a, b) => a.exerciseName.localeCompare(b.exerciseName, undefined, { sensitivity: 'base' });
 

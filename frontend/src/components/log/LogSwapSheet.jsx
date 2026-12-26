@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { hasDistance } from '../../utils/distance';
 import { formatSetSpaced } from '../../utils/formatSet';
-import { toLb } from '../../utils/formulas';
+import { isAssisted, outranks, toLb } from '../../utils/formulas';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { asInstead, standingChoice, stepOptions } from '../../utils/stepAlternatives';
 import SwapSheet from '../swap/SwapSheet';
@@ -36,7 +36,8 @@ export default function LogSwapSheet({ step, exercises, history, liveSessionId, 
   );
 }
 
-// The heaviest set of the last workout with this exercise in it, then the most reps, then the longest.
+// The heaviest set of the last workout with this exercise in it (or the one with the least help), then the most
+// reps, then the longest.
 // History is newest first.
 export function topSetLastTime(history, exerciseId, liveSessionId = null) {
   for (const session of history ?? []) {
@@ -50,6 +51,7 @@ export function topSetLastTime(history, exerciseId, liveSessionId = null) {
 }
 
 function isMore(a, b) {
+  if (isAssisted(a)) return outranks(a, b);
   const by = [(s) => toLb(s.weight ?? 0, s.unit ?? 'lb'), (s) => s.reps ?? 0, (s) => s.durationSeconds ?? 0];
   for (const of of by) if (of(a) !== of(b)) return of(a) > of(b);
   return false;

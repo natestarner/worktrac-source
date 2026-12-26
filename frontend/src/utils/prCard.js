@@ -1,4 +1,4 @@
-import { displayWeight, distanceMeasure, epley, fromLb, ranksOnValue, ranksOnWeight, speedMeasure, toLb, weightLb } from './formulas';
+import { canBeRecord, displayWeight, distanceMeasure, epley, fromLb, isAssisted, rankTiebreak, ranksOnValue, ranksOnWeight, speedMeasure, toLb, weightLb } from './formulas';
 import { SET_MEASURE_VALUE, beatsPrior } from './prDetection';
 import { convertDistance, formatDistance, paceNumber } from './distance';
 import { sessionVolume } from './sessionVolume';
@@ -22,6 +22,13 @@ const KINDS = {
     text: (n, unit) => `${n} ${unit}`,
     words: (n, unit) => `${n} ${unit}`,
     short: (n, unit) => `+${n} ${unit}`,
+  },
+  // Help from an assisted machine: less is better.
+  help: {
+    text: (n, unit) => `${n} ${unit}`,
+    words: (n, unit) => `${n} ${unit} less help`,
+    short: (n, unit) => `${n} ${unit} less help`,
+    lowerIsBetter: true,
   },
   // A volume: whole numbers, with the thousands separator formatVolume gives it.
   total: {
@@ -60,6 +67,7 @@ const isLoaded = (set) => Number(set?.weight) > 0;
 // household's weight unit and the record set's own distance unit, so two of them can be subtracted.
 export function shownMeasure(type, set, { unit, distanceUnit, distanceStyle } = {}) {
   if (!set) return null;
+  if (isAssisted(set)) return { kind: 'help', n: displayWeight(weightLb(set), unit), unit, reps: Number(set.reps) };
   if (type === 'heaviest') return isLoaded(set) ? { kind: 'weight', n: displayWeight(weightLb(set), unit), unit } : null;
   if (type === 'longestDistance') {
     if (distanceMeasure(set) == null) return null;
@@ -95,7 +103,10 @@ function bareText(measure) {
 // known, was another kind of number (a first loaded pull-up after a best of 12 reps), or comes out equal
 // once rounded, as an equal estimate at a heavier load does.
 export function gainOver(next, prior) {
-  if (!next || !prior || next.kind !== prior.kind || next.unit !== prior.unit || !(prior.n > 0)) return null;
+  if (!next || !prior || next.kind !== prior.kind || next.unit !== prior.unit) return null;
+  // With the same help, or none, it was the reps that beat it.
+  if (next.kind === 'help' && next.n === prior.n) return gainOver({ kind: 'reps', n: next.reps }, { kind: 'reps', n: prior.reps });
+  if (!(prior.n > 0)) return null;
   const kind = KINDS[next.kind];
   const gain = Math.round((kind.lowerIsBetter ? prior.n - next.n : next.n - prior.n) * 100) / 100;
   return gain > 0 ? { words: kind.words(gain, next.unit), short: kind.short(gain, next.unit) } : null;
@@ -124,12 +135,12 @@ export function recordClimb({ type, set, history, exerciseId, current, volumeKin
     .filter((s) => s.id == null || s.id !== current.sessionId)
     .filter((s) => !current.startedAt || startOf(s) < Date.parse(current.startedAt))
     .sort((a, b) => startOf(a) - startOf(b));
-  const sameKind = (s) => isHold(s) === isHold(set) && (isHold(set) || type !== 'est1rm' || isLoaded(s) === isLoaded(set));
+  const sameKind = (s) => isHold(s) === isHold(set) && (isHold(set) || type !== 'est1rm' || isAssisted(set) || isLoaded(s) === isLoaded(set));
 
   let best = null;
-  let bestWeightLb = null;
+  let bestTiebreak = null;
   // Only sets of the kind just logged are counted, so there is one best to beat, by whichever name it goes.
-  const bests = () => ({ [type]: best, est1rmWeightLb: bestWeightLb, bodyweightReps: best });
+  const bests = () => ({ [type]: best, est1rmTiebreak: bestTiebreak, bodyweightReps: best });
   let prs = 0;
   const points = [];
   const add = (sets, startedAt) => {
@@ -145,10 +156,10 @@ export function recordClimb({ type, set, history, exerciseId, current, volumeKin
     } else {
       for (const s of sets) {
         const value = ranksOnValue(s) && sameKind(s) ? SET_MEASURE_VALUE[type](s) : null;
-        if (!(value > 0) || !beatsPrior(type, value, s, bests())) continue;
+        if (value == null || !canBeRecord(value, s) || !beatsPrior(type, value, s, bests())) continue;
         if (best != null) prs += 1;
         best = value;
-        if (type === 'est1rm') bestWeightLb = weightLb(s);
+        if (type === 'est1rm') bestTiebreak = rankTiebreak(s);
         raisedBy = shown.set(s);
       }
     }

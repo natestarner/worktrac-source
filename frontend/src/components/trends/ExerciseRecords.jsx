@@ -61,12 +61,27 @@ function rowsFor(progress, records, unit, style) {
       !longestDistance && volume,
     ].filter(Boolean);
   }
+  const { leastHelp } = records;
   const mostReps = {
     label: 'Most reps in a set',
     value: `${records.mostReps.reps} ${records.mostReps.reps === 1 ? 'rep' : 'reps'}`,
-    detail: records.mostReps.weightLb > 0 && `at ${lb(records.mostReps.weightLb)}`,
+    detail: records.mostReps.weightLb > 0 && `${leastHelp ? 'with' : 'at'} ${lb(records.mostReps.weightLb)}${leastHelp ? ' of help' : ''}`,
     date: records.mostReps.date,
   };
+  // An assisted machine: less help is better, and there is no volume record (sessionVolume.js#canTakeVolumeRecord).
+  if (leastHelp) {
+    const none = leastHelp.weightLb === 0;
+    return [
+      {
+        glyph: 'est1rm',
+        label: 'Least help',
+        value: none ? 'No help' : lb(leastHelp.weightLb),
+        detail: `× ${leastHelp.reps}`,
+        date: leastHelp.date,
+      },
+      mostReps,
+    ];
+  }
   if (records.bodyweightOnly) return [{ ...mostReps, glyph: 'est1rm' }, volume];
   return [
     records.bestEst1rm && {

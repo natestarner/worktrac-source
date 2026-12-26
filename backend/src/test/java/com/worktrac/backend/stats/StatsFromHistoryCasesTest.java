@@ -142,6 +142,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         addCardio(cases);
         addNewYear(cases);
         addPullUps(cases);
+        addAssistedPullUps(cases);
         assertCovered(cases);
 
         String generated = render(cases);
@@ -318,6 +319,31 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
             }
         }
         cases.add(snapshot("pull-ups with and without weight", h, "America/New_York"));
+    }
+
+    // A machine whose number is help: less is better, however many reps the easier set had, and none at all is
+    // the best. Beside a lift that weighs something, so the total is seen to leave the help out.
+    private void addAssistedPullUps(ArrayNode cases) throws Exception {
+        Household h = household(19L);
+        Map<String, Long> ids = new HashMap<>();
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) ids.put(e.get("name").asText(), e.get("id").asLong());
+        long machine = ids.get("Assisted Pull-up Machine");
+        // days ago, then help and reps, set by set
+        double[][] workouts = {{300, 100, 6}, {60, 80, 12, 60, 8}, {50, 60, 8}, {40, 60, 9, 100, 20}, {30, 40, 5}, {20, 0, 2, 40, 9}, {10, 0, 3},
+                {5, 22.5, 12}, {3, 60, 0}};
+        for (double[] w : workouts) {
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", clock.instant().minus(Duration.ofDays((long) w[0])).toString()))).get("id").asLong();
+            for (int i = 1; i < w.length; i += 2) {
+                request(post("/api/sessions/" + session + "/sets"), h.token(),
+                        Map.of("exerciseId", machine, "weight", w[i], "reps", (int) w[i + 1]));
+            }
+            request(post("/api/sessions/" + session + "/sets"), h.token(),
+                    Map.of("exerciseId", ids.get("Barbell Bench Press"), "weight", 100, "reps", 5));
+        }
+        cases.add(snapshot("assisted pull-ups", h, "America/New_York"));
+        setPlus(h.accountId(), false);
+        cases.add(snapshot("assisted pull-ups", h, "America/New_York"));
     }
 
     // ── one snapshot: what the device holds, and what the server says about it ─────────────────

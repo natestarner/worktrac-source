@@ -109,6 +109,11 @@ public class SetMeasures {
         return set.getElapsedSeconds() == null ? 0 : set.getElapsedSeconds();
     }
 
+    // An assisted machine's number is HELP: the counterweight lifts that much of the person. So less of it
+    // is the better set, however many reps the easier one had, then more reps at the same help. A set with
+    // no help is the best of them. Nothing says how strong that makes anyone (it needs their body weight),
+    // so there is no estimate and no top weight, and help is in no volume (SessionVolume).
+
     // Top weight: the load on the bar, in pounds so a kg set and an lb set rank together. Weight 0
     // is a bodyweight set, which is why the top-weight record never fires for one (0 is not a
     // record). Also the load half of every weight x reps figure (SessionVolume#loadVolumeLb).
@@ -137,17 +142,26 @@ public class SetMeasures {
     }
 
     public BigDecimal comparableValue(WorkoutSet set) {
+        if (set.isAssisted()) {
+            return weightLb(set).negate();
+        }
         return comparableValue(set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit());
     }
 
-    // Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds.
+    // What decides between two sets of equal value: the heavier load, or on an assisted machine more reps.
+    private BigDecimal tiebreak(WorkoutSet set) {
+        return set.isAssisted() ? BigDecimal.valueOf(set.getReps()) : weightLb(set);
+    }
+
+    // Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds. Not on an
+    // assisted machine, where 0 is the least help of all.
     public static boolean isBodyweightReps(WorkoutSet set) {
-        return set.getDurationSeconds() == null && set.getWeight().signum() == 0;
+        return !set.isAssisted() && set.getDurationSeconds() == null && set.getWeight().signum() == 0;
     }
 
     // Whether `set` is a better set of an exercise than `best`: the one ranking of whole sets. A set with
     // weight on it is above any set of reps without, however many (Nate, Dec 26, 2026: 35 pull-ups held the
-    // PRs board over 25 lb x 8, a rep count beating pounds). Then the higher value, then the heavier load; a
+    // PRs board over 25 lb x 8, a rep count beating pounds). Then the higher value, then the tiebreak; a
     // full tie is not better. Mirrored by formulas.js#outranks and pinned by the shared "outranks" cases.
     public boolean outranks(WorkoutSet set, WorkoutSet best) {
         boolean repsOnly = isBodyweightReps(set);
@@ -155,7 +169,7 @@ public class SetMeasures {
             return !repsOnly;
         }
         int byValue = comparableValue(set).compareTo(comparableValue(best));
-        return byValue > 0 || (byValue == 0 && weightLb(set).compareTo(weightLb(best)) > 0);
+        return byValue > 0 || (byValue == 0 && tiebreak(set).compareTo(tiebreak(best)) > 0);
     }
 
     // Epley's formula multiplies weight by a reps-based factor, so at weight == 0 (a bodyweight set

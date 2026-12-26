@@ -173,6 +173,20 @@ describe('what each kind of exercise shows', () => {
     expect(records()[0]).toMatch(/^Longest distance Dec 21 4 mi/);
   });
 
+  it('an assisted machine is its help, the least of it the record, and no volume record', () => {
+    const helped = (weight, reps) => ({ ...lift(weight, reps), assisted: true });
+    renderPage({ 1: { 3: [helped(40, 5), helped(60, 12)] }, 5: { 3: [helped(60, 8)] } }, 3);
+    expect(tiles()).toEqual(['40 Least help', '17 Total reps']);
+    expect(chart().getByTestId('exercise-figure')).toHaveTextContent('40 lb of help');
+    expect(chart().getByText('New PR')).toBeInTheDocument();
+    expect(chart().getByRole('button', { name: /2 sets · best 40 lb of help × 5/ })).toBeInTheDocument();
+    expect(records()).toEqual([
+      expect.stringMatching(/^Least help Dec 25 40 lb × 5/),
+      expect.stringMatching(/^Most reps in a set Dec 25 12 reps with 60 lb of help/),
+    ]);
+    expect(screen.getByTestId('exercise-records')).not.toHaveTextContent(/lifted/);
+  });
+
   it('a bodyweight exercise is reps, and the metric chosen for lifts is left as it was', () => {
     renderPage({ 1: { 3: [lift(0, 9)] }, 5: { 3: [lift(0, 8)] } }, 3, { metric: 'heaviest' });
     expect(tiles()).toEqual(['9 Most reps', '9 Total reps']);

@@ -55,13 +55,14 @@ export const EXERCISE_METRICS = {
     dotMeaning:
       'Each dot is that workout’s best single set, scored by estimated 1RM: one number that ' +
       'combines the weight and the reps, counting at most 12 reps. A bodyweight exercise has no ' +
-      'weight to estimate from, so it shows your rep count instead.',
+      'weight to estimate from, so it shows your rep count instead. An assisted machine shows the ' +
+      'help it gave you, and less is better.',
     recordMeaning:
       'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
       'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
       'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so the ' +
       'row shows your rep count, until you add weight. A Time exercise has no estimate either, so the row shows its longest ' +
-      'time, or its longest distance if you log one.',
+      'time, or its longest distance if you log one. On an assisted machine the record is the least help.',
   },
   heaviest: {
     label: 'Top weight',
@@ -99,7 +100,7 @@ export const EXERCISE_METRICS = {
       'up. For a bodyweight exercise it is your total reps, and for a Time exercise ' +
       'your total time, not the longest single hold. It adds up all your sets of this exercise, not ' +
       'just one. Your first workout of an exercise sets the baseline, so it is never marked as a ' +
-      'volume record.',
+      'volume record. An assisted machine has none, because more help makes more reps easy.',
   },
   bestSetVolume: {
     label: 'Best set',
@@ -225,16 +226,19 @@ export const SESSION_PR_TYPES = CELEBRATED_PR_TYPES.filter(
 //   reps      an exercise never loaded: weight and weight x reps are flat zero lines, and est. 1RM IS the best
 //             set's reps (comparableLb), so it is called that. "Est. 1RM 9 lb" on a push-up is a claim about a
 //             weight nobody lifted (Duet, 2026-12-25)
+//   assisted  a machine that lifts part of you: the help it gave, and less is better
 //   time      a hold: seconds, never reps
 //   distance  a run or a ride logged with how far it went
 const METRICS_BY_KIND = {
   weight: Object.keys(EXERCISE_METRICS),
   reps: ['est1rm', 'totalReps'],
+  assisted: ['est1rm', 'totalReps'],
   time: ['longestTime', 'totalTime'],
   distance: ['longestDistance', 'bestPace', 'totalTime'],
 };
 const LABELS_BY_KIND = {
   reps: { est1rm: { label: 'Most reps', title: 'in one set' }, totalReps: { label: 'Total reps', title: 'in the workout' } },
+  assisted: { est1rm: { label: 'Least help', title: 'of help' }, totalReps: { label: 'Total reps', title: 'in the workout' } },
   distance: { longestDistance: { title: 'farthest' }, totalTime: { label: 'Time', title: 'total time' } },
 };
 

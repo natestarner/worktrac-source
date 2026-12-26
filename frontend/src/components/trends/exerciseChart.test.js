@@ -48,6 +48,15 @@ describe('headline', () => {
     expect(words({ 1: { 5: [run(4, 2400)] }, 8: { 5: [run(3, 1800)] } }, 5, 'lb', 'pace')).toEqual({ text: '+1 mi', detail: 'farthest', better: true });
   });
 
+  it('reads less help from an assisted machine as better', () => {
+    const helped = (weight, reps) => ({ ...lift(weight, reps), assisted: true });
+    const lessHelp = { 1: { 3: [helped(40, 5), helped(60, 12)] }, 8: { 3: [helped(60, 8)] } };
+    expect(words(lessHelp, 3)).toEqual({ text: '−20 lb', detail: 'help', better: true });
+    expect(words({ 1: { 3: [helped(60, 8)] }, 8: { 3: [helped(40, 8)] } }, 3)).toEqual({ text: '+20 lb', detail: 'help', better: false });
+    const [view] = exerciseViews(progress(lessHelp, 3), 'lb', null);
+    expect(changeWords(view, 60, 40)).toEqual({ better: true, text: '20 lb less' });
+  });
+
   it('says so when nothing moved, or there is only one', () => {
     expect(words({ 1: { 4: [hold(60)] }, 8: { 4: [hold(60)] } }, 4)).toMatchObject({ text: 'No change', detail: '1:00' });
     expect(words({ 1: { 4: [hold(60)] } }, 4)).toMatchObject({ text: 'One workout so far' });

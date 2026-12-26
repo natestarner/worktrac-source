@@ -107,12 +107,12 @@ Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,
-seconds, one day distance); `load_type` is whether a weight is expected. `'external'` (default) or
-`'bodyweight'` (the number is weight added on top). A future value (`'none'` for a run,
-`'assisted'` for a counterweight machine) is one constant, one CHECK and `utils/exerciseLoad.js`.
+seconds, one day distance); `load_type` is what the weight means. `'external'` (default),
+`'bodyweight'` (the number is weight added on top) or `'assisted'` (the number is help, below). A future
+value (`'none'` for a run) is one constant, one CHECK and `utils/exerciseLoad.js`.
 
-- **It decides only the Log screen's first set and the weight box's label** (`log-screen.md`).
-  Records, volume and stats read each set's own weight, never this column.
+- **Between `external` and `bodyweight` it decides only the Log screen's first set and the weight box's
+  label** (`log-screen.md`). Records, volume and stats read each set's own weight.
 - **Unlike `tracking_type` it HAS a setter** (`PUT /api/exercises/{id}/load-type`, gated, the
   muscles endpoint's "who may"; library rows refuse), because it reinterprets nothing logged.
 - **Lenient everywhere it is written:** a create is durable, so absent or unknown reads as
@@ -127,6 +127,26 @@ seconds, one day distance); `load_type` is whether a weight is expected. `'exter
   2026-11-26: as one segmented row the three wrapped and ran together on an iPhone), defaulting to Weight & reps with no guessing from
   the name. That list is deliberately separate from `MEASURE_OPTIONS`, which also writes the
   `(Reps)`/`(Time)` duplicate suffix: Weight & reps and Bodyweight are one movement family.
+
+### Assisted machines (V188/V189)
+
+A counterweight machine lifts part of the person, so 40 lb on it is 40 lb of HELP. Records used to read it as
+weight lifted, which made more help a better lift. Nate approved these rules on 2026-12-26:
+
+- **Least help wins, then more reps** (40 × 5 beats 60 × 12). 0 is a set with no help and beats any with some.
+  No estimated 1RM: body weight isn't known. `comparableValue` is the help as a negative number, and
+  `outranks` breaks a tie on reps.
+- **Help is no weight lifted:** no top weight, 0 in every pounds total, and volume counted in reps. There is no
+  volume RECORD, because more help makes more reps easy (`canTakeVolumeRecord`).
+- The weight box says "Help" and the record "Least help", or "No help" at 0.
+- Only the library's Assisted Pull-up Machine and Assisted Dip Machine are marked. A band has no number, so
+  Band-Assisted Pull-up stays `'bodyweight'`; a household's own exercises are unchanged, and nothing lets a
+  person mark one (`normalizeLoadType` doesn't accept it).
+- **Every set says so itself** (`assisted: true` on `SetSummaryDto` and `WorkoutSetDto`), so nothing that ranks
+  sets needs the catalog. The device marks the ones the server hasn't seen (`useSessionEntries`, `ExerciseDetail`).
+- An app from before this reads the unknown type as `'external'` and the sets as weight, as it always did, so
+  it can still celebrate more help until it updates. Nothing wrong is stored: records are worked out, not kept.
+- `BestDto.est1rm` still carries a number for those apps, which would print "null lb". Never show it here.
 
 ## Log-set idempotency (`workout_sets.client_key`, V40/V41)
 

@@ -19,7 +19,8 @@ import java.util.Collection;
 //   SECONDS  a duration-tracked exercise: total seconds held (added load does not enter it -- see
 //            comparableValue for why a load-adjusted hold is not something this app can compute)
 //   REPS     every set at weight 0: total reps. weight x reps is 0 for all of them, so a pounds
-//            volume was a flat zero and the record could never be set at all.
+//            volume was a flat zero and the record could never be set at all. An assisted machine
+//            too: its number is help, never weight lifted (SetMeasures).
 //   LOAD     anything else: weight x reps, in pounds.
 //
 // The kind is decided over the exercise's whole set list, never per session or per set -- per set
@@ -52,7 +53,7 @@ public class SessionVolume {
     public Kind kindOf(boolean durationTracked, Collection<WorkoutSet> sets) {
         if (durationTracked) return Kind.SECONDS;
         if (sets.isEmpty()) return null;
-        boolean unloaded = sets.stream().allMatch(s -> s.getWeight().compareTo(BigDecimal.ZERO) == 0);
+        boolean unloaded = sets.stream().allMatch(s -> s.isAssisted() || s.getWeight().signum() == 0);
         return unloaded ? Kind.REPS : Kind.LOAD;
     }
 
@@ -74,6 +75,7 @@ public class SessionVolume {
     // (weekly volume, best-set volume, lifetime volume) are made of. The weight half is
     // SetMeasures#weightLb -- the same pounds figure the top-weight record ranks on.
     public BigDecimal loadVolumeLb(WorkoutSet set) {
+        if (set.isAssisted()) return BigDecimal.ZERO;
         return setMeasures.weightLb(set).multiply(BigDecimal.valueOf(set.getReps()));
     }
 }

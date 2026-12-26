@@ -1,5 +1,6 @@
 package com.worktrac.backend.workoutsession;
 
+import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.stats.SetSummaryDto;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -71,7 +72,7 @@ public class HistoryMonths {
                 WHERE person_id = :personId %1$s
             ),
             person_exercises AS (
-                SELECT e.id, e.name, e.row_version
+                SELECT e.id, e.name, e.load_type, e.row_version
                 FROM (%2$s) d
                 INNER LOOP JOIN exercises e ON e.id = d.exercise_id
             )
@@ -86,7 +87,7 @@ public class HistoryMonths {
                    CAST(NULL AS BIT) AS weight_not_recorded, CAST(NULL AS BIT) AS reps_not_recorded,
                    CAST(NULL AS BIGINT) AS routine_run_id,
                    CAST(NULL AS DECIMAL(8,2)) AS distance, CAST(NULL AS NVARCHAR(2)) AS distance_unit,
-                   CAST(NULL AS BIGINT) AS routine_id
+                   CAST(NULL AS BIGINT) AS routine_id, CAST(NULL AS NVARCHAR(20)) AS load_type
             FROM vs
             UNION ALL
             SELECT 'T', vs.month, s.session_id,
@@ -95,7 +96,7 @@ public class HistoryMonths {
                    s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL, NULL,
                    s.elapsed_seconds, s.clock_timed, s.weight_not_recorded, s.reps_not_recorded,
                    CASE WHEN s.routine_step_id = 0 THEN NULL ELSE s.routine_run_id END,
-                   s.distance, s.distance_unit, NULL
+                   s.distance, s.distance_unit, NULL, e.load_type
             FROM %3$s
             INNER HASH JOIN person_exercises e ON e.id = s.exercise_id
             WHERE s.person_id = :personId
@@ -104,14 +105,14 @@ public class HistoryMonths {
                    NULL, NULL, NULL, CAST(sen.row_version AS BIGINT),
                    NULL, sen.exercise_id, NULL, NULL,
                    NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-                   NULL
+                   NULL, NULL
             FROM vs INNER LOOP JOIN session_exercise_notes sen ON sen.session_id = vs.id
             UNION ALL
             SELECT 'R', NULL, NULL,
                    r.started_at, NULL, NULL, NULL,
                    NULL, NULL, NULL, NULL,
                    NULL, NULL, NULL, NULL, NULL, NULL, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL,
-                   r.routine_id
+                   r.routine_id, NULL
             FROM routine_runs r
             WHERE r.person_id = :personId
             """;
@@ -245,7 +246,8 @@ public class HistoryMonths {
                         Boolean.TRUE.equals(rs.getObject("weight_not_recorded", Boolean.class)) ? Boolean.TRUE : null,
                         Boolean.TRUE.equals(rs.getObject("reps_not_recorded", Boolean.class)) ? Boolean.TRUE : null,
                         rs.getObject("routine_run_id", Long.class),
-                        rs.getBigDecimal("distance"), rs.getString("distance_unit")));
+                        rs.getBigDecimal("distance"), rs.getString("distance_unit"),
+                        Exercise.LOAD_TYPE_ASSISTED.equals(rs.getString("load_type")) ? Boolean.TRUE : null));
                 case "N" -> notes.add(new NoteRow(sessionId, month, rs.getLong("exercise_id"),
                         rs.getString("note"), rv));
                 default -> throw new IllegalStateException("Unknown History row kind");
@@ -312,7 +314,7 @@ public class HistoryMonths {
                         exerciseSets.stream()
                                 .map(s -> new SetSummaryDto(s.weight(), s.reps(), s.durationSeconds(), s.unit(),
                                         s.elapsedSeconds(), s.clockTimed(), s.weightNotRecorded(), s.repsNotRecorded(),
-                                        s.distance(), s.distanceUnit()))
+                                        s.distance(), s.distanceUnit(), s.assisted()))
                                 .toList(),
                         notes.get(exerciseSets.get(0).exerciseId()),
                         routineOf(exerciseSets, runs)))
@@ -433,7 +435,7 @@ public class HistoryMonths {
                           BigInteger exerciseRv, BigDecimal weight, int reps, Integer durationSeconds,
                           String unit, Instant createdAt, BigInteger rv, Integer elapsedSeconds,
                           Boolean clockTimed, Boolean weightNotRecorded, Boolean repsNotRecorded,
-                          Long routineRunId, BigDecimal distance, String distanceUnit) {}
+                          Long routineRunId, BigDecimal distance, String distanceUnit, Boolean assisted) {}
 
     private record RunRow(Long routineId, String routineName, Instant startedAt) {}
 

@@ -41,6 +41,19 @@ const reps = (key) => ({
 function views({ kind, distanceUnit }, unit, style) {
   if (kind === 'time') return { longestTime: clock('bestHoldSeconds', 15), totalTime: clock('totalHoldSeconds', 30) };
   if (kind === 'reps') return { est1rm: reps('reps'), totalReps: reps('totalReps') };
+  if (kind === 'assisted') {
+    return {
+      est1rm: {
+        plot: (p) => fromLb(p.weightLb, unit),
+        say: (n) => ({ value: String(tenth(n)), unit }),
+        tick: String,
+        // Turned over like a pace, so up is always better.
+        lowIsBetter: true,
+        words: ['less', 'more'],
+      },
+      totalReps: reps('totalReps'),
+    };
+  }
   if (kind !== 'distance') {
     return {
       est1rm: pounds('loadedEst1rmLb', unit),
@@ -140,9 +153,9 @@ export function headline(progress, unit, style) {
   const { value, unit: said } = view.say(progress.kind === 'weight' && moved >= 1 ? Math.round(moved) : moved);
   return {
     series,
-    text: `${change.better ? '+' : '−'}${value}${said ? ` ${said}` : ''}`,
+    text: `${change.better !== !!view.lowIsBetter ? '+' : '−'}${value}${said ? ` ${said}` : ''}`,
     better: change.better,
-    detail: { weight: 'est. 1RM', reps: 'in a set', time: 'longest time', distance: 'farthest' }[progress.kind],
+    detail: { weight: 'est. 1RM', reps: 'in a set', assisted: 'help', time: 'longest time', distance: 'farthest' }[progress.kind],
   };
 }
 

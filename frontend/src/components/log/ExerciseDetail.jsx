@@ -11,7 +11,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { patchExerciseRow } from '../../hooks/useExercises';
 import { queryKeys } from '../../api/queryKeys';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
-import { isBodyweightLoad, weightLabel } from '../../utils/exerciseLoad';
+import { isAssistedLoad, isBodyweightLoad, weightLabel } from '../../utils/exerciseLoad';
 import { newId } from '../../utils/id';
 import { getExerciseSummary } from '../../api/stats';
 import { listSessionSets } from '../../api/sets';
@@ -39,6 +39,7 @@ import {
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import { withGains } from '../../utils/prCard';
 import {
+  canTakeVolumeRecord,
   captionVolumeKind,
   crossesSessionVolume,
   formatVolume,
@@ -750,7 +751,10 @@ export default function ExerciseDetail({
   // logged with no session id (so it can only show here), and then the first set's response lands
   // and seeds sessionSets. Prepending put the second set above the first -- "Set 1" on the wrong
   // row, with the record badges (folded in display order) following it. See mergeSetsByTime.
-  const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets);
+  // Each set of an assisted machine says so itself, and so do the ones the server has not seen yet.
+  const assistedLoad = isAssistedLoad(loadType);
+  const marked = (set) => (assistedLoad && set ? { ...set, assisted: true } : set);
+  const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets).map(marked);
 
   // The best that the rows below are actually measured against. `summary.best` -- server or
   // derived-from-history -- cannot see a set that hasn't synced, so on its own it freezes for a
@@ -773,7 +777,7 @@ export default function ExerciseDetail({
   // alike, so the three cannot disagree. When paused or errored `summary` IS derivedSummary, and the
   // merge is the identity. Not a connectivity branch: one code path in every mode.
   const effectiveBest = mergeBestWithLocalSets(
-    mergeBestWithHistory(summary?.best ?? null, derivedSummary?.best ?? null),
+    mergeBestWithHistory(marked(summary?.best ?? null), marked(derivedSummary?.best ?? null)),
     displaySets,
     liveSession?.startedAt,
   );
@@ -988,6 +992,7 @@ export default function ExerciseDetail({
   // Only blank is affected: a prefill, a carried-forward set or a typed 0 always logs as it reads.
   // Not a connectivity branch -- the load type rides on the cached catalog row.
   const bodyweightLoad = isBodyweightLoad(loadType);
+  const weightUnitText = bodyweightLoad ? `${defaultUnit} added` : assistedLoad ? `${defaultUnit} help` : defaultUnit;
   // Both readings of a blank wait for `usual` (the screen KNOWS there is no history): before that
   // the em dash stays, or a bodyweight exercise with weighted history would flash 0 before its 25
   // (`log-workout.spec.ts` / `parity-active-loop.spec.ts` sample every frame for that flash).
@@ -1042,7 +1047,7 @@ export default function ExerciseDetail({
   const repsBlank = !isDuration && (repsTyping === 'empty' || (shownReps == null && repsTyping == null));
   const needsReps = repsBlank && (blankIsKnown || cannotKnow || repsEmptied || repsTyping === 'empty');
   const missing = needsTime || repsBlank || weightBlank;
-  const missingLabel = needsWeight ? 'Enter a weight'
+  const missingLabel = needsWeight ? (assistedLoad ? 'Enter the help' : 'Enter a weight')
     : needsTime && (blankIsKnown || cannotKnow) ? 'Enter a time'
     : needsReps ? 'Enter reps'
     : null;
@@ -1249,13 +1254,13 @@ export default function ExerciseDetail({
     // the set entirely. Losing a rep because the confetti broke is the worst possible trade, and
     // "show what's cached / queue and retry, never silently lost" is the whole contract.
     try {
-      const loggedSet = {
+      const loggedSet = marked({
         weight: weightValue,
         reps: isDuration ? 0 : repsValue,
         durationSeconds: isDuration ? Math.max(MIN_HOLD_SECONDS, loggedDuration) : null,
         unit: defaultUnit,
         ...distanceOf({ distance: shownDistance, distanceUnit }),
-      };
+      });
       // effectiveBest / effectiveHeaviestLb are the bests BEFORE this set: displaySets has not grown
       // yet at this point in the tap.
       const priorBests = {
@@ -1298,8 +1303,7 @@ export default function ExerciseDetail({
       );
       const alreadyCelebrated = latchedVolume(volumePrCelebrated?.[exercise.id], volumeKind);
       const volumePr =
-        // Judged on its distance instead, like its sets (prDetection.js#isRecordMark).
-        !todaysSets.some(hasDistance) &&
+        canTakeVolumeRecord(todaysSets) &&
         crossesSessionVolume(volumeBefore, volumeAfter, priorVolume) &&
         // The churn backstop, not the mechanism -- see PERSON_DEFAULTS.volumePrCelebrated.
         (alreadyCelebrated == null || volumeAfter > alreadyCelebrated);
@@ -1326,6 +1330,7 @@ export default function ExerciseDetail({
         });
         const isHold = loggedSet.durationSeconds != null;
         const loggedWeight = Number(loggedSet.weight) || 0;
+        const repsText = `for ${loggedSet.reps} ${loggedSet.reps === 1 ? 'rep' : 'reps'}`;
         const rows = prTypes.map((type) => {
           if (type === 'heaviest') {
             return {
@@ -1334,7 +1339,7 @@ export default function ExerciseDetail({
               // The value IS the weight, so repeating it would say nothing -- the reps are the
               // new information. The card reads "Top weight · for 8 reps". On a hold reps are 0,
               // so naming the record is the only honest caption there.
-              caption: isHold ? 'Heaviest load held' : `for ${loggedSet.reps} ${loggedSet.reps === 1 ? 'rep' : 'reps'}`,
+              caption: isHold ? 'Heaviest load held' : repsText,
             };
           }
           if (type === 'sessionVolume') {
@@ -1376,7 +1381,9 @@ export default function ExerciseDetail({
               : 'Bodyweight'
             : loggedWeight === 0
               ? 'Bodyweight'
-              : setText;
+              : assistedLoad
+                ? repsText
+                : setText;
           return {
             type,
             // The overlay picks the clock from this set. The type stays est1rm.
@@ -1392,7 +1399,9 @@ export default function ExerciseDetail({
               ? formatRestTime(loggedSet.durationSeconds)
               : loggedWeight === 0
                 ? `${loggedSet.reps} reps`
-                : `${epley(loggedWeight, loggedSet.reps)} ${defaultUnit}`,
+                : assistedLoad
+                  ? `${loggedWeight} ${defaultUnit}`
+                  : `${epley(loggedWeight, loggedSet.reps)} ${defaultUnit}`,
             caption,
           };
         });
@@ -1518,14 +1527,18 @@ export default function ExerciseDetail({
       ? formatRestTime(effectiveBest.durationSeconds)
       : Number(effectiveBest.weight) === 0
         ? `${effectiveBest.reps} ${effectiveBest.reps === 1 ? 'rep' : 'reps'}`
-        : `${effectiveBest.est1rm} ${effectiveBest.unit}`;
+        : assistedLoad
+          ? `${effectiveBest.weight} ${effectiveBest.unit}`
+          : `${effectiveBest.est1rm} ${effectiveBest.unit}`;
   // What the number doesn't say, on a line of its own under it: the set behind an estimate, or the load a
   // hold was done with. "from" goes where the card is narrow (index.css, .best-set-from).
   const bestSetText = !effectiveBest || !(Number(effectiveBest.weight) > 0)
     ? null
     : effectiveBest.durationSeconds != null
       ? `with ${effectiveBest.weight} ${effectiveBest.unit || 'lb'}`
-      : <><span className="best-set-from">from </span>{formatSetSpaced(effectiveBest)}</>;
+      : assistedLoad
+        ? `× ${effectiveBest.reps}`
+        : <><span className="best-set-from">from </span>{formatSetSpaced(effectiveBest)}</>;
   // No "Best" prefix -- the record's own colour already reads as a best against the plain "Last
   // time" beside it, and the word was pushing the date onto its own wrapped line on iPhone
   // portrait once a name like "Est. 1RM" and a date both had to fit ("Best · Est. 1RM · Sep 12").
@@ -1540,7 +1553,9 @@ export default function ExerciseDetail({
       ? 'Longest time'
       : bodyweightLoad
         ? 'Most reps'
-        : 'Est. 1RM';
+        : assistedLoad
+          ? 'Least help'
+          : 'Est. 1RM';
   // The same pair `lastLabel` uses above -- toLocalDateStr first, because slicing a UTC ISO string
   // directly lands on the wrong day either side of midnight (see utils/datetime.js).
   const bestDateLabel = !hasDistanceRecord && effectiveBest?.sessionStartedAt
@@ -1596,9 +1611,9 @@ export default function ExerciseDetail({
     if (!effectiveBest || missing) return null; // nothing to beat yet, or nothing to beat it with
     // The draft as a set, so both the measure and its NAME come from the same place the row badge
     // and the celebration read.
-    const draftSet = isDuration
+    const draftSet = marked(isDuration
       ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: durationValue, unit: defaultUnit }
-      : { weight: Number(weightValue) || 0, reps: Number(repsValue) || 0, unit: defaultUnit };
+      : { weight: Number(weightValue) || 0, reps: Number(repsValue) || 0, unit: defaultUnit });
     const recordName = est1rmLabelForSet(draftSet);
     // "a Est. 1RM PR" is wrong and "an Longest time PR" is wrong; which one applies depends on the
     // record's name, which varies by set shape. Sounded from the first letter -- "Est." reads
@@ -1618,8 +1633,7 @@ export default function ExerciseDetail({
       if (needed <= 0 || needed > MAX_HINT_SECONDS) return null;
       return { arrived: false, text: `${formatRestTime(needed)} longer for ${article} ${recordName} PR` };
     }
-    const weight = draftSet.weight;
-    const reps = draftSet.reps;
+    const { reps } = draftSet;
     // ⚠️ Searched forward through comparableValue rather than solved algebraically, and both
     // reasons are load-bearing:
     //
@@ -1633,7 +1647,7 @@ export default function ExerciseDetail({
     // At most MAX_HINT_REPS iterations, and it is automatically correct at weight 0 (where the
     // comparable IS the rep count) and for any future change to the formula.
     for (let gap = 1; gap <= MAX_HINT_REPS; gap += 1) {
-      if (takesIt({ weight, reps: reps + gap, unit: defaultUnit })) {
+      if (takesIt({ ...draftSet, reps: reps + gap })) {
         const noun = gap === 1 ? '1 more rep' : `${gap} more reps`;
         return { arrived: false, text: `${noun} for ${article} ${recordName} PR` };
       }
@@ -2009,7 +2023,7 @@ export default function ExerciseDetail({
               ) : showWeightStepper && (
               <WeightRepsStepper
                 label={weightLabel(loadType, defaultUnit)}
-                unit={bodyweightLoad ? `${defaultUnit} added` : defaultUnit}
+                unit={weightUnitText}
                 hideLabel
                 highlight={needsWeight}
                 onTypingChange={setWeightTyping}
@@ -2076,7 +2090,7 @@ export default function ExerciseDetail({
             {distanceStyle && showWeightStepper && (
               <WeightRepsStepper
                 label={weightLabel(loadType, defaultUnit)}
-                unit={bodyweightLoad ? `${defaultUnit} added` : defaultUnit}
+                unit={weightUnitText}
                 hideLabel
                 highlight={needsWeight}
                 onTypingChange={setWeightTyping}
@@ -2190,7 +2204,7 @@ export default function ExerciseDetail({
                 was a "No weight, just bodyweight" ghost button ABOVE it, which read as plain text
                 anyway (TestFlight 1.4) and, when it went away, moved Log set up under the thumb.
                 Below, it moves nothing above it; typing 0 is the same act as any other weight. */}
-            {needsWeight && <p className="first-set-weight-hint">Enter 0 for bodyweight</p>}
+            {needsWeight && <p className="first-set-weight-hint">{assistedLoad ? 'Enter 0 for no help' : 'Enter 0 for bodyweight'}</p>}
             {/* The one thing that tells a past workout from today's at the moment of logging: the card
                 that names the day has scrolled away by here. */}
             {goesInto && <p className="first-set-weight-hint">Goes into {goesInto}</p>}

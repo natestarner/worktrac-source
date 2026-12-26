@@ -32,6 +32,15 @@ describe('how much a record beat the last best by', () => {
     expect(gain('bestPace', run(16, 3600), run(15.5, 3600), bike)).toEqual({ words: '0.5 mph', short: '+0.5 mph' });
   });
 
+  it('reads less help from an assisted machine as better, and more reps when the help is the same', () => {
+    const helped = (weight, reps) => ({ ...lift(weight, reps), assisted: true });
+    expect(gain('est1rm', helped(40, 5), helped(60, 12), lb)).toEqual({ words: '20 lb less help', short: '20 lb less help' });
+    expect(gain('est1rm', helped(0, 3), helped(20, 8), lb).words).toBe('20 lb less help');
+    expect(gain('est1rm', helped(40, 8), helped(40, 5), lb).words).toBe('3 reps');
+    expect(gain('est1rm', helped(0, 4), helped(0, 3), lb).words).toBe('1 rep');
+    expect(gain('est1rm', helped(60, 8), helped(40, 8), lb)).toBeNull();
+  });
+
   it('compares miles with kilometers, and pounds with kilograms, in what is on screen', () => {
     const ctx = { unit: 'kg', distanceUnit: 'km', distanceStyle: 'pace' };
     expect(gain('longestDistance', run(10, 3000, 'km'), run(5, 2700, 'mi'), ctx).words).toBe('1.95 km');

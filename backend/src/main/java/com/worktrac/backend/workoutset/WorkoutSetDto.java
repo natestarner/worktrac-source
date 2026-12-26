@@ -16,13 +16,14 @@ import java.time.Instant;
 public record WorkoutSetDto(Long id, Long sessionId, Long exerciseId, BigDecimal weight, int reps,
                              Integer durationSeconds, String unit, Instant createdAt, Integer restSeconds,
                              Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
-                             Boolean repsNotRecorded, BigDecimal distance, String distanceUnit) {
+                             Boolean repsNotRecorded, BigDecimal distance, String distanceUnit,
+                             Boolean assisted) {
 
     public static WorkoutSetDto from(WorkoutSet set) {
         return new WorkoutSetDto(set.getId(), set.getSession().getId(), set.getExercise().getId(),
                 set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit(), set.getCreatedAt(),
                 set.getRestSeconds(), set.getElapsedSeconds(), set.isClockTimed() ? Boolean.TRUE : null,
                 set.isWeightNotRecorded() ? Boolean.TRUE : null, set.isRepsNotRecorded() ? Boolean.TRUE : null,
-                set.getDistance(), set.getDistanceUnit());
+                set.getDistance(), set.getDistanceUnit(), set.isAssisted() ? Boolean.TRUE : null);
     }
 }

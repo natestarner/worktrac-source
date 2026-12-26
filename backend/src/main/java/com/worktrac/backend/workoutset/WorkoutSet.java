@@ -188,6 +188,11 @@ public class WorkoutSet {
         return exercise;
     }
 
+    // Its weight is help from the machine, not weight lifted (Exercise.LOAD_TYPE_ASSISTED).
+    public boolean isAssisted() {
+        return exercise != null && exercise.isAssisted();
+    }
+
     public BigDecimal getWeight() {
         return weight;
     }

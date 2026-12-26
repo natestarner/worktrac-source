@@ -22,21 +22,29 @@ const asPounds = (n) => toTenth(n, POUND);
 const isHold = (s) => s.durationSeconds != null;
 const weightOf = (s) => pounds(hundredths(s.weight), s.unit);
 
+// On an assisted machine the number is help: weight taken off the person, not lifted.
+const helped = (s) => s.assisted === true;
+const lifted = (s) => (helped(s) ? 0n : weightOf(s));
+
 // Epley, in the unit the set was logged in, to one decimal. A single is itself; reps past 12 add nothing.
 export function plainEst1rm(s) {
   const reps = s.reps <= 1 ? 0 : Math.min(s.reps, 12);
   return toTenth(hundredths(s.weight) * BigInt(30 + reps), 3000n);
 }
 
-// What a set is ranked by: seconds held, reps at bodyweight, else the estimate in pounds.
+// What a set is ranked by: seconds held, the least help, reps at bodyweight, else the estimate in pounds.
 function scoreOf(s) {
+  if (helped(s)) return -weightOf(s);
   if (isHold(s)) return BigInt(s.durationSeconds) * POUND;
   if (Number(s.weight) === 0) return BigInt(s.reps) * POUND;
   return pounds(hundredths(plainEst1rm(s)), s.unit);
 }
 
+// Between two that score the same: the more reps with the same help, else the more weight.
+const tieOf = (s) => (helped(s) ? BigInt(s.reps) : weightOf(s));
+
 // Reps with nothing on are counted, not weighed, so they are ranked only against each other, below any other set.
-const onlyReps = (s) => !isHold(s) && Number(s.weight) === 0;
+const onlyReps = (s) => !isHold(s) && !helped(s) && Number(s.weight) === 0;
 const inItsClass = (s) => (onlyReps(s) ? 0n : 1n);
 const alike = (s) => (other) => onlyReps(other) === onlyReps(s);
 
@@ -98,12 +106,12 @@ function best(rows, ...measures) {
 const sum = (rows, of) => rows.reduce((n, row) => n + of(row), 0n);
 const reps = (sets) => Number(sum(sets, (s) => BigInt(s.reps)));
 const seconds = (sets) => Number(sum(sets, (s) => BigInt(s.durationSeconds ?? 0)));
-const volumeOfSet = (s) => weightOf(s) * BigInt(s.reps);
+const volumeOfSet = (s) => lifted(s) * BigInt(s.reps);
 
 // Volume in the exercise's own unit: seconds for a timed one, reps where nothing was ever loaded, else pounds.
 function kindOf(sets) {
   if (sets.some(isHold)) return 'seconds';
-  return sets.every((s) => Number(s.weight) === 0) ? 'reps' : 'load';
+  return sets.every((s) => lifted(s) === 0n) ? 'reps' : 'load';
 }
 const volumeOf = (sets, kind) => (kind === 'seconds' ? seconds(sets) : kind === 'reps' ? reps(sets) : asPounds(sum(sets, volumeOfSet)));
 const exactVolume = (sets, kind) => (kind === 'load' ? sum(sets, volumeOfSet) : BigInt(volumeOf(sets, kind)));
@@ -117,13 +125,17 @@ function readExercise(history, exerciseId) {
   return {
     workouts, counted, rows, kind,
     timed: rows.some((r) => isHold(r.s)),
-    unloaded: rows.every((r) => Number(r.s.weight) === 0),
+    unloaded: rows.every((r) => lifted(r.s) === 0n),
+    assisted: rows.some((r) => helped(r.s)),
   };
 }
 
 const exerciseIds = (history) => [...new Set(history.flatMap((w) => w.entries.filter((e) => e.sets.length).map((e) => e.exerciseId)))];
 
 const load = (r) => weightOf(r.s);
+const tie = (r) => tieOf(r.s);
+// The same reps with less help is more.
+const harder = (r) => (helped(r.s) ? -load(r) : load(r));
 const distanceBest = (r) => r && {
   distance: Number(r.s.distance), distanceUnit: r.s.distanceUnit, durationSeconds: r.s.durationSeconds, sessionStartedAt: r.workout.startedAt,
 };
@@ -134,7 +146,7 @@ export function plainBoard(history) {
   return exerciseIds(history).flatMap((exerciseId) => {
     const { workouts, counted, rows, kind, timed, unloaded } = readExercise(history, exerciseId);
     if (!rows.length) return [];
-    const top = best(rows, (r) => inItsClass(r.s), (r) => scoreOf(r.s), load);
+    const top = best(rows, (r) => inItsClass(r.s), (r) => scoreOf(r.s), tie);
     const heaviest = best(rows, load, (r) => r.s.reps);
     const bestSet = best(rows, (r) => volumeOfSet(r.s), load);
     const volume = best(counted, (w) => exactVolume(w.sets, kind));
@@ -155,6 +167,7 @@ export function plainBoard(history) {
       best: {
         weight: Number(top.s.weight), reps: top.s.reps, durationSeconds: top.s.durationSeconds ?? null, unit: top.s.unit,
         est1rm: isHold(top.s) ? null : plainEst1rm(top.s), sessionStartedAt: top.workout.startedAt,
+        assisted: helped(top.s) || null,
       },
       heaviest: unloaded ? null : oneSet(asPounds(load(heaviest)), heaviest),
       sessionVolume: wholeWorkout(volumeOf(volume.sets, kind), volume),
@@ -171,7 +184,7 @@ export function plainBoard(history) {
 // ── an exercise's records ─────────────────────────────────────────────────────────────────────
 
 export function plainRecords(history, exerciseId, zone) {
-  const { counted, rows, kind, timed, unloaded } = readExercise(history, exerciseId);
+  const { counted, rows, kind, timed, unloaded, assisted } = readExercise(history, exerciseId);
   if (!rows.length) return { totalSets: 0 };
   const entry = (value, r) => r && {
     valueLb: value(r), weightLb: asPounds(load(r)), reps: r.s.reps, durationSeconds: r.s.durationSeconds ?? null,
@@ -181,13 +194,13 @@ export function plainRecords(history, exerciseId, zone) {
   const volume = best(counted, (w) => exactVolume(w.sets, kind));
   return {
     // A rep count would outrank pounds, so sets with nothing on them are left out of the estimate.
-    bestEst1rm: timed ? null : entry((r) => asPounds(scoreOf(r.s)), best(rows.filter((r) => Number(r.s.weight) !== 0), (r) => scoreOf(r.s), load)),
-    heaviestWeight: entry((r) => asPounds(load(r)), best(rows, load, (r) => r.s.reps)),
+    bestEst1rm: timed ? null : entry((r) => asPounds(scoreOf(r.s)), best(rows.filter((r) => lifted(r.s) !== 0n), (r) => scoreOf(r.s), load)),
+    heaviestWeight: assisted ? null : entry((r) => asPounds(load(r)), best(rows, load, (r) => r.s.reps)),
     bestSetVolume: entry((r) => asPounds(volumeOfSet(r.s)), best(rows, (r) => volumeOfSet(r.s), load)),
     bestSessionVolume: {
       valueLb: volumeOf(volume.sets, kind), weightLb: null, reps: null, durationSeconds: null, date: plainDay(volume.workout.startedAt, zone),
     },
-    mostReps: timed ? null : entry((r) => r.s.reps, best(rows, (r) => r.s.reps, load)),
+    mostReps: timed ? null : entry((r) => r.s.reps, best(rows, (r) => r.s.reps, harder)),
     longestHold: entry((r) => r.s.durationSeconds, best(holds, (r) => r.s.durationSeconds, load)),
     heaviestLoadHeld: entry((r) => asPounds(load(r)), best(holds, load, (r) => r.s.durationSeconds)),
     totalSets: rows.length,
@@ -195,6 +208,7 @@ export function plainRecords(history, exerciseId, zone) {
     totalHoldSeconds: seconds(rows.map((r) => r.s)),
     totalVolumeLb: asPounds(sum(rows, (r) => volumeOfSet(r.s))),
     bodyweightOnly: unloaded, durationTracked: timed, volumeKind: kind,
+    leastHelp: assisted ? entry((r) => asPounds(load(r)), best(rows, (r) => scoreOf(r.s), tie)) : null,
   };
 }
 
@@ -215,13 +229,13 @@ export function plainTrend(history, exerciseId, { weeks, zone, now, windowStart 
   return counted.flatMap(({ workout, sets }, i) => {
     const date = plainDay(workout.startedAt, zone);
     if (date < from) return [];
-    const top = best(sets, inItsClass, scoreOf, weightOf);
-    const heaviest = best(sets, weightOf, (s) => s.reps);
+    const top = best(sets, inItsClass, scoreOf, tieOf);
+    const heaviest = best(sets, lifted, (s) => s.reps);
     const before = counted.slice(0, i).flatMap((w) => w.sets);
     return [{
-      date, sessionId: workout.id, weightLb: asPounds(weightOf(top)), reps: top.reps, est1rmLb: asPounds(scoreOf(top)),
-      isPr: takesIt(top, before, (s) => scoreOf(s) < scoreOf(top)),
-      heaviestWeightLb: asPounds(weightOf(heaviest)), heaviestWeightReps: heaviest.reps,
+      date, sessionId: workout.id, weightLb: asPounds(weightOf(top)), reps: top.reps, est1rmLb: helped(top) ? null : asPounds(scoreOf(top)),
+      isPr: takesIt(top, before, (s) => scoreOf(s) < scoreOf(top) || (helped(top) && scoreOf(s) === scoreOf(top) && s.reps < top.reps)),
+      heaviestWeightLb: asPounds(lifted(heaviest)), heaviestWeightReps: heaviest.reps,
       bestSetVolumeLb: asPounds(volumeOfSet(best(sets, volumeOfSet))),
       sessionVolume: volumeOf(sets, kind), volumeKind: kind, totalReps: reps(sets), setCount: sets.length,
       bestHoldSeconds: sets.some(isHold) ? Math.max(...sets.map((s) => s.durationSeconds ?? 0)) : null,
@@ -304,7 +318,7 @@ export function plainPeriod(history, { weeks, zone, now }) {
 // Each workout's best estimate among the sets with weight on, and its farthest and fastest in meters.
 export function plainLine(history, exerciseId) {
   return readExercise(history, exerciseId).counted.map(({ workout, sets }) => {
-    const loaded = sets.filter((s) => !isHold(s) && Number(s.weight) > 0);
+    const loaded = sets.filter((s) => !isHold(s) && lifted(s) > 0n);
     const far = sets.filter(wentFar);
     return {
       sessionId: workout.id,
@@ -318,8 +332,10 @@ export function plainLine(history, exerciseId) {
 // ── what each set earned as it was logged ─────────────────────────────────────────────────────
 
 // For each workout, oldest first: { workoutId, exerciseId, sets: [[measures]], volume }. A set takes a record
-// when it beats every set before it (est. 1RM: see takesIt, and equal with more weight on is enough). One with a distance is judged on
-// distance and pace alone, and its first is a starting mark; so is a first workout's volume.
+// when it beats every set before it (est. 1RM: see takesIt, and equal with more weight on is enough, or
+// with more reps on an assisted machine). One with a distance is judged on
+// distance and pace alone, and its first is a starting mark; so is a first workout's volume. Help is no weight and
+// makes reps easy, so an assisted machine takes neither of those two.
 export function plainBadges(history, exerciseId) {
   const { workouts, kind } = readExercise(history, exerciseId);
   const before = [];
@@ -338,13 +354,13 @@ export function plainBadges(history, exerciseId) {
             && pacedRuns.every((r) => metersOf(s) * BigInt(r.durationSeconds) > metersOf(r) * BigInt(s.durationSeconds)) ? 'bestPace' : null,
         ].filter(Boolean);
       }
-      const beats = (r) => scoreOf(s) > scoreOf(r) || (scoreOf(s) === scoreOf(r) && weightOf(s) > weightOf(r));
+      const beats = (r) => scoreOf(s) > scoreOf(r) || (scoreOf(s) === scoreOf(r) && tieOf(s) > tieOf(r));
       return [
-        weightOf(s) > 0n && earlier.every((r) => weightOf(s) > weightOf(r)) ? 'heaviest' : null,
+        lifted(s) > 0n && earlier.every((r) => lifted(s) > lifted(r)) ? 'heaviest' : null,
         takesIt(s, earlier, beats) ? 'est1rm' : null,
       ].filter(Boolean);
     }),
-    volume: sets.length > 0 && !all.some(wentFar) && exactVolume(sets, kind) > 0n
+    volume: sets.length > 0 && !all.some(wentFar) && !sets.some(helped) && exactVolume(sets, kind) > 0n
       && workouts.slice(0, w).some((x) => x.sets.length)
       && workouts.slice(0, w).filter((x) => x.sets.length).every((x) => exactVolume(sets, kind) > exactVolume(x.sets, kind)),
   }));

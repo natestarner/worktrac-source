@@ -52,9 +52,11 @@ stricter**; don't align the two.
 
 ## Load type (`exercises.load_type`)
 
-A second axis beside `tracking_type`: `external` (default) or `bodyweight`.
+A second axis beside `tracking_type`: `external` (default), `bodyweight` or `assisted`.
 
-- It decides only the Log screen's first set and weight label (`log-entry.md`); records never read it.
+- `external` / `bodyweight` decide only the Log screen's first set and weight label (`log-entry.md`).
+- **`assisted`: the number is HELP, and less is better.** Never weight lifted, never an est. 1RM or a volume record.
+  Read it off the set (`isAssisted(set)`), never the exercise's name. Library machines only.
 - It HAS a setter (`PUT /api/exercises/{id}/load-type`, gated; library rows refuse).
 - Lenient on write: absent or unknown is `external`, never a 400. A create resolving to an existing
   row leaves its load type alone.
