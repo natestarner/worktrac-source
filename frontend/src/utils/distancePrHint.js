@@ -31,8 +31,11 @@ export function distancePrHint(draft, bests, style) {
     return { type: 'longestDistance', arrived: false, text: `${formatDistance(steps * step, unit)} farther for a Longest distance PR` };
   }
   if (fast != null && speed != null && speed >= fast * NEAR_PACE) {
-    const needed = Math.ceil(went / fast) - 1;
-    const faster = draft.durationSeconds - Math.max(needed, 0);
+    // The longest time that still beats it. The division alone can land a hair past a whole second, which
+    // said "0:00 faster" to someone level with their best, so the pace itself has the last word.
+    let needed = Math.ceil(went / fast);
+    while (needed >= 1 && !(speedMeasure({ ...draft, durationSeconds: needed }) > fast)) needed -= 1;
+    const faster = draft.durationSeconds - needed;
     if (needed >= 1) return { type: 'bestPace', arrived: false, text: `${formatRestTime(faster)} faster for a ${pace} PR` };
   }
   return null;

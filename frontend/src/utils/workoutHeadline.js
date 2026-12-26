@@ -27,11 +27,13 @@ import { formatDateLabel } from './datetime';
 //      rule).
 //   2. An exercise done today is up on its earliest workout in History: "up 7% since Oct 3". A
 //      percentage of the exercise's own comparable best (est. 1RM loaded, reps bodyweight, seconds
-//      held), so it needs no unit and reads the same for a squat, a pull-up and a plank. Dated
+//      held), so it needs no unit and reads the same for a squat, a pull-up and a plank. Only like with
+//      like: a pull-up day is reps and a weighted one pounds, so each is held to the first of its own. Never
+//      a run with a distance, whose longer time may just be slower: its records are distance and pace. Dated
 //      rather than "since your first workout", because on Free History stops at the window and the
 //      earliest workout ON THE DEVICE may not be the first.
-//   3. The most workouts in a week yet (needing an earlier trained week to beat), then a streak of
-//      two or more weeks.
+//   3. The most workouts in a week yet (needing an earlier trained week to beat, and no week hidden behind
+//      the Free window that might beat it), then a streak of two or more weeks.
 //   4. A neutral count: "2nd workout this week." Never a drop, never invented praise.
 //
 // The first workout ever gets its own line instead: there is nothing to compare against, so it
@@ -59,6 +61,9 @@ const MIN_GAIN = 0.01;
 function line(text, emphasis = null) {
   return { text, emphasis };
 }
+
+// Whether a trend point's best is a rep count rather than pounds (a hold's is seconds either way).
+const bodyweightBest = (point) => point.bestHoldSeconds == null && Number(point.weightLb) === 0;
 
 function ordinal(n) {
   const rem100 = n % 100;
@@ -111,8 +116,8 @@ export function workoutHeadline(digests, { workoutId, ready, zone, now, windowSt
   //    comparable best whatever the exercise's kind (exerciseTrend), so a ratio of two is unitless.
   let best = null;
   for (const e of perExercise) {
-    if (e.index <= 0) continue;
-    const first = e.points[0];
+    if (e.index <= 0 || digests.some((d) => d.exercises.get(e.exerciseId)?.distanceUnit != null)) continue;
+    const first = e.points.find((p) => bodyweightBest(p) === bodyweightBest(e.today));
     if (!(first.est1rmLb > 0) || first.date === e.today.date) continue;
     const gain = (e.today.est1rmLb - first.est1rmLb) / first.est1rmLb;
     if (gain >= MIN_GAIN && (!best || gain > best.gain)) best = { gain, name: e.name, since: first.date };
@@ -129,7 +134,7 @@ export function workoutHeadline(digests, { workoutId, ready, zone, now, windowSt
   const overview = trendsOverview(digests, { weeks: ALL_WEEKS, zone, now, hiddenSessions, windowStart });
   const thisWeek = overview.workoutsThisWeek;
   const earlier = overview.weeks.slice(0, -1).map((w) => w.workoutCount);
-  if (thisWeek >= 2 && earlier.some((n) => n > 0) && earlier.every((n) => n < thisWeek)) {
+  if (thisWeek >= 2 && hiddenSessions === 0 && earlier.some((n) => n > 0) && earlier.every((n) => n < thisWeek)) {
     return line(`${thisWeek} workouts this week, your most yet.`, 'your most yet');
   }
   if (overview.currentStreakWeeks >= 2) {

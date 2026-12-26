@@ -1381,6 +1381,21 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
     expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
   });
 
+  // 100 x 8 ties 95 x 10 at 126.7 with more on the bar, which logging it celebrates.
+  it('counts a tie at a heavier load, as the celebration does', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 95, reps: 10, unit: 'lb', est1rm: 126.7 }, heaviestWeightLb: 95, bestSessionVolumeLb: 100000,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 8 }));
+    const { unmount } = renderExerciseDetail();
+    expect(await screen.findByText('This would be an Est. 1RM PR')).toBeInTheDocument();
+    unmount();
+
+    useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 7 }));
+    renderExerciseDetail();
+    expect(await screen.findByText('1 more rep for an Est. 1RM PR')).toBeInTheDocument();
+  });
+
   it('singularizes at one rep', async () => {
     bestOf135x10();
     useAppState.mockReturnValue(typedDraft({ weight: 135, reps: 10 }));
@@ -3586,6 +3601,18 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
     fireEvent.click(await screen.findByTitle('Increase Weight (lb)'));
 
     expect(draft.setDraft).toHaveBeenCalledWith(expect.objectContaining({ weight: 145, source: 'user' }));
+  });
+
+  // 41.25 kg and one tap of 2.5 made 44: the Watch, with the same tap, said 43.75.
+  it('steps by exactly the increment from a weight in quarters', async () => {
+    const draft = typedDraft({ weight: 41.25 });
+    useAppState.mockReturnValue(draft);
+    renderExerciseDetail();
+
+    fireEvent.click(await screen.findByTitle('Increase Weight (lb)'));
+    expect(draft.setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 43.75 }));
+    fireEvent.click(screen.getByTitle('Decrease Weight (lb)'));
+    expect(draft.setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 38.75 }));
   });
 
   it('defaults the weight step to 2.5 when the person row predates the preference', async () => {
