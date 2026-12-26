@@ -656,6 +656,42 @@ timed and cardio steps in routines", Phase 2.
   family routine somebody else manages therefore offers no way into the builder on a plain routine
   (its card lists the steps; Start, Copy to... and the report remain).
 
+## Alternatives and each person's own exercise (V182 to V184)
+
+Approved by Nate, 2026-12-26, for 2.5: one routine with alternatives in it, not a second "mod" routine that has to
+be kept in step by hand. Three things, each with one owner:
+
+- **The list is the routine's** (`routine_step_alternatives`, V182): exercises in order, each with a short note
+  ("No bar needed"). It is content, so it is in `contentOf`, goes with copies and links, and a creator's change to
+  it is offered to copies like any other. Null in a save is a build that doesn't know them, and keeps them.
+- **The choice is the person's** (`routine_step_choices`, V183), used every time until they change it; no row is the
+  step's own exercise. `PUT /api/people/{id}/routines/{id}/steps/{id}/choice` is its only way in and `RoutineChoices` its only
+  writer. It may be ANY exercise they can use, not only a listed one. Taking an alternative off the routine leaves whoever does it
+  doing it. A choice never travels: not in a copy, a link or a client's routine, and it never marks a copy as edited.
+  `person_id` is a soft reference, so `PersonService.remove` deletes them.
+- **The target is per person AND exercise** (`routine_step_targets.exercise_id`, V184; null is the step's own, so
+  nothing already stored changed). With none for the exercise somebody does, the sets and reps planned for the step's
+  own carry over and the weight never does: 12 knee push-ups is a fair start, a barbell's weight on dumbbells is not.
+  Reps never carry between a hold and an exercise counted in reps.
+
+**Older apps** read the fields they always had, which stay the step's own exercise and target, and play the routine
+as written. What a person chose is in new fields beside them (`alternatives`, `chosen`, `alternativeTargets`), and
+`utils/stepAlternatives.js` is the one place that lays the choice over the step.
+
+**A private client's exercise** counts as theirs to use when it is an alternative in a routine they have
+(`ExerciseRepository#findUsableByMember`), or their set would be refused and lost.
+
+**Swap is for today.** In a self-paced routine it is `routineSwaps` in the app's state, by step position; in the timed player
+`run.swaps`, for the rounds still to come. Neither is a request. "Keep for next time" (the Log page and the review,
+not the player, where the clock is running) also queues the choice, through the ordinary outbox, so it works with
+no signal. It is queued in the same tap: the page may be gone a moment later.
+
+Not built: swaps from the Watch into a step's record of the day (`routine_run_targets` still holds the step's own
+target), alternatives over the AI connector, one choice for a whole multi-week program.
+
+Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,
+`stepAlternatives.test.js` and `stepChoice.test.js`.
+
 ## Runs done together (phase 2b, V141)
 
 Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
