@@ -55,6 +55,8 @@ enum Demo {
     static func show(_ nav: Nav, finish: () -> Void) async {
         guard let screen = screen else { return }
         try? await Task.sleep(for: .milliseconds(600))
+        let workout = PhoneLink.shared.workout
+        let second = workout.step(1).map { workout.today(1, $0.exerciseId) }?.dropFirst().first ?? WatchPlan.SetFacts(weight: 0, reps: 0, seconds: nil)
         switch screen {
         case "find", "search", "nomatch": nav.path = [.find(.log)]
         case "everyone": nav.path = [.everyone]
@@ -64,9 +66,9 @@ enum Demo {
         case "ask": nav.ask(.finish)
         case "timeddrop": nav.ask(.dropTimed)
         case "switch": nav.path = [.ask(.startInstead(routine: 3))]
-        case "delete": nav.path = [.workout, .log, .detail, .edit(1), .ask(.deleteSet(1))]
+        case "delete": nav.path = [.workout, .log, .detail, .edit(second), .ask(.deleteSet(second))]
         case "detail": nav.path = [.workout, .log, .detail]
-        case "edit": nav.path = [.workout, .log, .detail, .edit(1)]
+        case "edit": nav.path = [.workout, .log, .detail, .edit(second)]
         case "swap": nav.path = [.workout, .log, .detail, .swap]
         case "next": nav.path = [.workout, .log, .find(.next)]
         case "summary": finish()

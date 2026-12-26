@@ -224,8 +224,7 @@ struct TimedRun: Codable {
 
     mutating func end(_ now: Double) {
         act(now) { run in
-            // An Until done step nobody said was done is not done (timedPlay.js#end).
-            run.leave(now, skipped: run.segment.kind == .step && run.waits)
+            run.leave(now)
             if let paused = run.state.pausedAt { run.state.pausedMs += now - paused }
             (run.state.over, run.state.endedAt, run.state.pausedAt, run.state.extra) = (true, now, nil, 0)
         }

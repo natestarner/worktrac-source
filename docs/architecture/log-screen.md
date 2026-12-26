@@ -408,6 +408,20 @@ which: `draftExerciseId`, `draftSetCount`, `draftSource` (`'prefill' | 'user'`).
   response until after the dial, so it is red every run without the resolve.
 - Reps has a `null`/em-dash state for the same reason weight does — an honest blank beats another
   exercise's rep count.
+- **An emptied box asks for its number (Nate, 2026-12-26).** `WeightRepsStepper` used to commit 0 for a box
+  that was cleared and left ("Done on empty", from the old keypad), so clearing a weight and tapping Log set
+  saved a bodyweight set, and in Edit set overwrote a real one. It now hands its screen null. Log keeps
+  `EMPTIED` in the stored draft rather than null, because null there means "not known yet" and is filled in
+  from last time: the person's own clearing would have been undone. The button asks from the keystroke that
+  empties the box, not from leaving it. A blank box that is only tapped and left commits nothing.
+  Added weight on a bodyweight move is left out: empty there is "none", which is 0.
+  `leaveNumberBox()` guards both save buttons against a press that never blurs the box (a screen reader),
+  which would send the number from before the typing.
+- **The Watch saves the `Draft` its boxes draw.** Three slips went with the test for it (2026-12-26): a hold
+  that began at 0:00 was saved as 0:01, since the floor was applied in `log` and `change` instead of the
+  draft; numbers turned with the crown were lost when the wrist went down, because `SetView` held them and
+  is replaced by `DimmedSet`, so the next tap saved last time's; and Edit set found its set by position, so
+  one deleted on the iPhone meanwhile pointed it at another (`find`).
 - **Nothing is logged that wasn't on screen (2026-12-26).** The defaults in `repsValue` (`?? 8`),
   `weightValue` (`?? 0`) and `durationValue` (`?? 30`) used to be logged under a dash. On lower a weight
   typed before "Last time" had loaded claimed the draft with Reps still unknown, so Reps stayed a dash and
@@ -963,10 +977,12 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps a
-  Countdown's time. **End counts an Until done step only for whoever ticked their check** (regression,
-  2026-12-26: "0 of 2 done" on the screen, then two sets ready to save); on your own there is no check, so
-  Done counts it and End does not. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
+- **The large picture shows on a step and on Get ready** (Nate, 2026-12-26), where the first step's flight from
+  the Next bar is left out because its picture is already there. A rest has none: it is about resting.
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
+  ran, on an Until done step too, whether or not anyone ticked their check. That is deliberate, so that
+  ending needs no extra tap (Nate, 2026-12-26); PR 785 changed it for a few hours after a regression run
+  read "0 of 2 done", then two sets in the review, as a bug. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
   between (Nate, Dec 13: Skip means "didn't do it"; Duet saw six seconds of bench come in as its
   target). **Skip on an Until done step moves on like Done**, counted for everyone whether or not they
   checked in (past the floor). `timedPlay.js#skip`.
