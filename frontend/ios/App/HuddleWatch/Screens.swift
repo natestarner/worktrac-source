@@ -199,9 +199,9 @@ struct HealthOffView: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Huddle works without Apple Health").font(.headline).accessibilityAddTraits(.isHeader)
-                Text("The tap when rest is up can come late while your wrist is down.").font(.footnote)
-                Text("To change this, open the Health app on your iPhone, tap your picture, then Apps, then Huddle.")
+                Text("Apple Health is off").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Huddle still works, but the tap when rest is up can come late while your wrist is down.").font(.footnote)
+                Text("Turn it on in the iPhone’s Health app: your picture, Apps, Huddle.")
                     .font(.footnote)
                     .foregroundStyle(Color.muted)
             }

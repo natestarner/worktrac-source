@@ -283,6 +283,8 @@ struct NumberBoxes: View {
                     .contentTransition(.numericText(value: amount))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
+                    // A long number shrinks, and its unit stays level with the other box's.
+                    .frame(height: Fit.isSmall ? 34 : 38)
                 Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
