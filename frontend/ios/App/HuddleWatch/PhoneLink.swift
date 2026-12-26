@@ -11,9 +11,15 @@ final class PhoneLink: NSObject, ObservableObject {
 
     @Published private(set) var workout: WatchWorkout
     private let file = URL.documentsDirectory.appending(path: "workout.json")
+    /// The iPhone's plan, as it came. Apart from the workout, because it is most of the size and never changes here:
+    /// writing it again after every tap held up the next one.
+    private let planFile = URL.documentsDirectory.appending(path: "plan.z")
+    private let disk = DispatchQueue(label: "plan")
 
     private override init() {
         workout = (try? JSONDecoder().decode(WatchWorkout.self, from: Data(contentsOf: file))) ?? WatchWorkout()
+        // One stored by an earlier build still has the plan inside.
+        if let plan = Self.plan(try? Data(contentsOf: planFile)) { workout.restore(plan) }
         super.init()
         #if DEBUG
         if Demo.screen != nil {
@@ -35,7 +41,20 @@ final class PhoneLink: NSObject, ObservableObject {
     }
 
     private func store() {
-        try? JSONEncoder().encode(workout).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? JSONEncoder().encode(workout.withoutPlan).write(to: file, options: Self.protection)
+    }
+
+    private nonisolated static let protection: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+
+    private func store(plan: Data?) {
+        disk.async { [planFile] in
+            if let plan = plan { try? plan.write(to: planFile, options: Self.protection) } else { try? FileManager.default.removeItem(at: planFile) }
+        }
+    }
+
+    private nonisolated static func plan(_ data: Data?) -> WatchPlan? {
+        let json = data.flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }
+        return json.flatMap { try? JSONDecoder().decode(WatchPlan.self, from: $0) }
     }
 
     /// Everything the iPhone hasn't confirmed, again. Its key makes a repeat harmless.
@@ -63,13 +82,14 @@ final class PhoneLink: NSObject, ObservableObject {
         store()
     }
 
-    fileprivate func take(have: [String], login: String?, plan: Data?, held: [String]) {
-        workout.confirm(Set(have))
-        let json = plan.flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }
-        let decoded = json.flatMap { try? JSONDecoder().decode(WatchPlan.self, from: $0) }
-        workout.take(decoded, login: login, held: Set(held), now: nowMs())
-        workout.expire(now: nowMs())
+    fileprivate func take(have: [String], login: String?, plan: WatchPlan?, data: Data?, held: [String]) {
+        var next = workout
+        next.confirm(Set(have))
+        next.take(plan, login: login, held: Set(held), now: nowMs())
+        next.expire(now: nowMs())
+        workout = next
         store()
+        store(plan: data)
         HealthWorkout.shared.follow(workout)
         guard workout.hasGone else { return }
         Task {
@@ -92,7 +112,8 @@ extension PhoneLink: WCSessionDelegate {
         let have = context[PhoneContext.have] as? [String] ?? []
         let held = context[PhoneContext.held] as? [String] ?? []
         let login = context[PhoneContext.login] as? String
-        let plan = context[PhoneContext.plan] as? Data
-        Task { @MainActor in self.take(have: have, login: login, plan: plan, held: held) }
+        let data = context[PhoneContext.plan] as? Data
+        let plan = Self.plan(data) // here, off the main thread: a Watch takes long enough over it to miss a tap
+        Task { @MainActor in self.take(have: have, login: login, plan: plan, data: data, held: held) }
     }
 }

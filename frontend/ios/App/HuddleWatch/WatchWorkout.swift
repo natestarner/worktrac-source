@@ -437,9 +437,13 @@ struct WatchWorkout: Codable {
             taken.insert(i)
         }
         for set in mine { pair(set) { Self.same(set.loggedAt, $0.at) } }
-        for set in mine {
+        // Never one the iPhone hasn't even heard of.
+        let known = mine.filter { set in !outbox.contains { $0.key == set.key && $0.rev == 0 } }
+        for set in known {
             pair(set) { $0.at == nil && abs($0.weight - set.weight) < 0.005 && $0.reps == set.reps && $0.seconds == set.durationSeconds }
         }
+        // Corrected here: the iPhone still has the numbers from before.
+        for set in known where set.rev != nil { pair(set) { $0.at == nil } }
         return found
     }
 
@@ -597,6 +601,15 @@ struct WatchWorkout: Codable {
     var waiting: Int { outbox.filter { $0.set?.undone == false }.count }
 
     // MARK: The iPhone
+
+    /// To store: the plan has a file of its own (PhoneLink).
+    var withoutPlan: WatchWorkout {
+        var copy = self
+        copy.plan = nil
+        return copy
+    }
+
+    mutating func restore(_ stored: WatchPlan) { if stored.v == WatchPlan.version { plan = stored } }
 
     /// A new plan. `held`: what the page has yet to take, so the plan can't know about it.
     mutating func take(_ new: WatchPlan?, login newLogin: String?, held: Set<String>, now: Double) {

@@ -308,6 +308,22 @@ check(w.today(7, 1).count == 3, "and a third, logged on the iPhone, is a third")
 w.undo(7)
 check(w.today(7, 1).count == 2, "one taken back here goes, before the iPhone has heard")
 
+// Seen with its time while it was queued on the iPhone, then without: not one that was deleted there.
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+let withTime = #"[{"weight":95,"reps":5,"seconds":null,"at":\#(Int(t0 + 1000))}]"#
+w.take(plan(at: t0 + 2000, active: w.places[7]!.run!.key, today: withTime, logged: "[0]"), login: "1:2", held: [], now: t0 + 2000)
+w.take(plan(at: t0 + 3000, active: w.places[7]!.run!.key, today: "[\(noTime)]", logged: "[0]"), login: "1:2", held: [], now: t0 + 3000)
+check(w.today(7, 1).count == 1 && !w.hasGone, "one at every moment of its saving")
+w.expire(now: t0 + 600_000)
+check(w.today(7, 1).map(\.canChange) == [true], "and still theirs to correct")
+w.change(w.today(7, 1)[0], of: w.step(7)!, for: 7, to: .init(weight: 97.5, reps: 5, seconds: 30), now: t0 + 601_000)
+check(w.today(7, 1).map(\.weight) == [97.5], "corrected, the old numbers aren’t listed beside it")
+w.change(w.today(7, 1)[0], of: w.step(7)!, for: 7, to: nil, now: t0 + 602_000)
+check(w.today(7, 1).isEmpty, "deleted, nothing is left that looks like a second")
+
 // The same routine again, the workout before it ended here and the iPhone's plan still from before that.
 w = fresh(plan(at: t0, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 - 600_000),"at":\#(t0 - 60_000),"exerciseId":1}"#))
 w.finish(7, now: t0 + 1000)
@@ -315,6 +331,11 @@ w.start(w.person!.routines[0], for: 7, now: t0 + 2000)
 check(w.today(7, 1).isEmpty && w.setNumber(7) == 1, "one from a workout that ended isn’t in the next")
 w.take(plan(at: t0 + 3000, active: w.places[7]!.run!.key, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 + 2500),"at":\#(t0 + 2500),"exerciseId":1}"#), login: "1:2", held: [], now: t0 + 3000)
 check(w.today(7, 1).count == 1, "one in the new one is")
+
+let storedApart = try! JSONEncoder().encode(w.withoutPlan)
+var back = try! JSONDecoder().decode(WatchWorkout.self, from: storedApart)
+back.restore(w.plan!)
+check(storedApart.count < 5000 && back.today(7, 1) == w.today(7, 1) && back.places.count == w.places.count, "stored storedApart from its plan, it comes back whole")
 
 print("Watch: correcting a set")
 let three = #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 90_000)),"id":70},{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#
