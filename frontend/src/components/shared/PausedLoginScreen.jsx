@@ -85,8 +85,8 @@ export default function PausedLoginScreen() {
         </p>
 
         <p style={bodyStyle}>
-          {owner} can turn it back on, and your login will start working again straight away
-          &mdash; you won&rsquo;t need a new invitation.
+          {owner} can turn it back on, and your login will start working again straight away.
+          You won&rsquo;t need a new invitation.
         </p>
 
         {/* What the reader CAN do without the owner. No Upgrade button: managing the plan is

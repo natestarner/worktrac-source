@@ -131,16 +131,37 @@ describe('ExercisePicker empty state', () => {
     expect(screen.queryByRole('button', { name: 'Push-up' })).not.toBeInTheDocument();
   });
 
-  it('hides the starters once the person has at least one exercise', () => {
-    renderPicker({
-      personExercises: [{ id: 1, name: 'Bench Press', isFavorite: true }],
+  it('keeps offering the rest below the person\u2019s own until they have five', () => {
+    const own = (n) => Array.from({ length: n }, (_, i) => ({ id: 100 + i, name: `Mine ${i}`, isFavorite: false }));
+    const { unmount } = renderPicker({
+      personExercises: [{ id: 1, name: 'Push-up', isFavorite: false }, ...own(3)],
       catalog: STARTER_CATALOG,
     });
 
+    const heading = screen.getByText('Try one of these');
     expect(screen.queryByText('Start with one of these')).not.toBeInTheDocument();
+    // eslint-disable-next-line no-bitwise
+    expect(screen.getByText('Previously Logged').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Theirs already, so it is on their list and not offered twice.
+    expect(screen.getAllByRole('button', { name: 'Push-up', exact: true })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Plank', exact: true })).toBeInTheDocument();
+    unmount();
+
+    renderPicker({ personExercises: own(5), catalog: STARTER_CATALOG });
+    expect(screen.queryByText('Try one of these')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Plank', exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/Let's find your first exercise/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Push-up', exact: true })).not.toBeInTheDocument();
-    expect(screen.getByText('Bench Press')).toBeInTheDocument();
+  });
+
+  it('does not list what only a routine has', () => {
+    renderPicker({
+      personExercises: [{ id: 50, name: 'Rehab Raise', isFavorite: false, onlyInRoutines: true }],
+      catalog: STARTER_CATALOG,
+    });
+
+    expect(screen.queryByText('Rehab Raise')).not.toBeInTheDocument();
+    expect(screen.queryByText('Previously Logged')).not.toBeInTheDocument();
+    expect(screen.getByText('Start with one of these')).toBeInTheDocument();
   });
 });
 

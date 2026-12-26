@@ -190,6 +190,9 @@
      width those bars span; on a phone the max() keeps their usual 24px side. */
   --column-width: 840px;
   --column-inset: max(var(--space-6), calc((100% - var(--column-width)) / 2 + var(--space-6)));
+  /* What the screen's left edge takes from the page: the notch, but nothing beside the tab rail of a
+     phone on its side, which stands in front of it. */
+  --page-inset-left: env(safe-area-inset-left, 0px);
 
   /* Dialogs and sheets (Modal.jsx; Duet loop 5, N24). Light: the page's surface over a soft scrim.
      Dark lifts the panel off the page with its own surface and hairline, over a stronger scrim. */
@@ -1105,14 +1108,45 @@ button:not(.pressable):active:not(:disabled) {
   height: 44px;
 }
 
+.pr-row-what {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .pr-row-side {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
   max-width: 58%;
 }
 
-/* On the narrowest phones "Longest distance" takes two lines, so "Rowing Machine" doesn't take four. */
+.pr-row-record {
+  min-width: 0;
+  text-align: right;
+}
+
+/* On the narrowest phones the record goes under the name: beside it, "Barbell Back Squat" took three
+   lines, a tag broke mid-word and "338.3 lb" lost its unit to a second line (Duet, 2026-12-25). */
 @media (max-width: 359px) {
+  .pr-row-main {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .pr-row-what {
+    flex-basis: calc(100% - 56px);
+  }
+
   .pr-row-side {
-    max-width: 43%;
+    flex: 1 1 100%;
+    justify-content: space-between;
+    max-width: none;
+    padding-left: 56px;
+  }
+
+  .pr-row-record {
+    text-align: left;
   }
 }
 
@@ -1466,6 +1500,20 @@ button:not(.pressable):active:not(:disabled) {
   border: solid var(--color-accent-contrast);
   border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg);
+}
+
+/* Some of the rows it stands for: a dash in a soft fill, so it doesn't read as ticked. */
+.pick-circle:indeterminate {
+  border-color: var(--color-accent-strong);
+  background: var(--color-highlight-bg);
+}
+
+.pick-circle:indeterminate::before {
+  content: '';
+  width: 12px;
+  height: 2.5px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-strong);
 }
 
 /* A row on a screen that picks several (the routine builder's Add exercises, the `selected` prop):
@@ -3657,6 +3705,20 @@ p.routine-round-rest .routine-round-rest-value {
   cursor: pointer;
 }
 
+/* Everyone's circles, overlapping; each has a ring of the sheet's own color so they stay apart. */
+.who-picker-stack {
+  display: inline-flex;
+  flex: none;
+}
+
+.who-picker-stack > .person-circle {
+  box-shadow: 0 0 0 2px var(--color-dialog-surface);
+}
+
+.who-picker-stack > .person-circle + .person-circle {
+  margin-left: -14px;
+}
+
 .who-picker-hint {
   display: block;
   font-size: var(--text-xs);
@@ -5304,7 +5366,7 @@ button.person-row {
    PADDING respects the clear space; cropping the asset or shrinking the 52 would not. */
 .header-bar {
   padding: var(--space-2) var(--space-6);
-  padding-left: max(var(--column-inset), env(safe-area-inset-left));
+  padding-left: max(var(--column-inset), var(--page-inset-left));
   padding-right: max(var(--column-inset), env(safe-area-inset-right));
 }
 
@@ -6550,7 +6612,7 @@ button.person-row {
   gap: var(--space-1);
   overflow-x: auto;
   padding: var(--space-3) var(--space-6);
-  padding-left: max(var(--column-inset), env(safe-area-inset-left));
+  padding-left: max(var(--column-inset), var(--page-inset-left));
   padding-right: max(var(--column-inset), env(safe-area-inset-right));
   /* It still scrolls sideways (a swipe, a trackpad), with no bar: a desktop Chrome on Windows drew a
      full scrollbar with arrows under the pills whenever a rest ring made them overflow (Duet, Dec 11),
@@ -6584,6 +6646,14 @@ button.person-row {
   font-weight: var(--weight-semibold);
   white-space: nowrap;
   cursor: pointer;
+}
+
+.person-pill-name {
+  /* A long name took the whole row on a phone and hid everyone else (Duet, 2026-12-25). It is whole in the
+     pill's tooltip, on Profile and wherever the person is named in a sentence. */
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .person-pill--on {
@@ -6769,7 +6839,7 @@ button.person-row {
   display: flex;
   overflow-x: auto;
   padding: var(--space-3) var(--space-6);
-  padding-left: max(var(--column-inset), env(safe-area-inset-left));
+  padding-left: max(var(--column-inset), var(--page-inset-left));
   padding-right: max(var(--column-inset), env(safe-area-inset-right));
 }
 
@@ -8441,6 +8511,136 @@ button.person-row {
   color: var(--color-accent-text);
   font: inherit;
   font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.check-in-note {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.check-in-note-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+.check-in-note-text.is-open {
+  display: block;
+}
+
+.check-in-note-more {
+  min-height: 44px;
+  padding: 0 var(--space-4) 0 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+/* The tags under History's and PRs' search. It scrolls sideways with no bar: on a computer the browser drew
+   one across the tags (Duet, 2026-12-25), as it once did under the person pills. */
+.filter-tag-row {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-tag-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* The file box of the import sheet: dashed, so it reads as a place to put something. */
+.file-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-faint);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.file-drop.is-over {
+  border-color: var(--color-accent);
+  background: var(--color-highlight-bg);
+}
+
+.file-drop:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.file-drop-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--color-highlight-bg);
+  color: var(--color-accent-text);
+}
+
+.file-drop-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-drop-title {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.file-drop-hint {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.file-drop-mouse {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .file-drop-mouse {
+    display: inline;
+  }
+}
+
+.import-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.import-progress > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The × on a tag in App settings: the whole height and end of its chip. */
+.tag-chip-delete {
+  flex: none;
+  align-self: stretch;
+  min-width: 44px;
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
@@ -10320,13 +10520,27 @@ button.person-row {
    two columns there and halves that, while still giving four across on a tablet. */
 .help-orient {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  /* Four facts: one, two or four across, never three and a gap. Each is a hairline-separated cell on the
+     border's own color, so an empty one showed as a gray block (Duet, 2026-12-25). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   background: var(--color-border);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   margin-bottom: var(--space-6);
+}
+
+@media (min-width: 380px) {
+  .help-orient {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 820px) {
+  .help-orient {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .help-orient-cell {
@@ -10698,6 +10912,24 @@ button.person-row {
 
 .help-table tr:last-child td {
   border-bottom: 0;
+}
+
+/* On a phone the words wrap instead: the last column of every table was cut off, with nothing to say it
+   could be scrolled (Duet, 2026-12-25). */
+@media (max-width: 480px) {
+  .help-table {
+    min-width: 0;
+  }
+
+  .help-table th,
+  .help-table td {
+    padding-right: var(--space-3);
+    overflow-wrap: break-word;
+  }
+
+  .help-table :is(th, td):last-child {
+    padding-right: 0;
+  }
 }
 
 /* --- Date picker (DateCalendar / DatePickerSheet) ---------------------------------------------
@@ -13510,7 +13742,10 @@ button.person-row {
     padding-top: var(--space-2);
   }
 
+  /* What comes next is on the right, where forward is, after Skip and Add time (Nate, 2026-12-26: it had
+     landed on the left only because it is first in the page, above the controls on a taller screen). */
   .player-dock > :first-child {
+    order: 1;
     flex: 1;
     min-width: 0;
   }
@@ -13959,8 +14194,13 @@ button.person-row {
    The tabs sit at the bottom under the thumb, with the session bar (or the timed routine's mini
    player, the same box) directly on top of them as one block. The logo row is gone, and one slim row
    is the whole top: the people, then the account button. 600px and wider is unchanged: an iPad, a
-   desktop, a phone on its side. The width decides, never the device, and usePhoneLayout.js holds the
-   same number for the one thing CSS can't move, the account menu.
+   desktop. usePhoneLayout.js holds the same query for the one thing CSS can't move, the account menu.
+
+   A PHONE ON ITS SIDE gets the same chrome with the tabs down the left edge (Nate, 2026-12-26; the block
+   after this one), because height is what it lacks. It is the one layout that asks what the DEVICE is:
+   its screen's shorter side is under 600px. The window alone can't say, since an iPad's split window with
+   the keyboard up is as wide and as short. Two queries for one question: iOS always reports the upright
+   screen, Android the turned one.
 
    ⚠️ Two fixed boxes here, where the session bar's own comment allows only one. That works because the
    tabs' height is a constant, not a measurement: --tab-bar-height places the session bar above them
@@ -13992,7 +14232,9 @@ button.person-row {
   background: var(--color-surface);
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599px),
+  (orientation: landscape) and (min-width: 600px) and (max-height: 500px) and (max-device-width: 599px),
+  (orientation: landscape) and (min-width: 600px) and (max-height: 500px) and (max-device-height: 599px) {
   /* 62px of tabs, of which up to 10px sit in the home indicator's strip: that strip is 34px and the
      indicator itself takes the bottom 13. So the tabs are taller without taking the room from the page,
      and this is only what they take above the strip. */
@@ -14256,6 +14498,401 @@ button.person-row {
     )
     .tabs-nav-bar {
     display: none;
+  }
+}
+
+/* ===========================================================================
+   A phone on its side (the query is explained at "Phone chrome"; usePhoneLayout.js holds it too).
+
+   Everything "Phone chrome" gives an upright phone, except where the tabs are: down the left edge, so
+   they take none of the height. --tab-rail-width is their width with the notch's side of the screen, a
+   constant for the same reason --tab-bar-height is one. iOS reports the same inset on both sides
+   whichever way the phone is turned, so nothing here depends on where the notch is.
+   =========================================================================== */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) and (max-device-width: 599px),
+  (orientation: landscape) and (min-width: 600px) and (max-height: 500px) and (max-device-height: 599px) {
+  :root {
+    --tab-bar-height: 0px;
+    --session-bar-height: 44px;
+    --tab-rail-dip: min(8px, env(safe-area-inset-left));
+    --tab-rail-width: calc(64px + env(safe-area-inset-left) - var(--tab-rail-dip));
+    --page-inset-left: 0px;
+  }
+
+  /* No tabs on the page, so no rail: signed out, and the full-page screens that hide the chrome. */
+  :root:not(:has(.tabs-nav-bar)),
+  :root:has(.app-shell--searching) {
+    --tab-rail-width: 0px;
+    --page-inset-left: env(safe-area-inset-left, 0px);
+  }
+
+  .app-shell {
+    padding-left: var(--tab-rail-width);
+  }
+
+  .tab-panel {
+    padding-top: var(--space-2);
+    padding-left: max(var(--space-6), var(--page-inset-left));
+    padding-right: max(var(--space-6), env(safe-area-inset-right));
+  }
+
+  .tabs-nav-bar {
+    top: 0;
+    right: auto;
+    width: var(--tab-rail-width);
+    /* With the keyboard up it runs on under it, rather than squeezing five tabs into what is left. */
+    min-height: 270px;
+    padding: var(--space-1) 0 max(var(--space-1), calc(env(safe-area-inset-bottom) - 10px))
+      calc(env(safe-area-inset-left) - var(--tab-rail-dip));
+    border-top: none;
+    border-right: 1px solid var(--color-border);
+  }
+
+  .tabs-nav-bar .seg {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+    height: 100%;
+  }
+
+  .tab-marker {
+    top: 0;
+    bottom: auto;
+    width: 100%;
+    height: 20%;
+    transform: translateY(calc(var(--active-tab) * 100%));
+  }
+
+  .tab-marker::before {
+    inset: 3px 5px;
+  }
+
+  /* The bars at the bottom start where the rail ends, and are the bottom of the screen themselves. */
+  .session-bar {
+    left: var(--tab-rail-width);
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-bottom: none;
+  }
+
+  .session-bar-progress,
+  .playing-bar-parts {
+    top: -1px;
+    bottom: auto;
+  }
+
+  .playing-bar-row {
+    padding-left: max(var(--space-6), var(--page-inset-left));
+    padding-right: max(var(--space-6), env(safe-area-inset-right));
+  }
+
+  .toast {
+    left: calc(50% + var(--tab-rail-width) / 2);
+    max-width: min(480px, calc(92vw - var(--tab-rail-width)));
+  }
+
+  .person-pill-scroll {
+    padding-left: max(var(--space-6), var(--page-inset-left));
+  }
+
+  .person-pill-bar--account .person-pill-scroll {
+    padding-block: 2px;
+  }
+
+  /* Log's routine cards run to the edge of the screen, past the notch's side of it. */
+  .picker-routines {
+    margin-right: calc(-1 * max(var(--space-6), env(safe-area-inset-right)));
+    padding-right: max(var(--space-6), env(safe-area-inset-right));
+  }
+
+  /* --- An open exercise: what it is on the left, Log set on the right, both on screen at once. --- */
+  .exercise-detail-grid {
+    /* The card keeps the width its two numbers need to stand side by side. */
+    grid-template-columns: minmax(0, 1fr) minmax(296px, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 var(--space-3);
+  }
+
+  .exercise-detail-main {
+    display: contents;
+  }
+
+  .exercise-detail-about {
+    grid-area: 1 / 1 / 3 / 2;
+    min-width: 0;
+  }
+
+  .log-entry-card {
+    grid-area: 1 / 2;
+    margin-top: 0;
+    margin-bottom: var(--space-3);
+  }
+
+  /* The narrow card's own share-out: everything one step smaller, so Log set stays on screen. */
+  @container log-entry (min-width: 268px) and (max-width: 295.9px) {
+    .stepper-pair {
+      --stepper-gap: 3px;
+      --stepper-row-gap: var(--space-3);
+      --stepper-btn: 38px;
+      --stepper-numbers: calc(100cqi - 4 * var(--stepper-btn) - 4 * var(--stepper-gap) - 6px);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .stepper-pair .stepper-circle-btn {
+      width: var(--stepper-btn);
+    }
+
+    .stepper-pair > .stepper-row:only-child {
+      flex: 1;
+      --stepper-gap: var(--space-3);
+    }
+
+    .stepper-pair > .stepper-row:not(:only-child) .stepper-value {
+      width: calc(var(--stepper-numbers) * var(--stepper-share, 0.6));
+      min-width: 0;
+      font-size: var(--text-2xl);
+      letter-spacing: var(--tracking-tight);
+    }
+
+    .stepper-pair > .stepper-row:last-child {
+      --stepper-share: 0.4;
+    }
+
+    .stepper-pair--time > .stepper-row,
+    .stepper-pair--time > .stepper-row:last-child {
+      --stepper-share: 0.5;
+    }
+
+    .stepper-pair > .stepper-row:not(:only-child) .stepper-value--fit-0 {
+      font-size: var(--text-lg);
+    }
+
+    .stepper-pair > .stepper-row:not(:only-child) .stepper-value:is(.stepper-value--fit-1, .stepper-value--fit-2) {
+      font-size: var(--text-sm);
+    }
+
+    .stepper-pair.stepper-pair--distance {
+      --pair-size: 20px;
+    }
+
+    .stepper-pair--distance > .stepper-row {
+      --stepper-share: 0.44;
+    }
+
+    .stepper-pair--distance > .stepper-row:last-child {
+      --stepper-share: 0.56;
+    }
+
+    /* The long ones ("2,000", "1:52:30") don't fit two to a row here, so they stand one over the other. */
+    .stepper-pair.stepper-pair--distance:is(.has-long, .has-hours, .has-longest) {
+      --pair-size: 28px;
+      display: block;
+    }
+
+    .stepper-pair.stepper-pair--distance:is(.has-long, .has-hours, .has-longest) > .stepper-row .stepper-value {
+      width: 150px;
+      font-size: var(--pair-size);
+    }
+  }
+
+  /* Closer, so a timed exercise's Log set clears the bar at the bottom too. */
+  .add-weight-row {
+    margin-bottom: 0;
+  }
+
+  .hold-timer-button {
+    min-height: 44px;
+  }
+
+  /* How-to, Note and Customize on one line in half a phone's width. */
+  .exercise-action {
+    gap: 6px;
+    padding: 0 var(--space-3);
+  }
+
+  @container (max-width: 270px) {
+    .exercise-action svg {
+      display: none !important; /* the icons set their own display inline */
+    }
+
+    .exercise-detail-top .exercise-detail-name {
+      font-size: var(--text-lg);
+    }
+
+    /* The muscles and Swap get the whole line: beside the picture the muscles were one letter and "…". */
+    .exercise-detail-top .exercise-detail-picture {
+      grid-area: 1 / 1;
+    }
+
+    .exercise-detail-top .exercise-detail-name {
+      align-self: center;
+    }
+
+    .exercise-detail-top .exercise-strip-line {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+  }
+
+  /* On the page's own scroll: a scroll box this short showed one set and a half. */
+  .log-sets-col {
+    grid-area: 2 / 2;
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* The routine's row of pictures goes under the exercise: above it, it pushed Log set off the screen, and
+     the bar at the bottom already says where they are and what is next. */
+  .log-exercise-open {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .log-exercise-open > .routine-run {
+    order: 1;
+    margin: var(--space-3) 0 0;
+  }
+
+  /* The line at the top of the player already says "Round 1 of 2". */
+  .player .player-progress .parts-bar-label {
+    display: none;
+  }
+
+  /* --- The timed player for one: a big picture beside a big clock. A family has its names there. --- */
+  .player:not(.player--crowd, .player-finish, .player--review) {
+    max-width: 760px;
+    min-height: calc(100dvh - var(--safe-top) - var(--space-2) - env(safe-area-inset-bottom));
+    --player-clock-size: clamp(60px, 22dvh, 96px);
+  }
+
+  /* A rest shows no picture: what comes next stands beside its clock, as a family's names do. */
+  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes) {
+    --player-clock-size: clamp(52px, 19dvh, 84px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr auto auto 1fr;
+    gap: 0 var(--space-5);
+  }
+
+  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
+    > :is(.player-hero, .player-stage-spacer) {
+    display: none;
+  }
+
+  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
+    > .player-now {
+    grid-area: 2 / 1;
+    justify-self: center;
+  }
+
+  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
+    .player-now-name {
+    font-size: var(--text-xl);
+  }
+
+  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
+    > .player-counter {
+    grid-area: 3 / 1;
+    margin: 0;
+  }
+
+  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
+    > .player-lanes {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: center;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: 1fr repeat(4, auto) 1fr;
+    column-gap: var(--space-6);
+    row-gap: 0;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero > * {
+    grid-column: 2;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero > :is(.player-hero, .player-stage-spacer) {
+    display: none;
+  }
+
+  /* Out of the flow, so its size never holds the stage open: useHeroRoom measures the stage. */
+  .player:not(.player--crowd) .player-stage--hero > .player-hero-thumb {
+    position: absolute;
+    grid-area: 1 / 1 / -1 / 2;
+    place-self: center end;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero > .player-now {
+    grid-row: 2;
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero > .player-now-under {
+    grid-row: 3;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero > .player-counter {
+    grid-row: 4;
+    align-items: flex-start;
+    margin: 0;
+  }
+
+  /* "of 0:40" beside the time rather than under it, and a target in the ticks' place: with everything
+     stacked, a step with a note and a target was taller than the screen. */
+  .player:not(.player--crowd) .player-stage--hero .player-counter {
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    column-gap: var(--space-3);
+  }
+
+  .player:not(.player--crowd) .player-stage--hero .player-clock-caption {
+    margin-top: 0;
+    font-size: var(--text-base);
+  }
+
+  .player:not(.player--crowd) .player-stage--hero .player-tick-slot {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero:has(> .player-lanes) .player-tick-slot {
+    display: none;
+  }
+
+  /* A step's note tells them what to do, so the line above the target ("Keep going until…") gives way. */
+  .player:not(.player--crowd) .player-stage--hero:has(.player-note-pill) .player-lanes-head {
+    display: none;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero:has(> .player-lanes) {
+    --player-clock-size: clamp(48px, 17dvh, 72px);
+  }
+
+  .player:not(.player--crowd) .player-stage--hero .player-now-name {
+    font-size: var(--text-lg);
+  }
+
+  .player:not(.player--crowd) .player-stage--hero .player-lane {
+    min-height: 36px;
+  }
+
+  .player:not(.player--crowd) .player-stage--hero > .player-lanes {
+    grid-row: 5;
+    margin-top: var(--space-1);
+  }
+
+  .player:not(.player--crowd) .player-stage--hero .player-lanes-head > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

@@ -14,7 +14,6 @@ import { isTimedRoutine } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { ROUTINES_PATH, routinePagePath } from './routineRoutes';
 import { useRoutineStart } from './useRoutineStart';
-import { dismissSiriTip } from './siriTipDismissal';
 
 // "Hey Siri, start Upper Push in Huddle" (lib/native/shortcuts.js). Mounted once in AppShell, so it
 // works whatever screen the app opens on, and only for someone signed in with a person on screen.
@@ -95,7 +94,6 @@ function VoiceStart({ routineId }) {
       }
       return;
     }
-    dismissSiriTip(); // they know the phrase now
     // Its own page says whose it is and why there is no Start.
     if (!canWritePerson(activePersonId)) {
       navigate(routinePagePath(routine.id));

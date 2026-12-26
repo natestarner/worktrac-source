@@ -242,7 +242,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
           <MenuItem icon={IconUser} label="Profile" onClick={() => go('/app/profile')} />
           {/* "Add a person", as on Profile, never "Add person": that is the pill's own name. */}
           {onAddPerson && !isMember && (
-            <OfflineDisabledWrap message="Adding a person needs a connection.">
+            <OfflineDisabledWrap explain message="Adding a person needs a connection.">
               <MenuItem
                 icon={IconUsers}
                 label="Add a person"
@@ -383,12 +383,14 @@ const cancelInlineStyle = {
 
 // An icon (decoration, aria-hidden) before the label, which stays the item's whole accessible name.
 // `muted`: Sign out, quieter than the places the menu goes. `mark`: the Huddle mark in the icon's place.
-function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, muted = false, mark = false }) {
+function MenuItem({ label, onClick, disabled = false, 'aria-disabled': unavailable, title, icon: ItemIcon = null, muted = false, mark = false }) {
   return (
     <button
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={unavailable}
+      title={title}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -402,8 +404,8 @@ function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, mut
         fontSize: 14,
         fontWeight: 600,
         color: muted ? 'var(--color-muted)' : mark ? 'var(--color-accent-text)' : 'var(--color-text)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
+        cursor: disabled || unavailable ? 'not-allowed' : 'pointer',
+        opacity: disabled || unavailable ? 0.5 : 1,
       }}
     >
       {mark && <HuddleMark size={18} />}

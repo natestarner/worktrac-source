@@ -157,7 +157,11 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
             {describeActivity(entry, vocab)}
           </div>
-          {onRemind && entry.daysSinceReminded != null && (
+          {/* In words too: the crossed-out bell said nothing when tapped (Duet, 2026-12-25). */}
+          {onRemind && entry.remindersOff && (
+            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>Turned off reminders</div>
+          )}
+          {onRemind && !entry.remindersOff && entry.daysSinceReminded != null && (
             <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
               {describeReminder(entry.daysSinceReminded)}
             </div>
@@ -207,7 +211,7 @@ function describeActivity(entry, vocab) {
   if (entry.daysSinceLastWorkout == null) {
     return entry.hasLogin
       ? 'Has never logged a workout'
-      : `No workouts yet — this ${vocab.member} has no login`;
+      : `No workouts yet. This ${vocab.member} has no login`;
   }
 
   const when = entry.daysSinceLastWorkout === 0

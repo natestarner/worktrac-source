@@ -212,6 +212,13 @@ test.describe('Family routines', () => {
     await expect(ask.getByRole('checkbox', { name: 'Nate' })).toBeChecked();
     await expect(ask.getByRole('checkbox', { name: 'Lily' })).toBeChecked();
     await expect(ask.getByRole('checkbox', { name: 'Sam' })).not.toBeChecked();
+    // Everyone is the rows' own state: a dash for some of them, and one tap ticks the rest.
+    const all = ask.getByRole('checkbox', { name: 'Everyone' });
+    await expect(all).toBeChecked({ indeterminate: true });
+    await all.click();
+    await expect(ask.getByRole('checkbox', { name: 'Sam' })).toBeChecked();
+    await expect(ask.getByRole('button', { name: 'Start for 3' })).toBeVisible();
+    await ask.getByRole('checkbox', { name: 'Sam' }).uncheck();
     // Both are still partway through it, and starting begins it again for them.
     await expect(ask.getByText('Partway through this one. Starting begins it again.', { exact: true })).toHaveCount(2);
     await page.keyboard.press('Escape');

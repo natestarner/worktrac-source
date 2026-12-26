@@ -12,7 +12,7 @@ import ScrollArrows from '../shared/ScrollArrows';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
-import { starterExercises } from './starterExercises';
+import { startersFor } from './starterExercises';
 import JoinRow from '../routines/JoinRow';
 import RoutineCard from '../routines/RoutineCard';
 
@@ -55,7 +55,7 @@ const FAVORITE_PREVIEW_COUNT = FAVORITE_ROWS * 2 - 1;
 // amount of the list depending on how long someone's exercise names are, and a wider screen
 // gets to show more items in the same nine rows for free.
 export default function ExercisePicker({
-  personExercises,
+  personExercises: heldExercises,
   routines,
   loading,
   onSelectExercise,
@@ -87,6 +87,9 @@ export default function ExercisePicker({
   // The chips' pictures: looked up on the catalog row by id (see ExerciseChip).
   const catalogById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
 
+  // A private client's list also carries what only their routines have, so those steps can open
+  // (PersonExerciseDto.onlyInRoutines). It is theirs to do, not on their list.
+  const personExercises = heldExercises.filter((e) => !e.onlyInRoutines);
   // Default view: favorites first, then everything else the person has logged.
   const favorites = personExercises.filter((e) => e.isFavorite);
   const otherLogged = personExercises.filter((e) => !e.isFavorite);
@@ -99,7 +102,7 @@ export default function ExercisePicker({
   // Resolved even while the catalog is still loading, so a cached library paints the rows on
   // the first frame instead of a skeleton that then swaps. An empty answer plus catalogLoading
   // is the only "we don't know yet" state.
-  const starters = hasList ? [] : starterExercises(catalog);
+  const starters = startersFor(personExercises, catalog);
   const startersPending = !hasList && catalogLoading && starters.length === 0;
   const visibleRoutines = routines.length > ROUTINE_PREVIEW_COUNT + 1 ? routines.slice(0, ROUTINE_PREVIEW_COUNT) : routines;
   const restOfRoutines = routines.slice(visibleRoutines.length);
@@ -208,12 +211,12 @@ export default function ExercisePicker({
         />
       )}
 
-      {/* Nothing favorited or logged yet. The pictured rows are the same component search uses,
-          so the first thing a new person taps looks like what they will see when they search.
-          The card's own bottom margin is this block's gap before "+ Add your own exercise". */}
-      {!loading && !hasList && (starters.length > 0 || startersPending) && (
+      {/* Until the person has a few of their own (startersFor). The pictured rows are the same component
+          search uses, so the first thing a new person taps looks like what they will see when they
+          search. Below what they have already, never above it. */}
+      {!loading && (starters.length > 0 || startersPending) && (
         <div>
-          <SectionLabel style={sectionLabelSpacing}>Start with one of these</SectionLabel>
+          <SectionLabel style={sectionLabelSpacing}>{hasList ? 'Try one of these' : 'Start with one of these'}</SectionLabel>
           {startersPending ? (
             // 56px is .exercise-thumb, so the placeholders are the rows that replace them.
             // --radius-md is that tile's corner.

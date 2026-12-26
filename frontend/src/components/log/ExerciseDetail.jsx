@@ -84,6 +84,8 @@ import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
+import { shortPersonName } from '../../utils/shortPersonName';
+import { withFavorite } from '../../utils/favoriteRows';
 import LastWorkoutNote from './LastWorkoutNote';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
@@ -203,8 +205,7 @@ export default function ExerciseDetail({
   const { account, people } = useAuth();
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
-  const activePersonName = people.length >= 2 ? people.find((p) => p.id === personId)?.name : null;
-  const activePersonFirstName = activePersonName?.split(' ')[0];
+  const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
   // The Target line, for a TIMED routine followed here rather than in the player:
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
@@ -490,13 +491,12 @@ export default function ExerciseDetail({
     showToast(trimmed ? 'Note saved' : 'Note cleared');
   }
 
-  // Favorite / unfavorite. Durable + optimistic: flip isFavorite in the picker/catalog caches now so
-  // the star responds instantly (offline included); the idempotent PUT/DELETE replays on reconnect.
+  // Favorite / unfavorite. Durable + optimistic: put the star in this person's list now so it responds
+  // instantly (offline included); the idempotent PUT/DELETE replays on reconnect. Their own list only:
+  // the catalog is everyone's, and a star left there showed on the next person's screen too.
   function handleToggleFavorite() {
     const next = !exercise.isFavorite;
-    const patch = (list = []) => list.map((e) => (e.id === exercise.id ? { ...e, isFavorite: next } : e));
-    queryClient.setQueryData(queryKeys.personExercises(personId), patch);
-    queryClient.setQueryData(queryKeys.exercises(), patch);
+    queryClient.setQueryData(queryKeys.personExercises(personId), (rows) => withFavorite(rows, exercise, next));
     favoriteMutation.mutate({ personId, exerciseId: exercise.id, exerciseName: exercise.name, favorite: next });
   }
 
@@ -1649,7 +1649,10 @@ export default function ExerciseDetail({
   return (
     <div>
       <div className="exercise-detail-grid">
-        <div>
+        <div className="exercise-detail-main">
+          {/* Everything about the exercise, apart from the card that logs it: a phone on its side puts the
+              two side by side (index.css). */}
+          <div className="exercise-detail-about">
           {/* The exercise's picture, then its name (2026-12-16). The icons moved off this line into
               the strip below (decided 2026-11-06), so the name shares it only with the picture,
               which is about two lines of the name tall: a long name wraps beside it. The picture is
@@ -1766,7 +1769,7 @@ export default function ExerciseDetail({
           {exercise.note && (
             <ReadOnlyWrap personId={personId}>
               <button onClick={() => setShowConfigureModal(true)} className="pressable" style={pinnedNoteStyle}>
-                <IconPin size={14} style={{ marginTop: 2, color: 'var(--color-faint)' }} />
+                <IconPin size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-faint)' }} />
                 <span>{exercise.note}</span>
               </button>
             </ReadOnlyWrap>
@@ -1774,7 +1777,7 @@ export default function ExerciseDetail({
 
           {sessionNote && (
             <button onClick={() => setShowSessionNoteModal(true)} className="pressable" style={sessionNoteStyle}>
-              <IconNote size={14} style={{ marginTop: 2, color: 'var(--color-accent)' }} />
+              <IconNote size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-accent)' }} />
               <span>{sessionNote}</span>
             </button>
           )}
@@ -1977,6 +1980,8 @@ export default function ExerciseDetail({
             )}
             </div>
           )}
+
+          </div>
 
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
@@ -2269,7 +2274,7 @@ export default function ExerciseDetail({
                             through its parent, so both stay direct children here); the circle's
                             digit is decoration. */}
                         <span className="set-number-circle" aria-hidden="true">{setNumber}</span>
-                        <span className="sr-only">Set {setNumber}</span>
+                        <span id={`set-number-${rowKey}`} className="sr-only">Set {setNumber}</span>
                         {/* Deliberately one text node. Styling the unit and the "x" down to
                             --color-muted would read better typographically, but it requires
                             splitting this into spans, and ~20 assertions in this component's
@@ -2277,7 +2282,7 @@ export default function ExerciseDetail({
                             concatenates only DIRECT text-node children -- and then navigate
                             to the row via .parentElement. Not worth destabilising the offline
                             set-handling and PR-badge coverage for a subtle refinement. */}
-                        <div style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--color-text)' }}>
+                        <div id={`set-row-${rowKey}`} style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--color-text)' }}>
                           {formatSetSpaced(set)}
                           {distanceStyle && hasDistance(set) && <span className="set-row-pace">{formatPace(set, distanceStyle)}</span>}
                         </div>
@@ -2329,10 +2334,11 @@ export default function ExerciseDetail({
                         // select these by accessible name.
                         // The labels stay exactly "Edit" and "Delete" -- ReadOnlyWrap clones the
                         // control in place and adds no DOM node, so the ~40 e2e assertions that
-                        // select these by accessible name are unaffected.
+                        // select these by accessible name are unaffected. Which set they are for is
+                        // their description, read after the label.
                         <div style={{ display: 'flex', gap: 'var(--space-1)' }}>
                           <ReadOnlyWrap personId={personId}>
-                            <IconButton onClick={() => setEditingSet(set)} label="Edit" icon={IconPencil} tone="accent" />
+                            <IconButton onClick={() => setEditingSet(set)} label="Edit" aria-describedby={`set-number-${rowKey} set-row-${rowKey}`} icon={IconPencil} tone="accent" />
                           </ReadOnlyWrap>
                           <ReadOnlyWrap personId={personId}>
                             <IconButton
@@ -2344,6 +2350,7 @@ export default function ExerciseDetail({
                                   { title: `Delete set ${setNumber} (${formatSetSpaced(set)})?` },
                                 )}
                               label="Delete"
+                              aria-describedby={`set-number-${rowKey} set-row-${rowKey}`}
                               icon={IconTrash}
                               tone="danger"
                             />

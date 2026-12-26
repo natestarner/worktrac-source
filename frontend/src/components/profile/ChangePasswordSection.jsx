@@ -94,7 +94,7 @@ export default function ChangePasswordSection() {
           onClose={() => setOpen(false)}
           onChanged={() => {
             setOpen(false);
-            showToast('Password changed.');
+            showToast('Password changed');
           }}
           changeOwnPassword={changeOwnPassword}
         />
@@ -299,6 +299,8 @@ const linkStyle = {
   background: 'none',
   border: 'none',
   padding: 0,
+  // 44px to tap, as Profile's other Change buttons have (ProfileTab.jsx).
+  minHeight: 44,
   color: 'var(--color-accent-text)',
   fontSize: 14,
   fontWeight: 600,

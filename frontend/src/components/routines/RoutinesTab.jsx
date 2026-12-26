@@ -212,7 +212,7 @@ export default function RoutinesTab() {
     async (routine) => {
       await stopSharingRoutine(activePersonId, routine.id);
       refetch();
-      showToast('Link turned off.');
+      showToast('Link turned off');
     },
     {
       offlineMessage: 'Stopping sharing needs a connection.',
@@ -308,7 +308,7 @@ export default function RoutinesTab() {
   // exactly as the full button is, so e2e and the tour find it either way.
   // `filled`: the empty state's one button is the screen's primary (Duet loop 5, N21).
   const newRoutineButton = (style, { compact = false, filled = false } = {}) => (
-    <OfflineDisabledWrap message="Creating a routine needs a connection.">
+    <OfflineDisabledWrap explain message="Creating a routine needs a connection.">
       <ReadOnlyWrap personId={activePersonId}>
         <Button
           ref={newRoutineRef}
@@ -574,7 +574,7 @@ export default function RoutinesTab() {
           personId={activePersonId}
           onClose={(how) => {
             setShareFor(null);
-            if (how === 'stopped') showToast('Link turned off.');
+            if (how === 'stopped') showToast('Link turned off');
           }}
         />
       )}

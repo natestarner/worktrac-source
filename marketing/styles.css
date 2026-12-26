@@ -1944,11 +1944,15 @@ img {
     min-width: 0;
   }
 
+  /* The caption too: left a table caption inside a block, it shrank to its longest word and stacked
+     "Huddle plans compared" three lines deep in the corner. */
   .compare,
+  .compare caption,
   .compare tbody,
   .compare tr {
     display: block;
     width: 100%;
+    box-sizing: border-box;
   }
 
   .compare thead {

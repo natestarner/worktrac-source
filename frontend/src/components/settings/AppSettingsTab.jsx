@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import SectionLabel from '../shared/SectionLabel';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useTags } from '../../hooks/useTags';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
+import { getSubscription } from '../../api/billing';
 import { setRestTimerPreference, setStepperIncrements } from '../../api/people';
 import { createTag, deleteTag } from '../../api/tags';
 import { downloadAllPeopleZip } from '../../api/export';
@@ -28,8 +29,10 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ImportDataModal from './ImportDataModal';
 import AiConnectionsSection from './AiConnectionsSection';
+import SiriSection from './SiriSection';
 import TrainerMessagesSection from './TrainerMessagesSection';
 import HealthSection, { healthValue, useHealthAccess } from './HealthSection';
+import { useVoiceStartAppName } from '../../hooks/useVoiceStartAppName';
 import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
@@ -66,6 +69,7 @@ export default function AppSettingsTab() {
   const { data: trainerMessages } = useTrainerMessages(hearsFromTrainer);
   const [healthAccess, setHealthAccess] = useHealthAccess();
   const { saving: healthSaving } = useHealthSaving();
+  const siriAppName = useVoiceStartAppName();
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm } = useUI();
@@ -73,6 +77,14 @@ export default function AppSettingsTab() {
   // Settings writes are Tier-3. They had the online gate but no error path -- a failed unit change
   // or tag delete left the old value on screen with no indication anything went wrong.
   const { online, run } = useGatedMutation();
+
+  // How many clients, for the question on Client privacy. The server's own count (it knows an assistant
+  // from a client; the people list here doesn't). Without it the question just leaves the number out.
+  const { data: subscription } = useQuery({
+    queryKey: queryKeys.subscription(),
+    queryFn: getSubscription,
+    enabled: sectionId === 'privacy' && isOwner && planIncludes(plan, 'PRIVATE_MEMBERS'),
+  });
 
   const { tags, loading: tagsLoading, refetch: refetchTags } = useTags();
 
@@ -224,6 +236,24 @@ export default function AppSettingsTab() {
     }
   }
 
+  // Sharing asks first, once, and says how many: one tap showed every client to the others (Nate,
+  // 2026-12-26). Going back to Private never asks, since it takes nothing away from anyone's privacy.
+  function askVisibility(value) {
+    const change = () => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label);
+    if (!value || account?.membersSeeEveryone === value) {
+      change();
+      return;
+    }
+    const count = subscription?.clientCount;
+    const who = count > 2 ? `all ${count} ${vocab.member}s` : count === 2 ? `both ${vocab.member}s` : `${vocab.member}s`;
+    openConfirm(
+      `Each ${vocab.member} will see everyone’s name, workouts and records, yours included. `
+        + 'Turning it back to Private hides them again.',
+      change,
+      { title: `Let ${who} see each other’s workouts?`, confirmLabel: 'Share', destructive: false },
+    );
+  }
+
   // Keyed by label for the spinner, like handleVisibilitySelect: `false` must not read as "nothing
   // pending". Absent on the account (a snapshot from before the setting) reads as off, its default.
   async function handleMuscleMapSelect(value, label) {
@@ -340,7 +370,7 @@ export default function AppSettingsTab() {
               ariaLabel: `${capitalize(vocab.member)} privacy ${label}`,
             }))}
             value={account?.membersSeeEveryone}
-            onChange={(value) => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label)}
+            onChange={askVisibility}
             disabled={!!pendingVisibility || !online}
             title={online ? undefined : 'Changing this needs a connection.'}
             pendingValue={PRIVACY_OPTIONS.find((o) => o.label === pendingVisibility)?.value}
@@ -398,6 +428,13 @@ export default function AppSettingsTab() {
           </div>
         </Card>
       ),
+    },
+    // The app on an iPhone or iPad with App Shortcuts; nowhere else is there a switch to open.
+    siriAppName && {
+      id: 'siri',
+      title: 'Siri',
+      value: 'Start by voice',
+      body: <SiriSection appName={siriAppName} />,
     },
     {
       id: 'rest',
@@ -522,7 +559,7 @@ export default function AppSettingsTab() {
                       <button
                         onClick={() => openConfirm("It will be removed from every exercise it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
                         aria-label={`Delete tag ${t.name}`}
-                        style={{ background: 'none', border: 'none', color: 'var(--color-muted)', fontSize: 15, cursor: 'pointer' }}
+                        className="tag-chip-delete"
                       >
                         &times;
                       </button>
@@ -792,8 +829,8 @@ const importRowStyle = {
 const categoryChipStyle = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  padding: '8px 8px 8px 14px',
+  padding: '2px 0 2px 14px',
+  minHeight: 44,
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border)',
   borderRadius: 999,

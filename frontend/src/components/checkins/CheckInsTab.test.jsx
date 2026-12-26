@@ -183,6 +183,21 @@ describe('CheckInsTab', () => {
     expect(await screen.findByText(/only you/)).toBeInTheDocument();
   });
 
+  // jsdom lays nothing out, so how tall the note is against its six lines is stated here.
+  it('cuts a long one with More, which opens it in place', async () => {
+    const heights = [
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400),
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120),
+    ];
+    listCheckIns.mockResolvedValue([entry({ note: 'Eight long lines about a knee' })]);
+    renderTab();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^More: check-in from/ }));
+    expect(screen.getByRole('button', { name: /^Less: check-in from/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Eight long lines about a knee')).toHaveClass('is-open');
+    heights.forEach((spy) => spy.mockRestore());
+  });
+
   // Duet, 2026-12-18: the × (now a trash) removed a check-in on the first tap, with no undo.
   it('asks before removing a check-in, and removes it only on Remove', async () => {
     const openConfirm = vi.fn();

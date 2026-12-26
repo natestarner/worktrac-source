@@ -76,11 +76,15 @@ sync state to history with effects (that failed 22 e2e specs).
 - **Overflow is `inert`, not removed** (removing it oscillates). It still passes `toBeVisible()`.
 - The disclosure sits below its list, the chevron flips, and each label names its noun ("Show all 40
   favorites") as a direct text child.
-- **Five starters** when nothing is favorited or logged (`starterExercises.js`): fixed list and order,
-  gone once the person has a list. Names are LIBRARY names, so a rename migration drops one. The list
+- **Five starters** (`starterExercises.js`), below the person's own and less any they have, until they have
+  five exercises (`startersFor`): fixed list and order. Names are LIBRARY names, so a rename migration drops one. The list
   learns of the first set from `LOG_SET`'s `onSettled`, which skips a list holding a temp exercise.
+- **Only the person stars.** Saving, copying or adding a routine stars nothing (Nate, 2026-12-26). A star
+  shows through `utils/favoriteRows.js`, on that person's list only, never the shared catalog.
+- **`onlyInRoutines` rows are never drawn here**: a private client's step whose exercise isn't in their
+  catalogue, sent so the step can open (`PersonExerciseService.listForPerson`).
 - Routines are a sideways row of four, then `AllRoutinesCard` for the rest (five are all shown), with "View
-  all N" (past one) and, for a mouse, `ScrollArrows`; no expand in place. The row keeps its place per person. Any sideways card row takes the same pair (`useSideScroll`). Favorites are a grid with the
-  last set from held History (`useHistory(personId, { fetch: false })`), shown, never sorted by.
+  all N" (past one) and, for a mouse, `ScrollArrows`; no expand in place. The row keeps its place per person. Any sideways card row takes the same pair (`useSideScroll`). Favorites are a grid of
+  picture and name.
 - Expanded state is local, with `key={activePersonId}` on `<ExercisePicker>`, or it leaks to the next
   person.

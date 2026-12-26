@@ -56,7 +56,7 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 //
 // ## What follows the End
 //
-//   Nothing: the question showed the card, and SessionBar says "Workout saved to History." After
+//   Nothing: the question showed the card, and SessionBar says "Workout saved to History" After
 //   "End routine only" the workout carries on, and its card comes again at End workout. The one
 //   exception is "who else trains with you?", when due, asked on "Workout done".
 //
@@ -526,7 +526,7 @@ export default function EndWorkoutSheet({
           {/* The question's two answers, side by side; either one closes the sheet. "Just me" is
               not offline-gated: it writes only to this device. */}
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <OfflineDisabledWrap message="Adding a person needs a connection.">
+            <OfflineDisabledWrap explain message="Adding a person needs a connection.">
               <Button variant="primary" size="lg" onClick={() => setAddingPerson(true)} style={{ flex: 1 }}>
                 Add a person
               </Button>

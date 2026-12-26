@@ -262,11 +262,11 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         assertEquals(2, result.get("sessionCount").asInt(), "one workout per date");
 
         List<String> defaults = stringList(result.get("appliedDefaults"));
-        assertTrue(defaults.stream().anyMatch(d -> d.contains("No Time column")), defaults.toString());
-        assertTrue(defaults.stream().anyMatch(d -> d.contains("No Weight column")), defaults.toString());
-        assertTrue(defaults.stream().anyMatch(d -> d.contains("No Unit column")), defaults.toString());
-        assertTrue(defaults.stream().anyMatch(d -> d.contains("No Session Start column")), defaults.toString());
-        assertTrue(defaults.stream().anyMatch(d -> d.contains("No Session Type column")), defaults.toString());
+        assertTrue(defaults.stream().anyMatch(d -> d.contains("No times in this file")), defaults.toString());
+        assertTrue(defaults.stream().anyMatch(d -> d.contains("No weights")), defaults.toString());
+        assertTrue(defaults.stream().anyMatch(d -> d.contains("No units, so weights are read in lb")), defaults.toString());
+        assertTrue(defaults.stream().anyMatch(d -> d.contains("one workout per day")), defaults.toString());
+        assertTrue(defaults.stream().anyMatch(d -> d.contains("marked as logged later")), defaults.toString());
 
         String[] lines = exportCsv(personId).split("\n");
         assertEquals(4, lines.length, "header plus three sets");

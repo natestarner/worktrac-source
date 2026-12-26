@@ -471,7 +471,7 @@ describe('ConfigureExerciseModal standing note', () => {
   it('does not autofocus the standing note textarea on open', () => {
     renderModal({ id: 2, name: 'Barbell Bench Press', isGlobal: true, note: '' });
 
-    expect(document.activeElement).not.toBe(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light'));
+    expect(document.activeElement).not.toBe(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee, go light'));
   });
 
   it('does not autofocus the name field on open, for the same reason', () => {
@@ -483,10 +483,10 @@ describe('ConfigureExerciseModal standing note', () => {
   it('prefills the existing standing note, even for a preloaded (global) exercise', () => {
     renderModal({ id: 2, name: 'Barbell Bench Press', isGlobal: true, note: 'Bar is loaded to 45lb' });
 
-    expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light')).toHaveValue('Bar is loaded to 45lb');
+    expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee, go light')).toHaveValue('Bar is loaded to 45lb');
   });
 
-  const NOTE = 'e.g. Keep elbows tucked, bad knee — go light';
+  const NOTE = 'e.g. Keep elbows tucked, bad knee, go light';
   const MY_CURL = { id: 1, name: 'My Curl', isGlobal: false, createdByYou: true, renamable: true, note: '' };
 
   // Saved when the dialog closes, by any of its three exits, and only then does it close. It used
@@ -598,7 +598,7 @@ describe('ConfigureExerciseModal offline', () => {
     renderModal({ id: 1, name: 'My Curl', isGlobal: false, note: 'Go light' });
 
     expect(screen.getByDisplayValue('My Curl')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light')).toHaveValue('Go light');
+    expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee, go light')).toHaveValue('Go light');
   });
 
   it('disables every edit control and shows an offline note while offline', () => {
@@ -607,7 +607,7 @@ describe('ConfigureExerciseModal offline', () => {
 
     expect(screen.getByText(/Editing needs a connection/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('My Curl')).toBeDisabled();
-    expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee — go light')).toBeDisabled();
+    expect(screen.getByPlaceholderText('e.g. Keep elbows tucked, bad knee, go light')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete this exercise' })).toBeDisabled();
   });
 

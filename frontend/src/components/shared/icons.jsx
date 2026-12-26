@@ -52,6 +52,15 @@ export const IconStar = (props) => (
   </Icon>
 );
 
+// Lucide "upload": a file going into Huddle (the import sheet).
+export const IconUpload = (props) => (
+  <Icon {...props}>
+    <path d="M12 3v12" />
+    <path d="m17 8-5-5-5 5" />
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  </Icon>
+);
+
 // Lucide "share" (the box with an arrow out of the top, the phone's own share mark). A routine's page.
 export const IconShare = (props) => (
   <Icon {...props}>

@@ -368,6 +368,14 @@ describe('TimedReview, together', () => {
     1: { 7: did(45, 120_000), 8: did(50, 125_000) },
   };
 
+  // Duet, 2026-12-25: "9 sets for 6 people" when some of them had logged nothing.
+  it('counts only the people with sets to save', () => {
+    setRun([person(7), person(8)], { 0: { 7: results[0][7] }, 1: { 7: results[1][7] } });
+    mount();
+    expect(screen.getByText('for Nate')).toBeInTheDocument();
+    expect(screen.queryByText('for 2 people')).toBeNull();
+  });
+
   it("Save all saves everyone's lines, each as their own", () => {
     client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
     setRun([person(7), person(8)], results);

@@ -230,6 +230,29 @@ describe('RoutinePage', () => {
     expect(startRoutine).not.toHaveBeenCalled();
   });
 
+  // Duet, 2026-12-25: a Group routine started for one client, with nothing saying why.
+  it('says a routine for the group starts for one person while privacy is Private, to the account holder only', () => {
+    const account = { earlyAccess: ['family_routines'], membersSeeEveryone: false, vocab: { member: 'client', group: 'group' } };
+    const people = [{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }];
+    const family = { ...strongman, family: true };
+    useRoutines.mockReturnValue({ routines: [family], loading: false, isFetching: false, updatedAt: 1 });
+    useAuth.mockReturnValue({ account, people });
+    const first = renderPage(family.id);
+    expect(screen.getByText(/Starts for one person at a time while/)).toHaveTextContent('Client privacy is Private.');
+    expect(screen.getByRole('link', { name: 'Client privacy' })).toHaveAttribute('href', '/app/settings/privacy');
+    first.unmount();
+
+    useAuth.mockReturnValue({ account: { ...account, membersSeeEveryone: true }, people });
+    const shared = renderPage(family.id);
+    expect(screen.queryByText(/Starts for one person at a time/)).toBeNull();
+    shared.unmount();
+
+    useAuth.mockReturnValue({ account, people });
+    useAccountAccess.mockReturnValue({ canWritePerson: () => true, isMember: true });
+    renderPage(family.id);
+    expect(screen.queryByText(/Starts for one person at a time/)).toBeNull();
+  });
+
   it('says so when the routine is not in the list', () => {
     renderPage(404);
     expect(screen.getByText("This routine isn't in your list.")).toBeInTheDocument();

@@ -144,14 +144,14 @@ describe('SharedRoutinePage', () => {
     fireEvent.click(screen.getByRole('button', { name: "Add Pat's Push Day" }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/22'));
     expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7);
-    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to your routines.");
+    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to your routines");
   });
 
   it('a second Add says it is already there', async () => {
     addSharedRoutine.mockResolvedValue({ alreadyHad: true, routine: { id: 22, name: "Pat's Push Day" } });
     renderAt('/app/shared/AbCdE12345');
     fireEvent.click(screen.getByRole('button', { name: "Add Pat's Push Day" }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Already in your routines.'));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Already in your routines'));
   });
 
   it('asks who for when the login can add for several people, and opens that person\'s copy', async () => {
@@ -166,7 +166,7 @@ describe('SharedRoutinePage', () => {
     await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8));
     await waitFor(() => expect(selectPerson).toHaveBeenCalledWith(8));
     expect(setLastTab).toHaveBeenCalledWith('/app/routines/30');
-    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines.");
+    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines");
   });
 
   it('your own link offers Open, not Add', () => {

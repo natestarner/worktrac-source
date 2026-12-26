@@ -87,7 +87,8 @@
   would duplicate on replay, and others are management actions where "queue it silently" would
   be surprising. Gating is `useRequireOnline` (wraps a handler; shows a calm "needs a
   connection" toast and disables the control) or `OfflineDisabledWrap` (greys out/disables an
-  entry-point button with a `title` tooltip) — both read `useOnlineStatus` only, so they do
+  entry-point button with a `title` tooltip; with `explain`, a tap shows the reason as a toast,
+  because a phone has no tooltip) — both read `useOnlineStatus` only, so they do
   **not** react to lie-fi (mode 2); a Tier-3 write attempted during lie-fi is simply attempted
   and fails/succeeds for real, same as fully online.
 - **Per-row UI state:** "Saving…" is reserved for a write's very first in-flight attempt.

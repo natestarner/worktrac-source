@@ -879,10 +879,11 @@ returns is preserved exactly.
   a bare "Show all" (or "Collapse") is mutually ambiguous. The label is a **direct text-node
   child** beside the icon, never wrapped in a `<span>` — RTL's `getByText` concatenates only direct
   text children.
-- **A person with nothing favorited or logged is offered five starters** ("Start with one of these",
-  `starterExercises.js`): the same pictured rows and preview button as search
-  (`ExerciseSearchResults`), a fixed list in a fixed order, the same for everyone, gone the moment
-  the person has a list. Opening one adds nothing; logging a set (or a favorite) does. They come from
+- **A person is offered starters until they have five exercises of their own** (`starterExercises.js`):
+  the same pictured rows and preview button as search (`ExerciseSearchResults`), a fixed list in a fixed
+  order. With nothing on their list it is "Start with one of these" and all five; after that "Try one of
+  these", below their own and less what they have. They used to go with the first exercise logged, which
+  left a page with one chip on it (Nate, 2026-12-26). Opening one adds nothing; logging a set (or a favorite) does. They come from
   the cached library through `allSearchableExercises`, so a household exercise of the same name
   wins, as in search, and they show in every connectivity mode whenever the library is on the
   device (`log-starters.spec.ts`'s parity block); with no library, the old "Let's find your first
@@ -903,12 +904,9 @@ returns is preserved exactly.
   could not be reached at all (Nate, 2026-12-23). With a mouse the row also has arrows
   (`shared/ScrollArrows.jsx` over `hooks/useSideScroll.js`, shared with Explore's row). There is no
   expand-in-place for routines any more. Favorites are a two-column grid (three from 720px) of
-  pictured tiles, each with its LAST SET from the History already on the device
-  (`utils/favoriteLastLines.js` over `useHistory(personId, { fetch: false })`: no request, and
-  nothing when History isn't held), the "+ Add your own exercise" tile last (it carries the tour's
-  anchor). Past seven favorites, "Show all N favorites" / "Collapse favorites" as before. Previously
-  Logged stays the bounded chip group described above. The tiles keep the picker's order: last set
-  is shown, never sorted by.
+  pictured tiles, picture and name only (the last-set line went in loop 5, N10), the "+ Add your own
+  exercise" tile last (it carries the tour's anchor). Past seven favorites, "Show all N favorites" / "Collapse favorites" as before. Previously
+  Logged stays the bounded chip group described above. The tiles are A to Z, never by last use.
 - **Expanded state is local `useState` + `key={activePersonId}` on `<ExercisePicker>`.** The picker
   is NOT unmounted by a person switch on its own (AppShell navigates to that person's `lastTab`,
   usually this one), so without the key one person's expanded list shows on the next person's
@@ -1384,6 +1382,11 @@ the page above the keyboard, so a portrait phone typing a weight is ~390x300, wh
 "landscape". Without the width gate the form's grid column computed to 0px (on prod from July to
 2026-11-27). The same goes for any new height-based query. `log-keyboard-shrink.spec.ts`
 (`@critical`) pins it. `docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`.
+
+**A phone on its side splits the screen differently** (2026-12-26; `frontend-reference.md`, "A phone on its
+side"): what the exercise is (`.exercise-detail-about`) on the left, the entry card and then this workout's sets
+on the right, so Log set is on screen without scrolling. The routine's row of pictures goes under both. Every
+other landscape window keeps the card under the exercise and the sets in a narrow column of their own.
 
 ### The empty sets column (Duet loop 4, option A)
 

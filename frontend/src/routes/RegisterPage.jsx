@@ -193,7 +193,10 @@ export default function RegisterPage() {
         </h1>
         <title>{`${isProIntent ? 'Create your account' : 'Create your household'} · Huddle`}</title>
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
-          You'll be the primary login — kids and training partners get added inside the app, no login needed.
+          {/* Who the page is for: a trainer read about kids and training partners (Duet, 2026-12-25). */}
+          {isProIntent
+            ? "You'll run the account. Add each client inside the app, then invite them to a login of their own."
+            : "You'll be the primary login. Kids and training partners get added inside the app, no login needed."}
         </div>
 
         {error && (

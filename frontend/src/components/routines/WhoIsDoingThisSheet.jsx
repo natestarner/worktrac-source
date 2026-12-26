@@ -22,10 +22,17 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 // to (phase 6, RoutineGroupService#invite, the same rule). Duet, Dec 16/17: Nate, Max and Lily looked
 // the same, though only Max would get the invite. Static, never tied to the ticks, so nothing moves.
 //
+// "Everyone" first in the list ticks or clears them all (Nate, 2026-12-26). It is the rows' own state read
+// back, never a choice of its own: a dash while only some are ticked, and a tap then ticks the rest.
+//
 // The same compact/regular split as the routine's end sheet: a bottom sheet on a phone, a dialog
 // wider up.
 const SHEET_MAX_WIDTH = 420;
 const DIALOG_WIDTH = 380;
+
+// From three people up: with two, ticking the other one is already a single tap.
+const EVERYONE_FROM = 3;
+const EVERYONE_CIRCLES = 3;
 
 /**
  * @param routine      the family routine being started
@@ -68,6 +75,7 @@ export default function WhoIsDoingThisSheet({
   }
 
   const chosen = people.filter((p) => ticked.has(String(p.id)));
+  const all = chosen.length === people.length;
   const label = startLabel(chosen, activePersonId);
 
   return (
@@ -85,6 +93,32 @@ export default function WhoIsDoingThisSheet({
         aria-label="People doing this routine"
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}
       >
+        {people.length >= EVERYONE_FROM && (
+          <label className="who-picker-person pressable">
+            <input
+              type="checkbox"
+              className="pick-circle"
+              checked={all}
+              ref={(box) => {
+                if (box) box.indeterminate = !all && chosen.length > 0; // there is no attribute for it
+              }}
+              onChange={() => setChosenByHand(new Set(all ? [] : people.map((p) => String(p.id))))}
+              aria-label="Everyone"
+              aria-describedby={`${hintIdBase}-everyone`}
+            />
+            <span className="who-picker-stack">
+              {people.slice(0, EVERYONE_CIRCLES).map((p) => (
+                <PersonCircle key={p.id} personId={p.id} size={30} />
+              ))}
+            </span>
+            <span>
+              Everyone
+              <span id={`${hintIdBase}-everyone`} className="who-picker-hint">
+                All {people.length} people
+              </span>
+            </span>
+          </label>
+        )}
         {people.map((p) => {
           const busy = busyHint(busyWith?.[p.id] ?? busyWith?.[String(p.id)], routine);
           const follows = followsOnOwnPhone && p.hasOwnLogin ? OWN_PHONE_HINT : null;

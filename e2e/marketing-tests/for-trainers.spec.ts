@@ -71,7 +71,8 @@ test.describe('for-trainers page', () => {
   test('sends its CTAs at the Pro signup', async ({ page }) => {
     const ctas = page.getByRole('link', { name: 'Get started', exact: true });
 
-    await expect(ctas).toHaveCount(3);
+    // The bar at the top, the hero, the plan and the closing band.
+    await expect(ctas).toHaveCount(4);
     for (const href of await ctas.evaluateAll((links) => links.map((l) => l.getAttribute('href')))) {
       expect(href).toContain('plan=pro');
     }

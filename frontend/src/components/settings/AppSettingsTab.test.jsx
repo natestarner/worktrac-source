@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
@@ -12,6 +12,8 @@ import { __resetOfflineModeForTests, isOfflinePinned } from '../../lib/offlineMo
 import { getTrainerMessages, setTrainerMessages } from '../../api/reminders';
 import { listImports } from '../../api/dataImport';
 import { getHistory, getHistoryWindow } from '../../api/sessions';
+import { getSubscription } from '../../api/billing';
+import { queryKeys } from '../../api/queryKeys';
 
 // Every setting here is household-wide -- no dependence on which person is active. The rest timer
 // is per-person but shown for everyone at once, persisted account-side (not localStorage).
@@ -36,6 +38,7 @@ vi.mock('../../api/tags', () => ({
   listTags: vi.fn(),
 }));
 vi.mock('../../api/account', () => ({ updateDefaultUnit: vi.fn(), setMemberVisibility: vi.fn(), setMuscleMap: vi.fn() }));
+vi.mock('../../api/billing', () => ({ getSubscription: vi.fn() }));
 vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
 vi.mock('../../api/sessions', () => ({ getHistory: vi.fn(), getHistoryWindow: vi.fn() }));
@@ -479,13 +482,48 @@ describe('AppSettingsTab member visibility', () => {
     expect(screen.getByRole('button', { name: 'Client privacy Shared' })).toBeInTheDocument();
   });
 
-  it('sends the new value when the owner switches to Shared', async () => {
+  // One tap used to show every client to the others (Nate, 2026-12-26).
+  it('asks before Shared, naming how many clients, and changes nothing until Share', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    getSubscription.mockResolvedValue({ plan: 'PRO', clientCount: 6 });
+    signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
+    const client = new QueryClient();
+    renderTab('privacy', client);
+    await waitFor(() => expect(client.getQueryData(queryKeys.subscription())).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Client privacy Shared' }));
+
+    expect(setMemberVisibility).not.toHaveBeenCalled();
+    const [message, share, options] = openConfirm.mock.calls[0];
+    expect(options).toMatchObject({ title: 'Let all 6 clients see each other’s workouts?', confirmLabel: 'Share' });
+    expect(message).toMatch(/yours included/);
+    await act(() => share());
+    expect(setMemberVisibility).toHaveBeenCalledWith(true);
+  });
+
+  it('leaves the number out when it does not know it', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    getSubscription.mockReturnValue(new Promise(() => {}));
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
     renderTab('privacy');
 
     fireEvent.click(screen.getByRole('button', { name: 'Client privacy Shared' }));
 
-    await waitFor(() => expect(setMemberVisibility).toHaveBeenCalledWith(true));
+    expect(openConfirm.mock.calls[0][2].title).toBe('Let clients see each other’s workouts?');
+  });
+
+  it('goes back to Private without asking', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: true, vocab: PRO_VOCAB });
+    renderTab('privacy');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Client privacy Private' }));
+
+    await waitFor(() => expect(setMemberVisibility).toHaveBeenCalledWith(false));
+    expect(openConfirm).not.toHaveBeenCalled();
   });
 
   // Clicking the state you are already in is a no-op rather than a redundant round trip -- the

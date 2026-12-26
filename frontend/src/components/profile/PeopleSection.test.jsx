@@ -264,7 +264,7 @@ describe('PeopleSection', () => {
     expect(message).toMatch(/workouts stay/i);
     expect(message).toMatch(/haven't synced/i);
     await waitFor(() => expect(revokeLogin).toHaveBeenCalledWith(4));
-    expect(showToast).toHaveBeenCalledWith('Login removed.');
+    expect(showToast).toHaveBeenCalledWith('Login removed');
     await waitFor(() => expect(listLogins).toHaveBeenCalledTimes(2));
   });
 
@@ -292,7 +292,7 @@ describe('PeopleSection', () => {
     expect(options.title).toBe("Withdraw Alex's invite?");
     expect(message).toMatch(/link in their email will stop working/i);
     expect(message).not.toMatch(/haven't synced/i);
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Invite withdrawn.'));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Invite withdrawn'));
   });
 
   // ── A locked-out member ─────────────────────────────────────────────────────────────────────

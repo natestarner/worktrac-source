@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -18,6 +19,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconTrash } from '../shared/icons';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useCutText } from '../../hooks/useCutText';
 import TargetField from '../routines/TargetField';
 
 /**
@@ -162,7 +164,7 @@ export default function CheckInsTab() {
               {/* Phrased as what it DOES rather than as a state, so there is no ambiguity about
                   which way a ticked box points. */}
               <span style={{ fontSize: 'var(--text-sm)' }}>
-                Keep this to myself &mdash; {person?.name || `this ${vocab.member}`} won&rsquo;t see it
+                Keep this to myself: {person?.name || `this ${vocab.member}`} won&rsquo;t see it
               </span>
             </label>
           )}
@@ -225,7 +227,7 @@ export default function CheckInsTab() {
                   </div>
                 )}
                 {entry.note && (
-                  <div style={{ fontSize: 'var(--text-sm)', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.note}</div>
+                  <CheckInNote note={entry.note} about={`check-in from ${formatDateLabel(toLocalDateStr(entry.enteredAt))}`} />
                 )}
               </div>
               {(entry.authoredByYou || !isMember) && (
@@ -241,6 +243,29 @@ export default function CheckInsTab() {
             </div>
           ))}
         </Card>
+      )}
+    </div>
+  );
+}
+
+// What was written, six lines of it and then More: one long check-in pushed the ones before it off the
+// screen (Duet, 2026-12-25). The same More as the last workout's note on the Log page.
+function CheckInNote({ note, about }) {
+  const [open, setOpen] = useState(false);
+  const [text, cut] = useCutText(note, open);
+  return (
+    <div className="check-in-note">
+      <div ref={text} className={`check-in-note-text${open ? ' is-open' : ''}`}>{note}</div>
+      {(cut || open) && (
+        <button
+          type="button"
+          className="check-in-note-more"
+          aria-expanded={open}
+          aria-label={`${open ? 'Less' : 'More'}: ${about}`}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Less' : 'More'}
+        </button>
       )}
     </div>
   );

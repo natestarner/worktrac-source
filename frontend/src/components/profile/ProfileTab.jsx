@@ -263,7 +263,7 @@ const cardStyle = {
 };
 
 
-const deleteLinkStyle = { background: 'none', border: 'none', color: 'var(--color-danger)', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
+const deleteLinkStyle = { background: 'none', border: 'none', minHeight: 44, color: 'var(--color-danger)', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
 
 const transparencyStyle = {
   fontSize: 13,

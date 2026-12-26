@@ -183,7 +183,7 @@ test.describe('The People list, by viewer and login state', () => {
     await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
     await sheet.getByRole('textbox', { name: 'Name' }).fill('Samuel');
     await sheet.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Name saved.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Name saved', { exact: true })).toBeVisible();
     await closePersonSheet(page.getByRole('dialog', { name: 'Samuel', exact: true }));
 
     await expect(peopleList(page).getByRole('button', { name: 'Edit Samuel', exact: true })).toBeVisible();

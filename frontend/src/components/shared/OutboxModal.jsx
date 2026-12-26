@@ -45,7 +45,7 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontWeight: 'var(--weight-bold)' }}>
                 {item.personName}
-                {item.exerciseName ? ` — ${item.exerciseName}` : ''}
+                {item.exerciseName ? `, ${item.exerciseName}` : ''}
               </div>
               <div style={{ color: 'var(--color-muted)' }}>{item.detail}</div>
               {/* Only ever shown for a write that can genuinely never land (isDeadWrite). A write

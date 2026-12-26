@@ -42,7 +42,7 @@ test('a routine is shared, and unshared, from its own page, with the same link a
   await routineCard(page, NAME).getByText(NAME, { exact: true }).click();
   await again.click();
   await sheet.getByRole('button', { name: 'Stop sharing' }).click();
-  await expect(page.getByText('Link turned off.')).toBeVisible();
+  await expect(page.getByText('Link turned off')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
 
   // Whoever still has the old link is told, and has a way on instead of a dead end (Nate, 2026-12-26).
@@ -71,7 +71,7 @@ test("a message on a routine's page leaves Start and Edit uncovered on a phone",
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Stop sharing' }).click();
 
-  const toast = page.getByText('Link turned off.', { exact: true });
+  const toast = page.getByText('Link turned off', { exact: true });
   await expect(toast).toBeVisible();
   const bar = (await page.locator('.routine-page-bar').boundingBox())!;
   await expect

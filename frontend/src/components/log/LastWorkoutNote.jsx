@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useCutText } from '../../hooks/useCutText';
 import { IconNote } from '../shared/icons';
 
 // The note left on the last workout, along the bottom of the summary card: two lines, then More. An exercise's page on
@@ -7,20 +8,8 @@ import { IconNote } from '../shared/icons';
 // `hidden` is the card turned to another page. The note is about the last workout only, so it goes, but it
 // keeps its space: turning the card must never move the steppers under it.
 export default function LastWorkoutNote({ note, hidden, about = 'note from last time' }) {
-  const text = useRef(null);
   const [open, setOpen] = useState(false);
-  const [cut, setCut] = useState(false);
-
-  useLayoutEffect(() => {
-    const el = text.current;
-    if (!el || open) return undefined;
-    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [note, open]);
+  const [text, cut] = useCutText(note, open);
 
   return (
     <div className={`summary-note${open ? ' is-open' : ''}`} style={hidden ? { visibility: 'hidden' } : undefined}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
@@ -60,7 +60,7 @@ export default function RoutinePage() {
   const goBack = useGoBack(from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, isMember } = useAccountAccess();
   const { routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
@@ -71,6 +71,16 @@ export default function RoutinePage() {
   const queryClient = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const vocab = accountVocab(account?.vocab);
+  // A routine marked for the group that asks nobody who is doing it: with privacy on Private it starts
+  // for the person on screen alone, and nothing said why the tag was there (Duet, 2026-12-25). Only for
+  // the account holder, whose setting it is.
+  const startsForOne =
+    routine?.family === true &&
+    !isMember &&
+    account?.membersSeeEveryone === false &&
+    (people?.length ?? 0) > 1 &&
+    hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   // The routine this phone's player already holds: the page opens it, as the card's row does, and
   // never starts it over (Duet, Dec 16).
   const inPlayer =
@@ -129,8 +139,18 @@ export default function RoutinePage() {
           <PageBody
             routine={routine}
             exerciseById={exerciseById}
-            familyWord={capitalize(accountVocab(account?.vocab).group)}
-            notice={<RoutineUpdateLine routine={routine} personId={activePersonId} />}
+            familyWord={capitalize(vocab.group)}
+            notice={
+              <>
+                {startsForOne && (
+                  <p className="routine-page-who">
+                    Starts for one person at a time while{' '}
+                    <Link to="/app/settings/privacy" className="help-inline-link">{capitalize(vocab.member)} privacy</Link> is Private.
+                  </p>
+                )}
+                <RoutineUpdateLine routine={routine} personId={activePersonId} />
+              </>
+            }
             onChoose={
               canWritePerson(activePersonId)
                 ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
@@ -155,7 +175,7 @@ export default function RoutinePage() {
           personId={activePersonId}
           onClose={(how) => {
             setSharing(false);
-            if (how === 'stopped') showToast('Link turned off.');
+            if (how === 'stopped') showToast('Link turned off');
           }}
         />
       )}

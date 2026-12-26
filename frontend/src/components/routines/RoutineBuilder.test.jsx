@@ -405,6 +405,32 @@ describe('RoutineBuilder: adding exercises', () => {
     expect(screen.getByRole('button', { name: 'Add 1 to the routine' })).toBeInTheDocument();
   });
 
+  // Duet, 2026-12-25: past 100 it was refused only at Save, in the server's words.
+  it('stops at 100 exercises while picking, and says so', async () => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Legs'), Array(99).fill(1)));
+    renderAt('/app/routines/new/add');
+    const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });
+    fireEvent.change(field, { target: { value: 'barbell' } });
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Barbell Back Squat' }));
+    expect(showToast).not.toHaveBeenCalled();
+
+    const bench = within(picker()).getByRole('button', { name: 'Barbell Bench Press' });
+    fireEvent.click(bench);
+    expect(showToast).toHaveBeenCalledWith('A routine can have up to 100 exercises.');
+    expect(bench).toHaveAttribute('aria-pressed', 'false');
+    // Unticking is always allowed.
+    fireEvent.click(within(picker()).getByRole('button', { name: 'Barbell Back Squat' }));
+    expect(screen.queryByRole('button', { name: /^Add 1/ })).toBeNull();
+  });
+
+  it('says how many to remove when Duplicate took it past 100, and saves nothing', () => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Legs'), Array(102).fill(1)));
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
+    expect(showToast).toHaveBeenCalledWith('A routine can have up to 100 exercises. Remove 2 to save it.');
+    expect(createRoutine).not.toHaveBeenCalled();
+  });
+
   it('the X clears the search and keeps the ticks', async () => {
     renderAt('/app/routines/new/add');
     const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });

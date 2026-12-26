@@ -475,22 +475,22 @@ public class CsvImportParser {
     private List<String> describeDefaults(Map<String, Integer> columns, String accountDefaultUnit) {
         List<String> defaults = new ArrayList<>();
         if (!columns.containsKey(TIME)) {
-            defaults.add("No Time column: sets are timed from midday UTC, in the order they appear.");
+            defaults.add("No times in this file, so sets are put at midday UTC, in the order they appear.");
         }
         if (!columns.containsKey(WEIGHT)) {
-            defaults.add("No Weight column: every set is imported as bodyweight (0).");
+            defaults.add("No weights, so every set is imported as bodyweight.");
         }
         if (!columns.containsKey(UNIT)) {
-            defaults.add("No Unit column: using this account's default unit.");
+            defaults.add("No units, so weights are read in " + accountDefaultUnit + ".");
         }
         if (!columns.containsKey(SESSION_START)) {
-            defaults.add("No Session Start column: sets are grouped into one workout per day.");
+            defaults.add("No workout start times, so sets are grouped into one workout per day.");
         }
         if (!columns.containsKey(SESSION_TYPE)) {
-            defaults.add("No Session Type column: every workout is recorded as logged later.");
+            defaults.add("Every workout is marked as logged later.");
         }
         if (columns.containsKey(DISTANCE) && !columns.containsKey(DISTANCE_UNIT)) {
-            defaults.add("No Distance Unit column: distances are read in "
+            defaults.add("No distance units, so distances are read in "
                     + (SetDistance.KILOMETERS.equals(defaultDistanceUnit(accountDefaultUnit)) ? "kilometers." : "miles."));
         }
         return defaults;

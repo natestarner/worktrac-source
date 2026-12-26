@@ -93,7 +93,7 @@ export default function LoginPage() {
     } catch (err) {
       // The overwhelmingly likely failure is an expired selection token -- five minutes is short
       // on purpose. Say what to do rather than what went wrong.
-      setError(err.message || 'That took too long — sign in again to pick a household.');
+      setError(err.message || 'That took too long. Sign in again to pick a household.');
       setChoice(null);
     } finally {
       setSubmitting(false);

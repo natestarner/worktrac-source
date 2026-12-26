@@ -703,7 +703,7 @@ export default function LogTab() {
           />
         )}
 
-        <div className={editingSession ? 'past-workout-body' : undefined}>
+        <div className={[editingSession && 'past-workout-body', selectedExercise && 'log-exercise-open'].filter(Boolean).join(' ') || undefined}>
           {/* A timed routine waiting for its review (phase 5): it is never saved without the person,
               and only one waits at a time (useRoutineStart refuses another timed start). Shown on the
               Log page of everyone in it; Review opens the player's review. */}

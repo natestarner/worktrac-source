@@ -104,7 +104,7 @@ describe('OfflineBanner', () => {
     fireEvent.click(countButton);
 
     expect(await screen.findByText('Waiting to sync (1)')).toBeInTheDocument();
-    expect(screen.getByText('Nate — Bench Press', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Nate, Bench Press', { exact: true })).toBeInTheDocument();
     expect(screen.getByText('logged 135 lb × 5')).toBeInTheDocument();
   });
 

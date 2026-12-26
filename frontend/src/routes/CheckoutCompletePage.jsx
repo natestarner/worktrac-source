@@ -27,7 +27,7 @@ export default function CheckoutCompletePage() {
         <p style={bodyStyle}>
           {cancelled
             ? 'Nothing was charged. You can close this page and go back to the Huddle app.'
-            : 'Thank you. Go back to the Huddle app — your plan updates there in a moment.'}
+            : 'Thank you. Go back to the Huddle app. Your plan updates there in a moment.'}
         </p>
         {returnUrl && (
           <div style={returnRowStyle}>

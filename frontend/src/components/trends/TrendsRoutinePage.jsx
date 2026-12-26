@@ -117,7 +117,7 @@ function RoutineOverTime({ personId, routineId }) {
   if (!done && !routine) {
     return page(
       listed ? (
-        <EmptyState icon={IconClipboardList} title="This routine is gone." body="It may have been deleted." />
+        <EmptyState icon={IconClipboardList} title="This routine isn't in your list." body="It may have been deleted." />
       ) : (
         <EmptyState
           icon={IconClipboardList}

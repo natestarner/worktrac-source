@@ -23,6 +23,7 @@ Nate has chosen these. Don't change one without asking.
 | What | Decision | Turned down |
 |---|---|---|
 | Phone tabs (2.4) | Bottom, full width, every name shown, soft gray block behind the chosen one, its icon filled in orange. Five at most | A floating rounded bar, a solid orange pill, icons without names |
+| A phone on its side (2.5) | The same tabs down the left edge, no logo row. Log set beside the open exercise. A timed routine for one: a big picture beside a big clock | Turning off rotation |
 | Wider than 600px (2.4) | Tabs stay at the top, as words | |
 | Workout and routine bars (2.4) | One bar joined to the tabs. Self-paced and timed routines match | A second bar |
 | Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |

@@ -122,7 +122,7 @@ function OutboxModalContainer({ online, onClose }) {
   function handleDiscard(item) {
     onClose();
     openConfirm(
-      `${item.personName}${item.exerciseName ? ` — ${item.exerciseName}` : ''}: ${item.detail}. It won't be sent, and it can't be recovered.`,
+      `${item.personName}${item.exerciseName ? `, ${item.exerciseName}` : ''}: ${item.detail}. It won't be sent, and it can't be recovered.`,
       () => discardOutboxItem(queryClient, item.id),
       { title: 'Discard this change?', confirmLabel: 'Discard' },
     );

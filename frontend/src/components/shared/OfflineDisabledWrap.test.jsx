@@ -3,6 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OfflineDisabledWrap from './OfflineDisabledWrap';
 
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
+
 describe('OfflineDisabledWrap', () => {
   beforeEach(() => onlineManager.setOnline(true));
   afterEach(() => onlineManager.setOnline(true));
@@ -34,6 +37,22 @@ describe('OfflineDisabledWrap', () => {
     const button = screen.getByRole('button', { name: 'Add person' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('title', 'Adding a person needs a connection.');
+  });
+
+  it('with `explain`, a tap says why instead of doing nothing', () => {
+    onlineManager.setOnline(false);
+    const onClick = vi.fn();
+    render(
+      <OfflineDisabledWrap explain message="Adding a person needs a connection.">
+        <button onClick={onClick}>Add person</button>
+      </OfflineDisabledWrap>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Add person' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Adding a person needs a connection.');
   });
 
   it('preserves the child\'s existing inline style while merging in the disabled look', () => {

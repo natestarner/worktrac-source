@@ -322,10 +322,10 @@ function AddBar({ code, name, onHandOff }) {
         onHandOff?.({ who });
         selectPerson(personId);
         setLastTab(copyPath);
-        showToast(result.alreadyHad ? `Already in ${who}'s routines.` : `Added ${name} to ${who}'s routines.`);
+        showToast(result.alreadyHad ? `Already in ${who}'s routines` : `Added ${name} to ${who}'s routines`);
         return;
       }
-      showToast(result.alreadyHad ? 'Already in your routines.' : `Added ${name} to your routines.`);
+      showToast(result.alreadyHad ? 'Already in your routines' : `Added ${name} to your routines`);
       // A new account that arrived through this link held its welcome until now (Duet, C): opening
       // the copy leaves this page, which is what lifts the hold (AppShell).
       navigate(copyPath, { replace: true });
