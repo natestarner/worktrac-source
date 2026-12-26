@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
-import { watchRunsWorkout } from '../lib/watchRunning';
 import {
   cancelRestNotifications,
   ensureRestNotificationPermission,
@@ -22,7 +21,7 @@ export function restNotificationsFor(restTimers, people, now) {
     if (person && person.restTimerEnabled === false) continue;
     const dueAt = timer.startedAt + timer.targetSeconds * 1000;
     if (dueAt - now < MIN_LEAD_MS) continue;
-    items.push({ personId, at: new Date(dueAt), name: person?.name ?? null });
+    items.push({ personId, at: new Date(dueAt), since: timer.startedAt, name: person?.name ?? null });
   }
   return items;
 }
@@ -31,6 +30,10 @@ export function restNotificationsFor(restTimers, people, now) {
 // device is asked to say "rest's up" at the moment the ring would have filled; coming back cancels
 // it, because the ring is on screen again. Inside the App Store app only -- on the web every
 // lib/native call here is a no-op, so this hook changes nothing there.
+//
+// ⚠️ Always asked for, whatever the Apple Watch is doing: iOS sends it to a Watch that is worn, and to this
+// phone when it isn't. Until 2026-12-26 a workout running on the Watch switched it off here, so a Watch
+// lying on a table took "Rest's up" with it.
 //
 // Not a connectivity branch: notifications are local to the device and need no network at all.
 export function useRestNotifications() {
@@ -64,7 +67,7 @@ export function useRestNotifications() {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         const { restTimers: timers, people: everyone } = latest.current;
-        scheduleRestNotifications(watchRunsWorkout() ? [] : restNotificationsFor(timers, everyone, Date.now()));
+        scheduleRestNotifications(restNotificationsFor(timers, everyone, Date.now()));
       } else {
         cancelRestNotifications();
       }

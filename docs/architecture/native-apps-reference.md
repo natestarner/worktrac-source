@@ -325,12 +325,17 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   with the iPhone locked, with Huddle swiped away, in airplane mode, and after a night in another room.
 - **Routine moves and Finish wait for the page.** Only sets are saved from Swift. The workout then ends with the time
   of the tap, unless they have logged a set since.
-- **Rest's up.** While a workout runs on the Watch, the Watch taps the wrist and the page schedules no rest
-  notification (`watchRunning.js`). A notification scheduled before the Watch started can still arrive.
-  A Watch that dies or goes out of range never says it stopped, so the iPhone trusts it only while it can be reached
-  or was heard from in the last ten minutes (`WatchQueue.runsWorkoutUntil`). Reachability alone won't do: developers
-  report iOS saying no for a Watch in a workout with the wrist down, and the iPhone would then alert as well. Not
-  covered: a Watch taken off but still on nearby, and the rest already running when the Watch dies.
+- **Rest's up.** The Watch taps the wrist itself while it runs a workout, and the page ALWAYS leaves its notification
+  too, for a rest and for a timed routine's steps. iOS decides where that goes: the iPhone if it is unlocked, else a
+  Watch that is worn and unlocked, else the iPhone (Apple, "Taking advantage of notification forwarding"). Never
+  switch it off because the Watch has a workout: until 2026-12-26 it was, and since a workout started on the iPhone
+  opens Huddle on the Watch, one lying on a table or a dead one left Nate with no alert at all.
+  - With Huddle on screen on the Watch, `WatchDelegate` keeps the iPhone's alert quiet only within 3 seconds of the
+    Watch's own tap. On the watch face both can come. Two are better than none.
+  - A set, a pause, a skip or a finish on the Watch takes back what the frozen page left (`WatchLink.removeAlerts`).
+- **The card on a locked iPhone is late, and only the alert is on time.** iOS redraws a stale card a minute or two after
+  `staleAt` (developers' reports; Nate saw the same with "Ready"), and it runs no animations on an Always On screen, so
+  the bar moves in jumps there. Apple has no way to change a card at a set time while the app is stopped.
 - **Health** (`HealthWorkout.swift`): one workout per training session, saved from the Watch if it lasted a minute. It
   is what keeps the Watch app running with the wrist down. The iPhone's own session (`WorkoutSessionPlugin`), for
   timed routines, never saves one. What the iPhone saves later, and how it leaves out the Watch's: "Saving workouts to

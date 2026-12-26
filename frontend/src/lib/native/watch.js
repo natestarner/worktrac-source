@@ -37,7 +37,7 @@ async function call(what, run) {
 
 /**
  * Calls `onChange` with what native holds, now and whenever it changes:
- * { installed, login, runningUntil, sets, routines, finished }. Returns a function that stops it.
+ * { installed, login, sets, routines, finished }. Returns a function that stops it.
  */
 export function listenForWatch(onChange) {
   if (!available()) return () => {};

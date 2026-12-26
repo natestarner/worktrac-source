@@ -18,14 +18,24 @@ struct WatchItem: Codable, Equatable {
     var edit: WatchEdit?
     var routine: WatchRoutine?
     var finish: WatchFinish?
-    /// Whether a workout is running on the Watch, so the iPhone leaves the "rest's up" to it.
-    var running: WatchRunning?
     var recording: WatchRecording?
 
     /// Names this version of it: how the iPhone says what it has stored.
     var receipt: String { "\(key)#\(rev)" }
 
     static let messageKey = "item"
+
+    /// Whether this makes an alert waiting on the iPhone old news: they have logged, moved the routine on or
+    /// finished on the Watch since, so the Watch says what comes next. `kind` and `personId` are what the page
+    /// put in the notification (lib/native/notifications.js), `since` when the thing it is about began.
+    func replacesAlert(_ kind: String, personId: Int, since: Double) -> Bool {
+        if let finish = finish { return finish.personId == personId && finish.endedAt > since }
+        if kind == "rest", let set = set { return !set.undone && set.personId == personId && set.loggedAt > since }
+        if kind == "step", let routine = routine {
+            return routine.personId == personId && max(routine.ended ?? 0, routine.timed?.lastActionAt ?? 0) > since
+        }
+        return false
+    }
 }
 
 struct WatchSet: Codable, Equatable {
@@ -112,11 +122,6 @@ struct TimedState: Codable, Equatable {
 struct WatchFinish: Codable, Equatable {
     let personId: Int
     let endedAt: Double
-}
-
-struct WatchRunning: Codable, Equatable {
-    let on: Bool
-    let at: Double
 }
 
 /// A workout the Watch put in Apple Health, or is still running. The iPhone saves finished workouts there too

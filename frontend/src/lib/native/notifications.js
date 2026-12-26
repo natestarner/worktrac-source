@@ -69,7 +69,7 @@ export async function ensureRestNotificationPermission() {
   }
 }
 
-// items: [{ personId, at: Date, name }]. Replaces whatever rest notifications were pending.
+// items: [{ personId, at: Date, since: epoch ms the rest began, name }]. Replaces whatever rest notifications were pending.
 export async function scheduleRestNotifications(items) {
   if (!isNativeApp()) return;
   try {
@@ -83,7 +83,8 @@ export async function scheduleRestNotifications(items) {
         body: item.name ? `${item.name}, time for your next set.` : 'Time for your next set.',
         sound: BEEP,
         schedule: { at: item.at, allowWhileIdle: true },
-        extra: { kind: REST_KIND, personId: item.personId },
+        // A number, and `since`: how a set logged on the Watch meanwhile takes this back (WatchLink.swift).
+        extra: { kind: REST_KIND, personId: Number(item.personId), since: item.since },
       })),
     });
     note(`scheduled ${items.length}`);
@@ -107,14 +108,15 @@ export async function cancelRestNotifications() {
 
 // The timed routine player's step alerts: one at each step change still to come while Huddle is in
 // the background (phase 4), the way "Rest's up" is. items: [{ at: epoch ms, title, body }].
-// Replaces whatever step alerts were pending, so pause, skip and +30s simply schedule again.
+// `personId` is whose routine it is when they do it alone. Replaces whatever step alerts were pending, so pause, skip and +30s simply schedule again.
 // Failures lose nothing: the player is wall-clock and right the moment it is looked at.
-export async function scheduleStepAlerts(items) {
+export async function scheduleStepAlerts(items, personId = null) {
   if (!isNativeApp()) return;
   try {
     const { LocalNotifications: notifications } = await plugin();
     await cancelPending(notifications, STEP_KIND);
     const list = items.slice(0, MAX_STEP_ALERTS);
+    const since = Date.now();
     if (list.length === 0) return;
     await notifications.schedule({
       notifications: list.map((item, index) => ({
@@ -124,7 +126,7 @@ export async function scheduleStepAlerts(items) {
         sound: BEEP,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
         // `at` lets the native side clear each one as the next arrives (LiveActivityPlugin.swift).
-        extra: { kind: STEP_KIND, at: item.at },
+        extra: { kind: STEP_KIND, at: item.at, ...(personId == null ? {} : { personId: Number(personId), since }) },
       })),
     });
     note(`scheduled ${list.length} step alerts`);

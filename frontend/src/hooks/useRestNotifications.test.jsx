@@ -31,7 +31,7 @@ describe('restNotificationsFor', () => {
       people,
       NOW
     );
-    expect(items).toEqual([{ personId: '1', at: new Date(NOW + 60_000), name: 'Nate' }]);
+    expect(items).toEqual([{ personId: '1', at: new Date(NOW + 60_000), since: NOW - 30_000, name: 'Nate' }]);
   });
 
   it('skips a person who turned the rest timer off, a capped timer, and one already full', () => {
@@ -50,7 +50,7 @@ describe('restNotificationsFor', () => {
   // A person missing from /me's people (a stale timer, a removed person) still gets a nudge, unnamed.
   it('still nudges for a timer whose person is not in the list', () => {
     const items = restNotificationsFor({ 9: { startedAt: NOW, targetSeconds: 60 } }, people, NOW);
-    expect(items).toEqual([{ personId: '9', at: new Date(NOW + 60_000), name: null }]);
+    expect(items).toEqual([{ personId: '9', at: new Date(NOW + 60_000), since: NOW, name: null }]);
   });
 });
 
@@ -80,7 +80,7 @@ describe('useRestNotifications', () => {
 
     setVisibility('hidden');
     expect(scheduleRestNotifications).toHaveBeenCalledWith([
-      { personId: '1', at: new Date(NOW + 60_000), name: 'Nate' },
+      { personId: '1', at: new Date(NOW + 60_000), since: NOW - 30_000, name: 'Nate' },
     ]);
 
     setVisibility('visible');

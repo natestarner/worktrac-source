@@ -322,7 +322,7 @@ describe('rest notifications', () => {
       ],
     });
 
-    await scheduleRestNotifications([{ personId: 1, at, name: 'Nate' }]);
+    await scheduleRestNotifications([{ personId: '1', at, since: 1000, name: 'Nate' }]);
 
     // Only OUR earlier nudge is cancelled; anything else the app ever schedules is left alone.
     expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 700000001 }] });
@@ -333,7 +333,7 @@ describe('rest notifications', () => {
       body: 'Nate, time for your next set.',
       sound: 'step.wav',
       schedule: { at },
-      extra: { kind: 'rest', personId: 1 },
+      extra: { kind: 'rest', personId: 1, since: 1000 },
     });
   });
 
@@ -389,11 +389,11 @@ describe('step alerts (the timed routine player)', () => {
         { id: 700000001, extra: { kind: 'rest' } },
       ],
     });
-    await scheduleStepAlerts([{ at, title: 'Plank', body: '0:30' }]);
+    await scheduleStepAlerts([{ at, title: 'Plank', body: '0:30' }], 7);
     expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 690000000 }] });
     const [{ notifications }] = plugins.schedule.mock.calls[0];
     expect(notifications).toEqual([
-      expect.objectContaining({ title: 'Plank', body: '0:30', sound: 'step.wav', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at } }),
+      expect.objectContaining({ title: 'Plank', body: '0:30', sound: 'step.wav', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at, personId: 7, since: expect.any(Number) } }),
     ]);
   });
 

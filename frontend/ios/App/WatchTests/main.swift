@@ -54,13 +54,10 @@ func tooBig(_ value: Any) -> [Int] {
 
 print("Watch: whole numbers fit the 32 bits of a Series 8 and older")
 var small = fresh(plan(at: t0))
-small.setRunning(true, now: t0 + 500)
 small.start(small.person!.routines[0], for: 7, now: t0 + 1000)
 small.log(small.draft(7), for: 7, now: t0 + 2000)
 small.undo(7)
 small.log(small.draft(7), for: 7, now: t0 + 3000)
-small.setRunning(false, now: t0 + 3500)
-check(small.outbox.filter { $0.running != nil }.map { $0.running!.on } == [false], "only the latest word on running is sent")
 small.finish(7, now: t0 + 4000)
 small.start(small.person!.routines[1], for: 7, now: t0 + 5000)
 small.play(7, now: t0 + 16_000) { $0.done($1) }
@@ -630,22 +627,22 @@ check(q.next(login: "1:2")!.send == .save(item("c", undone: true).set!), "an Und
 _ = q.receive(item("d"))
 _ = q.answer("d", .save(item("d").set!), status: 400, body: nil)
 check(!shown(&q).isEmpty && q.next(login: "1:2")?.key == "c", "refused: left for the page, and the rest go on")
-_ = q.receive(WatchItem(key: "running:a", login: "1:2", running: WatchRunning(on: true, at: t0)))
-check(q.running?.on == true && q.entries.count == 3, "running is a fact, not an entry")
+check(q.receive(WatchItem(key: "other:a", login: "1:2")) && q.entries.count == 3 && q.receipts.contains("other:a#0"), "one it doesn't know is answered, never kept")
 
-print("iPhone: who says rest's up")
-let minute = 60_000.0
-func until(_ q: WatchQueue, _ reachable: Bool, _ minutes: Double) -> Double? {
-    q.runsWorkoutUntil(reachable: reachable, now: t0 + minutes * minute).map { ($0 - t0) / minute }
+print("iPhone: whose alert is old news")
+let resting = item("r", t0 + 1000)
+check(resting.replacesAlert("rest", personId: resting.set!.personId, since: t0), "a set on the Watch since: the Watch has the new rest")
+check(!resting.replacesAlert("rest", personId: resting.set!.personId, since: t0 + 2000), "an older one that arrives late takes nothing")
+check(!resting.replacesAlert("rest", personId: 99, since: t0) && !resting.replacesAlert("step", personId: resting.set!.personId, since: t0), "nor somebody else's, nor a routine's")
+check(!item("r", t0 + 1000, undone: true).replacesAlert("rest", personId: resting.set!.personId, since: t0), "an undone one started no rest")
+func moved(_ at: Double) -> WatchItem {
+    let run = RoutineRun(key: "k", routineId: 3, routineName: nil, startedAt: nil, groupKey: nil)
+    return WatchItem(key: "k", login: "1:2", routine: WatchRoutine(personId: 7, run: run, index: 0, loggedSteps: [], startedOnWatch: false,
+        timed: TimedState(segStartedAt: at, startedAt: t0, lastActionAt: at)))
 }
-check(until(WatchQueue(), true, 0) == nil, "no workout there: the iPhone")
-check(until(q, true, 60) == 180, "reachable: the Watch, however long ago it started")
-check(until(q, true, 180) == nil, "but never for more than three hours")
-check(until(q, false, 5) == 10 && until(q, false, 10) == nil, "dead or out of range: the iPhone, ten minutes after it was last heard")
-q.heard(now: t0 + 30 * minute)
-check(until(q, false, 35) == 40 && until(q, false, 41) == nil, "a set from it counts as hearing it")
-_ = q.receive(WatchItem(key: "running:b", login: "1:2", running: WatchRunning(on: false, at: t0 + 31 * minute)))
-check(until(q, true, 32) == nil, "ended there: the iPhone at once")
+check(moved(t0 + 5000).replacesAlert("step", personId: 7, since: t0) && !moved(t0 - 1).replacesAlert("step", personId: 7, since: t0), "a routine paused or skipped on the Watch since")
+let over = WatchItem(key: "f", login: "1:2", finish: WatchFinish(personId: 7, endedAt: t0 + 5000))
+check(over.replacesAlert("rest", personId: 7, since: t0) && over.replacesAlert("step", personId: 7, since: t0), "finished there: neither")
 
 print("iPhone: a set corrected on the Watch")
 func corrected(_ key: String, _ weight: Double, rev: Int) -> WatchItem {
