@@ -233,6 +233,8 @@ function Playing() {
     </Button>
   ) : null;
 
+  const insteadOf = !together && onStep ? view.step?.insteadOf : null;
+
   function showVideo() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
@@ -308,8 +310,6 @@ function Playing() {
                     {view.step.note}
                   </span>
                 )}
-                {!together && view.step?.insteadOf && <span className="player-instead">Instead of {view.step.insteadOf}</span>}
-                {swapButton}
               </div>
               {focusVideo && !locked && <IconButton icon={IconPlay} label="Show how-to video" onClick={showVideo} />}
             </>
@@ -326,10 +326,15 @@ function Playing() {
                   </span>
                 </Button>
               )}
-              {swapButton}
             </>
           )}
         </div>
+        {(swapButton || insteadOf) && (
+          <div className="player-now-under">
+            {insteadOf && <span className="player-instead">Instead of {insteadOf}</span>}
+            {swapButton}
+          </div>
+        )}
 
         <Clock view={view} countUp={countUp} together={together} personOf={personOf} sweeping={sweeping} following={following} />
         <div className="player-stage-spacer" aria-hidden="true" />

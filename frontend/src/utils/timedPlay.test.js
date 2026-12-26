@@ -443,3 +443,12 @@ describe('rounds and check-ins', () => {
     expect(end(run(), T0 + s(10)).finished).toBeFalsy();
   });
 });
+
+describe('dropping out and coming back', () => {
+  it('keeps the tiles in the order they were', () => {
+    const three = run([1, 2, 3].map((personId) => ({ personId, runKey: `r${personId}` })));
+    const back1 = addPerson(removePerson(three, 1, AT_STEP_1), { personId: 1, runKey: 'r1' }, AT_STEP_1 + s(5));
+    expect(back1.people.map((p) => p.personId)).toEqual([1, 2, 3]);
+    expect(back1.people[0].to).toBeNull();
+  });
+});

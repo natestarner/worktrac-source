@@ -1,6 +1,6 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
-import { doingAt, swapSteps } from './stepAlternatives';
+import { asInstead, doingAt, swapSteps } from './stepAlternatives';
 import { MAIN, sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
@@ -321,7 +321,7 @@ export function swapRounds(run, personId, indexes, instead) {
 // (null: not kept). Discarding the routine keeps nothing.
 export function keepInstead(run, personId, stepId, instead) {
   const { [stepId]: _before, ...rest } = run.keep?.[personId] ?? {};
-  return { ...run, keep: { ...(run.keep ?? {}), [personId]: instead ? { ...rest, [stepId]: instead } : rest } };
+  return { ...run, keep: { ...(run.keep ?? {}), [personId]: instead ? { ...rest, [stepId]: asInstead(instead) } : rest } };
 }
 
 // A line's own setting (its weight split by round), kept beside its rounds' edits.

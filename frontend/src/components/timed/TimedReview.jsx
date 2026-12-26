@@ -474,7 +474,7 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
             heading={heading}
             repeats={repeats}
             rounds={rounds}
-            count={sectionLines.length}
+            count={new Set(sectionLines.map((l) => l.base)).size}
           >
             {sectionLines.map((line) => (
               <ReviewLine
@@ -674,15 +674,17 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             {context}
           </>
         }
+        end={
+          open.length > 0 && (
+            <Button variant="ghost" size="sm" className="review-swap" onClick={onSwap}>
+              <IconSwap size={16} />
+              Swap
+            </Button>
+          )
+        }
       >
         {line.insteadOf && <span className="routine-step-muscles">Instead of {line.insteadOf}</span>}
       </StepSheetHead>
-      {open.length > 0 && (
-        <Button variant="ghost" size="sm" className="review-swap" onClick={onSwap}>
-          <IconSwap size={16} />
-          Swap
-        </Button>
-      )}
 
       {open.some(needsNumbers) && (
         <p className="review-sheet-hint">Fill in what you know. A blank saves as not recorded.</p>
@@ -710,7 +712,8 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       )}
       {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
-        const label = many ? `Round ${i + 1}` : line.timed ? 'Time' : 'Reps';
+        // Its own number: a swap can leave a line with rounds 2 and 3.
+        const label = many ? `Round ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
           return (
             <div key={row.index} className="review-field-row">

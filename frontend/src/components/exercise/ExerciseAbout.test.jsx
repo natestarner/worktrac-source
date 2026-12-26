@@ -45,7 +45,7 @@ describe('ExerciseAboutStrip', () => {
   it('puts the actions in their own row under the About line', () => {
     const { container } = renderStrip(BENCH);
     const strip = container.querySelector('.exercise-strip');
-    expect(strip.firstElementChild.className).toContain('exercise-strip-about');
+    expect(strip.firstElementChild.firstElementChild.className).toContain('exercise-strip-about');
     expect(strip.lastElementChild.className).toBe('exercise-strip-actions');
     expect(strip.lastElementChild.textContent).toBe('Customize this exercise');
   });
