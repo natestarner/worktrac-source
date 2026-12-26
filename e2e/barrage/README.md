@@ -19,14 +19,31 @@ handful of sets, one assertion each. The barrage runs **five years of History** 
 node e2e/barrage/barrage.mjs --target lower --tier quick      # ~20 min
 node e2e/barrage/barrage.mjs --target lower --tier standard   # ~1 h
 node e2e/barrage/barrage.mjs --target lower --tier full       # ~2-3 h
+node e2e/barrage/barrage.mjs --target lower --tier scale      # ~30 min; needs the test-support key (below)
 node e2e/barrage/barrage.mjs --target local --tier standard   # this worktree's stack
 node e2e/barrage/barrage.mjs --watch-deploy                   # through the next lower deploy
 node e2e/barrage/barrage.mjs --help
 ```
 
-Exit code: 0 no failures, 1 failures, 2 couldn't run. The report is written to
+Exit code: 0 for YES, 1 for NO (or INCOMPLETE on lower), 2 couldn't run. The report is written to
 `e2e/barrage-reports/<run>/report.md` (gitignored), with `results.json` and failure screenshots
 beside it.
+
+## The verdict
+
+Every report opens with one word:
+
+- **YES**: every check passed, and every number the run owed arrived under its limit.
+- **NO**: a check failed, or a number went over its limit. The lines under it say which.
+- **INCOMPLETE**: nothing failed, but something was never measured, so it isn't a yes.
+
+The limits are in `lib/limits.mjs`, each with what it is compared with: 1.5 times what lower measured
+in November 2026, or, for what no run had measured before, how long a person will wait for that tap.
+After a run on lower, turn the second kind into the first.
+
+They are lower's limits. A local run has no speed limits of its own; judge it against another local run
+with `--against <results.json>`. That is how to compare two builds: run each on the same machine, one
+after the other, never both at once.
 
 ## Tiers and suites
 
@@ -46,6 +63,21 @@ beside it.
 | `compare` | **Local:** production's build vs this one on identical data. Two parts: identical History, badges, celebration, Last time, PRs, Trends; and History requests, and PRs / Trends / summary requests, per everyday flow | | | x |
 | `cold-start` | The app opened while lower is scaled to zero | | | x |
 | `ops` | Lower's logs for the run window: the drift canary, unexpected exceptions, slow syncs, database CPU | x | x | x |
+
+**The `scale` tier** is separate: many people at once, on two households it registers for the run and
+deletes after it (a family with five years of History, and a trainer with 40 clients). It runs
+`api:bench`, `api:load` and `api:storm` from the table above on the family, and:
+
+| Suite | What it proves |
+|---|---|
+| `api:routines` | Saving, listing and starting full routines (the first time, again, after an edit), a set inside a routine against a plain one, choosing an alternative, the progress of a routine done 150 times, and the phone re-reading a workout after the Watch logged into it |
+| `api:starts` | A family of 4 and a class of 12 press Start at the same moment, five times |
+| `api:offline-burst` | 12 phones come back online together with 30 sets each, one in ten sent twice: every set saved exactly once |
+| `api:trainer` | The client list with 40 clients, and three trainers opening the app at once |
+| `api:upgrade-wave` | A release changed History's format (`HistoryEpoch.FORMAT_VERSION`), so 40 phones download all of it again, over a minute and then within five seconds, while somebody keeps logging sets |
+
+It simulates what the app does with a slow server: gives up after 15 seconds, tries a read twice more,
+replays a write until it is answered. If 25 requests in a row fail it stops the whole run.
 
 The browser matrix (each scenario in a fresh profile, ending with "the app's **persisted** History
 equals `GET /history` for every person, once the outbox is empty"):
@@ -82,6 +114,11 @@ The account must be **dedicated to testing**. The barrage writes to it and clean
 but it is meant to hold years of synthetic History. `--seed` imports five years of daily workouts
 into it once (three imports, two years each, throttled per account). The run refuses to start on an
 account with fewer than 1,500 workouts.
+
+**The `scale` tier on lower** needs no account but lower's test-support key, which registers its
+households. Run it from GitHub: Actions, "Lower barrage", Run workflow. GitHub holds the key, the
+answer is on the run's page, and Cancel stops it and deletes the households. From a PC, put the key in
+`barrage.env` as `BARRAGE_TEST_SUPPORT_KEY`.
 
 **Local** needs no credentials: the barrage registers a throwaway account through the test-support
 endpoint and seeds it. It serves production builds itself on this worktree's frontend port, so
@@ -122,7 +159,11 @@ Every one of these cost real time on 2026-09-26.
   production's build as well. Slow must not read as broken.
 - **It never sends a valid History drift report.** A drift report writes the one log line that
   means a real bug, so `ops` treats any `History drift:` line in the window as a failure.
-- **Cleanup always runs.** It deletes the sets written since the run started (in the workouts it
+- **Nothing reaches a real inbox, phone or card.** The scale households use `huddle+e2e-barrage-…`
+  addresses, which lower never emails, and a plan set through test support, not a payment.
+- **The scale households are deleted whole**, also after Ctrl+C or a cancelled workflow. If a run is
+  killed outright, `--clean-up <its report folder>` deletes them; lower's own sweep does after 14 days.
+- **Cleanup always runs.** On the standing account it deletes the sets written since the run started (in the workouts it
   touched and any workout started since), the people and exercises it added, and ends the live
   workout. Empty past workouts it created can't be deleted (no endpoint); they hold no sets, so
   History never shows them.
@@ -156,6 +197,9 @@ then every check.
 
 ## Limits
 
+- **A yes on lower is a yes for the database and the queries, not for production's server.** Both
+  databases are the same size, but lower's server has twice production's CPU and memory, and it sleeps
+  when idle while production never does.
 - It is not Safari on an iPhone. Before a release that touches offline behavior, also check by hand
   on a phone: History, a long scroll, a set logged in airplane mode, and a cold open in airplane mode.
 - `compare` needs the local stack; `cold-start` needs lower otherwise idle so it can scale to zero,
@@ -181,5 +225,6 @@ block in `suites/browser.mjs`. Rules for writing one:
 - Record every workout you write to with `cleanup.touch(id)`.
 - Add it to `CORE_SCENARIOS` / `WEBKIT_STANDARD` in `barrage.mjs` if the quicker tiers should run it.
 
-An API check goes in `suites/api.mjs` against `Device` + `expectEqual`. Keep the rules above; each
+An API check goes in `suites/api.mjs` against `Device` + `expectEqual`; one about many people at once in
+`suites/scale.mjs`, with its number passed to `report.measure` and a limit in `lib/limits.mjs`. Keep the rules above; each
 was a real false result once.

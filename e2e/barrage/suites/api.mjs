@@ -158,9 +158,13 @@ export async function bench({ api, report, cleanup, runs = 10 }) {
   const have = Object.fromEntries(Object.entries(dev.months).map(([m, v]) => [m, v.fp]));
   const time = async (n, fn) => { const out = []; for (let i = 0; i < n; i += 1) out.push(await fn(i)); return out; };
   const rows = [];
-  const add = (label, xs) => rows.push([label, ms(median(xs)), ms(p95(xs)), String(xs.length)]);
-  add('full sync (holding nothing)', await time(runs, async () => (await api.req('POST', url, { have: {} })).ms));
-  add('nothing changed (reload / warm)', await time(runs, async () => (await api.req('POST', url, { have })).ms));
+  const add = (key, label, xs) => { report.measure(key, median(xs)); rows.push([label, ms(median(xs)), ms(p95(xs)), String(xs.length)]); };
+  add('bench.full', 'full sync (holding nothing)', await time(runs, async () => {
+    const r = await api.req('POST', url, { have: {} });
+    report.measure('bench.historyKb', r.bytes / 1024);
+    return r.ms;
+  }));
+  add('bench.unchanged', 'nothing changed (reload / warm)', await time(runs, async () => (await api.req('POST', url, { have })).ms));
   const bench = await api.exerciseId('Barbell Bench Press');
   const scopedT = []; const ordinaryT = [];
   for (let i = 0; i < runs; i += 1) {
@@ -174,15 +178,15 @@ export async function bench({ api, report, cleanup, runs = 10 }) {
     for (const [m, c] of Object.entries(r2.body.changed ?? {})) have[m] = c.fp;
     ordinaryT.push(r2.ms);
   }
-  add('after a logged set, scoped (what the app sends)', scopedT);
-  add('after a logged set, ordinary', ordinaryT);
+  add('bench.scoped', 'after a logged set, scoped (what the app sends)', scopedT);
+  add('bench.ordinary', 'after a logged set, ordinary', ordinaryT);
   const keys = Object.keys(have).sort();
   const one = { ...have, [keys[Math.floor(keys.length / 2)]]: 'stale' };
-  add(`one old month stale (${keys[Math.floor(keys.length / 2)]})`, await time(runs, async () => (await api.req('POST', url, { have: one })).ms));
+  add('bench.oldMonth', `one old month stale (${keys[Math.floor(keys.length / 2)]})`, await time(runs, async () => (await api.req('POST', url, { have: one })).ms));
   const wide = { ...have };
   for (const m of [...keys.slice(0, 2), ...keys.slice(-2)]) wide[m] = 'stale';
-  add('oldest + newest stale (widest range load)', await time(runs, async () => (await api.req('POST', url, { have: wide })).ms));
-  add('GET /history (older app builds)', await time(Math.max(3, runs / 2), async () => (await api.req('GET', `/api/people/${api.personId}/history`)).ms));
+  add('bench.widest', 'oldest + newest stale (widest range load)', await time(runs, async () => (await api.req('POST', url, { have: wide })).ms));
+  add('bench.history', 'GET /history (older app builds)', await time(Math.max(3, runs / 2), async () => (await api.req('GET', `/api/people/${api.personId}/history`)).ms));
   await api.req('POST', `/api/people/${api.personId}/sessions/live/end`);
   report.table('API timings (this History)', ['Request', 'median', 'p95', 'n'], rows);
   report.record(S, 'timings recorded', 'info', rows.map((r) => `${r[0]} ${r[1]}`).join('; '));
@@ -198,15 +202,15 @@ async function statsBench({ api, report, runs, bench }) {
   const zone = 'zone=America%2FNew_York';
   const rows = [];
   const requests = [
-    ['GET /prs', `/api/people/${P}/prs`],
-    ['GET /trends/overview (12wk)', `/api/people/${P}/trends/overview?weeks=12&${zone}`],
-    ['GET /trends/overview (All)', `/api/people/${P}/trends/overview?weeks=260&${zone}`],
-    ['GET /trends/exercises/{bench} (12wk)', `/api/people/${P}/trends/exercises/${bench}?weeks=12&${zone}`],
-    ['GET /trends/exercises/{bench} (All)', `/api/people/${P}/trends/exercises/${bench}?weeks=260&${zone}`],
-    ['GET /exercises/{bench}/records', `/api/people/${P}/exercises/${bench}/records?${zone}`],
-    ['GET /exercises/{bench}/summary', `/api/people/${P}/exercises/${bench}/summary`],
+    ['bench.prs', 'GET /prs', `/api/people/${P}/prs`],
+    ['bench.overview12', 'GET /trends/overview (12wk)', `/api/people/${P}/trends/overview?weeks=12&${zone}`],
+    ['bench.overviewAll', 'GET /trends/overview (All)', `/api/people/${P}/trends/overview?weeks=260&${zone}`],
+    ['bench.trend12', 'GET /trends/exercises/{bench} (12wk)', `/api/people/${P}/trends/exercises/${bench}?weeks=12&${zone}`],
+    ['bench.trendAll', 'GET /trends/exercises/{bench} (All)', `/api/people/${P}/trends/exercises/${bench}?weeks=260&${zone}`],
+    ['bench.records', 'GET /exercises/{bench}/records', `/api/people/${P}/exercises/${bench}/records?${zone}`],
+    ['bench.summary', 'GET /exercises/{bench}/summary', `/api/people/${P}/exercises/${bench}/summary`],
   ];
-  for (const [label, path] of requests) {
+  for (const [key, label, path] of requests) {
     const out = [];
     let bytes = null;
     for (let i = 0; i < runs; i += 1) {
@@ -214,6 +218,7 @@ async function statsBench({ api, report, runs, bench }) {
       if (r.status !== 200) { rows.push([label, `status ${r.status}`, '', '', '']); out.length = 0; break; }
       out.push(r.ms); bytes = r.bytes;
     }
+    if (out.length) report.measure(key, median(out));
     if (out.length) rows.push([label, ms(median(out)), ms(p95(out)), String(out.length), bytes == null ? '?' : `${(bytes / 1024).toFixed(1)} KB`]);
   }
   report.table('API timings: PRs, Trends and the Log summary (this History)', ['Request', 'median', 'p95', 'n', 'body (uncompressed)'], rows);
@@ -256,6 +261,7 @@ export async function realistic({ api, report, cleanup, seconds = 120 }) {
     try { await d.sync(); expectEqual(d, truth, 'after the realistic run'); } catch (e) { converged = false; errors.push(e.message); }
   }
   const retries = [lifter, ...others].reduce((n, d) => n + d.retried503, 0);
+  for (const [k, xs] of Object.entries(lat)) report.measure(`load.${k}`, p95(xs));
   report.table('Realistic household load', ['Request', 'median', 'p95', 'max', 'n'],
     Object.entries(lat).map(([k, xs]) => [k, ms(median(xs)), ms(p95(xs)), ms(Math.max(...xs)), String(xs.length)]));
   report.record(S, `realistic household load (${seconds}s): every device converged`, converged && !errors.length ? 'pass' : 'fail',

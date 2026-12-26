@@ -19,6 +19,8 @@ export class Report {
     this.results = [];
     this.notes = [];
     this.tables = [];
+    this.measures = {}; // what lib/limits.mjs judges
+    this.verdict = null;
     this.startedAt = new Date();
     mkdirSync(dir, { recursive: true });
     this.shotsDir = path.join(dir, 'screenshots');
@@ -31,6 +33,10 @@ export class Report {
     this.results.push(row);
     log(`${ICON[status].padEnd(4)} [${suite}] ${check}${detail ? ` -- ${String(detail).split('\n')[0].slice(0, 220)}` : ''}`);
     return row;
+  }
+
+  measure(key, value) {
+    if (value != null && Number.isFinite(value)) this.measures[key] = value;
   }
 
   note(text) {
@@ -61,6 +67,23 @@ export class Report {
     lines.push(`- Suites: ${this.meta.suites.join(', ')}`);
     lines.push(`- Engines: ${this.meta.engines.join(', ')}`);
     lines.push('');
+    if (this.verdict) {
+      const v = this.verdict;
+      lines.push(`## Verdict: ${v.answer}`);
+      lines.push('');
+      lines.push(`${v.says[0].toUpperCase()}${v.says.slice(1)}.`);
+      lines.push('');
+      for (const x of v.over) lines.push(`- Over its limit: ${x}`);
+      for (const x of v.failed) lines.push(`- Failed: ${x}`);
+      for (const x of v.missing) lines.push(`- Not measured: ${x}`);
+      if (v.over.length + v.failed.length + v.missing.length) lines.push('');
+      if (v.rows.length) {
+        lines.push('| Measured | Result | Limit | Compared with | |');
+        lines.push('|---|---|---|---|---|');
+        for (const row of v.rows) lines.push(`| ${row.join(' | ')} |`);
+        lines.push('');
+      }
+    }
     lines.push(`**${c.fail ? 'FAILURES' : 'No failures'}** -- ${c.pass} pass, ${c.fail} fail, ${c.warn} warn, ${c.skip} skip`);
     lines.push('');
     const failing = this.results.filter((r) => r.status === 'fail' || r.status === 'warn');
@@ -100,7 +123,7 @@ export class Report {
       lines.push('');
     }
     writeFileSync(path.join(this.dir, 'report.md'), lines.join('\n'));
-    writeFileSync(path.join(this.dir, 'results.json'), JSON.stringify({ meta: this.meta, startedAt: this.startedAt, finishedAt, counts: c, results: this.results, tables: this.tables, notes: this.notes }, null, 1));
+    writeFileSync(path.join(this.dir, 'results.json'), JSON.stringify({ meta: this.meta, startedAt: this.startedAt, finishedAt, verdict: this.verdict, measures: this.measures, counts: c, results: this.results, tables: this.tables, notes: this.notes }, null, 1));
     return path.join(this.dir, 'report.md');
   }
 }
