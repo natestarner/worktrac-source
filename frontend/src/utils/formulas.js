@@ -129,6 +129,21 @@ export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlie
   };
 }
 
+// The same, for a set with a target (Nate, 2026-12-25: "if a set has a target, default to using that no
+// matter what. If it doesn't, use what they did last time like it does today"). `usual` is what
+// computePrefillDraft says, or null while the screen doesn't know last time yet; `target` is this set's
+// (timedSteps.js#targetForNextSet), or null. Each half on its own: a target of reps alone still takes its
+// weight from last time, and a half nobody knows stays blank.
+export function prefillWithTarget(usual, target, defaultUnit) {
+  if (!target) return usual;
+  const { weight = null, reps = null, durationSeconds = null } = usual ?? {};
+  return {
+    weight: target.targetWeight != null ? convertWeight(Number(target.targetWeight), target.targetUnit || 'lb', defaultUnit) : weight,
+    reps: target.targetReps ?? reps,
+    durationSeconds,
+  };
+}
+
 // Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of
 // them has none, and a load of 0 is only "bodyweight", so without reps it says nothing either: it stood
 // as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Mirrors

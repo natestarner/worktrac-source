@@ -5,13 +5,16 @@ import RoutineRunCard from './RoutineRunCard';
 const names = ['Bench Press', 'Overhead Press', 'Dips'];
 const catalog = [{ id: 1, name: 'Barbell Bench Press', imageKey: 'barbell-bench-press' }];
 
+// utils/routineProgress.js's answer, one set each unless `sets` says otherwise.
+const progress = (p) => ({ sets: p.done.map((isDone) => ({ logged: isDone ? 1 : 0, of: null })), ...p });
+
 function card(props = {}, exerciseNames = names) {
   const exercises = exerciseNames.map((exerciseName, i) => ({ exerciseId: i + 1, exerciseName }));
   return (
     <RoutineRunCard
       routine={{ id: 9, name: 'Push Day', exercises }}
       index={0}
-      progress={{ done: exercises.map(() => false), skipped: exercises.map(() => false), nextIndex: 1 }}
+      progress={progress({ done: exercises.map(() => false), skipped: exercises.map(() => false), nextIndex: 1 })}
       catalog={catalog}
       barHasNext
       onJump={vi.fn()}
@@ -22,15 +25,25 @@ function card(props = {}, exerciseNames = names) {
   );
 }
 
-const ending = (done, skipped = done.map(() => false)) => ({ index: done.length - 1, progress: { done, skipped, nextIndex: null } });
+const ending = (done, skipped = done.map(() => false)) => ({ index: done.length - 1, progress: progress({ done, skipped, nextIndex: null }) });
 const next = () => screen.getByRole('button', { name: 'Next exercise' });
 const end = () => screen.getByRole('button', { name: /^(End|Finish) routine$/ });
 const checks = () => [...document.querySelectorAll('.routine-run-check')];
 
 describe('RoutineRunCard', () => {
+  it('counts a target’s sets in the check’s corner until they are all in, and says so in words', () => {
+    const sets = [{ logged: 3, of: 3 }, { logged: 1, of: 3 }, { logged: 0, of: 1 }];
+    render(card({ index: 1, progress: progress({ done: [true, false, false], skipped: [false, false, false], nextIndex: 2, sets }) }));
+    expect([...document.querySelectorAll('.routine-run-sets')].map((el) => el.textContent)).toEqual(['1/3', '×1']);
+    expect(checks()).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Bench Press, done' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Overhead Press, 1 of 3 sets' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dips, 1 set' })).toBeInTheDocument();
+  });
+
   it('names each picture by the routine\'s name for it and its status, and jumps to it', () => {
     const onJump = vi.fn();
-    render(card({ index: 2, onJump, progress: { done: [true, false, false], skipped: [false, true, false], nextIndex: null } }));
+    render(card({ index: 2, onJump, progress: progress({ done: [true, false, false], skipped: [false, true, false], nextIndex: null }) }));
 
     const row = within(screen.getByTestId('routine-pills'));
     expect(row.getByRole('button', { name: 'Bench Press, done' })).toBeInTheDocument();
@@ -98,10 +111,10 @@ describe('RoutineRunCard', () => {
   });
 
   it('animates a check only for a set logged while it is on screen', () => {
-    const { rerender } = render(card({ progress: { done: [true, false, false], skipped: [false, false, false], nextIndex: 1 } }));
+    const { rerender } = render(card({ progress: progress({ done: [true, false, false], skipped: [false, false, false], nextIndex: 1 }) }));
     expect(checks()[0]).not.toHaveClass('routine-run-check--new');
 
-    rerender(card({ index: 1, progress: { done: [true, true, false], skipped: [false, false, false], nextIndex: 2 } }));
+    rerender(card({ index: 1, progress: progress({ done: [true, true, false], skipped: [false, false, false], nextIndex: 2 }) }));
     expect(checks()[0]).not.toHaveClass('routine-run-check--new');
     expect(checks()[1]).toHaveClass('routine-run-check--new');
   });

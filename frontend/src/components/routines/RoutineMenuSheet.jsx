@@ -1,12 +1,10 @@
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
-import { showsTargets } from './routineDraft';
 
 // A routine card's ⋯ (the routines list hand-off): Copy to…, Edit, See report and Delete, Delete last
 // and set apart, titled with the routine's full name (the card may have cut it). Someone following a
-// family routine somebody else manages gets Set targets in place of Edit, only on a timed routine
-// (targets show only there, Nate, Dec 6), and no Delete: RoutineDto.editable is the server's own answer.
+// family routine somebody else manages gets Set targets in place of Edit, and no Delete: RoutineDto.editable is the server's own answer.
 //
 // Copy to…, Edit, Set targets and Delete are online-only writes, so offline they are greyed by
 // OfflineDisabledWrap (ReadOnlyWrap inside it, so a read-only message wins) and say why underneath;
@@ -31,7 +29,7 @@ export default function RoutineMenuSheet({
   onSeeOriginal,
 }) {
   const editable = routine.editable !== false;
-  const canSetTargets = !editable && familyAccess && showsTargets(routine);
+  const canSetTargets = !editable && familyAccess;
   // Every item closes the sheet first, so what it opens (a dialog, a page) is never under it.
   const pick = (action) => () => {
     onClose();

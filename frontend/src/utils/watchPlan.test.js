@@ -19,7 +19,7 @@ const build = (over = {}) => watchPerson({
 
 it('gives each exercise last time’s numbers in this household’s unit, never the workout in progress', () => {
   const { numbers, routines: [{ steps: [squat, plank] }] } = build();
-  expect(squat).toMatchObject({ stepId: 11, exerciseId: 1, hold: false, bodyweight: false, target: '100 lb × 5' });
+  expect(squat).toMatchObject({ stepId: 11, exerciseId: 1, hold: false, bodyweight: false, target: '100 lb × 5', sets: null, aims: [{ weight: 100, reps: 5 }] });
   expect(plank).toMatchObject({ hold: true, bodyweight: true });
   expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [], then: 2 });
   expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }], then: null });
@@ -53,7 +53,7 @@ it('has steppers and rest as the person set them, as numbers', () => {
 
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
-  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], timed: null });
+  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], timed: null });
   const timed = { active, playsTimed: true, routines: [{ ...routine, routineType: 'timed' }] };
   expect(build(timed).active).toBe(null); // everyone's, so the iPhone's
   expect(build({ ...timed, timed: { state: {} } }).active.timed).toEqual({ state: {} });
@@ -64,4 +64,18 @@ it('says where the person is in a routine, only when the Watch can run it', () =
 it('leaves out a routine with an exercise the server doesn’t know yet, and an empty one', () => {
   expect(runsOnWatch({ exercises: [{ exerciseId: 'temp-exercise-1' }] })).toBe(false);
   expect(runsOnWatch({ exercises: [] })).toBe(false);
+});
+
+it('sends how many sets a target is and what each starts from, in this household’s unit', () => {
+  const t = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'kg' });
+  const steps = [
+    { id: 11, exerciseId: 1, ...t(20, 12), targetSetCount: 2, targetSets: [t(20, 12), t(null, 10)] },
+    { id: 12, exerciseId: 2, targetSetCount: 3 },
+    { id: 13, exerciseId: 1, targetReps: 8, ownTarget: false },
+  ];
+  const [each, hold, theirs] = build({ routines: [{ ...routine, exercises: steps }] }).routines[0].steps;
+  expect(each).toMatchObject({ target: '20×12, –×10 kg', sets: 2, aims: [{ weight: expect.closeTo(44.1, 0), reps: 12 }, { weight: null, reps: 10 }] });
+  expect(hold).toMatchObject({ target: '3 sets', sets: 3, aims: [{ weight: null, reps: null }] });
+  expect(theirs.target).toBeNull();
+  expect(theirs.sets).toBeUndefined();
 });

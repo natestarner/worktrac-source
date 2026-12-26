@@ -97,12 +97,14 @@ export function formatSetSpaced(set) {
 //   135 lb × 5    both halves
 //   135 lb        a weight, reps left open
 //   5 reps        reps, weight left open
+//   BW × 5        a weight of 0 is bodyweight, as on a logged set
 //   null          no target at all -- render nothing, not an empty row
 //
 // `tight` writes it as a set's pill does ("187.5lb×10"), for a narrow tile.
 export function formatTarget({ targetWeight, targetReps, targetUnit } = {}, { tight = false } = {}) {
   const space = tight ? '' : ' ';
-  const weight = targetWeight == null ? null : `${Number(targetWeight)}${space}${targetUnit || 'lb'}`;
+  const weight =
+    targetWeight == null ? null : Number(targetWeight) === 0 ? 'BW' : `${Number(targetWeight)}${space}${targetUnit || 'lb'}`;
   if (weight && targetReps != null) return `${weight}${space}×${space}${targetReps}`;
   if (weight) return weight;
   if (targetReps != null) return `${targetReps} ${targetReps === 1 ? 'rep' : 'reps'}`;

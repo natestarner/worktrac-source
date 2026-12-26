@@ -139,7 +139,7 @@ afterEach(() => {
 const pushDayRun = {
   routine: { id: 9, name: 'Push Day', exercises: [1, 2, 3].map((exerciseId) => ({ exerciseId, exerciseName: `Lift ${exerciseId}` })) },
   index: 2,
-  progress: { done: [true, false, true], skipped: [false, true, false], nextIndex: null },
+  progress: { done: [true, false, true], skipped: [false, true, false], nextIndex: null, sets: [1, 0, 1].map((logged) => ({ logged, of: null })) },
   catalog: [],
 };
 

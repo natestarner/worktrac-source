@@ -208,15 +208,84 @@ export function targetFieldsFor(exercise) {
 // that repeats has rounds. A person who planned fewer keeps their last one going, and any past the
 // routine's rounds are ignored (whoever manages a family routine can change its rounds under them).
 export function roundTargets(step, rounds) {
+  return sectionOf(step) === MAIN ? targetsFor(step, rounds) : null;
+}
+
+// Exactly `count` targets from the list a step carries, its last one repeated; null when it has no list.
+export function targetsFor(step, count) {
   const sets = Array.isArray(step?.targetSets) ? step.targetSets : [];
-  if (sets.length < 1 || rounds < 2 || sectionOf(step) !== MAIN) return null;
-  return Array.from({ length: rounds }, (_, i) => sets[Math.min(i, sets.length - 1)]);
+  if (sets.length < 1 || !(count >= 2)) return null;
+  return Array.from({ length: count }, (_, i) => sets[Math.min(i, sets.length - 1)]);
 }
 
 // The same, and null too when every round came out alike: that is one target, however it was typed.
 export function differingTargets(step, rounds) {
-  const sets = roundTargets(step, rounds);
+  return ifDiffering(roundTargets(step, rounds));
+}
+
+export function ifDiffering(sets) {
   return sets && sets.some((s) => !sameTarget(s, sets[0])) ? sets : null;
+}
+
+// ## Targets in a self-paced routine (V180)
+//
+// A person's target there also has a number of sets (`targetSetCount`), and the `targetSets` list above
+// holds one entry per SET. Rounds and sections mean nothing on one. No number is a target kept from when
+// the routine was Timed: it is the target for every set, however many are done. A list with no number
+// (rounds, then) reads as that many sets.
+export const SETS_MAX = 20;
+export const SETS_DEFAULT = 3;
+
+export function setCountOf(step) {
+  const count = Math.floor(Number(step?.targetSetCount));
+  if (count >= 1) return Math.min(count, SETS_MAX);
+  const listed = Array.isArray(step?.targetSets) ? step.targetSets.length : 0;
+  return listed > 1 ? listed : null;
+}
+
+// What a person aims for at one step of a self-paced routine, or null for no target:
+//   { count, sets, differ }
+// `count` is the number of sets or null (above); `sets` one { targetWeight, targetReps, targetUnit } per
+// set, or the one that is for every set. Each holds only what the exercise asks for (targetFieldsFor), so a
+// target can be a number of sets and nothing more (a plank). Someone else's is never a target: a family
+// routine sends a person with none of their own its creator's reps, with `ownTarget: false`.
+export function stepTarget(step, exercise) {
+  if (!step || step.ownTarget === false) return null;
+  const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
+  const asked = (t) => ({
+    targetWeight: fields.weight ? (t.targetWeight ?? null) : null,
+    targetReps: fields.reps ? (t.targetReps ?? null) : null,
+    targetUnit: fields.weight ? (t.targetUnit ?? null) : null,
+  });
+  const count = setCountOf(step);
+  const each = ifDiffering(targetsFor(step, count)?.map(asked));
+  const sets = each ?? [asked(step)];
+  if (count == null && formatTarget(sets[0]) == null) return null;
+  return { count, sets, differ: each != null };
+}
+
+// The target for the next set at a step with `done` sets logged there, or null once every set has been
+// done (what comes after is extra, and starts as it does with no target).
+export function targetForNextSet(target, done) {
+  if (!target || (target.count != null && done >= target.count)) return null;
+  return target.sets[Math.min(done, target.sets.length - 1)];
+}
+
+// The number of sets a person aims for at a step, or null: then its first set is enough.
+export function stepSetCount(step) {
+  return step?.ownTarget === false ? null : setCountOf(step);
+}
+
+export function setsLabel(count) {
+  return plural(count, 'set', 'sets');
+}
+
+// "3 sets · 55 lb × 8", "45×12, 55×10, 65×8 lb", "3 sets · 12 reps", "3 sets"; null for no target.
+export function stepTargetText(step, exercise) {
+  const target = stepTarget(step, exercise);
+  if (!target) return null;
+  if (target.differ) return targetSetsText(target.sets, exercise);
+  return [target.count != null ? setsLabel(target.count) : null, formatTarget(target.sets[0])].filter(Boolean).join(' · ');
 }
 
 // The person's targets as text ("135 lb × 10", or every round's where they differ), or null. A Time
@@ -245,11 +314,11 @@ export function stepSummary(step, exercise, rounds = 1) {
 
 // The Log screen's Target line for a step of the routine being followed: what it shows after
 // "Target". On a timed routine the countdown's time, the person's own targets and the rest after it
-// ("6:00 · rest 1:00", "135 lb × 10 · rest 1:30", every round's where they differ); on any other routine the targets alone, as before.
-// Null when there is nothing to show. Shown, NEVER prefilled (docs/incidents/2026-08-12).
+// ("6:00 · rest 1:00", "135 lb × 10 · rest 1:30", every round's where they differ), or null when there is
+// nothing to show. Shown, never prefilled: the timed player and its review own a timed routine's numbers.
+// A self-paced routine has no such line: its target is the summary card's first page (stepTarget).
 export function formatStepTarget(step, { timed = false, restSeconds = 0, exercise = null } = {}) {
-  if (!step) return null;
-  if (!timed) return formatTarget(step);
+  if (!step || !timed) return null;
   const parts = [];
   if (countsDown(step)) parts.push(formatRestTime(step.durationSeconds));
   const sets = differingTargets(step, step.targetSets?.length ?? 1);

@@ -70,7 +70,7 @@ vi.mock('./ExerciseDetail', () => ({
   default: ({ exercise, onSetLogged, onBack }) => (
     <div data-exercise-id={exercise.id}>
       exercise-detail
-      <button onClick={onSetLogged}>mock-log-set</button>
+      <button onClick={() => onSetLogged({ tempId: 'optimistic-1' })}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
     </div>
   ),
@@ -150,6 +150,7 @@ function baseAppState(overrides = {}) {
     endRoutine: vi.fn(),
     recordRoutineStepLogged: vi.fn(),
     forgetRoutineStepsLogged: vi.fn(),
+    forgetRoutineSet: vi.fn(),
     doneEditingSession: vi.fn(),
     updateEditingSession: vi.fn(),
     // Passed down to SessionSummary's onChanged: removing an entry lowers that exercise's
@@ -302,7 +303,7 @@ describe('LogTab routine nav button placement', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-log-set' }));
 
-      expect(appState.recordRoutineStepLogged).toHaveBeenCalledWith(1);
+      expect(appState.recordRoutineStepLogged.mock.calls[0][0]).toBe(1);
     });
 
     // Removing an exercise from "This workout" says it wasn't done. Every position of that
@@ -316,7 +317,7 @@ describe('LogTab routine nav button placement', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-remove-bench' }));
 
-      expect(appState.forgetRoutineStepsLogged).toHaveBeenCalledWith([0]);
+      expect(appState.forgetRoutineStepsLogged.mock.calls[0][0]).toEqual([0]);
     });
 
     it('does not credit the current step with a set logged off-script for another exercise', () => {

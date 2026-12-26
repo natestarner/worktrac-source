@@ -38,5 +38,21 @@ it('reads a slice saved before the Watch existed', () => {
 });
 
 it('lists only the people in a routine', () => {
-  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2] } });
+  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [] } });
+});
+
+const sets = (s, list) => reducer(s, { type: 'APPLY_WATCH_ROUTINE_SETS', personId: 7, sets: list });
+const squat = (id, over) => ({ id, runKey: 'a', stepId: 11, undone: false, ...over });
+
+it('counts a set the Watch logged at its step once, however often it is offered, and not once undone', () => {
+  const one = sets(state(here), [squat('x')]);
+  expect(one.byPerson[7].routineSets).toEqual([{ id: 'x', stepId: 11 }]);
+  expect(sets(one, [squat('x')])).toBe(one);
+  expect(sets(one, [squat('x', { undone: true })]).byPerson[7].routineSets).toEqual([]);
+});
+
+it('counts none from another run, or for an exercise that is not a step', () => {
+  const s = state(here);
+  expect(sets(s, [squat('x', { runKey: 'b' }), squat('y', { stepId: null })])).toBe(s);
+  expect(sets(state(), [squat('x')]).byPerson[7].routineSets).toEqual([]);
 });

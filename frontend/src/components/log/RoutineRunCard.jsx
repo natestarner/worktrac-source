@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMultiTapGuard } from '../../hooks/useMultiTapGuard';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { stepExercise } from '../../utils/routineProgress';
+import { setsLabel } from '../../utils/timedSteps';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import ScrollArrows from '../shared/ScrollArrows';
@@ -66,6 +67,14 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
           {steps.map((step, idx) => {
             const isDone = progress.done[idx];
             const isSkipped = progress.skipped[idx];
+            const { logged, of } = progress.sets[idx];
+            const setsLeft = of != null && !isDone;
+            const status = [
+              isDone ? 'done' : setsLeft && (logged > 0 ? `${logged} of ${setsLabel(of)}` : setsLabel(of)),
+              isSkipped && 'skipped',
+            ]
+              .filter(Boolean)
+              .join(', ');
             return (
               <button
                 key={`${step.exerciseId}-${idx}`}
@@ -75,13 +84,20 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
                   if (!isRepeat(e)) onJump(idx);
                 }}
                 aria-current={idx === index ? 'step' : undefined}
-                // A check means a set was logged at that step, not that it is behind you (utils/
+                // A check means its sets were logged at that step, not that it is behind you (utils/
                 // routineProgress.js), and the status is in the name: no colour has to be seen.
-                aria-label={isDone ? `${step.exerciseName}, done` : isSkipped ? `${step.exerciseName}, skipped` : undefined}
+                aria-label={status ? `${step.exerciseName}, ${status}` : undefined}
                 title={step.exerciseName}
               >
                 <span className="routine-run-picture">
                   <ExerciseThumb exercise={stepExercise(step, catalog)} />
+                  {/* In the check's own corner, and it becomes the check (Nate, 2026-12-25): how many
+                      sets the target is, then how many of them are in. */}
+                  {setsLeft && (
+                    <span className={`routine-run-sets${logged > 0 ? ' routine-run-sets--on' : ''}`} aria-hidden="true">
+                      {logged > 0 ? `${logged}/${of}` : `×${of}`}
+                    </span>
+                  )}
                   {isDone && (
                     <span className={`routine-run-check${idx === justDone ? ' routine-run-check--new' : ''}`} aria-hidden="true">
                       <IconCheck size={12} />

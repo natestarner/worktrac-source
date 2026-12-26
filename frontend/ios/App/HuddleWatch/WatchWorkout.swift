@@ -38,6 +38,22 @@ struct WatchPlan: Codable {
         let hold: Bool
         let bodyweight: Bool
         let target: String?
+        /// How many sets the target is, and what each starts from: one entry per set, or the one that is for
+        /// every set. Absent with no target, and from a page older than these.
+        var sets: Int?
+        var aims: [Aim]?
+    }
+
+    /// A blank half comes from last time.
+    struct Aim: Codable, Equatable {
+        let weight: Double?
+        let reps: Int?
+    }
+
+    /// A set logged at a step of the run under way, by the page's name for it (watchSets.js#watchTempId).
+    struct StepSet: Codable, Equatable {
+        let id: String
+        let stepId: Int
     }
 
     /// A timed routine, laid out for TimedRun.
@@ -91,6 +107,7 @@ struct WatchPlan: Codable {
         let run: RoutineRun
         let index: Int
         let logged: [Int]
+        var sets: [StepSet]?
         let timed: Timed?
     }
 
@@ -260,10 +277,36 @@ struct WatchWorkout: Codable {
     func draft(_ id: Int) -> Draft {
         guard let step = step(id) else { return Draft(weight: 0, reps: 8, seconds: 30) }
         let done = today(id, step.exerciseId), last = last(id, step.exerciseId)
-        guard let from = last.isEmpty ? done.last : last[min(done.count, last.count - 1)] else {
-            return Draft(weight: 0, reps: 8, seconds: 30)
+        let from = last.isEmpty ? done.last : last[min(done.count, last.count - 1)]
+        // A set with a target starts at its target, every time (formulas.js#prefillWithTarget).
+        let aim = aim(id)
+        return Draft(weight: aim?.weight ?? from?.weight ?? 0, reps: aim?.reps ?? from?.reps ?? 8, seconds: from?.seconds ?? 30)
+    }
+
+    /// The next set's own target, or nil past the last of them (timedSteps.js#targetForNextSet).
+    private func aim(_ id: Int) -> WatchPlan.Aim? {
+        guard let step = step(id), let aims = step.aims, !aims.isEmpty else { return nil }
+        let done = doneAt(step, id)
+        if let count = step.sets, done >= count { return nil }
+        return aims[min(done, aims.count - 1)]
+    }
+
+    /// Sets logged at a step of this run, here or on the iPhone.
+    private func doneAt(_ step: WatchPlan.Step, _ id: Int) -> Int {
+        guard let run = places[id]?.run, let stepId = step.stepId else { return 0 }
+        let mine = sets.filter { $0.personId == id && $0.routineRun?.key == run.key }
+        let active = person(id)?.active
+        let planned = (active?.run.key == run.key ? active?.sets ?? [] : []).filter { set in
+            set.stepId == stepId && !mine.contains { "optimistic-\($0.key)" == set.id }
         }
-        return Draft(weight: from.weight, reps: from.reps, seconds: from.seconds ?? 30)
+        return planned.count + mine.filter { $0.routineRun?.stepId == stepId && !$0.undone }.count
+    }
+
+    /// A step with a number of sets is done at that many; any other at its first (utils/routineProgress.js).
+    private func isDone(_ index: Int, of routine: WatchPlan.Routine, _ id: Int) -> Bool {
+        let step = routine.steps[index]
+        guard let count = step.sets else { return places[id]?.logged.contains(index) == true }
+        return doneAt(step, id) >= count
     }
 
     func setNumber(_ id: Int) -> Int { step(id).map { today(id, $0.exerciseId).count + 1 } ?? 1 }
@@ -290,13 +333,14 @@ struct WatchWorkout: Codable {
     func nextIndex(_ id: Int) -> Int? {
         guard let routine = routine(id), let place = places[id] else { return nil }
         // Away on an exercise of their own: back to where they were.
-        if place.exercise != nil, !place.logged.contains(place.index) { return place.index }
-        return routine.steps.indices.first { $0 > place.index && !place.logged.contains($0) }
+        if place.exercise != nil, !isDone(min(max(0, place.index), routine.steps.count - 1), of: routine, id) { return place.index }
+        return routine.steps.indices.first { $0 > place.index && !isDone($0, of: routine, id) }
     }
 
-    /// As many sets of it as last time, so what they want now is the next exercise.
+    /// As many sets of it as its target, or with none as last time, so what they want now is the next exercise.
     func isDone(_ id: Int) -> Bool {
         guard let step = step(id) else { return false }
+        if let count = step.sets { return doneAt(step, id) >= count }
         let planned = last(id, step.exerciseId).count
         return planned > 0 && today(id, step.exerciseId).count >= planned
     }

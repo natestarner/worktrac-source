@@ -8,13 +8,13 @@ const native = vi.hoisted(() => ({
   onChange: null, forgetWatchSets: vi.fn(), openOnWatch: vi.fn(), publishToWatch: vi.fn(),
   listenForWatch: vi.fn((fn) => { native.onChange = fn; return () => {}; }),
 }));
-const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
+const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), applyWatchRoutineSets: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
 const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
 const live = vi.hoisted(() => ({ session: null, history: [] }));
 const work = vi.hoisted(() => ({ takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
-vi.mock('../../lib/watchSets', () => ({ takeWatchSets: work.takeWatchSets }));
+vi.mock('../../lib/watchSets', () => ({ takeWatchSets: work.takeWatchSets, watchTempId: (key) => `optimistic-${key}` }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));

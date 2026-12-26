@@ -24,7 +24,7 @@ import {
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
-import { comparableValue, computePrefillDraft, convertWeight, epley, ranksOnValue, setHasNumbers, weightLb } from '../../utils/formulas';
+import { comparableValue, computePrefillDraft, convertWeight, epley, prefillWithTarget, ranksOnValue, setHasNumbers, weightLb } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
   captionVolumeKind,
@@ -49,8 +49,8 @@ import {
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
 import { formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
-import { formatSetSpaced } from '../../utils/formatSet';
-import { formatStepTarget } from '../../utils/timedSteps';
+import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
+import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
@@ -123,6 +123,13 @@ export default function ExerciseDetail({
   // startedAt, stepId }. Carried on the set's own durable variables, so a set queued offline still
   // opens or joins its run when it lands.
   routineRun = null,
+  // What this person aims for here in a self-paced routine (timedSteps.js#stepTarget), or null, and how many
+  // sets they have logged at this step of this run. The next set starts from its target, and the target is
+  // the summary card's first page.
+  target = null,
+  targetSetsLogged = 0,
+  // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
+  onSetDeleted,
   // Optional: called once per set logged here, after the write is dispatched. LogTab uses it to
   // mark the routine step the set was logged at.
   onSetLogged,
@@ -144,8 +151,8 @@ export default function ExerciseDetail({
   const muscleMap = useMuscleMap();
   const activePersonName = people.length >= 2 ? people.find((p) => p.id === personId)?.name : null;
   const activePersonFirstName = activePersonName?.split(' ')[0];
-  // Null whenever no routine is running, or the routine prescribes nothing at this position. On a
-  // timed routine: "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
+  // The Target line, for a TIMED routine followed here rather than in the player:
+  // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
     [
       formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
@@ -234,7 +241,7 @@ export default function ExerciseDetail({
   // was chosen on, because the routine strip swaps `exercise` without remounting this component --
   // a choice made on bench must not carry over to rows. Plain local state is enough: it is a
   // display choice for the screen in view, and every exercise opens on "Last time".
-  const [lastCardView, setLastCardView] = useState({ exerciseId: null, view: 'last' });
+  const [lastCardView, setLastCardView] = useState({ place: null, view: null });
   // Resolvers for handleLogSet's tap-ack promise, keyed by tempId -- see logSetMutation's
   // onMutate below.
   const logAckResolvers = useRef(new Map());
@@ -758,7 +765,9 @@ export default function ExerciseDetail({
     () => lastKnownNumbers(history, exercise.id, contextSessionId),
     [history, exercise.id, contextSessionId],
   );
-  const prefill = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers) : null;
+  const usual = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers) : null;
+  // A set with a target starts at its target, every time; only its blanks come from the above.
+  const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
 
   // The "Last time" card's other view: the earlier session holding this exercise's volume record.
   // Checked against history's like lastSession is, ranked in one merged kind like the volume prior.
@@ -778,18 +787,26 @@ export default function ExerciseDetail({
   const shownLast = lastSession?.sets.some((s) => setHasNumbers(s) || s.elapsedSeconds != null) ? lastSession : null;
   const lastIsBestVolume = !!lastSession && !!bestVolumeSession && bestVolumeSession.sessionId === lastSession.sessionId;
   const canShowBestVolume = !!shownLast && !!bestVolumeSession && !lastIsBestVolume;
-  const showingBestVolume =
-    canShowBestVolume && lastCardView.exerciseId === exercise.id && lastCardView.view === 'bestVolume';
+  // The card's pages, first the one an exercise opens on: its target when it has one (Nate, 2026-12-25:
+  // "shown first/default"), then the two above. One that isn't there is left out, and with one page there
+  // is nothing to turn. Turned, it stays turned while sets are logged; another exercise, or the same one at
+  // another step, opens on its first page again.
+  const cardPages = [
+    target && { view: 'target', name: 'Target' },
+    shownLast && { view: 'last', name: 'Last time', session: lastSession },
+    canShowBestVolume && { view: 'bestVolume', name: 'Best volume', session: bestVolumeSession },
+  ].filter(Boolean);
+  const cardPlace = `${exercise.id}:${target ? (prescribed?.id ?? '') : ''}`;
+  const lastCardPage = lastCardView.place === cardPlace ? Math.max(0, cardPages.findIndex((page) => page.view === lastCardView.view)) : 0;
+  const nextCardPage = (lastCardPage + 1) % Math.max(1, cardPages.length);
 
-  // The card's two pages are a horizontal scroll-snap strip, so a swipe is the browser's own scroll
+  // The pages are a horizontal scroll-snap strip, so a swipe is the browser's own scroll
   // and `lastCardView` follows it (handleLastCardScroll). The pager button goes the other way: it
   // sets the view and scrolls to it. While that scroll is in flight its intermediate positions are
   // ignored -- read halfway, they would flip the view straight back.
   const lastCardPagerRef = useRef(null);
   const pagerScrollTarget = useRef(null);
-  const lastCardPage = showingBestVolume ? 1 : 0;
-  const setLastCardPage = (page) =>
-    setLastCardView({ exerciseId: exercise.id, view: page === 1 ? 'bestVolume' : 'last' });
+  const setLastCardPage = (page) => setLastCardView({ place: cardPlace, view: cardPages[page]?.view });
   function showLastCardPage(page) {
     setLastCardPage(page);
     const el = lastCardPagerRef.current;
@@ -813,7 +830,7 @@ export default function ExerciseDetail({
   }
   // Keep the strip on the page the state names whenever they disagree outside a gesture: a remount
   // (the summary skeleton, a person switch back) starts the strip at page 0, and the routine strip
-  // swaps exercises WITHOUT remounting, which resets the view to "Last time" but not the scroll.
+  // swaps exercises WITHOUT remounting, which resets the view to the first page but not the scroll.
   // Mid-swipe they agree by construction -- the scroll handler moves the state at the halfway point.
   useLayoutEffect(() => {
     const el = lastCardPagerRef.current;
@@ -880,16 +897,16 @@ export default function ExerciseDetail({
   // Only blank is affected: a prefill, a carried-forward set or a typed 0 always logs as it reads.
   // Not a connectivity branch -- the load type rides on the cached catalog row.
   const bodyweightLoad = isBodyweightLoad(loadType);
-  // Both readings of a blank wait for `prefill` (the screen KNOWS there is no history): before that
+  // Both readings of a blank wait for `usual` (the screen KNOWS there is no history): before that
   // the em dash stays, or a bodyweight exercise with weighted history would flash 0 before its 25
   // (`log-workout.spec.ts` / `parity-active-loop.spec.ts` sample every frame for that flash).
-  // "Known to have nothing to fill in from": the summary has answered (prefill exists), OR the
+  // "Known to have nothing to fill in from": the summary has answered (`usual` exists), OR the
   // device's own History already says there is no earlier session and nothing logged today. The
   // second matters under lie-fi, where the summary request keeps retrying for seconds -- without it
   // Log set read "Log set" and then flipped to "Enter a weight" under the thumb.
-  const blankIsKnown = prefill != null || (derivedSummary != null && !derivedSummary.lastSession && displaySets.length === 0);
+  const blankIsKnown = usual != null || (derivedSummary != null && !derivedSummary.lastSession && displaySets.length === 0);
   const shownWeight = shownWeightOrBlank ?? (bodyweightLoad && blankIsKnown ? 0 : null);
-  // `prefill != null` is "the screen KNOWS there is nothing to fill in from" (it exists once a
+  // `usual != null` is "the screen KNOWS there is nothing to fill in from" (it exists once a
   // summary does, server or derived from History). While that is still loading, a blank must not
   // flash "Enter a weight" over an exercise that has history. If it can never be known (a device
   // that has never held this person's History, with no connection), the old reading stands: blank
@@ -1264,6 +1281,7 @@ export default function ExerciseDetail({
   const deleteSetMutation = useDurableMutation({ mutationKey: DELETE_SET_MUTATION_KEY });
 
   function handleDeleteSet(set) {
+    onSetDeleted?.(set);
     // Optimistically remove the row so it disappears immediately (offline too). Guarded on
     // contextSessionId because a set logged before any session exists yet (pendingBeforeSession)
     // was never written into this cache in the first place -- nothing to strip there.
@@ -1562,15 +1580,11 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {/* ⚠️ A PRESCRIPTION, NEVER A LIMIT. Nothing validates a logged set against these
-              numbers and nothing should: a client who lifts more than prescribed has had a good
-              day, not made a mistake, and the app arguing with the gym floor is the one thing a
-              logging-first product must not do. This renders the target and stops there -- it does
-              not prefill the steppers, because a prefill the person did not type is exactly the
-              race that logged a 315 deadlift as 0 (see docs/incidents/2026-08-12).
-
-              Rendered above the summary cards rather than inside one: it is about the set ABOUT to
-              be logged, while both cards below are about sets already logged. */}
+          {/* ⚠️ A PRESCRIPTION, NEVER A LIMIT, here and on the Target page below. Nothing validates a
+              logged set against these numbers and nothing should: a client who lifts more than
+              prescribed has had a good day, not made a mistake, and the app arguing with the gym floor
+              is the one thing a logging-first product must not do. This line is a timed routine's, whose
+              numbers the player and its review fill in, so it only says them. */}
           {targetLabel && (
             <div
               style={{
@@ -1592,43 +1606,52 @@ export default function ExerciseDetail({
           {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
-          {ready && (shownLast || effectiveBest) && (
-            <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+          {ready && (cardPages.length > 0 || effectiveBest) && (
+            <div
+              className="summary-cards-grid"
+              // Only a target: the best card waits for the first set, so this one has the row to itself.
+              style={{ display: 'grid', gridTemplateColumns: effectiveBest || !target ? '1fr 1fr' : 'minmax(0, 1fr)' }}
+            >
               <div
-                className={canShowBestVolume ? 'summary-card summary-card--paged' : 'summary-card'}
+                className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}
                 style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
               >
-                {canShowBestVolume ? (
+                {cardPages.length > 1 ? (
                   <>
-                    {/* Two pages side by side in a horizontal scroll-snap strip: a swipe (or a
-                        trackpad's sideways scroll) moves between them natively, and both pages
-                        stretch to the taller one, so switching never moves the steppers below.
+                    {/* Its pages side by side in a horizontal scroll-snap strip: a swipe (or a
+                        trackpad's sideways scroll) moves between them natively, and all of them
+                        stretch to the tallest one, so switching never moves the steppers below.
                         The button in the corner is the visible, clickable half -- dots say "there
-                        are two of these", the accent chevron says "tap" and which way the other
-                        one is. Bare muted dots were not recognized as a control; keep the chevron.
+                        are more of these", the accent chevron says "tap" and which way the next
+                        one is (back to the first from the last). Bare muted dots were not recognized as a control; keep the chevron.
                         (Why it has no fill: index.css, .summary-card-pager-btn.) */}
                     <button
                       type="button"
                       className="summary-card-pager-btn pressable"
-                      onClick={() => showLastCardPage(showingBestVolume ? 0 : 1)}
-                      aria-label={showingBestVolume ? 'Show last time' : 'Show best volume'}
+                      onClick={() => showLastCardPage(nextCardPage)}
+                      aria-label={`Show ${cardPages[nextCardPage].name.toLowerCase()}`}
                     >
                       <span className="summary-card-dots" aria-hidden="true">
-                        <span className={showingBestVolume ? undefined : 'is-active'} />
-                        <span className={showingBestVolume ? 'is-active' : undefined} />
+                        {cardPages.map(({ view }, page) => (
+                          <span key={view} className={page === lastCardPage ? 'is-active' : undefined} />
+                        ))}
                       </span>
-                      {showingBestVolume ? <IconChevronLeft size={14} /> : <IconChevronRight size={14} />}
+                      {nextCardPage === 0 ? <IconChevronLeft size={14} /> : <IconChevronRight size={14} />}
                     </button>
                     <div ref={lastCardPagerRef} className="summary-card-pager" onScroll={handleLastCardScroll}>
-                      {[
-                        ['Last time', lastSession],
-                        ['Best volume', bestVolumeSession],
-                      ].map(([name, session], page) => {
-                        const isBest = page === 1;
-                        const hidden = isBest !== showingBestVolume;
+                      {cardPages.map(({ view, name, session }, page) => {
+                        const isBest = view === 'bestVolume';
+                        const hidden = page !== lastCardPage;
+                        if (view === 'target') {
+                          return (
+                            <div key={view} className="summary-card-page" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+                              <TargetPage target={target} logged={targetSetsLogged} paged />
+                            </div>
+                          );
+                        }
                         return (
                           <div
-                            key={name}
+                            key={view}
                             className="summary-card-page"
                             aria-hidden={hidden || undefined}
                             inert={hidden || undefined}
@@ -1651,6 +1674,8 @@ export default function ExerciseDetail({
                       })}
                     </div>
                   </>
+                ) : target ? (
+                  <TargetPage target={target} logged={targetSetsLogged} />
                 ) : (
                   <>
                     {/* The separator belongs to the date, not to the label: with no previous session
@@ -2172,6 +2197,38 @@ function captionVolume(sets, kind, unit) {
   const shownKind = captionVolumeKind(sets, kind);
   const volume = sessionVolume(sets, shownKind);
   return volume > 0 ? ` · ${formatVolume(volume, shownKind, unit)}` : '';
+}
+
+// The summary card's first page in a self-paced routine: what to aim for, and which set comes next. One
+// line where every set is the same, a pill each where they differ, with the next set's picked out.
+function TargetPage({ target, logged, paged = false }) {
+  const { count, sets, differ } = target;
+  const done = count != null && logged >= count;
+  const allDone = count === 1 ? 'Set done' : count === 2 ? 'Both sets done' : `All ${count} sets done`;
+  return (
+    <>
+      <div style={{ ...cardLabelStyle, paddingRight: paged ? 'var(--space-8)' : undefined }}>Target</div>
+      {differ ? (
+        <div className="set-pill-row" style={{ marginTop: 2 }}>
+          {sets.map((set, i) => (
+            <span key={i} className={`set-pill${i === logged ? ' set-pill--next' : ''}`}>
+              {formatTarget(set, { tight: true }) ?? '–'}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>
+          {formatTarget(sets[0]) ?? setsLabel(count)}
+        </div>
+      )}
+      {count != null && (
+        <div className="summary-card-caption summary-card-caption--sets">
+          {done && <IconCheck size={14} />}
+          {done ? allDone : `Set ${logged + 1} of ${count}`}
+        </div>
+      )}
+    </>
+  );
 }
 
 // The note left on the last session, under its sets on the "Last time" card -- in both the plain

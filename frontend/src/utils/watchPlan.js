@@ -3,14 +3,14 @@
 // page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
-import { formatTarget } from './formatSet';
 import { convertWeight } from './formulas';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
 import { isBodyweightLoad } from './exerciseLoad';
 import { exerciseMuscles, muscleName } from './muscles';
 import { recentExerciseIds } from './recentExercises';
-import { isTimedRoutine } from './timedSteps';
+import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
+import { formatTarget } from './formatSet';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
 
@@ -24,8 +24,9 @@ const RECENT_SHOWN = 12;
 // The numbers the Watch fills in come from the same two places as the Log screen's
 // (formulas.js#computePrefillDraft): last time's sets, then today's last one. It gets both lists and
 // walks them itself, since it logs sets this page doesn't know about yet.
+const inUnit = (weight, from, unit) => Math.round((convertWeight(Number(weight ?? 0), from || 'lb', unit) ?? 0) * 100) / 100;
 const setFacts = (unit) => (set) => ({
-  weight: Math.round((convertWeight(Number(set.weight ?? 0), set.unit || 'lb', unit) ?? 0) * 100) / 100,
+  weight: inUnit(set.weight, set.unit, unit),
   reps: set.reps ?? 0,
   seconds: set.durationSeconds ?? null,
   // Tells the Watch which of these it logged itself.
@@ -101,6 +102,19 @@ export function runsOnWatch(routine) {
   return steps.length > 0 && steps.every((s) => known(s.exerciseId));
 }
 
+function aimsOf(step, exercise, unit) {
+  const target = stepTarget(step, exercise);
+  if (!target) return { target: null };
+  return {
+    target: stepTargetText(step, exercise),
+    sets: target.count,
+    aims: target.sets.map((t) => ({
+      weight: t.targetWeight == null ? null : inUnit(t.targetWeight, t.targetUnit, unit),
+      reps: t.targetReps,
+    })),
+  };
+}
+
 function watchRoutine(routine, { person, unit, exercisesById, asksWho, playsTimed }) {
   const timed = playsTimed && isTimedRoutine(routine);
   const steps = routine.exercises.map((step) => {
@@ -112,7 +126,10 @@ function watchRoutine(routine, { person, unit, exercisesById, asksWho, playsTime
       name: step.exerciseName ?? exercise?.name ?? 'Exercise',
       hold: exercise?.trackingType === 'duration',
       bodyweight: isBodyweightLoad(exercise?.loadType),
-      target: formatTarget(step),
+      // An untimed routine's target also says how many sets and what each starts from, which the Watch
+      // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
+      // that is for every set.
+      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit)),
     };
   });
   return {
@@ -127,8 +144,8 @@ function watchRoutine(routine, { person, unit, exercisesById, asksWho, playsTime
 }
 
 /**
- * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps }),
- * or null; `timed` the player's run when it is theirs alone, as { play, state } (watchTimed.js); `routines`
+ * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps,
+ * sets }), or null; `timed` the player's run when it is theirs alone, as { play, state } (watchTimed.js); `routines`
  * the ones they could start; `playsTimed` whether this household has the timed player.
  */
 export function watchPerson({
@@ -152,7 +169,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: active.sets ?? [], timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.
