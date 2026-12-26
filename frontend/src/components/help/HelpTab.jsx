@@ -1103,7 +1103,7 @@ export default function HelpTab() {
           effort (an estimated 1RM, or the most reps on a bodyweight exercise), and a clock for the
           longest time on a Time exercise. A whole-workout record sits next to the exercise name
           rather than on one set, because no single set is the answer to &ldquo;most volume&rdquo;.
-          The Records line above the list shows the four shapes, and its ? names each one. See{' '}
+          <T>What the record badges mean</T>, above the list, shows every shape with its name. See{' '}
           <a href="#prs">PRs</a> for what each one means.
         </p>
         <p>
@@ -1234,7 +1234,7 @@ export default function HelpTab() {
           drop to the bottom when you sort by the record, and stay in place under the other two sorts.
         </p>
         <p>
-          <T>Sort</T> orders the board: <strong>Most recent</strong> (the default: what got better
+          The round button beside the search sorts the board: <strong>Most recent</strong> (the default: what got better
           lately), <strong>Name A&ndash;Z</strong>, or best-first on whichever record you picked.
           Tap a row and you can jump to that exercise in History or to its progress chart in Trends.
           The same search and tag filters from History work here too.
@@ -2209,8 +2209,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">What you&rsquo;ll see</h3>
         <p>
-          A banner tells you you&rsquo;re offline and counts what&rsquo;s waiting: &ldquo;3
-          changes waiting to sync&rdquo;. Sets you log while offline appear in your list immediately
+          A bar at the top says you&rsquo;re offline and counts what&rsquo;s waiting to sync, such as{' '}
+          <T>3 waiting</T>. Sets you log while offline appear in your list immediately
           and can be edited and deleted like any other; they aren&rsquo;t stuck behind a spinner. When
           the connection returns, everything sends in the order you did it.
         </p>
@@ -2237,7 +2237,7 @@ export default function HelpTab() {
           reliable save-locally mode.
         </p>
         <p>
-          That choice sticks until you undo it, from the banner&rsquo;s <T>Go back online</T> or from{' '}
+          That choice sticks until you undo it, from the bar&rsquo;s <T>Go back online</T> or from{' '}
           <T>App settings</T> &rarr; <T>Offline mode</T>. Huddle checks the server is genuinely
           reachable before it starts syncing again. You can also turn it on ahead of time if you
           already know where you&rsquo;re heading.

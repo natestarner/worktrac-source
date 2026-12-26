@@ -57,8 +57,9 @@ export function recordGlyph(type, set) {
   return GLYPHS[type] ? type : 'est1rm';
 }
 
-// History's key: one entry per SHAPE, in the order the records are listed everywhere else, with
-// Longest time beside Est. 1RM because on a hold it is that record.
+// Every SHAPE a badge can take, in the order the records are listed everywhere else, with Longest time
+// beside Est. 1RM because on a hold it is that record. What History's sheet has to name
+// (historyHelp.test.js).
 export function recordLegendEntries() {
   const entry = (glyph, label) => ({ glyph, label });
   const entries = [];
@@ -69,12 +70,6 @@ export function recordLegendEntries() {
   for (const type of SESSION_PR_TYPES) entries.push(entry(type, prSpec(type)?.badgeLabel));
   return entries;
 }
-
-// The key's accessible name. Its names are aria-hidden (Playwright matches names as substrings,
-// and a visible "Top weight" in the key would inflate every record count on this tab), so this
-// sentence is what a screen reader hears, and it has to name every shape the key shows.
-export const RECORD_LEGEND_LABEL =
-  'What the record badges mean: a double chevron is a top weight record, a trophy is an estimated 1RM record, a clock is a longest time record, a winding route is a longest distance record, a gauge is a best pace record, and stacked layers is a record for volume in one workout.';
 
 // ⚠️ What to CALL the est.-1RM record for a given set, which is not always "Est. 1RM".
 //

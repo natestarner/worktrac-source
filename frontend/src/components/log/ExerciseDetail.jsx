@@ -125,6 +125,8 @@ const MAX_HINT_SECONDS = 20;
 
 // A name past this many letters is drawn a size smaller (index.css, .exercise-detail-top--long).
 const LONG_NAME = 18;
+// And past this many, smaller again: three lines instead of four or five on a 320px phone.
+const LONGEST_NAME = 36;
 
 // How long the log button says "Set 3 logged" (showLogged).
 const LOGGED_MS = 1100;
@@ -1472,7 +1474,12 @@ export default function ExerciseDetail({
       ? formatSetSpaced(effectiveBest)
       : Number(effectiveBest.weight) === 0
         ? `${effectiveBest.reps} ${effectiveBest.reps === 1 ? 'rep' : 'reps'}`
-        : `${effectiveBest.est1rm} ${effectiveBest.unit} (${formatSetSpaced(effectiveBest)})`;
+        : `${effectiveBest.est1rm} ${effectiveBest.unit}`;
+  // The set behind an estimate: beside it with room, on a line of its own under it on a phone, where the
+  // two together wrapped in the middle of the set (index.css, .best-set).
+  const bestSetText = effectiveBest && effectiveBest.durationSeconds == null && Number(effectiveBest.weight) !== 0
+    ? formatSetSpaced(effectiveBest)
+    : null;
   // No "Best" prefix -- the record-tinted card already reads as a best against the plain "Last
   // time" card beside it, and the word was pushing the date onto its own wrapped line on iPhone
   // portrait once a name like "Est. 1RM" and a date both had to fit ("Best · Est. 1RM · Sep 12").
@@ -1605,7 +1612,7 @@ export default function ExerciseDetail({
               Tapping it opens the About sheet; it is a pointer shortcut only (out of the tab order
               and hidden from screen readers), because the strip's About button is the named way
               there, and a second "About this exercise" would collide with it in tests. */}
-          <div className={`exercise-detail-top${exercise.name.length > LONG_NAME ? ' exercise-detail-top--long' : ''}`} style={{ marginBottom: exercise.tags?.length ? 'var(--space-2)' : 'var(--space-4)' }}>
+          <div className={`exercise-detail-top${exercise.name.length > LONG_NAME ? ' exercise-detail-top--long' : ''}${exercise.name.length > LONGEST_NAME ? ' exercise-detail-top--longest' : ''}`}>
           <div className="exercise-detail-top-inner">
           <div className="exercise-detail-head">
             <button
@@ -1633,6 +1640,7 @@ export default function ExerciseDetail({
           </div>
           <ExerciseAboutStrip
             muscles={muscles}
+            tags={exercise.tags}
             onOpen={() => setShowAboutSheet('about')}
             actions={<>
             {/* Labeled 40px buttons (Duet loop 4), replacing a row of icons. Each keeps its old
@@ -1697,16 +1705,6 @@ export default function ExerciseDetail({
           />
           </div>
           </div>
-          {exercise.tags?.length > 0 && (
-            <div style={{ marginBottom: 18 }}>
-              {exercise.tags.map((tag) => (
-                <span key={tag.id} className="tag-label">
-                  {tag.name}
-                </span>
-              ))}
-            </div>
-          )}
-
           {/* Second entry point to the same modal -- wrapping only the "..." button would be
               cosmetic. */}
           {exercise.note && (
@@ -1741,7 +1739,7 @@ export default function ExerciseDetail({
           {!ready && (
             // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
             // the whole page wider than a 320px screen until the numbers loaded.
-            <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+            <div className="summary-cards-grid" data-columns={2}>
               <div className="summary-card" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
                 <Skeleton width={90} height={11} style={{ marginBottom: 8 }} />
                 <Skeleton width={110} height={20} />
@@ -1783,9 +1781,9 @@ export default function ExerciseDetail({
               the first best. */}
           {ready && (cardPages.length > 0 || effectiveBest) && (
             <div
-              className="summary-cards-grid"
+              className={`summary-cards-grid${bestSetText && !distanceRecords ? ' summary-cards-grid--best-set' : ''}`}
               // Only a target: the best card waits for the first set, so this one has the row to itself.
-              style={{ display: 'grid', gridTemplateColumns: effectiveBest || !target ? '1fr 1fr' : 'minmax(0, 1fr)' }}
+              data-columns={effectiveBest || !target ? 2 : 1}
             >
               <div
                 className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}
@@ -1909,7 +1907,17 @@ export default function ExerciseDetail({
                     ))}
                   </ul>
                 ) : (
-                  <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
+                  <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>
+                    {bestText}
+                    {bestSetText && (
+                      <span className="best-set">
+                        {' '}
+                        <span className="best-set-paren">(</span>
+                        {bestSetText}
+                        <span className="best-set-paren">)</span>
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
               )}

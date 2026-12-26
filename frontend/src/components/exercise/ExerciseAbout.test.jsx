@@ -45,9 +45,19 @@ describe('ExerciseAboutStrip', () => {
   it('puts the actions in their own row under the About line', () => {
     const { container } = renderStrip(BENCH);
     const strip = container.querySelector('.exercise-strip');
-    expect(strip.firstElementChild.className).toContain('exercise-strip-about');
+    expect(strip.firstElementChild.firstElementChild.className).toContain('exercise-strip-about');
     expect(strip.lastElementChild.className).toBe('exercise-strip-actions');
     expect(strip.lastElementChild.textContent).toBe('Customize this exercise');
+  });
+
+  // The sheet is about the muscles, so the tags beside them are text and not part of what opens it.
+  it('puts the tags after the muscles, outside the button', () => {
+    const tags = [{ id: 1, name: 'Barbell' }, { id: 2, name: 'Push' }];
+    render(<ExerciseAboutStrip muscles={BENCH} tags={tags} onOpen={() => {}} actions={null} />);
+    const about = screen.getByRole('button', { name: /^About this exercise/ });
+    expect(about).toHaveTextContent('Chest');
+    expect(about).not.toHaveTextContent('Barbell');
+    expect(about.nextElementSibling).toHaveTextContent('BarbellPush');
   });
 
   // The About line's glyph is a small line icon (2026-11-08), not the shaded body thumbnail it

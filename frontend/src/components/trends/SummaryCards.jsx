@@ -65,11 +65,11 @@ export default function SummaryCards({ overview, defaultUnit }) {
     <div className="summary-tiles">
       <Card size="dense">
         <SectionLabel>Streak</SectionLabel>
-        <div style={{ fontSize: 22, fontWeight: 'var(--weight-bold)' }}>{streakText(overview.currentStreakWeeks, overview.streakMayBeLonger)}</div>
+        <div className="summary-tile-value">{streakText(overview.currentStreakWeeks, overview.streakMayBeLonger)}</div>
       </Card>
       <Card size="dense">
         <SectionLabel>This week</SectionLabel>
-        <div style={{ fontSize: 22, fontWeight: 'var(--weight-bold)' }}>
+        <div className="summary-tile-value">
           {overview.workoutsThisWeek} workout{overview.workoutsThisWeek === 1 ? '' : 's'}
         </div>
         <div style={{ fontSize: 13, color: 'var(--color-muted)', marginTop: 2 }}>

@@ -137,13 +137,13 @@ export function initialsOf(name) {
 
 // The sort menu. 'own' is the person's own order (the server's), the default.
 export const ROUTINE_SORTS = [
-  { id: 'own', label: 'Your order' },
-  { id: 'recent', label: 'Recently done' },
-  { id: 'name', label: 'Name A–Z' },
+  { value: 'own', label: 'Your order' },
+  { value: 'recent', label: 'Recently done' },
+  { value: 'name', label: 'Name A–Z' },
 ];
 
-export function routineSortLabel(id) {
-  return (ROUTINE_SORTS.find((s) => s.id === id) ?? ROUTINE_SORTS[0]).label;
+export function routineSortLabel(sort) {
+  return (ROUTINE_SORTS.find((s) => s.value === sort) ?? ROUTINE_SORTS[0]).label;
 }
 
 const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });

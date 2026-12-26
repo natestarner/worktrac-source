@@ -285,7 +285,11 @@ describe('PRsTab sorting', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('Squat')).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'record' } });
+    // The button is an icon, so its name says the sort in use.
+    fireEvent.click(screen.getByRole('button', { name: 'Sort: Most recent' }));
+    expect(screen.getByRole('button', { name: 'Most recent', pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Best est. 1RM' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(setPrsSort).toHaveBeenCalledWith('record');
   });
 
@@ -294,8 +298,9 @@ describe('PRsTab sorting', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('Squat')).toBeInTheDocument());
-    expect(screen.getByRole('option', { name: 'Heaviest weight' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Best est. 1RM' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Sort: / }));
+    expect(screen.getByRole('button', { name: 'Heaviest weight' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Best est. 1RM' })).not.toBeInTheDocument();
   });
 
   it('hides the sort control when there is nothing to sort', async () => {
@@ -304,7 +309,7 @@ describe('PRsTab sorting', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('No PRs yet for Nate.')).toBeInTheDocument());
-    expect(screen.queryByLabelText('Sort')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sort: / })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Record')).not.toBeInTheDocument();
   });
 });

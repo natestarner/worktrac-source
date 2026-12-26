@@ -146,7 +146,11 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 
 ## The strip under the name (`ExerciseAboutStrip`) and previews
 
-- **Fixed height; nothing in it waits on data.** The steppers sit below it.
+- **Nothing in it waits on data**, so its height is settled at first paint. The steppers sit below it.
+- **Under 640px everything above Log set is compact** (Nate, 2026-12-26: Log set was behind the bottom bar
+  in Safari): 48px picture, tags beside the muscles or on ONE line under them, the record's set on a line of
+  its own. From the start, not after the first set: shrinking on the tap would move Log set under the thumb.
+- Only the muscles are the About button; the tags after them are plain text. Long names show whole, smaller.
 - Muscles, picture (`imageKey`) and video come from the CATALOG row, looked up by id and passed in.
   Absent fields are empty, never an error. The picker row carries none of them.
 - The picture is a pointer shortcut only (`aria-hidden`, `tabIndex={-1}`): a second named "About"

@@ -38,9 +38,8 @@ import HistoryWindowNotice, { HistoryWindowEnding, HistoryWindowHeading } from '
 import { windowLabel } from '../shared/historyWindowCopy';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import SetPillRow from '../shared/SetPillRow';
-import PrBadge, { prBadgeLabel, prEntryBadgeTitle, recordLegendEntries, RECORD_LEGEND_LABEL } from '../shared/PrBadge';
+import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
-import IconButton from '../shared/IconButton';
 import {
   IconCalendar,
   IconChevronRight,
@@ -52,6 +51,7 @@ import {
   IconPlus,
   IconScroll,
   IconTrendingUp,
+  IconTrophy,
 } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { useGoBack } from '../../hooks/useGoBack';
@@ -382,13 +382,16 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const nothingToExport = !unavailable && history.length === 0 && hiddenFromView === 0;
   // "History actions": named so it contains, and is contained by, no other control's name here.
   const historyMenuButton = (
-    <IconButton
-      icon={IconEllipsis}
-      label="History actions"
-      className="history-menu-button"
+    <button
+      type="button"
+      className="tool-button pressable"
+      aria-label="History actions"
+      title="History actions"
       aria-haspopup="dialog"
       onClick={() => setShowMenu(true)}
-    />
+    >
+      <IconEllipsis size={18} aria-hidden="true" />
+    </button>
   );
 
   return (
@@ -902,40 +905,21 @@ function GroupLabel({ group }) {
   );
 }
 
-// What the record glyphs mean. There is now exactly ONE record colour (see index.css's
-// --color-record-* block), so the glyph is the entire distinction -- which makes a key for them
-// worth its space in a way it would not have been when each type also had its own tint.
-// Longest time is the est.-1RM record drawn as a clock; the key lists it beside Est. 1RM.
-//
-// Shown only when something on screen is actually badged (hasAnyRecordMark). A legend for marks
-// that aren't there explains nothing and costs a row on every visit.
-//
-// ⚠️ These labels repeat the badges' own words, and Playwright matches an accessible name as a
-// SUBSTRING -- so the names are aria-hidden, with a single `aria-label` on the wrapper. Without
-// that, every `getByTitle(/Personal record/)` / `getByLabel` count on this tab would gain matches
-// that are not records, only a description of them. The information is not lost to a screen
-// reader: each badge in the list below carries its own full accessible name, and this note's
-// label says what each shape is.
-//
-// On a phone the same names share the width of the column instead of wrapping or collapsing
-// to a button (see .record-legend in index.css). The ? still opens the longer explanation.
+// The key to the badges below: one line of words, and the sheet it opens names and explains every shape.
+// The shapes themselves stood here as a row of six icons until 2026-12-26 (Nate: like the other lists,
+// plain words). Its accessible name is what it says.
 function RecordLegend() {
   return (
-    <div role="note" aria-label={RECORD_LEGEND_LABEL} className="record-legend">
-      {/* A quiet caption, one line at any width: the word Records, the four icons, then the ?, whose
-          sheet gives each icon its name (Duet loops 5 and 6). */}
-      <div className="record-legend__items" aria-hidden="true">
-        <span className="record-legend__word">Records</span>
-        {recordLegendEntries().map((entry) => (
-          <span key={entry.glyph} className="record-legend__item" title={entry.label}>
-            <PrBadge glyph={entry.glyph} size={13} />
-          </span>
-        ))}
-      </div>
-      {/* The app's one "?" (ChartHelp). It sits outside the aria-hidden names, so it stays
-          reachable. Its accessible name is "How records work" (RECORD_BADGES_HELP.label). */}
-      <ChartHelp help={RECORD_BADGES_HELP} />
-    </div>
+    <ChartHelp
+      help={RECORD_BADGES_HELP}
+      trigger={(open) => (
+        <button type="button" className="record-legend pressable" {...open}>
+          <IconTrophy size={14} aria-hidden="true" />
+          {RECORD_BADGES_HELP.label}
+          <IconChevronRight size={14} aria-hidden="true" />
+        </button>
+      )}
+    />
   );
 }
 

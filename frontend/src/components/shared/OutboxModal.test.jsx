@@ -116,7 +116,7 @@ describe('OutboxModal', () => {
       render(<OutboxModal items={items} onClose={vi.fn()} onDiscard={vi.fn()} onClearAll={vi.fn()} />);
 
       expect(screen.queryByText(/Couldn.t sync/)).not.toBeInTheDocument();
-      expect(screen.getByText(/These will send automatically/)).toBeInTheDocument();
+      expect(screen.getByText(/They’ll send by themselves/)).toBeInTheDocument();
     });
   });
 

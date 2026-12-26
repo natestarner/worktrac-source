@@ -113,7 +113,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     // cross-origin in deployed environments (missing CORS registration on /actuator/health) even
     // though the button's logic and the Settings toggle both drive the exact same pin flag.
     await goBackOnlineButton(page).click();
-    await expect(page.getByText(/Still can.t reach the server/)).toBeHidden();
+    await expect(page.getByText('Still no signal')).toBeHidden();
     await expect(page.getByRole('button', { name: 'New routine' })).toBeEnabled();
   });
 

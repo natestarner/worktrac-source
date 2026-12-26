@@ -21,6 +21,13 @@ async function logSetAndDismissCelebration(page) {
   await prCelebration(page).click({ force: true }); // dismiss (scrim click)
 }
 
+// The PRs board's sort: a round button beside the search, and the sheet it opens.
+async function sortBoard(page, choice: string) {
+  await page.getByRole('button', { name: /^Sort: / }).click();
+  await page.getByRole('dialog', { name: 'Sort PRs' }).getByRole('button', { name: choice, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Sort: ${choice}`, exact: true })).toBeVisible();
+}
+
 // Covers requirements 2-5 from the History/PRs search-and-tag redesign: tags show and filter both
 // tabs, History marks which sets were PRs at the time, tapping an exercise name in History filters
 // to it, and every filter clears on navigate-away (and survives a reload precisely because it was
@@ -274,7 +281,7 @@ test.describe('PRs board sorting', () => {
       expect.stringContaining('Barbell Back Squat'),
     ]);
 
-    await page.getByLabel('Sort').selectOption('name');
+    await sortBoard(page, 'Name A–Z');
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('Barbell Back Squat'),
       expect.stringContaining('Barbell Bench Press'),
@@ -283,7 +290,7 @@ test.describe('PRs board sorting', () => {
 
     // Epley, not raw weight: the 315x2 deadlift leads, and the 185x8 bench places last despite
     // the squat being the lighter bar.
-    await page.getByLabel('Sort').selectOption('record');
+    await sortBoard(page, 'Best est. 1RM');
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('Barbell Deadlift'),
       expect.stringContaining('Barbell Back Squat'),
@@ -295,7 +302,7 @@ test.describe('PRs board sorting', () => {
     await page.getByRole('link', { name: 'Log' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByLabel('Sort')).toHaveValue('record');
+    await expect(page.getByRole('button', { name: 'Sort: Best est. 1RM' })).toBeVisible();
   });
 
   // The record picker re-measures the whole board. Est. 1RM and Top weight deliberately DISAGREE
@@ -313,7 +320,7 @@ test.describe('PRs board sorting', () => {
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page.getByText('Barbell Back Squat')).toBeVisible();
 
-    await page.getByLabel('Sort').selectOption('record');
+    await sortBoard(page, 'Best est. 1RM');
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('Barbell Back Squat'), // 247.5
       expect.stringContaining('Barbell Bench Press'), // 234.3
@@ -321,7 +328,7 @@ test.describe('PRs board sorting', () => {
 
     // Switching the record switches the numbers AND the sort's label, since they are one choice.
     await page.getByLabel('Record', { exact: true }).selectOption('heaviest');
-    await expect(page.getByRole('option', { name: 'Heaviest weight' })).toBeAttached();
+    await expect(page.getByRole('button', { name: 'Sort: Heaviest weight' })).toBeVisible();
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('225'),
       expect.stringContaining('185'),
@@ -358,7 +365,7 @@ test.describe('PRs board sorting', () => {
     await expect(page.getByText('Pull-up')).toBeVisible();
 
     await page.getByLabel('Record', { exact: true }).selectOption('heaviest');
-    await page.getByLabel('Sort').selectOption('record');
+    await sortBoard(page, 'Heaviest weight');
 
     const rows = page.getByTestId('pr-row');
     await expect.poll(async () => (await rows.allTextContents()).map((t) => t.split('\n')[0])).toEqual([

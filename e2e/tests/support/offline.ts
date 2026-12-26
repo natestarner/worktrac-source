@@ -58,7 +58,7 @@ export function offlineSavedLocallyBanner(page: Page) {
 // ConnectionTroubleBanner -- the "lie-fi" signal: navigator.onLine still true, but
 // reachabilityMonitor has seen enough consecutive request failures to suspect a dead connection.
 export function troubleBanner(page: Page) {
-  return page.getByText('Having trouble connecting.');
+  return page.getByText('Having trouble connecting', { exact: true });
 }
 
 export function goOfflineButton(page: Page) {
@@ -152,14 +152,15 @@ export async function unpinOfflineViaBanner(page: Page) {
   }).toPass({ timeout: 40_000 });
 }
 
-// The offline banner's "Your connection is back." -- shown only while pinned, once the recovery
+// The offline banner's "Signal's back" -- shown only while pinned, once the recovery
 // heartbeat confirms the server is reachable again. Never auto-resumes; the user taps Go back online.
 export function recoveryPrompt(page: Page) {
-  return page.getByText('Your connection is back.', { exact: true });
+  return page.getByText('Signal’s back', { exact: true });
 }
 
 export function outboxCountText(page: Page, n: number) {
-  return page.getByText(n === 1 ? '1 change waiting to sync' : `${n} changes waiting to sync`);
+  // By its name: the bar shows only "1 waiting".
+  return page.getByRole('button', { name: n === 1 ? '1 change waiting to sync' : `${n} changes waiting to sync`, exact: true });
 }
 
 // "Every queued write has actually reached the server" -- and the banner count alone is NOT that
