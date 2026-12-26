@@ -357,7 +357,7 @@ let state = #"{"play":\#(circuit),"state":{"seg":3,"segStartedAt":\#(Int(t0 + 60
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: state))
 check(timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000 && w.title(7) == "Legs", "started on the iPhone, it runs on here")
 w.play(7, now: t0 + 95_000) { $0.end($1) }
-check(w.places[7]!.timed!.sets(for: 7, run: w.places[7]!.run!).map(\.exerciseId) == [2, 3], "a set already logged on the iPhone isn't saved twice")
+check(w.places[7]!.timed!.sets(for: 7, run: w.places[7]!.run!).map(\.exerciseId) == [2], "a set already logged on the iPhone isn't saved twice, and ending on a step that waits isn't doing it")
 w.finishTimed(7, saving: false, now: t0 + 96_000)
 check(w.waiting == 0 && w.training.isEmpty, "not saving saves nothing")
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#))
