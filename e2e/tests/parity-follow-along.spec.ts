@@ -45,12 +45,12 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await natePage.getByRole('button', { name: '+ Add person' }).click();
     await natePage.getByPlaceholder('Name', { exact: true }).fill('Sam');
     await natePage.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(natePage.locator('.person-pill-bar').getByRole('button', { name: /\bSam\b/ })).toBeVisible();
+    await expect(natePage.locator('.person-pill-scroll').getByRole('button', { name: /\bSam\b/ })).toBeVisible();
     await setEarlyAccess(request, ownerEmail, 'family_routines');
     await setEarlyAccess(request, ownerEmail, 'timed_routines');
     const sam = await addMemberLogin(natePage, request, ownerEmail, 'Sam');
     await natePage.reload();
-    await natePage.locator('.person-pill-bar').getByRole('button', { name: /\bNate\b/ }).click();
+    await natePage.locator('.person-pill-scroll').getByRole('button', { name: /\bNate\b/ }).click();
 
     await openTab(natePage, 'Routines', /\/app\/routines$/);
     await startNewRoutine(natePage);

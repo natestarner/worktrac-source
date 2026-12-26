@@ -933,7 +933,8 @@ export default function ExerciseDetail({
   // honest blank beats another exercise's rep count.
   const [weightTyping, setWeightTyping] = useState(false);
   // Which exercise "+ Add weight" was tapped on (N32): by id, since a routine swaps the exercise
-  // without remounting this screen.
+  // without remounting this screen. Compared through resolveExerciseId, like the draft's stamp: a new
+  // exercise's temp id becomes its real one when the create syncs, and the box must not close then.
   const [addWeightFor, setAddWeightFor] = useState(null);
   const shownWeightOrBlank = userOwnsDraft ? weightDraft : (prefill?.weight ?? null);
   // ## A first set asks for its weight according to the exercise's load type (decided 2026-11-24)
@@ -969,7 +970,7 @@ export default function ExerciseDetail({
   // "+ Add weight" until it is asked for on this exercise, or there is added weight to show (a
   // prefill from last time, or a typed value). Hidden, the weight logs as 0, as a blank always has.
   // Cardio with a distance has no "+ Add weight": a run in a vest is rare, so its switch is in Customize.
-  const showWeightStepper = !bodyweightLoad || addWeightFor === exercise.id || (shownWeight ?? 0) > 0;
+  const showWeightStepper = !bodyweightLoad || resolveExerciseId(addWeightFor) === resolveExerciseId(exercise.id) || (shownWeight ?? 0) > 0;
   const shownReps = userOwnsDraft ? repsDraft : (prefill?.reps ?? null);
   const shownDuration = userOwnsDraft ? durationDraft : (prefill?.durationSeconds ?? null);
   // A distance is optional, so a blank one stays blank and never waits for anything. Its unit is the one
@@ -1835,6 +1836,7 @@ export default function ExerciseDetail({
               </div>
               {/* Record-tinted only once there IS a record: "No PR yet" on the record colour read as
                   a record (1.5 test pass). Until then it is the plain card "Last time" is. */}
+              {(effectiveBest || !target) && (
               <div
                 className="summary-card"
                 style={effectiveBest
@@ -1864,6 +1866,7 @@ export default function ExerciseDetail({
                   <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
                 )}
               </div>
+              )}
             </div>
           )}
 

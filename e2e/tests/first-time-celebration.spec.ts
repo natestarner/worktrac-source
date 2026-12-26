@@ -66,7 +66,7 @@ test.describe('First-time celebration', () => {
   test("names the person in a household of two: \"Sam's first …\"", async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
     await addPerson(page, 'Sam');
-    await page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ }).click();
     const answered = summaryAnswered(page);
     await pickExercise(page, 'Plank');
     await answered;

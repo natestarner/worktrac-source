@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
 
@@ -129,6 +129,8 @@ export default function WeightRepsStepper({
   // "12") and makes a decimal impossible to enter digit by digit. Committing only on
   // blur/Enter keeps typing free-form and mirrors the old keypad's explicit "Done".
   const [draft, setDraft] = useState(null);
+  // Whether the press in progress is the one that focuses the box (see onMouseUp below).
+  const focusingPress = useRef(false);
   // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
   const shownLength = String(draft ?? displayValue ?? value ?? '').length;
   const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : shownLength === 5 ? ' stepper-value--fit-0' : '';
@@ -239,6 +241,15 @@ export default function WeightRepsStepper({
               setDraft(text);
               setNote(null);
               e.target.select();
+            }}
+            // WebKit clears a selection made on focus when the press that focused the box is let go,
+            // so typing 5 over an 8 gave 58. Only that press: a later one still places the caret.
+            onMouseDown={(e) => {
+              focusingPress.current = document.activeElement !== e.currentTarget;
+            }}
+            onMouseUp={(e) => {
+              if (focusingPress.current) e.preventDefault();
+              focusingPress.current = false;
             }}
             // Refused before it lands, so the number that was selected stays selected.
             onBeforeInput={(e) => {

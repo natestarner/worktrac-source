@@ -64,6 +64,8 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 - **Clear the bottom with `--bottom-chrome-height`** (session bar + tabs), never `--bottom-bar-height`.
 - **While a field that opens a keyboard has focus, every bottom bar is `display: none`** (phones and touch
   screens) and its room stays reserved, so nothing moves. Don't show one over the keyboard.
+  They come back only after the tap that ends typing (`lib/bottomBarsWait.js`), or they land on Log set and
+  take it (`log-keyboard-shrink.spec.ts`).
 - **One `position: fixed` box, never stacked siblings.** The phone's tabs are the one exception, because
   their height is a constant (`--tab-bar-height`). The chosen tab's block is gray, never the accent. Its height never changes when the timer
   starts, and it **reserves** its space.

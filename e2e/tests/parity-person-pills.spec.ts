@@ -11,7 +11,7 @@ import { closePersonSheet, openPersonSheet, openProfile } from './support/people
 // timer), so it reads the same with no signal as online.
 
 function pills(page: Page) {
-  return page.locator('.person-pill-bar');
+  return page.locator('.person-pill-scroll');
 }
 
 function pill(page: Page, name: string) {

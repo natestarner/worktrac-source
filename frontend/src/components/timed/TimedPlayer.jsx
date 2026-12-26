@@ -13,14 +13,16 @@ import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, viewOf } from '../../utils/timedPlay';
-import { COOLDOWN, MAIN, WARMUP, restAfter, sectionOf } from '../../utils/timedSteps';
+import { SEGMENT, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP, hasSections, restAfter, sectionOf } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
+import ProgressBadge from '../shared/ProgressBadge';
+import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
 import { reviewLines, reviewRows } from '../../utils/timedReview';
@@ -631,15 +633,18 @@ function planTarget(run, step, personId, exercise) {
           {i + 1 === step.round ? <strong>{part}</strong> : part}
         </Fragment>
       ))}
-      {after}
+      {/* The unit stays with the last number when the line wraps. */}
+      {after.replace(' ', '\u00a0')}
     </>
   );
 }
 
-// The whole routine, to read (taps on it do nothing: the transport moves the run). The warm-up, the
-// workout once ("repeats 3 times") with the rest between rounds at its foot, the cool-down; rests as
-// slim lines; the step on screen
-// highlighted with its live time, the ones behind it checked; each person's target as a tag.
+// The whole routine, to read (taps on it do nothing: the transport moves the run), in the builder's and
+// the review's own containers (RoutineParts; Nate, 2026-12-26). The workout is there once, whatever its
+// rounds: its box says "Repeats 3 times" and which round is under way. The picture's corner counts the
+// rounds really done ("×3", "1/3", the check: Nate, 2026-12-26), and the round under way
+// has no second mark: the step on screen is highlighted with its live time, the ones behind it are muted, and a
+// skipped one says so. Rests are slim lines; each person's target is a tag.
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
   // The round whose steps stand for the workout: the one under way, the last once past it, else the first.
@@ -653,76 +658,77 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
         .filter(({ step }) => sectionOf(step) === section && (section !== MAIN || (step.round ?? 1) === shownRound)),
     }))
     .filter((g) => g.rows.length > 0);
-  const lone = groups.length === 1 && (run.rounds ?? 1) < 2;
-  const heading = (section) => {
-    if (section === WARMUP) return 'Warm-up';
-    if (section === COOLDOWN) return 'Cool-down';
-    return run.rounds > 1 ? `Workout · repeats ${run.rounds} times` : 'Workout';
-  };
+  const rounds = run.rounds ?? 1;
+  const structured = hasSections({ rounds }, run.steps);
 
   return (
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
-      <div className="plan-sheet">
-        {groups.map((group) => (
-          <section key={group.section} className="plan-group" aria-label={heading(group.section)}>
-            {!lone && <h3 className="plan-heading">{heading(group.section)}</h3>}
-            <ol className="plan-list">
-              {group.rows.map(({ step, index }, i) => {
-                const current = index === focus && view.kind === SEGMENT.STEP;
-                const past = index < focus;
-                const nextInGroup = group.rows[i + 1]?.step;
-                const rest = nextInGroup ? restAfter(step, i, group.rows.length, nextInGroup) : 0;
-                const length = current
-                  ? clockText(view)
+      {groups.map((group) => {
+        const repeats = group.section === MAIN && rounds > 1;
+        return (
+          <RoutineSection
+            key={group.section}
+            heading={structured ? SECTION_NAMES[group.section] : 'Exercises'}
+            repeats={repeats}
+            rounds={rounds}
+            count={group.rows.length}
+            status={view.section === MAIN ? `Round ${shownRound} of ${rounds}` : undefined}
+            footer={
+              repeats &&
+              run.roundRest && (
+                <RoundRestLine value={run.roundRest.untilReady ? 'Until ready' : formatRestTime(run.roundRest.seconds)} />
+              )
+            }
+          >
+            {group.rows.map(({ step, index }, i) => {
+              const current = index === focus && view.kind === SEGMENT.STEP;
+              const past = index < focus;
+              const nextInGroup = group.rows[i + 1]?.step;
+              const rest = nextInGroup ? restAfter(step, i, group.rows.length, nextInGroup) : 0;
+              const { done: count, of } = roundsDone(run, step.baseIndex ?? index);
+              const done = count === of;
+              const length = current
+                ? clockText(view)
+                : past && wasSkipped(run, index)
+                  ? 'Skipped'
                   : step.durationSeconds > 0
-                    ? formatRestTime(step.durationSeconds)
-                    : 'Until done';
-                return (
-                  <li key={index} className="plan-item">
-                    <div className={`plan-row${current ? ' plan-row--current' : ''}${past ? ' plan-row--past' : ''}`} aria-current={current ? 'step' : undefined}>
-                      <span className="plan-thumb">
-                        <ExerciseThumb exercise={rowOf(step)} />
-                        {past && (
-                          <span className="plan-check" aria-label="Done">
-                            <IconCheck size={14} />
-                          </span>
-                        )}
+                  ? formatRestTime(step.durationSeconds)
+                  : 'Until done';
+              return (
+                <li key={index} className="routine-step plan-item">
+                  <div className={`plan-row${current ? ' plan-row--current' : ''}${past ? ' plan-row--past' : ''}`} aria-current={current ? 'step' : undefined}>
+                    <span className="plan-thumb">
+                      <ExerciseThumb exercise={rowOf(step)} />
+                      <ProgressBadge count={count} of={of > 1 ? of : null} done={done} />
+                    </span>
+                    <span className="plan-text">
+                      <span className="plan-name">{step.exerciseName}</span>
+                      {(done || of > 1) && (
+                        <span className="sr-only">{done ? 'Done' : `${count} of ${of} rounds done`}</span>
+                      )}
+                      {step.note && <span className="plan-note">{step.note}</span>}
+                      <span className="plan-tags">
+                        {view.people.map((id) => {
+                          const t = planTarget(run, step, id, rowOf(step));
+                          if (!t) return null;
+                          return (
+                            <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
+                              {together && `${personOf(id).name} `}
+                              {t}
+                            </span>
+                          );
+                        })}
                       </span>
-                      <span className="plan-text">
-                        <span className="plan-name">{step.exerciseName}</span>
-                        {step.note && <span className="plan-note">{step.note}</span>}
-                        <span className="plan-tags">
-                          {view.people.map((id) => {
-                            const t = planTarget(run, step, id, rowOf(step));
-                            if (!t) return null;
-                            return (
-                              <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
-                                {together && `${personOf(id).name} `}
-                                {t}
-                              </span>
-                            );
-                          })}
-                        </span>
-                      </span>
-                      <span className="plan-time">{length}</span>
-                    </div>
-                    {rest > 0 && <p className="plan-rest">Rest {formatRestTime(rest)}</p>}
-                  </li>
-                );
-              })}
-            </ol>
-            {/* The rest between rounds, at the foot of the workout as the builder draws it (Duet, Dec 11:
-                the list left it out). */}
-            {group.section === MAIN && run.rounds > 1 && run.roundRest && (
-              <p className="plan-rest plan-rest--round">
-                {run.roundRest.untilReady
-                  ? 'Rest between rounds until ready'
-                  : `Rest between rounds ${formatRestTime(run.roundRest.seconds)}`}
-              </p>
-            )}
-          </section>
-        ))}
-      </div>
+                    </span>
+                    <span className="plan-time">{length}</span>
+                  </div>
+                  {rest > 0 && <p className="plan-rest">Rest {formatRestTime(rest)}</p>}
+                </li>
+              );
+            })}
+          </RoutineSection>
+        );
+      })}
     </Modal>
   );
 }

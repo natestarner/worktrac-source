@@ -491,6 +491,21 @@ export function resultsFor(run, personId) {
   return rows;
 }
 
+// How much of one exercise of the routine is really done: { done, of }, a round each (`of` is 1 for a
+// warm-up, a cool-down or a single round). A round counts once anyone did it, as the finish's Exercises
+// do; one that was skipped never does, and one Back reopened doesn't until it is left again.
+export function roundsDone(run, baseIndex) {
+  const rounds = run.steps.flatMap((step, index) => ((step.baseIndex ?? index) === baseIndex ? [index] : []));
+  const did = (index) => Object.values(run.results?.[index] ?? {}).some((r) => r && r.skipped === false);
+  return { done: rounds.filter(did).length, of: rounds.length };
+}
+
+// Whether a step was left with nobody having done it.
+export function wasSkipped(run, index) {
+  const results = Object.values(run.results?.[index] ?? {});
+  return results.length > 0 && results.every((r) => r?.skipped !== false);
+}
+
 // Everything the screen shows, at `now`. `remainingMs` and `progress` are null on a step that waits
 // for a tap; `routineLeftMs` is every Countdown and rest still to come plus what is left of this one,
 // and `untimedLeft` how many steps from here (this one included) have no time to add.

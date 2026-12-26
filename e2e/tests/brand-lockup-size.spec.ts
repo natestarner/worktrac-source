@@ -72,6 +72,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       page,
       request,
     }) => {
+      // Phones have no logo row (sticky-chrome.spec.ts).
+      await page.setViewportSize({ width: 1024, height: 768 });
       await registerHousehold(page, request, 'Alex');
       const box = await laidOutLogo(page);
 
