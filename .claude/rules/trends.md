@@ -32,6 +32,7 @@ Narrative: `docs/architecture/trends.md`.
 | Measure | Client | Server | Shared cases |
 |---|---|---|---|
 | est. 1RM / rank value | `formulas.js#epley`, `#comparableValue` | `EpleyCalculator`, `SetMeasures` | `set-measures-cases.json` |
+| which set is better | `formulas.js#outranks` | `SetMeasures#outranks` | same |
 | pounds | `formulas.js#weightLb`, `#toLb` | `SetMeasures#weightLb`, `UnitConverter` | same |
 | session volume | `sessionVolume.js` | `SessionVolume` | `session-volume-cases.json` |
 | does it rank (never a lift of 0 reps: it failed) | `ranksOnValue`, `ranksOnWeight` | same names | `set-measures-cases.json` |
@@ -47,6 +48,10 @@ Narrative: `docs/architecture/trends.md`.
 **Session volume:** the unit is per exercise over its whole set list (seconds, reps if all at weight 0,
 else pounds). Every DTO carries its `volumeKind`; missing means pounds. The first workout never takes
 the record, so `bestSessionVolume` is **null, never 0**. Weekly volume on Trends is a different measure.
+
+**A weighted set outranks any reps at bodyweight** (`outranks` / `SetMeasures#outranks`; Nate, 2026-12-26): never
+compare two sets by `comparableValue` alone. Most reps at bodyweight is its own record, and the first bodyweight
+set after weighted ones is a starting mark.
 
 **Ties:** the heavier load, then the earlier workout, on both sides. An equal est. 1RM at a heavier load
 IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.

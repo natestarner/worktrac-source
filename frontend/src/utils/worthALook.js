@@ -54,7 +54,9 @@ function levelLift(digests, byId, { today, back, zone, now, windowStart }) {
     const points = exerciseTrend(digests, exerciseId, { weeks: ALL_WEEKS, zone, now, windowStart });
     if (points.length < LEVEL.minWorkouts || points[0].volumeKind === 'seconds') continue; // holds
     // Not findLast or at(-1): iOS has them only since 15.4, and the app supports 15.0.
-    const best = points.reduce((found, p) => (p.isPr ? p : found), null);
+    // Where any of it was done with weight, the best set has weight on it.
+    const withWeight = points.some((p) => p.weightLb > 0);
+    const best = points.reduce((found, p) => (p.isPr && (!withWeight || p.weightLb > 0) ? p : found), null);
     if (!best) continue;
     const days = points.map((p) => dayOf(p.date));
     const from = Math.max(dayOf(best.date), sinceLastGap(days, LEVEL.gapDays), back);

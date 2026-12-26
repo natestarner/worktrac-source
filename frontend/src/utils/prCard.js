@@ -128,6 +128,8 @@ export function recordClimb({ type, set, history, exerciseId, current, volumeKin
 
   let best = null;
   let bestWeightLb = null;
+  // Only sets of the kind just logged are counted, so there is one best to beat, by whichever name it goes.
+  const bests = () => ({ [type]: best, est1rmWeightLb: bestWeightLb, bodyweightReps: best });
   let prs = 0;
   const points = [];
   const add = (sets, startedAt) => {
@@ -143,7 +145,7 @@ export function recordClimb({ type, set, history, exerciseId, current, volumeKin
     } else {
       for (const s of sets) {
         const value = ranksOnValue(s) && sameKind(s) ? SET_MEASURE_VALUE[type](s) : null;
-        if (!(value > 0) || !beatsPrior(type, value, s, best, bestWeightLb)) continue;
+        if (!(value > 0) || !beatsPrior(type, value, s, bests())) continue;
         if (best != null) prs += 1;
         best = value;
         if (type === 'est1rm') bestWeightLb = weightLb(s);

@@ -81,7 +81,8 @@ describe('workoutHeadline', () => {
     const [bodyweight, heavy] = [workout('2026-09-01', [PULLUP(0, 10)]), workout('2026-09-21', [PULLUP(25, 8)])];
     expect(headline([today([PULLUP(20, 5)]), heavy, bodyweight])).toBe('Your first workout this week.');
     expect(headline([today([PULLUP(20, 8)]), heavy, workout('2026-09-10', [PULLUP(20, 5)]), bodyweight])).toBe('Pull-up is up 9% since Sep 10.');
-    expect(headline([today([PULLUP(0, 12)]), heavy, bodyweight])).toBe('Pull-up is up 20% since Sep 1.');
+    expect(headline([today([PULLUP(0, 12)]), heavy, workout('2026-09-10', [PULLUP(0, 15)]), bodyweight])).toBe('Pull-up is up 20% since Sep 1.');
+    expect(headline([today([PULLUP(0, 12)]), heavy, bodyweight])).toBe('A new best on Pull-up.');
   });
 
   // The same 5 km in 30 minutes after one in 25 is slower, not "up 20%".

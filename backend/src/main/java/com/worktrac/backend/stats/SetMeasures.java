@@ -140,6 +140,24 @@ public class SetMeasures {
         return comparableValue(set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit());
     }
 
+    // Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds.
+    public static boolean isBodyweightReps(WorkoutSet set) {
+        return set.getDurationSeconds() == null && set.getWeight().signum() == 0;
+    }
+
+    // Whether `set` is a better set of an exercise than `best`: the one ranking of whole sets. A set with
+    // weight on it is above any set of reps without, however many (Nate, Dec 26, 2026: 35 pull-ups held the
+    // PRs board over 25 lb x 8, a rep count beating pounds). Then the higher value, then the heavier load; a
+    // full tie is not better. Mirrored by formulas.js#outranks and pinned by the shared "outranks" cases.
+    public boolean outranks(WorkoutSet set, WorkoutSet best) {
+        boolean repsOnly = isBodyweightReps(set);
+        if (repsOnly != isBodyweightReps(best)) {
+            return !repsOnly;
+        }
+        int byValue = comparableValue(set).compareTo(comparableValue(best));
+        return byValue > 0 || (byValue == 0 && weightLb(set).compareTo(weightLb(best)) > 0);
+    }
+
     // Epley's formula multiplies weight by a reps-based factor, so at weight == 0 (a bodyweight set
     // logged with no added load) it collapses to 0 no matter how many reps were done -- every
     // bodyweight set would then tie forever, hiding genuine rep-count improvement. Reps are the

@@ -91,6 +91,23 @@ class SetMeasuresTest {
     }
 
     @TestFactory
+    Stream<DynamicTest> outranks() {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonNode c : cases.get("outranks")) {
+            tests.add(DynamicTest.dynamicTest("outranks: " + c.get("name").asText(), () -> {
+                WorkoutSet set = toSet(c.get("set"));
+                WorkoutSet best = toSet(c.get("best"));
+                assertThat(setMeasures.outranks(set, best)).isEqualTo(c.get("expected").asBoolean());
+                if (c.get("expected").asBoolean()) {
+                    assertThat(setMeasures.outranks(best, set)).isFalse();
+                }
+            }));
+        }
+        assertThat(tests).isNotEmpty();
+        return tests.stream();
+    }
+
+    @TestFactory
     Stream<DynamicTest> distances() {
         List<DynamicTest> tests = new ArrayList<>();
         for (JsonNode c : cases.get("distances")) {

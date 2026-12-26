@@ -495,7 +495,7 @@ register; that list is specifically for behaviour that differs by network state.
   It is the only source of those rows while `contextSessionId` is null (a person's whole outage),
   so missing it renders a hold correctly online and blank in all three degraded modes.
   `parity-endurance.spec.ts` fails in exactly that shape — verified by breaking it.
-- `mergeBestWithLocalSets`/`deriveBest` rank through **`comparableValue`**, not `comparableLb`.
+- `mergeBestWithLocalSets`/`deriveBest` rank through **`outranks`**, which reads `comparableValue`, not `comparableLb`.
   Routed through `comparableLb` a hold's weight-0/reps-0 pair reads as a comparable of 0, the `max`
   silently becomes a no-op, and the PR pill lands on the wrong row for the whole outage.
 - **The Time value opens a picker, and Weight/Reps deliberately do not.** `WeightRepsStepper`'s

@@ -235,6 +235,26 @@ TrendsOverviewDto, ExerciseTrendPointDto[], ExerciseRecordsDto), a month at a ti
     claimed "your most yet" on Free with workouts out of sight.
 - The server endpoints stay, for installed apps from before this; they must keep matching the cases.
 
+## A weighted set outranks any number of reps at bodyweight
+
+Pull-ups are done with weight some days and without on others. `comparableValue` is a rep count on one and pounds
+on the other, and until 2026-12-26 the best set was simply the higher number: 35 pull-ups held the PRs board, the
+Best card and the celebration's bar over 25 lb × 8 (31.7 estimated). The records table never had the problem,
+because `bestEst1rm` skips bodyweight sets. Nate chose "Weighted sets lead" over leaving it and over splitting such
+an exercise into two rows.
+
+- **`outranks(set, best)` is the one ranking of whole sets**: a set with weight on it above reps at bodyweight, then
+  the higher value, then the heavier load. `formulas.js` and `SetMeasures`, pinned by the shared `outranks` cases and,
+  end to end, by the oracle's "pull-ups with and without weight".
+- **Most reps at bodyweight is a record of its own.** It is held to the most reps at bodyweight, wherever the
+  weighted best stands: celebrated, badged and marked on the chart, and counted down to under the steppers.
+- **The first set with weight on takes the record**, as it takes Top weight. **The first bodyweight set after
+  weighted ones doesn't**: it is usually a warm-up and there was nothing to beat, like volume's first workout.
+- `ExerciseSummaryDto.bodyweightReps` carries that number, over all of History, because on Free the device holds only
+  90 days. A summary saved before the field existed is held to its best set instead
+  (`effectiveBodyweightReps`): under the old ranking no bodyweight set was above that, so no false record.
+- Holds are untouched: seconds alone, weight or not.
+
 ## A tie goes to the heavier load, then the earlier workout — on both sides
 
 When two sets tie for a record that names one set, the **heavier load** holds it (or the record's
@@ -243,8 +263,8 @@ tie, such as repeating your best, stays with the **earlier workout**. A session 
 load, so it goes straight to the earlier workout. Decided 2026-09-28: 185×9 and 195×7 both
 estimate 240.5, and the 195 holds it.
 
-- **Server:** `StatsService#bestSet` and every best-set-volume pick go through `isBetter(value,
-  weightLb, …)`. Both set loads are **ordered chronologically** (workout start, workout id, then
+- **Server:** `StatsService#bestSet` (`SetMeasures#outranks`) and every best-set-volume pick (`isBetter(value,
+  weightLb, …)`) follow it. Both set loads are **ordered chronologically** (workout start, workout id, then
   each set as logged) so that "first wins" means "earlier workout". Before this they were unordered
   or in creation order, so the index or a past workout logged later decided the tie.
 - **Device:** `utils/statsFromHistory.js` applies the same rule, walking History reversed.

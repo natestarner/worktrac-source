@@ -141,6 +141,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         addLongStreak(cases);
         addCardio(cases);
         addNewYear(cases);
+        addPullUps(cases);
         assertCovered(cases);
 
         String generated = render(cases);
@@ -297,6 +298,26 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
             request(post(path), h.token(), body);
         }
         cases.add(snapshot("New Year, with numbers nobody knew", h, "America/New_York"));
+    }
+
+    // The same exercise with weight on some days and without on others, where 35 reps used to outrank 25 lb x 8.
+    private void addPullUps(ArrayNode cases) throws Exception {
+        Household h = household(17L);
+        long pullUp = 0;
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) {
+            if (e.get("name").asText().equals("Pull-up")) pullUp = e.get("id").asLong();
+        }
+        // days ago, then weight and reps, set by set
+        int[][] workouts = {{60, 0, 20}, {50, 0, 35}, {40, 25, 8, 0, 36}, {30, 0, 36}, {20, 0, 37}, {10, 25, 9, 0, 5}, {3, 10, 12}};
+        for (int[] w : workouts) {
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", clock.instant().minus(Duration.ofDays(w[0])).toString()))).get("id").asLong();
+            for (int i = 1; i < w.length; i += 2) {
+                request(post("/api/sessions/" + session + "/sets"), h.token(),
+                        Map.of("exerciseId", pullUp, "weight", w[i], "reps", w[i + 1]));
+            }
+        }
+        cases.add(snapshot("pull-ups with and without weight", h, "America/New_York"));
     }
 
     // ── one snapshot: what the device holds, and what the server says about it ─────────────────

@@ -29,6 +29,8 @@ predicates" on. What "volume" means and the shared fixture: `trends.md`.
 - They share maths through `prDetection.js#SET_MEASURE_VALUE` (imported, never copied) but stay two
   functions: the celebration must not depend on a cache that freezes offline.
 
+- **Reps at bodyweight and pounds are never compared**: a bodyweight set is held to `bodyweightReps`, any other
+  to the best set with weight on it (`trends.md`).
 - **A SET with a distance is judged on Longest distance and Best pace alone**, never also time or volume
   (`prDetection.js#isRecordMark`). One without still ranks on time. The first distance is quiet.
 

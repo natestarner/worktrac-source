@@ -1288,6 +1288,8 @@ export default function HelpTab() {
             <li>
               <strong>A bodyweight exercise</strong> has no weight to estimate from, so it&rsquo;s
               ranked by reps. That&rsquo;s why those rows show a rep count rather than a weight.
+              Once you add weight to one, your best weighted set leads, however many reps you did without. Your most
+              reps at bodyweight is still a record of its own, celebrated and marked when you beat it.
             </li>
             <li><strong>A Time exercise</strong> is ranked by its longest time, or its longest distance once you log one.</li>
           </ul>
