@@ -2324,7 +2324,7 @@ export default function HelpTab() {
             ],
             [
               'The app shows an error instead of loading',
-              'Tap “Go to login” and sign back in. Nothing you logged is lost; it is saved on the device and syncs once you are back in. Afterward, Contact us can send along what went wrong automatically.',
+              'Tap “Go to sign in” and sign back in. Nothing you logged is lost; it is saved on the device and syncs once you are back in. Afterward, Contact us can send along what went wrong automatically.',
             ],
           ]}
         />

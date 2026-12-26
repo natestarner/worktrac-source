@@ -185,7 +185,7 @@ test.describe('Household picker on a narrow phone', () => {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a household' })).toBeVisible();
 
-    const card = page.locator('main > div');
+    const card = page.locator('.auth-card');
     const cardBox = await card.boundingBox();
     expect(cardBox).not.toBeNull();
 

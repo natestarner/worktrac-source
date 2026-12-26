@@ -1228,7 +1228,8 @@ img {
    - Lit from the upper right (the hero photo's windows): the soft shadows fall down and to the
      left, tight, mid, and a wide one using the site's --contact-shadow; the rim catches the light.
    - Glass: a faint reflection and a light warm tint over the screen (.device__screen::after).
-   Every length is a fraction of --dev-w, which each placement sets. */
+   Every length is a fraction of --dev-w, which each placement sets.
+   MIRRORED in the app's sign-in page (frontend/src/index.css, .auth-phone): change the two together. */
 .device.device--iphone {
   --rx: 15deg;
   --ry: -20deg;

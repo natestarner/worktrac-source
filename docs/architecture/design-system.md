@@ -207,6 +207,42 @@ inside it, Profile, Plan & billing, Clients, a client's check-ins, Contact us; 2
 page has none, because the lit tab says it. Where one is drawn, `screenTitle.js#showsItsTitle` tells the
 shell to leave out its hidden `h1`, so a page never has two.
 
+## The signed-out screens
+
+Sign in, sign up, the code and password screens, invites and the household picker share one look, "Daylight"
+(2.5, Nate picked it 2026-12-26): `.auth-page` and `.auth-card` in `index.css`, and `AuthScene` beside them.
+
+| Width | What shows |
+|---|---|
+| under 600px | the form's card on the plain page, as before |
+| 600px and up | the same card, with the mark's circles around it |
+| 900px and up | two sides: the website's line and Huddle on a phone, then the form with no card |
+| 1200px and up | the line sits beside the whole phone, instead of above a phone that runs off the page |
+| 1800 x 900 and 2200 x 1200 | the form is drawn larger (`zoom`), so it doesn't look lost on a big monitor |
+
+- **The scene is decoration.** It is `aria-hidden` with an empty `alt`, the picture is lazy (a phone never
+  downloads it), and if it can't load the phone goes away and the form is untouched. Nothing about the form
+  may depend on it.
+- **The picture is the website's**, byte for byte: `marketing/assets/shots/device-iphone.jpg` and
+  `frontend/src/assets/device-iphone.jpg`. `marketing-demo-shots.mjs` saves both, and `check-marketing.sh`
+  check 17 fails when they differ. A new website picture therefore changes this page too, which is what Nate
+  asked for. It is a copy because the website is another origin.
+- **The phone's CSS is the website's** (`.device--iphone` in `marketing/styles.css`). Change the two together.
+- **The form is 400px wide beside the scene** because Google's own button can't be wider, so Sign in, Apple
+  and Google line up. In a short window (760px and under) the logo shrinks, so the form fits 1366 x 650.
+- **A photo or a short video could take the phone's place**: replace `PhonePicture` in `AuthScene.jsx` alone.
+  Nate would like one, but good pictures of people training together are hard to find. Stock ones were
+  turned down on 2026-12-26.
+- **The line's font file holds only the line's letters** (Barlow Bold, 4 KB). New words need a new
+  file, or the missing letters show in the system font:
+
+  ```bash
+  pyftsubset barlow-latin-700-normal.woff2 --text="One screen, everyone’s workout." \
+    --flavor=woff2 --layout-features=kern --output-file=frontend/src/assets/barlow-tagline.woff2
+  ```
+
+  The input comes from the npm package `@fontsource/barlow`; the license is `barlow-LICENSE.txt` beside it.
+
 ## Vertical rhythm
 
 The space scale says which values exist; this says which one a gap gets. Before it, each tab picked

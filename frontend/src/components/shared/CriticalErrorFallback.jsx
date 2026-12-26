@@ -15,7 +15,7 @@
 // again fresh (AuthContext's login() calls resetQueryCache() before anything else, which "Try
 // again" alone never does).
 //
-// "Go to login" is therefore the PRIMARY action here, not a last resort found by trial and error --
+// "Go to sign in" is therefore the PRIMARY action here, not a last resort found by trial and error --
 // and it is a real <a>, not a client-side navigate(). If the thing that threw is upstream of the
 // router itself, there may be no router to hand a client-side navigation to; a plain anchor doesn't
 // need one to work.
@@ -39,7 +39,7 @@ export default function CriticalErrorFallback({ title, retry }) {
       </div>
       <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
         <a href="/login" className="btn btn-primary btn-lg pressable">
-          Go to login
+          Go to sign in
         </a>
         <button onClick={retry} className="btn btn-secondary btn-lg pressable">
           Try again

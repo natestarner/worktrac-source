@@ -5,6 +5,7 @@ import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/
 import Spinner from '../components/shared/Spinner';
 import { availableSignInProviders } from '../lib/native';
 import { describeSignInMethods, usedSignInMethods } from '../lib/lastSignInMethod';
+import AuthScene from '../components/auth/AuthScene';
 
 // The Apple / Google ways in this device has used, but only on a device that has never signed in
 // with a password. Someone here may have joined with Apple's "Hide My Email": their account is under
@@ -53,27 +54,11 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: 'var(--viewport-min-height)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--color-bg)',
-        padding: 'var(--space-6)',
-      }}
-    >
+    <main className="auth-page">
+      <AuthScene />
       <form
         onSubmit={handleSubmit}
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          padding: 'var(--space-10) var(--space-8)',
-          width: 380,
-          maxWidth: '100%',
-          boxShadow: 'var(--shadow-2), var(--elevation-hairline)',
-        }}
+        className="auth-card auth-card--narrow"
       >
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Reset your password</h1>
         <title>Reset your password · Huddle</title>
@@ -133,7 +118,7 @@ export default function ForgotPasswordPage() {
         </button>
 
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-5)', textAlign: 'center' }}>
-          <Link to="/login" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>Back to login</Link>
+          <Link to="/login" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>Back to sign in</Link>
         </div>
       </form>
     </main>

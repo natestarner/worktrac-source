@@ -5,8 +5,6 @@ import AccountPicker from '../components/auth/AccountPicker';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
 import {
-  authCardStyle,
-  authPageStyle,
   errorBannerStyle,
   fieldLabelStyle,
   successBannerStyle,
@@ -16,6 +14,7 @@ import SocialSignIn from '../components/auth/SocialSignIn';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import { takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
+import AuthScene from '../components/auth/AuthScene';
 
 export default function LoginPage() {
   const { login, chooseAccount } = useAuth();
@@ -114,12 +113,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={authPageStyle}>
+    <main className="auth-page">
+      <AuthScene />
       {signingIn && <SigningInOverlay label="Signing you in…" onAbandon={abandon} />}
       {/* The card is a wrapper, not the form: the Apple / Google block below is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
-      <div style={authCardStyle}>
-        <AnimatedLockup width={216} style={{ maxWidth: '100%', height: 'auto', marginBottom: 40 }} />
+      <div className="auth-card auth-card--centered">
+        <AnimatedLockup width={216} className="auth-logo auth-logo--sign-in" />
 
         {/* No visible title on this page -- the lockup above is the branding. A screen reader
             still needs to know which screen it landed on, and axe's page-has-heading-one flagged

@@ -45,7 +45,7 @@ test.describe('Cold backend recovery', () => {
     await page.goto('/app/log');
 
     await expect(page.getByText('No one to log for yet')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to login' })).toHaveAttribute('href', '/login');
+    await expect(page.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
 
     // The real assertion, and it has to outlast the watchdog's 7s grace: #root must still be
     // painted after the window in which it would have declared the app dead.

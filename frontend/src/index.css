@@ -3926,6 +3926,391 @@ button.search-trigger:active {
   padding-top: 0;
 }
 
+/* --- The signed-out screens ("Daylight") -------------------------------
+   Sign in, sign up, the code and password screens, invites and the household picker: one card on a phone, the
+   card among the mark's circles on an upright tablet, and two sides from 900px, with Huddle on a phone beside
+   the form (components/auth/AuthScene.jsx). Nate picked it 2026-12-26; docs/architecture/design-system.md,
+   "The signed-out screens". */
+@font-face {
+  /* Only the letters of the website's line, "One screen, everyone's workout.", in the website's headline
+     face. A new line needs a new file: docs/architecture/design-system.md says how. */
+  font-family: 'Barlow Tagline';
+  src: url('./assets/barlow-tagline.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* On :root, not .auth-page: html and body take the ground too, and the strip kept for the scroll bar is
+   painted by html alone. */
+:root {
+  --auth-scene-bg: #f2ede1;
+  --auth-scene-ink: #1c1b19;
+  --auth-scene-accent: #a8532c;
+}
+
+.auth-page {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Not 100vh: in the App Store app the body is padded by the status bar's height (--safe-top), and
+     100vh on top of that made every one of these screens scrollable by exactly that much. */
+  min-height: var(--viewport-min-height);
+  padding: var(--space-6) 4vw;
+  background: var(--color-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --auth-scene-bg: #171513;
+    --auth-scene-ink: #f2ede1;
+    --auth-scene-accent: #f2a65a;
+  }
+}
+
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: 560px;
+  max-width: 100%;
+  padding: var(--space-10) var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2), var(--elevation-hairline);
+}
+
+.auth-card--narrow {
+  width: 380px;
+}
+
+.auth-card--centered {
+  text-align: center;
+}
+
+.auth-logo {
+  display: block;
+  width: 216px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto var(--space-8);
+}
+
+.auth-logo--sign-in {
+  margin-bottom: var(--space-10);
+}
+
+.auth-scene {
+  display: none;
+}
+
+.auth-orb {
+  position: absolute;
+  border-radius: 50%;
+}
+
+/* The mark's colors, lit from the upper left as on the website; fixed in both themes, like the mark. */
+.auth-orb--orange {
+  background: radial-gradient(circle at 34% 26%, #f79468, #e2673b 78%);
+}
+
+.auth-orb--amber {
+  background: radial-gradient(circle at 34% 26%, #fbc588, #f0a052 78%);
+}
+
+.auth-orb--rust {
+  background: radial-gradient(circle at 34% 26%, #cf6d43, #a94a25 78%);
+}
+
+/* An upright tablet: room for the form only, so the circles frame it. */
+@media (min-width: 600px) {
+  html:has(.auth-page),
+  body:has(.auth-page),
+  .auth-page {
+    background: var(--auth-scene-bg);
+  }
+
+  .auth-card {
+    border-color: transparent;
+  }
+
+  .auth-scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .auth-scene-content {
+    display: none;
+  }
+
+  .auth-orb--orange {
+    top: -110px;
+    left: -90px;
+    width: 300px;
+    height: 300px;
+  }
+
+  .auth-orb--amber {
+    top: -120px;
+    left: 170px;
+    width: 190px;
+    height: 190px;
+  }
+
+  .auth-orb--rust {
+    right: -80px;
+    bottom: -90px;
+    width: 260px;
+    height: 260px;
+  }
+}
+
+/* Two sides. The scene stays put while a long form scrolls. The form is 400px wide so Sign in, Apple and
+   Google are one width: Google's button can't be wider. */
+@media (min-width: 900px) {
+  .auth-page {
+    --auth-scene-width: 46vw;
+    padding: var(--space-8) var(--space-6) var(--space-8) calc(var(--auth-scene-width) + var(--space-6));
+  }
+
+  html:has(.auth-page),
+  body:has(.auth-page),
+  .auth-page {
+    background: var(--color-surface);
+  }
+
+  .auth-card {
+    width: 400px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .auth-scene {
+    right: auto;
+    width: var(--auth-scene-width);
+    background: var(--auth-scene-bg);
+    container-type: size;
+  }
+
+  .auth-scene-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: min(36px, 5cqh);
+    padding: calc(var(--safe-top) + min(56px, 8cqh)) 44px 0;
+  }
+
+  .auth-scene-line {
+    align-self: flex-start;
+    max-width: 6em; /* the same three lines, picture or no picture */
+    margin: 0;
+    color: var(--auth-scene-ink);
+    font: 700 min(11.4cqw, 60px) / 1 'Barlow Tagline', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    letter-spacing: -0.03em;
+  }
+
+  .auth-scene-line em {
+    color: var(--auth-scene-accent);
+    font-style: normal;
+  }
+
+  /* An iPad on its side: the phone runs off the bottom. */
+  .auth-phone-stage {
+    --phone-w: clamp(230px, 60cqw, 330px);
+    flex: none;
+    width: var(--phone-w);
+    perspective: calc(var(--phone-w) * 6);
+  }
+
+  .auth-orb--orange {
+    top: 18cqh;
+    right: -20cqw;
+    left: auto;
+    width: 64cqw;
+    height: 64cqw;
+  }
+
+  .auth-orb--amber {
+    top: 44cqh;
+    left: -12cqw;
+    width: 34cqw;
+    height: 34cqw;
+  }
+
+  .auth-orb--rust {
+    right: -8cqw;
+    bottom: -18cqw;
+    width: 46cqw;
+    height: 46cqw;
+  }
+}
+
+/* A computer: the line beside the whole phone. */
+@media (min-width: 1200px) {
+  .auth-page {
+    --auth-scene-width: 56vw;
+  }
+
+  .auth-scene-content {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 3cqw;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 5cqw 0 7cqw;
+  }
+
+  .auth-scene-line {
+    align-self: center;
+    font-size: min(7.2cqw, 13cqh, 92px);
+  }
+
+  .auth-phone-stage {
+    --phone-w: clamp(220px, min(37cqw, 38cqh), 470px);
+  }
+
+  .auth-orb--orange {
+    top: -9cqh;
+    right: 13cqw;
+    width: min(41cqw, 560px);
+    height: min(41cqw, 560px);
+  }
+
+  .auth-orb--amber {
+    top: 14cqh;
+    left: -9cqw;
+    width: min(26cqw, 360px);
+    height: min(26cqw, 360px);
+  }
+
+  .auth-orb--rust {
+    right: 0;
+    bottom: -9cqh;
+    width: min(30cqw, 420px);
+    height: min(30cqw, 420px);
+  }
+}
+
+/* A short window: a smaller logo, so the whole form fits a 1366 x 650 one. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .auth-page {
+    padding-block: var(--space-5);
+  }
+
+  .auth-logo {
+    width: 138px;
+    margin-bottom: var(--space-5);
+  }
+}
+
+/* A big monitor: the whole form larger, buttons included, with Google's kept in proportion. */
+@media (min-width: 1800px) and (min-height: 900px) {
+  .auth-card {
+    zoom: 1.25;
+  }
+}
+
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .auth-card {
+    zoom: 1.6;
+  }
+}
+
+/* The website's phone (marketing/styles.css, .device--iphone, where every number is explained), with the same
+   tilt, frame, light and shadow. MIRRORED: change the two together. Lengths are fractions of --phone-w. */
+.auth-phone {
+  --bezel: calc(var(--phone-w) * 0.03);
+  --ex: calc(var(--phone-w) * 0.04);
+  --ey: calc(var(--phone-w) * 0.03);
+  --pt: calc(var(--phone-w) * 0.94 / 440);
+  position: relative;
+  width: var(--phone-w);
+  padding: var(--bezel);
+  border-radius: calc(var(--phone-w) * 0.15);
+  background: linear-gradient(150deg, #3a3732 0%, #1b1916 35%, #0e0d0b 75%, #1f1d1a 100%);
+  box-shadow:
+    inset calc(var(--phone-w) * -0.0015) calc(var(--phone-w) * 0.0015) 0 rgba(255, 244, 228, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    calc(var(--ex) * 0.2) calc(var(--ey) * 0.2) 0 #5e5a54,
+    calc(var(--ex) * 0.45) calc(var(--ey) * 0.45) 0 #34312d,
+    calc(var(--ex) * 0.75) calc(var(--ey) * 0.75) 0 #22201d,
+    var(--ex) var(--ey) 0 #161513,
+    calc(var(--phone-w) * -0.006) calc(var(--phone-w) * 0.012) calc(var(--phone-w) * 0.016) rgba(0, 0, 0, 0.3),
+    calc(var(--phone-w) * -0.04) calc(var(--phone-w) * 0.06) calc(var(--phone-w) * 0.1) rgba(0, 0, 0, 0.16),
+    calc(var(--phone-w) * -0.1) calc(var(--phone-w) * 0.16) calc(var(--phone-w) * 0.26) rgba(20, 19, 15, 0.45);
+  transform: rotateX(15deg) rotateY(-20deg) rotateZ(4deg);
+}
+
+.auth-phone-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 440 / 956;
+  padding-top: calc(var(--pt) * 62);
+  overflow: hidden;
+  border-radius: calc(var(--phone-w) * 0.125);
+  background: #ffffff;
+  line-height: 0;
+}
+
+.auth-phone-screen img {
+  display: block;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: top;
+}
+
+.auth-phone-screen::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--pt) * 11);
+  left: 50%;
+  width: calc(var(--pt) * 126);
+  height: calc(var(--pt) * 37);
+  border-radius: var(--radius-full);
+  background: #0b0a09;
+  transform: translateX(-50%);
+}
+
+.auth-phone-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(225deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 28%, rgba(255, 255, 255, 0) 45%),
+    linear-gradient(0deg, rgba(242, 166, 90, 0.07), rgba(242, 166, 90, 0.07));
+}
+
+.auth-phone-status {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--pt) * 62);
+  padding: 0 calc(var(--phone-w) * 0.09) 0 calc(var(--phone-w) * 0.1);
+  color: #000000;
+  font: 600 calc(var(--pt) * 17) / 1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.auth-phone-status svg {
+  width: calc(var(--phone-w) * 0.2);
+  height: auto;
+}
+
 /* The two screens where a 6-digit emailed code is typed (Confirm email, Reset password).
    Centred vertically on a desktop. On a phone (or any touch screen) the card is held at the top:
    in the App Store app the window shrinks above the keyboard, so a centred card re-centred --

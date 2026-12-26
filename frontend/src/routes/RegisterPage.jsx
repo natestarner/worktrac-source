@@ -12,6 +12,7 @@ import AccountPicker from '../components/auth/AccountPicker';
 import { useUI } from '../context/UIContext';
 import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
+import AuthScene from '../components/auth/AuthScene';
 
 // Every paid plan a marketing CTA is allowed to name on the way in. marketing/index.html's
 // "Go Plus" button links here as /register?plan=plus, and every CTA on
@@ -165,35 +166,17 @@ export default function RegisterPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: 'var(--viewport-min-height)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--color-bg)',
-        padding: 'var(--space-6)',
-      }}
-    >
+    <main className="auth-page">
+      <AuthScene />
       {/* The card is a wrapper, not the form: the Apple / Google block is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
-      <div
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          padding: 'var(--space-10) var(--space-8)',
-          width: 560,
-          maxWidth: '100%',
-          boxShadow: 'var(--shadow-2), var(--elevation-hairline)',
-        }}
-      >
+      <div className="auth-card">
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
           <img
             src={logoLight}
             alt="Huddle"
-            style={{ display: 'block', margin: '0 auto 24px', width: 216, maxWidth: '100%', height: 'auto' }}
+            className="auth-logo"
           />
         </picture>
 

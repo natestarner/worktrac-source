@@ -10,6 +10,7 @@ import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
 import { CODE_LENGTH, codeFromInput } from '../utils/verificationCode';
 import PasteCodeButton from '../components/auth/PasteCodeButton';
+import AuthScene from '../components/auth/AuthScene';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -161,15 +162,9 @@ export default function ConfirmEmailPage() {
     <main
       // .code-screen: centred on a desktop, held at the top on a phone, so the keyboard opening
       // cannot move the box being typed into (index.css).
-      className="code-screen"
-      style={{
-        minHeight: 'var(--viewport-min-height)',
-        display: 'flex',
-        justifyContent: 'center',
-        background: 'var(--color-bg)',
-        padding: 'var(--space-6)',
-      }}
+      className="auth-page code-screen"
     >
+      <AuthScene />
       {submitting && (
         // A Pro arrival's account is an "Account", like RegisterPage's and SocialSignIn's wording.
         <SigningInOverlay
@@ -180,15 +175,7 @@ export default function ConfirmEmailPage() {
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          padding: 'var(--space-10) var(--space-8)',
-          width: 380,
-          maxWidth: '100%',
-          boxShadow: 'var(--shadow-2), var(--elevation-hairline)',
-        }}
+        className="auth-card auth-card--narrow"
       >
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Check your email</h1>
         <title>Check your email · Huddle</title>

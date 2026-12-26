@@ -54,7 +54,7 @@ describe('NoActivePersonScreen', () => {
     // signing back in re-reads the people list from the server.
     it('still offers the way out', () => {
       render(<NoActivePersonScreen people={[]} />);
-      expect(screen.getByRole('link', { name: 'Go to login' })).toHaveAttribute('href', '/login');
+      expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
     });
 
     // Reassurance matters most here: this is the state that latches into localStorage, so someone
