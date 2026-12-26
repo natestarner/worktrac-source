@@ -15,6 +15,7 @@ reasons, and what is decided or only proposed: `docs/brand/standard.md`. Tokens 
 
 - **Calm:** one strong orange thing per screen, at most. Everything else is soft. No solid blocks for
   decoration, no glows, no floating rounded bars.
+- **Buttons:** one solid orange button leads. A second strong one is soft charcoal, never black.
 - **Clear:** words beside icons. An icon stands alone only for close, search, back and "more".
 - **The same everywhere:** reuse the pattern a neighboring screen has. A look that exists on one
   screen only is a bug, not a feature.

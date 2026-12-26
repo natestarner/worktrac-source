@@ -39,6 +39,7 @@ Nate has chosen these. Don't change one without asking.
 | Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
 | Last time and record (2.5) | One white card: the sets on the left, the record as a large number on the right. A note runs along the bottom, two lines and then "More". Three rows of sets, then "+5 more" | Two boxes, a peach one that stretches with the note |
 | Signing in on a computer (2.5) | Daylight: the tagline and a tilted phone showing Huddle, in the website's frame and circles, beside a white form. The logo animation plays once | Stock photos of people training together, a flat phone |
+| The second strong button (2.5) | Soft charcoal, `--brand-card-top`: Start timer, slimmer than Log set and with a stopwatch, and Add and Save in Customize | Solid black, a round play button, an outline, a tinted block |
 | One word (2.5) | "Workout" | "Session" |
 | Getting in and out (2.5) | "Sign in", "Sign up" and "Sign out" everywhere | "Log in" |
 | Dead ends (2.5) | Every page has a way on, a shared link that stopped working included | A message with nothing to tap |
@@ -95,5 +96,4 @@ does it.
 Don't build these without a yes.
 
 - One arrangement for the top of every page: a way back, a title, then the tools in one row.
-- No solid black buttons (`variant="dark"`).
 - New photos are always at home, not only on the banner, and never show AI-made people.
