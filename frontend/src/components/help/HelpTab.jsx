@@ -919,20 +919,30 @@ export default function HelpTab() {
           ) : null}
           {isNativeApp() ? (
             <p>
-              On an <strong>Apple Watch</strong> (watchOS 10 or later), open Huddle and tap a routine, or any
-              exercise. To find an exercise, tap <T>Search</T> and say its name or type it. The weight and reps
+              On an <strong>Apple Watch</strong> (watchOS 10 or later), open Huddle and tap a routine, or{' '}
+              <T>Log an exercise</T>, where you can say an exercise&rsquo;s name or type it. The weight and reps
               are filled in from last time: tap one and turn the Digital Crown to change it, then tap{' '}
-              <T>Log set</T>. Rest starts by itself, and your wrist gets a tap when it&rsquo;s up. Timed routines
-              play on the Watch too, with a tap at each change. Swipe right for <T>Undo set</T> and{' '}
-              <T>Finish</T>, or left to log for someone else.
+              <T>Log set</T>. Rest runs around the edge, and your wrist gets a tap when it&rsquo;s up.{' '}
+              <T>Next</T> or <T>Skip</T> takes you on. The button at the top left goes back to the whole
+              workout, where <T>Finish</T> is.
+            </p>
+          ) : null}
+          {isNativeApp() ? (
+            <p>
+              On the Watch, tap the exercise&rsquo;s name to see its drawing, your notes and today&rsquo;s sets.
+              Tap a set to correct or delete it, or <T>Swap exercise</T> to do something else today; your routine
+              stays as it is. To log for someone else, go back to the start and tap your initial. Timed routines
+              play there too, with a tap at each change. One you&rsquo;re doing with other people follows along:
+              pause it or move it on from the phone, tablet or computer that&rsquo;s running it.
             </p>
           ) : null}
           {isNativeApp() ? (
             <p>
               Your iPhone can stay locked, or in another room: sets are kept on the Watch until it&rsquo;s near.
               Start a workout on your iPhone and you can carry on with it on the Watch. If you allow Apple
-              Health, the Watch shows your heart rate and saves the workout to Health. Huddle never stores your
-              heart rate or sends it anywhere. For one tap to Huddle, add it to your watch face: touch and hold
+              Health, the Watch shows your heart rate and saves the workout to Health, and its taps come on time with
+              your wrist down. If you said no, everything else works, but a tap can come late; you can change your
+              answer in the Apple Health app, as above. Huddle never stores your heart rate or sends it anywhere. For one tap to Huddle, add it to your watch face: touch and hold
               the face, then tap <T>Edit</T>.
             </p>
           ) : null}

@@ -1,10 +1,12 @@
 import SwiftUI
+import WatchKit
 
 /// The Watch's colours, from the app's dark theme on true black, and the few shapes every screen shares.
 extension Color {
     static let ink = Color(hex: "#f7f3ec")
     static let muted = Color(hex: "#b3aca0")
     static let surface = Color(hex: "#24201d")
+    static let quiet = Color(hex: "#1d1a18")
     static let raised = Color(hex: "#322c28")
     static let editing = Color(hex: "#3a261d")
     static let accent = Color(hex: "#d4673e")
@@ -13,6 +15,7 @@ extension Color {
     static let ready = Color(hex: "#f0a27f")
     static let heart = Color(hex: "#ef8a70")
     static let good = Color(hex: "#7ccba0")
+    static let paper = Color(hex: "#f5ecdd")
     static let track = Color(hex: "#2a2522")
 
     init(hex: String) {
@@ -25,18 +28,194 @@ extension Color {
 /// The app's pill: one filled in the accent per screen, the rest quiet.
 struct Pill: ButtonStyle {
     var primary = false
-    var height: CGFloat = 44
+    var height: CGFloat = Fit.button
+    var size: Font.TextStyle = .body
+    /// Quiet, but it ends something.
+    var warm = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.body, design: .default, weight: .bold))
+            .font(.system(size, design: .default, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: height)
             .padding(.horizontal, 6)
-            .foregroundStyle(primary ? Color.white : Color.ink)
-            .background(primary ? Color.accent : Color.raised, in: Capsule())
+            .foregroundStyle(primary ? Color.white : warm ? Color.ready : Color.ink)
+            .background(primary ? Color.accent : warm ? Color.editing : Color.raised, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// The wrist is down. The simulator can't be asked for it, so the pictures say so themselves.
+func isDim(_ reduced: Bool) -> Bool {
+    #if DEBUG
+    return reduced || Demo.isDimmed
+    #else
+    return reduced
+    #endif
+}
+
+extension View {
+    /// What a double tap of the fingers presses, on the Watches that have it. One to a screen.
+    @ViewBuilder
+    func doubleTap(_ on: Bool = true) -> some View {
+        if #available(watchOS 11.0, *) { handGestureShortcut(.primaryAction, isEnabled: on) } else { self }
+    }
+}
+
+struct Tight: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+/// How far the last row of buttons stays from the edge, so the ring around the screen never touches it. The bigger
+/// Watches have rounder corners.
+enum Fit {
+    static let isSmall = WKInterfaceDevice.current().screenBounds.width < 180
+    static let side: CGFloat = isSmall ? 11 : 15
+    static let bottom: CGFloat = isSmall ? 12 : 18
+    static let button: CGFloat = isSmall ? 40 : 44
+}
+
+/// Every screen that scrolls: its name at the left, where reading starts, then rows close together. A List sets
+/// its own gaps, too wide for a wrist.
+struct Page<Content: View>: View {
+    var title: String?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 5) {
+                if let title = title { Title(title) }
+                content()
+            }
+            .padding(.horizontal, Fit.isSmall ? 2 : 5)
+            .padding(.bottom, 10)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct Title: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.title3.weight(.bold))
+            .foregroundStyle(Color.title)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Over a group of rows.
+struct Heading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.muted)
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A row to tap.
+struct Card: ButtonStyle {
+    var color = Color.surface
+    var isRound = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .padding(.vertical, 6)
+            .padding(.horizontal, isRound ? 14 : 10)
+            .background(color, in: RoundedRectangle(cornerRadius: isRound ? 24 : 17))
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Something to read, on a card.
+struct Note: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.footnote).foregroundStyle(Color.muted)
+            Text(text).font(.body)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 17))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// An exercise's drawing, from the app's own files (frontend/public/exercise-images).
+struct Thumb: View {
+    let image: String?
+    var size: CGFloat = 38
+    var radius: CGFloat = 11
+
+    private static let held = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius)
+            .fill(Color.paper)
+            .frame(width: size, height: size)
+            .overlay {
+                if let drawing = Self.drawing(image) {
+                    Image(uiImage: drawing).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "dumbbell.fill").font(.system(size: size * 0.4)).foregroundStyle(Color.accent)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .accessibilityHidden(true)
+    }
+
+    private static func drawing(_ key: String?) -> UIImage? {
+        guard let key = key else { return nil }
+        if let image = held.object(forKey: key as NSString) { return image }
+        // Newer than this app has: the dumbbell.
+        guard let path = Bundle.main.path(forResource: key, ofType: "webp", inDirectory: "exercise-images"),
+              let image = UIImage(contentsOfFile: path) else { return nil }
+        held.setObject(image, forKey: key as NSString)
+        return image
+    }
+}
+
+struct ExerciseRow: View {
+    let image: String?
+    let name: String
+    let detail: String?
+    let isDone: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Thumb(image: image).padding(.leading, -4)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.callout.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                if let detail = detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            Spacer(minLength: 0)
+            if isDone { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.good).accessibilityLabel("Done") }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -62,7 +241,7 @@ struct EdgeRing: View {
 
     var body: some View {
         GeometryReader { space in
-            let width: CGFloat = dimmed ? 3 : 7, inset = width / 2 + 2
+            let width: CGFloat = dimmed ? 3 : 6, inset = width / 2 + 2
             let shape = EdgeShape(radius: space.size.width * 0.21)
             let style = StrokeStyle(lineWidth: width, lineCap: .round)
             // Open at the top right, where watchOS always shows the time.

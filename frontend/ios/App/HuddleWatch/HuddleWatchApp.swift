@@ -16,6 +16,9 @@ struct HuddleWatchApp: App {
             RootView()
                 .environmentObject(phone)
                 .environmentObject(health)
+                #if DEBUG
+                .modifier(DemoLook())
+                #endif
                 .onChange(of: phase) { _, now in
                     guard now == .active else { return }
                     phone.change { $0.expire(now: $1) } // and sends whatever is waiting

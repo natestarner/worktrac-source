@@ -10,14 +10,33 @@ struct WatchQueue: Codable {
         var savedId: Int?
         var sessionId: Int?
         var deleted = false
+        /// The numbers the server has, once it has said.
+        var told: Numbers?
         /// The server refused it, or answered something unreadable. The page takes it from here.
         var blocked = false
         /// The version the page was last shown. It can only have this one forgotten.
         var shownRev: Int?
     }
 
+    struct Numbers: Codable, Equatable {
+        let weight: Double
+        let reps: Int
+        let seconds: Int?
+
+        init(_ set: WatchSet) { (weight, reps, seconds) = (set.weight, set.reps, set.durationSeconds) }
+        init(_ edit: WatchEdit) { (weight, reps, seconds) = (edit.weight, edit.reps, edit.durationSeconds) }
+
+        init(weight: Double, reps: Int, seconds: Int?) { (self.weight, self.reps, self.seconds) = (weight, reps, seconds) }
+
+        /// The server keeps two decimals.
+        static func == (a: Numbers, b: Numbers) -> Bool {
+            abs(a.weight - b.weight) < 0.005 && a.reps == b.reps && a.seconds == b.seconds
+        }
+    }
+
     enum Send: Equatable {
         case save(WatchSet)
+        case edit(setId: Int, Numbers)
         case delete(setId: Int)
     }
 
@@ -48,8 +67,8 @@ struct WatchQueue: Codable {
         }
         guard let i = entries.firstIndex(where: { $0.item.key == item.key }) else {
             var entry = Entry(item: item)
-            // An Undo for a set not held here: the page took it earlier and may have saved it.
-            entry.sent = item.set?.undone == true
+            // A change to a set not held here: the page took it earlier and may have saved it.
+            entry.sent = item.set != nil && item.rev > 0
             entries.append(entry)
             return true
         }
@@ -85,19 +104,27 @@ struct WatchQueue: Codable {
     func next(login: String) -> (key: String, send: Send)? {
         entries
             .filter { $0.item.login == login && !$0.blocked }
-            .compactMap { entry in entry.item.set.map { (entry, $0) } }
-            .sorted { $0.1.loggedAt < $1.1.loggedAt }
+            .compactMap { entry in (entry.item.set?.loggedAt ?? entry.item.edit?.at).map { (entry, $0) } }
+            .sorted { $0.1 < $1.1 }
             .lazy
-            .compactMap { entry, set in Self.send(entry, set).map { (set.key, $0) } }
+            .compactMap { entry, _ in Self.send(entry).map { (entry.item.key, $0) } }
             .first
     }
 
-    private static func send(_ entry: Entry, _ set: WatchSet) -> Send? {
+    private static func send(_ entry: Entry) -> Send? {
+        if let edit = entry.item.edit {
+            if edit.deleted { return entry.deleted ? nil : .delete(setId: edit.setId) }
+            return entry.told == Numbers(edit) ? nil : .edit(setId: edit.setId, Numbers(edit))
+        }
+        guard let set = entry.item.set else { return nil }
         guard let id = entry.savedId else {
             // Undone before it ever left this iPhone: nothing to take back.
             return set.undone && !entry.sent ? nil : .save(set)
         }
-        return set.undone && !entry.deleted ? .delete(setId: id) : nil
+        if set.undone { return entry.deleted ? nil : .delete(setId: id) }
+        // The numbers it was saved with, which a change since has left behind.
+        guard entry.item.rev > 0, entry.told != Numbers(set) else { return nil }
+        return .edit(setId: id, Numbers(set))
     }
 
     mutating func markSent(_ key: String) { update(key) { $0.sent = true } }
@@ -107,13 +134,18 @@ struct WatchQueue: Codable {
     mutating func answer(_ key: String, _ send: Send, status: Int?, body: Data?) -> Answer {
         guard let status = status else { return .tryLater }
         switch (send, status) {
-        case (.save, 200..<300):
+        case (.save(let set), 200..<300):
             let saved = body.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
             update(key) {
                 $0.savedId = saved?.set.id
                 $0.sessionId = saved?.session?.id
                 $0.blocked = saved == nil
+                // A repeated key answers with the set as first saved, whatever this one said.
+                $0.told = saved?.set.numbers ?? Numbers(set)
             }
+            return .settled
+        case (.edit(_, let numbers), 200..<300), (.edit(_, let numbers), 404): // 404: deleted elsewhere since
+            update(key) { $0.told = numbers }
             return .settled
         case (.delete, 200..<300), (.delete, 404):
             update(key) { $0.deleted = true }
@@ -131,7 +163,17 @@ struct WatchQueue: Codable {
     }
 
     private struct Saved: Decodable {
-        struct Row: Decodable { let id: Int }
+        struct Row: Decodable {
+            let id: Int
+            let weight: Double?
+            let reps: Int?
+            let durationSeconds: Int?
+
+            var numbers: Numbers? {
+                guard let weight = weight, let reps = reps else { return nil }
+                return Numbers(weight: weight, reps: reps, seconds: durationSeconds)
+            }
+        }
         let set: Row
         let session: Row?
     }
@@ -142,7 +184,7 @@ struct WatchQueue: Codable {
 
     /// Everything the page should take for this sign-in, as it reads it (WatchSync.jsx).
     mutating func show(login: String) -> [String: Any] {
-        var sets: [[String: Any]] = [], routines: [[String: Any]] = [], finished: [[String: Any]] = []
+        var sets: [[String: Any]] = [], edits: [[String: Any]] = [], routines: [[String: Any]] = [], finished: [[String: Any]] = []
         for i in entries.indices where entries[i].item.login == login {
             let entry = entries[i]
             entries[i].shownRev = entry.item.rev
@@ -151,7 +193,14 @@ struct WatchQueue: Codable {
                 row["deleted"] = entry.deleted
                 row["savedId"] = entry.savedId
                 row["sessionId"] = entry.sessionId
+                // Changed since it was logged, and the server hasn't heard.
+                row["edited"] = !set.undone && entry.item.rev > 0 && Self.send(entry) != nil
                 sets.append(row)
+            }
+            if let edit = entry.item.edit, var row = Self.json(edit) {
+                row["key"] = entry.item.key
+                row["done"] = Self.send(entry) == nil
+                edits.append(row)
             }
             if let routine = entry.item.routine, var row = Self.json(routine) {
                 row["key"] = entry.item.key
@@ -162,7 +211,7 @@ struct WatchQueue: Codable {
                 finished.append(row)
             }
         }
-        return ["sets": sets, "routines": routines, "finished": finished]
+        return ["sets": sets, "edits": edits, "routines": routines, "finished": finished]
     }
 
     private static func json<T: Encodable>(_ value: T) -> [String: Any]? {
@@ -180,7 +229,7 @@ struct WatchQueue: Codable {
     mutating func prune(now: Double) {
         let oldest = now - Self.daysKept * 86_400_000
         entries.removeAll { entry in
-            let at = entry.item.set?.loggedAt ?? entry.item.finish?.endedAt ?? entry.item.routine?.ended
+            let at = entry.item.set?.loggedAt ?? entry.item.edit?.at ?? entry.item.finish?.endedAt ?? entry.item.routine?.ended
             return at.map { $0 < oldest } ?? false
         }
         recordings?.removeAll { $0.from < oldest }
