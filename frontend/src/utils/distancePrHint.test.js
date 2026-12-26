@@ -19,6 +19,18 @@ describe('distancePrHint', () => {
     expect(distancePrHint(set(3.2, 1673), bests, 'pace')).toMatchObject({ arrived: true, type: 'bestPace' });
   });
 
+  // Five in a hundred of these said one second too few, and "0:00 faster" to someone level with their best.
+  it('says exactly how many seconds beat it, whatever the numbers', () => {
+    const far = (s) => ({ longestDistance: { ...s, distance: s.distance * 9 }, bestPace: s });
+    expect(text(set(2980, 1010, 'm'), far(set(2980, 1010, 'm')))).toBe('0:01 faster for a Best pace PR');
+    for (let distance = 100; distance < 1300; distance += 7) {
+      for (const seconds of [366, 1500, 1988]) {
+        const best = set(distance / 100, seconds, 'km');
+        expect(text(set(distance / 100, seconds + 5, 'km'), far(best)), `${distance / 100} km in ${seconds}`).toBe('0:06 faster for a Best pace PR');
+      }
+    }
+  });
+
   it('calls it speed on a bike', () => {
     expect(text(set(3.2, 1600), bests, 'speed')).toBe('This would be a Best speed PR');
   });

@@ -79,6 +79,16 @@ function startedAtOrder(session) {
   return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
 }
 
+// Oldest first. Two that began at the same moment go by id, as the PRs board and the server order them
+// (statsFromHistory.js#newestFirst); by start alone the later one could take the mark from the earlier.
+function byStart(a, b) {
+  return startedAtOrder(a) - startedAtOrder(b) || idOrder(a) - idOrder(b);
+}
+
+function idOrder({ id }) {
+  return typeof id === 'number' ? id : Number.POSITIVE_INFINITY;
+}
+
 export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   const setMarks = new Map();
   const sessionMarks = new Map();
@@ -97,7 +107,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   }
   // history arrives startedAt DESC (most-recent-first, for display); the running-best fold needs
   // ascending order regardless of how the caller's array happens to be sorted.
-  sessions.sort((a, b) => startedAtOrder(a) - startedAtOrder(b));
+  sessions.sort(byStart);
 
   // { [exerciseId]: { est1rm, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
   const runningBests = new Map();
@@ -188,7 +198,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
 // `sessionId` is the workout's id, or null for the live copy of one with no id yet (the key the
 // fold files it under). Free's window applies exactly as it does to the badges.
 export function workoutRecordExerciseIds(history, sessionId) {
-  const sessions = [...(history || [])].sort((a, b) => startedAtOrder(a) - startedAtOrder(b));
+  const sessions = [...(history || [])].sort(byStart);
   const target = sessions.find((s) => s.id === sessionId);
   if (!target) return [];
   const { setMarks, sessionMarks } = buildHistoryPrFlags(sessions);

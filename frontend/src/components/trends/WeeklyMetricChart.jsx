@@ -1,6 +1,6 @@
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateAxisFormatter } from '../../utils/datetime';
-import { convertWeight } from '../../utils/formulas';
+import { fromLb } from '../../utils/formulas';
 import { roundAxis } from './roundAxis';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import ChartHelp from '../shared/ChartHelp';
@@ -52,12 +52,12 @@ export function ChartTooltip({ active, payload, metric, defaultUnit }) {
 export default function WeeklyMetricChart({ weeks, metric, onMetricChange, defaultUnit }) {
   const spec = weeklyMetricSpec(metric);
   // Only the weight metric converts -- sets and reps are counts, and running them through
-  // convertWeight would silently scale them by 2.2 for a kg household.
+  // fromLb would silently scale them by 2.2 for a kg household.
   const data = weeks.map((w) => ({
     ...w,
     // `?? 0`: a week from a server or cache older than the field reads as no time, not a gap.
     metricValue: spec.isWeight
-      ? convertWeight(w[spec.dataKey], 'lb', defaultUnit)
+      ? fromLb(w[spec.dataKey], defaultUnit)
       : spec.toChart
         ? spec.toChart(w[spec.dataKey] ?? 0)
         : w[spec.dataKey],

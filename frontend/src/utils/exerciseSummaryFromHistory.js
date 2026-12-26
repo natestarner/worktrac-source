@@ -144,7 +144,8 @@ export function mergeBestWithLocalSets(best, sets, localSessionStartedAt) {
 function deriveBest(history, exerciseId) {
   let best = null;
   let bestComparable = null;
-  for (const session of history || []) {
+  // Oldest first, so the day you first did it keeps the record, as on the PRs board.
+  for (const session of [...(history || [])].reverse()) {
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     for (const set of entry.sets) {

@@ -94,10 +94,10 @@ describe('ExerciseRecordsTable', () => {
 
   it('converts every weight to the household unit', () => {
     render(<ExerciseRecordsTable records={loadedRecords} loading={false} defaultUnit="kg" />);
-    expect(rowText('Heaviest weight')).toMatch(/102 kg × 1/);
+    expect(rowText('Heaviest weight')).toMatch(/102\.1 kg × 1/);
     // Both halves of the est. 1RM row convert -- the estimate and the set it came from.
-    expect(rowText('Best est. 1RM')).toMatch(/106\.5 kg/);
-    expect(rowText('Best est. 1RM')).toMatch(/84 kg × 8/);
+    expect(rowText('Best est. 1RM')).toMatch(/106\.3 kg/);
+    expect(rowText('Best est. 1RM')).toMatch(/83\.9 kg × 8/);
     expect(screen.queryByText(/lb/)).not.toBeInTheDocument();
   });
 });

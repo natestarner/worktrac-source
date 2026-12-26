@@ -26,6 +26,17 @@ describe('buildHistoryPrFlags', () => {
     expect(wasPr(history, 1, 1)).toEqual([true]);
   });
 
+  // Two workouts entered for the same time: the first one entered came first, as on the PRs board.
+  it('puts two that began at the same moment in the order they were entered', () => {
+    const at = '2026-07-01T12:00:00Z';
+    const history = [
+      session(2, at, 1, 'Bench Press', [{ weight: 135, reps: 8, unit: 'lb' }]),
+      session(1, at, 1, 'Bench Press', [{ weight: 135, reps: 8, unit: 'lb' }]),
+    ];
+    expect(wasPr(history, 1, 1)).toEqual([true]);
+    expect(wasPr(history, 2, 1)).toEqual([false]);
+  });
+
   it('does not re-flag a strict repeat of the same weight and reps', () => {
     const history = [
       session(1, '2026-07-01T12:00:00Z', 1, 'Bench Press', [{ weight: 135, reps: 8, unit: 'lb' }]),
