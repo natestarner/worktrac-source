@@ -32,6 +32,7 @@ Nate has chosen these. Don't change one without asking.
 | History cards | The date is the divider, and the routine name is quieter | |
 | Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
 | Plus on History, PRs and Trends (2.5) | One quiet heading above the content: "Last 90 days", and "22 earlier workouts", which explains Plus. The offer comes once, at the end of History | The gray See Plus box, an offer only at the end |
+| Tools on PRs, History and Routines (2.5) | Search first, then round buttons in the same row. History's record key is one line, "What the record badges mean" | Gray named menus above search, one button for everything |
 | One word (2.5) | "Workout" | "Session" |
 | Marketing | The Daylight look, below | The charcoal pictures |
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
