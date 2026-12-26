@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, pickExercise, prCelebration, tapLogSet } from './support/exercises';
+import { dismissPrCelebration, pickExercise, prCelebration, tapLogSet, workoutBar } from './support/exercises';
 import { appSettingRow, leaveAppSettings, openAppSetting, openAppSettingsList, setSwitch } from './support/appSettings';
 
 // The rest timer is enabled by default and starts after every live set (see log-workout.spec.ts's
@@ -34,7 +34,7 @@ test.describe('Rest timer setting', () => {
     await dismissPrCelebration(page);
     await expect(restReadout(page)).toHaveCount(0);
     // The bar itself stays -- only the timer slot inside it is suppressed.
-    await expect(page.getByText(/Workout in progress/)).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
 
     await openAppSetting(page, 'Rest timer');

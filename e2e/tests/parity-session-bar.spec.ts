@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, pickExercise, tapLogSet, closeSearch, searchFor } from './support/exercises';
+import { dismissPrCelebration, pickExercise, tapLogSet, closeSearch, searchFor, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const EXERCISE = 'Barbell Bench Press';
@@ -16,8 +16,8 @@ async function warmCatalog(page: Page) {
   await closeSearch(page);
 }
 
-// The session bar is the app's bottom chrome: it carries "Workout in progress", the start time, the
-// rest readout, and the only "End workout" control. It replaced an in-flow banner at the top of the
+// The session bar is the app's bottom chrome: it carries the exercise logged last, how many sets of
+// it, the start time, the rest readout, and the only "End workout" control. It replaced an in-flow banner at the top of the
 // Log tab and a floating rest-timer pill.
 //
 // It has to appear the moment a set is logged in EVERY connectivity mode, because it is driven off
@@ -50,7 +50,8 @@ forEachConnectivityMode<{ personName: string }>('session bar appears with the re
   assert: async (page) => {
     // The bar, with an honest start time -- offline that comes from clientLoggedAt, not from a
     // server round trip that has not happened.
-    await expect(page.getByText(/Workout in progress · started/)).toBeVisible();
+    await expect(workoutBar(page)).toContainText(/1 set\s*· since \d/);
+    await expect(workoutBar(page).getByText(EXERCISE, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
 
     // The rest readout, counting up. Bare digits by design (a visible "Rest" would substring-collide
@@ -68,7 +69,49 @@ forEachConnectivityMode<{ personName: string }>('session bar appears with the re
     // Once the create-session round trip lands, the same bar is now backed by a REAL session id.
     // The user-visible result must be indistinguishable from the provisional one it replaced --
     // this is the half `assert` cannot see while degraded.
-    await expect(page.getByText(/Workout in progress · started/)).toBeVisible();
+    await expect(workoutBar(page)).toContainText(/1 set\s*· since \d/);
     await expect(page.getByRole('button', { name: 'End workout' })).toBeVisible();
+  },
+});
+
+// It is the way back to what you were doing, from any tab, and it follows someone alternating two exercises:
+// History lists the second one last, because it was started second, so this is red if the bar reads that.
+forEachConnectivityMode<object>('the session bar follows the last exercise, and goes back to it', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Alt');
+    await warmCatalog(page);
+    return {};
+  },
+
+  navigate: async (page) => {
+    await pickExercise(page, EXERCISE);
+  },
+
+  act: async (page) => {
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await page.getByRole('button', { name: '← Log' }).click();
+    await pickExercise(page, 'Chin-up');
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(workoutBar(page).getByText('Chin-up', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '← Log' }).click();
+    await pickExercise(page, EXERCISE);
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+  },
+
+  assert: async (page) => {
+    const bar = workoutBar(page);
+    await expect(bar.getByText(EXERCISE, { exact: true })).toBeVisible();
+    await expect(bar).toContainText('2 sets');
+    await page.getByRole('link', { name: 'History' }).click();
+    await bar.getByRole('button', { name: 'Open this exercise' }).click();
+    await expect(page.getByRole('heading', { name: EXERCISE })).toBeVisible();
+  },
+
+  afterReconnect: async (page) => {
+    await expect(workoutBar(page).getByText(EXERCISE, { exact: true })).toBeVisible();
+    await expect(workoutBar(page)).toContainText('2 sets');
   },
 });

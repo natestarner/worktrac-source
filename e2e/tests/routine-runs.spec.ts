@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 const BENCH = 'Barbell Bench Press';
@@ -59,7 +59,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Workout in progress')).toHaveCount(0);
+  await expect(workoutBar(page)).toHaveCount(0);
 
   // History names the routine on the workout, with how long the workout took.
   await historyTab(page).click();
@@ -92,7 +92,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await second.getByRole('button', { name: 'End routine only' }).click();
   // Nothing follows: the sheet showed what was done.
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Workout in progress')).toBeVisible();
+  await expect(workoutBar(page)).toBeVisible();
 
   await routinesTab(page).click();
   await expect(page.getByText(/^Done today/)).toBeVisible();
@@ -141,7 +141,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
   await pickExercise(page, PRESS);
   await logSetAt(page, 40, 8);
-  await expect(page.getByText('Workout in progress')).toBeVisible();
+  await expect(workoutBar(page)).toBeVisible();
 
   await routinesTab(page).click();
   await page.getByRole('button', { name: /^Start / }).click();
@@ -157,7 +157,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Workout in progress')).toHaveCount(0);
+  await expect(workoutBar(page)).toHaveCount(0);
 });
 
 // End workout on the session bar while a routine runs asks the routine's question (Nate,
@@ -190,5 +190,5 @@ test('End workout during a routine asks the routine question', async ({ page, re
   const done = page.getByRole('dialog', { name: 'Workout done' });
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Workout in progress')).toHaveCount(0);
+  await expect(workoutBar(page)).toHaveCount(0);
 });

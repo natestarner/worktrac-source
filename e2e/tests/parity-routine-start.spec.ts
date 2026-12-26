@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -73,7 +73,7 @@ forEachConnectivityMode<{ personName: string }>('starting a routine records a ru
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('2 of 2', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Workout in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
   },
 
   // The run reached the server: the Routines list counts it, and History names the routine on

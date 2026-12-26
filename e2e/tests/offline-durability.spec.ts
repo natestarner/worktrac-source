@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnExercise, dismissPrCelebration, pickExercise, tapLogSet, logSetButton } from './support/exercises';
+import { addOwnExercise, dismissPrCelebration, pickExercise, tapLogSet, logSetButton, workoutBar } from './support/exercises';
 import { API_ONLY, failNetwork } from './support/faults';
-import { keepHardOfflineAcrossReload, offlineSavedLocallyBanner, outboxCountText, waitForQueryCachePersist } from './support/offline';
+import { anyChangesWaiting, keepHardOfflineAcrossReload, offlineSavedLocallyBanner, outboxCountText, waitForQueryCachePersist } from './support/offline';
 import { LEGACY_MARKER_WORKOUT, rewritePersistedHistoryAsOldFormat, watchSync } from './support/historyConvergence';
 
 // Mode 3 durability: a cold app-shell load with no network at all, and a queued write surviving a
@@ -203,7 +203,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     // covered thoroughly by the fast suite's offline-outbox.spec.ts, which isn't fighting this
     // spec's SW/catalog-cache timing).
     await page.context().setOffline(false);
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden({ timeout: 15000 });
+    await expect(anyChangesWaiting(page)).toBeHidden({ timeout: 15000 });
   });
 
   // Regression test for the reported production incident: create an exercise while lie-fi (the
@@ -263,7 +263,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     // and that would make this spec fail for a reason unrelated to what it's testing. If
     // liveSession is suppressed here, contextSessionId is null and the ended session's cached
     // sets cannot reach "This workout" -- that leak is downstream of exactly this value.
-    await expect(page.getByText(/Workout in progress/)).toBeHidden();
+    await expect(workoutBar(page)).toBeHidden();
     // The person pill's live-session dot is the other consumer of the same query -- same signal
     // offline-reads.spec.ts uses.
     await expect(
@@ -303,7 +303,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     faults.stop();
     await page.context().setOffline(false);
 
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden({ timeout: 30000 });
+    await expect(anyChangesWaiting(page)).toBeHidden({ timeout: 30000 });
     await expect(page.getByText('Reload Regression Press')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
   });

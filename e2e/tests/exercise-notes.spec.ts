@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
+import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { expectEditingPastWorkout } from './support/history';
 
@@ -32,13 +32,13 @@ test.describe('Exercise notes', () => {
 
     // --- Session note, set via the header glyph BEFORE any set is logged -- must
     // materialize a live session on its own (SessionExerciseNoteService.upsertLiveNote). ---
-    await expect(page.getByText('Workout in progress')).toHaveCount(0);
+    await expect(workoutBar(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill('Shoulder felt off today, cut it short');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 
     await expect(page.getByText('Shoulder felt off today, cut it short')).toBeVisible();
-    await expect(page.getByText('Workout in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit note for this workout' })).toBeVisible();
 
     // Log a set into this (now-materialized) session, then end the workout.
@@ -121,7 +121,7 @@ test.describe('Exercise notes', () => {
     await registerHousehold(page, request, 'Nate');
     await pickExercise(page, 'Barbell Bench Press');
 
-    await expect(page.getByText('Workout in progress')).toHaveCount(0);
+    await expect(workoutBar(page)).toHaveCount(0);
     await goHardOffline(page);
 
     await page.getByRole('button', { name: 'Add a note for this workout' }).click();
@@ -139,6 +139,6 @@ test.describe('Exercise notes', () => {
     // Still visible once the write actually reaches the server and the real session
     // materializes (reconciled via SAVE_NOTE's onSettled).
     await expect(page.getByText('Cut it short, felt off')).toBeVisible();
-    await expect(page.getByText('Workout in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
   });
 });

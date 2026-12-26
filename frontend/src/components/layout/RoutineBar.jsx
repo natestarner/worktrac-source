@@ -3,13 +3,14 @@ import { useAppState } from '../../context/AppStateContext';
 import { useBarSwipe } from '../../hooks/useBarSwipe';
 import { useMultiTapGuard } from '../../hooks/useMultiTapGuard';
 import { stepExercise } from '../../utils/routineProgress';
-import { formatRestTime } from '../../utils/datetime';
 import { useExerciseScreen } from '../log/useExerciseScreen';
+import { useOpenExercise } from '../log/useOpenExercise';
 import { exercisePath, isLogScreenPath } from '../log/searchRoute';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import { IconCheck, IconChevronRight } from '../shared/icons';
+import BarRest from './BarRest';
 
 // The session bar's contents while a self-paced routine runs, drawn like the timed player's mini
 // player (timed/PlayingBar.jsx; Nate, 2026-12-24: the two should look and feel the same): the
@@ -28,6 +29,7 @@ import { IconCheck, IconChevronRight } from '../shared/icons';
 export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout }) {
   const { nextExerciseInRoutine, setLastLogPath } = useAppState();
   const { exerciseId, openExercise, switchExercise } = useExerciseScreen();
+  const openAsStep = useOpenExercise({ step: true });
   const { pathname } = useLocation();
   const isRepeat = useMultiTapGuard();
   const { routine, index, progress, catalog } = run;
@@ -40,14 +42,7 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
   const stepDone = progress.sets[index]?.of != null && progress.done[index];
   const onLog = isLogScreenPath(pathname);
 
-  function openStep() {
-    if (!step) return;
-    if (String(exerciseId) === String(step.exerciseId)) {
-      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
-    } else if (exerciseId != null) switchExercise(step.exerciseId);
-    else openExercise(step.exerciseId);
-  }
+  const openStep = () => step && openAsStep(step.exerciseId);
 
   function handleNext(e) {
     if (isRepeat(e)) return;
@@ -84,14 +79,7 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
           {next ? `Next: ${next.exerciseName}` : allDone ? 'All done' : 'Last one'}
         </span>
       </button>
-      {rest && (
-        <span className="playing-bar-time" role="img" aria-label={rest.label}>
-          <span className="playing-bar-time-value">{formatRestTime(rest.elapsed)}</span>
-          <span className={`playing-bar-time-note${rest.over > 0 ? ' session-bar-over' : ''}`}>
-            {rest.over > 0 ? `${formatRestTime(rest.over)} over` : 'rest'}
-          </span>
-        </span>
-      )}
+      {rest && <BarRest rest={rest} />}
       {/* Next at every size. Once everything is done it is Finish, since the card's Finish routine can
           be scrolled away, as it is after the last set on a phone on its side. In between, on the last
           exercise with one still to do, wide screens leave it out on Log (index.css). */}

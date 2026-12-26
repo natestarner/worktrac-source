@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -79,7 +79,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
     await expect(ask.locator('.brand-card').getByText(personName, { exact: true })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Workout in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
   },
 
   // The run reached the server under the member's own person: their list counts it, and their

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
+import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -259,6 +259,6 @@ test.describe('Multi-person switching', () => {
     // Both surfaces clear, and so does the bar that hosted them.
     await expect(restReadout(page)).toHaveCount(0);
     await expect(restRing(page, 'Alex')).toHaveCount(0);
-    await expect(page.getByText(/Workout in progress/)).toHaveCount(0);
+    await expect(workoutBar(page)).toHaveCount(0);
   });
 });

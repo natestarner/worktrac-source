@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
+import { dismissPrCelebration, pickExercise, tapLogSet, workoutBar } from './support/exercises';
 import { API_ONLY, delayNetwork } from './support/faults';
 
 // Ending one workout and starting the next straight away (2026-11-25). The End is still on its way
@@ -21,7 +21,8 @@ async function sampleBar(page: Page) {
     w.__barStop = false;
     const tick = () => {
       if (w.__barStop) return;
-      w.__barSamples.push(!!document.body.textContent?.includes('Workout in progress'));
+      // The exercise, not just the bar: a set between its save and History's refresh must not drop it.
+      w.__barSamples.push(!!document.querySelector('.session-bar #workout-bar-title')?.textContent?.includes('Barbell Bench Press'));
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -53,7 +54,7 @@ test('the session bar stays up when the next workout starts while the last one i
   // Straight into the next workout, with the End still in flight.
   await pickExercise(page, 'Barbell Bench Press');
   await tapLogSet(page);
-  await expect(page.getByText('Workout in progress', { exact: false })).toBeVisible();
+  await expect(workoutBar(page)).toBeVisible();
   await sampleBar(page);
   await dismissPrCelebration(page);
   await expect(page.getByText('Set 1')).toBeVisible();

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
-import { outboxCountText, waitForOutboxDrain } from './support/offline';
+import { anyChangesWaiting, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { failNetwork } from './support/faults';
 
 const LIVE_SETS = /^https?:\/\/[^/]+\/api\/people\/\d+\/live-sets/;
@@ -137,7 +137,7 @@ test.describe('One login, two households', () => {
 
     // Household B carries none of it: A's queue is on A's own key, not inherited here.
     await expect(personPill(page, 'Sam')).toBeVisible();
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
 
     // Back to A, and the write is still theirs -- restored on the way in, and it lands.
     await openAccountMenu(page);

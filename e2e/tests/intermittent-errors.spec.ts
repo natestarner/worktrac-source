@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnExercise, dismissPrCelebration, pickExercise, routineBuilder, routinePicker, tapLogSet, showMyRoutines } from './support/exercises';
+import { addOwnExercise, dismissPrCelebration, pickExercise, routineBuilder, routinePicker, tapLogSet, showMyRoutines, workoutBar } from './support/exercises';
 import { API_ONLY, delayNetwork, failNetwork, failWithStatus } from './support/faults';
-import { troubleBanner, goOfflineButton, goBackOnlineButton, offlineSavedLocallyBanner, outboxCountText, waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
+import { anyChangesWaiting, goBackOnlineButton, goOfflineButton, offlineSavedLocallyBanner, outboxCountText, troubleBanner, waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
 
 // Mode 2: the backend is unreachable or erroring, but the browser is still "online"
 // (navigator.onLine never flips) and the user has NOT elected offline mode. Distinct from a real
@@ -250,7 +250,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     // from the live exercise-catalog query at render time, which is empty/refetching (and hanging
     // here, since it's lie-fi) right after a reload, degrading the label to "an exercise".
     await expect(outboxCountText(page, 1)).toBeVisible();
-    await page.getByRole('button', { name: /waiting to sync/ }).click();
+    await anyChangesWaiting(page).click();
     await expect(page.getByRole('dialog').getByText(/Barbell Bench Press/)).toBeVisible();
     await expect(page.getByRole('dialog').getByText('an exercise')).toBeHidden();
 
@@ -342,7 +342,7 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
 
     // Settled state: the session is live again and the set is listed under it -- i.e. the
     // revalidation resolved to the REAL session id rather than leaving contextSessionId null.
-    await expect(page.getByText(/Workout in progress/)).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
     await expect(page.getByText('BW × 8', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1);
   });

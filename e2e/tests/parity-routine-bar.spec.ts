@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExercisesToRoutine, dismissPrCelebration, startNewRoutine, tapLogSet } from './support/exercises';
+import { addExercisesToRoutine, dismissPrCelebration, startNewRoutine, tapLogSet, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -52,6 +52,6 @@ forEachConnectivityMode('the bottom bar carries a self-paced routine from tab to
     const ask = page.getByRole('dialog', { name: 'End Push Day?' });
     await expect(ask.getByText('1 of 2 done · 1 skipped', { exact: false })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine only' }).click();
-    await expect(bar(page).getByText('Workout in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
   },
 });

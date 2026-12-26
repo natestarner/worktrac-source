@@ -104,13 +104,13 @@ test.describe('endurance exercises', () => {
     ).toBeVisible();
 
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByRole('note', { name: /clock is a longest time record/i })).toBeVisible();
     // The name is on the pill itself, so getByLabel from inside the pill finds nothing.
     const historyPill = page.locator('.set-pill--record');
     await expect(historyPill).toHaveAccessibleName(/personal record: longest time/i);
     await expect(historyPill.locator('[data-glyph="longestTime"]')).toBeVisible();
-    // The key above the list shows the same shape beside its name.
-    await expect(page.getByRole('note', { name: /clock is a longest time record/i }).locator('[data-glyph="longestTime"]')).toBeVisible();
+    // The key's sheet shows the same shape beside its name.
+    await page.getByRole('button', { name: 'What the record badges mean' }).click();
+    await expect(page.getByRole('dialog').locator('[data-glyph="longestTime"]')).toBeVisible();
   });
 
   test('a rep-tracked exercise is completely unchanged', async ({ page, request }) => {

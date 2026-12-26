@@ -1,6 +1,6 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines } from './support/exercises';
+import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines, workoutBar } from './support/exercises';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
 // confirm the celebration fires, then check every tab renders without error.
@@ -36,7 +36,7 @@ test.describe('Log workout', () => {
     // timer, which counts UP from 0:00. The readout is deliberately bare digits (no visible "Rest"
     // text, which would substring-collide with Settings' "Rest timer" toggle), so it is selected by
     // its role="img" accessible name.
-    await expect(page.getByText(/Workout in progress/)).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toBeVisible();
 
     // Browse every other tab and confirm each renders its expected empty/seed state.

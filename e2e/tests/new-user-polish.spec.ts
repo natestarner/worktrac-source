@@ -53,7 +53,8 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   // At 390px the bar's one line ran out of room the moment the rest timer appeared, and cut the
-  // start time to "started 1…". On a phone the time now sits on its own line under the label.
+  // start time to "started 1…". It sits under the exercise's name now, and is dropped
+  // whole where it doesn't fit, never cut.
   test('the session bar shows the whole start time while the rest timer runs', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jordan');
     await pickExercise(page, 'Barbell Bench Press');
@@ -62,13 +63,13 @@ test.describe('on a phone', () => {
 
     const bar = page.locator('.session-bar');
     await expect(bar.getByRole('img', { name: /^Rest / })).toBeVisible();
-    const when = bar.locator('.session-bar-status-when');
-    await expect(when).toBeVisible();
-    await expect(when).toHaveText(/^started \d{1,2}:\d{2}\s?[AP]M$/);
-    // Fully drawn: nothing clipped by an ellipsis.
-    expect(await when.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    // Still one text for tests and screen readers, middot included.
-    await expect(bar.getByText(/Workout in progress · started/)).toBeVisible();
+    await expect(bar.getByText('Barbell Bench Press', { exact: true })).toBeVisible();
+    const detail = bar.locator('.workout-bar-detail');
+    await expect(detail).toHaveText(/^1 set\s*· since \d{1,2}:\d{2}\s?[AP]M$/);
+    // Fully drawn on one line: the time beside the count, not on the hidden second line.
+    const [sets, since] = await Promise.all([detail.locator('span').first().boundingBox(), detail.locator('span').last().boundingBox()]);
+    expect(since!.y).toBe(sets!.y);
+    expect(since!.x).toBeGreaterThan(sets!.x);
   });
 });
 

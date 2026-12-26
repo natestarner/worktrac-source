@@ -52,7 +52,13 @@ export async function keepHardOfflineAcrossReload(page: Page) {
 // OfflineBanner's no-queued-writes offline message (see OfflineBanner.jsx). Present whenever
 // `!online && queued === 0`.
 export function offlineSavedLocallyBanner(page: Page) {
-  return page.getByText(/your changes are saved on this device/i);
+  return page.getByText('Saved on this device', { exact: true });
+}
+
+// The bar's "N waiting" button, whatever N is: hidden once nothing is queued. By role, because the words
+// "waiting to sync" are its accessible name and not text on the screen.
+export function anyChangesWaiting(page: Page) {
+  return page.getByRole('button', { name: /^\d+ changes? waiting to sync$/i });
 }
 
 // ConnectionTroubleBanner -- the "lie-fi" signal: navigator.onLine still true, but
@@ -206,7 +212,7 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
     // changes waiting to sync" as an example and Contact Us lists "Changes waiting to sync" in its
     // diagnostics, so a page-wide match on a spec that ends on either screen waited on prose that
     // never hides (the onboarding tour's hard-offline mode, ~1 run in 6).
-    await expect(page.getByRole('button', { name: /^\d+ changes? waiting to sync$/i })).toBeHidden({ timeout });
+    await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
     await expect(savingRow(page)).toBeHidden({ timeout });
     await expect
       .poll(() => api.quietForMs(), {

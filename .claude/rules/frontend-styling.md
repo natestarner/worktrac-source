@@ -62,6 +62,8 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 
 ## Bottom chrome (`SessionBar`, and a phone's tabs)
 
+- **One look for all three bars**: the timed player's, a routine's (`RoutineBar`) and a plain workout's
+  (`WorkoutBar`: the exercise logged LAST, not the last one started; `useLastExercise`). Same height always.
 - **Clear the bottom with `--bottom-chrome-height`** (session bar + tabs), never `--bottom-bar-height`.
 - **While a field that opens a keyboard has focus, every bottom bar is `display: none`** (phones and touch
   screens) and its room stays reserved, so nothing moves. Don't show one over the keyboard.
@@ -100,7 +102,7 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
   margins, and keep the gap below the header on the plain wrapper
   (`docs/incidents/2026-08-10-sticky-modal-header-clips-first-field.md`).
 - `PRCelebration` is deliberately not a `Modal`: it persists until dismissed, has its own focus trap,
-  and **keeps its scrim tap**.
+  and **keeps its scrim tap**. Its "Your climb" page swallows taps, so reading the graph never closes it.
 
 ## Keyboard and scrolling: one mechanism (`lib/visibleViewport.js`)
 

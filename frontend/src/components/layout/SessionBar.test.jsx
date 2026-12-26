@@ -69,6 +69,9 @@ vi.mock('./RoutineBar', () => ({
     </div>
   ),
 }));
+// The workout's own contents are WorkoutBar.test.jsx's: here there is nothing logged yet.
+vi.mock('../../hooks/useLastExercise', () => ({ useLastExercise: () => null }));
+vi.mock('../log/useOpenExercise', () => ({ useOpenExercise: () => vi.fn() }));
 // The routine sheet's record lines; the rule itself is workoutHeadline.test.js's.
 vi.mock('../../utils/workoutHeadline', async (importOriginal) => ({
   ...(await importOriginal()),

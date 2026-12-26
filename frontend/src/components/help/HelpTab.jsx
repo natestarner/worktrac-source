@@ -464,12 +464,12 @@ export default function HelpTab() {
         <h3 className="help-h3">Starting and ending a workout</h3>
         <p>
           There is no &ldquo;start workout&rdquo; button. Logging your first set starts the workout,
-          and a bar appears at the bottom of the screen reading <T>Workout in progress</T> with the
-          time you began. During a routine it shows the routine instead (see{' '}
-          <Jump to="routines">Routines</Jump>).
+          and a bar appears at the bottom of the screen. It shows the exercise you logged last, how many sets of it
+          you&rsquo;ve done, when you began, and your rest timer. Tap it on any tab to go back to that exercise.
+          During a routine it shows the routine instead (see <Jump to="routines">Routines</Jump>).
         </p>
         <p>
-          When you&rsquo;re done, tap <T>End workout</T> in that bar. Huddle shows what the
+          When you&rsquo;re done, tap <T>End workout</T> in that bar (just <T>End</T> on a phone). Huddle shows what the
           workout came to and asks whether to end it; tap <T>End workout</T> again to finish, or{' '}
           <T>Cancel</T> to keep going. Logging another set any time afterwards simply starts a new
           one.
@@ -1290,8 +1290,14 @@ export default function HelpTab() {
         </ul>
         <p>
           Take more than one at once and you get a single celebration listing all of them, not a
-          queue of pop-ups. Each type has its own icon and color, and the same icons mark the sets
-          in History so you can tell at a glance which kind of record each one was.
+          queue of pop-ups. It shows the exercise, your new number and how much you beat your old best
+          by. Each type has its own icon, and the same icons mark the sets in History so you can tell
+          at a glance which kind of record each one was.
+        </p>
+        <p>
+          Once at least three workouts have raised your best, the card has a second page. Swipe, or tap{' '}
+          <strong>See your climb</strong>, to see every best that led to this one and how far
+          you&rsquo;ve come. It draws from your History, so on the Free plan it covers the last 90 days.
         </p>
         <p>
           The <strong>very first set you log of an exercise</strong> is your starting mark, not a
@@ -1458,7 +1464,8 @@ export default function HelpTab() {
           </ul>
         </Note>
         <p>
-          Below the chart, <T>All-time bests</T> lists this exercise&rsquo;s records, and{' '}
+          Below the chart are this exercise&rsquo;s records: <T>All-time bests</T>, or on Free your bests from
+          the last 90 days. And{' '}
           <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
         </p>
       </Section>

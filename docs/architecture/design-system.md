@@ -29,7 +29,7 @@ every string was bold, so the eye had no path through a screen.
 | Tokens | `frontend/src/index.css` `:root` | Every value the UI draws with |
 | Interaction states | `index.css`, `.pressable` + `:focus-visible` | Hover, press, focus, reduced motion |
 | Component classes | `index.css` component layer | `.btn-*`, `.card`, `.input`, `.select-*`, `.seg`, `.chip`, `.icon-btn` |
-| React primitives | `components/shared/` | `Button`, `Card`, `Input`, `PasswordInput` (every password field: the show / hide eye), `Select`, `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` |
+| React primitives | `components/shared/` | `Button`, `Card`, `Input`, `PasswordInput` (every password field: the show / hide eye), `Select` (a few short choices), `ExerciseSelect` (one of a person's own exercises: pictures and a search), `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` |
 | Icons | `components/shared/icons.jsx` | Vendored Lucide paths |
 
 ## The brand mark
@@ -343,7 +343,8 @@ Two smaller consequences worth knowing:
   field, note box or first stepper.
 
 `PRCelebration` is deliberately not a `Modal` — it is a transient celebration overlay, not a form,
-and click-anywhere is the right gesture for it.
+and click-anywhere is the right gesture for it (except on its "Your climb" page, where a tap is someone
+reading a graph). The card inside is `NewPrCard`; its story is in `log-screen.md`.
 
 ## Icons
 
