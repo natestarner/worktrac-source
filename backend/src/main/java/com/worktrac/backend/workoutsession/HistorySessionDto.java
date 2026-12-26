@@ -13,7 +13,11 @@ import java.util.List;
 // HistoryEntryDto.routineName can't say: the workout's exercises split by routine, in the order each part was
 // first logged. An entry still holds all of its exercise's sets, because records, volume and "Last
 // time" read an exercise's workout whole; only the History card's groups read this.
+//
+// runs is each routine done in the workout, by id and with its own sets (HistoryRunDto), for a routine's
+// progress in Trends. Left out when there is none.
 public record HistorySessionDto(Long id, Instant startedAt, Instant endedAt, boolean manual, String routineName,
                                  List<HistoryEntryDto> entries,
-                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<HistoryPartDto> parts) {
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<HistoryPartDto> parts,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<HistoryRunDto> runs) {
 }
