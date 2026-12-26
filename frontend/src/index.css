@@ -1395,9 +1395,9 @@ button:not(.pressable):active:not(:disabled) {
   flex: none;
 }
 
-/* One height whatever is typed, so the sheet doesn't jump down under the finger as the matches thin out. */
+/* About the height of a full list, so the sheet doesn't drop under the finger as the matches thin out. */
 .exercise-select-sheet {
-  min-height: min(60vh, 480px);
+  min-height: min(68vh, 560px);
 }
 
 .exercise-select-sheet:not(:has(.exercise-select-search)) {

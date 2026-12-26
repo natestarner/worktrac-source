@@ -30,6 +30,6 @@ test.describe('Offline mode — create an exercise and log against it', () => {
 
     // The exercise is now in History exactly once, proving it synced as a real server exercise.
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Zorp Squat')).toHaveCount(1);
+    await expect(page.locator('#main-content').getByText('Zorp Squat')).toHaveCount(1);
   });
 });

@@ -46,9 +46,9 @@ test('a routine is shared, and unshared, from its own page, with the same link a
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
 
   // Whoever still has the old link is told, and has a way on instead of a dead end (Nate, 2026-12-26).
-  const visitor = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 320, height: 568 } });
+  const visitor = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport: { width: 320, height: 568 } });
   const old = await visitor.newPage();
-  await old.goto(new URL(url!).pathname);
+  await old.goto(url!.match(/\/r\/\w+$/)![0]);
   await expect(old.getByText("This link isn't active")).toBeVisible();
   await expect(old.getByRole('heading', { name: 'What is Huddle?' })).toBeVisible();
   expect(await old.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
