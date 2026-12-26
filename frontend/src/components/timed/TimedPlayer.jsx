@@ -13,7 +13,7 @@ import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, viewOf } from '../../utils/timedPlay';
+import { SEGMENT, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP, hasSections, restAfter, sectionOf } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
@@ -21,6 +21,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
+import ProgressBadge from '../shared/ProgressBadge';
 import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
@@ -632,16 +633,18 @@ function planTarget(run, step, personId, exercise) {
           {i + 1 === step.round ? <strong>{part}</strong> : part}
         </Fragment>
       ))}
-      {after}
+      {/* The unit stays with the last number when the line wraps. */}
+      {after.replace(' ', '\u00a0')}
     </>
   );
 }
 
 // The whole routine, to read (taps on it do nothing: the transport moves the run), in the builder's and
 // the review's own containers (RoutineParts; Nate, 2026-12-26). The workout is there once, whatever its
-// rounds: its box says "Repeats 3 times" and which round is under way, and its checks are that round's.
-// Rests are slim lines; the step on screen is highlighted with its live time, the ones behind it
-// checked; each person's target is a tag.
+// rounds: its box says "Repeats 3 times" and which round is under way. The picture's corner counts the
+// rounds really done ("×3", "1/3", the check: Nate, 2026-12-26), and the round under way
+// has no second mark: the step on screen is highlighted with its live time, the ones behind it are muted, and a
+// skipped one says so. Rests are slim lines; each person's target is a tag.
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
   // The round whose steps stand for the workout: the one under way, the last once past it, else the first.
@@ -682,9 +685,13 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
               const past = index < focus;
               const nextInGroup = group.rows[i + 1]?.step;
               const rest = nextInGroup ? restAfter(step, i, group.rows.length, nextInGroup) : 0;
+              const { done: count, of } = roundsDone(run, step.baseIndex ?? index);
+              const done = count === of;
               const length = current
                 ? clockText(view)
-                : step.durationSeconds > 0
+                : past && wasSkipped(run, index)
+                  ? 'Skipped'
+                  : step.durationSeconds > 0
                   ? formatRestTime(step.durationSeconds)
                   : 'Until done';
               return (
@@ -692,14 +699,13 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
                   <div className={`plan-row${current ? ' plan-row--current' : ''}${past ? ' plan-row--past' : ''}`} aria-current={current ? 'step' : undefined}>
                     <span className="plan-thumb">
                       <ExerciseThumb exercise={rowOf(step)} />
-                      {past && (
-                        <span className="plan-check" aria-label="Done">
-                          <IconCheck size={14} />
-                        </span>
-                      )}
+                      <ProgressBadge count={count} of={of > 1 ? of : null} done={done} />
                     </span>
                     <span className="plan-text">
                       <span className="plan-name">{step.exerciseName}</span>
+                      {(done || of > 1) && (
+                        <span className="sr-only">{done ? 'Done' : `${count} of ${of} rounds done`}</span>
+                      )}
                       {step.note && <span className="plan-note">{step.note}</span>}
                       <span className="plan-tags">
                         {view.people.map((id) => {
