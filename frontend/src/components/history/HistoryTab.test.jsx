@@ -15,7 +15,7 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
-vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn() }));
+vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn(), listExercises: vi.fn(async () => []) }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {

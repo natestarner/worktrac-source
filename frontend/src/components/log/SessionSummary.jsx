@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import { useUI } from '../../context/UIContext';
+import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { dispatchDurableWrite, DELETE_SET_MUTATION_KEY } from '../../lib/queryClient';
@@ -46,6 +47,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
 
 export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
+  const distanceStyles = useDistanceStyles();
   const queryClient = useQueryClient();
 
   async function handleRemove(entry) {
@@ -162,7 +164,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                   {entry.exerciseName}
                 </div>
               </div>
-              <SetPillRow sets={entry.sets} prMarks={prFlags?.setMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId))} />
+              <SetPillRow sets={entry.sets} prMarks={prFlags?.setMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId))} distanceStyle={distanceStyles.get(entry.exerciseId)} />
             </div>
             {/* Icon buttons, not text links -- same swap ExerciseDetail's set rows already made for
                 the identical reason (see IconPencil/IconTrash there). Two text links cost the name

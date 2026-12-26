@@ -15,6 +15,9 @@ package com.worktrac.backend.stats;
 //
 // volumeKind names the unit measures.sessionVolume is in ("load" = pounds, "reps", "seconds" --
 // see SessionVolume), so the board renders a pull-up's volume as reps without re-deriving it.
+//
+// distanceUnit is the unit of this exercise's latest set with a distance, which is the unit the board
+// shows its distance records in; null when none has one.
 public record PrRowDto(Long exerciseId, String exerciseName, BestDto best, PrMeasuresDto measures,
-                       boolean bodyweightOnly, boolean durationTracked, String volumeKind) {
+                       boolean bodyweightOnly, boolean durationTracked, String volumeKind, String distanceUnit) {
 }

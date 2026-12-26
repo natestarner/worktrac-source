@@ -394,3 +394,43 @@ describe('buildHistoryPrFlags: an est. 1RM tie goes to the heavier load', () => 
     expect(wasPr(history, 2, 1)).toEqual([false]);
   });
 });
+
+describe('cardio with a distance', () => {
+  const run = (distance, durationSeconds, distanceUnit = 'mi') => ({
+    weight: 0, reps: 0, unit: 'lb', durationSeconds, ...(distance ? { distance, distanceUnit } : {}),
+  });
+  const marks = (...workouts) => {
+    const history = workouts.map((sets, i) => session(i + 1, `2026-07-0${i + 1}T12:00:00Z`, 1, 'Run', sets)).reverse();
+    const flags = buildHistoryPrFlags(history);
+    return workouts.map((_, i) => ({
+      sets: flags.setMarks.get(historyPrFlagKey(i + 1, 1)) || [],
+      session: flags.sessionMarks.get(historyPrFlagKey(i + 1, 1)) || [],
+    }));
+  };
+
+  it('starts quietly, then marks a longer run and a faster one', () => {
+    const [first, longer, faster, neither] = marks([run(3, 1620)], [run(4, 2400)], [run(3, 1500)], [run(3, 1560)]);
+    expect(first.sets).toEqual([[]]);
+    expect(longer).toEqual({ sets: [['longestDistance']], session: [] });
+    expect(faster.sets).toEqual([['bestPace']]);
+    expect(neither.sets).toEqual([[]]);
+  });
+
+  it('marks both when a run is farther and faster', () => {
+    expect(marks([run(3, 1620)], [run(4, 2000)])[1].sets).toEqual([['longestDistance', 'bestPace']]);
+  });
+
+  it('never gives a short sprint the pace record', () => {
+    expect(marks([run(3, 1620)], [run(0.5, 120)])[1].sets).toEqual([[]]);
+  });
+
+  it('compares kilometers with miles', () => {
+    expect(marks([run(3.1, 1620)], [run(5, 1700, 'km')])[1].sets).toEqual([['longestDistance']]);
+  });
+
+  it('still marks a longest time for a run with no distance, held to every run', () => {
+    const [, , short, long] = marks([run(null, 1200)], [run(3, 1620)], [run(null, 1500)], [run(null, 1700)]);
+    expect(short.sets).toEqual([[]]);
+    expect(long.sets).toEqual([['est1rm']]);
+  });
+});

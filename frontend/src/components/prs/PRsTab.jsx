@@ -4,6 +4,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrs } from '../../hooks/usePrs';
 import { useExercises } from '../../hooks/useExercises';
+import { distanceStyleOf } from '../../utils/distance';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
@@ -257,9 +258,10 @@ function PRsTabContent() {
           {filteredPrs.map((pr) => {
             const tags = tagsByExerciseId.get(pr.exerciseId);
             const entry = measureEntry(pr, prsMeasure);
-            const shown = entry ? formatPrMeasure(entry, prsMeasure, pr, defaultUnit) : null;
+            const distanceStyle = distanceStyleOf(exerciseById.get(pr.exerciseId));
+            const shown = entry ? formatPrMeasure(entry, prsMeasure, pr, defaultUnit, distanceStyle) : null;
             // What a row that cannot be ranked on this measure shows instead of a dash.
-            const fallback = shown ? null : measureFallback(pr, defaultUnit);
+            const fallback = shown ? null : measureFallback(pr, defaultUnit, distanceStyle);
             // A session-level record's caption is a full breakdown of the work behind it, which no
             // longer fits a narrow right-hand column now that it is uncapped. Set-level captions are
             // short ("185lb×5") and stay where they were.

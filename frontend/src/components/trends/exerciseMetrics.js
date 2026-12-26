@@ -60,7 +60,8 @@ export const EXERCISE_METRICS = {
       'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
       'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
       'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so the ' +
-      'row shows your rep count. A Time exercise has no estimate either, so the row shows its longest time.',
+      'row shows your rep count. A Time exercise has no estimate either, so the row shows its longest ' +
+      'time, or its longest distance if you log one.',
   },
   heaviest: {
     label: 'Top weight',
@@ -156,10 +157,39 @@ export const TIME_METRICS = {
   },
 };
 
+// Cardio's two records (V178), for sets logged with a distance. Celebrated, badged and on the PRs board,
+// but kept OUT of EXERCISE_METRICS: that table is also the Trends chart's switcher, and there is no
+// chart of either yet. `dataKey` is where PrMeasuresDto and the exercise summary carry each.
+export const DISTANCE_METRICS = {
+  longestDistance: {
+    label: 'Distance',
+    dataKey: 'longestDistance',
+    isWeight: false,
+    title: 'longest distance',
+    sortLabel: 'Longest distance',
+    pr: { scope: 'set', celebrates: true, badgeLabel: 'Longest distance' },
+    recordMeaning:
+      'The farthest you have ever gone in one set of a cardio exercise you log with a distance, whatever ' +
+      'the time. Miles and kilometers are compared fairly.',
+  },
+  bestPace: {
+    label: 'Pace',
+    dataKey: 'bestPace',
+    isWeight: false,
+    title: 'best pace',
+    sortLabel: 'Best pace',
+    pr: { scope: 'set', celebrates: true, badgeLabel: 'Best pace' },
+    recordMeaning:
+      'Your fastest set of a cardio exercise you log with a distance: time per mile, kilometer or 500 ' +
+      'meters, or speed on a bike or elliptical. It counts from 1 mile, 1 kilometer or 500 meters, so ' +
+      'a short sprint cannot hold it.',
+  },
+};
+
 const TIME_METRIC_OPTIONS = Object.entries(TIME_METRICS).map(([value, m]) => ({ value, label: m.label }));
 
 export function metricSpec(metric) {
-  return EXERCISE_METRICS[metric] || TIME_METRICS[metric] || EXERCISE_METRICS.est1rm;
+  return EXERCISE_METRICS[metric] || TIME_METRICS[metric] || DISTANCE_METRICS[metric] || EXERCISE_METRICS.est1rm;
 }
 
 // The `pr` block for a measure, via metricSpec's fallback so an unrecognised key can never throw.
@@ -174,17 +204,20 @@ export function prSpec(metric) {
 // and the session total comes last because it describes the workout rather than the set just
 // logged.
 //
+// Longest distance and Best pace never fire beside the others: a set with a distance is judged on
+// those two alone (prDetection.js).
+//
 // Derived from the specs rather than written out, so a measure cannot be marked `celebrates: true`
 // and then be silently missing from detection.
-export const CELEBRATED_PR_TYPES = ['heaviest', 'est1rm', 'sessionVolume'].filter(
-  (key) => EXERCISE_METRICS[key]?.pr?.celebrates,
+export const CELEBRATED_PR_TYPES = ['heaviest', 'est1rm', 'longestDistance', 'bestPace', 'sessionVolume'].filter(
+  (key) => prSpec(key)?.celebrates,
 );
 
 // Set-level celebrated measures badge an individual set row in History; session-level ones badge
 // the exercise entry header, because no single set is the answer.
-export const SET_PR_TYPES = CELEBRATED_PR_TYPES.filter((key) => EXERCISE_METRICS[key].pr.scope === 'set');
+export const SET_PR_TYPES = CELEBRATED_PR_TYPES.filter((key) => prSpec(key).scope === 'set');
 export const SESSION_PR_TYPES = CELEBRATED_PR_TYPES.filter(
-  (key) => EXERCISE_METRICS[key].pr.scope === 'session',
+  (key) => prSpec(key).scope === 'session',
 );
 
 // heaviest/bestSetVolume are raw weight or weight x reps, so for an exercise whose whole history is

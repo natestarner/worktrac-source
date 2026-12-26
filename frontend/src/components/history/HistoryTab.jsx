@@ -7,6 +7,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
+import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
@@ -135,6 +136,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const unavailable = held === false && (isPaused || isError);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
+  const distanceStyles = useDistanceStyles();
   const filter = useExerciseFilter(initialExerciseFilter);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -575,6 +577,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             entries={entries}
             activePersonId={activePersonId}
             tagsByExerciseId={tagsByExerciseId}
+            distanceStyles={distanceStyles}
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
@@ -715,6 +718,7 @@ const SessionBlock = memo(function SessionBlock({
   entries,
   activePersonId,
   tagsByExerciseId,
+  distanceStyles,
   prSetMarks,
   prSessionMarks,
   onEdit,
@@ -858,7 +862,11 @@ const SessionBlock = memo(function SessionBlock({
                       ))}
                     </div>
                   )}
-                  <SetPillRow sets={entry.sets} prMarks={prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId))} />
+                  <SetPillRow
+                    sets={entry.sets}
+                    prMarks={prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId))}
+                    distanceStyle={distanceStyles.get(entry.exerciseId)}
+                  />
                 </div>
               );
             })}
