@@ -5,7 +5,7 @@ import { goHardOffline, goOnline, offlineSavedLocallyBanner, outboxCountText, wa
 import { failNetwork } from './support/faults';
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 // Steps the weight to an exact value. Deliberately convergent rather than "click + twice":

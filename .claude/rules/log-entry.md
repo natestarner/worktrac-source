@@ -55,7 +55,7 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
 - **A temp→real id swap is NOT an exercise change**: compare through `resolveExerciseId` both sides.
 - Reps has a blank state too. `repsValue` (`?? 8`) and `weightValue` (`?? 0`) are what get logged.
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
-  keystroke.
+  keystroke. Keep the `mouseup` guard on the focusing press: WebKit drops the selection without it.
 
 ## What a number box takes (`utils/typedNumber.js`)
 

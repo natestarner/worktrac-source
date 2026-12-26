@@ -82,7 +82,7 @@ async function addPerson(page: Page, name: string) {
   await page.getByRole('button', { name: '+ Add person' }).click();
   await page.getByPlaceholder('Name', { exact: true }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(personBar(page).getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  await expect(page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) })).toBeVisible();
 }
 
 test.describe('Sticky chrome by household size', () => {
