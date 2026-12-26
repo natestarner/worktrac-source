@@ -18,7 +18,7 @@ export class Device {
   }
 
   // scope: { sessions, at } for a scoped sync (as the app sends after a write on this device).
-  async sync({ scope = null, full = false, retries = 3 } = {}) {
+  async sync({ scope = null, full = false, retries = 3, request = {} } = {}) {
     const held = full || !this.months ? null : this.months;
     const body = { have: Object.fromEntries(Object.entries(held ?? {}).map(([m, v]) => [m, v.fp])) };
     if (held && scope) Object.assign(body, scope);
@@ -31,7 +31,7 @@ export class Device {
     let reply;
     let ms = 0;
     for (let attempt = 0; attempt <= retries; attempt += 1) {
-      const r = await this.api.sync(body, this.personId);
+      const r = await this.api.sync(body, this.personId, request);
       this.syncs += 1;
       ms = r.ms;
       if (r.status === 503) { this.retried503 += 1; await sleep(300 * (attempt + 1)); continue; }
@@ -64,6 +64,14 @@ export class Device {
     }
     this.months = next;
     return { reply, ms };
+  }
+
+  // The device a new History format finds: every month held, every fingerprint from the old format, so the
+  // next sync sends everything again (backend HistoryEpoch.FORMAT_VERSION).
+  fromOldFormat(name) {
+    const d = this.clone(name);
+    for (const m of Object.values(d.months)) m.fp = `old-${m.fp}`;
+    return d;
   }
 
   flat() {

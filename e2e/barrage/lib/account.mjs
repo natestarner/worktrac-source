@@ -51,10 +51,11 @@ export function seedCsvChunks(years = SEED_YEARS) {
   return out;
 }
 
-export async function seed(api) {
-  for (const { year, csv } of seedCsvChunks()) {
+// ⚠️ The backend takes 5 imports an hour per household. Five years is 3 of them, one year is 1.
+export async function seed(api, { personId = api.personId, years = SEED_YEARS } = {}) {
+  for (const { year, csv } of seedCsvChunks(years)) {
     for (let attempt = 0; ; attempt += 1) {
-      const r = await api.req('POST', `/api/people/${api.personId}/import`, { csv, filename: `barrage-${year}.csv` }, { timeoutMs: 600000 });
+      const r = await api.req('POST', `/api/people/${personId}/import`, { csv, filename: `barrage-${year}.csv` }, { timeoutMs: 600000 });
       if (r.status === 200) { log(`seeded ${year}: ${r.body.setCount} sets`); break; }
       if (r.status === 429 && attempt < 10) { log(`import rate-limited; waiting 60s (${year})`); await sleep(60000); continue; }
       throw new Error(`import ${year} -> ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);

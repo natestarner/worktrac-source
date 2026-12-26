@@ -1,0 +1,75 @@
+name: Lower barrage — does it scale?
+
+# Many people at once, on lower: the barrage's `scale` tier (e2e/barrage/README.md). Started by hand, and
+# only by hand: it loads lower for half an hour. It ends green for YES and red for NO or INCOMPLETE, and the
+# answer is on the run's summary page.
+#
+# - It runs here, not on a PC, because it registers its own test households, and that needs lower's
+#   test-support key, which only GitHub holds (the `mobile-e2e` environment, as lower-e2e-nightly.yml).
+# - To stop it: Cancel run. The last step deletes the test households whatever happened before it.
+# - It waits for a running lower deploy to finish, and shares the nightly's group so the two never overlap.
+#   Nothing can hold back a deploy that starts during it: don't merge to main while it runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: 'Only these suites (comma separated). Empty runs the whole tier.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: lower-e2e-nightly
+  cancel-in-progress: false
+
+env:
+  FRONTEND_URL: https://black-flower-0c9bf9d0f.7.azurestaticapps.net
+  BACKEND_HEALTH_URL: https://api.dev.huddle.fitness/actuator/health
+
+jobs:
+  scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    environment: mobile-e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Wait for lower to wake
+        run: bash scripts/wait-for-lower.sh "$BACKEND_HEALTH_URL" "$FRONTEND_URL"
+      - name: Run the scale tier
+        run: node e2e/barrage/barrage.mjs --target lower --tier scale ${SUITES:+--suites "$SUITES"}
+        env:
+          SUITES: ${{ inputs.suites }}
+          E2E_TEST_SUPPORT_KEY: ${{ secrets.E2E_TEST_SUPPORT_KEY_LOWER }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Delete anything a stopped run left behind
+        if: always()
+        run: |
+          for dir in e2e/barrage-reports/*/; do
+            [ -d "$dir" ] && node e2e/barrage/barrage.mjs --clean-up "$dir"
+          done
+        env:
+          E2E_TEST_SUPPORT_KEY: ${{ secrets.E2E_TEST_SUPPORT_KEY_LOWER }}
+      - name: Show the answer
+        if: always()
+        run: cat e2e/barrage-reports/*/report.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
+      # Never the household list: it holds their passwords until they are deleted, and this repo is public.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: barrage-report
+          path: |
+            e2e/barrage-reports/*/report.md
+            e2e/barrage-reports/*/results.json
+          retention-days: 90
