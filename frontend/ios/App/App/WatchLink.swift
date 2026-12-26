@@ -216,8 +216,8 @@ final class WatchLink: NSObject {
         call?.resume()
     }
 
-    /// iOS sends it when it can, with the app suspended or gone. Only a set to save: background transfers
-    /// upload files, and an Undo keeps until the page is back.
+    /// iOS sends it when it can, with the app suspended or gone. Only a set to save: a change to one keeps
+    /// until the page is back.
     private func handOver(_ key: String, _ send: WatchQueue.Send, _ request: URLRequest) {
         guard case .save = send else { return }
         let body = Self.file("body-\(key)")
@@ -241,6 +241,8 @@ final class WatchLink: NSObject {
         switch send {
         case .save(let set):
             (path, method, body) = ("/people/\(set.personId)/live-sets", "POST", Self.body(of: set))
+        case .edit(let id, let numbers):
+            (path, method, body) = ("/sets/\(id)", "PATCH", Self.body(of: numbers))
         case .delete(let id):
             (path, method) = ("/sets/\(id)", "DELETE")
         }
@@ -253,6 +255,12 @@ final class WatchLink: NSObject {
         request.setValue(auth.correlationId, forHTTPHeaderField: "X-Correlation-Id")
         request.httpBody = body
         return request
+    }
+
+    /// As the page's EDIT_SET.
+    private static func body(of numbers: WatchQueue.Numbers) -> Data? {
+        struct Body: Encodable { let weight: Double, reps: Int, durationSeconds: Int? }
+        return try? JSONEncoder().encode(Body(weight: numbers.weight, reps: numbers.reps, durationSeconds: numbers.seconds))
     }
 
     /// The same fields as the page's own (frontend/src/lib/queryClient.js, LOG_SET).

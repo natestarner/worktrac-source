@@ -46,6 +46,9 @@ struct TimedRun: Codable {
         return play.steps.indices.contains(i) ? play.steps[i] : nil
     }
 
+    /// Which one the list marks: resting or getting ready, the one coming up.
+    var current: Int { segment.kind == .rest ? min(segment.step + 1, play.steps.count - 1) : segment.step }
+
     var rounds: Int { play.steps.compactMap(\.round).max() ?? 1 }
     var stepsDone: Int { state.results.values.filter { !$0.skipped }.count }
 
@@ -200,6 +203,17 @@ struct TimedRun: Codable {
             run.state.seg = target
             run.state.segStartedAt = now
             run.state.extra = 0
+            if run.isPaused { run.state.pausedAt = now }
+        }
+    }
+
+    /// Straight to a step chosen from the list. The iPhone's player has no list; it takes over the state it leaves.
+    mutating func jump(to step: Int, _ now: Double) {
+        guard let target = play.segments.firstIndex(where: { $0.kind == .step && $0.step == step }) else { return }
+        act(now) { run in
+            run.leave(now, skipped: true)
+            if let before = run.state.results.removeValue(forKey: step) { run.state.undone[step] = before }
+            (run.state.seg, run.state.segStartedAt, run.state.extra) = (target, now, 0)
             if run.isPaused { run.state.pausedAt = now }
         }
     }

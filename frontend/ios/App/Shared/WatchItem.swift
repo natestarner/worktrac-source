@@ -15,6 +15,7 @@ struct WatchItem: Codable, Equatable {
     /// The sign-in the Watch was working for. Never saved to another.
     let login: String
     var set: WatchSet?
+    var edit: WatchEdit?
     var routine: WatchRoutine?
     var finish: WatchFinish?
     /// Whether a workout is running on the Watch, so the iPhone leaves the "rest's up" to it.
@@ -33,9 +34,9 @@ struct WatchSet: Codable, Equatable {
     let exerciseId: Int
     let exerciseName: String
     let unit: String
-    let weight: Double
-    let reps: Int
-    let durationSeconds: Int?
+    var weight: Double
+    var reps: Int
+    var durationSeconds: Int?
     let loggedAt: Double
     let routineRun: RoutineRun?
     var undone = false
@@ -44,6 +45,21 @@ struct WatchSet: Codable, Equatable {
     var clockTimed: Bool?
     var weightNotRecorded: Bool?
     var repsNotRecorded: Bool?
+    /// Changed or undone on the Watch since it was logged, this many times.
+    var rev: Int?
+}
+
+/// A set the Watch didn't log itself, corrected or deleted there. Known by the server's id.
+struct WatchEdit: Codable, Equatable {
+    let setId: Int
+    let personId: Int
+    let exerciseId: Int
+    let exerciseName: String
+    let weight: Double
+    let reps: Int
+    let durationSeconds: Int?
+    var deleted = false
+    let at: Double
 }
 
 struct RoutineRun: Codable, Equatable {

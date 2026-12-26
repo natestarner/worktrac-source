@@ -71,6 +71,11 @@ final class PhoneLink: NSObject, ObservableObject {
         workout.expire(now: nowMs())
         store()
         HealthWorkout.shared.follow(workout)
+        guard workout.hasGone else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(Int(WatchWorkout.goneAfter) + 500))
+            change { $0.expire(now: $1) }
+        }
     }
 }
 

@@ -43,6 +43,9 @@
 		C0DE2F000000000000000082 /* ExerciseSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000072 /* ExerciseSearch.swift */; };
 		C0DE2F000000000000000083 /* PickExercise.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000073 /* PickExercise.swift */; };
 		C0DE2F000000000000000084 /* TimedScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000074 /* TimedScreens.swift */; };
+		C0DE2F000000000000000085 /* LogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000075 /* LogScreen.swift */; };
+		C0DE2F000000000000000086 /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000076 /* WorkoutScreens.swift */; };
+		C0DE2F000000000000000087 /* exercise-images in Resources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000077 /* exercise-images */; };
 		C0DE2F000000000000000063 /* WatchWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000043 /* WatchWorkout.swift */; };
 		C0DE2F000000000000000064 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000044 /* PhoneLink.swift */; };
 		C0DE2F000000000000000065 /* HealthWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000045 /* HealthWorkout.swift */; };
@@ -152,6 +155,9 @@
 		C0DE2F000000000000000072 /* ExerciseSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseSearch.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000073 /* PickExercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickExercise.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000074 /* TimedScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimedScreens.swift; sourceTree = "<group>"; };
+		C0DE2F000000000000000075 /* LogScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogScreen.swift; sourceTree = "<group>"; };
+		C0DE2F000000000000000076 /* WorkoutScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreens.swift; sourceTree = "<group>"; };
+		C0DE2F000000000000000077 /* exercise-images */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "exercise-images"; path = "../../public/exercise-images"; sourceTree = SOURCE_ROOT; };
 		C0DE2F000000000000000043 /* WatchWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkout.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000044 /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
 		C0DE2F000000000000000045 /* HealthWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkout.swift; sourceTree = "<group>"; };
@@ -278,6 +284,9 @@
 				C0DE2F000000000000000072 /* ExerciseSearch.swift */,
 				C0DE2F000000000000000073 /* PickExercise.swift */,
 				C0DE2F000000000000000074 /* TimedScreens.swift */,
+				C0DE2F000000000000000075 /* LogScreen.swift */,
+				C0DE2F000000000000000076 /* WorkoutScreens.swift */,
+				C0DE2F000000000000000077 /* exercise-images */,
 				C0DE2F000000000000000043 /* WatchWorkout.swift */,
 				C0DE2F000000000000000044 /* PhoneLink.swift */,
 				C0DE2F000000000000000045 /* HealthWorkout.swift */,
@@ -450,6 +459,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DE2F000000000000000013 /* Assets.xcassets in Resources */,
+				C0DE2F000000000000000087 /* exercise-images in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -499,6 +509,8 @@
 				C0DE2F000000000000000082 /* ExerciseSearch.swift in Sources */,
 				C0DE2F000000000000000083 /* PickExercise.swift in Sources */,
 				C0DE2F000000000000000084 /* TimedScreens.swift in Sources */,
+				C0DE2F000000000000000085 /* LogScreen.swift in Sources */,
+				C0DE2F000000000000000086 /* WorkoutScreens.swift in Sources */,
 				C0DE2F000000000000000063 /* WatchWorkout.swift in Sources */,
 				C0DE2F000000000000000064 /* PhoneLink.swift in Sources */,
 				C0DE2F000000000000000065 /* HealthWorkout.swift in Sources */,

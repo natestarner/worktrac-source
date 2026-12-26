@@ -747,11 +747,12 @@ function SwitchRow({ label, children }) {
 
 const explainStyle = { fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 };
 
-// Two of these render per person: a row label beside a compact SegmentedToggle.
+// Two of these render per person: a row label beside a compact SegmentedToggle, or above it on a
+// narrow phone (.settings-pill-row).
 function IncrementPills({ rowLabel, options, selected, onSelect, disabled, online }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <div style={{ fontSize: 14, color: 'var(--color-muted)', flexShrink: 0 }}>{rowLabel}</div>
+    <div className="settings-pill-row">
+      <div className="settings-pill-label">{rowLabel}</div>
       <SegmentedToggle
         ariaLabel={rowLabel}
         className="seg-compact"

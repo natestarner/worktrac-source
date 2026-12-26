@@ -8,13 +8,13 @@ const native = vi.hoisted(() => ({
   onChange: null, forgetWatchSets: vi.fn(), openOnWatch: vi.fn(), publishToWatch: vi.fn(),
   listenForWatch: vi.fn((fn) => { native.onChange = fn; return () => {}; }),
 }));
-const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), applyWatchRoutineSets: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
+const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), applyWatchRoutineSets: vi.fn(), forgetRoutineSet: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
 const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
 const live = vi.hoisted(() => ({ session: null, history: [] }));
 const work = vi.hoisted(() => ({ takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
-vi.mock('../../lib/watchSets', () => ({ takeWatchSets: work.takeWatchSets, watchTempId: (key) => `optimistic-${key}` }));
+vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), takeWatchSets: work.takeWatchSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));
@@ -103,6 +103,29 @@ it('follows a routine, and ends one and its workout when the Watch did', () => {
   expect(app.endRoutineFor).toHaveBeenCalledWith(7, 'b');
   expect(work.endWorkoutNow).toHaveBeenCalledWith(7, expect.objectContaining({ endedAt: '2026-12-24T12:00:00.000Z' }), client);
   expect(native.forgetWatchSets).toHaveBeenCalledWith(['m', 'e', 'f']);
+});
+
+it('takes a step back when its set is taken back or deleted on the Watch', () => {
+  client.setQueryData(['routines', 7], [{ exercises: [{ id: 11 }, { id: 12 }] }]);
+  app.routinePlacesByPerson = { 7: { run: { key: 'a' }, index: 0, loggedSteps: [0, 1], sets: [{ id: 'optimistic-k', stepId: 11 }, { id: 71, stepId: 12 }] } };
+  render(ui_());
+  held({ sets: [{ key: 'k', personId: 7, loggedAt: Date.now(), undone: true }], edits: [{ key: 'edit:71', setId: 71, personId: 7, deleted: true, done: true, at: 1 }] });
+  expect(app.forgetRoutineSet.mock.calls).toEqual([['optimistic-k', 0, 7], [71, 1, 7]]);
+});
+
+it('leaves somebody else’s workout off the Watch of the one it saves to Apple Health for', () => {
+  localStorage.setItem('worktrac-health:1:2', JSON.stringify({ personId: 8 }));
+  const view = render(ui_());
+  held();
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.publishToWatch.mock.lastCall[0].plan.wearer).toBeNull(); // not one this login can log for
+  localStorage.setItem('worktrac-health:1:2', JSON.stringify({ personId: 7 }));
+  app.routinePlacesByPerson = { 7: { run: { key: 'z' }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.publishToWatch.mock.lastCall[0].plan.wearer).toBe(7);
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  localStorage.clear();
 });
 
 it('opens Huddle on the Watch when a routine starts here, not when one was already running', () => {
