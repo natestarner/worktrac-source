@@ -940,10 +940,15 @@ export default function HelpTab() {
           comes next and your rest timer. Tap it to go back to that exercise.
         </p>
         <p>
-          A routine and a workout are separate: your workout keeps going until you end it.{' '}
-          <T>Finish routine</T> and <T>End routine</T> both ask the same question, showing how many
-          steps you did and skipped. So does <T>End workout</T>, which a bigger screen also has in the bar
-          at the bottom while a routine is running:
+          Once every exercise is done, <T>Finish routine</T> shows your workout&rsquo;s card.{' '}
+          <T>End workout</T> ends both, and <T>Keep logging</T> puts the routine away and keeps your
+          workout going.
+        </p>
+        <p>
+          With exercises still to do, a routine and a workout are separate: your workout keeps going
+          until you end it. <T>End routine</T> asks which one you mean, showing how many steps you did
+          and skipped. So does <T>End workout</T>, which a bigger screen also has in the bar at the
+          bottom while a routine is running:
         </p>
         <ul>
           <li>

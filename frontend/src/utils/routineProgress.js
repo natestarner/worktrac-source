@@ -77,6 +77,8 @@ export function routineQuestion(routine, progress) {
     name: routine.name,
     status: `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`,
     hadSets: doneCount > 0,
+    // Every step done: the sheet is then the workout's own (EndWorkoutSheet).
+    finished: total > 0 && doneCount === total,
   };
 }
 

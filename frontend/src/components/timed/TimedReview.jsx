@@ -239,6 +239,7 @@ export default function TimedReview() {
       setLastTab?.(LOG_PATH);
     }
     navigate(LOG_PATH);
+    const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
     if (you) {
       // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.
       const { done, total, skipped } = savedSummary(you.lines);
@@ -260,6 +261,8 @@ export default function TimedReview() {
             .filter(Boolean)
             .join(' · '),
           hadSets: done > 0,
+          finished: total > 0 && done === total,
+          gaps,
           // The run itself, which has already left this person's state (EndWorkoutSheet).
           run: {
             key: you.person.runKey,
@@ -272,7 +275,6 @@ export default function TimedReview() {
         },
       });
     } else {
-      const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
       showToast(['Routine saved to History.', gaps].filter(Boolean).join(' '));
     }
   }

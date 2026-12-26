@@ -1113,6 +1113,14 @@ readout there with nothing but the pictures to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
+- **A finished routine asks the workout's question, not the routine's (Nate, 2026-12-26, on his phone:
+  "it is the wrong card - it should be the end workout card").** `routineQuestion`'s `finished` (every
+  step done; `TimedReview` sets it by the same rule) turns the sheet into the plain End workout one:
+  "End this workout?", the workout's card with its headline in place of the records list, no status
+  line. `Keep logging` replaces Cancel and is "End routine only"; the X and Escape change nothing (after
+  a timed review they still end the routine). It keeps the question in the title rather than saying
+  "Workout done", because nothing has ended yet and someone closing it would leave a workout running.
+  With any exercise not done, or no workout to end, it is the routine's question as below.
 - **The question carries the WHOLE workout's card, and nothing follows it (phase 1d; one sheet since
   Nate, 2026-12-06; the whole workout always since 2026-12-25).** Read live while it asks, from what
   the device holds, the same for a self-paced routine and after a timed one's review:

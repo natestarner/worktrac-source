@@ -164,7 +164,7 @@ describe('SessionBar with a self-paced routine', () => {
     expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
   });
 
-  it('Finish asks the routine\'s question', () => {
+  it('Finish on the last exercise, with some not done, asks the routine\'s question', () => {
     useRunningRoutine.mockReturnValue(pushDayRun);
     render(<SessionBar />);
 
@@ -649,6 +649,53 @@ describe('SessionBar end workout', () => {
 // Finish routine and End routine (LogTab's routine card) open the SAME sheet, as the routine's
 // question: three choices, each naming what it ends, under the routine's card.
 describe('SessionBar end routine', () => {
+  // Nate, 2026-12-26: a finished routine ends on the workout's own card.
+  describe('with every exercise done', () => {
+    const finishedSheet = {
+      personId: 7,
+      ended: false,
+      routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true, finished: true },
+    };
+
+    it('is the workout\'s own sheet, and End workout ends both', async () => {
+      const appState = baseAppState();
+      useAppState.mockReturnValue(appState);
+      mockUI(baseUI(), finishedSheet);
+      render(<SessionBar />);
+
+      const dialog = screen.getByRole('dialog', { name: 'End this workout?' });
+      expect(dialog.querySelector('.brand-card')).not.toBeNull();
+      expect(within(dialog).queryByText(/2 of 2 done/)).not.toBeInTheDocument();
+      expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Keep logging', 'End workout']);
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'End workout' }));
+      await waitFor(() => expect(appState.endRoutine).toHaveBeenCalled());
+      expect(screen.queryByRole('dialog', { name: 'End this workout?' })).not.toBeInTheDocument();
+    });
+
+    it('Keep logging ends the routine only', () => {
+      const appState = baseAppState();
+      useAppState.mockReturnValue(appState);
+      mockUI(baseUI(), finishedSheet);
+      render(<SessionBar />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Keep logging' }));
+      expect(appState.endRoutine).toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Session in progress', { exact: false })).toBeInTheDocument();
+    });
+
+    it('closing it changes nothing', () => {
+      const appState = baseAppState();
+      useAppState.mockReturnValue(appState);
+      mockUI(baseUI(), finishedSheet);
+      render(<SessionBar />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(appState.endRoutine).not.toHaveBeenCalled();
+    });
+  });
+
   const routineSheet = {
     personId: 7,
     ended: false,
