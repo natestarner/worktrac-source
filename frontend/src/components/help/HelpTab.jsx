@@ -355,10 +355,8 @@ export default function HelpTab() {
         <p>The <T>Log</T> tab opens on your own short list, not the full library:</p>
         <ul>
           <li>
-            <strong>Favorites:</strong> the ones you starred, two to a row, each with the best set of
-            the last workout it was in and when (&ldquo;15 lb &times; 8 &middot; today&rdquo;). That line comes
-            from the History already on your phone, so it shows with no signal too. The last tile,{' '}
-            <T>Add your own exercise</T>, makes a new one.
+            <strong>Favorites:</strong> the ones you starred, A to Z. Putting an exercise in a routine
+            doesn&rsquo;t star it. The last tile, <T>New exercise</T>, makes one of your own.
           </li>
           <li><strong>Previously Logged:</strong> everything else you&rsquo;ve actually done.</li>
         </ul>
@@ -371,7 +369,7 @@ export default function HelpTab() {
         <p>
           Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
           few common exercises, each with its picture. Tap one to open it. Logging a set is what puts it
-          on your list.
+          on your list. The ideas stay below your own, under <T>Try one of these</T>, until you have five.
         </p>
         <p>
           The search box reaches the full library. Tapping it opens search full screen, listing every
@@ -716,6 +714,7 @@ export default function HelpTab() {
             <h3 className="help-h3">Starting one with Siri</h3>
             <p>
               Say &ldquo;Hey Siri, start Push Day in Huddle&rdquo;, with your routine&rsquo;s own name.
+              &ldquo;Open Push Day in Huddle&rdquo; starts it too.
               Huddle opens and starts it, just as <T>Start</T> does, so a family routine still asks
               who&rsquo;s doing it. Siri knows the routines of whoever is on screen in Huddle, and always
               needs to hear the app&rsquo;s name. The same action is in the Shortcuts app and Spotlight,
@@ -728,7 +727,8 @@ export default function HelpTab() {
               say the phrase again so your iPhone can ask once more. If it doesn&rsquo;t, open
               Apple&rsquo;s Shortcuts app and tap the back arrow until you see its Library. Under Apps,
               tap Huddle, then the <T>i</T> button, and turn on Siri. <T>Turn on Siri</T>{' '}
-              below takes you to Huddle&rsquo;s page there.
+              below takes you to Huddle&rsquo;s page there, and so does{' '}
+              <T>App settings</T> &rarr; <T>Siri</T>, any time.
             </p>
             <SiriSetupButton />
           </>
@@ -821,7 +821,8 @@ export default function HelpTab() {
           <p>
             Starting a family routine asks <strong>Who&rsquo;s doing this?</strong> and lists everyone
             you can log for. Whoever did it with you last time is already ticked (just you the first
-            time), so a regular group is one tap. Each person ticked gets the routine on their own Log,
+            time), so a regular group is one tap. With three or more people, <T>Everyone</T> at the top ticks
+            them all. Each person ticked gets the routine on their own Log,
             at their own step with their own pills: switch people to log for each, and each picks up
             where they left off. Each person ends it on their own, and it counts as a time done for
             each person who logged a set. <T>Who has it</T> on the routine&rsquo;s own page says when each of them last

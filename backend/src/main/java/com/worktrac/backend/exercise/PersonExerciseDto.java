@@ -22,10 +22,18 @@ public record PersonExerciseDto(
         String note,
         String createdByName,
         boolean createdByYou,
-        boolean renamable
+        boolean renamable,
+        // Not on the person's list at all: a private client's routine has it and their catalogue doesn't
+        // (another client made it), so this row is how the app can open it. Never shown in the picker.
+        boolean onlyInRoutines
 ) {
     public static PersonExerciseDto of(Exercise exercise, PersonExercise personExercise,
                                        ExerciseAttribution attribution) {
+        return of(exercise, personExercise, attribution, false);
+    }
+
+    static PersonExerciseDto of(Exercise exercise, PersonExercise personExercise,
+                                ExerciseAttribution attribution, boolean onlyInRoutines) {
         boolean favorite = personExercise != null && personExercise.isFavorite();
         List<TagDto> tags = personExercise == null ? List.of()
                 : personExercise.getTags().stream()
@@ -43,6 +51,7 @@ public record PersonExerciseDto(
                 note,
                 attribution.createdByName(),
                 attribution.createdByYou(),
-                attribution.renamable());
+                attribution.renamable(),
+                onlyInRoutines);
     }
 }

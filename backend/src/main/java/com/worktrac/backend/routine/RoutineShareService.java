@@ -255,7 +255,6 @@ public class RoutineShareService {
         copy.markCopiedFrom(source.getId(), label, source.getVersion());
 
         Map<Long, Exercise> adderExercise = new HashMap<>();
-        List<Exercise> used = new ArrayList<>();
         int order = 0;
         for (RoutineExercise sourceStep : source.getExercises()) {
             Exercise exercise = adderExercise.computeIfAbsent(sourceStep.getExercise().getId(),
@@ -266,16 +265,13 @@ public class RoutineShareService {
             step.setSourceStepId(sourceStep.getId());
             step.setAlternatives(alternativesForAdder(access, sourceStep, adderExercise));
             copy.getExercises().add(step);
-            used.add(exercise);
         }
         routineRepository.saveAndFlush(copy);
-        routineService.favorite(target, used);
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
     }
 
     /**
      * A shared step's alternatives as this login's own exercises, each made once whatever steps it is on.
-     * Never favorites: they are offered, not chosen.
      */
     List<RoutineStepAlternative.Values> alternativesForAdder(AccountAccess access, RoutineExercise source,
                                                              Map<Long, Exercise> adderExercise) {

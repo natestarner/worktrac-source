@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { addExercise, updateExercise, favoriteExercise } from '../../api/exercises';
 import { queryKeys } from '../../api/queryKeys';
 import { CREATE_EXERCISE_MUTATION_KEY, FAVORITE_MUTATION_KEY } from '../../lib/queryClient';
-import { isTempExerciseId, newTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
+import { isTempExerciseId, newTempExerciseId } from '../../lib/exerciseIdMap';
 import { newId } from '../../utils/id';
 import { MAX_EXERCISE_NAME_LENGTH, measureLabel, resolveExerciseCreate } from '../../utils/exerciseDuplicates';
 import { DEFAULT_EXERCISE_KIND, EXERCISE_KIND_OPTIONS, fieldsForKind } from '../../utils/exerciseLoad';
@@ -25,6 +25,7 @@ import { IconChevronDown } from '../shared/icons';
 import { suggestMuscles } from '../../utils/muscles';
 import { closestExercises } from '../../utils/exerciseMatch';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
+import { withFavorite } from '../../utils/favoriteRows';
 
 const NO_MUSCLES = { primary: [], secondary: [] };
 
@@ -260,29 +261,9 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
       // while paused. Without this, "I added it and it isn't in my list" would be true offline and
       // false online -- a connectivity-shaped difference in a flow that must not have one.
       //
-      // Add-or-patch, not patch: a preloaded exercise the person has never favorited is not in their
-      // list at all, so ExerciseDetail's handleToggleFavorite (which only maps over rows already
-      // there) would not be enough. Returning undefined for a missing entry deliberately declines to
-      // BUILD the list -- same rule, and same reason, as CREATE_EXERCISE's onSettled in
-      // queryClient.js.
-      // Compare through the id map, not by raw id. `exercise` came from the CATALOG, which may
-      // already carry the real server id while this person's list still holds the same exercise
-      // under its temp id (the two are separate queries, refetched by separate requests, so they
-      // do not flip in lockstep). Matching on `e.id === exercise.id` misses that row and appends a
-      // SECOND one -- two identically-named chips in the picker, which is the exact defect this
-      // whole feature exists to prevent. resolveExerciseId returns the id unchanged when there is
-      // no mapping, so this is the plain comparison in every other case.
-      const sameExercise = (row) =>
-        row.id === exercise.id || resolveExerciseId(row.id) === resolveExerciseId(exercise.id);
-      const addOrPatch = (rows) => {
-        if (rows === undefined) return undefined;
-        const idx = rows.findIndex(sameExercise);
-        if (idx === -1) return [...rows, { tags: [], ...exercise, isFavorite: true }];
-        const next = rows.slice();
-        next[idx] = { ...rows[idx], isFavorite: true };
-        return next;
-      };
-      queryClient.setQueryData(queryKeys.personExercises(personId), addOrPatch);
+      // Add-or-patch, matched through the id map, and never BUILDING a list this device doesn't hold:
+      // utils/favoriteRows.js has why for each.
+      queryClient.setQueryData(queryKeys.personExercises(personId), (rows) => withFavorite(rows, exercise, true));
       // exerciseName rides along the same way ExerciseDetail's favorite does, so the outbox row
       // reads correctly without depending on the catalog cache still holding this exercise.
       favoriteMutation.mutate({ personId, exerciseId: exercise.id, exerciseName: exercise.name, favorite: true });

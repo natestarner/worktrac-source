@@ -125,6 +125,13 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
                                       @Param("viewerUserId") Long viewerUserId,
                                       @Param("personId") Long personId);
 
+    // Every exercise a person's own routines name: a step, an alternative there, or the one they do instead.
+    @Query("SELECT e.id FROM Exercise e WHERE "
+            + "EXISTS (SELECT 1 FROM RoutineExercise re WHERE re.exercise = e AND re.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative ra WHERE ra.exercise = e AND ra.step.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepChoice rc WHERE rc.exercise = e AND rc.personId = :personId)")
+    List<Long> findIdsInRoutinesOf(@Param("personId") Long personId);
+
     // The dedup lookup, scoped the same way. ⚠️ MUST mirror findVisibleToMember exactly: resolving
     // a create against a row the caller cannot see tells them "you already have this" about
     // something that then never appears in their picker -- which is worse than the duplicate row it

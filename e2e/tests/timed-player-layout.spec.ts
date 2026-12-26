@@ -128,6 +128,10 @@ for (const others of [['Sam'], ['Sam', 'Alex']]) {
         }, name)
         .toBeLessThanOrEqual(0);
     }
+    // What comes next is right of the controls it shares the row with (Nate, 2026-12-26).
+    const addTime = await player.getByRole('button', { name: 'Add time, 30 seconds' }).boundingBox();
+    const next = await player.getByRole('button', { name: /continue to/i }).boundingBox();
+    expect(next!.x).toBeGreaterThanOrEqual(addTime!.x + addTime!.width);
 
     // With room to spare (a desktop window), the player is still one screen: nothing to scroll.
     await page.setViewportSize(SIZES[SIZES.length - 1]);

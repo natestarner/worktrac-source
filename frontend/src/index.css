@@ -1499,6 +1499,20 @@ button:not(.pressable):active:not(:disabled) {
   transform: rotate(45deg);
 }
 
+/* Some of the rows it stands for: a dash in a soft fill, so it doesn't read as ticked. */
+.pick-circle:indeterminate {
+  border-color: var(--color-accent-strong);
+  background: var(--color-highlight-bg);
+}
+
+.pick-circle:indeterminate::before {
+  content: '';
+  width: 12px;
+  height: 2.5px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-strong);
+}
+
 /* A row on a screen that picks several (the routine builder's Add exercises, the `selected` prop):
    a ring at the end that fills with the row's place in the order picked. */
 .exercise-result-current {
@@ -3686,6 +3700,20 @@ p.routine-round-rest .routine-round-rest-value {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+}
+
+/* Everyone's circles, overlapping; each has a ring of the sheet's own color so they stay apart. */
+.who-picker-stack {
+  display: inline-flex;
+  flex: none;
+}
+
+.who-picker-stack > .person-circle {
+  box-shadow: 0 0 0 2px var(--color-dialog-surface);
+}
+
+.who-picker-stack > .person-circle + .person-circle {
+  margin-left: -14px;
 }
 
 .who-picker-hint {
@@ -13711,7 +13739,10 @@ button.person-row {
     padding-top: var(--space-2);
   }
 
+  /* What comes next is on the right, where forward is, after Skip and Add time (Nate, 2026-12-26: it had
+     landed on the left only because it is first in the page, above the controls on a taller screen). */
   .player-dock > :first-child {
+    order: 1;
     flex: 1;
     min-width: 0;
   }

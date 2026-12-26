@@ -132,7 +132,7 @@ are 3,958 of 4,000 characters.
 >
 > Siri and Shortcuts (from the version after 2.2.0): with a routine saved, say "Hey Siri, start
 > [routine name] in Huddle", or run Start Routine from the Shortcuts app. It opens Huddle and starts
-> that routine. Routine names stay on the device.
+> that routine. From 2.5, "open [routine name] in Huddle" does the same. Routine names stay on the device.
 >
 > Live Activity (from the version after 2.2.0): start a timed routine, or log a set so the rest timer
 > starts, then lock the phone. The Lock Screen and Dynamic Island show the timer the person started. A

@@ -114,13 +114,13 @@ describe('what Siri is given', () => {
 });
 
 describe('a start Siri asks for', () => {
-  it('starts it as a tap would, and puts the tip away', () => {
+  it('starts it as a tap would, and leaves the tip up', () => {
     hold(7, [PUSH]);
     render(tree());
     act(() => ask('5'));
     expect(appState.startRoutine).toHaveBeenCalledWith(5, { routineName: 'Upper Push', freshWorkout: true });
     expect(where.pathname).toBe('/app/log/exercise/12');
-    expect(isSiriTipDismissed()).toBe(true);
+    expect(isSiriTipDismissed()).toBe(false);
   });
 
   it("asks who's doing a family routine", () => {

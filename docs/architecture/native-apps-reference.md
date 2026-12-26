@@ -160,8 +160,8 @@ prompt still rarely appears inside a web view, so fill is the part this guarante
 
 ## Siri starts a routine
 
-"Hey Siri, start Upper Push in Huddle" (phase 1 of the Siri hand-off, built 2026-12-23). One phrase, and
-it always opens the app: both Nate's decisions of Dec 19.
+"Hey Siri, start Upper Push in Huddle" (phase 1 of the Siri hand-off, built 2026-12-23). "Open
+Upper Push in Huddle" does the same (Nate, 2026-12-26). It always opens the app (Nate, Dec 19).
 
 1. `VoiceStarts.jsx` hands iOS the routines of the person on screen (names, and Timed or Self-paced)
    whenever that list changes. Native keeps them in a file in Application Support, not UserDefaults, which
@@ -195,6 +195,9 @@ it always opens the app: both Nate's decisions of Dec 19.
   Tapping the shortcut in the Shortcuts app works either way, so that proves nothing about the voice.
 - **The app can't read or flip that switch**, so the tip and Help say to have Huddle open the first time, and
   `showSiriSetup` opens a native sheet with Apple's `ShortcutsLink`, the only supported way to Huddle's page.
+- **The way to the switch never goes away.** App settings, Siri (`SiriSection.jsx`) has the phrase and that
+  button for good. The tip had the only "Not working?" outside Help and went for good after the first start by
+  voice, so Nate looked for it and it wasn't there (2026-12-26); now only closing it puts it away.
 - **Names are taught twice per launch.** Right after an install or update iOS is still indexing the app, and
   the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
   mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds

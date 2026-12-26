@@ -8,7 +8,6 @@ import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseVisibility;
-import com.worktrac.backend.exercise.PersonExerciseService;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MemberPersonName;
@@ -38,7 +37,6 @@ public class RoutineService {
     private final RoutineRepository routineRepository;
     private final ExerciseVisibility exerciseVisibility;
     private final PersonService personService;
-    private final PersonExerciseService personExerciseService;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
     private final RoutineRunService routineRunService;
@@ -52,7 +50,7 @@ public class RoutineService {
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
-                           PersonService personService, PersonExerciseService personExerciseService,
+                           PersonService personService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
@@ -68,7 +66,6 @@ public class RoutineService {
         this.routineRepository = routineRepository;
         this.exerciseVisibility = exerciseVisibility;
         this.personService = personService;
-        this.personExerciseService = personExerciseService;
         this.quotaService = quotaService;
         this.membershipRepository = membershipRepository;
         this.routineRunService = routineRunService;
@@ -134,7 +131,6 @@ public class RoutineService {
         writeAlternatives(routine, request, others);
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request);
-        favorite(person, exercises);
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
         writeChoices(person, routine, request, others);
@@ -186,7 +182,6 @@ public class RoutineService {
         writeAlternatives(routine, request, others);
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request, hadRoundsOrSections);
-        favorite(person, exercises);
         // A new version only when what a copy would show changed (V153): not the Family switch,
         // not targets. A save that changed nothing is not an update for anyone who added it.
         if (!contentBefore.equals(contentOf(routine))) {
@@ -350,7 +345,6 @@ public class RoutineService {
             targets.copyOnto(source, sourceSteps, target, copy);
 
             copies.add(single(access, target, copy));
-            favorite(target, exercises);
             if (Boolean.TRUE.equals(request.letThemKnow())) {
                 clientReminders.routineAssigned(access, target, copy.getName());
             }
@@ -391,12 +385,6 @@ public class RoutineService {
         List<Routine> arranged = listOrder.arrange(access, person, request.routineIds());
         View view = viewFor(access, person, arranged);
         return arranged.stream().map(r -> toDto(r, view, null, null, null)).toList();
-    }
-
-    // An exercise placed in a routine auto-favorites for that routine's person, so it shows in
-    // their Log picker without a separate favoriting step (matches the V24 backfill).
-    void favorite(Person person, List<Exercise> exercises) {
-        exercises.forEach(exercise -> personExerciseService.ensureFavorite(person, exercise));
     }
 
     // The id routes' one rule (ExerciseVisibility, Duet loop 3 P1), for the routine's own person: a

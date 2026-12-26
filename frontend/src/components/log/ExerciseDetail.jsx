@@ -84,6 +84,7 @@ import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
 import { shortPersonName } from '../../utils/shortPersonName';
+import { withFavorite } from '../../utils/favoriteRows';
 import LastWorkoutNote from './LastWorkoutNote';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
@@ -492,13 +493,12 @@ export default function ExerciseDetail({
     showToast(trimmed ? 'Note saved' : 'Note cleared');
   }
 
-  // Favorite / unfavorite. Durable + optimistic: flip isFavorite in the picker/catalog caches now so
-  // the star responds instantly (offline included); the idempotent PUT/DELETE replays on reconnect.
+  // Favorite / unfavorite. Durable + optimistic: put the star in this person's list now so it responds
+  // instantly (offline included); the idempotent PUT/DELETE replays on reconnect. Their own list only:
+  // the catalog is everyone's, and a star left there showed on the next person's screen too.
   function handleToggleFavorite() {
     const next = !exercise.isFavorite;
-    const patch = (list = []) => list.map((e) => (e.id === exercise.id ? { ...e, isFavorite: next } : e));
-    queryClient.setQueryData(queryKeys.personExercises(personId), patch);
-    queryClient.setQueryData(queryKeys.exercises(), patch);
+    queryClient.setQueryData(queryKeys.personExercises(personId), (rows) => withFavorite(rows, exercise, next));
     favoriteMutation.mutate({ personId, exerciseId: exercise.id, exerciseName: exercise.name, favorite: next });
   }
 

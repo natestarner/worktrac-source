@@ -353,6 +353,14 @@ someone does only this, with nothing else, will they ever see it again?" Without
 falls back to the account-wide catalog DTO, which carries none of these fields, and the change is
 invisible forever. See `docs/incidents/2026-08-05-exercise-personalization-picker-gap.md`.
 
+**Saving a routine stars nothing** (Nate, 2026-12-26). From V24 until then every exercise a routine was
+saved with became a favorite, so Favorites filled up with twenty tiles nobody had chosen. The stars
+already there stay: nothing records which were automatic. What that star also did, unnoticed, was carry
+another client's exercise to a private client whose routine has it: the catalogue they are sent leaves it
+out, and a step whose exercise is on neither list can't open. So for a login that doesn't see the whole
+catalogue, `listForPerson` still sends what only their routines have, marked `onlyInRoutines`, and the
+picker doesn't draw those. An exercise someone creates is still starred for them.
+
 ## `routines.sort_order` (V61/V62) — the person's own arrangement
 
 Routines are listed by `sort_order`, not `created_at`. The old ordering was **oldest first**, which

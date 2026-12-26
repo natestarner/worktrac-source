@@ -4,8 +4,8 @@ import { allSearchableExercises } from '../../utils/exerciseSearch';
 // in a fixed order of how much kit each needs: three bodyweight movements anyone can do at home
 // (a push, a squat, a hold), then a dumbbell pull and one barbell press, so a gym user sees the
 // library covers loaded lifts too. Not Pull-up: it needs a bar, and most beginners and children
-// can't do one yet. Not a ranking and not "today's workout" -- the same five for everyone, and
-// they leave the moment this person has favorited or logged anything.
+// can't do one yet. Not a ranking and not "today's workout" -- the same five for everyone, less any
+// this person already has, until they have five exercises of their own (startersFor).
 //
 // ⚠️ These are library NAMES, so renaming one in a migration drops it from this list without an
 // error. log-starters.spec.ts asserts all five against the real seeded library for that reason.
@@ -26,4 +26,15 @@ export function starterExercises(catalog) {
     byName.set(ex.name.toLowerCase(), ex);
   }
   return STARTER_EXERCISE_NAMES.map((name) => byName.get(name.toLowerCase())).filter(Boolean);
+}
+
+// The Log page's ideas for one person. They used to vanish with the first exercise logged, which left a
+// page with one chip on it (Nate, 2026-12-26: keep them until five). The person's list counts whatever
+// put an exercise there, logged or starred: someone with five of their own needs no ideas.
+export const STARTERS_UNTIL = 5;
+
+export function startersFor(personExercises, catalog) {
+  if (personExercises.length >= STARTERS_UNTIL) return [];
+  const theirs = new Set(personExercises.map((e) => e.name.toLowerCase()));
+  return starterExercises(catalog).filter((e) => !theirs.has(e.name.toLowerCase()));
 }

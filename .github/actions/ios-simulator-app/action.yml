@@ -100,15 +100,15 @@ runs:
         test "$(read_plist "$face" CFBundleIdentifier)" = "$(read_plist "$watch" CFBundleIdentifier).face"
         test "$(read_plist "$face" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
 
-    # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
+    # Siri, Shortcuts and Spotlight learn the app's phrases from this file, which an Xcode build step
     # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.
-    - name: Siri's phrase is in the built app
+    - name: Siri's phrases are in the built app
       shell: bash
       working-directory: frontend
       run: |
         meta=build/Build/Products/Debug-iphonesimulator/App.app/Metadata.appintents
         ls -R "$meta" || { echo "::error::No App Intents metadata in the built app."; exit 1; }
-        for want in StartRoutineIntent RoutineEntity 'Start ${routine} in ${applicationName}'; do
+        for want in StartRoutineIntent RoutineEntity 'Start ${routine} in ${applicationName}' 'Open ${routine} in ${applicationName}'; do
           grep -rqF -- "$want" "$meta" || { echo "::error::App Intents metadata lacks: $want"; cat "$meta/extract.actionsdata" | head -c 6000; exit 1; }
         done
 
