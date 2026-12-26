@@ -1,19 +1,21 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restNotificationsFor, useRestNotifications } from './useRestNotifications';
-import { useUI } from '../context/UIContext';
+import { UIProvider, useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  cancelRestNotifications,
   ensureRestNotificationPermission,
   scheduleRestNotifications,
 } from '../lib/native';
 
-vi.mock('../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../context/UIContext', async (real) => {
+  const actual = await real();
+  return { ...actual, realUseUI: actual.useUI, useUI: vi.fn() };
+});
 vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../lib/native', () => ({
-  cancelRestNotifications: vi.fn(),
   ensureRestNotificationPermission: vi.fn(),
+  noteRestAlerts: vi.fn(),
   scheduleRestNotifications: vi.fn(),
 }));
 
@@ -31,7 +33,7 @@ describe('restNotificationsFor', () => {
       people,
       NOW
     );
-    expect(items).toEqual([{ personId: '1', at: new Date(NOW + 60_000), name: 'Nate' }]);
+    expect(items).toEqual([{ personId: '1', at: new Date(NOW + 60_000), since: NOW - 30_000, name: 'Nate' }]);
   });
 
   it('skips a person who turned the rest timer off, a capped timer, and one already full', () => {
@@ -50,7 +52,7 @@ describe('restNotificationsFor', () => {
   // A person missing from /me's people (a stale timer, a removed person) still gets a nudge, unnamed.
   it('still nudges for a timer whose person is not in the list', () => {
     const items = restNotificationsFor({ 9: { startedAt: NOW, targetSeconds: 60 } }, people, NOW);
-    expect(items).toEqual([{ personId: '9', at: new Date(NOW + 60_000), name: null }]);
+    expect(items).toEqual([{ personId: '9', at: new Date(NOW + 60_000), since: NOW, name: null }]);
   });
 });
 
@@ -69,22 +71,74 @@ describe('useRestNotifications', () => {
     vi.restoreAllMocks();
   });
 
-  function setVisibility(next) {
-    visibility = next;
+  const rest = (startedAt, over) => ({ 1: { startedAt, targetSeconds: 90, capped: false, ...over } });
+  const last = () => scheduleRestNotifications.mock.lastCall[0].map((i) => [i.personId, i.at.getTime()]);
+
+  // Nate, 2026-12-26: a set, the phone locked straight away, and "Rest's up" never came.
+  it('leaves the alert the moment a rest starts, without waiting for the phone to lock', () => {
+    useUI.mockReturnValue({ restTimers: {} });
+    const { rerender } = renderHook(() => useRestNotifications());
+    useUI.mockReturnValue({ restTimers: rest(NOW) });
+    rerender();
+    expect(last()).toEqual([['1', NOW + 90_000]]);
+  });
+
+  it('moves it with the next set, takes it back when the rest ends or they sign out, and is otherwise left alone', () => {
+    useUI.mockReturnValue({ restTimers: rest(NOW) });
+    const { rerender, unmount } = renderHook(() => useRestNotifications());
+    scheduleRestNotifications.mockClear();
+    useUI.mockReturnValue({ restTimers: rest(NOW, { elapsed: 5, next: 'Bench Press 135 lb × 8' }) });
+    rerender();
+    visibility = 'hidden';
     document.dispatchEvent(new Event('visibilitychange'));
-  }
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(scheduleRestNotifications).not.toHaveBeenCalled();
 
-  it('schedules when the app is backgrounded and cancels when it comes back', () => {
-    useUI.mockReturnValue({ restTimers: { 1: { startedAt: NOW - 30_000, targetSeconds: 90, capped: false } } });
+    useUI.mockReturnValue({ restTimers: rest(NOW + 30_000) });
+    rerender();
+    expect(last()).toEqual([['1', NOW + 120_000]]);
+    useUI.mockReturnValue({ restTimers: {} });
+    rerender();
+    expect(last()).toEqual([]);
+    scheduleRestNotifications.mockClear();
+    unmount();
+    expect(last()).toEqual([]);
+  });
+
+  // Through the app's own timers: what each thing a person can do leaves iOS holding.
+  it('follows a new set, a hold, an ended workout, the setting and signing out', async () => {
+    const { realUseUI } = await import('../context/UIContext');
+    useUI.mockImplementation(realUseUI);
+    const { result, rerender, unmount } = renderHook(() => (useRestNotifications(), realUseUI()), { wrapper: UIProvider });
+    act(() => result.current.startRestTimer(1, 90, NOW));
+    act(() => result.current.startRestTimer(3, 60, NOW));
+    expect(last()).toEqual([['1', NOW + 90_000], ['3', NOW + 60_000]]);
+    act(() => result.current.startRestTimer(1, 120, NOW + 10)); // the next set, before the rest was over
+    expect(last()).toEqual([['1', NOW + 120_010], ['3', NOW + 60_000]]);
+    act(() => result.current.startHoldTimer(3, NOW)); // a hold ends that person's rest
+    expect(last()).toEqual([['1', NOW + 120_010]]);
+    useAuth.mockReturnValue({ people: [{ id: 1, name: 'Nate', restTimerEnabled: false }] });
+    rerender();
+    expect(last()).toEqual([]);
+    useAuth.mockReturnValue({ people });
+    rerender();
+    expect(last()).toEqual([['1', NOW + 120_010]]);
+    act(() => result.current.clearRestTimer(1)); // ending the workout, or starting a routine
+    expect(last()).toEqual([]);
+    act(() => result.current.startRestTimer(1, 90, NOW));
+    unmount(); // signed out
+    expect(last()).toEqual([]);
+  });
+
+  it('asks again for the first rest once iOS has its answer', async () => {
+    let answer;
+    ensureRestNotificationPermission.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    useUI.mockReturnValue({ restTimers: rest(NOW) });
     renderHook(() => useRestNotifications());
-
-    setVisibility('hidden');
-    expect(scheduleRestNotifications).toHaveBeenCalledWith([
-      { personId: '1', at: new Date(NOW + 60_000), name: 'Nate' },
-    ]);
-
-    setVisibility('visible');
-    expect(cancelRestNotifications).toHaveBeenCalledTimes(1);
+    scheduleRestNotifications.mockClear();
+    await act(async () => answer());
+    expect(last()).toEqual([['1', NOW + 90_000]]);
   });
 
   // Asked when resting starts, never at launch.

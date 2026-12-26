@@ -1,15 +1,15 @@
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { watchRunsWorkout } from '../../lib/watchRunning';
 import WatchSync from './WatchSync';
+import { useRestNotifications } from '../../hooks/useRestNotifications';
 
 const native = vi.hoisted(() => ({
-  onChange: null, forgetWatchSets: vi.fn(), openOnWatch: vi.fn(), publishToWatch: vi.fn(),
+  onChange: null, forgetWatchSets: vi.fn(), scheduleRestNotifications: vi.fn(), openOnWatch: vi.fn(), publishToWatch: vi.fn(),
   listenForWatch: vi.fn((fn) => { native.onChange = fn; return () => {}; }),
 }));
 const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), applyWatchRoutineSets: vi.fn(), forgetRoutineSet: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
-const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
+const ui = vi.hoisted(() => ({ restTimers: {}, startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
 const live = vi.hoisted(() => ({ session: null, history: [], updatedAt: 0 }));
 const work = vi.hoisted(() => ({ listSessionSets: vi.fn(), takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
@@ -73,12 +73,17 @@ it('takes the sets, has native forget them once they are on disk, and carries on
   expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, now - 20000);
 });
 
-it('leaves the wrist tap to the Watch while it runs the workout', () => {
-  render(ui_());
-  held({ running: true });
-  expect(watchRunsWorkout()).toBe(true);
-  held({ running: false });
-  expect(watchRunsWorkout()).toBe(false);
+// Nate, 2026-12-26: the Watch lay beside the iPhone with a workout running, and nothing said rest was up.
+it('leaves “Rest’s up” on this phone although a workout runs on the Watch', () => {
+  const Shell = () => (useRestNotifications(), (<WatchSync />));
+  ui.restTimers = { 7: { startedAt: Date.now(), targetSeconds: 90 } };
+  render(<QueryClientProvider client={client}><Shell /></QueryClientProvider>);
+  held({ running: true }); // as native said it then
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(native.scheduleRestNotifications).toHaveBeenCalledWith([expect.objectContaining({ personId: '7' })]);
+  visibility.mockRestore();
+  ui.restTimers = {};
 });
 
 it('doesn’t end a workout for one that finished before it', () => {
