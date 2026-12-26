@@ -1,5 +1,6 @@
 import { useAppState } from '../context/AppStateContext';
 import { progressOfRun } from '../utils/routineProgress';
+import { routineAsDone } from '../utils/stepAlternatives';
 import { useExercises } from './useExercises';
 import { useHistory } from './useHistory';
 import { useLiveSession } from './useLiveSession';
@@ -24,7 +25,7 @@ export function useRunningRoutine(personId) {
   const serverEntries = session?.id ? (history.find((s) => s.id === session.id)?.entries ?? []) : [];
   const sessionEntries = useSessionEntries({ personId, serverEntries, exercises: catalog });
 
-  const routine = activeRoutineId != null ? routines.find((r) => r.id === activeRoutineId) : null;
+  const routine = activeRoutineId != null ? routineAsDone(routines.find((r) => r.id === activeRoutineId), place.routineSwaps) : null;
   if (!routine) return null;
   return {
     routine,

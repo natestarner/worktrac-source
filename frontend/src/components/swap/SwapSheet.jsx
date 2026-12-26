@@ -34,10 +34,10 @@ export function SwapChoices({ options, value, onPick, exerciseOf, catalog, detai
   );
 }
 
-// Swap for today, on the Log page and in a timed routine's review. A pick counts at once, and Done only
-// closes. `keep` ({ on, onChange, usual }) offers to make it the exercise used every time; `usual` is what
+// Swap for today, on the Log page and in a timed routine's review. Its caller holds the pick until Done; the
+// X changes nothing. `keep` ({ on, onChange, usual }) offers to make it the exercise used every time; `usual` is what
 // next time starts with otherwise.
-export default function SwapSheet({ title, onClose, stay = null, keep = null, children, ...choices }) {
+export default function SwapSheet({ title, onClose, onDone, stay = null, keep = null, children, ...choices }) {
   const doing = choices.options.find((o) => String(o.exerciseId) === String(choices.value));
   return (
     <Modal align="bottom" width={480} title={title} onClose={onClose} initialFocus="dialog">
@@ -55,7 +55,7 @@ export default function SwapSheet({ title, onClose, stay = null, keep = null, ch
           <Switch checked={keep.on} onChange={keep.onChange} label="Keep for next time" />
         </div>
       )}
-      <Button variant="primary" fullWidth onClick={onClose} className="swap-done">
+      <Button variant="primary" fullWidth onClick={onDone} className="swap-done">
         Done
       </Button>
     </Modal>

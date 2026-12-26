@@ -16,6 +16,8 @@
 //
 // Pure. The timed player's steps hold everyone at once, so it has its own reader below (`doingAt`).
 
+import { resolveExerciseId } from '../lib/exerciseIdMap';
+
 const same = (a, b) => a != null && b != null && String(a) === String(b);
 const isHold = (exercise) => exercise?.trackingType === 'duration';
 
@@ -73,7 +75,9 @@ export function routineAsDone(routine, swaps = null) {
   if (!routine?.exercises) return routine;
   let changed = false;
   const exercises = routine.exercises.map((step, index) => {
-    const done = stepAsDone(step, swaps?.[index]);
+    const today = swaps?.[index];
+    // Swapped to an exercise made with no signal: its real id once it has one.
+    const done = stepAsDone(step, today && { ...today, exerciseId: resolveExerciseId(today.exerciseId) });
     if (done !== step) changed = true;
     return done;
   });
@@ -133,21 +137,25 @@ export function targetFor(step, personId, exercise) {
 
 /**
  * The step as the screen shows it to these people: the exercise MOST of them do, the routine's own on a
- * tie. Whoever does another has it named on their own tile. On your own phone that is simply yours.
+ * tie, which on your own phone is simply yours. `targets` are for what each of them does, and `doing` says
+ * what that is, so whoever does another has it named on their own tile. The step itself, untouched, when
+ * they all do it as written.
  */
 export function shownStep(run, index, personIds) {
   const step = run?.steps?.[index];
   if (!step) return null;
-  const counts = new Map();
+  const doing = Object.fromEntries(personIds.map((personId) => [personId, doingAt(run, index, personId)]));
+  const all = Object.values(doing);
+  if (all.every((d) => d.insteadOf == null)) return step;
+  const doingIt = (id) => all.filter((d) => same(d.exerciseId, id)).length;
+  let most = asInstead(step);
+  for (const one of all) if (doingIt(one.exerciseId) > doingIt(most.exerciseId)) most = asInstead(one);
+  const targets = { ...step.targets };
   for (const personId of personIds) {
-    const doing = doingAt(run, index, personId);
-    const key = String(doing.exerciseId);
-    counts.set(key, { doing, n: (counts.get(key)?.n ?? 0) + 1 });
+    if (doing[personId].target) targets[personId] = doing[personId].target;
+    else delete targets[personId];
   }
-  let best = { doing: step, n: counts.get(String(step.exerciseId))?.n ?? 0 };
-  for (const entry of counts.values()) if (entry.n > best.n) best = entry;
-  if (best.doing === step || best.doing.insteadOf == null) return step;
-  return { ...step, ...asInstead(best.doing), insteadOf: best.doing.insteadOf };
+  return { ...step, ...most, insteadOf: same(most.exerciseId, step.exerciseId) ? null : step.exerciseName, targets, doing };
 }
 
 /** The run with one person doing `instead` at these steps. */

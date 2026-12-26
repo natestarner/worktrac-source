@@ -30,6 +30,9 @@ const PERSON_DEFAULTS = {
   // this page both report counts once and a deleted one can be taken out. Recorded at the tap, for the
   // same reason routineLoggedSteps is. Absent on a slice saved before targets had sets.
   routineSets: [],
+  // Swap, for today: { [step index]: { exerciseId, exerciseName, trackingType } }, over what the person usually
+  // does at that step (utils/stepAlternatives.js#routineAsDone). Ends with the run. Absent on an older slice.
+  routineSwaps: {},
   // The run of the active routine (phase 1d): { key, routineId, routineName, startedAt, freshWorkout,
   // groupKey }, or null. `groupKey` (phase 2b) is shared by everyone a family routine was started for
   // together ("Who's doing this?"): each person keeps their OWN run and key, and the group key is
@@ -220,14 +223,14 @@ function activeSlice(state) {
 }
 
 // Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
-// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets }.
+// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets, swaps }.
 export function selectRoutinePlacesByPerson(byPerson) {
   return Object.fromEntries(
     Object.entries(byPerson)
       .filter(([, slice]) => slice.activeRoutineId != null && slice.routineRun)
       .map(([personId, slice]) => [
         personId,
-        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [] },
+        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [], swaps: slice.routineSwaps ?? {} },
       ]),
   );
 }
@@ -424,6 +427,7 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineSwaps: {},
         routineRun: action.run ?? null,
         // A routine is today's. Started with a past workout open, its sets went to neither place the
         // person expected, so starting one closes the editor, whatever started it (Siri included).
@@ -448,6 +452,7 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineSwaps: {},
         routineRun: null,
       });
     }
@@ -462,6 +467,7 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineSwaps: {},
         routineRun: null,
         handedOffRuns: [...(slice.handedOffRuns ?? []).filter((k) => k !== action.key), action.key].slice(-10),
       });
@@ -475,17 +481,17 @@ export function reducer(state, action) {
     // lastTab, the first step.
     case 'START_ROUTINE_TOGETHER': {
       let next = state;
-      for (const { personId, run } of action.starts) {
-        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineRun: run, editingSession: null };
+      for (const { personId, run, firstPath = action.firstPath } of action.starts) {
+        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineSwaps: {}, routineRun: run, editingSession: null };
         // Holding the device = the person on screen when Start was tapped, who stays where they are. Not
         // the person the start switches TO: started only for Max, Max was taken for the holder, got no
         // first step, and the switch left the phone on Routines (Duet, Dec 17).
         const holdingDevice = state.activePersonId != null && String(personId) === String(state.activePersonId);
         // The first step's screen, or the timed player's (which is not a Log screen, so the Log tab's
         // own place is left alone).
-        if (!holdingDevice && action.firstPath) {
-          patch.lastTab = action.firstPath;
-          if (isLogScreenPath(action.firstPath)) patch.lastLogPath = action.firstPath;
+        if (!holdingDevice && firstPath) {
+          patch.lastTab = firstPath;
+          if (isLogScreenPath(firstPath)) patch.lastLogPath = firstPath;
         }
         next = updatePerson(next, personId, patch);
       }
@@ -515,6 +521,7 @@ export function reducer(state, action) {
         routineIndex: index,
         routineLoggedSteps: [...loggedSteps],
         routineSets: [],
+        routineSwaps: {},
         routineRun: run,
         watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
       });
@@ -543,10 +550,16 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineSwaps: {},
         routineRun: null,
       });
     case 'END_ROUTINE':
-      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineRun: null });
+      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineSwaps: {}, routineRun: null });
+    // Another exercise at one step, for this run. Sets already logged there still count for the step.
+    case 'SWAP_ROUTINE_STEP': {
+      const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
+      return updateActive(state, { routineSwaps: { ...active.routineSwaps, [action.index]: action.exercise } });
+    }
     case 'RECORD_ROUTINE_STEP_LOGGED': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
       const known = active.routineLoggedSteps.includes(action.index);
@@ -846,8 +859,10 @@ export function AppStateProvider({ children }) {
           routineId,
           firstPath,
           activePersonId,
-          starts: people.map(({ personId, freshWorkout = false, key = null }) => ({
+          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs }) => ({
             personId,
+            // Their own first exercise, where they do another one at the first step.
+            ...(theirs ? { firstPath: theirs } : {}),
             run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group },
           })),
         });
@@ -860,6 +875,7 @@ export function AppStateProvider({ children }) {
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),
+      swapRoutineStep: (index, exercise) => dispatch({ type: 'SWAP_ROUTINE_STEP', index, exercise }),
       recordRoutineStepLogged: (index, set = null) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index, set }),
       forgetRoutineStepsLogged: (indexes, stepIds) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes, stepIds }),
       forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),

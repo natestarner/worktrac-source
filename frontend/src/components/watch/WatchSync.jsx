@@ -20,6 +20,7 @@ import { setWatchRunsWorkout } from '../../lib/watchRunning';
 import { takeWatchSets, watchTempId } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
+import { routineAsDone } from '../../utils/stepAlternatives';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
 import { isTheirsAlone, watchTimed } from '../../utils/watchTimed';
 import { starterExercises } from '../log/starterExercises';
@@ -191,8 +192,10 @@ function WatchPersonPart({ person, unit, asksWho, playsTimed, place, onPart }) {
   });
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
   const timed = !following && isTheirsAlone(played, person.id, place?.run?.key) ? watchTimed(played, { personId: person.id, unit, exerciseOf }) : null;
+  // The routine under way as they do it today, swaps included.
+  const asDone = place ? routines.map((r) => (String(r.id) === String(place.run?.routineId) ? routineAsDone(r, place.swaps) : r)) : routines;
   const part = JSON.stringify(watchPerson({
-    person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session, entries,
+    person, unit, color: colorOf(person.id).color, active: place, timed, routines: asDone, history, session, entries,
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
     starters: starterExercises(exercises).map((e) => e.id), asksWho, playsTimed,
   }));
